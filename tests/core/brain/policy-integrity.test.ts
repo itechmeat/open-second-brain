@@ -19,13 +19,13 @@ import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
 import {
   BRAIN_INTEGRITY_DEFAULTS,
   BRAIN_INTEGRITY_STRICT_FALLBACK,
-  BrainConfigError,
   brainConfigReadFailure,
   loadIntegrityConfigSafe,
   PACK_VALIDITY_SECONDS_DEFAULT,
   resolveIntegrity,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";
+import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 
 function validate(yaml: string) {

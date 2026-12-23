@@ -1,14 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  parse,
-  openRulePolicy,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { brainVerbContext, parse, openRulePolicy, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 
 export async function cmdBrainMerge(argv: string[]): Promise<number> {

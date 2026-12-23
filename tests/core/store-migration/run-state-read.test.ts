@@ -15,7 +15,7 @@ import { join, relative, sep } from "node:path";
 
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
-import { inspectStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { ownMigrationRunRead } from "../../../src/core/store-migration/auto-probe.ts";
 import {

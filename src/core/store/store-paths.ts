@@ -32,27 +32,24 @@ import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
 import { isPathInside, isPathInsideResolved, resolveLinks, stampKey } from "../fs/index.ts";
 
 export { isPathInside, isPathInsideResolved };
-import {
-  APP_DIR_NAME,
-  dataBaseDir,
-  processDirsEnv,
-  stateBaseDir,
-  type PlatformDirsEnv,
-} from "../runtime/platform-dirs.ts";
+import { APP_DIR_NAME, type PlatformDirsEnv } from "../paths/index.ts";
+import { dataBaseDir, processDirsEnv, stateBaseDir } from "../runtime/platform-dirs.ts";
 import {
   DUAL_WRITE_STATUS_FILE,
-  STORE_IDENTITY_FILE,
-  STORE_PARTITIONS,
-  STORE_RELOCATED_FILE,
-  STORE_VAULT_DIR,
-  STORE_BLOBS_DIR,
   STORE_DEFAULT_DIR,
-  STORE_LOCKS_DIR,
   STORE_ROOT_CONFIG_KEY,
   STORE_ROOT_ENV,
   STORE_STATE_DIR,
-  type StorePartition,
 } from "./constants.ts";
+import {
+  STORE_IDENTITY_FILE,
+  STORE_PARTITIONS,
+  STORE_RELOCATED_FILE,
+  STORE_BLOBS_DIR,
+  STORE_LOCKS_DIR,
+  type StorePartition,
+} from "../store-engine/index.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 import { isUlid, partitionDir, shardRelPath, type StreamRef } from "../store-engine/index.ts";
 import { readRelocationMarker, storeIdsAt } from "./relocation-target.ts";
 

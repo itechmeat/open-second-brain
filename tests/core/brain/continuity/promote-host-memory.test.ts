@@ -30,15 +30,13 @@ import {
 } from "../../../../src/core/audit/continuity/promote-host-memory.ts";
 import { REDACTION_PLACEHOLDER, redactStructured } from "../../../../src/core/redactor.ts";
 import { loadPromotionsManifest } from "../../../../src/core/brain/host-memory-promotions.ts";
-import {
-  HOST_MEMORY_WRITE_KIND,
-  recordHostMemoryWrite,
-} from "../../../../src/core/brain/host-memory-write.ts";
+import { HOST_MEMORY_WRITE_KIND } from "../../../../src/core/paths/index.ts";
+import { recordHostMemoryWrite } from "../../../../src/core/brain/host-memory-write.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { brainConfigPath, preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
 import { loadBrainConfig } from "../../../../src/core/brain/policy/config-exports.ts";
 import { resolvedOwnerFor } from "../../../../src/core/rules/preference.ts";
-import { isoSecond } from "../../../../src/core/brain/time.ts";
+import { isoSecond } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
 import {

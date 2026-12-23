@@ -31,10 +31,10 @@ import {
   isIdentitySuffixedStem,
   locateTitledPage,
   titleIdentity,
-  titleSlug,
   type TitledPageLocation,
   type TitledPageLookup,
 } from "../vault.ts";
+import { titleSlug } from "../text/index.ts";
 import { BRAIN_OBLIGATIONS_REL } from "../brain/path-constants.ts";
 import { withConfigFile } from "../paths/index.ts";
 import {
@@ -43,22 +43,22 @@ import {
   obligationsDir,
   validateIsoDate,
 } from "../brain/paths.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
 import {
   assertLaneWrite,
   acquireLaneLock,
   lanePageExists,
-  lanePagesInStore,
   laneStems,
   listLaneFiles,
   moveLanePage,
   parseLanePage,
-  readLaneBase,
   readLaneFile,
   removeLanePage,
   rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { readLaneBase } from "../store/lane-standing.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { assertCreateMatchAtReach, takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded, completionRepeated } from "../brain/repeat-call.ts";

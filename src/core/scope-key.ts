@@ -24,7 +24,7 @@
 
 import { normalizeAgentScope, pageOwner } from "./paths/index.ts";
 import { scopedRuleKey } from "./text/index.ts";
-import type { FrontmatterMap } from "./types.ts";
+import type { FrontmatterMap } from "./text/index.ts";
 
 /** The ordered scope axes. Owner is the pre-existing v1.6 isolation axis. */
 export const SCOPE_AXES = Object.freeze(["owner", "session", "project"] as const);

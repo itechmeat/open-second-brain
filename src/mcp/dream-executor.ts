@@ -46,7 +46,7 @@ import {
   MissingOperationError,
   requirePolicyOperations,
 } from "../core/paths/index.ts";
-import type { StoreHandle } from "../core/store/store-open.ts";
+import type { StoreHandle } from "../core/store/store-handle.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 

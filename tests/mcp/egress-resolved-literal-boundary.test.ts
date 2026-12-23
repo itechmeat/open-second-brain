@@ -28,7 +28,7 @@ import { lockSecretKeyfile, unlockSecretKeyfile } from "../../src/core/brain/sec
 import { redactErrorForCaller } from "../../src/mcp/error-redaction.ts";
 import { internalErrorResponse, MCPServer } from "../../src/mcp/server.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

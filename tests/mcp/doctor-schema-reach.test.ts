@@ -17,7 +17,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { MCPServer } from "../../src/mcp/server.ts";

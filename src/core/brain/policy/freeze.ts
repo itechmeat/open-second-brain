@@ -55,7 +55,7 @@ import {
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 import { isMachineStateRelocated, machineStateRoot } from "../../state/machine-state.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
 export interface FreezeVaultOptions {

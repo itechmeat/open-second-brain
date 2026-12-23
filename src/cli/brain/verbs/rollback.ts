@@ -24,9 +24,10 @@ import {
 import { brainDirs } from "../../../core/brain/paths.ts";
 import { storeOnlyMode } from "../../../core/store/store-only.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { diffSummary, readSingleLine } from "../rollback-prompt.ts";
 import {
   renderDerivedStoreCoverage,

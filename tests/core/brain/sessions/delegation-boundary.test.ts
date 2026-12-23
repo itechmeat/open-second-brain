@@ -29,7 +29,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-import { normalizeAgentArgument } from "../../../../src/core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../../../src/core/paths/index.ts";
 import { listContinuityRecords } from "../../../../src/core/audit/continuity/store.ts";
 import { CONTINUITY_AGENT_ID_KEY } from "../../../../src/core/audit/continuity/types.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../../src/core/brain/config-template.ts";
@@ -38,7 +38,7 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { claudeAdapter } from "../../../../src/core/brain/sessions/claude.ts";
 import { importSession, importSessionPath } from "../../../../src/core/brain/sessions/import.ts";
 import { SESSION_ADAPTERS } from "../../../../src/core/brain/sessions/registry.ts";
-import type { SessionTurn } from "../../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../../src/core/paths/index.ts";
 import { parseSignal } from "../../../../src/core/rules/signal.ts";
 import { pinHome } from "../../../helpers/temp-dir.ts";
 

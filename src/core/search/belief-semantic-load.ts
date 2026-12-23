@@ -26,13 +26,10 @@ import {
 } from "./embeddings/query-embed.ts";
 import { estimateCostUsd } from "./embeddings/signature.ts";
 import { SearchError } from "./search-error.ts";
-import { isRemotelyReadable } from "../graph/visibility.ts";
-import {
-  resolvedTransportReach,
-  TRANSPORT_REACH,
-  type TransportReach,
-} from "../graph/transport-reach.ts";
-import { contradictedAbiFields, formatEmbeddingAbiDrift, Store } from "./store.ts";
+import { isRemotelyReadable } from "../paths/index.ts";
+import { resolvedTransportReach, TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
+import { contradictedAbiFields, formatEmbeddingAbiDrift } from "./store/embedding-abi.ts";
+import { Store } from "./store.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import { assertValidVector } from "./vector-guard.ts";
 import type { BeliefVectorScores, StoredBeliefVector } from "../claims/index.ts";

@@ -31,10 +31,8 @@ import { readAnticipatoryContext } from "../../../src/core/delivery/anticipatory
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { brainActivePath, brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
-import {
-  BrainConfigError,
-  brainConfigUnreadableReport,
-} from "../../../src/core/brain/policy/config-exports.ts";
+import { BrainConfigError } from "../../../src/core/paths/index.ts";
+import { brainConfigUnreadableReport } from "../../../src/core/brain/policy/config-exports.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

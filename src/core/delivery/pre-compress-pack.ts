@@ -22,8 +22,8 @@ import {
   activeDigestPathForRead,
   readerNarrowsActive,
   renderActiveForReader,
-  type ActiveReaderOptions,
 } from "../rules/active.ts";
+import type { ActiveReaderOptions } from "../rules/index.ts";
 import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
 import { brainActivePath, brainDirs } from "../brain/paths.ts";
 import {
@@ -32,11 +32,8 @@ import {
   loadGuardrailsConfigSafe,
   loadIntegrityConfigSafe,
 } from "../brain/policy/config-exports.ts";
-import {
-  collectPreferences,
-  resolveOwnerScopeDelivery,
-  type OwnerScopeDelivery,
-} from "../rules/preferences-collect.ts";
+import { collectPreferences, resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
+import type { OwnerScopeDelivery } from "../rules/index.ts";
 import { applyCharBudget, type CharBudgetDegradationMode } from "../audit/receipts/char-budget.ts";
 import { emitContextReceipt, type ContextReceiptOptions } from "../audit/context-receipts.ts";
 import { emitGatedTelemetry } from "../audit/continuity/emit.ts";

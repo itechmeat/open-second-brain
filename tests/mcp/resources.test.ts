@@ -27,7 +27,7 @@ import { writeSignal } from "../../src/core/rules/signal.ts";
 import { regenerateActive } from "../../src/core/rules/active.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { pendingDreamDigest } from "../../src/core/delivery/digest-brief.ts";
 
 let tmp: string;

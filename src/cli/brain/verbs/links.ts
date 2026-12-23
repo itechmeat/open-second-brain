@@ -16,15 +16,9 @@ import {
   type WikiLinkFormat,
 } from "../../../core/text/index.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
-import {
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  policyGroups,
-  resolveBrainVault,
-} from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { parse, policyGroups, resolveBrainVault } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

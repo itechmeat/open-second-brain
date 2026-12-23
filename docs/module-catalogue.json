@@ -75,7 +75,7 @@
       "units": ["core/graph"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/paths"]
+      "allow": ["core/paths", "core/text"]
     },
     {
       "name": "core/egress",
@@ -145,7 +145,6 @@
         "core/brain/secrets",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/store-engine",
@@ -247,12 +246,11 @@
       "units": ["core/brain/portability"],
       "groups": ["core/brain/pack-stamp.ts"],
       "hypothesis": false,
-      "allow": ["core/paths", "core/rules", "core/text"],
+      "allow": ["core/fs", "core/paths", "core/rules", "core/text"],
       "intended": [
         "core/audit",
         "core/brain/policy",
         "core/egress",
-        "core/fs",
         "core/graph",
         "core/integrity",
         "core/sources",
@@ -467,7 +465,6 @@
         "core/decision-model",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/search",
@@ -495,6 +492,7 @@
         "core/pulse",
         "core/rules",
         "core/search",
+        "core/store-engine",
         "core/text",
         "core/topics",
         "core/view"
@@ -507,7 +505,6 @@
         "core/integrity",
         "core/snapshots",
         "core/sources",
-        "core/store-engine",
         "core/store-migration"
       ]
     },
@@ -543,7 +540,6 @@
         "core/brain/portability",
         "core/commitments",
         "core/fs",
-        "core/graph",
         "core/paths",
         "core/rules",
         "core/search",
@@ -574,7 +570,6 @@
         "core/dream",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
@@ -604,6 +599,7 @@
         "core/claims",
         "core/decision-model",
         "core/dream",
+        "core/fs",
         "core/integrity",
         "core/paths",
         "core/rules",
@@ -619,7 +615,6 @@
         "core/audit",
         "core/brain/temporal",
         "core/commitments",
-        "core/fs",
         "core/graph",
         "core/repairs",
         "core/snapshots",
@@ -712,6 +707,7 @@
         "core/pulse",
         "core/runtime",
         "core/search",
+        "core/store-engine",
         "core/store-migration",
         "core/topics",
         "core/view"
@@ -721,7 +717,6 @@
         "core/brain/secrets",
         "core/repairs",
         "core/snapshots",
-        "core/store-engine",
         "core/text"
       ]
     },
@@ -732,15 +727,8 @@
       "units": ["core/project-history"],
       "groups": [],
       "hypothesis": true,
-      "allow": ["core/brain/policy", "core/runtime"],
-      "intended": [
-        "core/audit",
-        "core/fs",
-        "core/graph",
-        "core/paths",
-        "core/sources",
-        "core/store-engine"
-      ]
+      "allow": ["core/brain/policy", "core/paths", "core/runtime", "core/text"],
+      "intended": ["core/audit", "core/fs", "core/graph", "core/sources", "core/store-engine"]
     },
     {
       "name": "core/install",
@@ -761,17 +749,11 @@
         "core/project-history",
         "core/runtime",
         "core/search",
+        "core/store-engine",
         "core/text",
         "core/topics"
       ],
-      "intended": [
-        "core/board",
-        "core/delivery",
-        "core/egress",
-        "core/sources",
-        "core/store-engine",
-        "core/view"
-      ]
+      "intended": ["core/board", "core/delivery", "core/egress", "core/sources", "core/view"]
     },
     {
       "name": "core/serving",
@@ -904,7 +886,6 @@
         "core/claims",
         "core/egress",
         "core/fs",
-        "core/graph",
         "core/install",
         "core/paths",
         "core/runtime"

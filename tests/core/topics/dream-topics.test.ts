@@ -28,7 +28,7 @@ import {
   type ProgressEvent,
 } from "../../../src/core/brain/progress.ts";
 import { SafeguardTimeoutError } from "../../../src/core/brain/policy/safeguard.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import {
   AUTO_NOW,
   makeAutoViewEnv,

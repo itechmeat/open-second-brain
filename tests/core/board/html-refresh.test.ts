@@ -22,7 +22,7 @@ import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { withViewPass } from "../../../src/core/view/dream-view-step.ts";
 import type { DreamOptions, DreamRunSummary } from "../../helpers/dream.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { BOARD_LOCAL_REACH_ONLY, BOARD_TOOLS } from "../../../src/mcp/brain/board-tools.ts";

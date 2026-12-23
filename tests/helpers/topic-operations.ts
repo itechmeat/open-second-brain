@@ -13,7 +13,7 @@ import * as ask from "../../src/core/topics/decide-auto.ts";
 import * as questions from "../../src/core/topics/decide-operations.ts";
 import * as planning from "../../src/core/topics/planning.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import type { DreamWorkReads } from "../../src/core/dream/index.ts";
 import { testPlace } from "./dream-place.ts";
 

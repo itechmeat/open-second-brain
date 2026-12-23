@@ -18,8 +18,8 @@ import { join } from "node:path";
 
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryInPrivate,
   lanePageExists,
   moveLanePage,
   moveLaneTree,

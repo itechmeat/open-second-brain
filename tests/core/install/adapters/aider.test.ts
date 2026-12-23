@@ -13,15 +13,12 @@ import { join } from "node:path";
 import { Writable } from "node:stream";
 
 import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../../src/core/store/freeze-gate.ts";
 import { aiderAdapter } from "../../../../src/core/install/adapters/aider.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { manifestPath, readManifest } from "../../../../src/core/install/manifest.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
-import {
-  hasManagedBlock,
-  extractManagedBlock,
-} from "../../../../src/core/install/managed-block.ts";
+import { hasManagedBlock, extractManagedBlock } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 let home: string;

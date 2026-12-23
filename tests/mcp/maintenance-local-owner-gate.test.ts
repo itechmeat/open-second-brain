@@ -12,8 +12,8 @@ import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { readResource } from "../../src/mcp/resources.ts";
 import {
   notePage,

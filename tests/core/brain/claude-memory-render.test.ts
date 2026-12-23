@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  renderPreferenceFromMemory,
-  slugifyMemoryName,
-} from "../../../src/core/brain/claude-memory-render.ts";
-import { TagSyntaxError, isObsidianTagValue } from "../../../src/core/brain/tag-syntax.ts";
+import { renderPreferenceFromMemory, slugifyMemoryName } from "../../../src/core/paths/index.ts";
+import { TagSyntaxError, isObsidianTagValue } from "../../../src/core/text/index.ts";
 
 describe("renderPreferenceFromMemory", () => {
   test("emits frontmatter + body + Origin block, under trial (t_sec_memory_trial)", () => {

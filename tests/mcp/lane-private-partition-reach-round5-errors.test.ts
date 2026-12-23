@@ -21,8 +21,9 @@ import {
   assertCreateMatchAtReach,
   treeMembersAtReach,
 } from "../../src/core/store/lane-reach-guard.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
-import { titleSlug } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { titleSlug } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
 import { dropPrivateEvents } from "./lane-private-partition-reach-store-fixture.ts";

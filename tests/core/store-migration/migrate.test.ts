@@ -21,7 +21,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { frozenMarkerPath, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import {
   holdMigrationGate,
   MigrationInProgressError,
@@ -38,8 +39,10 @@ import {
   DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
   MIGRATION_COHORT_KIND,
-  MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
+} from "../../../src/core/store/switch-facts.ts";
+import {
+  MIGRATION_DONE_KIND,
   migrationDoneBody,
 } from "../../../src/core/store-migration/migration-records.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
@@ -51,7 +54,7 @@ import {
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { readViewWriter } from "../../helpers/view-writer.ts";
 import { readDreamOwner } from "../../../src/core/dream/owner/owner.ts";
-import { UNCONFIGURED_AGENT_NAME } from "../../../src/core/config.ts";
+import { UNCONFIGURED_AGENT_NAME } from "../../../src/core/paths/index.ts";
 import { BENCH_DEVICE, makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
 import {

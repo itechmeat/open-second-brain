@@ -24,18 +24,17 @@ import { join } from "node:path";
 
 import {
   NOTE_WRITE_NO_PRIOR,
-  NOTE_WRITE_OP,
   WRITE_IMAGE_RETENTION_DAYS,
-  isNoteWriteOp,
   noteWriteId,
   pruneWriteImages,
   recordNoteWrite,
   storeBeforeImage,
 } from "../../../../src/core/brain/notes/write-record.ts";
+import { NOTE_WRITE_OP, isNoteWriteOp } from "../../../../src/core/paths/index.ts";
 import { writeImagePath, writeImagesDir } from "../../../../src/core/state/machine-state-paths.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { sha256Hex } from "../../../../src/core/integrity/digest.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 
 const AGENT = "agent-a";

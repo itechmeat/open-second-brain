@@ -57,7 +57,8 @@ import {
 } from "../src/core/delivery/agent-context/neighbours.ts";
 import { budgetCutLine } from "../src/core/delivery/agent-context/budget-line.ts";
 import { resolveNeighbourUpdatesEnabled } from "../src/core/delivery/agent-context/config.ts";
-import { isOwnRecord, sessionStamp } from "../src/core/delivery/agent-context/session-identity.ts";
+import { isOwnRecord } from "../src/core/delivery/agent-context/session-identity.ts";
+import { sessionStamp } from "../src/core/text/index.ts";
 import {
   readTopicTail,
   type TopicCursor,
@@ -67,8 +68,8 @@ import type { SearchGroupsOf } from "../src/core/search/index.ts";
 import { recordAuthority } from "../src/core/store/fold.ts";
 import { readStreamRecords } from "../src/core/store/read/stream-read.ts";
 import { scopedRuleKey } from "../src/core/rules/scoped-rules.ts";
-import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
-import { inspectStore } from "../src/core/store/store-open.ts";
+import { fenceUntrustedContent } from "../src/core/text/index.ts";
+import { inspectStore } from "../src/core/store/store-inspect.ts";
 import { resolveConfiguredStoreRoot } from "../src/core/store/store-paths.ts";
 import { Database } from "bun:sqlite";
 import { readTopicsOf } from "../src/core/topics/read.ts";

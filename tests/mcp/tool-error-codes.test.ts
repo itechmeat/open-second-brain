@@ -35,17 +35,17 @@ import {
   SafeguardTimeoutError,
 } from "../../src/core/brain/policy/safeguard.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
-import { ConfigReadError } from "../../src/core/config.ts";
+import { ConfigReadError } from "../../src/core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../../src/core/search/search-error.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../src/core/brain/policy/write-binding/index.ts";
+import { VAULT_ADAPTER_REQUIRED_CODE } from "../../src/core/paths/index.ts";
 import {
-  VAULT_ADAPTER_REQUIRED_CODE,
   VAULT_BINDING_MISMATCH_CODE,
   VaultAdapterRequiredError,
   VaultBindingMismatchError,
   VaultBindingsUnreadableError,
 } from "../../src/core/vault-adapter/index.ts";
-import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/brain/notes/pending/pending-lanes.ts";
+import { PENDING_STAGE_CONFLICT_CODE } from "../../src/core/paths/index.ts";
 import {
   WRITE_REFUSAL_CODES,
   STORAGE_ERROR_CODES,

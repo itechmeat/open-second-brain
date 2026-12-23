@@ -24,10 +24,10 @@ import {
   type PulseCaller,
   type PulseWriteAnswer,
 } from "../../../src/core/pulse/handler.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readPulseSnapshot, refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
+import { VIEW_PULSE_PAGE } from "../../../src/core/paths/index.ts";
 import { refreshPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

@@ -19,7 +19,8 @@ import { codexAdapter } from "../../../../src/core/brain/sessions/codex.ts";
 import { grokAdapter } from "../../../../src/core/brain/sessions/grok.ts";
 import { hermesAdapter } from "../../../../src/core/brain/sessions/hermes.ts";
 import { opencodeAdapter } from "../../../../src/core/brain/sessions/opencode.ts";
-import type { SessionAdapter, SessionTurn } from "../../../../src/core/brain/sessions/types.ts";
+import type { SessionAdapter } from "../../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../../src/core/paths/index.ts";
 
 let dir: string | undefined;
 afterEach(() => {

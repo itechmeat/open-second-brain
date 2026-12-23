@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import {
   TRIGGER_STATUSES,
   type InsightCandidate,

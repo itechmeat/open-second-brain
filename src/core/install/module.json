@@ -13,6 +13,7 @@
     "core/project-history",
     "core/runtime",
     "core/search",
+    "core/store-engine",
     "core/text",
     "core/topics"
   ],
@@ -103,10 +104,6 @@
     },
     {
       "imports": "core/state/machine-state.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/constants.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

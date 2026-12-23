@@ -33,11 +33,11 @@ import {
   WRITE_LANE,
   assertVaultNotFrozen,
   freezeMarkerReloadCount,
-  frozenMarkerPath,
   readFreezeMarker,
   readFreezeMarkerPeeked,
   resetFreezeMarkerCache,
-} from "../../../src/core/brain/freeze-marker.ts";
+} from "../../../src/core/store/freeze-gate.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures/memory-twins.ts";

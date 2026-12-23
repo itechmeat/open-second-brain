@@ -19,7 +19,8 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { CLI_COMMAND_MANIFEST, type CliCommandManifest } from "../../src/cli/command-manifest.ts";
+import { CLI_COMMAND_MANIFEST } from "../../src/cli/command-manifest.ts";
+import type { CliCommandManifest } from "../../src/cli/registrations/compose.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..");
 

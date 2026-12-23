@@ -13,7 +13,8 @@ import {
   setBrainSetting,
 } from "../../../src/core/brain/policy/settings-write.ts";
 import { SETTING_SET_KIND, SETTING_SILENT_DEVICE_DAYS } from "../../../src/core/store/constants.ts";
-import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";

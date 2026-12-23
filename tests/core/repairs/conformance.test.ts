@@ -29,14 +29,16 @@ import { join } from "node:path";
 
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { foldSettings } from "../../../src/core/store/fold-settings.ts";
-import { recordAuthority, prepareRecords } from "../../../src/core/store/fold.ts";
+import { recordAuthority } from "../../../src/core/store/fold.ts";
+import { prepareRecords } from "../../../src/core/store-engine/index.ts";
 import { foldLaneEntries } from "../../../src/core/store/lane-records.ts";
-import { REPAIR_RECORD_KINDS, repairOf } from "../../../src/core/repairs/records.ts";
+import { REPAIR_RECORD_KINDS } from "../../../src/core/repairs/records.ts";
+import { repairOf } from "../../../src/core/store/repair-records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs, TOMBSTONE_KINDS } from "../../../src/core/repairs/runner.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import type { RepairRule } from "../../../src/core/repairs/types.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import {
   allRecords,
   cloneStore,

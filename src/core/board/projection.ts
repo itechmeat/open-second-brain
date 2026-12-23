@@ -22,7 +22,7 @@
  * whole makes the answer `partial`, naming it.
  */
 
-import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { TopicFold } from "../topics/index.ts";
@@ -39,7 +39,8 @@ import {
   type ProjectVia,
   type WaitingOn,
 } from "./constants.ts";
-import { foldBoard, topicsOfPlaced, type BoardTopicFold } from "./fold.ts";
+import { foldBoard, topicsOfPlaced } from "./fold.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import type { BoardClaim, BoardFold } from "./fold-types.ts";
 import { boardProjectKey, sameProject } from "./project.ts";
 import {

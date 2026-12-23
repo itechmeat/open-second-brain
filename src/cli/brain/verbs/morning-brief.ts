@@ -13,7 +13,8 @@ import {
 } from "../../../core/commitments/triggers/store.ts";
 import { renderOpenDecisionsBriefSection } from "../../../core/commitments/decisions/brief.ts";
 import { parseOptionalNumberFlag } from "../../coerce.ts";
-import { brainVerbContext, fail, localTimeFields, parse, openRulePolicy } from "../helpers.ts";
+import { brainVerbContext, localTimeFields, parse, openRulePolicy } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 /**
  * `o2b brain morning-brief` - render a read-only session-start summary:

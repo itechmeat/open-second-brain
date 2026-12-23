@@ -12,8 +12,8 @@
  */
 
 import type { WallClock } from "../../store/clock-store.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import {
   compareDigests,
   type DigestComparison,
@@ -21,7 +21,7 @@ import {
 } from "../../store/state-digest-compare.ts";
 import { readPartitionView, type PartitionView } from "../../store/partition-view.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 
 export interface StateDigestReport {
   /** One comparison per partition this machine holds, in partition order. */

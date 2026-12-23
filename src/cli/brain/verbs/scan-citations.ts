@@ -3,10 +3,6 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { scanCitations } from "../../../core/brain/temporal/citations.ts";
 import {
   brainVerbContext,
-  fail,
-  info,
-  ok,
-  okJson,
   parse,
   resolveBrainAgent,
   noteWalkOperations,
@@ -14,6 +10,7 @@ import {
   policyGroups,
   vaultMapOperations,
 } from "../helpers.ts";
+import { fail, info, ok, okJson } from "../../output.ts";
 
 export async function cmdBrainScanCitations(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

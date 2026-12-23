@@ -43,17 +43,18 @@ import { FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import {
   claimedTitleSlot,
   locateTitledPage,
-  titleSlug,
   type TitledPageLocation,
   type TitledPageLookup,
 } from "../../../vault.ts";
+import { titleSlug } from "../../../text/index.ts";
 import {
   nextDueDate,
   parseCadence,
   type ObligationCadence,
 } from "../../../commitments/obligations.ts";
 import { isValidSlug, thesesDir, thesisPath, validateIsoDate } from "../../paths.ts";
-import { type BrainSignalSign, type BrainCommitmentTier } from "../../types.ts";
+import type { BrainSignalSign } from "../../../paths/index.ts";
+import type { BrainCommitmentTier } from "../../types.ts";
 import {
   DEFAULT_NEGATION_MARKERS,
   deriveNoteStance,

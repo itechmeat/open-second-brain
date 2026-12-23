@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { codexAdapter } from "../../src/core/brain/sessions/codex.ts";
-import type { SessionTurn } from "../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../src/core/paths/index.ts";
 
 const FIXTURE = resolve("tests/fixtures/sessions/codex-minimal.jsonl");
 

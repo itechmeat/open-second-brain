@@ -21,7 +21,7 @@ import {
   RETRIEVAL_RELATIONAL_PATH_CODE,
   type RelationalPathTrailEntry,
 } from "../../../src/core/search/retrieval-trail.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 
 let vault: string;

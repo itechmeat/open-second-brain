@@ -51,7 +51,10 @@ import {
 } from "./coverage.ts";
 import type { CompletenessVerdict } from "./types.ts";
 import { isRecallAdequacyLevel } from "./recall-adequacy.ts";
-import type { RecallAdequacyLevel, RecallAdequacyVerdict } from "./recall-adequacy.ts";
+import type {
+  RecallAdequacyLevel,
+  RecallAdequacyVerdict,
+} from "../audit/receipts/answer-quote-facts.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { routeWrite } from "../store/store-write.ts";

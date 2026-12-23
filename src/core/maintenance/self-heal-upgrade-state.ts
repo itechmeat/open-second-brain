@@ -35,7 +35,7 @@
  * marker without pulling the upgrade and snapshot machinery in.
  */
 
-import { VaultUnexaminableError } from "../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../fs/index.ts";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";

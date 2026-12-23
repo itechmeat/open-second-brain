@@ -13,10 +13,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { parseBrainYaml } from "../../../../src/core/brain/yaml-parse.ts";
-import {
-  BrainConfigError,
-  validateBrainConfigDetailed,
-} from "../../../../src/core/brain/policy/config-exports.ts";
+import { BrainConfigError } from "../../../../src/core/paths/index.ts";
+import { validateBrainConfigDetailed } from "../../../../src/core/brain/policy/config-exports.ts";
 import {
   BRAIN_TEMPORAL_DEFAULTS,
   resolveTemporal,

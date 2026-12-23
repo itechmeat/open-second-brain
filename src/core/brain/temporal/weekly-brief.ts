@@ -16,7 +16,7 @@
  * Task 7 in `plan.md`.
  */
 
-import { STORE_VAULT_DIR } from "../../store/constants.ts";
+import { STORE_VAULT_DIR } from "../../fs/index.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
 import {
   BOARD_DONE_KIND,
@@ -39,9 +39,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
-import { isoSecond, MS_PER_DAY, msToWholeDays } from "./../time.ts";
+import { isoSecond, MS_PER_DAY, msToWholeDays } from "../../paths/index.ts";
 import type { BrainLogEventKind, ResolvedBrainTemporalConfig } from "./../types.ts";
-import { BRAIN_LOG_EVENT_KIND } from "./../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { selectEvents } from "./select-events.ts";
 import {
   collectSourcePointers,

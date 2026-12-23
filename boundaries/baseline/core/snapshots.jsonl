@@ -6,5 +6,3 @@
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/store/lifecycle.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/store/writer-lock.ts"}
-{"rule":"R4","file":"src/core/snapshots/snapshot-gate.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/snapshots/snapshot.ts","target":"src/core/brain/time.ts"}

@@ -19,11 +19,8 @@ import { mintAgentToken } from "../../src/core/brain/secrets/token-store.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { VAULT_REQUIRED_CODE } from "../../src/mcp/tool-contract.ts";
-import {
-  deviceTokenStorePath,
-  hasAnyMcpToken,
-  resolveMcpToken,
-} from "../../src/core/serving/token-source.ts";
+import { deviceTokenStorePath } from "../../src/core/brain/secrets/index.ts";
+import { hasAnyMcpToken, resolveMcpToken } from "../../src/core/serving/token-source.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 

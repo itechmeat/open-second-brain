@@ -20,14 +20,9 @@
  */
 
 import { openDream } from "../core/dream/index.ts";
-import {
-  ConfigReadError,
-  resolveAgentName,
-  resolveDeviceId,
-  resolveVault,
-  machinePlace,
-} from "../core/config.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../core/store/constants.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { resolveAgentName, resolveDeviceId, resolveVault, machinePlace } from "../core/config.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../core/store-engine/index.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../core/store/fresh-switch.ts";
 import { dirname } from "node:path";
 
@@ -38,11 +33,12 @@ import {
   StoreInitRefusal,
   type InitStoreResult,
 } from "../core/store-engine/index.ts";
-import { PartitionUnavailableError, storeWriteAdmission } from "../core/store/appender.ts";
+import { PartitionUnavailableError } from "../core/store-engine/index.ts";
+import { storeWriteAdmission } from "../core/store/appender.ts";
 import { withLocalLock } from "../core/store/local-lock.ts";
 import { processLockHeld } from "../core/store/process-lock.ts";
 import { waitForRelocation } from "../core/store/relocation-marker.ts";
-import { StoreOpenError } from "../core/store/store-open.ts";
+import { StoreOpenError } from "../core/store-engine/index.ts";
 import {
   nativeStorePath,
   resolveConfiguredStoreRoot,
@@ -55,7 +51,7 @@ import type { ViewWriterRole } from "../core/view/index.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
 import { CliError, parseFlags } from "./argparse.ts";
-import { sortedReplacer } from "./helpers.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";
 import { cmdStorePartition, STORE_PARTITION_USAGE } from "./store-partition.ts";
 import { cmdStorePath, STORE_MOVE_USAGE, STORE_PATH_USAGE } from "./store-path.ts";

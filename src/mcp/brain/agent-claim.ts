@@ -17,9 +17,9 @@
 
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { RequestIdentity } from "../tool-contract.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
+import type { RequestIdentity } from "../../core/serving/index.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
+import { normalizeAgentScope } from "../../core/paths/index.ts";
 
 /**
  * The agent a request's credential names when it is a per-agent token,

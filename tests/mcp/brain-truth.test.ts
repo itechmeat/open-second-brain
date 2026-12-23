@@ -18,8 +18,8 @@ import { emitContextPackOutcome } from "../../src/core/delivery/context-pack-out
 import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
 import { continuityLogPath } from "../../src/core/audit/continuity/store.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";

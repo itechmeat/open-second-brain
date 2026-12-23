@@ -45,18 +45,11 @@
  * every path exits 0 - flag off is an immediate no-op with zero output.
  */
 
-import {
-  isConfiguredAgentName,
-  resolveAgentName,
-  resolveDeviceId,
-  resolveLogCatchupEnabled,
-} from "../src/core/config.ts";
+import { isConfiguredAgentName } from "../src/core/paths/index.ts";
+import { resolveAgentName, resolveDeviceId, resolveLogCatchupEnabled } from "../src/core/config.ts";
 import { listLogShardFiles, readLogDay } from "../src/core/brain/log-jsonl.ts";
 import type { BrainLogEntry } from "../src/core/brain/log.ts";
-import {
-  fenceUntrustedContent,
-  neutralizeSingleLine,
-} from "../src/core/brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeSingleLine } from "../src/core/text/index.ts";
 import {
   renderActivityTimeline,
   type ActivityItem,

@@ -24,9 +24,11 @@ import { MissingOperationError } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 
 import { refreshEntitiesInPlace } from "./entity-refresh.ts";
-import { countStoredEmbeddings, reindexVaultUnless, type IndexVaultOptions } from "./indexer.ts";
+import { countStoredEmbeddings } from "./parked-index.ts";
+import { reindexVaultUnless, type IndexVaultOptions } from "./indexer.ts";
 import { inspectIndex, planIndexRepair, upgradeIndexInPlace } from "./index-repair.ts";
-import { SearchError, type IndexStats, type ResolvedSearchConfig } from "./types.ts";
+import { SearchError } from "./search-error.ts";
+import type { IndexStats, ResolvedSearchConfig } from "./types.ts";
 
 export type { IndexCondition, IndexRepairPlan } from "./index-repair.ts";
 export {

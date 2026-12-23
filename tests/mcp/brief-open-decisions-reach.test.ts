@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { MCPServer } from "../../src/mcp/server.ts";
 import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 
 const bases: string[] = [];
 const savedConfig = process.env["OPEN_SECOND_BRAIN_CONFIG"];

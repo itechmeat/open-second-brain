@@ -6,7 +6,7 @@ import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
-import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../../core/fs/index.ts";
 import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
@@ -34,9 +34,6 @@ import type { DoctorIssue } from "../../../core/brain/types.ts";
 import { advisoryIsLegal, emitNextSteps, type AdvisoryStream } from "../../advisory-rail.ts";
 import {
   brainVerbContext,
-  fail,
-  info,
-  ok,
   parse,
   resolveBrainAgent,
   usageError,
@@ -45,6 +42,7 @@ import {
   doctorRepairOperations,
   entityAliasVerdictOperations,
 } from "../helpers.ts";
+import { fail, info, ok } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";

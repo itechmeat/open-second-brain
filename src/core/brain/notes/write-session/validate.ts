@@ -27,10 +27,10 @@ import { parseFrontmatterText } from "../../../vault.ts";
 import {
   BRAIN_DECISIONS_REL,
   BRAIN_PAGE_LANES_REL,
-  BRAIN_ROOT_REL,
   isInBrainLane,
   isUnderBrainRoot,
 } from "../../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
 import {
   isKnownSchemaToken,
   type BrainSchemaVocabulary,

@@ -10,7 +10,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   foldSettings,
   settingSeeded,

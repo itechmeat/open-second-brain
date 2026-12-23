@@ -13,10 +13,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import {
   TOPIC_ASSIGN_KIND,
@@ -30,9 +30,9 @@ import {
   STANDING_MARK,
   standingVerdicts,
   topicGroupKey,
-  type TopicVerdictBody,
   type TopicVerdicts,
 } from "../../../src/core/topics/verdicts.ts";
+import type { TopicVerdictBody } from "../../../src/core/dream/index.ts";
 import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";

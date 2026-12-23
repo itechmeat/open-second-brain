@@ -31,7 +31,7 @@ import {
 import { addPledge, fulfillPledge } from "../../../src/core/commitments/pledges.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { buildEntityIndex } from "../../../src/core/claims/entities/index-builder.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import * as lanePages from "../../../src/core/store/lane-pages.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 

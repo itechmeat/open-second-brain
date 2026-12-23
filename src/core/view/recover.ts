@@ -8,7 +8,7 @@
 
 import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { catchUp } from "./catch-up.ts";
 import { loadReplaced, recoverable, replacedVersions } from "./view-records.ts";
 

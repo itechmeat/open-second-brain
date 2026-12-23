@@ -16,22 +16,19 @@
  * its file-based judgement. The page views are built once per view.
  */
 
-import { isOwnerVisible, pageOwner } from "../graph/agent-scope.ts";
+import { isOwnerVisible, pageOwner } from "../paths/index.ts";
 import type { ArtifactRef, ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
-import { isRemotelyReadable, REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
-import { memoryFromStore, type StoreMemoryPage, storeRecordPages } from "./memory-pages.ts";
+import { isRemotelyReadable, REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import type { TransportReach } from "../paths/index.ts";
+import { memoryFromStore } from "../store/read/memory-ids.ts";
+import { type StoreMemoryPage, storeRecordPages } from "./memory-pages.ts";
 import { join } from "node:path";
-import {
-  laneEntryInPrivate,
-  lanePagesInStore,
-  laneVaultRoot,
-  readLanePage,
-} from "../store/lane-pages.ts";
+import { laneEntryInPrivate, lanePagesInStore } from "../store/lane-entry-store.ts";
+import { laneVaultRoot, readLanePage } from "../store/lane-pages.ts";
 import { artifactRefScope, laneRefMatch, storeLaneEntryAt } from "../brain/artifact-ref-resolve.ts";
 import { ensureInsideVault } from "../path-safety.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
   ANCHORED_WIKILINK_RE,
   stripBrainIdPrefix,

@@ -44,7 +44,7 @@ import { pinnedRecord } from "../store/dual-write-records.ts";
 import { authorityFromOrigin, isDualWriteEnabled } from "../store/dual-write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { configuredStore, readEntitiesOf } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { isStoreOnly } from "../store/store-only.ts";

@@ -34,7 +34,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { DAY_MS } from "../../../src/core/store/constants.ts";
-import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV } from "../../../src/core/paths/index.ts";
 import { VIEW_TARGET_CONFIG_KEY } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { openRules } from "../../../src/core/rules/index.ts";

@@ -21,7 +21,7 @@ import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
 import { basename, isAbsolute, join } from "node:path";
 
-import { delegatedAgentName } from "../agent-identity.ts";
+import { delegatedAgentName } from "../paths/index.ts";
 import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
 import { recordSessionTranscriptPath } from "../board/session-paths.ts";
 import { boardStoreLook } from "../maintenance/board-store.ts";
@@ -29,21 +29,23 @@ import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
 import { brainDirsForWrite } from "./paths.ts";
-import { buildCaptureBoundary, type SessionCaptureDecision } from "../rules/capture-boundary.ts";
+import { buildCaptureBoundary } from "../rules/capture-boundary.ts";
+import type { SessionCaptureDecision } from "../rules/index.ts";
 import { extractFacts, routeExtractedFacts } from "../claims/fact-extract.ts";
 import { emitIngestDedupReport } from "../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
-import { buildDedupIndex, loadDedupIndex } from "../audit/dedup-telemetry.ts";
+import { buildDedupIndex, loadDedupIndex } from "./dedup-index-cache.ts";
 import type { Safeguard } from "./policy/index.ts";
 import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
-import { isoDate, isoSecond } from "./time.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
 import type { HandoffNoteResult } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
-import { readSessionDetectHead } from "./sessions/head.ts";
-import type { SessionTurn } from "./sessions/types.ts";
+import { readSessionDetectHead } from "../paths/index.ts";
+import type { SessionTurn } from "../paths/index.ts";
 import {
   lineageGapSessionIds,
   readLineageLedger,

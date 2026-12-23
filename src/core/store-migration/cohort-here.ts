@@ -6,10 +6,10 @@
  * seen, and a store or config problem answers null.
  */
 
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { requireMembers } from "../paths/index.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";

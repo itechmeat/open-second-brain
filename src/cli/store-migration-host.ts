@@ -29,7 +29,7 @@ import type {
 import { ownerCopies } from "./helpers.ts";
 import { storeMachinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
-import { processFacts } from "../core/runtime/process-identity.ts";
+import { processFacts } from "../core/runtime/index.ts";
 import { machineStateRoot } from "../core/state/machine-state.ts";
 
 /** This machine and this process, as the store migration takes them (`configPath`: the machine config). */

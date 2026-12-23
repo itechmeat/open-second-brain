@@ -32,7 +32,7 @@ import {
   BRAIN_INSTALL_DEFAULTS,
   INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
   INSTALL_TOOL_PROFILE_NAMES,
-} from "../../../../src/core/brain/policy/blocks/install.ts";
+} from "../../../../src/core/paths/index.ts";
 import {
   INSTALL_HOOK_TIMEOUT_CONFIG_KEY,
   INSTALL_TOOL_PROFILE_CONFIG_KEY,

@@ -30,7 +30,7 @@ import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { metricsDir, listMetrics, type MetricRecord } from "../../src/core/audit/metrics.ts";
 import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { STORAGE_TOOLS } from "../../src/mcp/brain/storage-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

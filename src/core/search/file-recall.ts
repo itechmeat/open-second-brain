@@ -17,8 +17,9 @@
 import { statSync } from "node:fs";
 
 import { search } from "./search.ts";
-import type { BrainSearchResult, ReindexStartInput, ResolvedSearchConfig } from "./types.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { ReindexStartInput, ResolvedSearchConfig } from "./types.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type { RetrievalDegradationCode } from "./vocabulary.ts";
 
 const DEFAULT_LIMIT = 5;

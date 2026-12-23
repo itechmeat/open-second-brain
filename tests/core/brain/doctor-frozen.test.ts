@@ -24,7 +24,8 @@ import {
 } from "../../../src/core/brain/doctor/frozen-check.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { frozenMarkerPath, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

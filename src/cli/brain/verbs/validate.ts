@@ -39,7 +39,8 @@ import {
   listDirtyMarkdownPaths,
   vaultRelativeOrNull,
 } from "../../../core/brain/vault-dirty.ts";
-import { brainVerbContext, ok, okJson, parse, usageError, pageLintOperations } from "../helpers.ts";
+import { brainVerbContext, parse, usageError, pageLintOperations } from "../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain validate --paths <path> [--paths <path>...] [--strict] [--vault <path>] [--json]\n" +

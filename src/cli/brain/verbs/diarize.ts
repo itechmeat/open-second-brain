@@ -11,15 +11,13 @@ import { diarize, DiarizationError } from "../../../core/brain/diarization.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  normalizeFlagString,
   openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 export async function cmdBrainDiarize(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

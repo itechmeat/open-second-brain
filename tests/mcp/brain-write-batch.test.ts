@@ -34,7 +34,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
 import { writeImagesDir } from "../../src/core/state/machine-state-paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { WRITE_BATCH_TOOLS } from "../../src/mcp/brain/write-batch-tools.ts";
 import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
 import { MAX_BATCH_OPERATIONS } from "../../src/core/brain/notes/write-batch.ts";
@@ -42,7 +42,7 @@ import * as ledger from "../../src/core/brain/idempotency-ledger.ts";
 import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/upkeep/page-lint.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

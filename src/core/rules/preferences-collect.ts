@@ -58,14 +58,14 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 
-import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../graph/agent-scope.ts";
+import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { GATE_MODE, type GateMode } from "../integrity/index.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 
 import { storeMemoryPages, type MemoryPage } from "./memory-pages.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { parsePreference, parsePreferenceMeta } from "./preference.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type { BrainPreference } from "../brain/types.ts";

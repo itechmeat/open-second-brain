@@ -55,7 +55,8 @@ import {
   saveWriteSession,
 } from "../../../src/core/brain/notes/write-session/store.ts";
 import type { WriteSessionRecord } from "../../../src/core/brain/notes/write-session/types.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   autoCloseRecalledGaps,
   GAP_TASK_CLOSED_RETENTION_MS,
@@ -65,7 +66,7 @@ import {
   promoteGapsToTasks,
   type GapRecallRetriever,
 } from "../../../src/core/search/gaps/gap-loop.ts";
-import type { RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet } from "../../../src/core/search/index.ts";
 import {
   archiveCapture,
   listAllCaptures,

@@ -54,15 +54,11 @@ import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pa
 import { withLogReadPass } from "../brain/log-days.ts";
 import { parseRetiredMeta } from "./preference.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "./preferences-collect.ts";
-import {
-  SUPERSEDED_BY_KEY,
-  buildChainLookup,
-  resolveChainTip,
-  type ChainLookup,
-} from "./lifecycle/tombstone-read.ts";
+import { SUPERSEDED_BY_KEY, resolveChainTip, type ChainLookup } from "../paths/index.ts";
+import { buildChainLookup } from "./lifecycle/tombstone-read.ts";
 import { filterExpired } from "./expiration.ts";
 
-import { BRAIN_TOMBSTONE_STATUS } from "../brain/types.ts";
+import { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
 import { brainActivePath, brainDirs, brainDirsOf } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";

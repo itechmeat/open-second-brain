@@ -58,7 +58,7 @@ import { pulseViewWriterRole, refreshPulse } from "../../../src/core/pulse/snaps
 import { PULSE_QUOTES } from "../../helpers/pulse-quotes.ts";
 import { runPulseDispatcher, testPulseCommand } from "../../../src/core/pulse/trigger-run.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 
 const CONFIG = "/a/config/that/is/never/read.yaml";
 

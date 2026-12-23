@@ -50,7 +50,8 @@ import { marginalValueStop } from "../../brain/marginal-value-stop.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";
 import { poolCoverageForRetry, runSubQueryPull } from "./second-pass.ts";
 import type { ValidityWindow } from "../validity.ts";
-import type { KeywordHit, Store } from "../store.ts";
+import type { KeywordHit } from "../store/keyword.ts";
+import type { Store } from "../store.ts";
 import type { ResolvedTimeRange } from "../time-range.ts";
 import type {
   IterativeRoundRecord,
@@ -58,11 +59,8 @@ import type {
   ResolvedSearchConfig,
   SearchOptions,
 } from "../types.ts";
-import {
-  ITERATIVE_RECALL_MAX_ROUNDS_CAP,
-  ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT,
-  SearchError,
-} from "../types.ts";
+import { ITERATIVE_RECALL_MAX_ROUNDS_CAP, ITERATIVE_RECALL_MAX_ROUNDS_DEFAULT } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 
 // The knob bounds live on the leaf config module (see its docblock);
 // re-exported here so a driver consumer reads one namespace.

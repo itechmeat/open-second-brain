@@ -1,7 +1,7 @@
 {
   "layer": "domain",
   "tier": 1,
-  "allow": ["core/paths", "core/rules", "core/text"],
+  "allow": ["core/fs", "core/paths", "core/rules", "core/text"],
   "exceptions": [
     {
       "imports": "core/audit/continuity/store.ts",
@@ -60,19 +60,7 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/privacy-markers.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/graph/relation-vocab.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/transport-reach.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/visibility.ts",
       "until": "core/graph claims this file and the import uses its door"
     },
     {
@@ -120,16 +108,8 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/vault-adapter/index.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/vault-unexaminable.ts",
-      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/vault.ts",

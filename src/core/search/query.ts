@@ -32,7 +32,7 @@ import { logDayReader } from "../brain/log-days.ts";
 import { ownerScopeView } from "../brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { reachView } from "../brain/reach-view.ts";
-import { resolvedTransportReach, type TransportReach } from "../graph/transport-reach.ts";
+import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
 import {
   chainVerdict,
   requirePolicyOperations,
@@ -42,7 +42,7 @@ import {
 } from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { BrainPreference, BrainRetired, BrainSignal } from "../brain/types.ts";
 
 // ----- Operations ------------------------------------------------------------

@@ -105,11 +105,8 @@ import { resolveSkillsDir } from "../config.ts";
 import { ensureInsideVault } from "../path-safety.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
 import { requireNextStep } from "../brain/next-step.ts";
-import {
-  BRAIN_PROCEDURES_REL,
-  BRAIN_SKILL_ACCEPT_JOURNAL_REL,
-  isValidSlug,
-} from "../brain/paths.ts";
+import { BRAIN_PROCEDURES_REL, BRAIN_SKILL_ACCEPT_JOURNAL_REL } from "../brain/path-constants.ts";
+import { isValidSlug } from "../brain/paths.ts";
 import {
   skillAcceptJournalPath,
   skillAcceptPriorContentPath,

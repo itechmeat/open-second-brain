@@ -12,13 +12,8 @@ import { vaultRelative } from "../core/path-safety.ts";
 import { formatFrontmatter } from "../core/vault.ts";
 import { readFileSync } from "node:fs";
 import { listLogMarkdownFiles } from "../core/brain/log-jsonl.ts";
-import {
-  preferencePath,
-  retiredPath,
-  validateIsoDate,
-  validateSlug,
-  BRAIN_PREFERENCES_REL,
-} from "../core/brain/paths.ts";
+import { preferencePath, retiredPath, validateIsoDate, validateSlug } from "../core/brain/paths.ts";
+import { BRAIN_PREFERENCES_REL } from "../core/brain/path-constants.ts";
 import type { RecordReads, SearchRecordsGroup } from "../core/search/index.ts";
 import { type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../core/brain/log-events-at-reach.ts";

@@ -10,16 +10,18 @@ import { regenerateActive } from "../../../../src/core/rules/active.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
 import { resolveAppendShardId } from "../../../../src/core/brain/ledger-shards.ts";
 import { logShardJsonlPath } from "../../../../src/core/brain/paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import {
   TombstoneError,
-  isTombstoned,
-  readLifecycleState,
-  resolveChainTip,
   resolveChainTipInVault,
   supersede,
   tombstone,
 } from "../../../../src/core/rules/lifecycle/tombstone.ts";
+import {
+  isTombstoned,
+  readLifecycleState,
+  resolveChainTip,
+} from "../../../../src/core/paths/index.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
 
 let vault: string;

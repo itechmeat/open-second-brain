@@ -12,13 +12,13 @@
  * single downward dependency direction.
  */
 
-import { resolvedTransportReach, type TransportReach } from "../core/graph/transport-reach.ts";
+import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import type { RequestIdentity, ToolScope } from "../core/serving/index.ts";
 import type { OutputSchema } from "./output-contract.ts";
 import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/brain/progress.ts";
 import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
-import type { HarnessId } from "../core/rules/scoped-rules.ts";
+import type { HarnessId } from "../core/paths/index.ts";
 import type { OwnerProtection } from "../core/paths/index.ts";
 import type { ReindexStartInput } from "../core/search/index.ts";
 import type { RuleCallerPort } from "../core/rules/index.ts";

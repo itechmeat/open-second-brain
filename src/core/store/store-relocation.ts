@@ -85,8 +85,8 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, removeTreeSync, renameWithRetry } from "../fs-atomic.ts";
 import { requireMembers } from "../paths/index.ts";
+import { MOVE_INTO_VAULT_COMMAND } from "./constants.ts";
 import {
-  MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,
   STORE_IDENTITY_FILE,
   STORE_LOCKS_DIR,
@@ -94,44 +94,34 @@ import {
   STORE_RELOCATED_FILE,
   STORE_SHARD_EXT,
   type StorePartition,
-} from "./constants.ts";
+} from "../store-engine/index.ts";
 import { recordHeldPartitions } from "./held-ledger.ts";
 import { STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
 import { acquireProcessLock } from "./process-lock.ts";
 import { bindRelocatedStoreIdentity } from "./store-identity.ts";
 import { createStoreTempFile, ensureStoreDir, openShardForAppend } from "./safe-fs.ts";
-import {
-  heldPartitions,
-  heldPartitionsChecked,
-  LinkedVaultStoreFolderError,
-  readStoreId,
-  StoreOpenError,
-} from "./store-open.ts";
+import { heldPartitions, readStoreId } from "./store-inspect.ts";
+import { heldPartitionsChecked } from "./store-open.ts";
+import { LinkedVaultStoreFolderError, StoreOpenError } from "../store-engine/index.ts";
 import {
   defaultStoreRoot,
   deviceStateDirFor,
-  partitionDir,
   shardLockTarget,
   vaultStoreRoot,
   type MachinePlace,
 } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import {
   readRelocatedMarker,
   relocatedRootOf,
-  relocationLockTarget,
   relocationOf,
   type RelocatedMarker,
-} from "./relocation-marker.ts";
+} from "./relocation-target.ts";
+import { relocationLockTarget } from "./relocation-marker.ts";
 
 export { MOVE_INTO_VAULT_COMMAND } from "./constants.ts";
-export {
-  readRelocatedMarker,
-  relocatedRootOf,
-  relocationLockTarget,
-  relocationRunning,
-  waitForRelocation,
-  type RelocatedMarker,
-} from "./relocation-marker.ts";
+export { readRelocatedMarker, relocatedRootOf, type RelocatedMarker } from "./relocation-target.ts";
+export { relocationLockTarget, relocationRunning, waitForRelocation } from "./relocation-marker.ts";
 import { deviceSwitchedHere, recordSwitchMarker } from "./store-only.ts";
 import {
   bindingNamesVault,

@@ -39,10 +39,11 @@ import { linkBelow, pathIsInside, realpathInsideVault } from "../path-safety.ts"
 
 import { MissingOperationError } from "../paths/index.ts";
 import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
-import { WRITE_LANE } from "../brain/freeze-marker.ts";
+import { WRITE_LANE } from "../store/freeze-gate.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
-import { BRAIN_ROOT_REL, secretFolderOf } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { secretFolderOf } from "../brain/path-constants.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";

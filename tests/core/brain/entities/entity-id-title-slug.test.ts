@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
-import { slugify } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 /** Three lowercase words of four cased letters outside the Latin script. */

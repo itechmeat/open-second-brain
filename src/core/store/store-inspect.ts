@@ -24,9 +24,10 @@ import {
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   type StorePartition,
-} from "./constants.ts";
+} from "../store-engine/index.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
-import { nativeStorePath, partitionDir, storesStateDir, type StateDirs } from "./store-paths.ts";
+import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /**
  * The store id in a partition's identity file; `null` when the partition is

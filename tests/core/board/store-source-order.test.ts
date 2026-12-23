@@ -24,7 +24,7 @@ import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brie
 import { buildTodayDashboard } from "../../../src/core/brain/temporal/today-dashboard.ts";
 import { weeklyBoard } from "../../../src/core/brain/temporal/weekly-brief.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";

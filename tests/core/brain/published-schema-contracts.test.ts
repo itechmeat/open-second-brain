@@ -36,11 +36,8 @@ import { preferencePath, processedSignalPath, signalPath } from "../../../src/co
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { buildRetentionReview } from "../../../src/core/rules/retention.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_RETIRED_REASON,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_APPLY_RESULT, BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import {
   buildComplexityReport,
   complexityPathFactors,

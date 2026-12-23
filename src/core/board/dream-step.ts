@@ -74,7 +74,7 @@ import type {
   DreamRunSummary,
 } from "../dream/index.ts";
 import { fenceUntrustedContent } from "../text/index.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import {
   MissingOperationError,
   requireBoardHost,

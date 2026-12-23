@@ -83,7 +83,7 @@ import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { parseSignal } from "../../../src/core/rules/signal.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../../../src/core/brain/types.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 

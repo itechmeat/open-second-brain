@@ -19,7 +19,7 @@ import { join, relative } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 

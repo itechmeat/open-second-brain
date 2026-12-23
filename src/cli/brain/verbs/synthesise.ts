@@ -1,5 +1,6 @@
 import { normaliseWikilinkTarget } from "../../../core/brain/wikilink.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 /**
  * `o2b brain synthesise <id> [--include-unlinked] [--vault PATH] [--json]`

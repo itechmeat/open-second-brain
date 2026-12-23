@@ -7,8 +7,8 @@
  */
 
 import { appendRecord } from "../../store/appender.ts";
-import type { StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import type { StoreHandle } from "../../store/store-open.ts";

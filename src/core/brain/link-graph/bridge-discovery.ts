@@ -43,7 +43,8 @@ import type {
   ClaimsSchemaPackGroup,
   SchemaPack,
 } from "../../claims/index.ts";
-import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
+import { OPERATION } from "../policy/index.ts";
+import { progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
 import {
   assertLaneWrite,
   readLaneText,

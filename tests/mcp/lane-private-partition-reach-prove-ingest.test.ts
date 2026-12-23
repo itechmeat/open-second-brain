@@ -21,8 +21,9 @@ import { manifestPath } from "../../src/core/sources/ingest/content-manifest.ts"
 import { sourcePagePath } from "../../src/core/brain/paths.ts";
 import { normalizeSourceIdentity } from "../../src/core/sources/intake/source-trust.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";
-import { slugify, titleKeySlug } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { moveLanePage } from "../../src/core/store/lane-pages.ts";
+import { slugify, titleKeySlug } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

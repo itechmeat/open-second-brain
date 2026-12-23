@@ -43,7 +43,7 @@ import {
 } from "../../../src/core/rules/lifecycle/edit-history.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { routeSignalState } from "../../../src/core/rules/signal-state.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPreferences } from "../../../src/core/store/read/preferences.ts";
 import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";

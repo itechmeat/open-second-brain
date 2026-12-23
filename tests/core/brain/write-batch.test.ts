@@ -43,14 +43,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import {
-  applyWriteBatch,
-  WRITE_BATCH_RECEIPT_STATUS,
-  WriteBatchError,
-  type WriteOperation,
-} from "../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch, type WriteOperation } from "../../../src/core/brain/notes/write-batch.ts";
+import { WRITE_BATCH_RECEIPT_STATUS, WriteBatchError } from "../../../src/core/paths/index.ts";
 import { parseFrontmatterText, parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
-import { PRIVACY_MARKER_KEYS } from "../../../src/core/graph/privacy-markers.ts";
+import { PRIVACY_MARKER_KEYS } from "../../../src/core/paths/index.ts";
 import {
   ORIGIN_CHANNEL,
   clearOriginChannel,

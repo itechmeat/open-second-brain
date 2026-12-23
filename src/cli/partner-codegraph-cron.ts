@@ -35,12 +35,12 @@ import {
   parseRecipeFormat,
   renderCronRecipe,
   renderSystemdTimer,
-  shellQuote,
   singleLinePath,
   type CronRecipeOptions,
   type CronRecipeSpec,
   type RecipeFormat,
 } from "./cron-recipe.ts";
+import { shellQuote } from "../core/shell-quote.ts";
 import { CODEGRAPH_CLI } from "../core/project-history/partner/codegraph.ts";
 import { GRAPH_HEALTH_CODES } from "../core/project-history/partner/codegraph-health.ts";
 

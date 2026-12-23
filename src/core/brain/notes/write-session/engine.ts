@@ -36,7 +36,7 @@ import {
 } from "../../../paths/index.ts";
 import { assertStandingRulesNotTargeted } from "../../paths.ts";
 import { appendLogEvent } from "../../log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../paths/index.ts";
 import { createWriteSession, readWriteSession, saveWriteSession } from "./store.ts";
 import { heldPanelDefaultNameAtReach } from "./panel-target.ts";
 import {

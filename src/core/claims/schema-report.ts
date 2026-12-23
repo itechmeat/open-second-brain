@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { listVaultPages } from "../vault.ts";
 import { hostPathFreeReason } from "../brain/host-path-free.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { brainDirs, vaultRelative } from "../brain/paths.ts";
+import { brainDirs } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { BRAIN_LOG_EVENT_KIND_SET } from "../brain/types.ts";
 import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
 import {
@@ -18,7 +19,7 @@ import { privateWithheld } from "../store/caller-reach.ts";
 import { readStoreLogEventsReport } from "../store/read/log-events.ts";
 import { fencedLineMask, normalizeSchemaToken, type FrontmatterMap } from "../text/index.ts";
 import type { BrainSchemaDeclarations } from "../paths/index.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 
 export interface SchemaTokenUsage {
   readonly token: string;

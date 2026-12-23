@@ -392,7 +392,6 @@
 {"rule":"D1","file":"tests/core/pulse/writing-language.test.ts","target":"src/core/pulse/trigger-run.ts"}
 {"rule":"D1","file":"tests/core/pulse/writing-language.test.ts","target":"src/core/pulse/trigger.ts"}
 {"rule":"D1","file":"tests/core/store/format-doc.test.ts","target":"src/core/pulse/constants.ts"}
-{"rule":"D1","file":"tests/core/unicode-property-rules.test.ts","target":"src/core/pulse/name-rule.ts"}
 {"rule":"D1","file":"tests/core/unicode-property-rules.test.ts","target":"src/core/pulse/text-shape.ts"}
 {"rule":"D1","file":"tests/core/view/decisions-page.test.ts","target":"src/core/pulse/constants.ts"}
 {"rule":"D1","file":"tests/core/view/decisions-page.test.ts","target":"src/core/pulse/fold.ts"}

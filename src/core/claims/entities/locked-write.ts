@@ -15,15 +15,15 @@
  * refuses a version that lands after it. Order: lock, base, re-read, write.
  */
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { brainRelOf } from "../../store/lane-entry-store.ts";
 import {
   LaneEntryChangedError,
   parseLanePage,
   readLaneBase,
   withLaneLock,
-  type LaneEntrySnapshot,
 } from "../../store/lane-pages.ts";
+import type { LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
 import { parseEntityFile } from "./index-builder.ts";
 import { BRAIN_ENTITY_KIND, type BrainEntity } from "./types.ts";
 

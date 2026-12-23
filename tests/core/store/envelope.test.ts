@@ -4,20 +4,22 @@ import {
   BLOB_REF_KEY,
   ENVELOPE_FIELDS,
   STORE_FORMAT_VERSION,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
 import {
   BODY_TOO_DEEP_REASON,
   bodyChecksum,
   bodyTooDeep,
   buildRecord,
   canonicalBodyText,
-  compareRecords,
-  EnvelopeError,
   isBlobRef,
   isRecordLabel,
   RECORD_KIND_RE,
-  verifyEnvelope,
 } from "../../../src/core/store/envelope.ts";
+import {
+  compareRecords,
+  EnvelopeError,
+  verifyEnvelope,
+} from "../../../src/core/store-engine/index.ts";
 import {
   buildRecord as engineBuildRecord,
   isUlid,

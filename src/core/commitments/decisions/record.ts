@@ -23,19 +23,20 @@
  */
 
 import { originFields, type RecordOrigin } from "../../brain/record-origin.ts";
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import { resolveAgentName } from "../../config.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import {
   keepHeldFieldsInText,
   claimedTitleSlot,
   locateTitledPage,
-  titleSlug,
   type TitledPageLocation,
   type TitledPageLookup,
 } from "../../vault.ts";
+import { titleSlug } from "../../text/index.ts";
 import { appendLogEvent } from "../../brain/log.ts";
-import { addObligation, ObligationError, obligationSlotPlan } from "../obligations.ts";
+import { addObligation, obligationSlotPlan } from "../obligations.ts";
+import { ObligationError } from "../obligation-occurrence.ts";
 import {
   decisionPath,
   decisionsDir,
@@ -45,8 +46,9 @@ import {
 } from "../../brain/paths.ts";
 import { BRAIN_DECISIONS_REL } from "../../brain/path-constants.ts";
 import { DECISION_SIMILARITY_THRESHOLD, jaccard, tokenise } from "../../text/index.ts";
-import { isoSecond } from "../../brain/time.ts";
-import { BRAIN_LOG_EVENT_KIND, type BrainCommitmentTier } from "../../brain/types.ts";
+import { isoSecond } from "../../paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import type { BrainCommitmentTier } from "../../brain/types.ts";
 import { readCommitmentTier, validateCommitmentTier } from "../../rules/commitment.ts";
 import {
   appendDecisionChangeReceipt,

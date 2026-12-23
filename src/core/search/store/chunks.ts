@@ -7,7 +7,7 @@
 
 import { Database } from "bun:sqlite";
 
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import { CHUNK_HOLDS_TABLE, chunkFtsOverride } from "../schema.ts";
 import { pathPrefixRange } from "./path-prefix.ts";
 import { beginStep } from "./atomic.ts";

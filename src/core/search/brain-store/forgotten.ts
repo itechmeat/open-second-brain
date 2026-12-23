@@ -55,7 +55,7 @@ import {
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
 } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { foldPreferences } from "../../store/fold-preferences.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import {
@@ -64,7 +64,7 @@ import {
   LANE_ENTRY_REMOVE_KIND,
 } from "../../store/lane-records.ts";
 import { brainRelOfEntry } from "../../store/lane-paths.ts";
-import { BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { isVoidingFoldInput, voidedRecordIds } from "../../store/removal-backlog.ts";
 
 export { isVoidingFoldInput as isForgettingFoldInput };

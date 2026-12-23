@@ -17,7 +17,8 @@ import { join, posix } from "node:path";
 
 import { listLaneFiles } from "../store/lane-pages.ts";
 
-import { BRAIN_ROOT_REL, BRAIN_SCOPED_RULES_DIR } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_SCOPED_RULES_DIR } from "../brain/path-constants.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
 import { SCOPED_RULE_AXES, SCOPED_RULE_AXIS, type ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { brainScopedRulePath, brainScopedRulesDir } from "../brain/paths.ts";
@@ -67,7 +68,7 @@ import type { HarnessId } from "../paths/index.ts";
 
 // ---------- Keys ----------
 
-export { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "./scoped-rule-key.ts";
+export { SCOPED_RULE_KEY_MAX_CHARS, scopedRuleKey } from "../text/index.ts";
 
 // ---------- Cap ----------
 

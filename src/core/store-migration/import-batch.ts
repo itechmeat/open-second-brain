@@ -16,15 +16,18 @@
  * journal rows it did not write yet.
  */
 
-import { appendRecords, PartitionUnavailableError, type AppendInput } from "../store/appender.ts";
+import { appendRecords, type AppendInput } from "../store/appender.ts";
+import { PartitionUnavailableError } from "../store-engine/index.ts";
 import { endPrivacyBatchChunk } from "../store/reference-privacy.ts";
-import { VAULT_ID_FIELD, type StorePartition } from "../store/constants.ts";
+import { VAULT_ID_FIELD } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { LegacyItem } from "./destinations.ts";
 import { appendJournalRows, journalSet, type Journal, type JournalRow } from "./journal.ts";
 import type { JournalScope } from "./journal-scope.ts";
-import { LEGACY_DEVICE_FIELD, MIGRATED_FIELD } from "./migration-records.ts";
+import { LEGACY_DEVICE_FIELD } from "../store/lane-records.ts";
+import { MIGRATED_FIELD } from "../store/constants.ts";
 
 /** How many planned items wait before they are written. */
 export const IMPORT_BATCH_ITEMS = 512;

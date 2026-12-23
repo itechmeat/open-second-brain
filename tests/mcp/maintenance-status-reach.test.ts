@@ -33,7 +33,7 @@ import { dirname, join } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { MAINTENANCE_VERDICT, appendJournal } from "../../src/core/upkeep/maintenance/journal.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { ADMIN_TOOLS } from "../../src/mcp/brain/admin-tools.ts";

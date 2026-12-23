@@ -6,7 +6,8 @@ import {
 } from "../../../core/brain/log-chain.ts";
 import { brainDirs } from "../../../core/brain/paths.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
-import { brainVerbContext, fail, info, parse, writeJson } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, info, writeJson } from "../../output.ts";
 
 /**
  * `o2b brain log <verb>` (who-wrote-what, Task E) - the operator surface

@@ -33,7 +33,7 @@ import {
   SELF_HEAL_REINDEX_SURFACE,
   SELF_HEAL_SPAWN,
 } from "../../../src/core/maintenance/self-heal-reindex.ts";
-import { STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { autoLegacyRemovalLogPath } from "../../../src/core/store-migration/auto-removal-notice.ts";
 import {
   autoMigrationLockPath,

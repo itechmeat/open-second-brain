@@ -29,8 +29,8 @@ import {
   JSONL_LEDGER_EXT,
   readShardLinesByShard,
   resolveAppendShardId,
-  shardedFileName,
 } from "../../brain/ledger-shards.ts";
+import { shardedFileName } from "../../paths/index.ts";
 import { appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 

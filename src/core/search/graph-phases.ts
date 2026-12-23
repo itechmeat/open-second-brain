@@ -8,7 +8,7 @@
 import { applyRelationPolarity } from "./relation-polarity.ts";
 import { Store } from "./store.ts";
 import { expandByTraversal, type TraversalOptions } from "./traversal.ts";
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 /**
  * Walk outbound links from the ranked hits and merge in related

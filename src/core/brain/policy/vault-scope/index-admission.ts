@@ -21,7 +21,7 @@ import {
   BRAIN_PAYLOADS_REL,
   BRAIN_STATE_REL,
 } from "../../paths.ts";
-import { STORE_VAULT_DIR } from "../../../store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../fs/index.ts";
 import { pathCovers } from "./defaults.ts";
 
 export interface AdmissionVerdict {

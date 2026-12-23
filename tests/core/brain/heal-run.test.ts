@@ -14,8 +14,8 @@ import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import {
   createSafeguard,
   SafeguardTimeoutError,
-  type Safeguard,
 } from "../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../src/core/integrity/index.ts";
 
 let vault: string;
 

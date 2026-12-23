@@ -60,9 +60,9 @@ import {
   type CreateNoteIfExists,
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { normalizeAgentArgument } from "../../agent-identity.ts";
-import { normalizeAgentScope } from "../../graph/agent-scope.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
+import { normalizeAgentScope } from "../../paths/index.ts";
 import { GATE_MODE } from "../../integrity/index.ts";
 import { ensureInsideVault, realVaultRelative } from "../../path-safety.ts";
 import { assertVaultPresent } from "../../vault-unexaminable.ts";
@@ -77,7 +77,8 @@ import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { formatFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
-import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
+import { BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { NoteOwnerGatePolicy, NoteTargetPolicy, NoteWritePolicy } from "./note-walk.ts";
@@ -89,7 +90,8 @@ import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { createNotePrivacy } from "./create-note-privacy.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import { assertStagedTargetsAtReach, stageForReview } from "./pending/pending-lanes.ts";
-import { substrateSubject, type WriteSubject } from "../../audit/receipts/types.ts";
+import { substrateSubject } from "../../audit/receipts/types.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 
 export { CreateNoteError } from "../../paths/index.ts";
 

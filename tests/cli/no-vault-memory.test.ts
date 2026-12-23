@@ -9,10 +9,8 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  isStoreRecordPath,
-  STORE_CATCH_UP_INTERVAL_ENV,
-} from "../../src/core/search/brain-store/constants.ts";
+import { isStoreRecordPath } from "../../src/core/sources/provenance/store-record-path.ts";
+import { STORE_CATCH_UP_INTERVAL_ENV } from "../../src/core/search/brain-store/constants.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";

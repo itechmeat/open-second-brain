@@ -18,7 +18,7 @@
  * factory) so a vault that never enables rerank pays nothing.
  */
 
-import type { OpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
+import type { OpenAiCompatEndpoint } from "../../egress/http-endpoint.ts";
 import type { RerankProvider } from "./contract.ts";
 
 /**

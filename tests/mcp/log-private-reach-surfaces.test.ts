@@ -19,13 +19,10 @@ import {
   writePreferencePageText,
 } from "../../src/core/rules/preference-page-write.ts";
 import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../src/core/brain/types.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { ledgerRowRecord } from "../../src/core/store/dual-write-records.ts";
 import { withOperationPrivacy } from "../../src/core/store/operation-scope.ts";

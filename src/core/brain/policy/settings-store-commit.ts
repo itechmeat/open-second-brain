@@ -6,8 +6,8 @@
  * cohesion: this is the only part that builds and appends records.
  */
 
+import { AUTHORITY_FIELD } from "../../store-engine/index.ts";
 import {
-  AUTHORITY_FIELD,
   SETTING_ENTRY_KIND,
   SETTING_DREAM_AUTO,
   SETTING_SET_KIND,

@@ -7,14 +7,14 @@ import { defaultConfigPath } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import "../../core/maintenance/board-dream-work.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { openTopics, type NoteTopicOutcome } from "../../core/topics/index.ts";
 import { resolve } from "node:path";
 import { resolveAgentName } from "../../core/config.ts";
 import type { AppendApplyEvidenceInput } from "../../core/rules/index.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { BRAIN_APPLY_RESULT, type BrainApplyResult } from "../../core/brain/types.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";

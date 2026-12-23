@@ -12,7 +12,7 @@ import { join, sep } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
 import { ledgerRowRecord } from "../../../src/core/store/dual-write-records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import {

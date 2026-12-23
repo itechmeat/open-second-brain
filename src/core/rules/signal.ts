@@ -35,11 +35,8 @@ import {
   type PlatformDirsEnv,
 } from "../paths/index.ts";
 import { dualWrite } from "../store/dual-write.ts";
-import {
-  isPrivateFrontmatter,
-  signalRecord,
-  type SignalRawShape,
-} from "../store/dual-write-records.ts";
+import { isPrivateFrontmatter } from "../store/private-page.ts";
+import { signalRecord, type SignalRawShape } from "../store/dual-write-records.ts";
 import {
   callerInput,
   operationPrivacy,
@@ -57,7 +54,7 @@ import { existsSync } from "node:fs";
 import { join, posix, relative, resolve } from "node:path";
 
 import type { WriteSubject } from "../audit/receipts/types.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { CODEC_VERSION, SCOPE_MAX_LEN, compress, expand } from "../text/index.ts";
 
@@ -76,14 +73,16 @@ import {
   originChannelStamp,
   type OriginChannelStamp,
 } from "../origin-channel.ts";
-import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
+import { normalizeExpirationDate } from "./expiration.ts";
 import {
   formatFrontmatter,
   parseFrontmatter,
   parseFrontmatterText,
   writeFrontmatterAtomic,
 } from "../vault.ts";
-import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
+import { requireObsidianTagValue } from "../text/index.ts";
+import { scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
 import { REVIEW_LANE } from "../paths/index.ts";
 import {
   requireRulePolicyMembers,
@@ -91,12 +90,8 @@ import {
   resolveWriteDisposition,
   type WriteDispositionPolicy,
 } from "./write-disposition.ts";
-import {
-  allocateAndCreate,
-  brainDirsForWrite,
-  validateIsoDate,
-  BRAIN_INBOX_REL,
-} from "../brain/paths.ts";
+import { allocateAndCreate, brainDirsForWrite, validateIsoDate } from "../brain/paths.ts";
+import { BRAIN_INBOX_REL } from "../brain/path-constants.ts";
 import { BRAIN_PENDING_REL } from "../brain/path-constants.ts";
 import { allocateRecordName, deviceTaggedSlug } from "../brain/record-name.ts";
 import { classifyDurability, resolveDurabilityDenylist } from "./gates/durability.ts";
@@ -105,13 +100,12 @@ import {
   validateSchemaToken,
   type BrainSchemaVocabulary,
 } from "../paths/index.ts";
+import { BRAIN_SIGNAL_SIGN, type BrainSignalSign } from "../paths/index.ts";
 import {
-  BRAIN_SIGNAL_SIGN,
   BRAIN_SIGNAL_SOURCE_TYPE,
   BRAIN_SIGNAL_SOURCE_TYPES,
   isBrainSignalSourceType,
   type BrainSignal,
-  type BrainSignalSign,
   type BrainSignalSourceType,
 } from "../brain/types.ts";
 

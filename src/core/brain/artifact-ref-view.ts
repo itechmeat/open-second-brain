@@ -32,7 +32,7 @@
 import { resolve } from "node:path";
 
 import { pathIsInside } from "../path-safety.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   artifactRefScope,
   type LaneRefMatch,

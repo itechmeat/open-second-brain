@@ -15,7 +15,7 @@ import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter, readViewWriter, requestViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 

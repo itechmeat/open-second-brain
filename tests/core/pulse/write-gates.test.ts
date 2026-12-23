@@ -10,7 +10,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";

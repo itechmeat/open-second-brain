@@ -7,7 +7,7 @@
  */
 
 import type { BoardStoreSource } from "../../board/index.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";

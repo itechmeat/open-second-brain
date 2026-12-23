@@ -10,7 +10,8 @@ import {
   type GenerationUsage,
 } from "../../../core/brain/generation-reports.ts";
 import type { ContinuitySourceRef } from "../../../core/audit/continuity/types.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainGenerationReports(argv: string[]): Promise<number> {
   const subcommand = argv[0];

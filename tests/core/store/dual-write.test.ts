@@ -35,10 +35,10 @@ import {
 } from "../../../src/core/delivery/pinned.ts";
 import {
   moveToRetired,
-  normalizeDerivedKeys,
   preferencePrivacy,
   writePreference,
 } from "../../../src/core/rules/preference.ts";
+import { normalizeDerivedKeys } from "../../../src/core/store/preference-fields.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { clearOriginChannel, setOriginChannel } from "../../../src/core/origin-channel.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
@@ -61,12 +61,9 @@ import {
 import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
-import {
-  preferenceFields,
-  isPrivateFrontmatter,
-  isPrivatePageFile,
-} from "../../../src/core/store/dual-write-records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { preferenceFields } from "../../../src/core/store/dual-write-records.ts";
+import { isPrivateFrontmatter, isPrivatePageFile } from "../../../src/core/store/private-page.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldPinned } from "../../../src/core/store/fold-pinned.ts";
 import { foldPreferences } from "../../../src/core/store/fold-preferences.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";

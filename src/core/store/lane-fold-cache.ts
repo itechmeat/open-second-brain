@@ -39,8 +39,9 @@ import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 import { privateWithheld } from "./caller-reach.ts";
-import { STORE_PARTITIONS, type Authority, type StorePartition } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import type { Authority } from "./constants.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import {
   foldLaneEntries,
@@ -53,14 +54,9 @@ import { CONTENT_QUARANTINE_KIND, quarantinedTargets, REPAIR_UNDO_KIND } from ".
 import { quarantineStamp } from "./shard-quarantine.ts";
 import { protectionStore, StoreUnavailableError } from "./read/protection-store.ts";
 import { listShards } from "./shard-list.ts";
-import type { StoreInspection } from "./store-open.ts";
-import {
-  partitionDir,
-  blobStamp,
-  pendingBlobStampLines,
-  storesStateDir,
-  type StateDirs,
-} from "./store-paths.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { blobStamp, pendingBlobStampLines, storesStateDir, type StateDirs } from "./store-paths.ts";
 
 export interface LaneFolded {
   readonly fingerprint: string;

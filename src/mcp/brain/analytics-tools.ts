@@ -14,11 +14,9 @@ import {
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
-import {
-  type FrontmatterCache,
-  isPathReadableAtReach,
-} from "../../core/sources/provenance/reach-read.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
+import { isPathReadableAtReach } from "../../core/sources/provenance/reach-read.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
@@ -46,13 +44,8 @@ import {
 } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import type { ArtifactRef } from "../../core/brain/artifact-ref-view.ts";
-import {
-  eventsAtReach,
-  logEntriesFor,
-  recordReadable,
-  recordRefs,
-  requestRefView,
-} from "./reach-events.ts";
+import { eventsAtReach, logEntriesFor, recordReadable, requestRefView } from "./reach-events.ts";
+import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import {
   readableAtContextReachOrUndefined,
   recordedRefShown,

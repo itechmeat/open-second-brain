@@ -21,7 +21,7 @@ import { entityBaseId } from "./batch-allocation.ts";
 import { join } from "node:path";
 import { statSync } from "node:fs";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { stampKey } from "../../fs/index.ts";
@@ -89,11 +89,10 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   laneStoreStamp,
   writeLanePage,
-  type LaneEntrySnapshot,
 } from "../../store/lane-pages.ts";
+import { lanePagesInStore, type LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { assertEntryShareableAtReach } from "../../store/lane-reach-guard.ts";
 import { isoSecondAt } from "../../paths/index.ts";

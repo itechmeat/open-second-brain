@@ -12,7 +12,7 @@ import {
   writeSignal,
   type WriteSignalInput,
 } from "../../src/core/rules/signal.ts";
-import { TagSyntaxError } from "../../src/core/brain/tag-syntax.ts";
+import { TagSyntaxError } from "../../src/core/text/index.ts";
 
 let tmp: string;
 

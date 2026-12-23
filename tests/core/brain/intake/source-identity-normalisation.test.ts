@@ -37,7 +37,7 @@ import {
   classifySourceOrigin,
   normalizeSourceIdentity,
 } from "../../../../src/core/sources/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../../../src/core/text/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

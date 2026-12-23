@@ -27,10 +27,10 @@ import {
 } from "../../../src/core/rules/preference.ts";
 import {
   BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
 } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

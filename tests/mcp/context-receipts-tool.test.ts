@@ -7,7 +7,7 @@ import { emitContextReceipt } from "../../src/core/audit/context-receipts.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { emitObservedUse } from "../../src/core/audit/observed-use.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";

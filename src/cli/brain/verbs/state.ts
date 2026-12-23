@@ -6,15 +6,9 @@ import {
   writeExactState,
 } from "../../../core/brain/exact-state.ts";
 import { HeldPageUnreadableError } from "../../../core/vault.ts";
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  usageError,
-} from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 /**
  * `o2b brain state` - the overwrite-only exact-state lane (t_b0c9d0a3).

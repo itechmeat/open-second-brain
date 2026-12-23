@@ -20,19 +20,19 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
+import { renderDigest } from "../core/delivery/digest.ts";
+import type { RenderDigestOptions } from "../core/delivery/digest-types.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
-import {
-  MAINTENANCE_COLLECT_POLICY_MEMBERS,
-  type MaintenanceCollectPolicy,
-} from "../core/upkeep/maintenance/collect.ts";
+import { MAINTENANCE_COLLECT_POLICY_MEMBERS } from "../core/upkeep/maintenance/collect.ts";
+import type { MaintenanceCollectPolicy } from "../core/upkeep/index.ts";
 import {
   computeBrainStatus,
   MAINTENANCE_DEBT_STATUS,
   type BrainStatusSnapshot,
 } from "../core/delivery/status.ts";
-import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_ROOT_REL } from "../core/brain/paths.ts";
-import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
+import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE } from "../core/brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../core/fs/index.ts";
+import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";

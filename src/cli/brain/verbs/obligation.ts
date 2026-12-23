@@ -14,15 +14,9 @@ import {
   type ObligationListItem,
   type ObligationPage,
 } from "../../../core/commitments/obligations.ts";
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 function pageJson(page: ObligationPage): Record<string, unknown> {
   return {

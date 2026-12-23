@@ -17,14 +17,9 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import type { ClaimGraph, ClaimGraphStorePages, ClaimNode } from "../../../core/claims/index.ts";
 import { storeRecordPages } from "../../../core/rules/memory-pages.ts";
-import {
-  brainVaultFor,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainVault,
-} from "../helpers.ts";
+import { brainVaultFor, parse, resolveBrainVault } from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 
 const USAGE_ERROR_EXIT = 2;
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;

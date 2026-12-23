@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 
 import {
   listSecretReferences,
-  parseSecretReference,
   redactKnownSecretValues,
   resolveSecretReference,
+} from "../../src/core/brain/secrets/secret-ref.ts";
+import {
+  parseSecretReference,
   storeSecretName,
   SecretReferenceError,
-} from "../../src/core/brain/secrets/secret-ref.ts";
+} from "../../src/core/paths/index.ts";
 import * as paths from "../../src/core/paths/index.ts";
 import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 

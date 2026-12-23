@@ -30,9 +30,10 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord, type AppendResult } from "../../store/appender.ts";
-import { AUTHORITY_FIELD, type Authority } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
-import { compareRecords } from "../../store/envelope.ts";
+import { AUTHORITY_FIELD } from "../../store-engine/index.ts";
+import type { Authority } from "../../store/constants.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import { compareRecords } from "../../store-engine/index.ts";
 import { observeClock } from "../../store/clock-store.ts";
 import { parseHlc } from "../../store-engine/index.ts";
 import { isLockContention } from "../../store/local-lock.ts";
@@ -40,7 +41,7 @@ import { acquireProcessLock } from "../../store/process-lock.ts";
 import { readShard } from "../../store/reader.ts";
 import { listShards } from "../../store/shard-list.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../../paths/index.ts";
 import {
   DREAM_OWNER_CLAIM_KIND,

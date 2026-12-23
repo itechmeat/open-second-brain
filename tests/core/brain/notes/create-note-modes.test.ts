@@ -38,13 +38,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import {
-  createNote,
-  CreateNoteError,
-  type CreateNoteResult,
-} from "../../../../src/core/brain/notes/create-note.ts";
+import { createNote, type CreateNoteResult } from "../../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../../src/core/paths/index.ts";
 import { listNoteWrites } from "../../../../src/core/brain/notes/write-log.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../../../../src/core/paths/index.ts";
 
 /**
  * One raw C0 control character, built rather than typed so it is

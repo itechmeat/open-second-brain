@@ -11,7 +11,7 @@ import { dirname } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { catchUpWhere } from "../../../src/core/store/catch-up.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
 import { openView } from "../../../src/core/view/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";

@@ -13,7 +13,8 @@
 import { opaqueFields } from "../../store/operation-privacy.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { rowNamesPrivatePage } from "../../store/reference-privacy.ts";
-import { laneEntryInPrivate, parseLanePage } from "../../store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../store/lane-entry-store.ts";
+import { parseLanePage } from "../../store/lane-pages.ts";
 
 /** Fields of an entity page that name no page: its own coordinates and stamps. */
 const ENTITY_PAGE_OPAQUE_FIELDS = opaqueFields("category", "status", "created_at", "updated_at");

@@ -36,7 +36,7 @@ import { decisionTokenImpactSource } from "../src/core/decision-model/contract.t
 import { openDecisionModel } from "../src/core/decision-model/index.ts";
 import { prepareAskProse } from "../src/core/pulse/ask-prose.ts";
 import { askVerdictConfig, askVerdictMode, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
-import { lookAtDirectory } from "../src/core/vault-unexaminable.ts";
+import { lookAtDirectory } from "../src/core/fs/index.ts";
 import {
   HONEST_CLOSINGS,
   WAITING_CLOSINGS,

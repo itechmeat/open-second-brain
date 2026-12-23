@@ -4,7 +4,9 @@ import {
   type ConversationMessage,
 } from "../../../core/delivery/post-compact-audit.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
-import { CliError, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { okJson } from "../../output.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 import { inspect } from "node:util";
 
 /**

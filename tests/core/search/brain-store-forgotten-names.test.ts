@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
@@ -16,7 +16,7 @@ import { reindexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

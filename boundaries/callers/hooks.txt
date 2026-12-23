@@ -16,6 +16,5 @@ src/core/lock-wait-allowance.ts
 src/core/migration-gate.ts
 src/core/path-safety.ts
 src/core/types.ts
-src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts

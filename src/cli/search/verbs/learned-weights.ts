@@ -6,14 +6,8 @@
  */
 
 import type { LearnedWeights } from "../../../core/search/index.ts";
-import {
-  CliError,
-  flagBoolean,
-  flagString,
-  parseFlags,
-  resolveConfig,
-  VAULT_FLAGS,
-} from "../helpers.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
+import { flagBoolean, flagString, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { reindexStartInput } from "../../helpers.ts";
 

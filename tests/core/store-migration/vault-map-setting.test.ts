@@ -19,11 +19,8 @@ import { join } from "node:path";
 import { unsetBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { VAULT_MAP_SETTING } from "../../../src/core/paths/index.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
-import {
-  SETTING_SET_KIND,
-  SETTING_UNSET_KIND,
-  STORE_LINE_CAP_BYTES,
-} from "../../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";
+import { STORE_LINE_CAP_BYTES } from "../../../src/core/store-engine/index.ts";
 import { blobPath } from "../../../src/core/store/store-paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

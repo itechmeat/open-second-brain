@@ -36,7 +36,7 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { parseJournalVault, type JournalVault } from "./migration-records.ts";
+import { parseJournalVault, type JournalVault } from "../store/lane-records.ts";
 
 export { parseJournalVault, type JournalVault };
 

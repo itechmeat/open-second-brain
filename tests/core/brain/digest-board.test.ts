@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { renderDigest } from "../../helpers/topic-review.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/paths/index.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";

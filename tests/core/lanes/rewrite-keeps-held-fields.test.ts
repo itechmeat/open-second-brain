@@ -44,7 +44,7 @@ import {
 } from "../../../src/core/commitments/triggers/store.ts";
 import { defaultConfigPath, resolveAgentName } from "../../../src/core/config.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

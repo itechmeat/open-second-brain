@@ -26,13 +26,15 @@ import {
   isEnvelopeFile,
   readEnvelope,
   SecretEnvelopeError,
-  SecretStoreLockedError,
-  SECRET_STORE_PASSPHRASE_ENV,
   unlockKeyfile,
   unwrapKeyfileToRaw,
   verifyKeyfilePassphrase,
   wrapKeyfile,
 } from "../../../../src/core/brain/secrets/envelope.ts";
+import {
+  SecretStoreLockedError,
+  SECRET_STORE_PASSPHRASE_ENV,
+} from "../../../../src/core/paths/index.ts";
 import { loadOrCreateKey } from "../../../../src/core/brain/secrets/crypto.ts";
 import { secretsDir } from "../../../../src/core/brain/secrets/store.ts";
 import { encryptValue } from "../../../../src/core/brain/secrets/value-cipher.ts";

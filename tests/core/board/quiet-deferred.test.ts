@@ -19,7 +19,7 @@ import { quietCardQuestions, runBoardDreamStep } from "../../../src/core/board/d
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
 import { dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";

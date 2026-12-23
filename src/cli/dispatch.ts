@@ -44,10 +44,10 @@ import type {
   ReadinessStatus,
   SelftestReport,
 } from "../core/install/index.ts";
-import type { HarnessId } from "../core/rules/scoped-rules.ts";
+import type { HarnessId } from "../core/paths/index.ts";
 
+import { ConfigReadError } from "../core/paths/index.ts";
 import {
-  ConfigReadError,
   configuredVaultKey,
   defaultConfigPath,
   discoverConfig,
@@ -93,10 +93,10 @@ import {
   requireVault,
   resolveOptionalVault,
   resolveSemanticConfigState,
-  sortedReplacer,
   searchConfigOperations,
 } from "./helpers.ts";
-import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
+import { VaultUnexaminableError } from "../core/fs/index.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";

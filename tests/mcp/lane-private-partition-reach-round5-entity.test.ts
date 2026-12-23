@@ -19,11 +19,8 @@ import {
 } from "../../src/core/claims/entities/registry.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../src/core/store/lane-reach-guard.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { AGENT, REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 

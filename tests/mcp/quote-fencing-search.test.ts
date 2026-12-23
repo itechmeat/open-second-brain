@@ -29,10 +29,10 @@ import { pageOriginForDelivery } from "../../src/core/sources/provenance/page-or
 import { addRecallSource } from "../../src/core/brain/portability/recall-sources.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { UNTRUSTED_SOURCE_TAG } from "../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG } from "../../src/core/text/index.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";

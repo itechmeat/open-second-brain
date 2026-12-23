@@ -45,7 +45,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import {
   formatFrontmatter,
@@ -60,24 +60,19 @@ import {
   locateTitledPage,
   parseFrontmatterText,
   titleIdentity,
-  titleSlug,
   type TitledPageLocation,
   type TitledPageLookup,
 } from "../vault.ts";
-import {
-  pledgePath,
-  pledgesArchiveDir,
-  pledgesDir,
-  validateIsoDate,
-  BRAIN_PLEDGES_REL,
-} from "../brain/paths.ts";
+import { titleSlug } from "../text/index.ts";
+import { pledgePath, pledgesArchiveDir, pledgesDir, validateIsoDate } from "../brain/paths.ts";
+import { BRAIN_PLEDGES_REL } from "../brain/path-constants.ts";
 import {
   remoteDenyVisibilityTokens,
   strictestVisibilityOf,
   withConfigFile,
 } from "../paths/index.ts";
 import { PROMISED_TO_RELATION } from "../graph/relation-vocab.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
 import {
   normalizeForQuoteComparison,
   quoteHaystack,
@@ -87,7 +82,6 @@ import {
   acquireLaneLock,
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   laneStems,
   listLaneFiles,
   moveLanePage,
@@ -96,8 +90,9 @@ import {
   readLaneText,
   removeLanePage,
   writeLaneText,
-  readLaneBase,
 } from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { readLaneBase } from "../store/lane-standing.ts";
 import {
   pledgeCreateMatches as createMatchesOf,
   slotReservedAtReach,

@@ -6,7 +6,7 @@
  * machine that holds the records folds the same state.
  */
 
-import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import type { ShardPosition } from "../../store/read/shards-from.ts";
 import { foldReplayLedgers, type ReplayLedgers } from "./ledgers.ts";
 import { WINDOW_PLAN_VERSION } from "./records.ts";

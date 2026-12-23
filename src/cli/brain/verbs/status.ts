@@ -8,12 +8,12 @@ import {
 } from "../../../core/brain/temporal/operator-snapshot.ts";
 import {
   brainVerbContext,
-  fail,
   parse,
   doctorReadOperations,
   openRulePolicy,
   snapshotHygieneScan,
 } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";

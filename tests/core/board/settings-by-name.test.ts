@@ -18,7 +18,7 @@ import { expireInbox } from "../../../src/core/board/expire.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
 import { boardQuietDays } from "../../../src/core/board/triggers.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { SETTING_SET_KIND, type SettingKey } from "../../../src/core/store/constants.ts";
 import { SETTING_RULES } from "../../../src/core/store/fold-settings.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";

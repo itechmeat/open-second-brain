@@ -14,14 +14,10 @@
  * records stamped too far ahead of the clock, counted by device.
  */
 
-import {
-  DAY_MS,
-  DEVICE_RETIRE_KIND,
-  DIGEST_ROSTER_WINDOW_DAYS,
-  STATE_DIGEST_KIND,
-} from "./constants.ts";
+import { DAY_MS, DIGEST_ROSTER_WINDOW_DAYS, STATE_DIGEST_KIND } from "./constants.ts";
+import { DEVICE_RETIRE_KIND } from "../store-engine/index.ts";
 import { compareCodeUnits } from "./compare.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareHlc, HLC_MAX_DRIFT_MS, parseHlc, type Hlc } from "../store-engine/index.ts";
 import { isVoidingFoldInput } from "./removal-backlog.ts";
 import {

@@ -57,7 +57,7 @@ import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { FileAlreadyExistsError, atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { extractSnapshotArchive } from "../../helpers/snapshot-archive.ts";

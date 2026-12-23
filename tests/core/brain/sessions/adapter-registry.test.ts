@@ -28,9 +28,9 @@ import {
   isSessionAdapterId,
   SESSION_ADAPTER_ID,
   SESSION_ADAPTER_IDS,
-  type SessionAdapter,
   type SessionTurn,
-} from "../../../../src/core/brain/sessions/types.ts";
+} from "../../../../src/core/paths/index.ts";
+import type { SessionAdapter } from "../../../../src/core/brain/sessions/types.ts";
 
 /**
  * A whole adapter, defined here and nowhere else - the "one new module" of

@@ -32,7 +32,7 @@ import {
   rejectSkillProposal,
 } from "../../../src/core/surface/skill-proposals.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { slugify } from "../../../src/core/vault.ts";
+import { slugify } from "../../../src/core/text/index.ts";
 import { codePointsOf, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";

@@ -6,15 +6,9 @@ import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import type { OperatorRuleTarget } from "../../../core/rules/index.ts";
 import { laneVaultRoot } from "../../../core/store/lane-pages.ts";
 import { readStdinText } from "../../stdin.ts";
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  usageError,
-} from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 const USAGE =
   "usage: o2b brain standing-rules <show|set|clear> [--project <name> | --harness <id> | --host <device id>]\n" +

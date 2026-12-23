@@ -36,25 +36,24 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync, type Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
-import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
-import { remoteDenyVisibilityTokens } from "../../core/graph/privacy-markers.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
-import { isRemotelyReadable } from "../../core/graph/visibility.ts";
+import { isOwnerVisible, pageOwner } from "../../core/paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
+import { isRemotelyReadable } from "../../core/paths/index.ts";
 import {
   laneEntryInPrivate,
   lanePagesInStore,
-  laneVaultRoot,
-  readLanePage,
   type LanePage,
-} from "../../core/store/lane-pages.ts";
+} from "../../core/store/lane-entry-store.ts";
+import { laneVaultRoot, readLanePage } from "../../core/store/lane-pages.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROOT_REL,
 } from "../../core/brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../core/fs/index.ts";
 import type { ArtifactRef, ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import {
   type ArtifactRefScope,
@@ -82,8 +81,8 @@ import {
   isPathOwnerVisible,
   isPathReadableAtReach,
   quotedNotesReadable,
-  type FrontmatterCache,
 } from "../../core/sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../core/brain/artifact-ref-view.ts";
 import { listVaultNotePaths } from "../../core/vault.ts";
 import { contextReach, type ServerContext, contextVault } from "../tool-contract.ts";
 

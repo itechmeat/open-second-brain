@@ -40,8 +40,8 @@ import {
   compareRetireSiblings,
   RETIRE_SIBLING_TRIGGER_REASONS,
   retireSiblingPool,
-  type RetireSibling,
 } from "../rules/retire-siblings.ts";
+import type { RetireSibling } from "../rules/index.ts";
 import { scoreSignalNovelty, sortByNovelty, type SignalNoveltyEntry } from "./surprisal.ts";
 import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "./types.ts";
 

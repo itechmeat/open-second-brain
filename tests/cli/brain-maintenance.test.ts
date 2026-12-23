@@ -28,11 +28,8 @@ import {
   renderTaskLine,
 } from "../../src/cli/brain/verbs/maintenance.ts";
 import { LANE_TASKS, MAINTENANCE_JOURNAL_CAP } from "../../src/core/paths/index.ts";
-import {
-  LANE_TASK,
-  type MaintenanceSpendReceipt,
-  type MaintenanceTaskResult,
-} from "../../src/core/upkeep/maintenance/lane.ts";
+import { LANE_TASK, type MaintenanceTaskResult } from "../../src/core/upkeep/maintenance/lane.ts";
+import type { MaintenanceSpendReceipt } from "../../src/core/search/index.ts";
 import {
   appendJournal,
   listJournal,

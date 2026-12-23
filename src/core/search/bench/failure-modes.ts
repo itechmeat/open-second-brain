@@ -99,7 +99,7 @@ import type { RecallInjectDecision, RecallResultSet } from "../recall-types.ts";
 import { resolveSearchConfig } from "../search-config.ts";
 import { search } from "../search.ts";
 import type { ReindexStartInput } from "../types.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
 
 /**
  * How one proactive-recall decision failed, or nothing when it was right.

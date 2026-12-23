@@ -29,8 +29,8 @@
  *    writers (`requirements.ts`).
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 
 /** Where a rule repairs. */
 export const REPAIR_SCOPES = Object.freeze([

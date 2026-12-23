@@ -21,7 +21,8 @@ import {
   type SessionSummaryRecordRef,
   type SessionSummaryReport,
 } from "../../../core/brain/session-summary.ts";
-import { brainVerbContext, fail, parse, usageError } from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain session-summary write --session <id> [--request <s>] " +

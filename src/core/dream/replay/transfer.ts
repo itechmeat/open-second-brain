@@ -13,13 +13,13 @@ import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import type { DreamPlace } from "../place.ts";
-import type { StorePartition } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { compareRecords } from "../../store-engine/index.ts";
 import { readShard } from "../../store/reader.ts";
 import { listShards } from "../../store/shard-list.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
-import { partitionDir } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwnerState } from "../owner/fold.ts";
 import { DreamReplayUnreadableError, foldDreamReplay, type DreamReplayState } from "./fold.ts";

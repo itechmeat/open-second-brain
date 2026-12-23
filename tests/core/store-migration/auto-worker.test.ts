@@ -56,10 +56,8 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
-import {
-  MIGRATION_DONE_KIND,
-  MIGRATION_STREAM,
-} from "../../../src/core/store-migration/migration-records.ts";
+import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
+import { MIGRATION_STREAM } from "../../../src/core/store/switch-facts.ts";
 import {
   AUTO_MIGRATION_OUTCOME,
   AUTO_MIGRATION_SURFACE,

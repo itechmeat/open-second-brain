@@ -30,7 +30,7 @@ import {
 } from "../../../src/core/store/lane-pages.ts";
 import { foldIncomplete } from "../../../src/core/store/lane-entry-store.ts";
 import { foldLaneEntries } from "../../../src/core/store/lane-records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 
 let lane: LaneEnv | null = null;

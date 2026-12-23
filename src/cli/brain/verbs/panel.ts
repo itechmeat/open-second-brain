@@ -15,14 +15,12 @@ import { readFileSync } from "node:fs";
 import type { WriteSessionEnvelope } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   parse,
   policyGroups,
   resolveBrainAgent,
   type BrainVerbFlags,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain panel <open <topic...>|submit <session-id>|status <session-id>|personas|" +

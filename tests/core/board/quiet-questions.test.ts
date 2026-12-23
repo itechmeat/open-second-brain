@@ -36,7 +36,7 @@ import {
 } from "../../../src/core/delivery/digest-brief.ts";
 import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { recordNoticeDelivered } from "../../../hooks/lib/board-session.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";

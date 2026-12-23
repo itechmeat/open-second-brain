@@ -24,7 +24,7 @@ import { setBrainSetting } from "../../../../src/core/brain/policy/settings-writ
 import type { DreamRunSummary } from "../../../../src/core/dream/dream-types.ts";
 import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { dumpStore, firstDreamHistoryDifference } from "../../../helpers/dream-history.ts";
 import {

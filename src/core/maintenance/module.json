@@ -12,6 +12,7 @@
     "core/pulse",
     "core/runtime",
     "core/search",
+    "core/store-engine",
     "core/store-migration",
     "core/topics",
     "core/view"
@@ -115,10 +116,6 @@
     },
     {
       "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/vault-unexaminable.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
     {

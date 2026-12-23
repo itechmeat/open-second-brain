@@ -1,6 +1,7 @@
 import { planPrivacyMarkerRestamp } from "../../../core/brain/privacy-marker-restamp.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
-import { brainVerbContext, info, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { info, ok, okJson } from "../../output.ts";
 
 /**
  * `o2b brain privacy-marker-restamp` (write-honesty, F1).

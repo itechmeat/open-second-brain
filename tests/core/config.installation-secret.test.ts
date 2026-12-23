@@ -17,11 +17,8 @@ import { join, resolve } from "node:path";
 
 import { setSecret, secretsDir } from "../../src/core/brain/secrets/store.ts";
 import { loadOrCreateKey } from "../../src/core/brain/secrets/crypto.ts";
-import {
-  clearHeldKey,
-  SecretStoreLockedError,
-  wrapKeyfile,
-} from "../../src/core/brain/secrets/envelope.ts";
+import { clearHeldKey, wrapKeyfile } from "../../src/core/brain/secrets/envelope.ts";
+import { SecretStoreLockedError } from "../../src/core/paths/index.ts";
 import {
   INSTALLATION_SECRET_ENV_KEY,
   isValidInstallationSecret,
@@ -30,7 +27,7 @@ import {
   VAULT_STORE_REF_PREFIX,
 } from "../../src/core/config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { SecretReferenceError } from "../../src/core/brain/secrets/secret-ref.ts";
+import { SecretReferenceError } from "../../src/core/paths/index.ts";
 import { resolveNamedSecret } from "../../src/core/brain/secrets/secret-resolver.ts";
 import { installNamedSecretResolver } from "../../src/core/config.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";

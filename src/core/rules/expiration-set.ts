@@ -39,13 +39,15 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../vault.ts";
 import { regenerateActiveQuiet, type ActivePolicy } from "./active.ts";
-import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
+import { normalizeExpirationDate } from "./expiration.ts";
 import { appendLogEvent } from "../brain/log.ts";
 import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
-import { brainDirsForWrite, ensureInsideVault } from "../brain/paths.ts";
+import { brainDirsForWrite } from "../brain/paths.ts";
+import { ensureInsideVault } from "../path-safety.ts";
 import { storePreferenceMeta } from "./preference.ts";
 import { routePreferencePage } from "./preference-page-write.ts";
 import { preferencesStoreOnly, storePreferenceEntry } from "./preference-store.ts";
@@ -55,7 +57,7 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { preferencePageRel, signalPageRel } from "../store/read/memory-ids.ts";
 import { routeSignalState, storeSignal } from "./signal-state.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { isoSecondAt } from "../paths/index.ts";
 

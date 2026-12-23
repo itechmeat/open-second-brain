@@ -24,7 +24,8 @@ import { runFtsQueryDetailed } from "../fts.ts";
 import type { SafeKeywordOutcome } from "../fts-safety.ts";
 import { semanticPoolSize } from "../semantic-phase.ts";
 import { eventTimeInRange, type ValidityWindow } from "../validity.ts";
-import type { KeywordHit, Store } from "../store.ts";
+import type { KeywordHit } from "../store/keyword.ts";
+import type { Store } from "../store.ts";
 import type { ResolvedTimeRange } from "../time-range.ts";
 import type { SearchOutcome } from "../types.ts";
 

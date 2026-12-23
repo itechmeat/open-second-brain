@@ -24,12 +24,9 @@ import { openDecision } from "../../src/core/commitments/decisions/open-store.ts
 import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { setIntention } from "../../src/core/commitments/intentions.ts";
 import { createTriggers, readTriggers } from "../../src/core/commitments/triggers/store.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 

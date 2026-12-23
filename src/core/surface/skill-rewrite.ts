@@ -48,13 +48,12 @@ import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
 import {
   SKILL_BENCH_CHECK,
-  skillBenchmarkRelPath,
-  SKILL_BENCHMARK_TASKS_FILE,
   type SkillBenchExpectation,
   type SkillBenchmarkTask,
   type SkillBenchmarkTaskSet,
   type SkillBenchValueClass,
 } from "./skill-rewrite-tasks.ts";
+import { skillBenchmarkRelPath, SKILL_BENCHMARK_TASKS_FILE } from "../paths/index.ts";
 import {
   SKILL_REWRITE_METRIC,
   SKILL_REWRITE_VERDICT,

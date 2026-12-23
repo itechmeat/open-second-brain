@@ -70,15 +70,15 @@ import {
   SETTING_UNSET_KIND,
   type SettingKey,
 } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import {
   foldListSetting,
   isListSettingKey,
   listValueRejection,
   settingEntryRejection,
 } from "./fold-setting-lists.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import {
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,

@@ -61,14 +61,14 @@ import { atomicWriteFileSync, isAtomicWriteTemp, lockSiblingOriginal } from "../
 import { DIGEST_ALGORITHM } from "../integrity/index.ts";
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
-  BRAIN_ROOT_REL,
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
-  validateRunId,
-} from "../brain/paths.ts";
+} from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { validateRunId } from "../brain/paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { isoSecondAt, pathCovers } from "../paths/index.ts";
 import { isBrainSnapshotReason, type BrainSnapshotReason } from "../brain/types.ts";
-import type { WriteLane } from "../brain/freeze-marker.ts";
+import type { WriteLane } from "../store/freeze-gate.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { openRegularFileForRead } from "../store/safe-fs.ts";
 import { LOCK_STAMP_BODY_RE } from "../brain/sync-lockfile.ts";

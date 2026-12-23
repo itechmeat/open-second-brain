@@ -48,7 +48,8 @@ import {
   isFileAlreadyExists,
 } from "../../fs-atomic.ts";
 import { escapeRegex } from "../../strings.ts";
-import { BRAIN_ROOT_REL, brainConfigPath, brainDirs, collisionCandidateName } from "../paths.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { brainConfigPath, brainDirs, collisionCandidateName } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 

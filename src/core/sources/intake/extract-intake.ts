@@ -85,8 +85,9 @@ import { relative } from "node:path";
 
 import { canonicalNotePath } from "../../path-safety.ts";
 import { isKnownRelation, normalizeRelation } from "../../graph/relation-vocab.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import { isPathReadableAtReach, type FrontmatterCache } from "../provenance/reach-read.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
+import { isPathReadableAtReach } from "../provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { entityPath } from "../../brain/paths.ts";
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
 import {
@@ -102,7 +103,7 @@ import {
   type MarkdownNeutralizeMode,
   type MarkdownMarkerGrammar,
 } from "../../brain/text/neutralize-markdown.ts";
-import { INTAKE_TRUST, type IntakeTrust } from "../../rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST, type IntakeTrust } from "../../text/index.ts";
 import {
   UNTRUSTED_ORIGIN,
   classifySourceOrigin,

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { dream } from "../../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
 

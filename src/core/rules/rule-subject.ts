@@ -41,7 +41,8 @@
  * is a name the store holds, and the shapes are those of machine text.
  */
 
-import { prepareRecords, recordAuthority, RegisterSet } from "../store/fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
+import { recordAuthority, RegisterSet } from "../store/fold.ts";
 import { PRODUCT_AUTHORITY, repairOf, withoutVoidedRepairs } from "../store/repair-records.ts";
 import { DAY_MS } from "../store/constants.ts";
 import {

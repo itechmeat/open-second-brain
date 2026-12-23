@@ -30,7 +30,7 @@ import {
   type OkfPage,
 } from "../../../../src/core/brain/portability/okf.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import type { FrontmatterValue } from "../../../../src/core/types.ts";
+import type { FrontmatterValue } from "../../../../src/core/text/index.ts";
 import {
   installKnowledgePack,
   readKnowledgePack,

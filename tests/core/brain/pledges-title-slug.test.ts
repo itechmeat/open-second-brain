@@ -25,7 +25,7 @@ import {
   showPledge,
 } from "../../../src/core/commitments/pledges.ts";
 import { intakePledges } from "../../../src/core/commitments/pledge-intake.ts";
-import { slugify } from "../../../src/core/vault.ts";
+import { slugify } from "../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-19T12:00:00Z");

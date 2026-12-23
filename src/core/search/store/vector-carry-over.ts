@@ -19,7 +19,7 @@
 
 import { Database } from "bun:sqlite";
 
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import { EMBEDDING_DIMENSION_STATE_KEY, EMBEDDING_MODEL_STATE_KEY, getState } from "./state.ts";
 import { nowIso } from "./sql.ts";
 

@@ -8,7 +8,7 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { appendSessionSummary } from "../../src/core/brain/session-summary.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 
 let vault: string;
 

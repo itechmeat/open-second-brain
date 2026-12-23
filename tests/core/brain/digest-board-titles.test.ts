@@ -18,7 +18,7 @@ import { OWN_STORE } from "../../helpers/own-store.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
 import { cmdBrainMorningBrief } from "../../../src/cli/brain/verbs/morning-brief.ts";
 import { DAY, dreamEnv, onDay, T0, type DreamEnv } from "../board/fixtures/dream.ts";

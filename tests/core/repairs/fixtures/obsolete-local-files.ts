@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import type { RepairFixture } from "./types.ts";
 
 export const fixture: RepairFixture = {

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

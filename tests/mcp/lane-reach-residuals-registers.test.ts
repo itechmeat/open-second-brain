@@ -20,7 +20,8 @@ import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { lookupKey } from "../../src/core/brain/idempotency-ledger.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { DUAL_WRITE_LEDGERS } from "../../src/core/store/dual-write-records.ts";
 import {
   LEDGER_ROW_KIND,

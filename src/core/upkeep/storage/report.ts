@@ -42,7 +42,7 @@ import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index
 import type { StorageReportPort } from "../ports.ts";
 import { forecastStorageUsage, sampleStorageUsage, type StorageForecast } from "./forecast.ts";
 import type { StorageUsage } from "./usage.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 
 /**
  * The reason a report below local reach names, beside the reasons the

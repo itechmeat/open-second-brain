@@ -18,14 +18,14 @@ import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { isTopicRecordKind } from "../../../src/core/topics/records.ts";
 import { VIEW_TARGET_ENV, VIEW_TOPIC_ARCHIVE_SUFFIX } from "../../../src/core/paths/index.ts";
-import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
+import { catchUpSettings } from "../../../src/core/store/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import {
   claimSettled,

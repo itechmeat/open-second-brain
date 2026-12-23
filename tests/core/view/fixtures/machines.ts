@@ -17,10 +17,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { STORE_PARTITIONS } from "../../../../src/core/store/constants.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
+import { STORE_PARTITIONS } from "../../../../src/core/store-engine/index.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 export interface Machines {
   readonly parent: string;

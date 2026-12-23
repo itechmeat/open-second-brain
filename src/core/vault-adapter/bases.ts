@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { BRAIN_BASES_REL } from "../brain/path-constants.ts";
-import { vaultRelative } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 
 /** Directory holding the bundled Obsidian Bases view definitions. */
 export const BASES_TEMPLATE_DIR = resolve(

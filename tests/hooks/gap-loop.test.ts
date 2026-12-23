@@ -13,7 +13,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { assessRecallAdequacy } from "../../src/core/search/recall-adequacy.ts";
 import {
   normalizeQueryTerms,

@@ -31,7 +31,7 @@ import { existsSync } from "node:fs";
 
 import { requirePlatformDirsEnv } from "../paths/index.ts";
 
-import { isPrivatePageFile } from "../store/dual-write-records.ts";
+import { isPrivatePageFile } from "../store/private-page.ts";
 
 import { computeContentHash } from "../integrity/index.ts";
 import { appendEditHistory, type EditHistoryEntry } from "./lifecycle/edit-history.ts";

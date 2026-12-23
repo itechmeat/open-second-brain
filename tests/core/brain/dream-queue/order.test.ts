@@ -5,7 +5,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { foldDreamWork, type DreamWorkTraits } from "../../../../src/core/dream/queue/fold.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import {
   answer,
   applied,

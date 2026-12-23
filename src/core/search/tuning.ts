@@ -50,8 +50,8 @@ import {
   TUNING_TRAVERSAL_DEPTHS,
   tuningPath,
 } from "./tuning-store.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
-import { SearchError, type SearchErrorCode } from "./types.ts";
+import type { TransportReach } from "../paths/index.ts";
+import { SearchError, type SearchErrorCode } from "./search-error.ts";
 import type { ReindexStartInput, ResolvedSearchConfig, TunedParameters } from "./types.ts";
 
 export interface TuningEvaluation {

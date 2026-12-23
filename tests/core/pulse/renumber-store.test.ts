@@ -31,7 +31,7 @@ import {
 import { dirname, join, relative } from "node:path";
 
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import {
   holdMigrationGate,
   recordMigrationGateProgress,
@@ -60,13 +60,15 @@ import { pulseSessionEnd, pulseWrite, type PulseCaller } from "../../../src/core
 import { movePulseItem } from "../../../src/core/pulse/move.ts";
 import { writePulseProjectName } from "../../../src/core/pulse/project-names.ts";
 import { writePulseProjectOrder } from "../../../src/core/pulse/project-order.ts";
-import { STORE_LOCKS_DIR, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { STORE_LOCKS_DIR } from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { withLocalLock, withLockWaitCap } from "../../../src/core/store/local-lock.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { recordSwitchMarker } from "../../../src/core/store/store-only.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";

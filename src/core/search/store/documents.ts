@@ -17,8 +17,8 @@ import {
   documentBasename,
   encodeDocumentVisibility,
 } from "../schema.ts";
-import { SearchError } from "../types.ts";
-import { STORE_RECORD_PATH_PREFIX } from "../brain-store/constants.ts";
+import { SearchError } from "../search-error.ts";
+import { STORE_RECORD_PATH_PREFIX } from "../../sources/provenance/store-record-path.ts";
 import { pathPrefixRange } from "./path-prefix.ts";
 import { nowIso } from "./sql.ts";
 import { purgeVecRowsForDocument } from "./vectors.ts";

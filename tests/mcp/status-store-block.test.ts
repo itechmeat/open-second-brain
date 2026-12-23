@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { DEVICE_ID_ENV } from "../../src/core/config.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { catchUpBrainStore } from "../../src/core/search/brain-store/catch-up.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";

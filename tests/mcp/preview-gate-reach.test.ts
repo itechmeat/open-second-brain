@@ -10,9 +10,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { migrationGatePath } from "../../src/core/migration-gate.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 

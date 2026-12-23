@@ -4,12 +4,8 @@
 
 import { describe, expect, test } from "bun:test";
 
-import {
-  SessionImportError,
-  type SessionAdapter,
-  type SessionToolCall,
-  type SessionTurn,
-} from "../../src/core/brain/sessions/types.ts";
+import { SessionImportError, type SessionAdapter } from "../../src/core/brain/sessions/types.ts";
+import type { SessionToolCall, SessionTurn } from "../../src/core/paths/index.ts";
 
 describe("SessionImportError", () => {
   test("carries a typed code", () => {

@@ -92,17 +92,21 @@ import {
   resolveAgentName,
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
+} from "../src/core/config.ts";
+import {
   type AnswerQuoteCheckMode,
   type AnswerQuoteCheckPhase,
   ANSWER_QUOTE_CHECK_PHASES,
-} from "../src/core/config.ts";
+} from "../src/core/paths/index.ts";
 import {
   ANSWER_QUOTE_VERDICT,
-  checkAnswerQuotes,
   mergeAnswerQuoteVerdicts,
+  type AnswerQuoteVerdict,
+} from "../src/core/audit/receipts/answer-quote-facts.ts";
+import {
+  checkAnswerQuotes,
   previewAnswerQuoteSpan,
   type AnswerQuoteEvidence,
-  type AnswerQuoteVerdict,
 } from "../src/core/sources/answer-quotes/check.ts";
 import { findQuoteSpans } from "../src/core/sources/distill/quote-spans.ts";
 import {
@@ -113,11 +117,11 @@ import { compiledDigestPath } from "../src/core/rules/compiled-digest-path.ts";
 import { insideBrain, lanePagesInStore } from "../src/core/store/lane-entry-store.ts";
 import {
   neutralizeStoredText,
-  neutralizeUntrustedText,
   untrustedFramingHeader,
 } from "../src/core/brain/policy/untrusted-source.ts";
+import { neutralizeUntrustedText } from "../src/core/text/index.ts";
 import { appendLogEvent } from "../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../src/core/paths/index.ts";
 import { isoSecondAt } from "../src/core/paths/index.ts";
 import { appendContinuityRecord } from "../src/core/audit/continuity/store.ts";
 import { CONTINUITY_SESSION_ID_KEY } from "../src/core/audit/continuity/types.ts";

@@ -23,9 +23,9 @@ import * as htmlState from "../../../src/core/pages/html-state.ts";
 import {
   publishBoardHtml,
   readHtmlStamp,
-  REFUSAL_HTML_REFUSED,
   refreshBoardHtml,
 } from "../../../src/core/pages/html-state.ts";
+import { REFUSAL_HTML_REFUSED } from "../../../src/core/board/index.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import * as renderHtml from "../../../src/core/pages/render-html.ts";

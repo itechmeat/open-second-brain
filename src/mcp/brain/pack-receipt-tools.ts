@@ -10,9 +10,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import {
   assertContextReceiptWindowBound,
-  CONTEXT_RECEIPT_TRIGGERS,
   getContextReceipt,
-  isContextReceiptTrigger,
   listContextReceipts,
   lookupReceiptReplyPresence,
   RECEIPT_ITEM_ACTIVE_BODY,
@@ -20,6 +18,10 @@ import {
   summarizeContextReceipt,
   summarizeContextReceiptSession,
 } from "../../core/audit/context-receipts.ts";
+import {
+  CONTEXT_RECEIPT_TRIGGERS,
+  isContextReceiptTrigger,
+} from "../../core/audit/context-receipt-trigger.ts";
 import { verifyContextReceipt } from "../../core/audit/context-receipts-verify.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
 import {
@@ -39,7 +41,7 @@ import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, optionalStringArg } from "./shared.ts";

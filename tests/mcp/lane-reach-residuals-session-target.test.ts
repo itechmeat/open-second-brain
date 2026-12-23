@@ -18,8 +18,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { LANE_ENTRY_REMOVE_KIND } from "../../src/core/store/lane-records.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryInPrivate,
   lanePageExists,
   readLaneText,
   removeLanePage,

@@ -27,7 +27,7 @@ import {
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../core/runtime/process-alive.ts";
+import { collectBetweenSteps } from "../../core/runtime/index.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";
@@ -36,7 +36,7 @@ import type { ProgressSink } from "../../core/brain/progress.ts";
 import { DREAM_GATE_NAMES } from "../../core/paths/index.ts";
 import { gatedOwnerScopeView, type OwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextVault, type ServerContext, openRulePolicy } from "../tool-contract.ts";
@@ -45,8 +45,8 @@ import { enforceCountGuard, readCountGuardArgs, toolSafeguard } from "./shared.t
 import { toolPath } from "./device-path.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 /** The import of late legacy writes a pass that writes takes, loaded only for such a pass. */
 const loadTransitionImport = async () =>

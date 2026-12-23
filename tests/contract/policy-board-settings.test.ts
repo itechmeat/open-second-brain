@@ -14,7 +14,8 @@ import {
   STORE_ROOT_ENV,
 } from "../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 

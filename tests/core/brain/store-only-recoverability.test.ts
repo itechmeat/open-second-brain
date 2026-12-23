@@ -13,7 +13,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { RECOVERABILITY_BLOCKER } from "../../../src/core/rules/gates/recoverability.ts";
+import { RECOVERABILITY_BLOCKER } from "../../../src/core/paths/index.ts";
 import { deleteBySource } from "../../../src/core/sources/source-cleanup.ts";
 import { removeLegacy } from "../store-migration/fixtures/outcome.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";

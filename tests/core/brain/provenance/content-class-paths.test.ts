@@ -35,10 +35,7 @@ import { writeResearchReport } from "../../../../src/core/sources/research/resea
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { createNote } from "../../../../src/core/brain/notes/create-note.ts";
 import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
-import {
-  CONTENT_CLASS_FIELD,
-  CONTENT_CLASS,
-} from "../../../../src/core/sources/provenance/content-class.ts";
+import { CONTENT_CLASS_FIELD, CONTENT_CLASS } from "../../../../src/core/origin-channel.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,

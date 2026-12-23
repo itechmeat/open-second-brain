@@ -21,7 +21,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { listRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
 import { readQueryDemand } from "../../src/core/search/query-demand.ts";
 import { feedbackDir } from "../../src/core/search/feedback.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../helpers/search-ports.ts";

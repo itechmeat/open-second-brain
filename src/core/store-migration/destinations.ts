@@ -28,7 +28,7 @@
 import { requireMembers, requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
 import type { RulesGroupsOf } from "../rules/index.ts";
 import type { LedgerShardGrammar } from "../brain/ledger-shards.ts";
-import type { StoreStream } from "../store/constants.ts";
+import type { StoreStream } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { RowPartition } from "../store/dual-write-records.ts";
 

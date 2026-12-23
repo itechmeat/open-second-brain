@@ -27,17 +27,17 @@ import { join } from "node:path";
 import { ensureInsideVault } from "../../../path-safety.ts";
 import {
   DECISIONS_GRAMMAR,
-  JSONL_LEDGER_EXT,
   listShardedFiles,
   mergeShardedRows,
   resolveAppendShardId,
-  shardedFileName,
   type ShardedRow,
 } from "../../ledger-shards.ts";
-import { BRAIN_ROOT_REL } from "../../path-constants.ts";
+import { JSONL_LEDGER_EXT } from "../../path-constants.ts";
+import { shardedFileName } from "../../../paths/index.ts";
+import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
 import { legacyVaultOf } from "../../no-vault.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import type { PermissionAction } from "./document.ts";
+import type { PermissionAction } from "../../../paths/index.ts";
 import { readLedgerRows } from "../../../store/read/ledger-rows.ts";
 import { routeWrite } from "../../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../../store/dual-write-records.ts";

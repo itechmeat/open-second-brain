@@ -40,13 +40,15 @@ import {
   type Hlc,
 } from "../store-engine/index.ts";
 import { raiseLostClock, readClock, type WallClock } from "./clock-store.ts";
-import { LEDGER_STREAM, STORE_STREAMS, type StorePartition } from "./constants.ts";
+import { LEDGER_STREAM, STORE_STREAMS, type StorePartition } from "../store-engine/index.ts";
 import { streamRefs } from "./digest-streams.ts";
-import { replacedShards, scanShard, type Compaction, type ShardScan } from "./reader.ts";
+import { replacedShards, scanShard } from "./reader.ts";
+import type { Compaction, ShardScan } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { SEEN_SHARD_MISSING_REASON, trackSeenShards } from "./seen-shards.ts";
 import { listShards } from "./shard-list.ts";
-import { partitionDir, shardMonth } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { shardMonth } from "./store-paths.ts";
 
 /** A shard, or a stream folder, whose stamps the restore could not count. */
 export interface UncountedShard {

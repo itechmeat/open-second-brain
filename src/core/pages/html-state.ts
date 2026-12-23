@@ -88,14 +88,15 @@ import {
   type ViewTargetHost,
 } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import {
   BOARD_HTML_LOCK_MARK,
   boardHtmlLockTarget,
   removeBoardHtml,
   takeBoardHtmlLock,
 } from "../store/partition-leave.ts";
-import { heldPartitionsChecked, HeldPartitionLostError } from "../store/store-open.ts";
+import { heldPartitionsChecked } from "../store/store-open.ts";
+import { HeldPartitionLostError } from "../store-engine/index.ts";
 import type { StoreDescriptor } from "../store-engine/index.ts";
 import {
   BOARD_HTML_REL,

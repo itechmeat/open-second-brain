@@ -14,7 +14,8 @@
  * `{ ok: false, reason, error }` answer on stdout.
  */
 
-import { ConfigReadError, readDeviceId } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { readDeviceId } from "../core/config.ts";
 import {
   ClockRestoreIncompleteError,
   restoreClock,

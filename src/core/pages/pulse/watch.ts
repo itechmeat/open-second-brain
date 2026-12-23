@@ -99,7 +99,8 @@ import { atomicWriteText } from "../../fs-atomic.ts";
 import { MigrationInProgressError } from "../../migration-gate.ts";
 import { isContentStop } from "../../store/content-write-gates.ts";
 import { VaultFrozenError } from "../../store/freeze-gate.ts";
-import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
+import { LockBusyError } from "../../store-engine/index.ts";
+import { withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import type { StoreDescriptor } from "../../store-engine/index.ts";
 import {
@@ -119,12 +120,8 @@ import {
 import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
-import {
-  PulseWebRevision,
-  type PulseWebListener,
-  type PulseWebOrderWriter,
-  type PulseWebSeenWriter,
-} from "./web-server.ts";
+import { PulseWebRevision, type PulseWebListener, type PulseWebOrderWriter } from "./web-server.ts";
+import type { PulseWebSeenWriter } from "./web-seen-body.ts";
 import { readPulseWebSettings, type PulseWebSettings } from "./web-settings.ts";
 import { listenPulseWake } from "./web-wake.ts";
 import {

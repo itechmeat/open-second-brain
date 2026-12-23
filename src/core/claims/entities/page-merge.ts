@@ -32,7 +32,7 @@ import { join } from "node:path";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { entityPagesPrivate } from "./page-privacy.ts";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
@@ -43,9 +43,11 @@ import { guardEntityMerge } from "../truth/merge-guard.ts";
 import { BRAIN_ENTITY_STATUS, type BrainEntity, type EntityDestructiveSnapshot } from "./types.ts";
 import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "./status-scope.ts";
 import { HYGIENE_AUDIT_DIR } from "../../brain/audit-dirs.ts";
-import { brainDirs, vaultRelative } from "../../brain/paths.ts";
+import { brainDirs } from "../../brain/paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { appendLogEvent } from "../../brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../../brain/types.ts";
 import {
   assertLaneWrite,
   parseLanePage,

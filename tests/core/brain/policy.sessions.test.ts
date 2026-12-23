@@ -16,11 +16,10 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BRAIN_SESSION_PAYLOAD_DEFAULTS,
-  BRAIN_SESSIONS_DEFAULTS,
   loadBrainConfigDetailed,
   resolveSessionPayloadPolicy,
-  resolveSessions,
 } from "../../../src/core/brain/policy/config-exports.ts";
+import { BRAIN_SESSIONS_DEFAULTS, resolveSessions } from "../../../src/core/paths/index.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 
 let vault: string;

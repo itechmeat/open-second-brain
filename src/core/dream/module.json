@@ -93,14 +93,6 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/privacy-markers.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/visibility.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/migration-gate.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -134,10 +126,6 @@
     },
     {
       "imports": "core/store/content-write-gates.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/envelope.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

@@ -19,8 +19,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { moveIntentionToHistory, setIntention } from "../../src/core/commitments/intentions.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import {
   buildReachLogFixture,
   maskVolatile,

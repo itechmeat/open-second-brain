@@ -15,7 +15,8 @@ import { findSchemaGaps, LATEST_SCHEMA_VERSION, readSchemaVersion } from "./sche
 import { Store } from "./store.ts";
 import { consolidateWal, openWriteDatabase, restoreFromBakIfMissing } from "./store/lifecycle.ts";
 import { CHUNKER_VERSION_STATE_KEY, INTEGRITY_FAULT_STATE_KEY } from "./store/state.ts";
-import { SearchError, type ResolvedSearchConfig } from "./types.ts";
+import { SearchError } from "./search-error.ts";
+import type { ResolvedSearchConfig } from "./types.ts";
 
 /**
  * What a cheap read-only look at the index file says:

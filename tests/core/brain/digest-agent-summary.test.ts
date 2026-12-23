@@ -8,7 +8,8 @@ import { join } from "node:path";
 
 import { computeAgentSummary } from "../../../src/core/delivery/digest-agent-summary.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_APPLY_RESULT } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
+import { BRAIN_APPLY_RESULT } from "../../../src/core/brain/types.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

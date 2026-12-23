@@ -25,13 +25,11 @@ import {
   readDreamTriggerRecord,
 } from "../../../../src/core/dream/trigger/record.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import {
-  SETTING_SET_KIND,
-  STORE_ROOT_ENV,
-  STORE_VAULT_DIR,
-} from "../../../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../../src/core/fs/index.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import type { ConfigDiscovery } from "../../../../src/core/types.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 

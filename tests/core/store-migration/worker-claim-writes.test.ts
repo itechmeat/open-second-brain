@@ -37,7 +37,7 @@ import {
   type AutoMigrationOutcome,
 } from "./fixtures/auto-worker.ts";
 import { migrationDir, writeMigrationState } from "../../../src/core/store-migration/journal.ts";
-import { MIGRATION_COHORT_KIND } from "../../../src/core/store-migration/migration-records.ts";
+import { MIGRATION_COHORT_KIND } from "../../../src/core/store/switch-facts.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import * as quiesce from "../../../src/core/store-migration/quiesce.ts";
 import {

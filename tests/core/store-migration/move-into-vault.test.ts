@@ -23,9 +23,10 @@ import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.t
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { STORE_RELOCATED_FILE, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
-import { inspectStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor, shardLockTarget } from "../../../src/core/store/store-paths.ts";
 import * as storeRelocation from "../../../src/core/store/store-relocation.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";

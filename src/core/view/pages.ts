@@ -38,7 +38,7 @@
 import { posix } from "node:path";
 
 import { DAY_MS, LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../store/constants.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   foldPreferences,
   preferenceRecordAuthority,

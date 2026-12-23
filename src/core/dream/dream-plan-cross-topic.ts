@@ -51,10 +51,11 @@
 
 import { basename, dirname } from "node:path";
 
-import { strictestVisibilityOf } from "../graph/visibility.ts";
+import { strictestVisibilityOf } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { preferenceSlug, topicKey, type PlanState, type ScanResult } from "./dream-plan.ts";
+import { preferenceSlug, type PlanState, type ScanResult } from "./dream-plan.ts";
+import { topicKey } from "../text/index.ts";
 import { RETIRED_ID_PREFIX } from "../brain/wikilink.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
 import { isoDateAt, JACCARD_MERGE_SUGGEST_THRESHOLD, preferenceOwner } from "../paths/index.ts";

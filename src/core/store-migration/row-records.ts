@@ -31,7 +31,7 @@ import {
 import { auditRowNamesPrivatePage, type AuditRecord } from "../reliability/audit.ts";
 import type { Authority } from "../store/constants.ts";
 import { DERIVED_FIELDS, normalizeDerivedKeys } from "../store/preference-fields.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   auditRowRecord,
   DUAL_WRITE_LEDGERS,

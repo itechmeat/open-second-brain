@@ -35,7 +35,7 @@ import { gitSandbox, type GitSandbox } from "../../brain/git/fixtures/layouts.ts
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { captureSessionLifecycleEvent } from "../../../../src/core/brain/session-lifecycle.ts";
 import { importSession } from "../../../../src/core/brain/sessions/import.ts";
-import { readSessionDetectHead } from "../../../../src/core/brain/sessions/head.ts";
+import { readSessionDetectHead } from "../../../../src/core/paths/index.ts";
 import { readRegularHeadBytes } from "../../../../src/core/fs/index.ts";
 import { computeSessionHeadHash } from "../../../../src/core/brain/sessions/checkpoint.ts";
 import { readFirstLine } from "../../../../src/core/brain/sessions/read-lines.ts";
@@ -43,9 +43,11 @@ import { codexAdapter } from "../../../../src/core/brain/sessions/codex.ts";
 import {
   createSessionAdapterRegistry,
   detectAdapterFromHead,
+} from "../../../../src/core/brain/sessions/registry.ts";
+import {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
-} from "../../../../src/core/brain/sessions/registry.ts";
+} from "../../../../src/core/paths/index.ts";
 import { SESSION_RUNTIME_ID } from "../../../../src/core/runtime/host-facts.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";

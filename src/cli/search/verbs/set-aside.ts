@@ -6,14 +6,8 @@
  */
 
 import { info, ok } from "../../output.ts";
-import {
-  CliError,
-  flagBoolean,
-  parseFlags,
-  resolveConfig,
-  resolveParkedTarget,
-  VAULT_FLAGS,
-} from "../helpers.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
+import { flagBoolean, resolveConfig, resolveParkedTarget, VAULT_FLAGS } from "../helpers.ts";
 
 export async function cmdSearchSetAside(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {

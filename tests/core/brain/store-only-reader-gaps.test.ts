@@ -19,10 +19,10 @@ import {
 } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import {
   emitRecallTelemetry,
-  listRecallTelemetry,
-  RECALL_CHANNEL,
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../../src/core/audit/continuity/telemetry-facts.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { computeTokenFootprint } from "../../../src/core/audit/token-footprint.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { vaultDelta } from "../../../src/core/discipline/vault-delta.ts";

@@ -14,10 +14,8 @@ import { join } from "node:path";
 
 import { publishBoardHtml, refreshBoardHtml } from "../../../src/core/pages/html-state.ts";
 import { boardHeld, boardStillHeld } from "../../../src/core/board/read.ts";
-import {
-  recordSessionTranscriptPath,
-  sessionPathsLockTarget,
-} from "../../../src/core/board/session-paths.ts";
+import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
+import { sessionPathsLockTarget } from "../../../src/core/store/session-paths-clear.ts";
 import * as projection from "../../../src/core/board/projection.ts";
 import { dream } from "../../helpers/dream.ts";
 import * as heldLedger from "../../../src/core/store/held-ledger.ts";

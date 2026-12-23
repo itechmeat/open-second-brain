@@ -26,7 +26,7 @@ import { tmpdir } from "node:os";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
-import { slugify } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 

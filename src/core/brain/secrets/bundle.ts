@@ -42,7 +42,8 @@ import { brainDirsForWrite } from "../paths.ts";
 import { isoSecondAt, requireOwnerProtection } from "../../paths/index.ts";
 import type { OwnerProtection } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { decryptValue, encryptValue, loadOrCreateKey, type EncryptedValue } from "./crypto.ts";
+import { decryptValue, encryptValue, type EncryptedValue } from "./value-cipher.ts";
+import { loadOrCreateKey } from "./crypto.ts";
 import {
   deriveWrapKey,
   freshWrapKdfParams,

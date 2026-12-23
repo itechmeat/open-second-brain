@@ -14,7 +14,7 @@
  * peer. The function is pure: same input, same output.
  */
 
-import type { BrainSearchResult } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 
 export interface MmrOptions {
   /**

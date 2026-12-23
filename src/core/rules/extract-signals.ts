@@ -98,7 +98,8 @@ import {
 } from "./session-mining-surveys.ts";
 import { writeSignal } from "./signal.ts";
 import { WRITE_DISPOSITION_POLICY_MEMBERS } from "./write-disposition.ts";
-import { BRAIN_SIGNAL_SOURCE_TYPE, type BrainSignalSign } from "../brain/types.ts";
+import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
+import type { BrainSignalSign } from "../paths/index.ts";
 
 /** The policy members a commit reads itself, in the capture boundary and in the signal writer. */
 const COMMIT_POLICY_MEMBERS = Object.freeze([

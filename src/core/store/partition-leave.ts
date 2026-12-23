@@ -47,7 +47,7 @@ import { join } from "node:path";
 import { removeTreeSync } from "../fs-atomic.ts";
 import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { clearSessionPaths } from "./session-paths-clear.ts";
-import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
+import { STORE_IDENTITY_FILE, type StorePartition } from "../store-engine/index.ts";
 import { forgetHeldPartition, isHeldPartitionMarked } from "./held-ledger.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, storeLockWaitMs } from "./local-lock.ts";
 import { heldPartitions, readStoreId } from "./store-open.ts";
@@ -58,9 +58,9 @@ import {
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
   deviceStateDirFor,
-  isPathInsideResolved,
-  partitionDir,
 } from "./store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /** The target of the page's lock in `stateDir`: the lock directory is `<target>.lock`. */
 export function boardHtmlLockTarget(stateDir: string): string {

@@ -32,22 +32,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { decisionModelModeFor } from "../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../decision-model/config.ts";
-import type { DecisionProvider, DecisionResponse } from "../decision-model/contract.ts";
+import type { ResolvedDecisionModelConfig } from "../decision-model/index.ts";
+import type { DecisionProvider, DecisionResponse } from "../decision-model/index.ts";
 import { RECALL_INJECT_QUESTIONS } from "../decision-model/questions.ts";
 import { runDecision } from "../decision-model/run.ts";
 import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
 import { sendableVisibility } from "../sources/provenance/reach-read.ts";
-import type { FrontmatterCache } from "../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
 import { LOCAL_ORIGIN } from "../paths/index.ts";
-import {
-  recallInjectFilterOutcome,
-  type RecallCandidate,
-  type RecallInjectFilter,
-  type RecallInjectFilterMode,
-  type RecallInjectFilterVerdict,
-} from "./recall-inject.ts";
+import { recallInjectFilterOutcome } from "./recall-inject.ts";
+import type {
+  RecallCandidate,
+  RecallInjectFilter,
+  RecallInjectFilterMode,
+  RecallInjectFilterVerdict,
+} from "../search/index.ts";
 import type { OwnerProtection } from "../brain/secrets/index.ts";
 import type { ResolveDecisionSecret } from "../decision-model/index.ts";
 

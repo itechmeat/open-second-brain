@@ -48,14 +48,13 @@ import { PermissionsDocumentError } from "../../../src/core/brain/policy/permiss
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { requireNextStep } from "../../../src/core/brain/next-step.ts";
-import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../src/core/brain/policy/write-refusal-exit.ts";
+import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../src/core/text/index.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
 import {
   InvalidPendingIdError,
   PendingApplyConflictError,
   PendingSignalNotFoundError,
-  PendingStageConflictError,
   PendingTargetPathError,
   applyPendingLane,
   decodePendingTargetPath,
@@ -64,6 +63,7 @@ import {
   rejectPendingLane,
   stageForReview,
 } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
+import { PendingStageConflictError } from "../../../src/core/paths/index.ts";
 import { WRITE_REFUSAL_CODES, WriteRefusedError } from "../../../src/core/paths/index.ts";
 import { stagePendingSignal } from "../../helpers/pending-signals.ts";
 

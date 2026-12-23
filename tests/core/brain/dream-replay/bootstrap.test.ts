@@ -13,11 +13,11 @@ import { join } from "node:path";
 import { dream } from "../../../helpers/dream.ts";
 import { BOOTSTRAP_PAGE_SIZE } from "../../../../src/core/dream/replay/bootstrap.ts";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { appendRecords } from "../../../../src/core/store/appender.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import {
   makeDreamReplayFixture,

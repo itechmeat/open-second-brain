@@ -18,9 +18,10 @@ import { dream } from "../../helpers/dream.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { autoViewAudit, runAutoViewPass } from "../../../src/core/view/auto-render.ts";
-import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV } from "../../../src/core/paths/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import {

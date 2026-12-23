@@ -36,7 +36,7 @@ import {
 import { createHash } from "node:crypto";
 
 import { sanitiseTextField } from "../redactor.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { HeldPageUnreadableError, keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import {
   detectNoteContradictions,
@@ -50,10 +50,9 @@ import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { tensionPath, tensionsDir } from "../brain/paths.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../paths/index.ts";
-import { BRAIN_LOG_EVENT_KIND, type BrainSignalSign } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND, type BrainSignalSign } from "../paths/index.ts";
 import {
   assertLaneWrite,
-  laneEntryInPrivate,
   lanePageExists,
   listLaneFiles,
   parseLanePage,
@@ -61,6 +60,7 @@ import {
   rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
+import { laneEntryInPrivate } from "../store/lane-entry-store.ts";
 import { assertLaneWriteAtReach } from "../store/lane-reach-guard.ts";
 import { isoSecondAt } from "../paths/index.ts";
 

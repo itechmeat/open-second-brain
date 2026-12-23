@@ -28,7 +28,7 @@ import {
   writeBlob as writeBlobEngine,
 } from "../store-engine/index.ts";
 import { sha256Hex } from "../integrity/index.ts";
-import { STORE_BLOB_MAX_BYTES } from "./constants.ts";
+import { STORE_BLOB_MAX_BYTES } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
 import { blobPath } from "./store-paths.ts";
 

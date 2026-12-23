@@ -1,10 +1,6 @@
 import { RECALL_CHANNEL, type RecallChannel } from "./recall-telemetry.ts";
-import {
-  assertMeasuredQuality,
-  computeSurfacingKey,
-  SURFACING_TIER,
-  type SurfacingTier,
-} from "./surfacing-key.ts";
+import { assertMeasuredQuality, computeSurfacingKey } from "./surfacing-key.ts";
+import { SURFACING_TIER, type SurfacingTier } from "../audit/gate-telemetry.ts";
 
 export type SurfacingGateReason =
   | "explicit"

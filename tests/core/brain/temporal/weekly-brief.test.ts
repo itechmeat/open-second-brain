@@ -19,7 +19,7 @@ import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/confi
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 import { cmdBrainWeekly } from "../../../../src/cli/brain/verbs/temporal-weekly.ts";
 import { completeItem } from "../../../../src/core/board/route-completion.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { readLaneText } from "../../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { ok } from "../../board/fixtures/actions.ts";

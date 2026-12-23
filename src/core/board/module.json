@@ -60,10 +60,6 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/transport-reach.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/reliability/audit.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

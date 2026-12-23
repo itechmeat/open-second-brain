@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openDream, type DreamPassStep } from "../../src/core/dream/index.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";

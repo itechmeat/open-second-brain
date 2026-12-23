@@ -43,7 +43,7 @@ import {
   normalizeSchemaToken,
   splitCompoundSchemaKey,
 } from "../../../../../src/core/claims/schema-vocab.ts";
-import type { StoreRecord } from "../../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../../src/core/store-engine/index.ts";
 import {
   recordAuthority,
   RegisterSet,

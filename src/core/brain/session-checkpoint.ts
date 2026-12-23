@@ -51,10 +51,11 @@ import {
   rememberKey,
 } from "./idempotency-ledger.ts";
 import { appendSessionSummary, type SessionSummaryDigest } from "./session-summary.ts";
-import { writeSignal, type WriteSignalOptions } from "../rules/signal.ts";
-import { isoDate, isoSecond } from "./time.ts";
-import { titleSlug } from "../vault.ts";
-import type { BrainSignalSign } from "./types.ts";
+import { writeSignal } from "../rules/signal.ts";
+import type { WriteSignalOptions } from "../rules/index.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
+import { titleSlug } from "../text/index.ts";
+import type { BrainSignalSign } from "../paths/index.ts";
 
 export const SESSION_CHECKPOINT_STATUS = Object.freeze({
   ok: "ok",

@@ -27,7 +27,8 @@
 
 import { join, resolve } from "node:path";
 
-import { BRAIN_INTERNAL_STATE_REL, BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { pathPresent } from "../fs/index.ts";
 import {
   assertNoMigrationInProgress,

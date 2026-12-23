@@ -43,34 +43,26 @@ import {
   StoreOpenError,
   type Hlc,
 } from "../../store-engine/index.ts";
-import { COMPACTED_KIND } from "../constants.ts";
-import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
+import { COMPACTED_KIND } from "../../store-engine/index.ts";
+import { BLOB_REF_KEY, type StorePartition } from "../../store-engine/index.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "../clock-floor.ts";
-import type { StoreRecord } from "../envelope.ts";
-import {
-  fromCaller,
-  replacedShards,
-  rethrowCaller,
-  scanShard,
-  shardScanGap,
-  type Compaction,
-  type ReadRecord,
-  type ShardDiagnostic,
-  type ShardScan,
-} from "../reader.ts";
-import { appendedByThisProcess, type AppendStamp } from "../own-appends.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import { fromCaller, replacedShards, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
+import type {
+  Compaction,
+  ReadRecord,
+  ShardDiagnostic,
+  ShardScan,
+} from "../../store-engine/index.ts";
+import { appendedByThisProcess } from "../own-appends.ts";
+import type { AppendStamp } from "../../store-engine/index.ts";
 import { gcHint, gcHintTick } from "../gc-hint.ts";
 import { trackSeenShards } from "../seen-shards.ts";
 import { openRegularFileForRead } from "../safe-fs.ts";
 import { listShards } from "../shard-list.ts";
 import { readStoreId } from "../store-inspect.ts";
-import {
-  nativeStorePath,
-  partitionDir,
-  storesStateDir,
-  type StateDirs,
-  type StreamRef,
-} from "../store-paths.ts";
+import { nativeStorePath, storesStateDir, type StateDirs } from "../store-paths.ts";
+import { partitionDir, type StreamRef } from "../../store-engine/index.ts";
 import { legacyPrefixTrust } from "../verified-prefixes.ts";
 
 /** What one stream read found. */

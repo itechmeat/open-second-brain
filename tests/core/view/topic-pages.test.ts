@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";

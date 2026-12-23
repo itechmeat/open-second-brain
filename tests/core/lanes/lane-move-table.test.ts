@@ -88,8 +88,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { BLOB_REF_KEY, STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { BLOB_REF_KEY } from "../../../src/core/store-engine/index.ts";
+import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   dualWriteLaneMove,
   dualWriteLaneTreeMove,
@@ -107,8 +108,8 @@ import { readShard } from "../../../src/core/store/reader.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 
 type Source = "shared" | "private" | "untracked";

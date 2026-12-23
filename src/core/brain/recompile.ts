@@ -24,18 +24,14 @@ import { brainActivePath, brainDirsForWrite } from "./paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
-import { readSessionDetectHead } from "./sessions/head.ts";
-import type { SessionTurn } from "./sessions/types.ts";
-import { isoDate } from "./time.ts";
+import { readSessionDetectHead } from "../paths/index.ts";
+import type { SessionTurn } from "../paths/index.ts";
+import { isoDate } from "../paths/index.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
-import {
-  lanePagesInStore,
-  parseLanePage,
-  readLaneText,
-  removeLanePage,
-} from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { parseLanePage, readLaneText, removeLanePage } from "../store/lane-pages.ts";
 import { lanePlaceOf } from "../store/lane-paths.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
 import type { RecompileEntry, RecompilePlan, RecompileResult } from "../upkeep/index.ts";
 

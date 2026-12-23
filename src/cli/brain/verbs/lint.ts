@@ -6,7 +6,8 @@
 
 import { describeErrorChain } from "../../output.ts";
 import type { UpkeepConsolidateGroup } from "../../../core/upkeep/index.ts";
-import { brainVerbContext, fail, mergedLinkOperations, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, mergedLinkOperations, parse } from "../helpers.ts";
+import { fail, okJson } from "../../output.ts";
 
 export async function cmdBrainLint(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {

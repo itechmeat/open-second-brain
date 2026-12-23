@@ -32,7 +32,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
-import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../../store/constants.ts";
+import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../../store-engine/index.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { resolveStoreRoot, StoreRootInsideVaultError } from "../../store/store-paths.ts";
 import type { ConfigDiscovery } from "../../types.ts";

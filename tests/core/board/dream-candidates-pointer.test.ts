@@ -31,7 +31,8 @@ import { readLocal } from "../../../src/core/board/action-writes.ts";
 import * as provenance from "../../../src/core/board/provenance.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { applyAccepted } from "../../../src/core/dream/queue/queue.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { readsOf } from "./fixtures/dream.ts";
 import {
   CANDIDATES,

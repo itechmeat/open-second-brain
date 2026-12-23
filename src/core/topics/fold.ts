@@ -49,8 +49,8 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import {
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,

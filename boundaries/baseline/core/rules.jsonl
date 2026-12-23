@@ -55,7 +55,6 @@
 {"rule":"D1","file":"tests/cli/brain-vitals.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/cli/brain.test.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"tests/cli/destructive-effects-store-only.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/cli/distill-trust-lane.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/cli/json-next-command.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/cli/mcp-harness-flag.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/cli/progress-emitter-census.test.ts","target":"src/core/rules/signal.ts"}
@@ -69,12 +68,9 @@
 {"rule":"D1","file":"tests/contract/serve-with-correction.test.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"tests/contract/store-door/product-integration.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/agent-context/digest-cut-note.test.ts","target":"src/core/rules/active-budget.ts"}
-{"rule":"D1","file":"tests/core/architecture/destructive-site-census.test.ts","target":"src/core/rules/gates/recoverability.ts"}
-{"rule":"D1","file":"tests/core/architecture/expiration-chokepoint.test.ts","target":"src/core/rules/expiration.ts"}
 {"rule":"D1","file":"tests/core/architecture/migration-gate-census/fixture.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"tests/core/architecture/migration-gate-census/fixture.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/architecture/migration-gate-census/fixture.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/core/board/project-resolver.test.ts","target":"src/core/rules/scoped-rules.ts"}
@@ -151,7 +147,6 @@
 {"rule":"D1","file":"tests/core/brain/commitment.test.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"tests/core/brain/commitment.test.ts","target":"src/core/rules/commitment.ts"}
 {"rule":"D1","file":"tests/core/brain/commitment.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/core/brain/config-template-ratchet.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/config-unreadable-call-sites.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/context-receipts.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/continuity/promote-host-memory-store-only.test.ts","target":"src/core/rules/preference-page-write.ts"}
@@ -244,7 +239,6 @@
 {"rule":"D1","file":"tests/core/brain/dual-write-sites.test.ts","target":"src/core/rules/merge.ts"}
 {"rule":"D1","file":"tests/core/brain/dual-write-sites.test.ts","target":"src/core/rules/preference-txn.ts"}
 {"rule":"D1","file":"tests/core/brain/dual-write-sites.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/core/brain/entities/write-lane.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/core/brain/expiration-set.test.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"tests/core/brain/expiration-set.test.ts","target":"src/core/rules/expiration-set.ts"}
 {"rule":"D1","file":"tests/core/brain/expiration-set.test.ts","target":"src/core/rules/preference.ts"}
@@ -287,19 +281,10 @@
 {"rule":"D1","file":"tests/core/brain/freshness-trend.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/brain/frontmatter-tiers.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/gates/durability.test.ts","target":"src/core/rules/gates/durability.ts"}
-{"rule":"D1","file":"tests/core/brain/gates/recoverability.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/brain/health/edit-history.test.ts","target":"src/core/rules/lifecycle/edit-history.ts"}
 {"rule":"D1","file":"tests/core/brain/health/remediation.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/hygiene-capture-scope.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/hygiene-retire-routing.test.ts","target":"src/core/rules/write-disposition.ts"}
-{"rule":"D1","file":"tests/core/brain/ingest/extract-source.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/intake-stage-disposition.test.ts","target":"src/core/rules/write-disposition.ts"}
-{"rule":"D1","file":"tests/core/brain/intake/intake-trust-polarity.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/core/brain/intake/intake-trust.test.ts","target":"src/core/rules/trust/retrieval-gate.ts"}
-{"rule":"D1","file":"tests/core/brain/intake/intake-trust.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/intake/source-identity-normalisation.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/intake/source-origin-bytes.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/intake/source-trust-existence.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/core/brain/lessons-promotion.test.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"tests/core/brain/lessons-promotion.test.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"tests/core/brain/lessons-store-only.test.ts","target":"src/core/rules/apply-evidence.ts"}
@@ -361,11 +346,8 @@
 {"rule":"D1","file":"tests/core/brain/merge.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/morning-brief.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/most-applied.test.ts","target":"src/core/rules/most-applied.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/note-delete-linked.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/note-delete-linked.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/note-delete-linked.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/note-lifecycle-defects.test.ts","target":"src/core/rules/gates/recoverability.ts"}
-{"rule":"D1","file":"tests/core/brain/notes/note-lifecycle.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/brain/origin-channel-stamp.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/brain/outcome-evidence.test.ts","target":"src/core/rules/apply-evidence.ts"}
 {"rule":"D1","file":"tests/core/brain/outcome-evidence.test.ts","target":"src/core/rules/evidence-read.ts"}
@@ -424,8 +406,6 @@
 {"rule":"D1","file":"tests/core/brain/privacy-marker-folds.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/privacy-marker-folds.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/brain/profile-doc.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/core/brain/provenance/capture-scope.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
-{"rule":"D1","file":"tests/core/brain/provenance/page-origin.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/core/brain/published-schema-contracts.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/published-schema-contracts.test.ts","target":"src/core/rules/retention.ts"}
 {"rule":"D1","file":"tests/core/brain/published-schema-contracts.test.ts","target":"src/core/rules/signal.ts"}
@@ -483,7 +463,6 @@
 {"rule":"D1","file":"tests/core/brain/schema-store-snapshot.test.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"tests/core/brain/scoped-rules-guard.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/scoped-rules.test.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"tests/core/brain/scoped-rules.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/sdk-llms-txt.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/semantics-backfill.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/session-lifecycle.boundary.test.ts","target":"src/core/rules/signal.ts"}
@@ -504,13 +483,10 @@
 {"rule":"D1","file":"tests/core/brain/signal-archive.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-archive.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-disposition.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/brain/signal-disposition.test.ts","target":"src/core/rules/write-disposition.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-expiration.test.ts","target":"src/core/rules/expiration.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-expiration.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-retire.test.ts","target":"src/core/rules/signal-retire.ts"}
 {"rule":"D1","file":"tests/core/brain/signal-retire.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/brain/snapshot-gate-coverage.test.ts","target":"src/core/rules/gates/recoverability.ts"}
-{"rule":"D1","file":"tests/core/brain/snapshot-recovery-point.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/brain/snapshot-retention-order.test.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"tests/core/brain/snapshot-retention-order.test.ts","target":"src/core/rules/preference-store.ts"}
 {"rule":"D1","file":"tests/core/brain/snapshot-retention-order.test.ts","target":"src/core/rules/preference.ts"}
@@ -548,14 +524,12 @@
 {"rule":"D1","file":"tests/core/brain/store-only-reader-gaps.test.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-reader-gaps.test.ts","target":"src/core/rules/signal-retire.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-reader-gaps.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/brain/store-only-recoverability.test.ts","target":"src/core/rules/gates/recoverability.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-rules-pre-raw.test.ts","target":"src/core/rules/gates/legacy-archive.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-rules-pre-raw.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-standing-rules.test.ts","target":"src/core/rules/scoped-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-standing-rules.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only/brain-log-leftovers.test.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only/brain-log-leftovers.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/core/brain/store-only/chain-lookup-store-only.test.ts","target":"src/core/rules/lifecycle/tombstone-read.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only/chain-lookup-store-only.test.ts","target":"src/core/rules/lifecycle/tombstone.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only/compiled-digest-path.test.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only/dedup-index-store-only.test.ts","target":"src/core/rules/signal.ts"}
@@ -658,7 +632,6 @@
 {"rule":"D1","file":"tests/core/maintenance/start-no-identity-query.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/core/pulse/fixtures/fold-220/records.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"tests/core/pulse/fixtures/project.ts","target":"src/core/rules/scoped-rule-key.ts"}
-{"rule":"D1","file":"tests/core/pulse/web-board.test.ts","target":"src/core/rules/scoped-rule-key.ts"}
 {"rule":"D1","file":"tests/core/repairs/batches-owner.test.ts","target":"src/core/rules/rule-classify.ts"}
 {"rule":"D1","file":"tests/core/repairs/batches-owner.test.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"tests/core/repairs/helpers.ts","target":"src/core/rules/rule-subject.ts"}
@@ -745,10 +718,8 @@
 {"rule":"D1","file":"tests/hooks/quote-check-stale-legacy.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/hooks/quote-check-switched-vault.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/hooks/standing-block.test.ts","target":"src/core/rules/standing-rules.ts"}
-{"rule":"D1","file":"tests/hooks/subagent-inject-pulse.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/hooks/subagent-inject.test.ts","target":"src/core/rules/active-budget.ts"}
 {"rule":"D1","file":"tests/hooks/subagent-inject.test.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"tests/hooks/subagent-inject.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/mcp/active-digest-reach-resource.test.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"tests/mcp/active-digest-reach-resource.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/active-digest-reach.test.ts","target":"src/core/rules/preference.ts"}
@@ -779,7 +750,6 @@
 {"rule":"D1","file":"tests/mcp/brain-rules.test.ts","target":"src/core/rules/rule-classify.ts"}
 {"rule":"D1","file":"tests/mcp/brain-rules.test.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"tests/mcp/brain-rules.test.ts","target":"src/core/rules/rule-subject-summary.ts"}
-{"rule":"D1","file":"tests/mcp/brain-standing-rules-uneditable.test.ts","target":"src/core/rules/standing-rules.ts"}
 {"rule":"D1","file":"tests/mcp/brain.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/brain.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/mcp/brief-operator-closed-error.test.ts","target":"src/core/rules/trust/operator-summary.ts"}
@@ -794,7 +764,6 @@
 {"rule":"D1","file":"tests/mcp/device-path-reach.test.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"tests/mcp/digest-lessons-reach.test.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"tests/mcp/digest-lessons-reach.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/mcp/distill-tool.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/mcp/doctor-counts-reach.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/doctor-next-step.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/dream-reach.test.ts","target":"src/core/rules/signal.ts"}
@@ -812,7 +781,6 @@
 {"rule":"D1","file":"tests/mcp/http-handshake-identity.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/http-token-auth.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/http-write-identity.test.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"tests/mcp/ingest-tool.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/mcp/lane-private-partition-reach-identity-preference.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/lane-private-partition-reach-identity-spelling.test.ts","target":"src/core/rules/lifecycle/temporal-replace.ts"}
 {"rule":"D1","file":"tests/mcp/lane-private-partition-reach-prove-lessons.test.ts","target":"src/core/rules/compiled-digest-path.ts"}
@@ -835,7 +803,6 @@
 {"rule":"D1","file":"tests/mcp/log-private-reach-surfaces.test.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"tests/mcp/log-private-reach-surfaces.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/maintenance-parity-census.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/mcp/ner-tool.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/mcp/owner-scope-refusal.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/quote-fencing-reports.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/quote-fencing-reports.test.ts","target":"src/core/rules/signal.ts"}
@@ -852,7 +819,6 @@
 {"rule":"D1","file":"tests/mcp/review-tools-reach.test.ts","target":"src/core/rules/apply-evidence.ts"}
 {"rule":"D1","file":"tests/mcp/review-tools-reach.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/review-tools-reach.test.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"tests/mcp/source-reach-first.test.ts","target":"src/core/rules/trust/untrusted-provenance.ts"}
 {"rule":"D1","file":"tests/mcp/surface-error-codes.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/switched-vault-unreachable.test.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"tests/mcp/tool-error-codes.test.ts","target":"src/core/rules/apply-evidence.ts"}

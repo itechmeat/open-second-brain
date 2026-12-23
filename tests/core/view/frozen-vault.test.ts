@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
@@ -17,7 +17,7 @@ import { forgetMachineStateCache } from "../../../src/core/state/machine-state.t
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
+import { VIEW_TARGET_ENV } from "../../../src/core/paths/index.ts";
 import {
   runViewPass,
   type ViewPassOptions,

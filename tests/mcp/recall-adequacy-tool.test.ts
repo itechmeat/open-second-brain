@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { aggregateUnmetRecall } from "../../src/core/search/query-demand.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import {
   NEGATIVE_RECALL_STATE,
   NEGATIVE_RECALL_STATES,

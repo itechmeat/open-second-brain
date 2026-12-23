@@ -22,13 +22,13 @@ import {
   completeObligation,
   existingObligationSlug,
   listObligations,
-  ObligationError,
   obligationSlotPlan,
   removeObligation,
   resolveObligationTarget,
   showObligation,
 } from "../../../src/core/commitments/obligations.ts";
-import { slugify, titleSlug } from "../../../src/core/vault.ts";
+import { ObligationError } from "../../../src/core/commitments/obligation-occurrence.ts";
+import { slugify, titleSlug } from "../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-06-18T09:00:00Z");

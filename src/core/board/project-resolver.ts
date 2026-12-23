@@ -57,11 +57,11 @@ import { basename, dirname, join, resolve } from "node:path";
 
 import { projectPlaceOf, refusedFolder, remoteNameOfGitDir } from "../brain/project-identity.ts";
 import { scopedRuleKey } from "../text/index.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { TransportReach } from "../paths/index.ts";
 import { requireBoardHost, type BoardHost, type RepositoryLayoutView } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { readBoardFold, requireBoardStoreSource, type BoardStoreSource } from "./read.ts";
-import { isPathInside } from "../store/store-paths.ts";
+import { isPathInside } from "../fs/index.ts";
 
 /** A card's project as the resolver found it. */
 export interface BoardProjectResolution {

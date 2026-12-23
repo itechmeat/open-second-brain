@@ -28,12 +28,8 @@ import { brainDirs } from "./../paths.ts";
 import { memoryFolderPages } from "../../rules/memory-pages.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { parseWikilink } from "./../wikilink.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  type BrainApplyResult,
-  type BrainLogEventKind,
-} from "./../types.ts";
+import { BRAIN_APPLY_RESULT, type BrainApplyResult, type BrainLogEventKind } from "./../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type {
   DreamSummarySlots,
   TemporalEvent,

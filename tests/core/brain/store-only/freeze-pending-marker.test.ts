@@ -20,7 +20,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import {
   resetFreezeMarkerCache,
   VaultFrozenError,
-} from "../../../../src/core/brain/freeze-marker.ts";
+} from "../../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import {
   configuredStoreId,

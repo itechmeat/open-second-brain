@@ -28,7 +28,6 @@ import { oneRecoveryPointGate } from "../../../core/snapshots/snapshot-gate.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import {
   brainVerbContext,
-  fail,
   parse,
   resolveBrainAgent,
   openRulePolicy,
@@ -37,6 +36,7 @@ import {
   hygieneApplyOperations,
   hygieneScanOperations,
 } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../core/config.ts";

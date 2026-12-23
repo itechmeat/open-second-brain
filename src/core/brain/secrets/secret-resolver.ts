@@ -27,11 +27,13 @@ import type { OwnerProtection } from "../../paths/index.ts";
 import {
   isSecretReferenceValue,
   parseSecretReference,
-  resolveSecretReference,
   storeSecretName,
+  invalidSecretReferenceBody,
+} from "../../paths/index.ts";
+import {
+  resolveSecretReference,
   type SecretProvider,
   type SecretReferenceStatus,
-  invalidSecretReferenceBody,
 } from "./secret-ref.ts";
 
 /**
@@ -39,7 +41,7 @@ import {
  * rest of the reference grammar; re-exported here so this module's
  * consumers keep one import path.
  */
-export { isSecretReferenceValue } from "./secret-ref.ts";
+export { isSecretReferenceValue } from "../../paths/index.ts";
 
 /**
  * The custody store, joined at CALL time rather than at module load.

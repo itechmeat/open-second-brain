@@ -47,8 +47,8 @@ import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { existsSync } from "node:fs";
 
+import type { DeadLetterRecord } from "../../../core/rules/index.ts";
 import {
-  type DeadLetterRecord,
   DeadLetterError,
   deadLetterPath,
   listDeadLetters,
@@ -58,19 +58,17 @@ import type {
   DeadLetterRecoveryItemVerdict,
   UpkeepDeadLettersGroup,
 } from "../../../core/upkeep/index.ts";
-import { VaultFrozenError } from "../../../core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../core/store/freeze-gate.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   parse,
   resolveBrainAgent,
   usageError,
   openRulePolicy,
   stagedSignalOperations,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain dead-letters [list] [--vault <path>] [--json]\n" +

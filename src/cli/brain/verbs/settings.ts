@@ -14,15 +14,8 @@ import type {
   PolicyGroupsOf,
 } from "../../../core/brain/policy/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  parse,
-  resolveBrainAgent,
-  usageError,
-} from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const SUBCOMMANDS = new Set(["get", "set", "unset", "list"]);
 

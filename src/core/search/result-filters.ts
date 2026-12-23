@@ -8,10 +8,10 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { BRAIN_STATE_REL } from "../brain/paths.ts";
-import type { FrontmatterMap } from "../types.ts";
-import { isVisible, pageVisibility } from "../graph/visibility.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import { BRAIN_STATE_REL } from "../brain/path-constants.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import { isVisible, pageVisibility } from "../paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { scopeAxisReachable, scopeFromFrontmatter, type CompositeScope } from "../scope-key.ts";
 import {
   applyDegreeFilters,
@@ -25,19 +25,15 @@ import { KNOWLEDGE_PACK_FIELD, parseKnowledgePackStamp } from "../text/index.ts"
 import { isTerminalStatus } from "./evidence-pack.ts";
 import { isTombstoned, requirePolicyOperations } from "../paths/index.ts";
 import { SUPERSEDE_FADE_MULTIPLIER } from "./ranker.ts";
-import {
-  keepVerdict,
-  multiplyVerdict,
-  type RankAdjuster,
-  type RankAdjustVerdict,
-} from "./rank-adjust.ts";
-import type { BrainSearchResult } from "./types.ts";
+import { keepVerdict, multiplyVerdict, type RankAdjuster } from "./rank-adjust.ts";
+import type { RankAdjustVerdict } from "../rules/index.ts";
+import type { BrainSearchResult } from "./search-result.ts";
 import {
   isPathOwnerVisible,
   isPathReadableAtReach,
   readCachedFrontmatterEntry,
-  type FrontmatterCache,
 } from "../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
 
 // The frontmatter read the reach rule rests on, and the reach rule itself,
 // are facts the sources read as well when they decide what a caller may
@@ -46,9 +42,8 @@ import {
 export {
   readCachedFrontmatterEntry,
   storedMemoryPageText,
-  type CachedFrontmatter,
-  type FrontmatterCache,
 } from "../sources/provenance/reach-read.ts";
+export type { CachedFrontmatter, FrontmatterCache } from "../brain/artifact-ref-view.ts";
 
 /**
  * The parsed map alone, for the filters that treat an unreadable page and

@@ -33,7 +33,7 @@ import {
   type SessionBoardSource,
 } from "../../src/core/board/session-block.ts";
 import { pendingDreamDigest } from "../../src/core/delivery/digest-brief.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import * as streamRead from "../../src/core/store/read/stream-read.ts";

@@ -10,11 +10,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import {
-  LOG_EVENT_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-  type StorePartition,
-} from "../../../src/core/store/constants.ts";
+import { LOG_EVENT_KIND, PREFERENCE_EVIDENCE_KIND } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readShardsFrom, EMPTY_DIGEST } from "../../../src/core/store/read/shards-from.ts";
 import { readStreamRecords, type ShardTails } from "../../../src/core/store/read/stream-read.ts";

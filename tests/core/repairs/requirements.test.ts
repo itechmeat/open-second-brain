@@ -13,32 +13,29 @@ import { join } from "node:path";
 import { repairsCheck } from "../../../src/core/brain/doctor/repairs-check.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
-import {
-  REQUIREMENTS_FILE,
-  repairsPath,
-  writeBackoffs,
-} from "../../../src/core/repairs/local-state.ts";
-import {
-  PRODUCT_AUTHORITY,
-  REPAIR_AGENT,
-  STORE_REQUIREMENT_KIND,
-} from "../../../src/core/repairs/records.ts";
+import { REQUIREMENTS_FILE, repairsPath } from "../../../src/core/store/device-state-files.ts";
+import { writeBackoffs } from "../../../src/core/repairs/local-state.ts";
+import { PRODUCT_AUTHORITY } from "../../../src/core/store/repair-records.ts";
+import { REPAIR_AGENT, STORE_REQUIREMENT_KIND } from "../../../src/core/repairs/records.ts";
 import {
   assertKindsAllowed,
+  readBlockedKinds,
+  StoreRequirementError,
+} from "../../../src/core/store/requirement-gate.ts";
+import {
   blockedKinds,
   foldRequirementState,
   foldRequirements,
   keepRequirementsCurrent,
-  readBlockedKinds,
   refreshRequirementsFile,
-  StoreRequirementError,
   withdrawRequirement,
 } from "../../../src/core/repairs/requirements.ts";
 import { repairsAtStart, runRepairWorker } from "../../../src/core/repairs/start.ts";
 import type { RepairRule } from "../../../src/core/repairs/types.ts";
 import { appendRecords } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../src/core/version.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import {

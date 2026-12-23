@@ -20,7 +20,8 @@ import {
 } from "../../../../src/core/dream/owner/owner.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";
-import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { homeEnv } from "../../../helpers/platform.ts";

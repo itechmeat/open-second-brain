@@ -28,7 +28,8 @@ import { basename, dirname } from "node:path";
 
 import { readLines } from "./read-lines.ts";
 import { SESSION_TIMESTAMP_UNKNOWN, SessionImportError } from "./types.ts";
-import type { SessionAdapter, SessionTurn } from "./types.ts";
+import type { SessionAdapter } from "./types.ts";
+import type { SessionTurn } from "../../paths/index.ts";
 
 interface GrokUpdate {
   readonly sessionId: string | null;

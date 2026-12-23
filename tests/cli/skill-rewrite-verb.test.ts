@@ -26,10 +26,8 @@ import { skillBenchmarkTasksPath } from "../../src/core/brain/paths.ts";
 import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
 import { parseFrontmatter } from "../../src/core/vault.ts";
 import { sha256Hex } from "../../src/core/integrity/digest.ts";
-import {
-  SKILL_REWRITE_JUDGE_CMD_ENV_KEY,
-  SKILL_REWRITE_MODE_ENV_KEY,
-} from "../../src/core/config.ts";
+import { SKILL_REWRITE_JUDGE_CMD_ENV_KEY } from "../../src/core/config.ts";
+import { SKILL_REWRITE_MODE_ENV_KEY } from "../../src/core/paths/index.ts";
 import { _resetHeldLocksForTests } from "../../src/core/brain/sync-lockfile.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";

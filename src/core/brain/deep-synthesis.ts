@@ -26,15 +26,13 @@ import type {
   WalkScope,
 } from "../search/index.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { TransportReach } from "../paths/index.ts";
 import { buildEntityIndex } from "../claims/entities/index-builder.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
-import { fileAgeMs, msToWholeDays } from "./time.ts";
+import { fileAgeMs, msToWholeDays } from "../paths/index.ts";
 import type { InsightCandidate } from "../commitments/triggers/types.ts";
-import {
-  checkEntityContamination,
-  type ContaminationEntityLike,
-} from "../claims/truth/contamination.ts";
+import { checkEntityContamination } from "../claims/truth/contamination.ts";
+import type { ContaminationEntityLike } from "../claims/index.ts";
 
 const POSITIVE_RELATIONS: ReadonlySet<string> = new Set(["related", "extends", "supports"]);
 

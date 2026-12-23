@@ -10,7 +10,7 @@
 import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 
 /**

@@ -72,10 +72,7 @@ import { loadSnapshotRetentionSafe } from "../../../src/core/brain/policy/config
 import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
 import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";
-import {
-  RECOVERABILITY_BLOCKER,
-  RECOVERABILITY_STATE,
-} from "../../../src/core/rules/gates/recoverability.ts";
+import { RECOVERABILITY_BLOCKER, RECOVERABILITY_STATE } from "../../../src/core/paths/index.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 

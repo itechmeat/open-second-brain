@@ -18,7 +18,8 @@ import {
   STORE_MIGRATION_FAILED_CODE,
 } from "../../../src/core/brain/doctor/migration-check.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
-import { DEVICE_ID_ENV, defaultConfigPath } from "../../../src/core/config.ts";
+import { DEVICE_ID_ENV } from "../../../src/core/paths/index.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import {

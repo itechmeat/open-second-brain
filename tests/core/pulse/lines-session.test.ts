@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sessionKey } from "../../../src/core/delivery/agent-context/session-identity.ts";
+import { sessionKey } from "../../../src/core/text/index.ts";
 import { PULSE_LINES_SESSION_KIND } from "../../../src/core/pulse/constants.ts";
 import { type PulseCaller, type PulseWriteAnswer } from "../../../src/core/pulse/handler.ts";
 import {
@@ -27,7 +27,7 @@ import {
   refreshPulse,
 } from "../../../src/core/pulse/snapshot.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
+import { VIEW_PULSE_PAGE } from "../../../src/core/paths/index.ts";
 import { refreshPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";

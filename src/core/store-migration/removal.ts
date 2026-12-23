@@ -52,7 +52,7 @@
  * next run into the same archive, and a rollback refuses until then.
  */
 
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import { errorMessage } from "../strings.ts";
 import {
   cpSync,
@@ -74,16 +74,12 @@ import {
 } from "../fs-atomic.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { appendRecord } from "../store/appender.ts";
-import { compareRecords } from "../store/envelope.ts";
-import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store/constants.ts";
+import { compareRecords } from "../store-engine/index.ts";
+import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue } from "./catalogue.ts";
-import {
-  BRAIN_ROOT_REL,
-  DERIVED_STORE_DIR,
-  SECRET_FOLDERS,
-  secretFolderOf,
-} from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { DERIVED_STORE_DIR, SECRET_FOLDERS, secretFolderOf } from "../brain/path-constants.ts";
 import { treeBytes } from "./sizes.ts";
 import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
@@ -102,13 +98,11 @@ import { type OwnerCopies } from "./destinations.ts";
 import { requireRemovalOperations, type RemovalOperations } from "./migration-host.ts";
 import { writeRemovalMarker } from "../store/removal-marker.ts";
 import { sameVaultPath } from "../state/layout.ts";
+import { isDeviceSwitched, legacyDevices, MIGRATION_STREAM } from "../store/switch-facts.ts";
 import {
-  isDeviceSwitched,
-  legacyDevices,
   unseenSettingsShards,
   LEGACY_TREE_REMOVED_KIND,
   legacyTreeRemovedRecords,
-  MIGRATION_STREAM,
 } from "./migration-records.ts";
 import type { ConvertHooks } from "./convert.ts";
 import { requireProceduralReader, retireAdoptedLaneEntries } from "./retire-adopted.ts";

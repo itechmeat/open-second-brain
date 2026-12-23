@@ -41,7 +41,7 @@ import {
   sessionMiningLedgerPath,
 } from "../../../../src/core/rules/session-mining-ledger.ts";
 import { buildCaptureBoundary } from "../../../../src/core/rules/capture-boundary.ts";
-import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
+import { listSessionRawTurns } from "../../../../src/core/audit/continuity/session-turns.ts";
 import {
   recordSessionImports,
   sessionLedgerPath,

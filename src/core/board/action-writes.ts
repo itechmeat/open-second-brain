@@ -15,7 +15,7 @@
  *    (`noUndoLine`).
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { TopicFold } from "../topics/index.ts";
 import {
@@ -47,7 +47,8 @@ import {
   type FieldGroup,
   type WaitingOn,
 } from "./constants.ts";
-import { foldBoard, topicsOfPlaced, type BoardTopicFold } from "./fold.ts";
+import { foldBoard, topicsOfPlaced } from "./fold.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { FIELD_GROUPS, groupHeads, groupOfRecord } from "./heads.ts";
 import { boardProjectKey } from "./project.ts";

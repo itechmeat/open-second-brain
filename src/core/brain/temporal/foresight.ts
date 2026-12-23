@@ -12,7 +12,7 @@
 
 import { listContinuityRecords, recordRefsShown } from "../../audit/continuity/store.ts";
 import { listRecurrenceCadences } from "../../commitments/recurrence.ts";
-import { isoDate, isoSecond } from "../time.ts";
+import { isoDate, isoSecond } from "../../paths/index.ts";
 
 export const FORESIGHT_SCHEMA_VERSION = 1;
 /** Cap on items per envelope. */

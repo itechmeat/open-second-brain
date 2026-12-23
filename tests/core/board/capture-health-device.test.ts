@@ -28,7 +28,7 @@ import { captureHealth } from "../../../src/core/board/capture-health.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { BOARD_CAPTURE_SILENT_CODE } from "../../../src/core/brain/doctor/board-check.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

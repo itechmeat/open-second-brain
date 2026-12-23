@@ -29,7 +29,7 @@ import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.t
 import { forgetDreamOwnerCheck } from "../src/core/dream/trigger/forget.ts";
 import { setSystemTime } from "bun:test";
 import { createHash } from "node:crypto";
-import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../src/core/runtime/index.ts";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

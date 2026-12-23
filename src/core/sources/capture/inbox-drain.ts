@@ -39,7 +39,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
@@ -59,7 +59,7 @@ import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/i
 import type { MarkdownNeutralizeMode } from "../../brain/text/neutralize-markdown.ts";
 import { CAPACITY_GATE_DECISION, type CapacityGateDecisionKind } from "./capacity-remedy.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "./capacity-remedy.ts";
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecond } from "../../paths/index.ts";
 import {
   archiveCapture,
   CaptureContractError,

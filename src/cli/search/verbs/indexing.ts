@@ -37,18 +37,19 @@ import {
   type ProgressAttachment,
 } from "../../progress-rail.ts";
 import { parseRecipeFormat } from "../../cron-recipe.ts";
-import { CronTemplateError, renderCronTemplate } from "../../search-cron-template.ts";
+import { CronTemplateError } from "../../cron-recipe.ts";
+import { renderCronTemplate } from "../../search-cron-template.ts";
 import {
   flagBoolean,
   flagString,
-  parseFlags,
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
   VAULT_FLAGS,
-  type ResolvedSearchConfig,
   type SearchVerbFlags,
 } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
+import type { ResolvedSearchConfig } from "../../../core/search/index.ts";
 
 /**
  * Both builders run under the `reindex` safeguard budget: an incremental

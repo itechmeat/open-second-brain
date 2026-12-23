@@ -41,13 +41,8 @@ import {
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
-import {
-  BRAIN_PREFERENCES_REL,
-  brainConfigPath,
-  brainDirs,
-  brainManualPath,
-  vaultRelative,
-} from "../brain/paths.ts";
+import { BRAIN_PREFERENCES_REL } from "../brain/path-constants.ts";
+import { brainConfigPath, brainDirs, brainManualPath, vaultRelative } from "../brain/paths.ts";
 import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
@@ -60,7 +55,8 @@ import {
   requireOperationFacts,
   requirePolicyOperations,
 } from "../paths/index.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 

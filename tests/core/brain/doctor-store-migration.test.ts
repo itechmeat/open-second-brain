@@ -26,11 +26,13 @@ import {
 } from "../../../src/core/brain/doctor/migration-check.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
-import { DEVICE_ID_ENV, defaultConfigPath } from "../../../src/core/config.ts";
+import { DEVICE_ID_ENV } from "../../../src/core/paths/index.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/migration-availability.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { DEVICE_SWITCHED_KIND } from "../../../src/core/store/switch-facts.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";

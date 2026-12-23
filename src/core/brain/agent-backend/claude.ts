@@ -12,7 +12,7 @@ import { readdirSync } from "node:fs";
 
 import { defaultMemoryDir } from "../claude-memory-paths.ts";
 import { parseClaudeMemoryFile } from "../claude-memory-parser.ts";
-import { renderPreferenceFromMemory, slugifyMemoryName } from "../claude-memory-render.ts";
+import { renderPreferenceFromMemory, slugifyMemoryName } from "../../paths/index.ts";
 import type { MemoryRenderInput, MemorySourceBackend, MemorySourceParse } from "./types.ts";
 
 export const claudeMemoryBackend: MemorySourceBackend = Object.freeze({

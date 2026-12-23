@@ -59,7 +59,7 @@ import {
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
 } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../../store/private-region.ts";
 import {
   foldRuleSubjects,
@@ -71,11 +71,11 @@ import {
 import { subjectPlacement } from "../../rules/rule-subject-place.ts";
 import {
   PRODUCT_AUTHORITY,
-  repairKey,
   repairOf,
   REPAIR_UNDO_KIND,
   withoutVoidedRepairs,
-} from "../records.ts";
+} from "../../store/repair-records.ts";
+import { repairKey } from "../records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 import { prefTarget } from "./rules-without-subject.ts";
 

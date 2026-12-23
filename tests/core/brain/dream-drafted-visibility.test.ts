@@ -28,11 +28,8 @@ import { moveToRetired, writePreference } from "../../../src/core/rules/preferen
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import {
-  pageVisibility,
-  REMOTE_DENY_VISIBILITY_TOKEN,
-} from "../../../src/core/graph/visibility.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
+import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import { MCPServer } from "../../../src/mcp/server.ts";
 

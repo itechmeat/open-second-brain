@@ -33,7 +33,7 @@
 import { accessSync, constants, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { BRAIN_INBOX_REL } from "./paths.ts";
+import { BRAIN_INBOX_REL } from "./path-constants.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 import {
   editFrontmatterText,

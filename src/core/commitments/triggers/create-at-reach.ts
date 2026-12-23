@@ -16,7 +16,7 @@
  */
 
 import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
-import { laneEntryInPrivate } from "../../store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../store/lane-entry-store.ts";
 import {
   createTriggers,
   readTriggers,

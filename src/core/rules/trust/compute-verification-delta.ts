@@ -27,7 +27,8 @@
 
 import { existsSync } from "node:fs";
 
-import { preferencePath, retiredPath, vaultRelative } from "../../brain/paths.ts";
+import { preferencePath, retiredPath } from "../../brain/paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { loadPreference, preferencePresence } from "../preference.ts";
 

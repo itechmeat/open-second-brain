@@ -18,7 +18,7 @@ import {
 } from "../../../src/core/repairs/rules/leaked-test-samples.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";

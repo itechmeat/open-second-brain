@@ -19,9 +19,9 @@ import {
   lanePageExists,
   listLaneFiles,
   parseLanePage,
-  lanePagesInStore,
   readLaneText,
 } from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { BRAIN_PROCEDURAL_MEMORY_REL } from "../brain/path-constants.ts";
 
 export type ProceduralGraphNodeKind = "procedure" | "skill" | "runbook" | "proposal" | "entity";

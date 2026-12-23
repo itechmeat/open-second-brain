@@ -17,7 +17,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { publishBoardHtml, REFUSAL_HTML_REFUSED } from "../../../src/core/pages/html-state.ts";
+import { publishBoardHtml } from "../../../src/core/pages/html-state.ts";
+import { REFUSAL_HTML_REFUSED } from "../../../src/core/board/index.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";

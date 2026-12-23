@@ -23,7 +23,7 @@ import {
   unreadableRemovalMarker as storageUnreadable,
   writeRemovalMarker,
 } from "../../../src/core/store/removal-marker.ts";
-import { legacyArchivePath as keptLegacyArchivePath } from "../../../src/core/store/legacy-kept.ts";
+import { legacyArchivePath as keptLegacyArchivePath } from "../../../src/core/store/removal-marker.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { sameVaultPath as storageSame } from "../../../src/core/state/layout.ts";
 

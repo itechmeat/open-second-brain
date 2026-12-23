@@ -63,7 +63,8 @@ import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join, posix, relative } from "node:path";
 
-import { memorySource, signalPageRaw, storePagesIn } from "../rules/memory-pages.ts";
+import { memorySource } from "../store/read/memory-ids.ts";
+import { signalPageRaw, storePagesIn } from "../rules/memory-pages.ts";
 import { posixRel } from "../path-safety.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { brainDirs } from "../brain/paths.ts";
@@ -82,8 +83,10 @@ import {
 } from "../brain/log-jsonl.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { parseSignal, parseStoreSignal } from "../rules/signal.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";
-import { lessonApprovalCounts, type LessonApprovalCounts } from "../rules/lessons-promotion.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";
+import { lessonApprovalCounts } from "../rules/lessons-promotion.ts";
+import type { LessonApprovalCounts } from "../rules/index.ts";
 
 // ----- Public types --------------------------------------------------------
 

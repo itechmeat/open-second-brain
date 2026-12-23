@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { httpBindReach, startHttp } from "../../src/core/serving/http.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import {

@@ -5,8 +5,8 @@
  * stream placed in the `private` partition, as the writer of WP2 places
  * them.
  */
-import type { StorePartition } from "../../../../src/core/store/constants.ts";
-import type { RecordBody, StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StorePartition } from "../../../../src/core/store-engine/index.ts";
+import type { RecordBody, StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { rec, seededRandom, seededUlid } from "../../store/fixtures/fold-records.ts";
 
 /** A fixed clock: 2026-11-02 12:00 UTC. */

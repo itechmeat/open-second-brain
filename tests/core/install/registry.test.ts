@@ -9,7 +9,7 @@ import type {
   UninstallResult,
   VerifyResult,
 } from "../../../src/core/install/types.ts";
-import type { InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
+import type { InstallTargetId } from "../../../src/core/paths/index.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 function makeFakeAdapter(target: InstallTargetId): InstallAdapter {

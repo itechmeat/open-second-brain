@@ -23,10 +23,10 @@ import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
 import { appendRecord, appendRecords, type AppendInput } from "../../store/appender.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import { observeClock } from "../../store/clock-store.ts";
-import { compareRecords } from "../../store/envelope.ts";
+import { compareRecords } from "../../store-engine/index.ts";
 import { parseHlc } from "../../store-engine/index.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { acquireProcessLock } from "../../store/process-lock.ts";

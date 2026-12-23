@@ -10,7 +10,8 @@ import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { requireMembers } from "../paths/index.ts";
-import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../store/constants.ts";
+import { MOVE_INTO_VAULT_COMMAND } from "../store/constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 import { readRelocationMarker, relocationUnavailableReason } from "../store/relocation-target.ts";
 import { defaultStoreRoot, storesStateDir } from "../store/store-paths.ts";
 import {

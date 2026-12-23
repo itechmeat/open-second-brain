@@ -55,8 +55,8 @@ import {
 import { join, relative, resolve } from "node:path";
 
 import { toPosix, vaultRelative } from "../../path-safety.ts";
-import { lookAtDirectory } from "../../vault-unexaminable.ts";
-import { BRAIN_ROOT_REL } from "../path-constants.ts";
+import { lookAtDirectory } from "../../fs/index.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 
 import { activeBudgetPressureCheck } from "./active-budget-check.ts";
 import type {
@@ -162,12 +162,8 @@ import {
 import { sweptPathWarning } from "./unreadable-path.ts";
 import type { SemanticHealthReport } from "./health/reconcile.ts";
 import { brainDirs } from "../paths.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  type DoctorIssue,
-  type InstructionFileCeilingWarning,
-  type TrustVerdict,
-} from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import type { DoctorIssue, InstructionFileCeilingWarning, TrustVerdict } from "../types.ts";
 
 // ----- Public surface -------------------------------------------------------
 //

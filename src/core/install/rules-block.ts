@@ -69,13 +69,8 @@ import {
   isFileAlreadyExists,
   isFileDrift,
 } from "../fs-atomic.ts";
-import {
-  ManagedBlockError,
-  extractManagedBlock,
-  insertManagedBlock,
-  removeManagedBlock,
-  type BlockOpts,
-} from "./managed-block.ts";
+import { ManagedBlockError, insertManagedBlock, removeManagedBlock } from "./managed-block.ts";
+import { extractManagedBlock, type BlockOpts } from "../paths/index.ts";
 import { RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";
 
 export { RULES_BLOCK_ID, RULES_BLOCK_MARKERS, type RulesBlockId } from "../paths/index.ts";

@@ -36,10 +36,11 @@ import { join } from "node:path";
 import { appendLogEvent } from "../brain/log.ts";
 import { memoryIdOfStoreRef } from "./lifecycle/memory-target.ts";
 import { routeSignalState, signalsStoreOnly, storeSignal } from "./signal-state.ts";
-import { brainDirsForWrite, ensureInsideVault } from "../brain/paths.ts";
+import { brainDirsForWrite } from "../brain/paths.ts";
+import { ensureInsideVault } from "../path-safety.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../brain/types.ts";
-import type { FrontmatterMap } from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { isoSecondAt } from "../paths/index.ts";
 
 /** A signal basename shape: `sig-<YYYY-MM-DD>-<slug>` (no path separators). */

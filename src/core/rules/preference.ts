@@ -45,11 +45,8 @@ import { canonicalJson } from "../integrity/index.ts";
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import type { Authority } from "../store/constants.ts";
 import { authorityFromOrigin, dualWrite, type DualWriteRecord } from "../store/dual-write.ts";
-import {
-  isPrivateFrontmatter,
-  preferenceFields,
-  preferenceSetRecord,
-} from "../store/dual-write-records.ts";
+import { isPrivateFrontmatter } from "../store/private-page.ts";
+import { preferenceFields, preferenceSetRecord } from "../store/dual-write-records.ts";
 import {
   callerInput,
   operationPrivacy,
@@ -61,7 +58,7 @@ import { withOperationPrivacy } from "../store/operation-scope.ts";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   formatFrontmatter,
   keepHeldFields,
@@ -80,19 +77,20 @@ import { currentEntry, withRuleState, type CheckedRuleEntry } from "./rule-state
 import {
   fieldsUnchanged,
   isRetiredEntry,
-  PREFERENCE_TEXT_FIELD,
   preferencesStoreOnly,
   storePreferenceEntries,
   storePreferenceEntry,
   textOfFields,
   typedPreferenceFields,
 } from "./preference-store.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import {
   appendRetiredSection,
   preferencePageProse,
   renderPreferenceBody,
 } from "./preference-body.ts";
-import { requireObsidianTagValue, scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
+import { requireObsidianTagValue } from "../text/index.ts";
+import { scopeTagValues, topicTagValue } from "../brain/tag-syntax.ts";
 import { BrainParseError } from "../brain/parse-error.ts";
 
 import { DEFAULT_RELATION_TYPES, type DefaultRelationType } from "../graph/relation-vocab.ts";
@@ -126,7 +124,8 @@ import {
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { GATE_MODE } from "../integrity/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
-import { OWNER_SCOPE_WRITES_KEY, refuseCrossOwnerWrite } from "./trust/owner-write-gate.ts";
+import { OWNER_SCOPE_WRITES_KEY } from "../paths/index.ts";
+import { refuseCrossOwnerWrite } from "./trust/owner-write-gate.ts";
 import { substrateSubject, type WriteSubject } from "../audit/receipts/types.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import {
@@ -134,7 +133,6 @@ import {
   BRAIN_MEMORY_LAYER,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
-  BRAIN_TOMBSTONE_STATUS,
   type BrainConfidence,
   type BrainEvidenceSummary,
   type BrainMemoryLayer,
@@ -145,12 +143,14 @@ import {
   type BrainCommitmentTier,
   isBrainMemoryLayer,
 } from "../brain/types.ts";
+import { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 import { readMergedInto } from "../paths/index.ts";
 import type { PageLifecycle } from "../paths/index.ts";
 import type { PageTier } from "../paths/index.ts";
 import { computeContentHash } from "../integrity/index.ts";
-import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../store/constants.ts";
+import { normalizeExpirationDate } from "./expiration.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,

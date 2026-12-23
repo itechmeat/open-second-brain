@@ -10,8 +10,9 @@ import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type TransportReach, TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { STORE_IDENTITY_FILE, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { type TransportReach, TRANSPORT_REACH } from "../../src/core/paths/index.ts";
+import { STORE_IDENTITY_FILE } from "../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { withConfigFile } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";

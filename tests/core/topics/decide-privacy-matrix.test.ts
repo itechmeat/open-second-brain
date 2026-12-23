@@ -37,9 +37,9 @@ import {
   writeThresholdEntry,
 } from "../../../src/core/decision-model/thresholds.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import {
   TOPIC_ASSIGN_KIND,

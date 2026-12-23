@@ -73,9 +73,9 @@ import {
   SESSION_RESUME_DISCARD,
   sessionCheckpointPath,
 } from "../../../../src/core/brain/sessions/checkpoint.ts";
-import { listSessionRawTurns } from "../../../../src/core/brain/session-recall.ts";
-import { SESSION_ADAPTER_ID } from "../../../../src/core/brain/sessions/types.ts";
-import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/brain/sessions/registry.ts";
+import { listSessionRawTurns } from "../../../../src/core/audit/continuity/session-turns.ts";
+import { SESSION_ADAPTER_ID } from "../../../../src/core/paths/index.ts";
+import { SESSION_DETECT_HEAD_BYTES } from "../../../../src/core/paths/index.ts";
 import { RECONCILIATION_OUTCOME } from "../../../../src/core/store-engine/index.ts";
 
 let vault: string;

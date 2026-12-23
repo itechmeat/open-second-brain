@@ -13,12 +13,12 @@ import {
   answerableModeFor,
   assessDecisionAnswerable,
   DECISION_ANSWERABLE_OFF_WARNING,
-  type DecisionAnswerableVerdict,
 } from "../core/decision-model/answerable.ts";
+import type { DecisionAnswerableVerdict } from "../core/decision-model/index.ts";
 import type { RecallAdequacyLevel } from "../core/audit/receipts/answer-quote-facts.ts";
 import type { ServerContext } from "./tool-contract.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 export type DecisionAnswerableOutcome =
   | { readonly kind: "annotated"; readonly verdict: DecisionAnswerableVerdict }

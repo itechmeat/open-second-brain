@@ -26,7 +26,8 @@ import {
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
-import { control, privateFolder, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { control, SHARED_CODE_ROOT } from "../../src/cli/mcp-shared.ts";
+import { privateFolder } from "../../src/core/serving/index.ts";
 
 const SHARED_OPS = { control, privateFolder, SHARED_CODE_ROOT };
 import { sharedUpdateStep } from "../../src/cli/shared-update.ts";

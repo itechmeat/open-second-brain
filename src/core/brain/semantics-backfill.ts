@@ -1,4 +1,4 @@
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
 import { normaliseWikilinkTarget } from "./wikilink.ts";

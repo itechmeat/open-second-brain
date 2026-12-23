@@ -30,7 +30,7 @@ import {
   type UnitCommandResult,
   type UnitCommandRunner,
 } from "../../src/cli/install/pulse-watch-unit.ts";
-import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 import { startPulseWatch, type PulseWatchService } from "../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,

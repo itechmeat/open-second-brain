@@ -34,7 +34,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import type { Authority } from "./constants.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "../brain/types.ts";
@@ -47,7 +47,7 @@ import {
   renameWithRetry,
 } from "../fs-atomic.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   keepHeldFields,
   keepHeldFieldsInText,
@@ -70,7 +70,6 @@ import {
   heldInStore,
   insideBrain,
   isPrivateEntry,
-  laneTextParts,
   legacyPagePrivate,
   livesInPrivate,
   lanePagesInStore,
@@ -84,6 +83,7 @@ import {
   type LaneEntrySnapshot,
   type LanePage,
 } from "./lane-entry-store.ts";
+import { laneTextParts } from "./lane-raw.ts";
 import {
   assertFoldersApart,
   assertLaneDestination,
@@ -115,8 +115,8 @@ export {
   LaneEntryChangedError,
   LaneWriteNotAppliedError,
   LaneWriteUnverifiedError,
-  readLaneBase,
-} from "./lane-standing.ts";
+} from "./lane-authority.ts";
+export { readLaneBase } from "./lane-standing.ts";
 
 /**
  * The vault root a lane module works under when no vault is configured.

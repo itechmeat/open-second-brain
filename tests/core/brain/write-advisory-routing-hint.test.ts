@@ -23,8 +23,8 @@ import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/brain/next-
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import {
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   type BrainPreferenceStatus,
 } from "../../../src/core/brain/types.ts";

@@ -9,7 +9,7 @@
  * command line supplies them where it already loads the server.
  */
 
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type {
   JsonRpcErrorCode,
   JsonRpcNotification,

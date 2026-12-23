@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   TEST_PRELOAD_ENV,
   UnisolatedTestWriteError,

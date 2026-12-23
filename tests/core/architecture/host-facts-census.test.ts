@@ -22,11 +22,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { registerAllAdapters } from "../../../src/core/install/adapters/all.ts";
-import {
-  INSTALL_TARGET_IDS,
-  isInstallTargetId,
-  RUNTIME_FACTS,
-} from "../../../src/core/runtime/host-facts.ts";
+import { INSTALL_TARGET_IDS, isInstallTargetId } from "../../../src/core/paths/index.ts";
+import { RUNTIME_FACTS } from "../../../src/core/runtime/host-facts.ts";
 
 /**
  * Registered adapters today. An equality, so adding an adapter is a

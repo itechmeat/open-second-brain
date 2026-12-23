@@ -6,13 +6,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
-import {
-  inspectStore,
-  openStore,
-  type StoreHandle,
-} from "../../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 /**
  * Create the store at `root` with both partitions unless one is there,

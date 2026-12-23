@@ -77,7 +77,8 @@ import { privateWithheld } from "../store/caller-reach.ts";
 import type { Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { appendStoreRecords, type DualWriteRecord } from "../store/dual-write.ts";
-import { buildRecord, type RecordBody, type StoreRecord } from "../store/envelope.ts";
+import { buildRecord } from "../store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../store-engine/index.ts";
 import { observedClockFloor } from "../store/clock-floor.ts";
 import { readClock } from "../store/clock-store.ts";
 import { HLC_ZERO, receiveHlc, sendHlc, type Hlc } from "../store-engine/index.ts";
@@ -101,7 +102,8 @@ import {
   REFUSAL_UNKNOWN_TARGET,
   type BoardActor,
 } from "./constants.ts";
-import { foldBoard, topicsOfPlaced, type BoardHistoryEntry, type BoardTopicFold } from "./fold.ts";
+import { foldBoard, topicsOfPlaced } from "./fold.ts";
+import type { BoardHistoryEntry, BoardTopicFold } from "./fold-types.ts";
 import { boardProjectKey } from "./project.ts";
 import { clearQuietNoticeDay } from "./quiet-notice-day.ts";
 import {

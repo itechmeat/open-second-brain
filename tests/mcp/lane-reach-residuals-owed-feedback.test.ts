@@ -23,7 +23,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { preferencePathOf } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { isPrivatePageFile } from "../../src/core/store/private-page.ts";
 import { readStoreEntities } from "../../src/core/store/read/store-entities.ts";

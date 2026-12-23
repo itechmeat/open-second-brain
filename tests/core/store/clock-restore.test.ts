@@ -27,7 +27,8 @@ import {
 import { clockFilePath, observeClock, readClock } from "../../../src/core/store/clock-store.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../../../src/core/store/local-lock.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import {
   compareHlc,
   compareRecords,

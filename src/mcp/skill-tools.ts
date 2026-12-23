@@ -19,15 +19,12 @@ import {
   resolveSkillsAttachUsageOrdering,
   resolveTokenImpactLedgerEnabled,
 } from "../core/config.ts";
-import {
-  decisionModelModeFor,
-  resolveDecisionModelConfig,
-  type ResolvedDecisionModelConfig,
-} from "../core/decision-model/config.ts";
+import { decisionModelModeFor, resolveDecisionModelConfig } from "../core/decision-model/config.ts";
+import type { ResolvedDecisionModelConfig } from "../core/decision-model/index.ts";
 import { deriveSkillUsage, skillUsageRankingWeights } from "../core/surface/skill-usage.ts";
 import { buildSkillAttachment, type SkillAttachment } from "../core/surface/skill-attach.ts";
 import { decisionThresholdsPathFor } from "../core/decision-model/config.ts";
-import { callerEnv } from "../core/runtime/connection-context.ts";
+import { callerEnv } from "../core/runtime/index.ts";
 import {
   buildSkillAttachmentWithDecision,
   type SkillDecisionInfo,
@@ -46,8 +43,8 @@ import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { contextVault, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { TOOL_ERROR_CODE, type ToolErrorCode } from "./tool-error-codes.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 /**
  * The wire code for each `SkillError` kind. Total over the core union, so

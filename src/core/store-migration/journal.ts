@@ -41,7 +41,7 @@ import {
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import {
   DIGEST_STREAM,
   forEachPartitionRecord,
@@ -51,19 +51,20 @@ import {
   type PartitionShardHead,
   type ReadPartitionOptions,
 } from "../store/state-digest.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
 import {
   dualWriteFromVault,
   markVault,
-  parseJournalVault,
   rowVault,
   sameJournalVault,
   type JournalScope,
-  type JournalVault,
 } from "./journal-scope.ts";
-import { migratedMark, writtenWhileSwitched } from "./migration-records.ts";
+import { parseJournalVault, type JournalVault } from "../store/lane-records.ts";
+import { migratedMark } from "../store/lane-records.ts";
+import { writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
 import { MIGRATION_BACKUP_DIR, MIGRATION_STATE_DIR } from "../state/layout.ts";
 import type { HeldStore } from "./place.ts";

@@ -19,7 +19,8 @@ import {
   submitToPanelSession,
 } from "../../src/core/brain/notes/write-session/panel.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import { laneEntryInPrivate, writeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";

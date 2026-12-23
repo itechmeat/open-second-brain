@@ -14,7 +14,7 @@ import type {
   UnitCommandResult,
   UnitCommandRunner,
 } from "../../../../src/cli/install/pulse-watch-unit.ts";
-import type { PlatformDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../../src/core/paths/index.ts";
 
 /** A runner that writes down every command and answers each by `answer`. */
 export class RecordingRunner implements UnitCommandRunner {

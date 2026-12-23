@@ -20,18 +20,18 @@ import { homedir } from "node:os";
 
 import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
 
-import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { heldPartitions, readStoreId } from "./store-open.ts";
 import { relocationOf, relocationUnavailableReason } from "./relocation-target.ts";
 import {
   deviceStateDirFor,
-  partitionDir,
   resolveStoreRoot,
   storesStateDir,
   StoreRootInsideVaultError,
   type StoreRootOrigin,
   type StoreRootSource,
 } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /** The environment variable that moves every state directory, the store's included. */
 const STATE_HOME_ENV = "XDG_STATE_HOME";

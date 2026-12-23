@@ -21,11 +21,11 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   distillSource,
-  type DistillClaim,
   type DistillSourceResult,
 } from "../../../../src/core/sources/distill/distill-source.ts";
+import type { DistillClaim } from "../../../../src/core/sources/distill/claim.ts";
 import { QUOTE_CHECK_OUTCOME } from "../../../../src/core/sources/distill/quote-verdict.ts";
-import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
+import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import {
   CAPTURE_EXCERPT_MAX_BYTES,
   CAPTURE_SCOPE,

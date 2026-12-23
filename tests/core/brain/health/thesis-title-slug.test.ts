@@ -21,7 +21,7 @@ import {
   ThesisError,
   updateThesis,
 } from "../../../helpers/theses.ts";
-import { slugify } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 
 const NOW = new Date("2026-07-08T12:00:00Z");

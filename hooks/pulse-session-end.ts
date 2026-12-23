@@ -31,7 +31,7 @@ import { defaultConfigPath } from "../src/core/config.ts";
  *     vault's hook audit when no store can be inspected).
  */
 
-import { sessionStamp } from "../src/core/delivery/agent-context/session-identity.ts";
+import { sessionStamp } from "../src/core/text/index.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { openPulse } from "../src/core/pulse/index.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";

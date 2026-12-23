@@ -25,7 +25,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * first, where the owner's words are looked for (`readCallerTranscript`).
  */
 
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 import { homedir } from "node:os";
 
 import {
@@ -36,12 +36,8 @@ import {
   PULSE_PREVIEW_BUDGET,
   PULSE_WAITING,
 } from "../../core/pulse/constants.ts";
-import {
-  pulseRead,
-  pulseWrite,
-  type PulseCaller,
-  type PulseWriteInput,
-} from "../../core/pulse/handler.ts";
+import { pulseRead, pulseWrite } from "../../core/pulse/handler.ts";
+import type { PulseCaller, PulseWriteInput } from "../../core/pulse/index.ts";
 import {
   pulseEarlierProjectOf,
   pulseFolderKeyOf,
@@ -51,7 +47,7 @@ import {
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
-import type { PulseChangeInput } from "../../core/pulse/outcomes.ts";
+import type { PulseChangeInput } from "../../core/pulse/index.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
 import { readCallerTranscript } from "../../core/pulse/rename.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
@@ -61,7 +57,7 @@ import {
   pulseSettingsOperations,
   pulseViewOperations,
 } from "../../core/maintenance/pulse-operations.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

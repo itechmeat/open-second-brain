@@ -25,7 +25,7 @@
  * injection and the onboarding checklist) that share it.
  */
 
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -39,7 +39,7 @@ import lockfile from "proper-lockfile";
 
 import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "./next-step.ts";
-import { BRAIN_ROOT_REL } from "./paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";
 import {

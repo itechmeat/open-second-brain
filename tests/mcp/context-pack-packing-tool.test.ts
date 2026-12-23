@@ -31,7 +31,7 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { PACKING_POLICIES } from "../../src/core/search/recall-budget.ts";
+import { PACKING_POLICIES } from "../../src/core/audit/receipts/char-budget.ts";
 
 let tmp: string;
 let vault: string;

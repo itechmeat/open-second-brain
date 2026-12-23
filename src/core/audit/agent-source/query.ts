@@ -1,4 +1,4 @@
-import { isOwnerVisible, normalizeAgentScope } from "../../graph/agent-scope.ts";
+import { isOwnerVisible, normalizeAgentScope } from "../../paths/index.ts";
 import type { ArtifactRefView } from "../../brain/artifact-ref-view.ts";
 import { collectAgentSourceContributions, summarizeAgentSources } from "./registry.ts";
 import type { VaultProviderDeps } from "./vault-provider.ts";

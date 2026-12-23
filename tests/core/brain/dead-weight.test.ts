@@ -29,7 +29,8 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { emitObservedUse } from "../../../src/core/audit/observed-use.ts";
 import { computeDeadWeight } from "../../../src/core/upkeep/dead-weight.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";

@@ -29,12 +29,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
-import {
-  insertManagedBlock,
-  removeManagedBlock,
-  hasManagedBlock,
-  extractManagedBlock,
-} from "../managed-block.ts";
+import { insertManagedBlock, removeManagedBlock } from "../managed-block.ts";
+import { hasManagedBlock, extractManagedBlock } from "../../paths/index.ts";
 import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
 import {
   InstallError,

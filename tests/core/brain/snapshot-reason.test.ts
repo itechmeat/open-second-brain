@@ -33,7 +33,8 @@ import {
 } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
 let vault: string;

@@ -16,11 +16,8 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { getEntity, listEntities } from "../../src/core/claims/entities/registry.ts";
-import {
-  INTAKE_TRUST,
-  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
-} from "../../src/core/rules/trust/untrusted-provenance.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { INTAKE_TRUST, SOURCE_CONTENT_HASH_FRONTMATTER_KEY } from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { NER_TOOLS } from "../../src/mcp/brain/ner-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

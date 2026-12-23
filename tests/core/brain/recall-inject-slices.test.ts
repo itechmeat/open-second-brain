@@ -3,16 +3,15 @@ import { describe, expect, test } from "bun:test";
 import {
   decideRecallInject,
   RECALL_INJECT_CONFIDENCE_FLOOR,
-  type RecallCandidate,
-  type RecallInjectOptions,
-  type RecallResultSet,
-  type RecallRetriever,
 } from "../../../src/core/delivery/recall-inject.ts";
+import type {
+  RecallCandidate,
+  RecallInjectOptions,
+  RecallResultSet,
+  RecallRetriever,
+} from "../../../src/core/search/index.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
-import {
-  fenceUntrustedContent,
-  UNTRUSTED_SOURCE_TAG,
-} from "../../../src/core/brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, UNTRUSTED_SOURCE_TAG } from "../../../src/core/text/index.ts";
 
 function candidate(overrides: Partial<RecallCandidate> = {}): RecallCandidate {
   return {

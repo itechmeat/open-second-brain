@@ -14,7 +14,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 

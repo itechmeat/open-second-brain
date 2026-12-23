@@ -9,7 +9,7 @@
 import { posix } from "node:path";
 import { type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import type { BacklinkIndex } from "../brain/link-graph/index.ts";
-import { BRAIN_RETIRED_REL } from "../brain/paths.ts";
+import { BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";

@@ -43,7 +43,7 @@ import {
 import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
@@ -64,8 +64,8 @@ import {
   parseFrontmatterTextWithNotices,
   readPageForEdit,
 } from "../../vault.ts";
-import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
-import { normToken } from "../../graph/visibility.ts";
+import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../paths/index.ts";
+import { normToken } from "../../paths/index.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import { writePathAdvisoryField, type WritePathAdvisoryField } from "./write-path-advisory.ts";
 import type { AppendApplyEvidenceInput, AppendApplyEvidenceOptions } from "../../rules/index.ts";
@@ -73,9 +73,9 @@ import { appendBrainNote, type AppendBrainNoteInput } from "./note.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD, originChannelStamp } from "../../origin-channel.ts";
 import { CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { preferencePath, validateSlug } from "../paths.ts";
-import type { WriteSubject } from "../../audit/receipts/types.ts";
+import type { WriteSubject } from "../../rules/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { VaultUnexaminableError } from "../../vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../fs/index.ts";
 import { writeBatchPrivacy } from "./write-batch-privacy.ts";
 import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";

@@ -109,15 +109,7 @@
       "until": "core/graph claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/privacy-markers.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/graph/relation-vocab.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/transport-reach.ts",
       "until": "core/graph claims this file and the import uses its door"
     },
     {
@@ -235,10 +227,6 @@
     {
       "imports": "core/strings.ts",
       "until": "core/text claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/validate.ts",

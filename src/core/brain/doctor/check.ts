@@ -23,7 +23,7 @@ import type {
   StoreMigrationReportGroup,
   StoreMigrationSizesGroup,
 } from "../../store-migration/index.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import type { ClaimsDiagnosticReadsGroup } from "../../claims/index.ts";
 import type { SearchConfigOperations, SearchDiagnosticsGroup } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";

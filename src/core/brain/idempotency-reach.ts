@@ -24,13 +24,14 @@
  */
 
 import { privateWithheld } from "../store/caller-reach.ts";
-import { LEDGER_ROW_KIND, STORE_PARTITIONS, type StorePartition } from "../store/constants.ts";
+import { LEDGER_ROW_KIND } from "../store/constants.ts";
+import { STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";
 import { readSource } from "../store/read/read-context.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 
 /** One receipt row and the partition its record is held in. */
 interface PartitionedRow {

@@ -8,7 +8,7 @@
  * grounded in artifacts the report already names.
  */
 
-import type { RetentionReviewReport } from "../../rules/retention.ts";
+import type { RetentionReviewReport } from "../../rules/index.ts";
 import type { InsightCandidate } from "./types.ts";
 
 /**

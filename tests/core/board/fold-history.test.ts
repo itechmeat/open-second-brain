@@ -15,7 +15,7 @@ import { describe, expect, test } from "bun:test";
 import { BOARD_CLAIM_STALE_MS } from "../../../src/core/board/constants.ts";
 import { claimIsStale, foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { shortCardId } from "../../../src/core/board/records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   at,
   createBody,

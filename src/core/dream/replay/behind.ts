@@ -7,7 +7,7 @@
  * validated. Read-only: no gate, no writes.
  */
 
-import type { StorePartition } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { DREAM_REPLAY_BEHIND_CODE, isoDateAt } from "../../paths/index.ts";

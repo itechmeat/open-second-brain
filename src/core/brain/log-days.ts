@@ -24,13 +24,13 @@ import { activeStoreReadView } from "../store/read/read-view.ts";
 import { legacyVaultOf } from "./no-vault.ts";
 import { statSync } from "node:fs";
 
-import { STORE_PARTITIONS } from "../store/constants.ts";
+import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { ownAppendCount } from "../store/own-appends.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
 import { readSource } from "../store/read/read-context.ts";
 import { listShards } from "../store/shard-list.ts";
-import type { StoreInspection } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import { flushVerifiedPrefixes } from "../store/verified-prefixes.ts";
 import type { BrainLogEntry, BrainLogParseWarning } from "./log.ts";
 import { listLogDates, listLogShardFiles, readLogDay } from "./log-jsonl.ts";

@@ -39,7 +39,8 @@
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
+import { LockBusyError } from "../store-engine/index.ts";
+import { withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   PULSE_COMMAND_SETTLE_MS,

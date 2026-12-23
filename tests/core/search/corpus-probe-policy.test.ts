@@ -10,10 +10,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { PolicyHandle } from "../../../src/core/brain/policy/index.ts";
-import { NEGATIVE_RECALL_UNKNOWN_REASON } from "../../../src/core/search/negative-recall.ts";
+import { NEGATIVE_RECALL_UNKNOWN_REASON } from "../../../src/core/audit/gate-telemetry.ts";
 import { probeRetrievalCorpus } from "../../../src/core/search/pipeline/outcome.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 

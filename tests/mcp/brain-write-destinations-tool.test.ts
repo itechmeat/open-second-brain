@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { recordNoteWrite } from "../../src/core/brain/notes/write-record.ts";
 import { WRITE_DESTINATION_COVERAGE_NOTE } from "../../src/core/brain/notes/write-destinations.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";

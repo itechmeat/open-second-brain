@@ -7,9 +7,9 @@
  * shard and is left out, so a reader never folds a half-merged copy.
  */
 
-import { isValidDeviceId, isWindowsReservedDeviceId } from "../config.ts";
+import { isValidDeviceId, isWindowsReservedDeviceId } from "../paths/index.ts";
 import { listShardFiles, type ShardEntry, type StreamRef } from "../store-engine/index.ts";
-import { STORE_SHARD_EXT } from "./constants.ts";
+import { STORE_SHARD_EXT } from "../store-engine/index.ts";
 import { nativeStorePath } from "./store-paths.ts";
 
 /** Shard file names: a month, an optional compaction suffix, the extension. */

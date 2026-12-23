@@ -32,9 +32,9 @@ import {
   SETTING_TOPIC_MIN_NOTE_SESSIONS,
   SETTING_TOPIC_MIN_NOTE_DAYS,
   SETTING_TOPIC_QUIET_DAYS,
-  type StorePartition,
 } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -57,13 +57,8 @@ import {
 import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
-import {
-  planTopics,
-  smallTopicPairs,
-  topicPairsForSame,
-  type PlanSettings,
-  type TopicPlan,
-} from "./plan.ts";
+import { planTopics, smallTopicPairs, topicPairsForSame, type TopicPlan } from "./plan.ts";
+import type { PlanSettings } from "../dream/index.ts";
 import {
   closedAnswerRejection,
   DECIDE_ASKS,

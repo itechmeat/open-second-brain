@@ -48,11 +48,9 @@ import { findVaultPointer } from "../../core/paths/index.ts";
 import { discoverConfig, machineConfiguredVault, readDeviceId } from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";
-import {
-  processDirsEnv,
-  userBinDir,
-  type PlatformDirsEnv,
-} from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
+import { userBinDir } from "../../core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../core/paths/index.ts";
 import { openPulseStore } from "../../core/pulse/handler.ts";
 import { openPulse } from "../../core/pulse/index.ts";
 import {
@@ -72,11 +70,11 @@ import {
 } from "../../core/pages/pulse/watch-state.ts";
 import { PULSE_WEB_PORT, readPulseWebSettings } from "../../core/pages/pulse/web-settings.ts";
 import { compareVersions } from "../../core/text/index.ts";
-import type { InstallStep } from "../../core/install/types.ts";
+import type { InstallStep } from "../../core/install/index.ts";
 import type { ConfigDiscovery } from "../../core/types.ts";
 import { STORE_ROOT_ENV } from "../../core/store/constants.ts";
 import { resolveStoreRoot } from "../../core/store/store-paths.ts";
-import type { StoreHandle } from "../../core/store/store-open.ts";
+import type { StoreHandle } from "../../core/store/store-handle.ts";
 
 /** What one command of the service manager answered. */
 export interface UnitCommandResult {

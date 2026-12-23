@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { BRAIN_TOOLS } from "../../src/mcp/brain-tools.ts";
 
 let vault: string;

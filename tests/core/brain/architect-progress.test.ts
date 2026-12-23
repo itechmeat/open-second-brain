@@ -19,8 +19,8 @@ import { join } from "node:path";
 
 import { generateArchDocs } from "../../../src/core/project-history/architect/generate.ts";
 import { ARCHITECT_STAGE, scanProject } from "../../../src/core/project-history/architect/scan.ts";
+import { OPERATION } from "../../../src/core/brain/policy/index.ts";
 import {
-  OPERATION,
   PROGRESS_KIND,
   PROGRESS_REASON,
   type ProgressEvent,

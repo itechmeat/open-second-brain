@@ -30,9 +30,9 @@ import {
   listShardedFiles,
   literalBase,
   resolveAppendShardId,
-  shardedFileName,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
+import { shardedFileName } from "../paths/index.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";

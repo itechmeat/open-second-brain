@@ -10,8 +10,8 @@ import { MissingOperationError } from "../../core/paths/index.ts";
 import { PULSE_HOST_FACTS, pulseQuoteOperations } from "../../core/maintenance/pulse-operations.ts";
 import { homedir } from "node:os";
 
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";

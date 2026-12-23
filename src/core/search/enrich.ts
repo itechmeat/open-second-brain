@@ -15,7 +15,7 @@
  * table, consistent with the project's single-authoring-language stance.
  */
 
-import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./types.ts";
+import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./search-result.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

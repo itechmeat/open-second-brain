@@ -136,10 +136,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/vault-adapter/index.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

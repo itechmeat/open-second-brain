@@ -19,10 +19,7 @@ import { chmodSync, type Dirent, existsSync, readdirSync, readFileSync, rmSync }
 import { join, relative, sep } from "node:path";
 
 import { applyRepair, type RepairOutcome } from "../../../../src/core/brain/doctor/repair.ts";
-import {
-  TRANSPORT_REACH,
-  type TransportReach,
-} from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { REPAIR_CODE } from "../../../../src/core/brain/policy/signals/codes.ts";
 import {

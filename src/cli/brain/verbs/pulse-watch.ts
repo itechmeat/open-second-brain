@@ -50,7 +50,9 @@ import { runningPulseWatch } from "../../../core/pages/pulse/watch-state.ts";
 import { readPulseWebSettings } from "../../../core/pages/pulse/web-settings.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
-import { CliError, fail, ok, okJson, parse, usageError } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, usageError } from "../helpers.ts";
 
 const JSON_FLAG: FlagsSchema = { json: { type: "boolean" } };
 

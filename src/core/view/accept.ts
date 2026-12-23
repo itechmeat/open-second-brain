@@ -17,7 +17,7 @@
  * agent's shell, as it keeps the board's owner verbs.
  */
 
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { DAY_MS, PREFERENCE_SET_KIND } from "../store/constants.ts";

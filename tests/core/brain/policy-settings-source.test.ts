@@ -32,10 +32,8 @@ import {
   readRawBrainSettingsFromStore,
   STORE_SETTINGS_SOURCE,
 } from "../../../src/core/brain/policy/settings-source.ts";
-import {
-  brainSettingKey,
-  importBrainSettings,
-} from "../../../src/core/store-migration/brain-settings.ts";
+import { brainSettingKey } from "../../../src/core/text/index.ts";
+import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../../src/core/store/constants.ts";

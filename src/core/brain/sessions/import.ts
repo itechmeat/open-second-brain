@@ -61,7 +61,7 @@ import { existsSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { homedir } from "node:os";
 
-import { delegatedAgentName } from "../../agent-identity.ts";
+import { delegatedAgentName } from "../../paths/index.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
@@ -87,18 +87,13 @@ import {
   SESSION_CHECKPOINT_TURN_INTERVAL,
   type SessionResumeDiscard,
 } from "./checkpoint.ts";
-import { tryReadSessionDetectHead } from "./head.ts";
+import { tryReadSessionDetectHead } from "../../paths/index.ts";
 import { readFirstLine } from "./read-lines.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import { isDreamSessionTranscript } from "./dream-transcript.ts";
 import { sessionFilesUnder } from "./session-files.ts";
-import {
-  SessionImportError,
-  type SessionAdapter,
-  type SessionAdapterId,
-  type SessionToolCall,
-  type SessionTurn,
-} from "./types.ts";
+import { SessionImportError, type SessionAdapter } from "./types.ts";
+import type { SessionAdapterId, SessionToolCall, SessionTurn } from "../../paths/index.ts";
 import { validateBrainFeedbackInput } from "./validate-feedback.ts";
 import type { SessionCaptureDecision } from "../../rules/index.ts";
 import type { DeviceIdReader, PlatformDirsEnv } from "../../paths/index.ts";

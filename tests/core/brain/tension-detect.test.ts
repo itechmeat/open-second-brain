@@ -21,7 +21,7 @@ import {
   listTensions,
   TENSION_STATUS,
 } from "../../../src/core/claims/tensions.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { tensionNoteWalk } from "../../../src/core/brain/notes/note-walk.ts";
 

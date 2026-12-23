@@ -35,12 +35,10 @@ import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { BacklinkIndex, BacklinkIndexPort } from "./link-graph/index.ts";
-import {
-  deniedReservationKey,
-  PREFERENCE_DENY_REASON,
-  type PreferenceDenial,
-} from "./portability/export.ts";
-import { memoryFolderPages, type MemoryFolder } from "../rules/memory-pages.ts";
+import { deniedReservationKey, PREFERENCE_DENY_REASON } from "./portability/export.ts";
+import type { PreferenceDenial } from "./portability/index.ts";
+import { memoryFolderPages } from "../rules/memory-pages.ts";
+import type { MemoryFolder } from "../rules/index.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
@@ -55,7 +53,7 @@ import {
   type SnapshotHygieneScan,
 } from "./temporal/operator-snapshot.ts";
 import { redactRawOutput } from "../redactor.ts";
-import { sortedDistinctLiterals } from "./secrets/secret-ref.ts";
+import { sortedDistinctLiterals } from "../egress/literals.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
 

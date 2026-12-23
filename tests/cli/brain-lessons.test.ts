@@ -36,7 +36,7 @@ import {
 import { RULES_BLOCK_MARKERS } from "../../src/core/install/rules-block.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

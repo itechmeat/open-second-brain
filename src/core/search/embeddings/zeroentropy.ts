@@ -22,7 +22,7 @@
  * uniformly across every provider.
  */
 
-import { isRequestTimeout, SearchError } from "../types.ts";
+import { isRequestTimeout, SearchError } from "../search-error.ts";
 import type { ResolvedEmbeddingConfig } from "../types.ts";
 import type { EmbedCallOptions, EmbeddingProvider, EmbedKind, PingResult } from "./contract.ts";
 import {

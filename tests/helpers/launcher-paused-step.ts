@@ -27,7 +27,7 @@
 import { mock } from "bun:test";
 import * as realFs from "node:fs";
 
-import type { PlatformDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 
 export interface StepPause {
   /** The `node:fs` function to stop at. */

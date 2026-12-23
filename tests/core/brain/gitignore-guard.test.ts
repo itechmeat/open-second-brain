@@ -31,10 +31,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-} from "../../../src/core/install/managed-block.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../../src/core/paths/index.ts";
 import {
   ensureVaultGitignoreEntries,
   GITIGNORE_GUARD_ENTRIES,

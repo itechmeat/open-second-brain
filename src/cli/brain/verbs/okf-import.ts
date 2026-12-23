@@ -1,5 +1,6 @@
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { brainVerbContext, fail, parse, viewGuardOperations } from "../helpers.ts";
+import { brainVerbContext, parse, viewGuardOperations } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 /**
  * `o2b brain okf-import <dir> [--trusted]` — read an Open Knowledge

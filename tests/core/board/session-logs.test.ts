@@ -44,9 +44,9 @@ import {
 } from "../../../src/core/board/session-logs.ts";
 import {
   clearSessionPaths,
-  recordSessionTranscriptPath,
   sessionPathsPath,
-} from "../../../src/core/board/session-paths.ts";
+} from "../../../src/core/store/session-paths-clear.ts";
+import { recordSessionTranscriptPath } from "../../../src/core/board/session-paths.ts";
 import { readSessionTurns } from "../../../src/core/board/provenance.ts";
 import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";

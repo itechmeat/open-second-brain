@@ -23,7 +23,6 @@
 {"rule":"D1","file":"tests/contract/page-steps.test.ts","target":"src/core/pages/render-html.ts"}
 {"rule":"D1","file":"tests/core/board/desktop.test.ts","target":"src/core/pages/desktop.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/actions.ts","target":"src/core/pages/html-state.ts"}
-{"rule":"D1","file":"tests/core/board/fixtures/html-publish.ts","target":"src/core/pages/html-state.ts"}
 {"rule":"D1","file":"tests/core/board/html-publish-fence.test.ts","target":"src/core/pages/html-state.ts"}
 {"rule":"D1","file":"tests/core/board/html-publish-fence.test.ts","target":"src/core/pages/render-html.ts"}
 {"rule":"D1","file":"tests/core/board/html-publish-paths.test.ts","target":"src/core/pages/html-state.ts"}

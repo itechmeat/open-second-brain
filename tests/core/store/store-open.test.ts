@@ -6,9 +6,10 @@ import {
   STORE_FORMAT_FILE,
   STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
-} from "../../../src/core/store/constants.ts";
-import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
-import { NoStoreError, openStore, StoreOpenError } from "../../../src/core/store/store-open.ts";
+} from "../../../src/core/store-engine/index.ts";
+import { shippedFormatDoc } from "../../../src/core/store/format-doc-text.ts";
+import { NoStoreError, StoreOpenError } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 import { neverHeld } from "../../helpers/held-partitions.ts";
 

@@ -16,10 +16,10 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/mark
 import type { MaintenanceCollectError } from "../../core/rules/index.ts";
 import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
 import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
-import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
+import { type DoctorIssueNaming } from "../../core/brain/policy/index.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { logFileShown } from "../../core/delivery/status.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
@@ -36,10 +36,10 @@ import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/art
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 import { vaultRelative } from "../../core/path-safety.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { loadDiagnosticHost } from "../../core/serving/index.ts";

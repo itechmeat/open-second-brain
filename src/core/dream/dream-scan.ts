@@ -14,15 +14,10 @@ import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
-import type { FrontmatterMap } from "../types.ts";
-import type {
-  CorruptedEntry,
-  PreferenceRecord,
-  RetiredRecord,
-  ScanResult,
-  SignalRecord,
-} from "./dream-plan.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import type { CorruptedEntry, PreferenceRecord, RetiredRecord, ScanResult } from "./dream-plan.ts";
+import type { SignalRecord } from "../rules/index.ts";
 import {
   chainVerdict,
   isTombstoned,
@@ -33,8 +28,8 @@ import {
 } from "../paths/index.ts";
 import { brainDirs, brainDirsOf, collisionCandidateName } from "../brain/paths.ts";
 import type { MemoryFolder, MemoryPage, RulesDreamScanGroup } from "../rules/index.ts";
+import { OPERATION } from "../brain/policy/index.ts";
 import {
-  OPERATION,
   progressCounter,
   withProgress,
   type ProgressCounter,

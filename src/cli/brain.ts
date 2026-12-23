@@ -14,7 +14,8 @@
  */
 
 import { CliError } from "./argparse.ts";
-import { BRAIN_HELP, noticeMissingVault, VERB_HELP } from "./brain/helpers.ts";
+import { BRAIN_HELP, VERB_HELP } from "./brain/help-text.ts";
+import { noticeMissingVault } from "./brain/helpers.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
 
 /**

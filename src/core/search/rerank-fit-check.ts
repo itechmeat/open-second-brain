@@ -28,7 +28,7 @@
 
 import { MissingOperationError } from "../paths/index.ts";
 import { search } from "./search.ts";
-import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../paths/index.ts";
 import { readQueryDemand } from "./query-demand.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import { resolveOpenAiCompatEndpoint } from "./embeddings/provider-resolve.ts";

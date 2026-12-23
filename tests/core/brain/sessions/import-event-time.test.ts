@@ -33,7 +33,7 @@ import {
   writeSignal,
   type WriteSignalInput,
 } from "../../../../src/core/rules/signal.ts";
-import { isoSecond } from "../../../../src/core/brain/time.ts";
+import { isoSecond } from "../../../../src/core/paths/index.ts";
 import type { BrainSignal } from "../../../../src/core/brain/types.ts";
 
 let tmp: string;

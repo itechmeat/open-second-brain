@@ -19,11 +19,13 @@ import {
   recallInjectAuditDetails,
   recallInjectFilterOutcome,
   recallInjectTelemetryMetadata,
-  type RecallCandidate,
-  type RecallInjectDecision,
-  type RecallInjectFilter,
-  type RecallRetriever,
 } from "../../../src/core/delivery/recall-inject.ts";
+import type {
+  RecallCandidate,
+  RecallInjectDecision,
+  RecallInjectFilter,
+  RecallRetriever,
+} from "../../../src/core/search/index.ts";
 import { createRecallInjectDecisionFilter } from "../../../src/core/delivery/recall-inject-decision.ts";
 import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import { resolveDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
@@ -37,7 +39,8 @@ import {
   buildRecallInjectUseReport,
   renderRecallInjectUseReport,
 } from "../../../src/core/decision-model/reports/recall-inject.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import {
   activeDecisionConfig,

@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 

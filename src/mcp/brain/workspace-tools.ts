@@ -51,9 +51,9 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 function toolBrainIntention(
   ctx: ServerContext,

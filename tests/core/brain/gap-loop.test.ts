@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   autoCloseRecalledGaps,
   detectRecurringGaps,
@@ -24,7 +25,7 @@ import {
   type GapRecallRetriever,
 } from "../../../src/core/search/gaps/gap-loop.ts";
 import { brainGapTasksDir } from "../../../src/core/brain/paths.ts";
-import type { RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet } from "../../../src/core/search/index.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
 import { parseFrontmatterText, writeFrontmatterAtomic } from "../../../src/core/vault.ts";
 

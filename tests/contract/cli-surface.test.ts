@@ -12,11 +12,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  manifestForJson,
-  type CliCommandManifest,
-  type CliRootManifest,
-} from "../../src/cli/command-manifest.ts";
+import { manifestForJson } from "../../src/cli/command-manifest.ts";
+import type { CliCommandManifest, CliRootManifest } from "../../src/cli/registrations/compose.ts";
 import { renderHelp, renderUsage } from "../../src/cli/help-render.ts";
 import {
   CLI_SURFACE_SNAPSHOTS,

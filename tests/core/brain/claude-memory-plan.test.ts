@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { planAction } from "../../../src/core/brain/claude-memory-plan.ts";
+import { planAction } from "../../../src/core/paths/index.ts";
 
 describe("planAction", () => {
   const make = (overrides: Partial<Parameters<typeof planAction>[0]>) =>

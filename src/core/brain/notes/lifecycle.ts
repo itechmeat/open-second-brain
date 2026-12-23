@@ -166,7 +166,8 @@ import {
   type NoteLifecycleEffects,
   type TraceNoteDerivations,
 } from "./destructive-effects.ts";
-import { BRAIN_LOG_REL, BRAIN_ROOT_REL } from "../path-constants.ts";
+import { BRAIN_LOG_REL } from "../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import {
   classifyRecoverability,
   type PlatformDirsEnv,

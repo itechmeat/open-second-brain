@@ -23,7 +23,7 @@ import {
   emitContextReceipt,
   RECEIPT_ITEM_SCOPED_RULES,
 } from "../../src/core/audit/context-receipts.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import type { MCPServerRuntimeOptions } from "../../src/mcp/server.ts";

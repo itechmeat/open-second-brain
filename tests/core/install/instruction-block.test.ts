@@ -24,17 +24,12 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import {
-  auditWritebackContractFile,
-  CANONICAL_WRITEBACK_BLOCK_BODY,
-} from "../../../src/core/brain/notes/writeback-contract.ts";
+import { auditWritebackContractFile } from "../../../src/core/brain/notes/writeback-contract.ts";
+import { CANONICAL_WRITEBACK_BLOCK_BODY } from "../../../src/core/paths/index.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
-import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-} from "../../../src/core/install/managed-block.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
+import { INSTALL_TARGET_IDS, type InstallTargetId } from "../../../src/core/paths/index.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../../src/core/paths/index.ts";
 import {
   INSTRUCTION_BLOCK_LOCK_FILE,
   applyInstructionBlock,
@@ -46,14 +41,13 @@ import {
   recordInstructionBlock,
   uninstallInstructionBlock,
 } from "../../../src/core/install/instruction-block.ts";
-import { HOST_INSTRUCTION_PRECEDENCE } from "../../../src/core/brain/notes/writeback-contract.ts";
+import { HOST_INSTRUCTION_PRECEDENCE } from "../../../src/core/paths/index.ts";
 import {
   RULES_BLOCK_ERROR_KIND,
-  RULES_BLOCK_ID,
-  RULES_BLOCK_MARKERS,
   RulesBlockError,
   writeRulesBlock,
 } from "../../../src/core/install/rules-block.ts";
+import { RULES_BLOCK_ID, RULES_BLOCK_MARKERS } from "../../../src/core/paths/index.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 

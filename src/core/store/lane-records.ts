@@ -28,11 +28,12 @@
  */
 
 import { isRecordRelPath } from "../record-path.ts";
-import { AUTHORITY_FIELD, MIGRATED_FIELD, type Authority } from "./constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import { MIGRATED_FIELD, type Authority } from "./constants.ts";
 import type { DualWriteRecord } from "./dual-write.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import {
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,

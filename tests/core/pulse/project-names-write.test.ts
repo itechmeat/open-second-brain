@@ -23,11 +23,12 @@ import {
 } from "../../../src/core/pulse/project-names.ts";
 import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pages/pulse/web-wake.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";

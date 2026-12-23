@@ -24,7 +24,7 @@
  */
 
 import { Store } from "./store.ts";
-import type { ChunkRow } from "./store.ts";
+import type { ChunkRow } from "./store/chunks.ts";
 import type { StoredChunkEmbedding } from "./store/vectors.ts";
 import { SearchError } from "./search-error.ts";
 import type { ResolvedSearchConfig } from "./types.ts";

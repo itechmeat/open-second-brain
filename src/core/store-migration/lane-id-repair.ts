@@ -27,10 +27,10 @@
  * nothing to do.
  */
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { authorityRank, RegisterSet, TOMBSTONE, type RegisterEntry } from "../store/fold.ts";
 import type { Authority } from "../store/constants.ts";
 import { lanePlaceOf } from "../store/lane-paths.ts";
@@ -41,11 +41,13 @@ import {
   laneEntryKey,
   type LaneEntryValue,
 } from "../store/lane-records.ts";
-import { inspectStore, type StoreInspection } from "../store/store-open.ts";
+import { inspectStore } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeWrite } from "../store/store-write.ts";
-import { deviceStateDirFor, partitionDir } from "../store/store-paths.ts";
+import { deviceStateDirFor } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import { listShards } from "../store/shard-list.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { createHash } from "node:crypto";

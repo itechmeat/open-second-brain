@@ -21,7 +21,7 @@ import {
 } from "../../../../src/core/rules/trust/retrieval-gate.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../../../src/core/brain/policy/untrusted-source.ts";
 import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../../src/core/text/index.ts";
-import type { FrontmatterMap } from "../../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../../src/core/text/index.ts";
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 
 describe("classifyRetrievalTrust", () => {

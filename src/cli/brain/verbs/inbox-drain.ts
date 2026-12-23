@@ -23,14 +23,13 @@ import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   brainVerbContext,
-  ok,
-  okJson,
   parse,
   resolveBrainAgent,
   intakeReviewOperations,
   openRulePolicy,
   policyGroups,
 } from "../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../core/commitments/obligations.ts";
 
 function itemJson(item: DrainItem): Record<string, unknown> {

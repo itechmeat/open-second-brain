@@ -9,7 +9,6 @@
 {"rule":"D1","file":"tests/contract/serve-with-correction.test.ts","target":"src/core/claims/truth/conflicts.ts"}
 {"rule":"D1","file":"tests/contract/serve-with-correction.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/claims/schema-integrity.ts"}
-{"rule":"D1","file":"tests/core/brain.policy.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/atomic-facts.test.ts","target":"src/core/claims/atomic-facts.ts"}
 {"rule":"D1","file":"tests/core/brain/atomic-facts.test.ts","target":"src/core/claims/entities/canonical.ts"}
 {"rule":"D1","file":"tests/core/brain/atomic-facts.test.ts","target":"src/core/claims/entities/index-builder.ts"}
@@ -22,7 +21,6 @@
 {"rule":"D1","file":"tests/core/brain/belief-semantic.test.ts","target":"src/core/claims/belief-semantic.ts"}
 {"rule":"D1","file":"tests/core/brain/claim-graph-archived.test.ts","target":"src/core/claims/claim-graph.ts"}
 {"rule":"D1","file":"tests/core/brain/claim-graph.test.ts","target":"src/core/claims/claim-graph.ts"}
-{"rule":"D1","file":"tests/core/brain/config-template-ratchet.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-entity-facts.test.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-tensions.test.ts","target":"src/core/claims/tensions.ts"}
 {"rule":"D1","file":"tests/core/brain/counterparty-brief-store-only.test.ts","target":"src/core/claims/entities/registry.ts"}
@@ -129,7 +127,6 @@
 {"rule":"D1","file":"tests/core/brain/schema-integrity.test.ts","target":"src/core/claims/schema-integrity.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-integrity.test.ts","target":"src/core/claims/schema-mutate.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-integrity.test.ts","target":"src/core/claims/schema-pack.ts"}
-{"rule":"D1","file":"tests/core/brain/schema-metadata.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-mutate.test.ts","target":"src/core/claims/schema-integrity.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-mutate.test.ts","target":"src/core/claims/schema-mutate.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-mutate.test.ts","target":"src/core/claims/schema-pack.ts"}
@@ -166,7 +163,6 @@
 {"rule":"D1","file":"tests/core/brain/schema-store-snapshot.test.ts","target":"src/core/claims/schema-mutate-store.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-store-snapshot.test.ts","target":"src/core/claims/schema-mutate.ts"}
 {"rule":"D1","file":"tests/core/brain/schema-store-snapshot.test.ts","target":"src/core/claims/schema-pack.ts"}
-{"rule":"D1","file":"tests/core/brain/schema-vocab.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/session-lifecycle.boundary.test.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-claim-graph.test.ts","target":"src/core/claims/claim-graph.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-device-state.test.ts","target":"src/core/claims/claim-graph.ts"}
@@ -229,7 +225,6 @@
 {"rule":"D1","file":"tests/core/brain/vault-identity.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/brain/vault-identity.test.ts","target":"src/core/claims/truth/types.ts"}
 {"rule":"D1","file":"tests/core/brain/write-advisory.test.ts","target":"src/core/claims/fact-extract.ts"}
-{"rule":"D1","file":"tests/core/brain/write-session/validate.test.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/brain/writer-host-inputs.test.ts","target":"src/core/claims/tension-verdicts.ts"}
 {"rule":"D1","file":"tests/core/brain/writer-host-inputs.test.ts","target":"src/core/claims/tensions.ts"}
 {"rule":"D1","file":"tests/core/config-read-failure.test.ts","target":"src/core/claims/truth/store.ts"}

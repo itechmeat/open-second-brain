@@ -70,8 +70,8 @@ import {
   type RestoreSnapshotResult,
   type StoreLockToken,
 } from "./snapshot.ts";
-import type { WriteLane } from "../brain/freeze-marker.ts";
-import { compactRunStamp } from "../brain/time.ts";
+import type { WriteLane } from "../store/freeze-gate.ts";
+import { compactRunStamp } from "../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import {

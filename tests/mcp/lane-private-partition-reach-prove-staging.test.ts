@@ -18,7 +18,8 @@ import { join } from "node:path";
 
 import { pendingLaneDir } from "../../src/core/brain/notes/pending/pending-lanes.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { moveLanePage } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

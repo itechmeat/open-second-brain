@@ -51,7 +51,7 @@ import {
   PROMPT_PREFIX_SURFACE,
 } from "../../../src/core/brain/notes/prompt-prefix.ts";
 import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
-import { isPackingPolicy } from "../../../src/core/search/recall-budget.ts";
+import { isPackingPolicy } from "../../../src/core/audit/receipts/char-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

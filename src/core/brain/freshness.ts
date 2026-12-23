@@ -28,9 +28,10 @@ import { landingPath } from "../fs/index.ts";
 import { pathIsInside, posixRel } from "../path-safety.ts";
 import { EXCLUDED_FILES, listVaultPages, parseFrontmatter } from "../vault.ts";
 import { insideBrain } from "../store/lane-entry-store.ts";
-import { lanePagesInStore, listLaneTree, parseLanePage } from "../store/lane-pages.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { listLaneTree, parseLanePage } from "../store/lane-pages.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 
 /** Hash value recorded for a source that did not exist at derivation. */
 export const MISSING_SOURCE_HASH = "missing";

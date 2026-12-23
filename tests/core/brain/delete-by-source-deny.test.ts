@@ -51,7 +51,8 @@ import {
   DENY_CONSULTED_LANES_CODE,
 } from "../../../src/core/brain/doctor/store-integrity.ts";
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
-import { WriteRefusedError, type WriteSubject } from "../../../src/core/rules/write-disposition.ts";
+import { WriteRefusedError } from "../../../src/core/paths/index.ts";
+import type { WriteSubject } from "../../../src/core/rules/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

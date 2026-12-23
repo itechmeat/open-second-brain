@@ -55,12 +55,12 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../paths/index.ts";
 import {
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   type StorePartition,
-} from "../../store/constants.ts";
+} from "../../store-engine/index.ts";
 import { formatHlc, HLC_MAX_DRIFT_MS, type Hlc } from "../../store-engine/index.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
 import { isDualWriteEnabled, readDualWriteStatus } from "../../store/dual-write.ts";
@@ -68,11 +68,8 @@ import { checkStateDigests } from "./state-digest.ts";
 import type { DigestFinding } from "../../store/state-digest-compare.ts";
 import type { UnreadableShard } from "../../store/state-digest.ts";
 import { readPartitionView, type PartitionView } from "../../store/partition-view.ts";
-import {
-  HeldPartitionLostError,
-  inspectStore,
-  type StoreInspection,
-} from "../../store/store-open.ts";
+import { HeldPartitionLostError, type StoreInspection } from "../../store-engine/index.ts";
+import { inspectStore } from "../../store/store-open.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { removalBacklog } from "../../store/removal-backlog.ts";
@@ -80,11 +77,11 @@ import { readStoreWriteStatus, storeWriteStatusPath } from "../../store/store-wr
 import {
   dualWriteStatusPath,
   storeRootForbiddenInVault,
-  partitionDir,
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
   type ResolvedStoreRoot,
 } from "../../store/store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { STORE_MISSING_CODE } from "../../paths/index.ts";
 import { returnedRetiredDevices } from "../../store/device-roster.ts";
 import type { DoctorIssue } from "../types.ts";

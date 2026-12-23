@@ -88,12 +88,12 @@ import type {
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   flagBoolean,
-  parseFlags,
   resolveConfig,
   resolveConfigPath,
   searchAdvisoryStream,
   VAULT_FLAGS,
 } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
 import { closeDatabase } from "../../../core/sqlite-close.ts";
 
 /**

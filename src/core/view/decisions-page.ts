@@ -31,22 +31,17 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { FoldedItem } from "../pulse/index.ts";
-import {
-  VIEW_DECISIONS_DIR,
-  VIEW_DECISIONS_PAGE,
-  VIEW_DECISIONS_RECENT_DAYS,
-  VIEW_PAGE_EXT,
-} from "./constants.ts";
+import { VIEW_DECISIONS_DIR, VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT } from "../paths/index.ts";
+import { VIEW_DECISIONS_RECENT_DAYS } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 import type { ViewPulseOperations } from "./ports.ts";
 import {
   FIXED_LINE_KEY_PREFIX,
   idLine,
-  plainText,
   linkLabel,
   relativeLink,
   shownTopics,
@@ -54,6 +49,7 @@ import {
   type PageModel,
   type ViewEntry,
 } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 
 const BLANK: PageLine = { key: null, text: "" };
 

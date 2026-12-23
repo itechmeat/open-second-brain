@@ -27,13 +27,15 @@ import { basename, join } from "node:path";
 import { errorMessage } from "../strings.ts";
 
 import { listLogShardFiles } from "../brain/log-jsonl.ts";
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { deviceStateDirFor, StoreRootInsideVaultError } from "../store/store-paths.ts";
 import { requireMembers } from "../paths/index.ts";
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import {
   migrationDir,
   readMigrationState,

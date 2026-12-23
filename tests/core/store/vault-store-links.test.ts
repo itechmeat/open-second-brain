@@ -22,17 +22,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { writeBlob } from "../../../src/core/store/blobs.ts";
-import { STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
-import { StoreUnsafePathError } from "../../../src/core/store/safe-fs.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
+import { StoreUnsafePathError } from "../../../src/core/store-engine/index.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import {
-  inspectStore,
-  LinkedVaultStoreFolderError,
-  openStore,
-} from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { LinkedVaultStoreFolderError } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { relocateStore } from "../../../src/core/store/store-relocation.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

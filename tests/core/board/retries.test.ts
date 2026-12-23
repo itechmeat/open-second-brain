@@ -16,7 +16,7 @@ import { describe, expect, test } from "bun:test";
 import { retryValue } from "../../../src/core/board/constants.ts";
 import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { shortCardId } from "../../../src/core/board/records.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, createBody, evidenceEntry, idsOf, placed, T0, ulidAt } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 

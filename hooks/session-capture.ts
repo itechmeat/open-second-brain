@@ -90,8 +90,8 @@ import {
   searchConfigOperations,
 } from "./lib/hook-vault.ts";
 import { armHookLockWait, hookLockClassOf } from "./lib/lock-wait.ts";
-import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../src/core/runtime/index.ts";
+import { processDirsEnv } from "../src/core/runtime/index.ts";
 
 const DEFERRED_FLAG = "--deferred";
 const ANTICIPATE_FLAG = "--anticipate";

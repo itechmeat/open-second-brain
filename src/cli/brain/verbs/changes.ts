@@ -16,9 +16,10 @@ import {
   type BrainChangesView,
 } from "../../../core/search/index.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../core/paths/index.ts";
 import { CliError } from "../../argparse.ts";
-import { brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { failWith, writeJson } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

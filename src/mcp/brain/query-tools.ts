@@ -29,7 +29,7 @@ import {
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
-import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
+import { normalizeAgentScope } from "../../core/paths/index.ts";
 import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";

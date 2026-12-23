@@ -39,7 +39,8 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readInstallRecord } from "../core/install/installed-version.ts";
-import { processDirsEnv, userBinDir, type PlatformDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { processDirsEnv, userBinDir } from "../core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../core/paths/index.ts";
 import type { InstallResult, UninstallResult } from "../core/types.ts";
 import { installCliWindows, uninstallCliWindows } from "./install-cli-windows.ts";
 import { entryState } from "../core/install/launcher-entry-state.ts";

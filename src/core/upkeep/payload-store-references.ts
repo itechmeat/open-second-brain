@@ -24,12 +24,13 @@ import { dirname, join } from "node:path";
 
 import { requirePolicyOperations } from "../paths/index.ts";
 import { peekStateLayout } from "../state/layout.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { lostHeldPartitions } from "../store/held-ledger.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import { inspectStore } from "../store/store-open.ts";
-import { partitionDir, resolveConfiguredStoreRoot, vaultStoreRoot } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { resolveConfiguredStoreRoot, vaultStoreRoot } from "../store/store-paths.ts";
 import {
   bindingFilesSetAside,
   realPathOf,

@@ -77,7 +77,8 @@ import "../core/install/adapters/kiro.ts";
 import "../core/install/adapters/opencode.ts";
 import "../core/install/adapters/pi.ts";
 
-import { runUpdate, type UpdateResult, type UpdateTargetResult } from "../core/install/update.ts";
+import { runUpdate } from "../core/install/update.ts";
+import type { UpdateResult, UpdateTargetResult } from "../core/install/index.ts";
 import { storeMigrationHost, storeMigrationSite } from "./store-migration-host.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import {
@@ -85,7 +86,7 @@ import {
   type StoreMigrationGroupsOf,
   type UpdateStoreMigration,
 } from "../core/store-migration/index.ts";
-import type { InstallEnv, VerifyResult } from "../core/install/types.ts";
+import type { InstallEnv, VerifyResult } from "../core/install/index.ts";
 import {
   describePulseWatchRestart,
   describePulseWatchUnit,
@@ -100,7 +101,8 @@ import {
   sharedUpdateStep,
   type SharedUpdateReport,
 } from "./shared-update.ts";
-import { isWindows, type PlatformDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { isWindows } from "../core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../core/paths/index.ts";
 
 interface ParsedUpdateArgs {
   readonly target: string | null;

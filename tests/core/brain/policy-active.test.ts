@@ -4,8 +4,8 @@
 
 import { describe, expect, test } from "bun:test";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
+import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import {
-  BrainConfigError,
   resolveScopedRulesMaxChars,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";

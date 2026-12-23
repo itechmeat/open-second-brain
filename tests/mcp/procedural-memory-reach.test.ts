@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { proceduralEntryId } from "../../src/core/surface/procedural-memory.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 
 const PRIVATE_PATH = "Brain/procedures/secret-deploy.md";

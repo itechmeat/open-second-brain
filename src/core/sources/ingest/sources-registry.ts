@@ -16,10 +16,10 @@
 
 import { join, relative, posix, sep } from "node:path";
 
-import type { FrontmatterMap, FrontmatterValue } from "../../types.ts";
+import type { FrontmatterMap, FrontmatterValue } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import { BRAIN_SOURCES_REL } from "../../brain/paths.ts";
+import { BRAIN_SOURCES_REL } from "../../brain/path-constants.ts";
 import { BRAIN_SOURCE_KIND } from "./ingest.ts";
 import {
   assertLaneWrite,

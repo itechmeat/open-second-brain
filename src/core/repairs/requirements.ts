@@ -63,21 +63,18 @@ import { statSync } from "node:fs";
 
 import { compareVersions, parseVersion } from "../text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import type { StoreRecord } from "../store/envelope.ts";
-import { compareRecords } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import { compareRecords } from "../store-engine/index.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { listShards } from "../store/shard-list.ts";
-import type { StorePartition } from "../store/constants.ts";
-import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreHandle } from "../store/store-handle.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import { storeWrite } from "../store/store-write.ts";
-import {
-  DEVICE_RELEASE_KIND,
-  PRODUCT_AUTHORITY,
-  REPAIR_AGENT,
-  STORE_REQUIREMENT_KIND,
-} from "./records.ts";
-import { readJsonObject, REQUIREMENTS_FILE, repairsPath, writeJsonObject } from "./local-state.ts";
+import { DEVICE_RELEASE_KIND, REPAIR_AGENT, STORE_REQUIREMENT_KIND } from "./records.ts";
+import { PRODUCT_AUTHORITY } from "../store/repair-records.ts";
+import { readJsonObject, REQUIREMENTS_FILE, repairsPath } from "../store/device-state-files.ts";
+import { writeJsonObject } from "./local-state.ts";
 import { blockedFor, NEVER_GATED_KINDS } from "../store/requirement-gate.ts";
 export {
   assertKindsAllowed,

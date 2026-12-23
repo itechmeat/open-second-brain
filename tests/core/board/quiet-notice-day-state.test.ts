@@ -38,7 +38,7 @@ import {
   BOARD_QUIET_DIGEST_KEY,
   pendingDreamDigest,
 } from "../../../src/core/delivery/digest-brief.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { leavePartition } from "../../../src/core/store/partition-leave.ts";
 import { PARTITION_DEPARTURE } from "../../helpers/partition-departure.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";

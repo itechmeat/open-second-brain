@@ -32,8 +32,8 @@ import { join } from "node:path";
 
 import { listSecrets, secretsDir, setSecret } from "../../src/core/brain/secrets/store.ts";
 import { lockSecretKeyfile, unlockSecretKeyfile } from "../../src/core/brain/secrets/store.ts";
-import { SecretReferenceError } from "../../src/core/brain/secrets/secret-ref.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { SecretReferenceError } from "../../src/core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { redactErrorForCaller } from "../../src/mcp/error-redaction.ts";
 import {
   listNamedSecretAvailability,

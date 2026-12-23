@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import type { StorePartition } from "./constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { withLocalLock } from "./local-lock.ts";
 import {
   compareLines,

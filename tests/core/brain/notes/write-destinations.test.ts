@@ -22,7 +22,7 @@ import {
   WRITE_DESTINATION_KIND,
   listWriteDestinations,
 } from "../../../../src/core/brain/notes/write-destinations.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 beforeEach(() => {

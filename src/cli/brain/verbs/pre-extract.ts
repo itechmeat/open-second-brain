@@ -15,7 +15,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 
 import { oneLine } from "../../../core/project-history/architect/manifests.ts";
 import { preExtractCodeStructure } from "../../../core/sources/ingest/pre-extract.ts";
-import { fail, info, ok, okJson, parse, usageError } from "../helpers.ts";
+import { fail, info, ok, okJson } from "../../output.ts";
+import { parse, usageError } from "../helpers.ts";
 
 export async function cmdBrainPreExtract(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dream } from "../helpers/dream.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { slugify } from "../../src/core/vault.ts";
+import { slugify } from "../../src/core/text/index.ts";
 import { FEEDBACK_TOOLS } from "../../src/mcp/brain/feedback-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import {

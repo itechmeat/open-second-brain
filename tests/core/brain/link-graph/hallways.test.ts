@@ -23,8 +23,8 @@ import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
 import {
   createSafeguard,
   SafeguardAbortError,
-  type Safeguard,
 } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { SESSION_ENTITY_MENTION_KIND } from "../../../../src/core/brain/link-graph/session-mining.ts";
 import {
   DEFAULT_PROMOTION_MIN_SESSIONS,

@@ -21,7 +21,7 @@ import {
   STORE_PARTITIONS,
   STORE_RELOCATED_FILE,
   type StorePartition,
-} from "./constants.ts";
+} from "../store-engine/index.ts";
 import { isUlid } from "../store-engine/index.ts";
 
 /** What `relocated.json` in the old root says. */

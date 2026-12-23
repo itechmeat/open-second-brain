@@ -20,7 +20,8 @@
 
 import { readLines } from "./read-lines.ts";
 import { SESSION_TIMESTAMP_UNKNOWN, SessionImportError } from "./types.ts";
-import type { SessionAdapter, SessionToolCall, SessionTurn } from "./types.ts";
+import type { SessionAdapter } from "./types.ts";
+import type { SessionToolCall, SessionTurn } from "../../paths/index.ts";
 
 const ORIGINATOR = "open-second-brain-opencode-plugin";
 const SUPPORTED_FORMAT = 1;

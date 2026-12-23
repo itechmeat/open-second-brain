@@ -11,7 +11,8 @@
  * Anchored in docs/plans/2026-05-16-brain-search-design.md §7.
  */
 
-import type { KeywordHit, Store } from "./store.ts";
+import type { KeywordHit } from "./store/keyword.ts";
+import type { Store } from "./store.ts";
 import { containsDenseScript, tokenizeDenseScriptText } from "./dense-script-tokenizer.ts";
 import { keywordTopKWithFtsSafety, type SafeKeywordOutcome } from "./fts-safety.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";

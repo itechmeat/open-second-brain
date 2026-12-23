@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { cohortStatus, readCohortStatus } from "../../../src/core/store-migration/cohort-status.ts";
-import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
+import { legacyDevices } from "../../../src/core/store/switch-facts.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { removeLegacy } from "./fixtures/outcome.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";

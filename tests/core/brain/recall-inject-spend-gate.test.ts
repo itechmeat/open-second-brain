@@ -22,9 +22,8 @@ import {
   defaultRecallRetriever,
   recallInjectAuditDetails,
   recallInjectTelemetryMetadata,
-  type RecallCandidate,
-  type RecallRetriever,
 } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallCandidate, RecallRetriever } from "../../../src/core/search/index.ts";
 import type { RecallSliceSpec } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import {
   ACCESS_EVENT_PATHS_CAP,
   activationDir,

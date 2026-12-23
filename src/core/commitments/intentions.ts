@@ -15,18 +15,18 @@ import { join, posix } from "node:path";
 
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { resolveSessionScope } from "../text/index.ts";
-import { isoDate, isoSecond } from "../brain/time.ts";
+import { isoDate, isoSecond } from "../paths/index.ts";
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   moveLanePage,
   parseLanePage,
-  readLaneBase,
   withLaneLock,
   rewriteLaneText,
 } from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
+import { readLaneBase } from "../store/lane-standing.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded } from "../brain/repeat-call.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";

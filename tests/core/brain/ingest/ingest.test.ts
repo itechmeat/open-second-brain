@@ -24,11 +24,11 @@ import {
   listEntities,
   upsertEntity,
 } from "../../../../src/core/claims/entities/registry.ts";
+import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";
 import {
-  ingestSource,
   PRE_EXTRACT_MAX_SOURCE_BYTES,
   readSourceBounded,
-} from "../../../../src/core/sources/ingest/ingest.ts";
+} from "../../../../src/core/sources/ingest/source-read.ts";
 import { manifestPath, hashBytes } from "../../../../src/core/sources/ingest/content-manifest.ts";
 import { computeExtractionContractFingerprint } from "../../../../src/core/sources/ingest/contract.ts";
 import { computePlanId, readCheckpoint } from "../../../../src/core/sources/ingest/checkpoint.ts";
@@ -37,7 +37,7 @@ import {
   listPendingLane,
 } from "../../../../src/core/brain/notes/pending/pending-lanes.ts";
 import { WriteRefusedError } from "../../../../src/core/paths/index.ts";
-import { REVIEW_LANE } from "../../../../src/core/brain/policy/write-gate.ts";
+import { REVIEW_LANE } from "../../../../src/core/paths/index.ts";
 import { entityPath } from "../../../../src/core/brain/paths.ts";
 import { canonicalNotePath } from "../../../../src/core/path-safety.ts";
 import { queryDecisionLedger } from "../../../../src/core/brain/policy/permissions/ledger.ts";

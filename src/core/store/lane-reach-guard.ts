@@ -31,7 +31,7 @@
 
 import { join } from "node:path";
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { privateWithheld, withPrivateShown } from "./caller-reach.ts";
 import { StoreWriteError } from "./store-write.ts";
 import type { DualWriteRecord } from "./dual-write.ts";

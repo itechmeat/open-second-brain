@@ -53,11 +53,8 @@ import {
   type NearDuplicatePoolEntry,
 } from "../near-duplicate.ts";
 import { tokenise } from "../../text/index.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-  type BrainPreferenceStatus,
-} from "../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS, type BrainPreferenceStatus } from "../types.ts";
 
 /** Extension every Brain corpus document on disk carries. */
 const MARKDOWN_EXT = ".md";

@@ -19,7 +19,7 @@ import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { mirrorSignal } from "../../../src/core/rules/shared-namespace.ts";
 import { MIRROR_OUTCOME, mirrorNote } from "../../../src/core/brain/log.ts";
 import { LOG_EVENT_KIND, SIGNAL_KIND } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";
 import { sync, twoMachines, use } from "./store-only/two-machines.ts";

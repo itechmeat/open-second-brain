@@ -22,7 +22,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { BOARD_SETTINGS } from "../../core/paths/index.ts";
 import { resolveAgentName, machinePlace } from "../../core/config.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

@@ -54,7 +54,7 @@ import {
   RECOVERABILITY_STATES,
   RECOVERY_COVERAGE,
   RECOVERY_COVERAGES,
-} from "../../../../src/core/rules/gates/recoverability.ts";
+} from "../../../../src/core/paths/index.ts";
 import { withDestructiveSnapshot } from "../../../helpers/snapshot-gate.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { deleteBySource } from "../../../../src/core/sources/source-cleanup.ts";

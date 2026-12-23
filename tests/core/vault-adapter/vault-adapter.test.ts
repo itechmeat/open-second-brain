@@ -16,7 +16,8 @@ import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { buildAliasIndex } from "../../../src/core/brain/link-graph/alias-index.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { readStoreBindings } from "../../../src/core/store/store-identity.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
 import { readDeviceId } from "../../../src/core/config.ts";
@@ -28,10 +29,10 @@ import {
   basesFor,
   requireVaultAdapter,
   stampBaseTemplates,
-  VAULT_ADAPTER_REQUIRED_CODE,
   VaultAdapterRequiredError,
   vaultAdapterActive,
 } from "../../../src/core/vault-adapter/index.ts";
+import { VAULT_ADAPTER_REQUIRED_CODE } from "../../../src/core/paths/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { linkGraphSettings } from "../../helpers/policy-capabilities.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";

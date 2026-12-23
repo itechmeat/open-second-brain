@@ -20,12 +20,8 @@
 import { DREAM_PHASE, type DreamPhase, type DreamPhaseSummary } from "./dream-phases.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import type {
-  DreamGatedRetireEntry,
-  DreamRunSummary,
-  DreamUncertainEntry,
-  DreamWarning,
-} from "./dream-types.ts";
+import type { DreamGatedRetireEntry, DreamRunSummary, DreamUncertainEntry } from "./dream-types.ts";
+import type { DreamWarning } from "../brain/types.ts";
 import type { BrainIntentReviewEntry } from "../brain/intent-review.ts";
 import type { ReconcileOutcomes } from "./reconcile-outcomes.ts";
 import type { RollupLadderEntry, RollupLadderPlan } from "./rollup-ladder.ts";

@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { FRESHEN_CLAIM_FILE, readFreshenState } from "../../src/core/search/freshen.ts";
+import { FRESHEN_CLAIM_FILE } from "../../src/core/brain/path-constants.ts";
+import { readFreshenState } from "../../src/core/search/freshen.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

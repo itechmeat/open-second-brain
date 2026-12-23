@@ -26,19 +26,13 @@ import {
   writeCaptureNote,
   type CaptureNote,
 } from "../../../core/sources/capture/capture-note.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
 import { readStdinText } from "../../stdin.ts";
 import { CliError } from "../../argparse.ts";
-import {
-  brainVerbContext,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  parseOptionalIsoDate,
-  resolveBrainAgent,
-  markerGrammarOperation,
-} from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, markerGrammarOperation } from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
+import { parseOptionalIsoDate } from "../../coerce.ts";
 
 const USAGE =
   "usage: o2b brain capture [<body>] [--source <channel>] [--sender <who>] " +

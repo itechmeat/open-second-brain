@@ -17,11 +17,11 @@ import { join } from "node:path";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import * as sessionPaths from "../../../src/core/board/session-paths.ts";
+import { readSessionPaths } from "../../../src/core/board/session-paths.ts";
 import {
-  readSessionPaths,
   sessionPathsLockTarget,
   sessionPathsPath,
-} from "../../../src/core/board/session-paths.ts";
+} from "../../../src/core/store/session-paths-clear.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "../../../src/core/brain/audit-dirs.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";
 import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";

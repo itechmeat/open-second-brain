@@ -40,7 +40,7 @@ import { buildLaneTasks, prepareClosedQuestions } from "../../helpers/dream-asse
 import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
 import * as dreamModule from "../../../src/core/dream/dream.ts";
 import type { DreamRunSummary } from "../../../src/core/dream/dream-types.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/paths/index.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";

@@ -23,7 +23,8 @@
  * instead of reading a shared-only store.
  */
 
-import { processDirsEnv, type PlatformDirsEnv } from "../runtime/platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { isUsableLocalDeviceId } from "../config.ts";
 import { lostHeldPartitions } from "./held-ledger.ts";
 import { heldPartitions } from "./store-inspect.ts";

@@ -27,9 +27,10 @@
 import { compareCodeUnits } from "../store/compare.ts";
 import type { PreferenceState } from "../store/fold-preferences.ts";
 import type { PersonFacet, RuleSubject } from "../rules/index.ts";
-import { VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE } from "./constants.ts";
+import { VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE } from "../paths/index.ts";
 import type { ViewStrings } from "./i18n.ts";
-import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";
+import { idLine, type PageLine, type PageModel } from "./pages.ts";
+import { plainText } from "../text/index.ts";
 import type { ViewRuleOperations } from "./ports.ts";
 
 const BLANK: PageLine = { key: null, text: "" };

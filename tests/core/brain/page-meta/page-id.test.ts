@@ -6,10 +6,10 @@ import { join } from "node:path";
 import {
   MERGE_CHAIN_MAX_DEPTH,
   MergeChainError,
-  readMergedInto,
   resolveCanonicalId,
   setMergedInto,
 } from "../../../../src/core/brain/notes/page-meta/page-id.ts";
+import { readMergedInto } from "../../../../src/core/paths/index.ts";
 
 let vault: string;
 

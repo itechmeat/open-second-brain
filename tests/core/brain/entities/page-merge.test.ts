@@ -36,7 +36,7 @@ import {
   upsertEntity,
 } from "../../../../src/core/claims/entities/registry.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { HYGIENE_AUDIT_DIR } from "../../../../src/core/brain/audit-dirs.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";

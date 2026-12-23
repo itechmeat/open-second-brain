@@ -11,7 +11,7 @@ import { PULSE_HOST_FACTS } from "../../../../src/core/maintenance/pulse-operati
 import type { PulseHostFacts } from "../../../../src/core/pulse/host-facts.ts";
 import type { PulseViewOperations } from "../../../../src/core/pulse/view-operations.ts";
 import { PULSE_STATE_DIR } from "../../../../src/core/pulse/constants.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../helpers/pulse-operations.ts";
 
 /** A pid no system gives, so no judge of the dispatcher finds it alive. */

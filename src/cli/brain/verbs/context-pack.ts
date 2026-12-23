@@ -30,7 +30,8 @@ import { resolveModelContextWindowEnvTokens } from "../../../core/config.ts";
 import { packContext } from "../../../core/delivery/context-pack.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
 import { RECALL_CHANNEL } from "../../../core/audit/gate-telemetry.ts";
-import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, okJson } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

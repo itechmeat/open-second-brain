@@ -19,11 +19,8 @@ import {
   readManifest,
   updateManifest,
 } from "../../../../src/core/sources/ingest/content-manifest.ts";
-import {
-  DEFAULT_INGESTIBLE_EXTENSIONS as PLANNER_DEFAULT_EXTENSIONS,
-  planBatches,
-  type BatchPlan,
-} from "../../../../src/core/sources/ingest/batch-plan.ts";
+import { DEFAULT_INGESTIBLE_EXTENSIONS as PLANNER_DEFAULT_EXTENSIONS } from "../../../../src/core/sources/ingest/source-formats.ts";
+import { planBatches, type BatchPlan } from "../../../../src/core/sources/ingest/batch-plan.ts";
 import { DEFAULT_INGESTIBLE_EXTENSIONS } from "../../../../src/core/sources/ingest/source-formats.ts";
 import { recordCompleted } from "../../../../src/core/sources/ingest/checkpoint.ts";
 import { SKIPPED_PAGE_REASON } from "../../../../src/core/sources/ingest/extractable-gate.ts";

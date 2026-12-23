@@ -11,7 +11,7 @@
  * is interpreted.
  */
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { fencedLineMask } from "../text/index.ts";
 import { isLiveWikilinkSpan } from "../brain/wikilink.ts";
 

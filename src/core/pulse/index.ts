@@ -39,8 +39,9 @@ export type {
 export type { PulseCommandSettings, PulseHostFacts, PulsePlaceHost } from "./host-facts.ts";
 export type { PulseStrings } from "./i18n.ts";
 export type { PulseModelOperations } from "./model-operations.ts";
-export type { ChangeRefusal, PulseChangeInput } from "./outcomes.ts";
-export type { OutdatedCountOptions, OutdatedServerCount } from "./outdated-marks.ts";
+export type { ChangeRefusal, PulseChangeInput } from "./change-context.ts";
+export type { OutdatedCountOptions } from "./outdated-marks.ts";
+export type { OutdatedServerCount } from "./types.ts";
 export type { PulseNameWrite } from "./project-names.ts";
 export type { PulseOrderContext } from "./project-order.ts";
 export type { PulseQuoteOperations } from "./quote-operations.ts";

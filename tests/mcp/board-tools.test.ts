@@ -30,7 +30,7 @@ import * as resolver from "../../src/core/board/project-resolver.ts";
 import * as boardWrite from "../../src/core/board/write.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import {
   ORIGIN_CHANNEL,
   ORIGIN_CHANNEL_UNSET,

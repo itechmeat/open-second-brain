@@ -17,8 +17,9 @@ import { join } from "node:path";
 
 import { obligationsArchiveDir, pledgesArchiveDir } from "../../src/core/brain/paths.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";
-import { titleSlug } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { moveLanePage } from "../../src/core/store/lane-pages.ts";
+import { titleSlug } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

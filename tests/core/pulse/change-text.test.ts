@@ -22,7 +22,7 @@ import type {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { LINES_CHANGE_TEXT, SPOKEN_TEXT, withSpokenText } from "./fixtures/change-text.ts";

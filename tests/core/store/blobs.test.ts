@@ -17,8 +17,9 @@ import { basename, dirname, join } from "node:path";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { NO_LINK_CODES, readBlob, writeBlob } from "../../../src/core/store/blobs.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { BLOB_TEMP_PREFIX, STORE_LINE_CAP_BYTES } from "../../../src/core/store/constants.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { BLOB_TEMP_PREFIX, STORE_LINE_CAP_BYTES } from "../../../src/core/store-engine/index.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeTempStore, type TempStore } from "./fixtures/temp-store.ts";
 
 /** Every file under `dir`, relative, `/`-separated. */

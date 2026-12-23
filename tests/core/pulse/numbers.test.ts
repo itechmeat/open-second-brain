@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 
 import { foldPulse, type PulseFold } from "../../../src/core/pulse/fold.ts";
 import { lookupPulseNumber, parsePulseNumber } from "../../../src/core/pulse/numbers.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { at, itemRec, numberRec, ref, slotRec } from "./fixtures/records.ts";
 
 const fold = (records: StoreRecord[], now = at(600)): PulseFold => foldPulse(records, { now });

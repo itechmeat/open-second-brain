@@ -24,10 +24,10 @@
 
 import { readStoreLogEvents } from "../../store/read/log-events.ts";
 import { readStoreEntities, type StoreSignal } from "../../store/read/store-entities.ts";
-import { topicKey } from "../dream-plan.ts";
+import { topicKey } from "../../text/index.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import type { BrainConfig } from "../../brain/types.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { DreamReplayPass } from "./pass.ts";
 import { writeReplayRecord } from "./pass.ts";
 import {

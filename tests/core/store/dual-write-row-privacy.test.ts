@@ -27,7 +27,7 @@ import {
 } from "../../../src/core/commitments/recurrence.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readDualWriteStatus } from "../../../src/core/store/dual-write.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   logRefsNamePrivatePage,
   rowNamesPrivatePage,

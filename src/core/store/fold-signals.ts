@@ -39,8 +39,9 @@
 
 import { BRAIN_ARCHIVED_SIGNALS_REL, BRAIN_PROCESSED_REL } from "../brain/path-constants.ts";
 import { SIGNAL_KIND } from "./constants.ts";
-import type { StoreRecord } from "./envelope.ts";
-import { prepareRecords, recordAuthority, type RejectedRecord } from "./fold.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import { prepareRecords } from "../store-engine/index.ts";
+import { recordAuthority, type RejectedRecord } from "./fold.ts";
 
 /** Kind of a signal lifecycle record. */
 export const SIGNAL_STATE_KIND = "signal-state";

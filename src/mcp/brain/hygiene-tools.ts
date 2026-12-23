@@ -13,7 +13,7 @@ import {
 } from "../../core/snapshots/snapshot-gate.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
  * pipeline (continuity-hygiene-freshness suite; kanban t_698db8f7,
@@ -52,7 +52,7 @@ import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach } from "../tool-contract.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import type {
   HygieneFinding,
   HygieneScanReport,
@@ -82,8 +82,8 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import {
   dedupVerdictOperations,
   hygieneApplyOperations,

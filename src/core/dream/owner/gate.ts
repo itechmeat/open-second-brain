@@ -33,12 +33,8 @@ import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
 import { FREEZE_NEXT_COMMAND, VaultFrozenError } from "../../store/freeze-gate.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { purgeLostBoardHtml } from "../../store/partition-leave.ts";
-import {
-  inspectStore,
-  openStore,
-  StoreOpenError,
-  type StoreHandle,
-} from "../../store/store-open.ts";
+import { inspectStore, openStore, type StoreHandle } from "../../store/store-open.ts";
+import { StoreOpenError } from "../../store-engine/index.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import {
   DREAM_NOT_OWNER_CODE,

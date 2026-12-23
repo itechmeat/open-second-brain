@@ -3,13 +3,14 @@
  * every record is stamped with an explicit clock so a test controls the
  * fold order, and the dream owner records come from the same builder.
  */
-import { buildRecord, type StoreRecord } from "../../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import {
   dreamWorkInputHash,
   dreamWorkItemId,
   dreamWorkReceipt,
 } from "../../../../src/core/dream/queue/records.ts";
-import type { StorePartition } from "../../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../../src/core/store-engine/index.ts";
 
 export const T0 = Date.UTC(2026, 10, 20, 12, 0, 0);
 

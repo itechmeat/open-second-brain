@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { UNTRUSTED_SOURCE_TAG } from "../../../src/core/brain/policy/untrusted-source.ts";
 import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/text/index.ts";
 import {

@@ -28,18 +28,18 @@ import {
 import {
   SKILL_REWRITE_ROUND_ARM,
   SKILL_REWRITE_STEP,
-  SKILL_REWRITE_VERDICT,
   buildRewriteEnvelopes,
   buildRewriteGradeRecord,
   buildRewriteHeldoutEnvelopes,
   checkRewriteHeldout,
-  resolveSkillRewriteMode,
   runRewriteJudge,
   scoreRewriteTranscripts,
   selectRewriteCandidate,
   type RewriteSubmission,
   type RewriteTaskScore,
 } from "../../../src/core/surface/skill-rewrite.ts";
+import { SKILL_REWRITE_VERDICT } from "../../../src/core/surface/skill-rewrite-spec.ts";
+import { resolveSkillRewriteMode } from "../../../src/core/paths/index.ts";
 import {
   buildSkillRewriteSpec,
   SKILL_REWRITE_METRIC,

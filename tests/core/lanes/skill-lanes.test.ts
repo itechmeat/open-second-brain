@@ -43,10 +43,10 @@ import {
   skillProposalPendingPath,
   skillProposalRejectedPath,
 } from "../../../src/core/brain/paths.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { laneEntryInPrivate } from "../../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryInPrivate,
   laneVaultRoot,
   lanePageExists,
   readLanePage,

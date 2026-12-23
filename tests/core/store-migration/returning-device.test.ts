@@ -34,7 +34,7 @@ import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.t
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { LEGACY_TREE_REAPPEARED_CODE } from "../../../src/core/brain/doctor/migration-check.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
+import { isDeviceSwitched } from "../../../src/core/store/switch-facts.ts";
 import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";

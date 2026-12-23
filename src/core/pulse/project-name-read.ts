@@ -8,7 +8,7 @@
  */
 
 import { SETTING_PULSE_PROJECT_NAMES } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { pulseNameEntryProblem, splitPulseNameEntry } from "./name-rule.ts";
 

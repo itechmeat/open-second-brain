@@ -1,7 +1,8 @@
 import { isBrainLogEventKind, type BrainLogEventKind } from "../../../core/brain/types.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../../core/brain/temporal/select-events.ts";
-import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 
 /**
  * `o2b brain timeline [--vault PATH] [--pref-id ID] [--topic SLUG]

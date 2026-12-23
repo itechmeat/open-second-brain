@@ -2,12 +2,14 @@ import { describe, expect, test } from "bun:test";
 import {
   insertManagedBlock,
   removeManagedBlock,
+  ManagedBlockError,
+} from "../../../src/core/install/managed-block.ts";
+import {
   hasManagedBlock,
   extractManagedBlock,
-  ManagedBlockError,
   DEFAULT_BEGIN_MARKER,
   DEFAULT_END_MARKER,
-} from "../../../src/core/install/managed-block.ts";
+} from "../../../src/core/paths/index.ts";
 
 describe("managed-block insertManagedBlock", () => {
   test("appends block when no marker present, preserves preceding content", () => {

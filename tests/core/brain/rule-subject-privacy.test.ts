@@ -32,8 +32,9 @@ import {
   RuleSubjectRefusedError,
 } from "../../../src/core/rules/rule-subject-write.ts";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { records } from "../repairs/helpers.ts";

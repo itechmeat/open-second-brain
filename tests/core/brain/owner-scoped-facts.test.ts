@@ -19,7 +19,7 @@ import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { writePreference, parsePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { isPreferenceVisible, preferenceOwner } from "../../../src/core/paths/index.ts";
-import { OWNER_UNRESOLVED } from "../../../src/core/graph/agent-scope.ts";
+import { OWNER_UNRESOLVED } from "../../../src/core/paths/index.ts";
 import { QUERY_TOOLS } from "../../../src/mcp/brain/query-tools.ts";
 import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

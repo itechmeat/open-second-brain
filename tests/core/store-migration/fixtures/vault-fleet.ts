@@ -26,14 +26,15 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../../src/core/store/freeze-gate.ts";
 import {
   resetVaultIdentityPins,
   writeVaultIdentity,
 } from "../../../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../../../src/core/state/machine-state.ts";
-import { STORE_ROOT_ENV, STORE_VAULT_DIR } from "../../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../../src/core/fs/index.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import {
   defaultStoreRoot,

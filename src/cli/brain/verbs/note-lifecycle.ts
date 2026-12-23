@@ -48,14 +48,9 @@ import {
   isNoteLifecycleAction,
   NOTE_LIFECYCLE_ACTIONS,
 } from "../../../core/paths/index.ts";
-import {
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainVault,
-  noteLifecycleOperations,
-} from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
+import { parse, resolveBrainVault, noteLifecycleOperations } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";

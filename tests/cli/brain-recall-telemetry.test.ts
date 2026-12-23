@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { emitObservedUse } from "../../src/core/audit/observed-use.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { emitRecallTelemetry } from "../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";

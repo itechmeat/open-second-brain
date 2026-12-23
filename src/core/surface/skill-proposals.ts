@@ -9,7 +9,7 @@ import {
   remoteDenyVisibilityTokens,
   strictestVisibility,
 } from "../paths/index.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { slugify } from "../vault.ts";
 import { resolveSkillsDir } from "../config.ts";
 import { SKILL_FILE_NAME } from "./skills.ts";
@@ -29,11 +29,8 @@ import {
   type SkillRewriteSpec,
   type SkillRewriteVerdict,
 } from "./skill-rewrite-spec.ts";
-import {
-  parseSkillBenchmarkTasks,
-  SKILL_BENCHMARK_SPEC_FILE,
-  skillBenchmarkRelPath,
-} from "./skill-rewrite-tasks.ts";
+import { parseSkillBenchmarkTasks } from "./skill-rewrite-tasks.ts";
+import { SKILL_BENCHMARK_SPEC_FILE, skillBenchmarkRelPath } from "../paths/index.ts";
 import {
   listProceduralMemory,
   proceduralEntryId,
@@ -51,8 +48,8 @@ import {
   type SkillAcceptJournalEntry,
 } from "./skill-accept-journal.ts";
 import { acquireLockSync, type LockHandle } from "../brain/sync-lockfile.ts";
+import { BRAIN_SKILL_PROPOSALS_REL } from "../brain/path-constants.ts";
 import {
-  BRAIN_SKILL_PROPOSALS_REL,
   procedurePath,
   SHA256_HEX_RE,
   skillBenchmarkSpecPath,
@@ -66,12 +63,11 @@ import {
   skillAcceptJournalPath,
   skillAcceptPriorContentPath,
 } from "../state/machine-state-paths.ts";
-import { JSONL_LEDGER_EXT, resolveAppendShardId, shardedFileName } from "../brain/ledger-shards.ts";
-import {
-  appendContinuityRecord,
-  listContinuityRecords,
-  type ContinuityRecord,
-} from "../audit/continuity/store.ts";
+import { JSONL_LEDGER_EXT } from "../brain/path-constants.ts";
+import { resolveAppendShardId } from "../brain/ledger-shards.ts";
+import { shardedFileName } from "../paths/index.ts";
+import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
+import type { ContinuityRecord } from "../audit/continuity/types.ts";
 import type { ContinuityPayload } from "../audit/continuity/types.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 import { routeWrite } from "../store/store-write.ts";
@@ -83,7 +79,6 @@ import { discardableAcceptJournalPaths, recoverableAcceptJournals } from "./skil
 import { continuityPrivacyJudge, verifierRejectionIsPrivate } from "./skill-learn-reach.ts";
 import {
   assertLaneWrite,
-  laneEntryInPrivate,
   lanePageExists,
   listLaneFiles,
   parseLanePage,
@@ -94,6 +89,7 @@ import {
   writeLaneText,
   readLaneFile,
 } from "../store/lane-pages.ts";
+import { laneEntryInPrivate } from "../store/lane-entry-store.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";
 import { VERIFIER_REJECTION_LEDGER_STEM } from "../brain/path-constants.ts";
 import type { SkillProposalQueue } from "../brain/notes/index.ts";

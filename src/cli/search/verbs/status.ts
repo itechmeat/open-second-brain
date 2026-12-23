@@ -15,12 +15,12 @@ import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   flagBoolean,
-  parseFlags,
   resolveConfig,
   resolveParkedTarget,
   searchAdvisoryStream,
   VAULT_FLAGS,
 } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
 
 export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<number> {
   const { flags } = parseFlags(argv, {

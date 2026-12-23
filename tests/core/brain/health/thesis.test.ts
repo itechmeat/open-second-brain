@@ -18,7 +18,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { BRAIN_SIGNAL_SIGN } from "../../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../../../src/core/paths/index.ts";
 import {
   detectStaleTheses,
   detectThesisGraveyard,

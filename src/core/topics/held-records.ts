@@ -52,8 +52,9 @@
  */
 
 import { privateWithheld } from "../store/caller-reach.ts";
-import { LOG_EVENT_KIND, SIGNAL_KIND, type StorePartition } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import { LOG_EVENT_KIND, SIGNAL_KIND } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import {
@@ -62,7 +63,7 @@ import {
   type StoreSignal,
 } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { isHoldableRecord, topicCandidates } from "./candidates.ts";
 import { decisionTitlesOf, isDecisionPageInput, pageReadComplete } from "./decision-titles.ts";
 import type { TopicFold } from "./fold.ts";

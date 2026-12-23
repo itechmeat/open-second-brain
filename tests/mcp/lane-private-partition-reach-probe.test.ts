@@ -38,10 +38,11 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import * as pathConstants from "../../src/core/brain/path-constants.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { migrationCatalogue } from "../../src/core/store-migration/catalogue.ts";
 import type { Locator } from "../../src/core/store-migration/destinations.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";

@@ -4,7 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { assessRecallAdequacy } from "../../../src/core/search/recall-adequacy.ts";
 import {
   normalizeQueryTerms,
@@ -25,7 +26,7 @@ import {
   promoteGapsToTasks,
   renderGapAgenda,
 } from "../../../src/core/search/gaps/gap-loop.ts";
-import type { RecallRetriever, RecallResultSet } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallRetriever, RecallResultSet } from "../../../src/core/search/index.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
 
 let vault: string;

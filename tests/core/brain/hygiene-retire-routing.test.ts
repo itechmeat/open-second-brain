@@ -32,10 +32,8 @@ import {
   type HygieneFinding,
 } from "../../../src/core/upkeep/hygiene/types.ts";
 import { requireRepairCapability } from "../../../src/core/brain/applier-capability.ts";
-import {
-  WRITE_REFUSAL_CODES,
-  type WriteSubject,
-} from "../../../src/core/rules/write-disposition.ts";
+import { WRITE_REFUSAL_CODES } from "../../../src/core/paths/index.ts";
+import type { WriteSubject } from "../../../src/core/rules/index.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { hygieneScanPort, hygieneGate, recompileOperations } from "../../helpers/upkeep-ports.ts";
 

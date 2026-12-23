@@ -16,11 +16,7 @@ import { ACCESS_EVENT_PATHS_CAP, recordAccessEvent } from "../activation/store.t
 import { toSearchCard } from "../cards.ts";
 import { DEFAULT_DISCLOSURE_MODE, DISCLOSURE_MODE } from "../disclosure-mode.ts";
 import { classifyNegativeRecall, withoutCorpusCounts } from "../negative-recall.ts";
-import {
-  resolvedTransportReach,
-  TRANSPORT_REACH,
-  type TransportReach,
-} from "../../graph/transport-reach.ts";
+import { resolvedTransportReach, TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
 import { buildEvidencePack, downrankTerminalEvidenceResults } from "../evidence-pack.ts";
 import {
   buildRetrievalTrail,
@@ -36,24 +32,18 @@ import {
   type UnionAdmission,
 } from "../evidence-verification.ts";
 import { fnv1aHex } from "../feedback.ts";
-import {
-  attachTrustMetadata,
-  buildTerminalPaths,
-  isPathReadableAtReach,
-  type FrontmatterCache,
-} from "../result-filters.ts";
+import { attachTrustMetadata, buildTerminalPaths } from "../result-filters.ts";
+import { isPathReadableAtReach } from "../../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { admitIndexRefs, resolvePoolFilters, type FilterContext } from "./pool-filters.ts";
 import type { RelationalReach } from "./relational-arm.ts";
-import type {
-  CoverageIndexSnapshot,
-  CoverageScope,
-  NegativeRecallVerdict,
-} from "../negative-recall.ts";
+import type { CoverageIndexSnapshot, CoverageScope } from "../negative-recall.ts";
+import type { NegativeRecallVerdict } from "../../audit/gate-telemetry.ts";
 import type { RetrievalCorpusStatement, RetrievalDegradation } from "../retrieval-trail.ts";
 import type { TrustReceipts } from "./post-rank.ts";
 import type { Store } from "../store.ts";
+import type { BrainSearchResult } from "../search-result.ts";
 import type {
-  BrainSearchResult,
   QuerySurface,
   ResolvedSearchConfig,
   SearchOptionsBase,

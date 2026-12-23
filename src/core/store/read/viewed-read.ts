@@ -6,9 +6,9 @@
  * admission and are left out.
  */
 
-import { BLOB_REF_KEY, type StorePartition } from "../constants.ts";
-import type { StoreRecord } from "../envelope.ts";
-import type { StreamRef } from "../store-paths.ts";
+import { BLOB_REF_KEY, type StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import type { StreamRef } from "../../store-engine/index.ts";
 import {
   boundaryOf,
   isInputKind,
@@ -18,7 +18,7 @@ import {
 } from "./read-view.ts";
 import { fromCaller, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
 import { listShards } from "../shard-list.ts";
-import { partitionDir } from "../store-paths.ts";
+import { partitionDir } from "../../store-engine/index.ts";
 import { readStreamRecords, type StreamRead } from "./stream-read.ts";
 
 export interface ViewedReadOptions {

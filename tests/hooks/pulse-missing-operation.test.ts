@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { sessionKey } from "../../src/core/delivery/agent-context/session-identity.ts";
+import { sessionKey } from "../../src/core/text/index.ts";
 import { PULSE_STREAM } from "../../src/core/pulse/constants.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";

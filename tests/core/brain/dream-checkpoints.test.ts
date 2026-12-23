@@ -46,8 +46,8 @@ import {
   createSafeguard,
   SafeguardAbortError,
   SafeguardTimeoutError,
-  type Safeguard,
 } from "../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

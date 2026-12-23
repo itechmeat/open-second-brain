@@ -61,7 +61,7 @@ import {
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
 } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import {
   foldPreferences,
   PREFERENCE_STATE_FIELDS,
@@ -71,7 +71,7 @@ import {
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { valueCarriesPrivateRegion } from "../../store/private-region.ts";
 import { isShownVersion, ruleStateFields, shownNow } from "../../rules/rule-state-place.ts";
-import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../records.ts";
+import { PRODUCT_AUTHORITY, REPAIR_UNDO_KIND } from "../../store/repair-records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 import { prefTarget } from "./rules-without-subject.ts";
 

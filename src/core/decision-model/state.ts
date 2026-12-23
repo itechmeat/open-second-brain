@@ -33,7 +33,7 @@
  * acceptable only because no decision authorises a write.
  */
 
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import { carriesPrivateText, stripPrivateRegions } from "../redactor.ts";
 
 /**

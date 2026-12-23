@@ -30,7 +30,7 @@ import type {
 } from "../decision-model/index.ts";
 import { requireOperationFacts } from "../paths/index.ts";
 import type { TopicVerdictOperations } from "./verdicts.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import type { PlanAskedGroup } from "./plan.ts";
 import { TOPIC_TITLE_MAX } from "./records.ts";
 

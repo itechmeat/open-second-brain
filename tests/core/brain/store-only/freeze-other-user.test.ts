@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
-import { resetFreezeMarkerCache } from "../../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../../src/core/brain/vault-identity.ts";
 import {
   forgetMachineStateCache,

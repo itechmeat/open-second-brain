@@ -494,7 +494,7 @@ import {
   MarkdownNeutralizeModeError,
   detectMarkdownStructure,
 } from "../../../../src/core/brain/text/neutralize-markdown.ts";
-import { BRAIN_CAPTURES_REL } from "../../../../src/core/brain/paths.ts";
+import { BRAIN_CAPTURES_REL } from "../../../../src/core/brain/path-constants.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { MARKDOWN_MARKER_GRAMMAR } from "../../../../src/core/brain/notes/inline.ts";
 import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";

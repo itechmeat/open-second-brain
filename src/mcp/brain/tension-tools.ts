@@ -1,7 +1,7 @@
 import type { ClaimsTensionsGroup, TensionRecord } from "../../core/claims/index.ts";
 import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 /**
  * Tension-object lifecycle MCP tool (Belief lifecycle suite, S2,
  * t_0e3f2bee).
@@ -42,7 +42,7 @@ import {
 import { wrapToolErrors } from "./shared.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
 import { defaultConfigPath, resolveAgentName } from "../../core/config.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 const TOOL = "brain_tension";
 

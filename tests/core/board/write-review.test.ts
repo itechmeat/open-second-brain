@@ -60,16 +60,18 @@ import {
   type BoardWriteAnswer,
 } from "../../../src/core/board/write.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
-import { STORE_IDENTITY_FILE } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import { STORE_IDENTITY_FILE } from "../../../src/core/store-engine/index.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import {
   assertStoreIdentityForWrite,
   StoreIdentityMismatchError,
 } from "../../../src/core/store/store-identity.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import { openStore, StoreIdentityError } from "../../../src/core/store/store-open.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { StoreIdentityError } from "../../../src/core/store-engine/index.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { clockForward, DAY } from "./fixtures/actions.ts";

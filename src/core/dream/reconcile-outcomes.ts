@@ -11,14 +11,11 @@ import {
   type ContradictionInput,
   type ReconcileSignal,
 } from "./reconcile-domains.ts";
-import {
-  filterWithinWindow,
-  topicKey,
-  type PlanState,
-  type ScanResult,
-  type SignalRecord,
-} from "./dream-plan.ts";
-import { BRAIN_SIGNAL_SIGN, type BrainConfig, type DreamOpenQuestion } from "../brain/types.ts";
+import { filterWithinWindow, type PlanState, type ScanResult } from "./dream-plan.ts";
+import { topicKey } from "../text/index.ts";
+import type { SignalRecord } from "../rules/index.ts";
+import { BRAIN_SIGNAL_SIGN } from "../paths/index.ts";
+import type { BrainConfig, DreamOpenQuestion } from "../brain/types.ts";
 
 /** Project a scanned signal onto the minimal reconcile view. */
 function toReconcileSignal(r: SignalRecord): ReconcileSignal {

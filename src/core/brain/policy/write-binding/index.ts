@@ -75,14 +75,10 @@
 import { realpathSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
-import {
-  BRAIN_PAGE_LANES_REL,
-  BRAIN_ROOT_REL,
-  brainConfigPath,
-  isInBrainLane,
-  isUnderBrainRoot,
-} from "../../paths.ts";
-import { loadBrainConfig } from "../config-exports.ts";
+import { BRAIN_PAGE_LANES_REL, isInBrainLane, isUnderBrainRoot } from "../../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../../fs/index.ts";
+import { brainConfigPath } from "../../paths.ts";
+import { loadBrainConfig } from "../load.ts";
 import { brainSettingsFromStore } from "../load.ts";
 import type { PolicyReadMemo } from "../read-memo.ts";
 import { DIAGNOSTIC_SIGNALS } from "../signals/registry.ts";

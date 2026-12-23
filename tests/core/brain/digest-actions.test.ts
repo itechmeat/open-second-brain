@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { renderDigest } from "../../helpers/topic-review.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 
 // A forwarding mock over the dedup scan (the claim-provenance precedent):

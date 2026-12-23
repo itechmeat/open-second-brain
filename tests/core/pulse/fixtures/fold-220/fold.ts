@@ -38,16 +38,16 @@
  * reads the one stream the board folds; nothing else of the store.
  */
 
-import { compareRecords, type StoreRecord } from "../../../../../src/core/store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../../../../../src/core/store-engine/index.ts";
 import {
   authorityRank,
-  prepareRecords,
   RegisterSet,
   type RejectedRecord,
 } from "../../../../../src/core/store/fold.ts";
+import { prepareRecords } from "../../../../../src/core/store-engine/index.ts";
 import { parseHlc } from "../../../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../../../src/core/store/read/stream-read.ts";
-import type { StoreHandle } from "../../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../../src/core/store/store-handle.ts";
 import {
   PULSE_ANSWER_KIND,
   PULSE_ARCHIVE_KIND,

@@ -22,7 +22,7 @@ import {
   distillSource,
   DistillValidationError,
 } from "../../../../src/core/sources/distill/distill-source.ts";
-import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/paths.ts";
+import { BRAIN_DISTILLATIONS_REL } from "../../../../src/core/brain/path-constants.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { testMarkerGrammar } from "../../../helpers/rule-policy.ts";

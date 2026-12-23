@@ -20,11 +20,13 @@
 import {
   ANSWER_QUOTE_CHECK_DEFAULT,
   ANSWER_QUOTE_CHECK_PHASES,
+  type AnswerQuoteCheckMode,
+  type AnswerQuoteCheckPhase,
+} from "../paths/index.ts";
+import {
   resolveAnswerQuoteCheckActive,
   resolveAnswerQuoteCheckRecall,
   resolveAnswerQuoteCheckSubagent,
-  type AnswerQuoteCheckMode,
-  type AnswerQuoteCheckPhase,
 } from "../config.ts";
 import { brainConfigPath } from "../brain/paths.ts";
 import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";

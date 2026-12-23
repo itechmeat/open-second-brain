@@ -30,10 +30,11 @@ import { defaultRegistry } from "../core/install/registry.ts";
 // ownership statement enumerates the runtime configs those adapters own,
 // so it has to see the same list the installer does.
 import "../core/install/adapters/all.ts";
-import type { DataOwnership } from "../core/install/ownership.ts";
+import type { DataOwnership } from "../core/install/index.ts";
 import { measureDataOwnership } from "../core/install/ownership-measure.ts";
 import { readEntitiesOf } from "../core/store/read/store-entities.ts";
-import { inspectStore, type StoreInspection } from "../core/store/store-open.ts";
+import { inspectStore } from "../core/store/store-inspect.ts";
+import type { StoreInspection } from "../core/store-engine/index.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import {
   collectRuntimeNotices,
@@ -42,8 +43,8 @@ import {
 } from "../core/brain/runtime-notices.ts";
 import { storeRecordPages } from "../core/rules/memory-pages.ts";
 import { storeOnlyMode } from "../core/store/store-only.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 export interface OnboardingStep {
   readonly id: string;

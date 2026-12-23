@@ -14,12 +14,13 @@ import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 
 import { dream } from "../../helpers/dream.ts";
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
-import { SafeguardTimeoutError, type Safeguard } from "../../../src/core/brain/policy/safeguard.ts";
+import { SafeguardTimeoutError } from "../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../src/core/integrity/index.ts";
 import * as appender from "../../../src/core/store/appender.ts";
 import * as reader from "../../../src/core/store/reader.ts";
 import * as preferenceModule from "../../../src/core/rules/preference.ts";
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
-import { catchUpSettings } from "../../../src/core/view/catch-up.ts";
+import { catchUpSettings } from "../../../src/core/store/catch-up.ts";
 import { claimSettled, claimViewWriter, foldViewWriter } from "../../helpers/view-writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";

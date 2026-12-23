@@ -30,9 +30,8 @@ import { parseSignal, FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts"
 import { applyPending, listPending } from "../../helpers/pending-signals.ts";
 import { filterExpired } from "../../../src/core/rules/expiration.ts";
 import { routeExtractedFacts, type ExtractedFact } from "../../../src/core/claims/fact-extract.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS, BrainConfigError } from "../../../src/core/paths/index.ts";
 import {
-  BRAIN_GUARDRAIL_DEFAULTS,
-  BrainConfigError,
   resolveGuardrails,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";

@@ -27,8 +27,8 @@ import {
 import {
   canonicalizeGitRemote,
   type GitWorkspaceIdentity,
-  readGitWorkspaceIdentity,
-} from "../../../src/core/project-history/git/reader.ts";
+} from "../../../src/core/audit/lineage/git-identity.ts";
+import { readGitWorkspaceIdentity } from "../../../src/core/project-history/git/reader.ts";
 import { CRUTCH_ABSTENTION, resolveCrutchLineage } from "../../../src/core/audit/lineage/crutch.ts";
 import {
   CRUTCH_LINK_WINDOW_MS,

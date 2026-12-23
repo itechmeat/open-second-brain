@@ -5,12 +5,11 @@
  */
 
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
 import {
-  CliError,
   flagBoolean,
   flagString,
   isIntegerWithin,
-  parseFlags,
   resolveConfig,
   VAULT_FLAGS,
 } from "../helpers.ts";

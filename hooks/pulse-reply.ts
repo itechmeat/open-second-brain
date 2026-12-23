@@ -65,7 +65,7 @@
 
 import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
 import { openPulse, type PulseGroupsOf } from "../src/core/pulse/index.ts";
-import type { StoreHandle } from "../src/core/store/store-open.ts";
+import type { StoreHandle } from "../src/core/store/store-handle.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import {

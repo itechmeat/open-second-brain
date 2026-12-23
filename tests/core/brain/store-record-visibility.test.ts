@@ -20,7 +20,7 @@ import {
   writePreferencePageText,
 } from "../../../src/core/rules/preference-page-write.ts";
 import { reachView } from "../../../src/core/brain/reach-view.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../../src/core/vault.ts";
 import { laneVaultRoot, writeLaneText } from "../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

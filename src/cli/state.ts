@@ -28,7 +28,8 @@ import {
 import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surfaces.ts";
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";
-import { ownerCopies, requireVault, sortedReplacer } from "./helpers.ts";
+import { ownerCopies, requireVault } from "./helpers.ts";
+import { sortedReplacer } from "./sorted-replacer.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 const USAGE = [

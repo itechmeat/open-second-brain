@@ -26,8 +26,8 @@ import { readManifest } from "../../src/core/sources/ingest/content-manifest.ts"
 import {
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
   UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-} from "../../src/core/rules/trust/untrusted-provenance.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+} from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";

@@ -3,9 +3,10 @@ import { mkdirSync, mkdtempSync, existsSync, readFileSync, renameSync, rmSync } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { parseFrontmatter, slugify } from "../../../../src/core/vault.ts";
+import { parseFrontmatter } from "../../../../src/core/vault.ts";
+import { slugify } from "../../../../src/core/text/index.ts";
 import { readLogDay } from "../../../../src/core/brain/log-jsonl.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { listObligations } from "../../../../src/core/commitments/obligations.ts";
 import { queryByRuleTopic } from "../../../../src/core/search/query.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";

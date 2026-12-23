@@ -22,7 +22,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { readDeviceId } from "../config.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { DEVICE_SWITCHED_KIND, DEVICE_UNSWITCHED_KIND } from "./switch-facts.ts";
@@ -30,7 +30,7 @@ import { vaultBindingStatus, type VaultBindingOptions } from "../vault-adapter/v
 import { holdsLegacyData } from "./legacy-tree.ts";
 import { deviceSwitchedHere } from "./store-only.ts";
 import { withoutSeenRecording } from "./seen-shards.ts";
-import { inspectStore } from "./store-open.ts";
+import { inspectStore } from "./store-inspect.ts";
 import {
   storeRootForbiddenInVault,
   resolveConfiguredStoreRoot,

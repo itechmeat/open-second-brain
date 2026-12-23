@@ -28,8 +28,8 @@ import type { PlatformDirsEnv } from "../paths/index.ts";
 import { join } from "node:path";
 
 import { PREFERENCE_EVIDENCE_KIND, type EvidenceResult } from "../store/constants.ts";
+import { isPrivatePageFile } from "../store/private-page.ts";
 import {
-  isPrivatePageFile,
   isPrivatePreference,
   MERGED_FROM_FIELD,
   preferenceEvidenceRecord,
@@ -53,7 +53,8 @@ import {
   writePreference,
   PREFERENCE_POLICY_MEMBERS,
 } from "./preference.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON, PREF_AUDIT_OP } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_RETIRED_REASON, PREF_AUDIT_OP } from "../brain/types.ts";
 import { renderPrefLink } from "../brain/wikilink.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../store/lane-reach-guard.ts";

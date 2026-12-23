@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendClaimEvent } from "../../../../src/core/claims/truth/store.ts";
-import { TRANSPORT_REACH } from "../../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../../src/core/paths/index.ts";
 import { ownerScopeView } from "../../../../src/core/brain/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../../../src/core/brain/artifact-ref-view.ts";
 import { reachView } from "../../../../src/core/brain/reach-view.ts";

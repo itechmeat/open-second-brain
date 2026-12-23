@@ -2,7 +2,8 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { buildIntentReview } from "../../../core/brain/intent-review.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 /**
  * `o2b brain intent-review [--vault PATH] [--now ISO] [--json]`

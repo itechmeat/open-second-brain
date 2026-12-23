@@ -59,15 +59,9 @@ import {
 import { atomicWriteFileSync } from "../../../core/fs-atomic.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
-import {
-  assertDestinationOutsideView,
-  brainVerbContext,
-  fail,
-  ok,
-  parse,
-  resolveBrainAgent,
-  usageError,
-} from "../helpers.ts";
+import { assertDestinationOutsideView } from "../../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { fail, ok } from "../../output.ts";
 
 /** The line of every board action below local reach (design L3). */
 const BOARD_LOCAL_REACH_LINE = "brain_board: the board is served at local reach only";

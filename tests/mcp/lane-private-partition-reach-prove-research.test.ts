@@ -15,8 +15,8 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
-import { slugify } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { slugify } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

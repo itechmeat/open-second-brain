@@ -17,7 +17,7 @@
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { entityPagesPrivate } from "./page-privacy.ts";
 import { pluginConfigData, type PlatformDirsEnv } from "../../paths/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { normalizeRelationTarget } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import {

@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { dream } from "../helpers/dream.ts";
 import { readLogDay } from "../../src/core/brain/log-jsonl.ts";
-import { isoDate } from "../../src/core/brain/time.ts";
+import { isoDate } from "../../src/core/paths/index.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";

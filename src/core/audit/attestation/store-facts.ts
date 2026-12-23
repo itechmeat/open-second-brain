@@ -13,7 +13,8 @@
 
 import { join } from "node:path";
 
-import { jsonlLedgerGrammar, literalBase, shardedFileName } from "../../brain/ledger-shards.ts";
+import { jsonlLedgerGrammar, literalBase } from "../../brain/ledger-shards.ts";
+import { shardedFileName } from "../../paths/index.ts";
 import type { LedgerShardGrammar } from "../../brain/ledger-shards.ts";
 import { DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
 import { brainDirs, PREF_AUDIT_EXT, PREF_AUDIT_STEM } from "../../brain/paths.ts";

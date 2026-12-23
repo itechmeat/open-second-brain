@@ -23,10 +23,7 @@ import {
   isDeliveryTreatment,
   shapeStoredTextForDelivery,
 } from "../../../src/core/brain/delivery-shaping.ts";
-import {
-  UNTRUSTED_SOURCE_TAG,
-  neutralizeUntrustedText,
-} from "../../../src/core/brain/policy/untrusted-source.ts";
+import { UNTRUSTED_SOURCE_TAG, neutralizeUntrustedText } from "../../../src/core/text/index.ts";
 
 const BODY = [
   "Use these preferences when planning work.",

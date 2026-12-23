@@ -37,8 +37,8 @@ import {
   scoreRewriteTranscripts,
   selectRewriteCandidate,
   type RewriteTaskScore,
-  type SkillRewriteMode,
 } from "../../../core/surface/skill-rewrite.ts";
+import type { SkillRewriteMode } from "../../../core/paths/index.ts";
 import {
   parseSkillRewriteSpec,
   skillRewriteSpecHash,
@@ -47,10 +47,8 @@ import {
   type SkillRewriteSpec,
 } from "../../../core/surface/skill-rewrite-spec.ts";
 import { sha256Hex } from "../../../core/integrity/index.ts";
-import {
-  parseSkillBenchmarkTasks,
-  SKILL_BENCHMARK_TASKS_FILE,
-} from "../../../core/surface/skill-rewrite-tasks.ts";
+import { parseSkillBenchmarkTasks } from "../../../core/surface/skill-rewrite-tasks.ts";
+import { SKILL_BENCHMARK_TASKS_FILE } from "../../../core/paths/index.ts";
 import {
   skillBenchmarkRoundsDir,
   skillBenchmarkSpecPath,
@@ -66,7 +64,9 @@ import {
   type PayloadStrip,
 } from "../../../core/brain/payload-json.ts";
 import { canonicalNotePath } from "../../../core/path-safety.ts";
-import { CliError, brainVerbContext, failWith, parse, writeJson } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { failWith, writeJson } from "../../output.ts";
 
 /**
  * The consent verdict this verb answers with when a `scored_rewrite`

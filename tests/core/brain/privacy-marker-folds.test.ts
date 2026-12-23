@@ -41,10 +41,7 @@ import { brainConfigPath, preferencePath } from "../../../src/core/brain/paths.t
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import {
-  pageVisibility,
-  REMOTE_DENY_VISIBILITY_TOKEN,
-} from "../../../src/core/graph/visibility.ts";
+import { pageVisibility, REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 
 const NOW = new Date("2026-06-05T12:00:00Z");

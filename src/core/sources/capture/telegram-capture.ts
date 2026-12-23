@@ -24,7 +24,7 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { isoSecond } from "../../brain/time.ts";
+import { isoSecond } from "../../paths/index.ts";
 import { CAPTURE_DECISION_LEDGER_STEM, captureDecisionLogPath } from "../../brain/paths.ts";
 import { resolveAppendShardId } from "../../brain/ledger-shards.ts";
 import { ledgerRowRecord } from "../../store/dual-write-records.ts";

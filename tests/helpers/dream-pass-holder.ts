@@ -7,7 +7,7 @@
  */
 import { dirname, join } from "node:path";
 
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { homeEnv } from "./platform.ts";
 

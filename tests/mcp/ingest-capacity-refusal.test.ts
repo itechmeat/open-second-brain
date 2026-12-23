@@ -39,7 +39,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";
 import { isToolErrorCode } from "../../src/mcp/tool-error-codes.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { refuseWhenVaultExhausted } from "../../src/mcp/brain/ingest-source-tools.ts";
 import { INGEST_TOOLS } from "../../src/mcp/brain/ingest-tools.ts";

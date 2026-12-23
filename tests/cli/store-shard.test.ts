@@ -22,18 +22,16 @@ import { join, relative } from "node:path";
 import { readListedShard } from "../../src/cli/store-shard.ts";
 import { brainSettingKey } from "../../src/core/store-migration/brain-settings.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import {
-  SETTING_SET_KIND,
-  STORE_IDENTITY_FILE,
-  STORE_ROOT_ENV,
-} from "../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE } from "../../src/core/store-engine/index.ts";
 import { parseHlc } from "../../src/core/store-engine/index.ts";
 import {
   QUARANTINE_HASH_CAP_BYTES,
   SHARD_QUARANTINE_DIR,
 } from "../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { partitionDir, storesStateDir } from "../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../src/core/store-engine/index.ts";
+import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";

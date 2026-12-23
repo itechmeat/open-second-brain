@@ -8,11 +8,12 @@ import {
   listShardedFiles,
   mergeShardedRows,
   resolveAppendShardId,
-  shardedFileName,
   type LedgerShardGrammar,
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
-import { BRAIN_LOG_REL, ensureInsideVault } from "../../brain/paths.ts";
+import { shardedFileName } from "../../paths/index.ts";
+import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
 import { acquireLockSync } from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { safeContinuityPayload } from "./redaction.ts";

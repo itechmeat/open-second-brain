@@ -16,7 +16,7 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MODEL_CONTEXT_WINDOW_ENV_KEY } from "../../src/core/config.ts";
-import { CONTEXT_GUARD_PLACEHOLDER } from "../../src/core/brain/policy/safety/context-guard.ts";
+import { CONTEXT_GUARD_PLACEHOLDER } from "../../src/core/text/index.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { persistTension } from "../../src/core/claims/tensions.ts";
 import { BELIEF_VECTORS_BACKFILL_COMMAND } from "../../src/core/delivery/context-pack.ts";

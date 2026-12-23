@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 
-import { sessionKey } from "../../../src/core/delivery/agent-context/session-identity.ts";
+import { sessionKey } from "../../../src/core/text/index.ts";
 import {
   PULSE_MOVE_KIND,
   PULSE_OUTSIDE_ID,
@@ -36,7 +36,7 @@ import {
   type PulseWriteAnswer,
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import {

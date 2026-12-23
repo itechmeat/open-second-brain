@@ -24,8 +24,8 @@ import {
   PULSE_STREAM,
   SESSION_ROLE_ENV,
 } from "../../src/core/pulse/constants.ts";
-import { sessionKey, SESSION_ENV } from "../../src/core/delivery/agent-context/session-identity.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { sessionKey, SESSION_ENV } from "../../src/core/text/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";

@@ -13,13 +13,13 @@ import { openTopics, VIEW_WRITER_REQUEST_KIND } from "../../src/core/topics/inde
 import { openView, type ViewPassReport } from "../../src/core/view/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";

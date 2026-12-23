@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { inspectStore } from "../../src/core/store/store-open.ts";
+import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { storesStateDir } from "../../src/core/store/store-paths.ts";
 import {
   readVaultBindings,

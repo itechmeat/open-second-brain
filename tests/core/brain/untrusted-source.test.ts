@@ -24,14 +24,16 @@ import { describe, expect, test } from "bun:test";
 import {
   fenceUntrustedContent,
   neutralizeSingleLine,
-  neutralizeStoredText,
   neutralizeUntrustedText,
+  UNTRUSTED_SOURCE_TAG,
+} from "../../../src/core/text/index.ts";
+import {
+  neutralizeStoredText,
   untrustedBindingFramingHeader,
   untrustedFramingHeader,
   wrapUntrustedSource,
   UNTRUSTED_BINDING_CLAUSE,
   UNTRUSTED_RECORDS_CLAUSE,
-  UNTRUSTED_SOURCE_TAG,
 } from "../../../src/core/brain/policy/untrusted-source.ts";
 
 import { createHash } from "node:crypto";

@@ -17,7 +17,7 @@ import {
 } from "../../../src/core/brain/deep-synthesis.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { walkScope } from "../../helpers/search-ports.ts";
 

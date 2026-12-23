@@ -36,7 +36,7 @@ import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { appendClaimEvent, readClaimEvents } from "../../../../src/core/claims/truth/store.ts";
 import { writeFrontmatter } from "../../../../src/core/vault.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { readSignals } from "../../../../src/core/store/read/signals.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

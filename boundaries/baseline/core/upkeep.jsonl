@@ -196,7 +196,6 @@
 {"rule":"D1","file":"tests/mcp/ingest-capacity-refusal.test.ts","target":"src/core/upkeep/storage/forecast.ts"}
 {"rule":"D1","file":"tests/mcp/lane-reach-residuals-hygiene.test.ts","target":"src/core/upkeep/hygiene/apply.ts"}
 {"rule":"D1","file":"tests/mcp/lane-reach-residuals-hygiene.test.ts","target":"src/core/upkeep/hygiene/types.ts"}
-{"rule":"D1","file":"tests/mcp/long-running-tools.test.ts","target":"src/core/upkeep/maintenance/journal.ts"}
 {"rule":"D1","file":"tests/mcp/maintenance-parity-census.test.ts","target":"src/core/upkeep/maintenance/lane.ts"}
 {"rule":"D1","file":"tests/mcp/maintenance-status-reach.test.ts","target":"src/core/upkeep/maintenance/journal.ts"}
 {"rule":"D1","file":"tests/mcp/storage-reach.test.ts","target":"src/core/upkeep/storage/forecast.ts"}

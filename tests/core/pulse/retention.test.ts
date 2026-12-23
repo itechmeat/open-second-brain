@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { foldPulse, type FoldedItem } from "../../../src/core/pulse/fold.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   answerRec,
   archiveRec,

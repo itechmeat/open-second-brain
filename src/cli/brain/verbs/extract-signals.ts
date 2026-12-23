@@ -49,15 +49,13 @@ import {
 } from "../../../core/brain/payload-json.ts";
 import {
   brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
   parse,
   resolveBrainAgent,
   usageError,
   openRulePolicy,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

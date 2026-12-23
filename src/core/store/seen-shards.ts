@@ -52,13 +52,14 @@ import { basename, dirname, join, resolve } from "node:path";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { stampKey } from "../fs/index.ts";
 import { compareCodeUnits } from "./compare.ts";
-import { SEEN_SHARDS_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import { latestRetirements } from "./device-retirement.ts";
-import type { StoreRecord } from "./envelope.ts";
+import { SEEN_SHARDS_FILE, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import { latestRetirements } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { readShard } from "./reader.ts";
 import { listShards } from "./shard-list.ts";
 import { readStoreId } from "./store-inspect.ts";
-import { deviceStateDirFor, partitionDir, type StateDirs } from "./store-paths.ts";
+import { deviceStateDirFor, type StateDirs } from "./store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /** What part of a partition a listing covered. */
 export interface SeenScope {

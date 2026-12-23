@@ -22,9 +22,9 @@ import { probeVaultDirectory } from "../core/vault-presence.ts";
 import { doctor } from "../core/doctor.ts";
 import { buildReminder } from "../core/identity-reminder.ts";
 import { listVaultPages } from "../core/vault.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../core/paths/index.ts";
 import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/claims/entities/page-scope.ts";
-import { deriveRuntimeAgentName, normalizeAgentArgument } from "../core/agent-identity.ts";
+import { deriveRuntimeAgentName, normalizeAgentArgument } from "../core/paths/index.ts";
 import { vaultRelative as vaultRelativePath } from "../core/path-safety.ts";
 import { vaultPathField } from "../core/runtime/vault-path-field.ts";
 

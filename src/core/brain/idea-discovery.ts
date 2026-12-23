@@ -15,15 +15,16 @@ import { join } from "node:path";
 
 import { buildMorningBrief, type MorningBriefOpenQuestion } from "./temporal/morning-brief.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
-import { fileAgeMs, msToWholeDays } from "./time.ts";
+import { fileAgeMs, msToWholeDays } from "../paths/index.ts";
 import { parseFrontmatter } from "../vault.ts";
 import type { InsightCandidate, TriggerKind } from "../commitments/triggers/types.ts";
-import { laneEntryClockMs, listLaneTree, readLaneText } from "../store/lane-pages.ts";
+import { laneEntryClockMs } from "../store/lane-entry-store.ts";
+import { listLaneTree, readLaneText } from "../store/lane-pages.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { storeRecordPages } from "../rules/memory-pages.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { vaultRelative } from "../path-safety.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 
 const KIND_WEIGHT: Readonly<Record<string, number>> = Object.freeze({
   open_question: 3,

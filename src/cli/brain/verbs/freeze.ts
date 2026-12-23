@@ -1,6 +1,8 @@
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { brainVerbContext, fail, normalizeFlagString, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 
 /**

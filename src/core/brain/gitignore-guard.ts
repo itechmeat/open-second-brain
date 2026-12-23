@@ -56,12 +56,8 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../paths/index.ts";
-import {
-  extractManagedBlock,
-  hasManagedBlock,
-  insertManagedBlock,
-  ManagedBlockError,
-} from "../install/managed-block.ts";
+import { extractManagedBlock, hasManagedBlock } from "../paths/index.ts";
+import { insertManagedBlock, ManagedBlockError } from "../install/managed-block.ts";
 import { isMachineStateRelocated } from "../state/machine-state.ts";
 import { DERIVED_STORE_DIR } from "./path-constants.ts";
 

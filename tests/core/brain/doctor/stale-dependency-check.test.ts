@@ -44,7 +44,7 @@ import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import { brainDirs, preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
 import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -25,7 +25,7 @@
  * `validity.ts` (re-exported here), so a reader never imports this writer.
  */
 
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import {
   type FrontmatterChanges,
@@ -46,9 +46,9 @@ import {
   type MemoryPatch,
   type MemoryTarget,
 } from "./memory-target.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { TemporalReplaceHost } from "./host.ts";
-import { SUPERSEDED_BY_KEY } from "./tombstone-read.ts";
+import { SUPERSEDED_BY_KEY } from "../../paths/index.ts";
 
 import {
   normalizeInstant,

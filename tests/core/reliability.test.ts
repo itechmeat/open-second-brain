@@ -8,11 +8,9 @@ import {
   AUDIT_WEEK_SHARD_GRAMMAR,
   isoWeekLabel,
 } from "../../src/core/reliability/audit.ts";
-import {
-  JSONL_LEDGER_EXT,
-  parseShardedName,
-  shardedFileName,
-} from "../../src/core/brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../../src/core/brain/path-constants.ts";
+import { parseShardedName } from "../../src/core/brain/ledger-shards.ts";
+import { shardedFileName } from "../../src/core/paths/index.ts";
 import { withFileLock } from "../../src/core/reliability/lock.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { buildProbeReport } from "../../src/core/upkeep/watchdog.ts";

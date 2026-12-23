@@ -12,8 +12,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { captureItems } from "../../../src/core/board/capture.ts";
 import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
+import { clearSessionPaths } from "../../../src/core/store/session-paths-clear.ts";
 import {
-  clearSessionPaths,
   readSessionPaths,
   recordSessionTranscriptPath,
 } from "../../../src/core/board/session-paths.ts";

@@ -52,7 +52,7 @@ import {
 } from "../../../src/core/pages/pulse/watch-state.ts";
 import { listenWakeServer, pulseWakeHeld } from "../../../src/core/pages/pulse/web-wake.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
 import { holderLiveness } from "../../../src/core/store/holder-liveness.ts";

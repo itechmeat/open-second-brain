@@ -1,6 +1,7 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { runBrainWatchdog } from "../../../core/upkeep/watchdog.ts";
-import { fail, ok, okJson, parse, policyGroups, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { parse, policyGroups, resolveBrainVault } from "../helpers.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 export async function cmdBrainWatchdog(argv: string[]): Promise<number> {

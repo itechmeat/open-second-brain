@@ -34,12 +34,14 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createNote, CreateNoteError } from "../../../src/core/brain/notes/create-note.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../src/core/brain/notes/write-batch.ts";
+import { createNote } from "../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../src/core/paths/index.ts";
+import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../../../src/core/paths/index.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { GATE_MODE } from "../../../src/core/integrity/stamp.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

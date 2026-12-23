@@ -15,7 +15,7 @@ import { foldPulse, type PulseFold } from "../../../src/core/pulse/fold.ts";
 import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseProject } from "../../../src/core/pulse/identity.ts";
 import { proposeLetters } from "../../../src/core/pulse/projects.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import { isUlid } from "../../../src/core/store-engine/index.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";

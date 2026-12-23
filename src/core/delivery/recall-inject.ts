@@ -53,10 +53,8 @@ import type { RecallSliceSpec } from "../brain/types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import { requirePolicyOperations, LOCAL_ORIGIN, type PlatformDirsEnv } from "../paths/index.ts";
 
-import {
-  RECALL_INJECT_FAULT,
-  type RecallInjectFault,
-} from "../decision-model/reports/recall-inject.ts";
+import { RECALL_INJECT_FAULT } from "../decision-model/reports/recall-inject.ts";
+import type { RecallInjectFault } from "../decision-model/index.ts";
 
 export {
   RECALL_INJECT_MAX_NOTES,
@@ -79,9 +77,9 @@ export {
 export {
   RECALL_INJECT_FAULT,
   RECALL_INJECT_FAULTS,
-  type RecallInjectFault,
   isRecallInjectFault,
 } from "../decision-model/reports/recall-inject.ts";
+export type { RecallInjectFault } from "../decision-model/index.ts";
 
 /** `origin` label stamped on the recall brief's untrusted-content fence. */
 const RECALL_FENCE_ORIGIN = "recall-inject";

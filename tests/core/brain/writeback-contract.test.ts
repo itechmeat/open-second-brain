@@ -3,16 +3,15 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-} from "../../../src/core/install/managed-block.ts";
+import { DEFAULT_BEGIN_MARKER, DEFAULT_END_MARKER } from "../../../src/core/paths/index.ts";
 import { RULES_BLOCK_MARKERS } from "../../../src/core/install/rules-block.ts";
 
 import {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
   HOST_INSTRUCTION_PRECEDENCE,
+} from "../../../src/core/paths/index.ts";
+import {
   WRITEBACK_CONTRACT_FINDING,
   WRITEBACK_CONTRACT_REQUIREMENTS,
   WRITEBACK_CONTRACT_RECOVERY,

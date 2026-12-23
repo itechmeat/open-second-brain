@@ -25,7 +25,7 @@ import {
   withWholeLogReadPass,
 } from "../../../src/core/brain/log-days.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

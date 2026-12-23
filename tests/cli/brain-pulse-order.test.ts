@@ -17,7 +17,7 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { parseHlc } from "../../src/core/store-engine/index.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
-import { partitionDir } from "../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../src/core/store-engine/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { withChangeText } from "../core/pulse/fixtures/change-text.ts";

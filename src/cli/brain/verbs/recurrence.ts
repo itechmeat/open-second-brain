@@ -4,7 +4,8 @@ import {
   listRecurrenceEntries,
   purgeRecurrenceSource,
 } from "../../../core/commitments/recurrence.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainRecurrence(argv: string[]): Promise<number> {
   const sub = argv[0];

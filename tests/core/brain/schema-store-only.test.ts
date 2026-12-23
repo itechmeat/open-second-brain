@@ -12,7 +12,7 @@ import { cpSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin.ts";

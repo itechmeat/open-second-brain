@@ -35,7 +35,7 @@ import {
   listProceduralMemory,
   reconcileProceduralMemory,
 } from "../../../src/core/surface/procedural-memory.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { intakePledges } from "../../../src/core/commitments/pledge-intake.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";

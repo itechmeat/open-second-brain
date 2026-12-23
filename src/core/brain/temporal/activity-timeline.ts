@@ -54,7 +54,7 @@
 
 import { selectEvents } from "./select-events.ts";
 import type { DreamSummarySlots, TemporalEvent, TimelineIndex } from "./types.ts";
-import { relativeAge } from "../time.ts";
+import { relativeAge } from "../../paths/index.ts";
 import type { BrainLogEventKind } from "../types.ts";
 
 /** Input options for {@link buildActivityTimeline}. */

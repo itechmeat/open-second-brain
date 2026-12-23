@@ -11,7 +11,7 @@
  */
 
 import { storeOnlyMode, type StoreOnlyOptions } from "../store-only.ts";
-import type { StoreInspection } from "../store-open.ts";
+import type { StoreInspection } from "../../store-engine/index.ts";
 import { configuredStore } from "./store-entities.ts";
 
 /** What a facade reads for. */

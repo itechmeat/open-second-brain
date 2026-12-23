@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
-import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
+import { isDeviceSwitched } from "../../../src/core/store/switch-facts.ts";
 import { MigrationSwitchedError, migrateStore } from "./fixtures/outcome.ts";
 import { vaultBindingStatus } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeLegacyVault, UNMAPPED_LEGACY_ENTRIES } from "./fixtures/legacy-vault.ts";

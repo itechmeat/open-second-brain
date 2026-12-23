@@ -1,17 +1,18 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import {
   getContextReceipt,
-  isContextReceiptTrigger,
   listContextReceipts,
   lookupReceiptReplyPresence,
   summarizeContextReceipt,
   type ReceiptReplyPresenceJoin,
 } from "../../../core/audit/context-receipts.ts";
+import { isContextReceiptTrigger } from "../../../core/audit/context-receipt-trigger.ts";
 import {
   verifyContextReceipt,
   type ReceiptVerification,
 } from "../../../core/audit/context-receipts-verify.ts";
-import { CliError, brainVerbContext, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
 
 export async function cmdBrainContextReceipts(argv: string[]): Promise<number> {
   const subcommand = argv[0];

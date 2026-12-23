@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { setSecret } from "../../src/core/brain/secrets/store.ts";
 import { resolveTelegramBotToken, resolveTelegramCaptureAllowlist } from "../../src/core/config.ts";
 import { redactConfigMapping } from "../../src/core/egress/guard.ts";
-import { SecretReferenceError } from "../../src/core/brain/secrets/secret-ref.ts";
+import { SecretReferenceError } from "../../src/core/paths/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { resolveNamedSecret } from "../../src/core/brain/secrets/secret-resolver.ts";
 import { installNamedSecretResolver } from "../../src/core/config.ts";

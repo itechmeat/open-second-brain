@@ -35,7 +35,8 @@ import { withConfigFile } from "../paths/index.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
+import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS } from "./constants.ts";
+import { VIEW_STATE_DIR } from "../paths/index.ts";
 import type { BoardPageStep } from "../pulse/index.ts";
 import {
   isMissingOperation,

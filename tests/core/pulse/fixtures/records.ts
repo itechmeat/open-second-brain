@@ -22,7 +22,7 @@ import {
   PULSE_STATE_KIND,
   PULSE_TRANSITION_KIND,
 } from "../../../../src/core/pulse/constants.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { rec, seededRandom, seededUlid } from "../../store/fixtures/fold-records.ts";
 
 /** 09:00 UTC on 2026-11-02, the start of every scenario. */

@@ -7,9 +7,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
+import { BRAIN_HEALTH_DEFAULTS, BrainConfigError } from "../../../src/core/paths/index.ts";
 import {
-  BRAIN_HEALTH_DEFAULTS,
-  BrainConfigError,
   resolveHealth,
   validateBrainConfigDetailed,
 } from "../../../src/core/brain/policy/config-exports.ts";

@@ -41,7 +41,7 @@ import type { Readable, Writable } from "node:stream";
 
 import { RequestDrain, resolveDrainDeadlineMs } from "./drain.ts";
 import { ORIGIN_CHANNEL, setOriginChannel } from "../origin-channel.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 
 /**
  * What a stdio connection establishes about its caller.

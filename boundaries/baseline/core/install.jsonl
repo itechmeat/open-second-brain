@@ -68,7 +68,6 @@
 {"rule":"D1","file":"tests/cli/install-cli.test.ts","target":"src/core/install/launcher-layout.ts"}
 {"rule":"D1","file":"tests/cli/install-friction.test.ts","target":"src/core/install/friction.ts"}
 {"rule":"D1","file":"tests/cli/install-instruction-step.test.ts","target":"src/core/install/instruction-block.ts"}
-{"rule":"D1","file":"tests/cli/install-instruction-step.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/cli/install-verb.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/cli/interrupt-observability.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/cli/json-next-command.test.ts","target":"src/core/install/init.ts"}
@@ -141,7 +140,6 @@
 {"rule":"D1","file":"tests/core/brain.dream.temporal.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.dream.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.init.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain.init.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/brain.intent-review.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.pin.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain.pinned.test.ts","target":"src/core/install/init.ts"}
@@ -236,7 +234,6 @@
 {"rule":"D1","file":"tests/core/brain/force-confirmed-cold-start.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/freshness-trend.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/gates/recoverability.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/gitignore-guard.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/brain/hygiene-apply.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/hygiene-capture-scope.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/import-claude-memory-conflict.test.ts","target":"src/core/install/init.ts"}
@@ -262,7 +259,6 @@
 {"rule":"D1","file":"tests/core/brain/intake/page-entity-links.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/intake/source-identity-normalisation.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/intake/source-trust-existence.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/lessons-promotion.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/brain/lessons-promotion.test.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"tests/core/brain/lessons-store-only.test.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"tests/core/brain/lifecycle/chain-decay.test.ts","target":"src/core/install/init.ts"}
@@ -370,7 +366,6 @@
 {"rule":"D1","file":"tests/core/brain/write-advisory-routing-hint.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/write-advisory.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/write-batch-vocab.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/writeback-contract.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/brain/writeback-contract.test.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"tests/core/brain/writer-host-inputs.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/writer-idempotency.test.ts","target":"src/core/install/init.ts"}
@@ -390,7 +385,6 @@
 {"rule":"D1","file":"tests/core/install/adapters/aider-wrapper.test.ts","target":"src/core/install/adapters/aider.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider-wrapper.test.ts","target":"src/core/install/payload.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/install/adapters/aider.ts"}
-{"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/install/manifest.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/install/payload.ts"}
 {"rule":"D1","file":"tests/core/install/adapters/aider.test.ts","target":"src/core/install/types.ts"}
@@ -478,7 +472,6 @@
 {"rule":"D1","file":"tests/core/install/installed-version-trust.test.ts","target":"src/core/install/installed-version.ts"}
 {"rule":"D1","file":"tests/core/install/installed-version.test.ts","target":"src/core/install/installed-version.ts"}
 {"rule":"D1","file":"tests/core/install/instruction-block.test.ts","target":"src/core/install/instruction-block.ts"}
-{"rule":"D1","file":"tests/core/install/instruction-block.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/install/instruction-block.test.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"tests/core/install/instruction-block.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/json-merge.test.ts","target":"src/core/install/json-merge.ts"}
@@ -530,7 +523,6 @@
 {"rule":"D1","file":"tests/core/install/tool-ceiling.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/types.test.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"tests/core/install/uninstall-instruction-step.test.ts","target":"src/core/install/instruction-block.ts"}
-{"rule":"D1","file":"tests/core/install/uninstall-instruction-step.test.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"tests/core/install/update.test.ts","target":"src/core/install/manifest.ts"}
 {"rule":"D1","file":"tests/core/install/update.test.ts","target":"src/core/install/registry.ts"}
 {"rule":"D1","file":"tests/core/install/update.test.ts","target":"src/core/install/types.ts"}

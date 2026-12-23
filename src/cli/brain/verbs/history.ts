@@ -1,5 +1,6 @@
 import { readEditHistory, renderEditHistory } from "../../../core/rules/lifecycle/edit-history.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 /**
  * `o2b brain history <slug>` - render a preference's edit-history

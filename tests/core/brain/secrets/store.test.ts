@@ -25,12 +25,14 @@ import {
   clearHeldKey,
   heldUnlockedKey,
   isEnvelopeFile,
-  SECRET_STORE_PASSPHRASE_ENV,
-  SecretStoreKeyfileMissingError,
-  SecretStoreLockedError,
   unlockKeyfile,
   wrapKeyfile,
 } from "../../../../src/core/brain/secrets/envelope.ts";
+import {
+  SECRET_STORE_PASSPHRASE_ENV,
+  SecretStoreKeyfileMissingError,
+  SecretStoreLockedError,
+} from "../../../../src/core/paths/index.ts";
 import {
   listSecrets,
   removeSecret,

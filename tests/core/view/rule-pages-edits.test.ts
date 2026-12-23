@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { withoutRuleMarks } from "../../../src/core/view/rule-pages.ts";

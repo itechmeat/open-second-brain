@@ -266,7 +266,7 @@ describe("regenerateActive — corruption tolerance", () => {
 // ── Most-applied (30d) section — v0.10.10 ──────────────────────────────────
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../src/core/paths/index.ts";
 
 function seedAppliedEvidence(
   prefId: string,

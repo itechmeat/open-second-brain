@@ -3,11 +3,8 @@
  * random generator so property tests are reproducible from their seed.
  */
 import type { Authority } from "../../../../src/core/store/constants.ts";
-import {
-  buildRecord,
-  type RecordBody,
-  type StoreRecord,
-} from "../../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../../src/core/store/envelope.ts";
+import type { RecordBody, StoreRecord } from "../../../../src/core/store-engine/index.ts";
 
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 

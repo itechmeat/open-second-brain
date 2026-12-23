@@ -8,7 +8,7 @@ import {
   type PulseLaunchOperations,
   type PulseViewOperations,
 } from "../../../src/core/pulse/view-operations.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 
 const VIEW_WITHOUT_LAUNCH = {
   renderPage: () => "",

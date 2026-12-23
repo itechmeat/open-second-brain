@@ -27,7 +27,7 @@ import { PermissionsDocumentError } from "../../../src/core/brain/policy/permiss
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { stagePendingSignal } from "../../helpers/pending-signals.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
+import { WriteRefusedError } from "../../../src/core/paths/index.ts";
 
 let tmp: string;
 let vault: string;

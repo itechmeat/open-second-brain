@@ -7,8 +7,8 @@ import {
   continuityLogPath,
   listContinuityRecords,
 } from "../../../src/core/audit/continuity/store.ts";
+import { HOST_MEMORY_WRITE_KIND } from "../../../src/core/paths/index.ts";
 import {
-  HOST_MEMORY_WRITE_KIND,
   HostMemoryWriteError,
   recordHostMemoryWrite,
   recordHostMemoryWrites,

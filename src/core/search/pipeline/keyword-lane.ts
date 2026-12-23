@@ -12,7 +12,8 @@ import { buildQueryPlan } from "../query-plan.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import { DEFAULT_EXPANSION, deriveExpansionTerms, tokenizeForExpansion } from "../synonyms.ts";
 import { isLowSelectivity, planTrigramPrefilter } from "../trigram-prefilter.ts";
-import type { KeywordHit, Store } from "../store.ts";
+import type { KeywordHit } from "../store/keyword.ts";
+import type { Store } from "../store.ts";
 import type { TemporalIntent } from "../temporal-intent.ts";
 import type { QueryIntent, QueryPlan } from "../types.ts";
 

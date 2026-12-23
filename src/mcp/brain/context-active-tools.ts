@@ -8,54 +8,50 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { MissingOperationError } from "../../core/paths/index.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { brainDirsOf, brainStandingRulesPath } from "../../core/brain/paths.ts";
 import {
-  brainDirsOf,
-  brainStandingRulesPath,
   BRAIN_ACTIVE_FILE,
-  BRAIN_ROOT_REL,
   BRAIN_SCOPED_RULES_DIR,
   BRAIN_STANDING_RULES_FILE,
-} from "../../core/brain/paths.ts";
+} from "../../core/brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../core/fs/index.ts";
 import {
   readStandingRules,
   renderStandingRules,
   renderStandingRulesFailure,
-  type StandingRules,
 } from "../../core/rules/standing-rules.ts";
+import type { StandingRules } from "../../core/rules/index.ts";
 import {
   loadBrainConfig,
   resolveScopedRulesMaxChars,
   resolveStandingRulesMaxChars,
 } from "../../core/brain/policy/config-exports.ts";
-import {
-  readScopedRules,
-  SCOPED_RULES_HEADER,
-  type ScopedRuleIdentity,
-  type ScopedRules,
-} from "../../core/rules/scoped-rules.ts";
+import { readScopedRules, SCOPED_RULES_HEADER } from "../../core/rules/scoped-rules.ts";
+import type { ScopedRuleIdentity, ScopedRules } from "../../core/rules/index.ts";
 import { projectKeyOf } from "../../core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-identity.ts";
-import { ConfigReadError, resolveDeviceId } from "../../core/config.ts";
+import { ConfigReadError } from "../../core/paths/index.ts";
+import { resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
 import {
   regenerateActive,
   readerNarrowsActive,
   renderActiveForReader,
-  type RegenerateActiveResult,
 } from "../../core/rules/active.ts";
+import type { RegenerateActiveResult } from "../../core/rules/index.ts";
 import {
   compiledDigestPath,
   digestsRenderedOnDemand,
 } from "../../core/rules/compiled-digest-path.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
-import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
+import { VaultUnexaminableError } from "../../core/fs/index.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
 import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../core/pages/pulse/watch-state.ts";

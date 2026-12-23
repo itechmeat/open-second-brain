@@ -23,12 +23,12 @@ import {
   SETTING_TOPIC_MIN_SESSIONS,
   SETTING_TOPIC_QUIET_DAYS,
 } from "../../../src/core/store/constants.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
 import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { migratedMark } from "../../../src/core/store-migration/migration-records.ts";
+import { migratedMark } from "../../../src/core/store/lane-records.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { topicCandidates, type TopicCandidate } from "../../../src/core/topics/candidates.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";

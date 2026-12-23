@@ -23,8 +23,8 @@ import {
   userBinDir,
   windowsLocalAppData,
   windowsRoamingAppData,
-  type PlatformDirsEnv,
 } from "../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 
 const POSIX_HOME = "/home/tester";
 const WIN_HOME = "C:\\Users\\tester";

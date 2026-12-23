@@ -20,14 +20,12 @@ import type {
 } from "../../../core/brain/notes/index.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   parse,
   policyGroups,
   resolveBrainAgent,
   sessionSubmitOperations,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE =
   "usage: o2b brain session <open|submit|approve|abandon|status|list|sweep> " +

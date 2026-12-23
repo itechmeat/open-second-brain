@@ -59,8 +59,8 @@ import {
   processedSignalPath,
 } from "../brain/paths.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import {
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
   type BrainConfig,
@@ -83,7 +83,7 @@ import {
 } from "../store/read/store-entities.ts";
 import { markEvents, preferenceTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
 import type { CheckedRuleEntry } from "../rules/index.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
 import type { WindowContext, WindowEvidence } from "./replay/window.ts";
 import { effectId } from "./replay/ledgers.ts";
 import { preferenceEffectKey } from "./replay/plan.ts";

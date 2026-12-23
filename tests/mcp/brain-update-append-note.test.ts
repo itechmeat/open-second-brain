@@ -22,12 +22,13 @@ import { tmpdir } from "node:os";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { NOTES_TOOLS, writeBatchErrorToMcp } from "../../src/mcp/brain/notes-tools.ts";
+import { NOTES_TOOLS } from "../../src/mcp/brain/notes-tools.ts";
+import { writeBatchErrorToMcp } from "../../src/mcp/brain/notes-shared.ts";
 import { WriteBatchError } from "../../src/core/brain/notes/write-batch.ts";
 import { PAGE_LINT_KEY, UNDATED_QUANTITY_CODE } from "../../src/core/upkeep/page-lint.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../src/core/serving/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

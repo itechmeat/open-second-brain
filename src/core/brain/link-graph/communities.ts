@@ -29,7 +29,8 @@ import { basename, join } from "node:path";
 import type { LinkGraphStore } from "./graph-store.ts";
 import { getGraphSnapshot } from "./graph-index.ts";
 import { isoSecondAt } from "../../paths/index.ts";
-import { OPERATION, progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
+import { OPERATION } from "../policy/index.ts";
+import { progressCounter, withProgress, type ProgressCounter } from "../progress.ts";
 import { formatFrontmatter } from "../../vault.ts";
 import {
   assertLaneWrite,

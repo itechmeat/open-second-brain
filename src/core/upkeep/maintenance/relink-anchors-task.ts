@@ -99,8 +99,8 @@ import { join, relative, sep } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
-import { MAINTENANCE_LANE_REACH, TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import type { TransportReach } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH, TRANSPORT_REACH } from "../../paths/index.ts";
+import type { TransportReach } from "../../paths/index.ts";
 import { isPathReadableAtReach } from "../../sources/provenance/reach-read.ts";
 import type { FrontmatterCache } from "../../sources/provenance/reach-read.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";

@@ -13,10 +13,10 @@ import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "..
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   type BrainPreference,
 } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { isoDateAt } from "../paths/index.ts";
 
 const DAY_MS = 24 * 3600 * 1000;

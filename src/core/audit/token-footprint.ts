@@ -16,7 +16,8 @@ import { join } from "node:path";
 import { storeLogDays } from "../brain/log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
-import { BRAIN_ROOT_REL, brainDirs } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { brainDirs } from "../brain/paths.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 
 export const TOKEN_WARN_THRESHOLD_DEFAULT = 200_000;

@@ -40,7 +40,7 @@ import * as appender from "../../../../src/core/store/appender.ts";
 import * as processLock from "../../../../src/core/store/process-lock.ts";
 import { MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { join } from "node:path";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import {
   FIXTURE_CLOSED,
   registerFixtureOperations,

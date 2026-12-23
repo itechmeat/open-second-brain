@@ -10,7 +10,7 @@
 
 import { CONTEXT_PACK_QUERY_MODES } from "../../core/delivery/context-pack.ts";
 import { PACKING_POLICIES } from "../../core/audit/receipts/char-budget.ts";
-import { CONTEXT_RECEIPT_TRIGGERS } from "../../core/audit/context-receipts.ts";
+import { CONTEXT_RECEIPT_TRIGGERS } from "../../core/audit/context-receipt-trigger.ts";
 import { CURSOR_SCHEMA } from "./pagination.ts";
 import type { ToolDefinition } from "../tool-contract.ts";
 import { MCP_QUERY_MAX_CHARS } from "../search-tools.ts";

@@ -26,7 +26,7 @@ import { writeSignal, type WriteSignalInput } from "../../src/core/rules/signal.
 import { PROPERTY_DESCRIPTION_MAX } from "../../src/mcp/registry-guard.ts";
 import { buildToolTable, findTool } from "../../src/mcp/tools.ts";
 import type { ServerContext, ToolDefinition } from "../../src/mcp/tool-contract.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 const TOPIC = "deploy";

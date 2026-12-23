@@ -22,11 +22,12 @@
 import { posix, relative } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { decomposeAtomicFacts, type AtomicEntityLike } from "../claims/atomic-facts.ts";
+import { decomposeAtomicFacts } from "../claims/atomic-facts.ts";
+import type { AtomicEntityLike } from "../claims/index.ts";
 import { hasEvidenceIdentity, type EvidenceIdentity } from "./deep-synthesis.ts";
 import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
 import { getEntity } from "../claims/entities/registry.ts";
-import type { EntityRef } from "../claims/entities/types.ts";
+import type { EntityRef } from "../claims/index.ts";
 import { getIngestedSource, listIngestedSources } from "../sources/ingest/sources-registry.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
 import {

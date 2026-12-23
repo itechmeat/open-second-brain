@@ -127,7 +127,6 @@
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/search/provider-probe.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/search/rerank/failure.ts"}
-{"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/search/surfacing-key.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/search/vocabulary.ts"}
 {"rule":"D1","file":"tests/core/architecture/visibility-surface-census.test.ts","target":"src/core/search/visibility-surface-registry.ts"}
 {"rule":"D1","file":"tests/core/bench/failure-modes-baseline.test.ts","target":"src/core/search/bench/fixture.ts"}
@@ -202,11 +201,9 @@
 {"rule":"D1","file":"tests/core/brain/communities.test.ts","target":"src/core/search/store.ts"}
 {"rule":"D1","file":"tests/core/brain/communities.test.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-focus.test.ts","target":"src/core/search/session-focus.ts"}
-{"rule":"D1","file":"tests/core/brain/context-pack-packing.test.ts","target":"src/core/search/recall-budget.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-packing.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-semantic.test.ts","target":"src/core/search/search-error.ts"}
 {"rule":"D1","file":"tests/core/brain/context-pack-tail-trim.test.ts","target":"src/core/search/recall-telemetry.ts"}
-{"rule":"D1","file":"tests/core/brain/context-receipts-verify.test.ts","target":"src/core/search/recall-budget.ts"}
 {"rule":"D1","file":"tests/core/brain/continuity-emit.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/brain/continuity/usage-signal.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/brain/coupling-surfaces.test.ts","target":"src/core/search/query.ts"}
@@ -291,12 +288,8 @@
 {"rule":"D1","file":"tests/core/brain/portability/knowledge-pack.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/knowledge-pack.test.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/brain/preference-expiration.test.ts","target":"src/core/search/query.ts"}
-{"rule":"D1","file":"tests/core/brain/provenance/page-origin.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/core/brain/query-demand.test.ts","target":"src/core/search/query-demand.ts"}
 {"rule":"D1","file":"tests/core/brain/recall-adequacy.test.ts","target":"src/core/search/recall-adequacy.ts"}
-{"rule":"D1","file":"tests/core/brain/recall-budget.ladder.test.ts","target":"src/core/search/recall-budget.ts"}
-{"rule":"D1","file":"tests/core/brain/recall-budget.packing.test.ts","target":"src/core/search/recall-budget.ts"}
-{"rule":"D1","file":"tests/core/brain/recall-budget.test.ts","target":"src/core/search/recall-budget.ts"}
 {"rule":"D1","file":"tests/core/brain/recall-inject-decision.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/brain/recall-inject-index-building.test.ts","target":"src/core/search/vocabulary.ts"}
 {"rule":"D1","file":"tests/core/brain/recall-inject-spend-gate.test.ts","target":"src/core/search/indexer.ts"}
@@ -338,7 +331,6 @@
 {"rule":"D1","file":"tests/core/brain/tier-drift.test.ts","target":"src/core/search/indexer.ts"}
 {"rule":"D1","file":"tests/core/brain/tier-drift.test.ts","target":"src/core/search/store.ts"}
 {"rule":"D1","file":"tests/core/brain/trust/retrieval-gate.test.ts","target":"src/core/search/types.ts"}
-{"rule":"D1","file":"tests/core/brain/trust/retrieval-receipts.test.ts","target":"src/core/search/rank-adjust.ts"}
 {"rule":"D1","file":"tests/core/brain/truth/contamination.test.ts","target":"src/core/search/indexer.ts"}
 {"rule":"D1","file":"tests/core/brain/vault-identity.test.ts","target":"src/core/search/gaps/gap-loop.ts"}
 {"rule":"D1","file":"tests/core/brain/write-advisory-routing-hint.test.ts","target":"src/core/search/query.ts"}
@@ -553,7 +545,6 @@
 {"rule":"D1","file":"tests/core/search/config.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/core/search/config.test.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/search/corpus-generation.test.ts","target":"src/core/search/corpus-generation.ts"}
-{"rule":"D1","file":"tests/core/search/corpus-probe-policy.test.ts","target":"src/core/search/negative-recall.ts"}
 {"rule":"D1","file":"tests/core/search/corpus-probe-policy.test.ts","target":"src/core/search/pipeline/outcome.ts"}
 {"rule":"D1","file":"tests/core/search/corpus-probe-policy.test.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/search/coverage-targeted-recall.test.ts","target":"src/core/search/coverage.ts"}
@@ -954,7 +945,6 @@
 {"rule":"D1","file":"tests/core/search/provider-consent.test.ts","target":"src/core/search/provider-consent.ts"}
 {"rule":"D1","file":"tests/core/search/provider-consent.test.ts","target":"src/core/search/types.ts"}
 {"rule":"D1","file":"tests/core/search/provider-decline.test.ts","target":"src/core/search/embeddings/configured-provider.ts"}
-{"rule":"D1","file":"tests/core/search/provider-decline.test.ts","target":"src/core/search/embeddings/contract.ts"}
 {"rule":"D1","file":"tests/core/search/provider-decline.test.ts","target":"src/core/search/embeddings/provider.ts"}
 {"rule":"D1","file":"tests/core/search/provider-decline.test.ts","target":"src/core/search/provider-consent.ts"}
 {"rule":"D1","file":"tests/core/search/provider-decline.test.ts","target":"src/core/search/semantic-phase.ts"}
@@ -1293,7 +1283,6 @@
 {"rule":"D1","file":"tests/core/search/store-remoteness.test.ts","target":"src/core/search/store/lifecycle.ts"}
 {"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/event-anchor.ts"}
 {"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/pipeline/event-time.ts"}
-{"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/schema.ts"}
 {"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/store/counts.ts"}
 {"rule":"D1","file":"tests/core/search/store.event-time-census.test.ts","target":"src/core/search/store/documents.ts"}
@@ -1312,7 +1301,6 @@
 {"rule":"D1","file":"tests/core/search/supersede-fade.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/core/search/supersede-fade.test.ts","target":"src/core/search/search.ts"}
 {"rule":"D1","file":"tests/core/search/supersede-fade.test.ts","target":"src/core/search/types.ts"}
-{"rule":"D1","file":"tests/core/search/surfacing-gate.test.ts","target":"src/core/search/recall-telemetry.ts"}
 {"rule":"D1","file":"tests/core/search/surfacing-gate.test.ts","target":"src/core/search/surfacing-gate.ts"}
 {"rule":"D1","file":"tests/core/search/surfacing-gate.test.ts","target":"src/core/search/surfacing-key.ts"}
 {"rule":"D1","file":"tests/core/search/surfacing-gate.test.ts","target":"src/core/search/vocabulary.ts"}
@@ -1432,7 +1420,6 @@
 {"rule":"D1","file":"tests/core/store/read-facades.test.ts","target":"src/core/search/query-demand.ts"}
 {"rule":"D1","file":"tests/core/store/safe-fs.test.ts","target":"src/core/search/brain-store/shard-scan.ts"}
 {"rule":"D1","file":"tests/core/topics/front-doors.test.ts","target":"src/core/search/search-config.ts"}
-{"rule":"D1","file":"tests/core/unicode-property-rules.test.ts","target":"src/core/search/recall-budget.ts"}
 {"rule":"D1","file":"tests/core/view/board-names.test.ts","target":"src/core/search/post-write-refresh.ts"}
 {"rule":"D1","file":"tests/core/view/board-notes.test.ts","target":"src/core/search/post-write-refresh.ts"}
 {"rule":"D1","file":"tests/core/view/vault-guard.test.ts","target":"src/core/search/post-write-refresh.ts"}
@@ -1530,7 +1517,6 @@
 {"rule":"D1","file":"tests/mcp/brain-update-append-note.test.ts","target":"src/core/search/store.ts"}
 {"rule":"D1","file":"tests/mcp/brain-update-append-note.test.ts","target":"src/core/search/store/writer-lock.ts"}
 {"rule":"D1","file":"tests/mcp/brain-write-session.test.ts","target":"src/core/search/visibility-surface-registry.ts"}
-{"rule":"D1","file":"tests/mcp/context-pack-packing-tool.test.ts","target":"src/core/search/recall-budget.ts"}
 {"rule":"D1","file":"tests/mcp/context-pack-tool.test.ts","target":"src/core/search/embeddings/pricing.ts"}
 {"rule":"D1","file":"tests/mcp/context-pack-tool.test.ts","target":"src/core/search/embeddings/signature.ts"}
 {"rule":"D1","file":"tests/mcp/context-pack-tool.test.ts","target":"src/core/search/indexer.ts"}
@@ -1539,7 +1525,6 @@
 {"rule":"D1","file":"tests/mcp/deep-synthesis-tool.test.ts","target":"src/core/search/indexer.ts"}
 {"rule":"D1","file":"tests/mcp/deep-synthesis-tool.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/mcp/derived-digest-search-reach.test.ts","target":"src/core/search/indexer.ts"}
-{"rule":"D1","file":"tests/mcp/derived-digest-search-reach.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/mcp/derived-digest-search-reach.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/mcp/doctor-schema-reach.test.ts","target":"src/core/search/indexer.ts"}
 {"rule":"D1","file":"tests/mcp/doctor-schema-reach.test.ts","target":"src/core/search/search-config.ts"}
@@ -1554,7 +1539,6 @@
 {"rule":"D1","file":"tests/mcp/hygiene-link-integrity.test.ts","target":"src/core/search/link-ratchet.ts"}
 {"rule":"D1","file":"tests/mcp/hygiene-link-integrity.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/mcp/ingest-derived-visibility-reach.test.ts","target":"src/core/search/indexer.ts"}
-{"rule":"D1","file":"tests/mcp/ingest-derived-visibility-reach.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/mcp/ingest-derived-visibility-reach.test.ts","target":"src/core/search/search-config.ts"}
 {"rule":"D1","file":"tests/mcp/ingest-reach-round3.test.ts","target":"src/core/search/result-filters.ts"}
 {"rule":"D1","file":"tests/mcp/knowledge-gaps-tool.test.ts","target":"src/core/search/query-demand.ts"}

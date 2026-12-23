@@ -20,7 +20,11 @@ import type { SearchConfigOperations, SearchGroupsOf } from "../../search/index.
 import { join } from "node:path";
 
 import { withVerifiedOnceAsync } from "../../store/verified-prefixes.ts";
-import { FREEZE_NEXT_COMMAND, readFreezeMarker, type FreezeMarker } from "../freeze-marker.ts";
+import {
+  FREEZE_NEXT_COMMAND,
+  readFreezeMarker,
+  type FreezeMarker,
+} from "../../store/freeze-gate.ts";
 import { resolveSignal } from "../policy/signals/registry.ts";
 import {
   describeSelfHealUpgradeFailure,
@@ -28,8 +32,10 @@ import {
 } from "../../store-migration/upgrade-state.ts";
 import type { SelfHealUpgradeFailure } from "../../store-migration/index.ts";
 import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
-import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
-import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";
+import { memoryFromStore } from "../../store/read/memory-ids.ts";
+import { storePagesIn } from "../../rules/memory-pages.ts";
+import { brainDirsOf, brainManualPath } from "../paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
 import { buildReviewCandidates } from "../review-candidates.ts";

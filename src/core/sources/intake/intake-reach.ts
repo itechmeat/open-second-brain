@@ -44,7 +44,7 @@ import {
   requireMarkerGrammar,
   type MarkerGrammarPort,
 } from "../../brain/text/neutralize-markdown.ts";
-import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
+import { REVIEW_LANE } from "../../paths/index.ts";
 import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 
 /** The review queue operations and the marker grammar an intake takes from its caller. */

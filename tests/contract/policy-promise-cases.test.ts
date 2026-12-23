@@ -19,11 +19,8 @@ import {
   writeVaultIdentity,
 } from "../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import {
-  AUTHORITY_FIELD,
-  SETTING_SET_KIND,
-  STORE_ROOT_ENV,
-} from "../../src/core/store/constants.ts";
+import { AUTHORITY_FIELD } from "../../src/core/store-engine/index.ts";
+import { SETTING_SET_KIND, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { addQuarantine, releaseQuarantine } from "../../src/core/store/shard-quarantine-write.ts";
 import { lineSha256At } from "../../src/core/store/shard-quarantine.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

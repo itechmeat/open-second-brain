@@ -8,7 +8,7 @@
 
 import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
@@ -26,13 +26,13 @@ import {
 } from "../../core/brain/session-checkpoint.ts";
 import { IdempotencyPayloadMismatchError } from "../../core/brain/idempotency-ledger.ts";
 import { readDeviceId, resolveAgentName } from "../../core/config.ts";
-import { normalizeAgentArgument } from "../../core/agent-identity.ts";
-import type { BrainSignalSign } from "../../core/brain/types.ts";
+import { normalizeAgentArgument } from "../../core/paths/index.ts";
+import type { BrainSignalSign } from "../../core/paths/index.ts";
 import type { IdeaLineageResult } from "../../core/brain/idea-lineage.ts";
 import { coerceStringOptional, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import {
   contextReach,
   contextVault,

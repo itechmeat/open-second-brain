@@ -13,9 +13,10 @@ import { join } from "node:path";
 
 import { gapTaskKey, promoteGapsToTasks } from "../../../src/core/search/gaps/gap-loop.ts";
 import { brainGapTasksDir } from "../../../src/core/brain/paths.ts";
-import { emitRecallTelemetry, RECALL_CHANNEL } from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import * as lanePages from "../../../src/core/store/lane-pages.ts";
-import { LockBusyError } from "../../../src/core/store/local-lock.ts";
+import { LockBusyError } from "../../../src/core/store-engine/index.ts";
 
 let vault: string;
 

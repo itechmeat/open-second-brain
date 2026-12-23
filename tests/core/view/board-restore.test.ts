@@ -17,7 +17,8 @@ import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { heldEditsDir } from "./fixtures/held-edits.ts";
 import { sha256Hex } from "../../../src/core/integrity/index.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { DAY_MS, isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
 let bed: BoardBed | undefined;

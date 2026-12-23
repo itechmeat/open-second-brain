@@ -15,13 +15,13 @@ import { mkdirSync, mkdtempSync, rmSync, readdirSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
+import { buildRetrievalPlan } from "../../../src/core/search/retrieval-plan.ts";
 import {
-  buildRetrievalPlan,
   marginalValueStop,
   STOP_BASE_FRACTION,
   STOP_MAX_EXTRA_FRACTION,
   STOP_P95_SCALE_MS,
-} from "../../../src/core/search/retrieval-plan.ts";
+} from "../../../src/core/brain/marginal-value-stop.ts";
 import type {
   ContextPackItem,
   ContextPackReport,

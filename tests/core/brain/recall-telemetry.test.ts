@@ -11,17 +11,21 @@ import { writePreference } from "../../../src/core/rules/preference.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import {
   emitRecallTelemetry,
-  isRecallChannel,
-  isRecallTelemetryMode,
-  isRecallTelemetryStatus,
-  listRecallTelemetry,
-  RECALL_CHANNEL,
-  RECALL_CHANNELS,
-  RECALL_TELEMETRY_MODES,
-  RECALL_TELEMETRY_STATUSES,
   recallTelemetryEnvelope,
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
+import {
+  isRecallChannel,
+  RECALL_CHANNEL,
+  RECALL_CHANNELS,
+} from "../../../src/core/audit/gate-telemetry.ts";
+import {
+  isRecallTelemetryMode,
+  isRecallTelemetryStatus,
+  listRecallTelemetry,
+  RECALL_TELEMETRY_MODES,
+  RECALL_TELEMETRY_STATUSES,
+} from "../../../src/core/audit/continuity/telemetry-facts.ts";
 import { CLIP_PROTECTED_PAYLOAD_KEYS } from "../../../src/core/audit/continuity/types.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

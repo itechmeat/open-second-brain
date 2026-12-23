@@ -20,10 +20,3 @@
 {"rule":"D1","file":"src/core/brain/temporal/weekly-brief.ts","target":"src/core/board/constants.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/weekly-brief.ts","target":"src/core/board/fold.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/weekly-brief.ts","target":"src/core/board/read.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/activity-timeline.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/daily-brief.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/foresight.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/morning-brief.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/stale-watch.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/today-dashboard.ts","target":"src/core/brain/time.ts"}
-{"rule":"R4","file":"src/core/brain/temporal/weekly-brief.ts","target":"src/core/brain/time.ts"}

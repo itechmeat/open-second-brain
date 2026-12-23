@@ -5,7 +5,7 @@
  */
 import { openRules } from "../../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import type { Trace } from "./trace-tool.ts";
 import {
   Device,

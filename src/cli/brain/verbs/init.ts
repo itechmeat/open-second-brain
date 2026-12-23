@@ -1,10 +1,12 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { bootstrapBrain, type BootstrapBrainResult } from "../../../core/install/init.ts";
+import { bootstrapBrain } from "../../../core/install/init.ts";
+import type { BootstrapBrainResult } from "../../../core/install/index.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { computeBrainStatus } from "../../../core/delivery/status.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { parse, fail, ok, info, okJson } from "../helpers.ts";
+import { parse } from "../helpers.ts";
+import { fail, ok, info, okJson } from "../../output.ts";
 import { resolveOptionalVault } from "../../helpers.ts";
 
 /** What the creation of a store takes from the view, the topics and the dream, loaded for it alone. */

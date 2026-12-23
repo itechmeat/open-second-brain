@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { BOARD_TOOLS } from "../../src/mcp/brain/board-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { card, writeSource } from "../core/board/fixtures/projection.ts";

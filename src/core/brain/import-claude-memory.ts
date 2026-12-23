@@ -13,24 +13,26 @@ import { preferencesStoreOnly } from "../rules/preference-store.ts";
 
 import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";
 import { appendLogEvent } from "./log.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "./types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SNAPSHOT_REASON } from "./types.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
-import { isoSecond } from "./time.ts";
+import { isoSecond } from "../paths/index.ts";
 import { loadBrainConfig } from "./policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./policy/defaults.ts";
 import { resolveAgentName } from "../config.ts";
 import { loadManifest, saveManifest } from "./claude-memory-manifest.ts";
-import { planAction, type PlannedFile } from "./claude-memory-plan.ts";
+import { planAction, type PlannedFile } from "../paths/index.ts";
 import { assertSafeMemoryPath, homeRelativePath } from "./claude-memory-paths.ts";
 import { claudeMemoryBackend } from "./agent-backend/claude.ts";
 import type { MemorySourceBackend } from "./agent-backend/types.ts";
-import { BRAIN_PREFERENCES_REL, preferencePath } from "./paths.ts";
+import { BRAIN_PREFERENCES_REL } from "./path-constants.ts";
+import { preferencePath } from "./paths.ts";
 import {
   preferencePresence,
   resolvedOwnerFor,
   type PreferencePolicy,
 } from "../rules/preference.ts";
-import { TagSyntaxError } from "./tag-syntax.ts";
+import { TagSyntaxError } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 
 export interface ImportClaudeMemoryOpts {

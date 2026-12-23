@@ -14,11 +14,8 @@ import { join } from "node:path";
 import { computeMostApplied } from "../../../src/core/rules/most-applied.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_APPLY_RESULT, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 
 /**
  * Build a minimal `BrainPreference` with the fields the ranker actually

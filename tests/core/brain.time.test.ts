@@ -6,7 +6,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/paths/index.ts";
 import * as pathsDoor from "../../src/core/paths/index.ts";
 import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";

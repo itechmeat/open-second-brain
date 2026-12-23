@@ -30,7 +30,7 @@ import type {
   DecisionAnswer,
   DecisionChoiceQuestion,
 } from "../decision-model/index.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError } from "./labels.ts";

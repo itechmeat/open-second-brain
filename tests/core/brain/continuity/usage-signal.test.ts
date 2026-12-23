@@ -15,10 +15,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  emitRecallTelemetry,
-  RECALL_CHANNEL,
-} from "../../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../../src/core/audit/gate-telemetry.ts";
 import { appendContinuityRecord } from "../../../../src/core/audit/continuity/store.ts";
 import { loadNormalizedContinuityRecords } from "../../../../src/core/audit/continuity/read-model.ts";
 import {

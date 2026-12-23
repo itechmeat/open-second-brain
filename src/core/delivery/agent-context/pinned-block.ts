@@ -9,10 +9,7 @@
  */
 
 import { readPinnedContext } from "../pinned.ts";
-import {
-  fenceUntrustedContent,
-  neutralizeUntrustedText,
-} from "../../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeUntrustedText } from "../../text/index.ts";
 
 export const PINNED_HEADING = "## Pinned context";
 

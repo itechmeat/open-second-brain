@@ -15,8 +15,9 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY } from "../../../src/core/store/constants.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { BLOB_REF_BYTES_KEY, BLOB_REF_KEY } from "../../../src/core/store-engine/index.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

@@ -20,7 +20,7 @@ import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts"
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
-import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
+import { VIEW_DEFAULT_DIR } from "../../../src/core/paths/index.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";

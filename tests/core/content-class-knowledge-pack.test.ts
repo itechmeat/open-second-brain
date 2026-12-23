@@ -20,11 +20,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-import {
-  CONTENT_CLASS,
-  CONTENT_CLASS_FIELD,
-  stampPromptDerivedLine,
-} from "../../src/core/sources/provenance/content-class.ts";
+import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../../src/core/origin-channel.ts";
+import { stampPromptDerivedLine } from "../../src/core/sources/provenance/content-class.ts";
 import {
   BLOCKED_PAGE_CITATION_WARNING,
   selectKnowledgePack,

@@ -34,22 +34,22 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
-  BRAIN_ROOT_REL,
   BRAIN_SCOPED_RULES_DIR,
   BRAIN_SKILL_PROPOSALS_REL,
   BRAIN_STANDING_RULES_FILE,
   BRAIN_TRUTH_REL,
   VERIFIER_REJECTION_LEDGER_STEM,
 } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { VAULT_IDENTITY_FILE } from "../brain/vault-identity.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../reliability/audit.ts";
 import {
   LEDGER_ROW_KIND,
-  LEDGER_STREAM,
   PINNED_SET_KIND,
   PREFERENCE_SET_KIND,
   SIGNAL_KIND,
 } from "../store/constants.ts";
+import { LEDGER_STREAM } from "../store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { STANDING_RULE_LANE } from "../store/lane-records.ts";
 import { DESTINATION_KIND, plain, rebuildable, type SurfaceMapping } from "./destinations.ts";

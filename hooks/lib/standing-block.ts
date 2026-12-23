@@ -25,11 +25,9 @@
 
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import type { DigestCut } from "../../src/core/delivery/agent-context/digest-cut-note.ts";
-import {
-  brainStandingRulesPath,
-  BRAIN_ROOT_REL,
-  BRAIN_STANDING_RULES_FILE,
-} from "../../src/core/brain/paths.ts";
+import { brainStandingRulesPath } from "../../src/core/brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../../src/core/fs/index.ts";
+import { BRAIN_STANDING_RULES_FILE } from "../../src/core/brain/path-constants.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import { RECEIPT_ITEM_STANDING_RULES } from "../../src/core/audit/context-receipts.ts";
 import {

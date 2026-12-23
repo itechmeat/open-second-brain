@@ -10,12 +10,8 @@ import { join } from "node:path";
 
 import { deadEndsDir, recordDeadEnd } from "../../src/core/claims/dead-ends.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
-import {
-  laneEntryInPrivate,
-  lanePageExists,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { lanePageExists, readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION } from "./lane-private-partition-reach-writes-fixture.ts";
 

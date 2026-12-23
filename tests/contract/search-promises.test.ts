@@ -14,7 +14,7 @@ import type {
   ReindexStartInput,
   ResolvedSearchConfig,
 } from "../../src/core/search/index.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";

@@ -23,8 +23,8 @@ import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,
 } from "../../core/audit/continuity/telemetry-facts.ts";
-import { isoSecond } from "../../core/brain/time.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { isoSecond } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput } from "../tool-contract.ts";
@@ -36,8 +36,8 @@ import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**

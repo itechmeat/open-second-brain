@@ -33,7 +33,7 @@ import {
   PledgeError,
 } from "../../../src/core/commitments/pledges.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { acquireLockSync, LOCK_WAIT_BUDGET_ENV } from "../../../src/core/brain/sync-lockfile.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 

@@ -6,13 +6,15 @@ import {
 } from "../../../core/config.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
 import { preferencePath } from "../../../core/brain/paths.ts";
-import { isoDate, isoSecond } from "../../../core/brain/time.ts";
+import { isoDate, isoSecond } from "../../../core/paths/index.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { appendLogEvent, logShardWikilink } from "../../../core/brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_RETIRED_REASON } from "../../../core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
+import { BRAIN_RETIRED_REASON } from "../../../core/brain/types.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
 import type { RetireSibling } from "../../../core/rules/index.ts";
-import { brainVerbContext, fail, ok, okJson, openRulePolicy, parse } from "../helpers.ts";
+import { brainVerbContext, openRulePolicy, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 export async function cmdBrainReject(argv: string[]): Promise<number> {
   const rules = await (

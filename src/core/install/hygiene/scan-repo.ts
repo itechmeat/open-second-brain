@@ -21,7 +21,8 @@ import {
   formatIgnoreWarning,
 } from "../../fs/index.ts";
 import type { IgnoreScope, IgnoreWarning } from "../../fs/index.ts";
-import { scanFiles, type HardcodedPathFinding } from "./hardcoded-paths.ts";
+import { scanFiles } from "./hardcoded-paths.ts";
+import type { HardcodedPathFinding } from "../../text/index.ts";
 
 /**
  * Top-level directories walked recursively. Every entry is a surface

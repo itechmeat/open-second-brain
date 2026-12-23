@@ -17,9 +17,9 @@ import {
   listGitTags,
   listGitRepos,
   readGitState,
-  STATE_FILE_NAME,
   writeGitState,
 } from "../../../../src/core/project-history/git/store.ts";
+import { STATE_FILE_NAME } from "../../../../src/core/audit/attestation/store-facts.ts";
 import { machineStatePath } from "../../../../src/core/state/machine-state.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "./fixtures.ts";

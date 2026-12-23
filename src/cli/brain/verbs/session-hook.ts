@@ -3,10 +3,8 @@ import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { captureSessionLifecycleEvent } from "../../../core/brain/session-lifecycle.ts";
 import { readHookInput } from "../../../../hooks/lib/stdin.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import {
-  fail,
-  ok,
-  okJson,
   packStampOperations,
   parse,
   resolveBrainVault,

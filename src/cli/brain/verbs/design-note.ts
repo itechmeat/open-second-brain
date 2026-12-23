@@ -30,14 +30,12 @@ import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
 import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
 import {
   brainVerbContext,
-  fail,
-  ok,
-  okJson,
   openRulePolicy,
   parse,
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { DESIGN_NOTE_READS } from "../../../core/commitments/decisions/design-note-reads.ts";
 
 const USAGE =

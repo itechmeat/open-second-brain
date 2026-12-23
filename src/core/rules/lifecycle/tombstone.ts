@@ -31,7 +31,7 @@
  * refresh the digest after changing a preference without a module cycle.
  */
 
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { type FrontmatterChanges, editPageFrontmatter } from "../../vault.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
@@ -49,7 +49,7 @@ import {
   readLifecycleState,
   readScalar,
   type LifecycleState,
-} from "./tombstone-read.ts";
+} from "../../paths/index.ts";
 import {
   assertLifecycleWrite,
   MemoryTargetError,
@@ -59,7 +59,7 @@ import {
   type MemoryPatch,
   type MemoryTarget,
 } from "./memory-target.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_TOMBSTONE_STATUS } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND, BRAIN_TOMBSTONE_STATUS } from "../../paths/index.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 
 // Keep the read API available through this module for existing callers.
@@ -73,14 +73,13 @@ export {
   isTombstoned,
   normalizeChainLink,
   readLifecycleState,
-  buildChainLookup,
   resolveChainTip,
-  resolveChainTipInVault,
   type ChainLookup,
   type ChainLookupEntry,
   type LifecycleState,
   type ResolveChainTipResult,
-} from "./tombstone-read.ts";
+} from "../../paths/index.ts";
+export { buildChainLookup, resolveChainTipInVault } from "./tombstone-read.ts";
 
 /** Default reason stamped when a supersede does not pass an explicit one. */
 export const SUPERSEDE_DEFAULT_REASON = "superseded";

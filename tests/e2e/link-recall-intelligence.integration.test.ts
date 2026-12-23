@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { appendMetric, listMetrics } from "../../src/core/audit/metrics.ts";
-import { isoSecond } from "../../src/core/brain/time.ts";
+import { isoSecond } from "../../src/core/paths/index.ts";
 import {
   parseRecallBenchmarkDataset,
   runRecallBenchmark,

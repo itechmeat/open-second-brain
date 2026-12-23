@@ -16,7 +16,7 @@ import { cursorAdapter } from "../../../../src/core/install/adapters/cursor.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import { manifestPath, readManifest } from "../../../../src/core/install/manifest.ts";
 import { freezeVault, unfreezeVault } from "../../../../src/core/brain/policy/freeze.ts";
-import { VaultFrozenError } from "../../../../src/core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../../../../src/core/store/freeze-gate.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 

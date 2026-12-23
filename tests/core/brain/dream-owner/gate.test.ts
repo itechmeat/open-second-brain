@@ -23,7 +23,8 @@ import {
 import { recheckDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { blobPath, partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
 import { listShards } from "../../../../src/core/store/shard-list.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";

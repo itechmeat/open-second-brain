@@ -33,8 +33,8 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import { STORE_VAULT_DIR } from "../../../src/core/store/constants.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { listVaultBasenames, listVaultNotePaths, listVaultPages } from "../../../src/core/vault.ts";
 import { admitToIndex } from "../../../src/core/brain/policy/vault-scope/index-admission.ts";
 import {

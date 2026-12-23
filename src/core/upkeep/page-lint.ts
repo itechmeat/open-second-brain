@@ -95,7 +95,7 @@ import { vaultRelative } from "../path-safety.ts";
 import { ROUTE_STAGE, timeStageSync } from "../route-scope.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { memoryFromStore, storeMemoryRel } from "../store/read/memory-ids.ts";
 import type {
   BasenameReadPolicy,

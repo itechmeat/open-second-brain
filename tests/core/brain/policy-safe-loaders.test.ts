@@ -31,13 +31,12 @@ import { renderDigest } from "../../helpers/topic-review.ts";
 import { resolveNoteRoots } from "../../../src/core/brain/notes/note-walk.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { BRAIN_GUARDRAIL_DEFAULTS, BrainConfigError } from "../../../src/core/paths/index.ts";
 import {
-  BRAIN_GUARDRAIL_DEFAULTS,
   BRAIN_MAINTENANCE_DEFAULTS,
   BRAIN_MOST_APPLIED_DEFAULTS,
   BRAIN_NOTES_DEFAULTS,
   BRAIN_TEMPORAL_DEFAULTS,
-  BrainConfigError,
   DEFAULT_BRAIN_CONFIG,
   loadActiveMostAppliedSafe,
   loadFeedbackDefaultScopeSafe,

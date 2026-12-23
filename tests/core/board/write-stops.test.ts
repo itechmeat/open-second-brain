@@ -14,7 +14,7 @@ import { BOARD_ACTIONS, type BoardAction } from "../../../src/core/board/constan
 import type { BoardActionRequest } from "../../../src/core/board/actions.ts";
 import { withBoardPass } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { holdMigrationGate } from "../../../src/core/migration-gate.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";

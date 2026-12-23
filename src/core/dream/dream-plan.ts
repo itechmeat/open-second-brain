@@ -11,7 +11,8 @@
  * cannot find.
  */
 
-import type { BrainPreference, BrainRetiredReason, BrainSignalSign } from "../brain/types.ts";
+import type { BrainPreference, BrainRetiredReason } from "../brain/types.ts";
+import type { BrainSignalSign } from "../paths/index.ts";
 import { PREF_ID_PREFIX } from "../brain/wikilink.ts";
 import type { SignalArchivePlan, SignalRecord } from "../rules/index.ts";
 

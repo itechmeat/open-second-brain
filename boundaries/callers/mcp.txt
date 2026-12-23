@@ -1,4 +1,3 @@
-src/core/agent-identity.ts
 src/core/brain/artifact-ref-resolve.ts
 src/core/brain/artifact-ref-view.ts
 src/core/brain/checkpoint-store.ts
@@ -62,6 +61,5 @@ src/core/short-name.ts
 src/core/types.ts
 src/core/validate.ts
 src/core/vault-presence.ts
-src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts

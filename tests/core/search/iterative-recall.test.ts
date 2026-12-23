@@ -25,7 +25,7 @@ import { search } from "../../../src/core/search/search.ts";
 import { pauseStateDigest } from "../../../src/core/search/decider-step.ts";
 import { probeQueryCache } from "../../../src/core/search/pipeline/cache-slot.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { fakeCredential } from "../../helpers/fake-credentials.ts";
 import type {

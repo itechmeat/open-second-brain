@@ -25,7 +25,7 @@ import {
 import { writeSchemaPackToStore } from "../../src/core/claims/schema-pack-store.ts";
 import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { parseFrontmatter } from "../../src/core/vault.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

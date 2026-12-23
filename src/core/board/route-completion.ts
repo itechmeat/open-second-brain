@@ -53,7 +53,8 @@ import {
   type BoardHost,
 } from "../paths/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import type { Authority } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { appendStoreRecords } from "../store/dual-write.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";

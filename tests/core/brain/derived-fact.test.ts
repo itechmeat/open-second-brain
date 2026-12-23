@@ -19,7 +19,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { writePreference, parsePreference } from "../../../src/core/rules/preference.ts";
 import { deriveFact, DeriveFactError } from "../../../src/core/claims/derived-fact.ts";
-import { sortByProvenanceTrust } from "../../../src/core/sources/provenance/trust-order.ts";
+import { sortByProvenanceTrust } from "../../../src/core/text/index.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
 import { memoryPageExists } from "../../../src/core/rules/memory-pages.ts";
 import { unconfirmedWindowDays } from "../../helpers/policy-capabilities.ts";

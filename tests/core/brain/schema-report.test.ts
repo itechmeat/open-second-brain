@@ -9,11 +9,8 @@ import { join } from "node:path";
 import { writePreference, type WritePreferenceInput } from "../../../src/core/rules/preference.ts";
 import { buildSchemaReport } from "../../../src/core/claims/schema-report.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_PREFERENCE_STATUS,
-  BRAIN_SIGNAL_SIGN,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../../src/core/paths/index.ts";
 import { signalPageRaw, storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import {
   parsePreference,
@@ -22,7 +19,7 @@ import {
   parseRetiredMeta,
 } from "../../../src/core/rules/preference.ts";
 import { parseSignal, parseStoreSignal } from "../../../src/core/rules/signal.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { loadBrainConfig } from "../../helpers/policy-capabilities.ts";
 
 // The memory page reads and parsers the schema command supplies (`SchemaReportReads`).

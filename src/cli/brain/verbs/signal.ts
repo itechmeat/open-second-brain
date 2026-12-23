@@ -9,16 +9,9 @@
  * exit 2 (not a silent no-op).
  */
 
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainAgent,
-  usageError,
-} from "../helpers.ts";
+import { brainVerbContext, parse, resolveBrainAgent, usageError } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 
 export async function cmdBrainSignal(argv: string[]): Promise<number> {
   const sub = argv[0];

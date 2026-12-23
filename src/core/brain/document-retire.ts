@@ -60,7 +60,7 @@ import { join } from "node:path";
 
 import { parseFrontmatter } from "../vault.ts";
 import { ensureInsideVault } from "../path-safety.ts";
-import { isoSecond } from "./time.ts";
+import { isoSecond } from "../paths/index.ts";
 import { markManifestRetired } from "../sources/ingest/content-manifest.ts";
 import { appendContinuitySourceInvalidation } from "../audit/continuity/store.ts";
 import { removeFile } from "../sources/source-cleanup.ts";
@@ -71,7 +71,7 @@ import type {
 } from "./notes/index.ts";
 import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
 import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
-import { REVIEW_LANE } from "./policy/write-gate.ts";
+import { REVIEW_LANE } from "../paths/index.ts";
 import {
   classifyRecoverability,
   type DestructiveBlastRadius,
@@ -82,10 +82,9 @@ import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import {
   refuseDocumentDeny,
   WRITE_DISPOSITION_POLICY_MEMBERS,
-  type WriteDispositionPolicy,
-  type WriteSubject,
 } from "../rules/write-disposition.ts";
-import type { ResolveWriteDispositionOptions } from "../rules/write-disposition.ts";
+import type { WriteDispositionPolicy, WriteSubject } from "../rules/index.ts";
+import type { ResolveWriteDispositionOptions } from "../rules/index.ts";
 import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
 import type { SourceCleanupFailure } from "../sources/source-cleanup.ts";
 

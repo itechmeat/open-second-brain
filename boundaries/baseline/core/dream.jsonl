@@ -285,7 +285,6 @@
 {"rule":"D1","file":"tests/core/brain/store-only/ledgers-store-only.test.ts","target":"src/core/dream/dream-workrun.ts"}
 {"rule":"D1","file":"tests/core/brain/store-readers/reader-parity.test.ts","target":"src/core/dream/dream-refresh.ts"}
 {"rule":"D1","file":"tests/core/brain/store-readers/reader-parity.test.ts","target":"src/core/dream/replay/window.ts"}
-{"rule":"D1","file":"tests/core/brain/topic-key-quote-classes.test.ts","target":"src/core/dream/dream-plan.ts"}
 {"rule":"D1","file":"tests/core/brain/vault-identity.test.ts","target":"src/core/dream/rollup-ladder.ts"}
 {"rule":"D1","file":"tests/core/lanes/lane-pages.test.ts","target":"src/core/dream/queue/operations.ts"}
 {"rule":"D1","file":"tests/core/lanes/lane-pages.test.ts","target":"src/core/dream/queue/rollup-work.ts"}

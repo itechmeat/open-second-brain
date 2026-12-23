@@ -24,7 +24,7 @@ import {
 } from "../../src/core/audit/attestation/signing.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { forgetMachineStateCache, machineStatePath } from "../../src/core/state/machine-state.ts";
 import {
   LOCAL_PATH_PREFIX,

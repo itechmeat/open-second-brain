@@ -4,8 +4,8 @@
  * phase 1 dual writes write them.
  */
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import type { StorePartition } from "../../../../src/core/store/constants.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StorePartition } from "../../../../src/core/store-engine/index.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 
 /** Whom a seeded rule is about (`rule-subject` record); `null` seeds none (unclassified). */
 export interface SeedSubject {

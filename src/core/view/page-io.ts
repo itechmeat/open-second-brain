@@ -26,7 +26,7 @@
  * milliseconds, and a sync setup should ignore them.
  */
 
-import { STORE_VAULT_DIR } from "../store/constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 import { READ_NO_FOLLOW_FLAGS, sameDevIno } from "../fs/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -55,7 +55,8 @@ import { basename, dirname, extname, join } from "node:path";
 
 import { syncConflictOriginalName } from "../brain/ledger-shards.ts";
 import { NO_LINK_CODES } from "../store/blobs.ts";
-import { VIEW_PAGE_EXT, VIEW_TEMP_PREFIX } from "./constants.ts";
+import { VIEW_PAGE_EXT } from "../paths/index.ts";
+import { VIEW_TEMP_PREFIX } from "./constants.ts";
 
 /** A page name that is not a regular file (a symbolic link, a folder): never read through. */
 export class NotAPageFileError extends Error {

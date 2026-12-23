@@ -24,8 +24,8 @@ import { providerConsentIsDeclined, resolveProviderConsent } from "./provider-co
 import { noteDegradation } from "./retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { Store } from "./store.ts";
-import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "./types.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "./search-error.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";
 import type { RetrievalDegradationSink } from "./retrieval-trail.ts";
 import type { ResolvedSearchConfig, SearchOptionsBase } from "./types.ts";

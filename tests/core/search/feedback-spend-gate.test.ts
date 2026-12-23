@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { captureRecallFeedback } from "../../../src/core/search/feedback-capture.ts";
 import { NEUTRAL_LEARNED_WEIGHTS } from "../../../src/core/search/feedback.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

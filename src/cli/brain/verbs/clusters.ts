@@ -23,26 +23,20 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
-import {
-  BRAIN_HEALTH_DEFAULTS,
-  loadBrainConfig,
-  resolveHealth,
-} from "../../../core/brain/policy/config-exports.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "../../../core/paths/index.ts";
+import { loadBrainConfig, resolveHealth } from "../../../core/brain/policy/config-exports.ts";
 import type { StalenessResult, UpkeepStalenessGroup } from "../../../core/upkeep/index.ts";
-import { isoSecond, MS_PER_DAY } from "../../../core/brain/time.ts";
+import { isoSecond, MS_PER_DAY } from "../../../core/paths/index.ts";
 import { SearchError, type Store } from "../../../core/search/index.ts";
 import { listVaultPages } from "../../../core/vault.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
-import {
-  laneEntryClockMs,
-  lanePageExists,
-  listLaneFiles,
-  parseLanePage,
-} from "../../../core/store/lane-pages.ts";
+import { laneEntryClockMs } from "../../../core/store/lane-entry-store.ts";
+import { lanePageExists, listLaneFiles, parseLanePage } from "../../../core/store/lane-pages.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

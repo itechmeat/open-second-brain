@@ -39,7 +39,7 @@ import { gcHint } from "../store/gc-hint.ts";
 import { journalScopeFor } from "./backup.ts";
 import type { JournalScope } from "./journal-scope.ts";
 import { loadIncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
-import { legacyDevices } from "./migration-records.ts";
+import { legacyDevices } from "../store/switch-facts.ts";
 import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import type { ImportPlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";

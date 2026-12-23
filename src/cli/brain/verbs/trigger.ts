@@ -22,15 +22,9 @@ import {
   TRIGGER_TERMINAL_STATUSES,
   type TriggerRecord,
 } from "../../../core/commitments/triggers/types.ts";
-import {
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  resolveBrainVault,
-  doctorReadOperations,
-} from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { parse, resolveBrainVault, doctorReadOperations } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";

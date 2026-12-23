@@ -9,7 +9,7 @@ import { Database, type SQLQueryBindings } from "bun:sqlite";
 import type { PropertyPushdown } from "../property-pushdown.ts";
 import type { SearchKind } from "../property-pushdown.ts";
 import { pushdownSqlFragment } from "../property-pushdown.ts";
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import { pathPrefixRange } from "./path-prefix.ts";
 import {
   acquireWriterLockSync,

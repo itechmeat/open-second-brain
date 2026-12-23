@@ -12,7 +12,7 @@ import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import {
   LANE_FOLDER_UNIMPORTABLE_CODE,
   LANE_ID_MISFILED_CODE,

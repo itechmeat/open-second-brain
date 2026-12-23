@@ -19,18 +19,16 @@ import {
   EGRESS_REDACTION_NOTICE,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
+import { assertDestinationOutsideView } from "../../helpers.ts";
 import {
-  assertDestinationOutsideView,
   brainVerbContext,
-  fail,
-  info,
-  ok,
   parse,
   backlinkIndexOperation,
   openRulePolicy,
   doctorReadOperations,
   snapshotHygieneScan,
 } from "../helpers.ts";
+import { fail, info, ok } from "../../output.ts";
 import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";

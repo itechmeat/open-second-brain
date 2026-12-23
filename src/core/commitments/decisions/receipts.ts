@@ -28,17 +28,13 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import { resolveDeviceId } from "../../config.ts";
-import {
-  JSONL_LEDGER_EXT,
-  parseShardedName,
-  RECEIPT_GRAMMAR,
-  RECEIPT_STEM,
-  shardedFileName,
-} from "../../brain/ledger-shards.ts";
+import { JSONL_LEDGER_EXT } from "../../brain/path-constants.ts";
+import { parseShardedName, RECEIPT_GRAMMAR, RECEIPT_STEM } from "../../brain/ledger-shards.ts";
+import { shardedFileName } from "../../paths/index.ts";
 import { BRAIN_TRUTH_REL } from "../../brain/path-constants.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { decodeOffsetCursor, encodeOffsetCursor } from "../../brain/offset-cursor.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";

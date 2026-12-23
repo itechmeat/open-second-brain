@@ -26,7 +26,8 @@ import { codexAdapter } from "./codex.ts";
 import { grokAdapter } from "./grok.ts";
 import { hermesAdapter } from "./hermes.ts";
 import { opencodeAdapter } from "./opencode.ts";
-import { isSessionAdapterId, type SessionAdapter } from "./types.ts";
+import { isSessionAdapterId } from "../../paths/index.ts";
+import type { SessionAdapter } from "./types.ts";
 
 export { isSessionAdapterId };
 

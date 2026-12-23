@@ -19,7 +19,7 @@ import {
 } from "../../../src/core/pulse/fold.ts";
 import { itemRuleProblem } from "../../../src/core/pulse/records.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import {

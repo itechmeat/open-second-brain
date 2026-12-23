@@ -20,7 +20,7 @@ import type {
   ResolveDecisionSecret,
 } from "../decision-model/index.ts";
 import type { PlatformDirsEnv, OwnerProtection } from "../paths/index.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { TransportReach } from "../paths/index.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../store-engine/index.ts";

@@ -17,13 +17,10 @@ import {
   resolveDecisionModelConfig,
 } from "../../../src/core/decision-model/config.ts";
 import { setSecret, secretsDir } from "../../../src/core/brain/secrets/store.ts";
-import {
-  clearHeldKey,
-  SecretStoreLockedError,
-  wrapKeyfile,
-} from "../../../src/core/brain/secrets/envelope.ts";
+import { clearHeldKey, wrapKeyfile } from "../../../src/core/brain/secrets/envelope.ts";
+import { SecretStoreLockedError } from "../../../src/core/paths/index.ts";
 import { loadOrCreateKey } from "../../../src/core/brain/secrets/crypto.ts";
-import { SecretReferenceError } from "../../../src/core/brain/secrets/secret-ref.ts";
+import { SecretReferenceError } from "../../../src/core/paths/index.ts";
 import { makeDecisionProvider } from "../../../src/core/decision-model/provider.ts";
 import { buildDecisionModelCheck } from "../../../src/core/decision-model/diagnostics.ts";
 import type { DecisionRequest } from "../../../src/core/decision-model/contract.ts";

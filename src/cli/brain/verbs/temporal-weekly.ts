@@ -4,7 +4,8 @@ import { captureReportDelta, renderReportDelta } from "../../../core/brain/repor
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";
-import { CliError, brainVerbContext, localTimeFields, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { brainVerbContext, localTimeFields, parse } from "../helpers.ts";
 
 const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 

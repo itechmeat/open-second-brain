@@ -5,14 +5,8 @@
  */
 
 import type { SearchSessionFocus } from "../../../core/search/index.ts";
-import {
-  CliError,
-  flagBoolean,
-  flagString,
-  parseFlags,
-  resolveConfig,
-  VAULT_FLAGS,
-} from "../helpers.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
+import { flagBoolean, flagString, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
 
 const ACTIONS = new Set(["set", "status", "clear"]);
 

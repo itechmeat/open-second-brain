@@ -8,8 +8,9 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { LEDGER_STREAM, STORE_STREAMS, type StoreStream } from "./constants.ts";
-import { LEDGER_NAME_RE, type StreamRef } from "./store-paths.ts";
+import { LEDGER_STREAM, STORE_STREAMS, type StoreStream } from "../store-engine/index.ts";
+import { LEDGER_NAME_RE } from "./store-paths.ts";
+import type { StreamRef } from "../store-engine/index.ts";
 
 /** One shard in a state digest cut: its record count, newest stamp and pending bodies. */
 export interface CutEntry {

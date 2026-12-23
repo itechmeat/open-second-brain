@@ -128,15 +128,19 @@ import {
 } from "../../../src/core/surface/skill-rewrite-tasks.ts";
 import {
   isSkillRewriteMode,
-  isSkillRewriteRoundArm,
-  isSkillRewriteVerdict,
   SKILL_REWRITE_MODE,
   SKILL_REWRITE_MODES,
+} from "../../../src/core/paths/index.ts";
+import {
+  isSkillRewriteRoundArm,
   SKILL_REWRITE_ROUND_ARM,
   SKILL_REWRITE_ROUND_ARMS,
+} from "../../../src/core/surface/skill-rewrite.ts";
+import {
+  isSkillRewriteVerdict,
   SKILL_REWRITE_VERDICT,
   SKILL_REWRITE_VERDICTS,
-} from "../../../src/core/surface/skill-rewrite.ts";
+} from "../../../src/core/surface/skill-rewrite-spec.ts";
 import {
   isLessonsBlockState,
   LESSONS_BLOCK_STATE,
@@ -145,11 +149,13 @@ import {
 import {
   isNegativeRecallState,
   isNegativeRecallUnknownReason,
-  isRetractionEvidenceKind,
   NEGATIVE_RECALL_STATE,
   NEGATIVE_RECALL_STATES,
   NEGATIVE_RECALL_UNKNOWN_REASON,
   NEGATIVE_RECALL_UNKNOWN_REASONS,
+} from "../../../src/core/audit/gate-telemetry.ts";
+import {
+  isRetractionEvidenceKind,
   RETRACTION_EVIDENCE_KIND,
   RETRACTION_EVIDENCE_KINDS,
 } from "../../../src/core/search/negative-recall.ts";
@@ -331,21 +337,23 @@ import {
   RECOVERABILITY_STATES,
   RECOVERY_COVERAGE,
   RECOVERY_COVERAGES,
-} from "../../../src/core/rules/gates/recoverability.ts";
+} from "../../../src/core/paths/index.ts";
 import {
   BASENAME_REWRITE,
   BASENAME_REWRITES,
+  isBasenameRewrite,
+} from "../../../src/core/brain/notes/lifecycle.ts";
+import {
   INDEX_EVIDENCE,
   INDEX_EVIDENCE_STATES,
   INDEX_REFRESH,
   INDEX_REFRESHES,
-  isBasenameRewrite,
   isIndexEvidenceState,
   isIndexRefresh,
   isNoteLifecycleAction,
   NOTE_LIFECYCLE_ACTION,
   NOTE_LIFECYCLE_ACTIONS,
-} from "../../../src/core/brain/notes/lifecycle.ts";
+} from "../../../src/core/paths/index.ts";
 import {
   DANGLING_SCAN,
   DANGLING_SCANS,
@@ -360,7 +368,7 @@ import {
   isSessionAdapterId,
   SESSION_ADAPTER_ID,
   SESSION_ADAPTER_IDS,
-} from "../../../src/core/brain/sessions/types.ts";
+} from "../../../src/core/paths/index.ts";
 import {
   isTranscriptScan,
   TRANSCRIPT_SCAN,
@@ -461,6 +469,8 @@ import {
   INSTALL_TARGET_ID,
   INSTALL_TARGET_IDS,
   isInstallTargetId,
+} from "../../../src/core/paths/index.ts";
+import {
   isSessionRuntimeId,
   isToolCeilingKind,
   SESSION_RUNTIME_ID,
@@ -503,11 +513,7 @@ import {
   ORIGIN_CHANNEL,
   ORIGIN_CHANNELS,
 } from "../../../src/core/origin-channel.ts";
-import {
-  isNoteWriteOp,
-  NOTE_WRITE_OP,
-  NOTE_WRITE_OPS,
-} from "../../../src/core/brain/notes/write-record.ts";
+import { isNoteWriteOp, NOTE_WRITE_OP, NOTE_WRITE_OPS } from "../../../src/core/paths/index.ts";
 import {
   DISCLOSURE_MODE,
   DISCLOSURE_MODES,
@@ -523,7 +529,7 @@ import {
   TRANSPORT_REACH,
   TRANSPORT_REACHES,
   isTransportReach,
-} from "../../../src/core/graph/transport-reach.ts";
+} from "../../../src/core/paths/index.ts";
 import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPES,
@@ -571,7 +577,7 @@ import {
   SURFACING_TIER,
   SURFACING_TIERS,
   isSurfacingTier,
-} from "../../../src/core/search/surfacing-key.ts";
+} from "../../../src/core/audit/gate-telemetry.ts";
 import {
   isStorageForecastTier,
   STORAGE_FORECAST_TIER,
@@ -594,7 +600,7 @@ import {
   CONTENT_CLASSES,
   CONTENT_CLASS,
   isContentClass,
-} from "../../../src/core/sources/provenance/content-class.ts";
+} from "../../../src/core/origin-channel.ts";
 
 interface VocabularyUnderCensus {
   /** Identifies the vocabulary in a failure message. */

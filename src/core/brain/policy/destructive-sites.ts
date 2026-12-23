@@ -41,7 +41,7 @@ import {
   classifyRecoverability,
   type RecoverabilityFacts,
   type RecoverabilityVerdict,
-} from "./recoverability.ts";
+} from "../../paths/index.ts";
 
 /**
  * The calls that put existing bytes beyond reach: removal and

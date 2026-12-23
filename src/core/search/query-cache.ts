@@ -16,7 +16,7 @@
  */
 
 import { normalizeScopeFilter } from "../scope-key.ts";
-import { resolvedTransportReach, TRANSPORT_REACH } from "../graph/transport-reach.ts";
+import { resolvedTransportReach, TRANSPORT_REACH } from "../paths/index.ts";
 import { DISCLOSURE_MODE } from "./disclosure-mode.ts";
 import { FTS_MATCH_MODE } from "./fts-match-mode.ts";
 import { attributeNarrowingEntries } from "./property-pushdown.ts";

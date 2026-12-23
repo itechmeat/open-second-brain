@@ -10,9 +10,10 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * errors.
  */
 
-import { resolveNotePath } from "../../../core/brain/note-path.ts";
+import { resolveNotePath } from "../../../core/paths/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
 
 const USAGE =

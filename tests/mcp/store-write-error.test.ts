@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { StoreWriteError } from "../../src/core/store/store-write.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { internalErrorResponse, MCPServer } from "../../src/mcp/server.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import {
   codeForError,
   errorDetailFor,

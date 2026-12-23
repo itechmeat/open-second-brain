@@ -5,21 +5,16 @@
  */
 
 import { storeRecordJudge } from "./brain-store/entity-filter.ts";
-import { normalizeAgentScope } from "../graph/agent-scope.ts";
+import { normalizeAgentScope } from "../paths/index.ts";
 import { formatLinePointer } from "./line-numbering.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pipeline/pool-filters.ts";
 import { isPathOwnerVisible, isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
-import { resolvedTransportReach, type TransportReach } from "../graph/transport-reach.ts";
+import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
 import { markWindow, matchOffset, toCodePointOffset, windowStartWithin } from "./snippet-window.ts";
 import { Store } from "./store.ts";
-import { SearchError } from "./types.ts";
-import type {
-  BrainSearchResult,
-  ExpandHitInput,
-  ExpandHitResult,
-  ResolvedSearchConfig,
-  SearchCard,
-} from "./types.ts";
+import { SearchError } from "./search-error.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { ExpandHitInput, ExpandHitResult, ResolvedSearchConfig, SearchCard } from "./types.ts";
 
 /** Max chars of a layer-1 card snippet — enough to judge a hit, cheap to carry. */
 const CARD_SNIPPET_CHARS = 240;

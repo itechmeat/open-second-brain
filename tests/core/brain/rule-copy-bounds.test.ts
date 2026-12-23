@@ -14,7 +14,7 @@ import { expect, test } from "bun:test";
 
 import { subjectPlacement } from "../../../src/core/rules/rule-subject-place.ts";
 import { foldRuleSubjects } from "../../../src/core/rules/rule-subject.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { authored, rec } from "../store/fixtures/fold-records.ts";
 
 const T = Date.UTC(2026, 11, 1, 12, 0, 0);

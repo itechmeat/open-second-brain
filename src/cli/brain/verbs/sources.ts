@@ -1,5 +1,6 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { fail, parse, resolveBrainVault, sourceReadOperations } from "../helpers.ts";
+import { fail } from "../../output.ts";
+import { parse, resolveBrainVault, sourceReadOperations } from "../helpers.ts";
 
 /**
  * `o2b brain sources [--json]` - read-only dashboard of the brain's

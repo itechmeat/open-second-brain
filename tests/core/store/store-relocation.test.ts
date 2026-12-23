@@ -23,13 +23,11 @@ import {
 import { dirname, join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { STORE_RELOCATED_FILE } from "../../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
-import {
-  inspectStore,
-  openStore,
-  RelocatedStoreUnavailableError,
-} from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { RelocatedStoreUnavailableError } from "../../../src/core/store-engine/index.ts";
 import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -38,10 +36,10 @@ import {
   lateWritesPending,
   pendingRelocation,
   relocateStore,
-  relocationLockTarget,
   RELOCATION_STEP,
   type RelocationStep,
 } from "../../../src/core/store/store-relocation.ts";
+import { relocationLockTarget } from "../../../src/core/store/relocation-marker.ts";
 import { readStoreBindings } from "../../../src/core/store/store-identity.ts";
 import * as config from "../../../src/core/config.ts";
 import { runAutoStoreMigration } from "../store-migration/fixtures/auto-worker.ts";

@@ -27,7 +27,8 @@ import {
 import { appendRecord } from "./appender.ts";
 import { holdsLegacyBrain } from "./legacy-tree.ts";
 import { recordSwitchMarker } from "./store-only.ts";
-import { inspectStore, openStore } from "./store-open.ts";
+import { inspectStore } from "./store-inspect.ts";
+import { openStore } from "./store-open.ts";
 import { resolveConfiguredStoreRoot } from "./store-paths.ts";
 
 /** What {@link recordFreshInstallSwitch} did. */

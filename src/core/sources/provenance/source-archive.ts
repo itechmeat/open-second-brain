@@ -48,7 +48,7 @@ import { join, posix, relative } from "node:path";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { redactRawOutput } from "../../redactor.ts";
 import { listVaultNotePaths } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import {
   BRAIN_ARCHIVES_REL,
   BRAIN_PENDING_REL,
@@ -56,7 +56,6 @@ import {
 } from "../../brain/path-constants.ts";
 import {
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   listLaneTree,
   parseLanePage,
@@ -65,6 +64,7 @@ import {
   laneFileBytes,
   removeLanePage,
 } from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 /**

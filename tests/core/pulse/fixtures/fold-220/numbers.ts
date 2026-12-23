@@ -22,7 +22,7 @@
  * lock the caller holds.
  */
 
-import type { StoreRecord } from "../../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../../src/core/store-engine/index.ts";
 
 /** One `pulse-slot` record, as the fold met it. */
 export interface SlotClaim {

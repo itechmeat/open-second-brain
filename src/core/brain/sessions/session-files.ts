@@ -23,7 +23,8 @@
 import { lstatSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { SESSION_FILE_EXTENSION, SessionImportError } from "./types.ts";
+import { SESSION_FILE_EXTENSION } from "../../paths/index.ts";
+import { SessionImportError } from "./types.ts";
 
 /**
  * How deep the walk goes before it refuses.

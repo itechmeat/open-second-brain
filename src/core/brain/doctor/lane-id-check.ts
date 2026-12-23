@@ -13,7 +13,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import {
   brainRelOfEntry,
   laneFolderRivals,

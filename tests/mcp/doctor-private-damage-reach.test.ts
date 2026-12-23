@@ -17,9 +17,9 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { type AppendInput, appendRecord } from "../../src/core/store/appender.ts";
-import type { StoreStream } from "../../src/core/store/constants.ts";
+import type { StoreStream } from "../../src/core/store-engine/index.ts";
 import { lanePlaceOf } from "../../src/core/store/lane-paths.ts";
 import { LANE_ENTRY_KIND } from "../../src/core/store/lane-records.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

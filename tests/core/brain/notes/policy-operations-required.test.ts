@@ -11,11 +11,8 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 
-import {
-  CreateNoteError,
-  createNote,
-  resolveNoteTarget,
-} from "../../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../../src/core/paths/index.ts";
+import { createNote, resolveNoteTarget } from "../../../../src/core/brain/notes/create-note.ts";
 import {
   IDENTITY_STRENGTH,
   REPAIR_CONFIRM_PHRASE,
@@ -24,10 +21,8 @@ import {
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { folderLifecycle } from "../../../../src/core/brain/notes/folder-lifecycle.ts";
 import { openNotes } from "../../../../src/core/brain/notes/index.ts";
-import {
-  NOTE_LIFECYCLE_ACTION,
-  noteLifecycle,
-} from "../../../../src/core/brain/notes/lifecycle.ts";
+import { NOTE_LIFECYCLE_ACTION } from "../../../../src/core/paths/index.ts";
+import { noteLifecycle } from "../../../../src/core/brain/notes/lifecycle.ts";
 import {
   requireScaffoldPolicy,
   scaffoldStub,

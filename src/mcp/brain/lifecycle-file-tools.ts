@@ -57,8 +57,8 @@ import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { withDestructiveSnapshot } from "../../core/snapshots/snapshot-gate.ts";
 import { traceNoteDerivations } from "../../core/sources/source-cleanup.ts";
 

@@ -56,7 +56,7 @@ import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
+import { WriteRefusedError } from "../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { withDeviceId, useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

@@ -35,7 +35,7 @@ import {
   pledgeSlugCandidates,
   showPledge,
 } from "../../../../src/core/commitments/pledges.ts";
-import { slugify, titleSlug } from "../../../../src/core/vault.ts";
+import { slugify, titleSlug } from "../../../../src/core/text/index.ts";
 import { wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { dropVault, makeVault, NOW } from "./lanes.ts";
 

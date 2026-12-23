@@ -22,7 +22,8 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { STORE_RELOCATED_FILE, STORE_VAULT_DIR } from "../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../src/core/store-engine/index.ts";
+import { STORE_VAULT_DIR } from "../../src/core/fs/index.ts";
 import { defaultStoreRoot } from "../../src/core/store/store-paths.ts";
 import {
   copyVault,

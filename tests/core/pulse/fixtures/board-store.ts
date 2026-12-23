@@ -19,10 +19,11 @@ import {
 } from "../../../../src/core/pulse/snapshot.ts";
 import type { PulseSnapshot } from "../../../../src/core/pulse/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { parseHlc } from "../../../../src/core/store-engine/index.ts";
-import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
-import { partitionDir } from "../../../../src/core/store/store-paths.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
 import { makeTestStore } from "../../../helpers/test-store.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../helpers/pulse-operations.ts";
 

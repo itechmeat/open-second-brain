@@ -16,7 +16,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
 import { processDirsEnv } from "./runtime/platform-dirs.ts";
-import { isSecretReferenceValue, SecretReferenceError } from "./brain/secrets/secret-ref.ts";
+import { isSecretReferenceValue, SecretReferenceError } from "./paths/index.ts";
 import {
   resolveAgentNameWith,
   resolveSharedNamespaceWith,
@@ -56,7 +56,8 @@ export { ConfigReadError } from "./paths/index.ts";
 import { ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
-import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
+import { BRAIN_CONFIG_FILE } from "./brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "./fs/index.ts";
 import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";
 import {

@@ -1,6 +1,5 @@
 src/core/brain/artifact-ref-view.ts
 src/core/brain/authored-at-backfill.ts
-src/core/brain/claude-memory-plan.ts
 src/core/brain/count-guard.ts
 src/core/brain/dedup-hash.ts
 src/core/brain/dedup-index-cache.ts
@@ -64,6 +63,5 @@ src/core/short-name.ts
 src/core/sqlite-close.ts
 src/core/types.ts
 src/core/validate.ts
-src/core/vault-unexaminable.ts
 src/core/vault.ts
 src/core/version.ts

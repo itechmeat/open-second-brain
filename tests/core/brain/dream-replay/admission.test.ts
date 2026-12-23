@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { dream } from "../../../helpers/dream.ts";
 import type { DreamAdmissionBody } from "../../../../src/core/dream/replay/records.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
-import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { readStoreEntities } from "../../../../src/core/store/read/store-entities.ts";
 import { withStoreReadView } from "../../../../src/core/store/read/read-view.ts";
 import { readStoreLogEvents } from "../../../../src/core/store/read/log-events.ts";

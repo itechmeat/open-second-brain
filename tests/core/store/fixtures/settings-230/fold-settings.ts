@@ -67,15 +67,15 @@ import {
   SETTING_VIEW_LANGUAGE,
   type SettingKey,
 } from "./constants.ts";
-import type { StoreRecord } from "../../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../../src/core/store-engine/index.ts";
 import {
   foldListSetting,
   isListSettingKey,
   listValueRejection,
   settingEntryRejection,
 } from "./fold-setting-lists.ts";
+import { prepareRecords } from "../../../../../src/core/store-engine/index.ts";
 import {
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,

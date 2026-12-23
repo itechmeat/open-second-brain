@@ -26,7 +26,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
@@ -35,7 +35,7 @@ import {
   REMOTE_DENY_VISIBILITY_TOKEN,
   strictestVisibility,
 } from "../../paths/index.ts";
-import type { StorePartition } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
 import {

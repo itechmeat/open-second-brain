@@ -26,7 +26,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { STORE_VAULT_DIR } from "../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../src/core/fs/index.ts";
 import { VIEW_DEFAULT_DIR } from "../../src/core/view/constants.ts";
 import {
   dataFolderEntries,

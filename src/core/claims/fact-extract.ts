@@ -36,7 +36,8 @@ import {
 } from "../paths/index.ts";
 
 import { appendLogEvent } from "../brain/log.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import { sanitiseTextField } from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";

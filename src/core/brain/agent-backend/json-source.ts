@@ -17,7 +17,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 
-import { renderPreferenceFromMemory, slugifyMemoryName } from "../claude-memory-render.ts";
+import { renderPreferenceFromMemory, slugifyMemoryName } from "../../paths/index.ts";
 import type { MemoryRenderInput, MemorySourceBackend, MemorySourceParse } from "./types.ts";
 
 /** Cap for a description synthesized from a record's body. */

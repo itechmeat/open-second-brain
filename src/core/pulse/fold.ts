@@ -51,14 +51,14 @@
  * reads the one stream the board folds; nothing else of the store.
  */
 
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   authorityRank,
-  prepareRecords,
   RegisterSet,
   type RegisterState,
   type RejectedRecord,
 } from "../store/fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";

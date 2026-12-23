@@ -21,11 +21,8 @@ import {
   resolveConfiguredIndexPath,
   resolveIndexPath,
 } from "../../../src/core/store/index-location.ts";
-import {
-  STORE_IDENTITY_FILE,
-  STORE_ROOT_CONFIG_KEY,
-  STORE_ROOT_ENV,
-} from "../../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE } from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

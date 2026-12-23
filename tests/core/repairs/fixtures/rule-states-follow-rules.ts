@@ -9,7 +9,7 @@
  * left to the owner, nothing written.
  */
 
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { append } from "../helpers.ts";
 import type { RepairFixture } from "./types.ts";

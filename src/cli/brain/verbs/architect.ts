@@ -14,8 +14,9 @@
 
 import { defaultConfigPath } from "../../../core/config.ts";
 import { generateArchDocs } from "../../../core/project-history/architect/generate.ts";
-import { MANIFEST_STATUS, oneLine } from "../../../core/project-history/architect/manifests.ts";
-import type { ManifestReading } from "../../../core/project-history/architect/manifests.ts";
+import { MANIFEST_STATUS } from "../../../core/project-history/architect/manifests.ts";
+import { oneLine } from "../../../core/sources/ingest/one-line.ts";
+import type { ManifestReading } from "../../../core/project-history/index.ts";
 import { RegionError } from "../../../core/brain/regions.ts";
 import {
   createSafeguard,
@@ -23,7 +24,8 @@ import {
   resolveSafeguardTimeoutMs,
 } from "../../../core/brain/policy/index.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 const USAGE = "usage: o2b brain architect <project-path> [--vault V] [--progress] [--json]";
 

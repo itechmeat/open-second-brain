@@ -28,7 +28,7 @@ import {
 } from "../../src/core/rules/scoped-rules.ts";
 import { resolveInstallationSecret } from "../../src/core/config.ts";
 import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 

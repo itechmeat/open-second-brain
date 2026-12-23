@@ -47,9 +47,10 @@
  * the view writer fold.
  */
 
-import type { StorePartition } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
-import { prepareRecords, type RejectedRecord } from "../../store/fold.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import { prepareRecords } from "../../store-engine/index.ts";
+import type { RejectedRecord } from "../../store/fold.ts";
 import { parseHlc } from "../../store-engine/index.ts";
 import { DREAM_OWNER_KINDS, foldDreamOwner, type DreamOwner } from "../owner/fold.ts";
 import {

@@ -32,7 +32,7 @@
  * as a missing one before anything is written.
  */
 
-import { normalizeAgentArgument } from "../../agent-identity.ts";
+import { normalizeAgentArgument } from "../../paths/index.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import {
   type FrontmatterChanges,
@@ -48,9 +48,8 @@ import {
   normalizeChainLink,
   readLifecycleState,
   SUPERSEDED_BY_KEY,
-  SUPERSEDE_DEFAULT_REASON,
-  tombstone,
-} from "./tombstone.ts";
+} from "../../paths/index.ts";
+import { SUPERSEDE_DEFAULT_REASON, tombstone } from "./tombstone.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { authorityFromOrigin } from "../../store/dual-write.ts";
 import {
@@ -63,7 +62,7 @@ import {
   type MemoryTarget,
 } from "./memory-target.ts";
 import { BRAIN_DECISIONS_REL, BRAIN_LOG_REL } from "../../brain/path-constants.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { isTombstoneHost, type LifecycleRetargetWikilinks, type TombstoneHost } from "./host.ts";
 
 import { stripWikilinkDecoration } from "../../brain/wikilink.ts";

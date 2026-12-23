@@ -34,7 +34,7 @@ import type {
   PageEgressFacts,
   VerdictPairInput,
 } from "../decision-model/index.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { readLanePage } from "../store/lane-pages.ts";
 import { parseFrontmatter } from "../vault.ts";
 import type { TensionNoteWalk, TensionRecord, TensionWalkFilesPolicy } from "./tensions.ts";

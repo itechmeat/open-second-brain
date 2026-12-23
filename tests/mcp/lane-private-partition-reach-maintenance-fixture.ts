@@ -13,15 +13,11 @@ import { expect } from "bun:test";
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { skillProposalPendingPath, skillProposalRejectedPath } from "../../src/core/brain/paths.ts";
 import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLanePage,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLanePage, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION, call, localServer } from "./lane-private-partition-reach-writes-fixture.ts";

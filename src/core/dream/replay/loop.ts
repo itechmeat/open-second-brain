@@ -20,7 +20,8 @@
 
 import { SafeguardAbortError, type Safeguard } from "../../brain/policy/index.ts";
 import type { CrossTopicLedger, RollupLedger } from "./window-ledgers.ts";
-import type { DreamOptions, DreamRunSummary, DreamWarning } from "../dream-types.ts";
+import type { DreamOptions, DreamRunSummary } from "../dream-types.ts";
+import type { DreamWarning } from "../../brain/types.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { isoDateAt } from "../../paths/index.ts";
 import type { BrainConfig } from "../../brain/types.ts";
@@ -42,10 +43,10 @@ import {
   effectsOf,
   encodeFrozen,
   policyDigest,
-  WINDOW_PLAN_VERSION,
   type FrozenWindow,
   type WindowPlanBody,
 } from "./plan.ts";
+import { WINDOW_PLAN_VERSION } from "./records.ts";
 import { reconcileLateEvidence } from "./reconcile.ts";
 import { mergeWindowSummaries } from "../dream-summary.ts";
 import { BootstrapIncompleteError, runBootstrap } from "./bootstrap.ts";

@@ -46,13 +46,9 @@ import {
   GITIGNORE_GUARD_FILE,
   type GitignoreGuardStatus,
 } from "../brain/gitignore-guard.ts";
-import {
-  BRAIN_ROOT_REL,
-  brainConfigPath,
-  brainDirs,
-  brainManualPath,
-  vaultRelative,
-} from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { brainConfigPath, brainDirs, brainManualPath } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { vaultIdentityPath, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
 import { BRAIN_CONFIG_SCHEMA_VERSION, formatPrimaryAgentYamlValue } from "../paths/index.ts";
@@ -71,7 +67,7 @@ import { storeOnlyMode } from "../store/store-only.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 
 const STARTER_TARGETS = ["preferences", "retired", "inbox", "log"] as const;
 

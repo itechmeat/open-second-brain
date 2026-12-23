@@ -23,12 +23,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../store/appender.ts";
-import { AUTHORITY_FIELD } from "../store/constants.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
 import { foldLaneEntries, LANE_ENTRY_REMOVE_KIND, laneEntryKey } from "../store/lane-records.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import type { StoreRecord } from "../store/envelope.ts";
-import type { StorePartition } from "../store/constants.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { BRAIN_PROCEDURAL_MEMORY_REL } from "../brain/path-constants.ts";
 import { machineStatePathIn } from "../state/machine-state.ts";
 import type { MigrationPlace } from "./place.ts";

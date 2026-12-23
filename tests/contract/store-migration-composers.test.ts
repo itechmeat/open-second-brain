@@ -14,10 +14,10 @@ import {
   storeMachinePlace,
   readDeviceId,
   resolveAgentName,
-  DEVICE_ID_ENV,
   resolveDeviceId,
   resolveVault,
 } from "../../src/core/config.ts";
+import { DEVICE_ID_ENV } from "../../src/core/paths/index.ts";
 import { dreamTransitionImport, ownerCopies, viewSteps } from "../../src/cli/helpers.ts";
 import { viewPassSteps } from "../../src/core/maintenance/view-pass-steps.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";

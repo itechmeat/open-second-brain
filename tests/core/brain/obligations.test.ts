@@ -21,11 +21,13 @@ import {
   removeObligation,
   resolveObligationTarget,
   showObligation,
+} from "../../../src/core/commitments/obligations.ts";
+import {
   ObligationError,
   ObligationOccurrenceDone,
-} from "../../../src/core/commitments/obligations.ts";
+} from "../../../src/core/commitments/obligation-occurrence.ts";
 import { BrainSnapshotError, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import {
   clearOriginChannel,
   ORIGIN_CHANNEL,
@@ -34,7 +36,7 @@ import {
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { wholeLaneStoreFold } from "../../../src/core/store/lane-fold-cache.ts";
-import { LaneEntryChangedError } from "../../../src/core/store/lane-standing.ts";
+import { LaneEntryChangedError } from "../../../src/core/store/lane-authority.ts";
 import { readStoreEntities } from "../../../src/core/store/read/store-entities.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";

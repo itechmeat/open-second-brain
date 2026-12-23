@@ -22,7 +22,8 @@ import { join } from "node:path";
 
 import { pledgePath } from "../../src/core/brain/paths.ts";
 import { pledgeSlugCandidates } from "../../src/core/commitments/pledges.ts";
-import { laneEntryInPrivate, removeLanePage } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { removeLanePage } from "../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

@@ -40,12 +40,12 @@
  * takes text from a caller. The two mechanisms do not overlap.
  */
 
-import {
-  manifestForJson,
-  type CliCommandManifest,
-  type CliFlagManifest,
-  type CliRootManifest,
-} from "./command-manifest.ts";
+import { manifestForJson } from "./command-manifest.ts";
+import type {
+  CliCommandManifest,
+  CliFlagManifest,
+  CliRootManifest,
+} from "./registrations/compose.ts";
 
 /** Indent of an entry line; the parity parser keys on it. */
 const ENTRY_INDENT = "  ";

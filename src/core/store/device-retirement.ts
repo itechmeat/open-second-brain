@@ -12,7 +12,7 @@
 
 import { latestRetirements } from "../store-engine/index.ts";
 import { compareCodeUnits } from "./compare.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 
 /** The latest human retirement of each device, in fold order: the store engine's rule. */
 export { latestRetirements };

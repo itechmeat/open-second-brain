@@ -15,7 +15,7 @@ import { cmdBrainExplorer } from "../../src/cli/brain/verbs/explorer.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { bindVaultToStore } from "../../src/core/vault-adapter/vault-binding.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";

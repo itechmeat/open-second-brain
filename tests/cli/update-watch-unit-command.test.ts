@@ -33,7 +33,8 @@ import {
   pulseWatchFiles,
 } from "../../src/core/pages/pulse/watch-state.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { vaultStoreRoot } from "../../src/core/store/store-paths.ts";
 import { processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";

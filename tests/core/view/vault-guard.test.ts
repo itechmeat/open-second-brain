@@ -14,9 +14,10 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createNote, CreateNoteError } from "../../../src/core/brain/notes/create-note.ts";
+import { createNote } from "../../../src/core/brain/notes/create-note.ts";
+import { CreateNoteError } from "../../../src/core/paths/index.ts";
 import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.ts";
-import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.ts";
+import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/paths/index.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

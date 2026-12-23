@@ -12,7 +12,7 @@ import {
   eventsWindowBounds,
   selectClaimEvents,
 } from "../../../../src/core/claims/truth/events-window.ts";
-import { isoSecond } from "../../../../src/core/brain/time.ts";
+import { isoSecond } from "../../../../src/core/paths/index.ts";
 import { TRUTH_SCHEMA_VERSION, type ClaimEvent } from "../../../../src/core/claims/truth/types.ts";
 
 function claimEvent(

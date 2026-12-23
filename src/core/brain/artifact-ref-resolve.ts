@@ -15,7 +15,7 @@ import { isAbsolute, join } from "node:path";
 import { existsSync, statSync } from "node:fs";
 
 import { pathIsInside, posixRel, vaultRelative } from "../path-safety.ts";
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import {
   laneFoldIncomplete,
   type LaneFolded,
@@ -26,8 +26,9 @@ import { LANE_ENTRY_ID_MAX, laneEntryKey } from "../store/lane-records.ts";
 import { memoryEntities, memoryFromStore, memoryRelOf } from "../store/read/memory-ids.ts";
 import type { StoreEntities } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
-import { BRAIN_DECISIONS_REL, BRAIN_SOURCES_REL, type BrainDirs, brainDirs } from "./paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_DECISIONS_REL, BRAIN_SOURCES_REL } from "./path-constants.ts";
+import { type BrainDirs, brainDirs } from "./paths.ts";
 import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "./wikilink.ts";
 
 /**

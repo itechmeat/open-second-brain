@@ -36,14 +36,13 @@
  * gives the same list.
  */
 
+import { normalizeSchemaToken, splitCompoundSchemaKey } from "../text/index.ts";
 import {
-  normalizeSchemaToken,
   pulseNameEntryProblem,
   pulseNamesValueProblem,
-  splitCompoundSchemaKey,
   splitPulseNameEntry,
 } from "./setting-grammar.ts";
-import type { StoreRecord } from "./envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { recordAuthority, RegisterSet, TOMBSTONE, type RegisterState } from "./fold.ts";
 import {
   SETTING_ENTRY_KIND,

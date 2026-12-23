@@ -10,12 +10,12 @@ import { toPosix } from "../../core/path-safety.ts";
 import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
 import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
-import { isoSecond } from "../../core/brain/time.ts";
+import { isoSecond } from "../../core/paths/index.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, contextVault, type ServerContext } from "../tool-contract.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceBool } from "../coerce.ts";
 import {
   CountGuardError,
@@ -29,7 +29,7 @@ import {
   type Operation,
   type Safeguard,
 } from "../../core/brain/policy/index.ts";
-import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { callerEnv } from "../../core/runtime/index.ts";
 
 /**
  * Read the shared `--expect` / `--strict` count-guard arguments from an MCP

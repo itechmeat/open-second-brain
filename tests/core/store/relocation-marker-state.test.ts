@@ -17,13 +17,11 @@ import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { STORE_RELOCATED_FILE } from "../../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
 import { relocationRunning } from "../../../src/core/store/relocation-marker.ts";
-import {
-  inspectStore,
-  openStore,
-  RelocatedStoreUnavailableError,
-} from "../../../src/core/store/store-open.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { RelocatedStoreUnavailableError } from "../../../src/core/store-engine/index.ts";
 import { pendingRelocation, relocateStore } from "../../../src/core/store/store-relocation.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {

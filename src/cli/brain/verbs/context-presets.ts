@@ -5,7 +5,8 @@ import {
   suggestContextPreset,
   type ContextPresetCurrentConfig,
 } from "../../../core/delivery/context-presets.ts";
-import { CliError, parse } from "../helpers.ts";
+import { CliError } from "../../argparse.ts";
+import { parse } from "../helpers.ts";
 
 export async function cmdBrainContextPresets(argv: string[]): Promise<number> {
   const subcommand = argv[0];

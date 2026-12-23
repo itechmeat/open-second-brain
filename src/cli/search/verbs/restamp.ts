@@ -46,7 +46,8 @@ import { Database } from "bun:sqlite";
 import { compareStamps, formatStampMismatch } from "../../../core/integrity/index.ts";
 import { SearchError, type SearchGroupsOf } from "../../../core/search/index.ts";
 import { info, ok } from "../../output.ts";
-import { flagBoolean, parseFlags, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
+import { flagBoolean, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
 import { closeDatabase } from "../../../core/sqlite-close.ts";
 
 /** What one restamp run concluded, before it is rendered. */

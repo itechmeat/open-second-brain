@@ -3,15 +3,14 @@ import { describe, expect, test } from "bun:test";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_CONFIDENCE,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_LOG_EVENT_KIND_SET,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
-  BRAIN_SIGNAL_SIGN,
   BRAIN_SNAPSHOT_REASON,
   BRAIN_SNAPSHOT_REASONS,
   isBrainSnapshotReason,
 } from "../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SIGN } from "../../src/core/paths/index.ts";
 import type {
   BrainApplyEvidenceLogEvent,
   BrainConfig,

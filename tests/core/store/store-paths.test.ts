@@ -12,27 +12,23 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  STORE_RELOCATED_FILE,
-  STORE_ROOT_CONFIG_KEY,
-  STORE_ROOT_ENV,
-  STORE_VAULT_DIR,
-} from "../../../src/core/store/constants.ts";
+import { STORE_RELOCATED_FILE } from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import {
   blobPath,
   blobStamp,
   defaultStoreRoot,
   deviceStateDirFor,
-  isPathInside,
-  partitionDir,
   resolveStoreRoot,
   shardPath,
-  shardRelPath,
   StoreRootInsideVaultError,
   isVaultStoreRoot,
   storeRootForbiddenInVault,
   type StoreRootSource,
 } from "../../../src/core/store/store-paths.ts";
+import { isPathInside } from "../../../src/core/fs/index.ts";
+import { partitionDir, shardRelPath } from "../../../src/core/store-engine/index.ts";
 
 const posixSource = (over: Partial<StoreRootSource> = {}): StoreRootSource => ({
   platform: "linux",

@@ -34,7 +34,7 @@ import {
   resetTuningMarkCache,
 } from "../../../src/core/decision-model/eval/mark.ts";
 import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
-import type { PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import type { PlatformDirsEnv } from "../../../src/core/paths/index.ts";
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { resetDecisionSpendCache } from "../../../src/core/decision-model/record.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";

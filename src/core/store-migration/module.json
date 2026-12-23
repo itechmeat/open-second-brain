@@ -35,10 +35,6 @@
       "until": "core/audit claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/freeze-marker.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/idempotency-ledger.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -156,10 +152,6 @@
     },
     {
       "imports": "core/store/constants.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/device-retirement.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
@@ -311,16 +303,8 @@
       "until": "core/text claims this file and the import uses its door"
     },
     {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/vault-adapter/vault-binding.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/vault-unexaminable.ts",
-      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/vault.ts",

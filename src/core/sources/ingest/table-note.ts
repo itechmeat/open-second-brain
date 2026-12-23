@@ -27,7 +27,7 @@ import {
   stripPrivateRegions,
 } from "../../redactor.ts";
 import { countChunkTokens } from "../../text/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { SOURCE_FORMAT, sourceFormatOf } from "./source-formats.ts";
 
 /** Data rows rendered at most; the rest are counted, not shown. */

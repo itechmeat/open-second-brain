@@ -19,7 +19,8 @@ import { LOCAL_EMBEDDING_MODEL } from "../embeddings/signature.ts";
 import { dropVecTable, ensureVecTable } from "../schema.ts";
 import type { PropertyPushdown, SearchKind } from "../property-pushdown.ts";
 import { pushdownSqlFragment } from "../property-pushdown.ts";
-import { SearchError, type ResolvedEmbeddingConfig, type SearchErrorCode } from "../types.ts";
+import { SearchError, type SearchErrorCode } from "../search-error.ts";
+import type { ResolvedEmbeddingConfig } from "../types.ts";
 import { assertValidVector } from "../vector-guard.ts";
 import {
   deleteState,

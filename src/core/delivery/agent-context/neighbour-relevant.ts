@@ -14,8 +14,8 @@
  */
 
 import { decisionModelModeFor } from "../../decision-model/config.ts";
-import type { ResolvedDecisionModelConfig } from "../../decision-model/config-types.ts";
-import type { DecisionNoulQuestion, DecisionProvider } from "../../decision-model/contract.ts";
+import type { ResolvedDecisionModelConfig } from "../../decision-model/index.ts";
+import type { DecisionNoulQuestion, DecisionProvider } from "../../decision-model/index.ts";
 import {
   NEIGHBOUR_RELEVANT_QUESTIONS,
   TOPIC_DECISION_LIMITS,
@@ -23,8 +23,9 @@ import {
 import { mayStartRequest } from "../../decision-model/request-floor.ts";
 import { runDecision } from "../../decision-model/run.ts";
 import { appliedThreshold } from "../../decision-model/use-thresholds.ts";
-import { buildCandidateState, clip, type StateCandidate } from "../../decision-model/state.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { buildCandidateState, clip } from "../../decision-model/state.ts";
+import type { StateCandidate } from "../../decision-model/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../../redactor.ts";
 import type { NeighbourCandidate } from "./neighbours.ts";
 import { mayShareRecord } from "../../decision-model/egress-guard.ts";

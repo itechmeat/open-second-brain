@@ -101,7 +101,7 @@ import {
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 import { assertVaultNotFrozen, WRITE_LANE, type WriteLane } from "./freeze-marker.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** Marker schema version. Bumped only on an incompatible field change. */
 export const VAULT_IDENTITY_SCHEMA_VERSION = 1;

@@ -28,11 +28,8 @@ import {
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { recordDeadEnd } from "../../../src/core/claims/dead-ends.ts";
 import type { BrainPreference } from "../../../src/core/brain/types.ts";
-import {
-  BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-} from "../../../src/core/brain/types.ts";
+import { BRAIN_APPLY_RESULT, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import type { DeadEndEntry } from "../../../src/core/claims/dead-ends.ts";
 
 const NOW = new Date("2026-05-20T00:00:00Z");

@@ -20,7 +20,7 @@ import {
   SOURCE_HASH_MAX_BYTES,
   SourceTrustError,
 } from "../../../../src/core/sources/intake/source-trust.ts";
-import { INTAKE_TRUST } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { INTAKE_TRUST } from "../../../../src/core/text/index.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 
 const sha256 = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");

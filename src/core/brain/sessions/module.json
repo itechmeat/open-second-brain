@@ -13,10 +13,6 @@
   ],
   "exceptions": [
     {
-      "imports": "core/agent-identity.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/audit/continuity/store.ts",
       "until": "core/audit claims this file and the import uses its door"
     },

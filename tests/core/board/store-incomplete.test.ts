@@ -27,7 +27,8 @@ import {
   type BoardWrite,
   type BoardWriteAnswer,
 } from "../../../src/core/board/write.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { TOPIC_STREAM } from "../../../src/core/topics/constants.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";

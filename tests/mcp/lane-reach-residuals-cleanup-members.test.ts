@@ -20,7 +20,7 @@ import { join } from "node:path";
 
 import { storeMemoryPageAt } from "../../src/core/rules/memory-pages.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

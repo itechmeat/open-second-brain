@@ -15,7 +15,7 @@ import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { STORE_DUAL_WRITE_ENV } from "../../../src/core/store/constants.ts";
 import { join } from "node:path";
 
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import {
   migrationCheck,
   SYNC_COPIES_KEPT_CODE,
@@ -31,7 +31,7 @@ import { archiveSyncCopies, syncCopiesListPath } from "../../../src/core/store-m
 import { retainedSyncCopies } from "../../../src/core/store-migration/sync-leftovers.ts";
 import { rmSync } from "node:fs";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import {

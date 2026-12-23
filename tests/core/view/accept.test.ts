@@ -11,7 +11,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { isLargeEdit } from "../../../src/core/view/accept.ts";
-import { catchUp, partitionRecords } from "../../../src/core/view/catch-up.ts";
+import { catchUp } from "../../../src/core/view/catch-up.ts";
+import { partitionRecords } from "../../../src/core/store/catch-up.ts";
 import { sharedPreferences } from "../../../src/core/view/pages.ts";
 import {
   runViewPass,
@@ -21,7 +22,7 @@ import {
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";

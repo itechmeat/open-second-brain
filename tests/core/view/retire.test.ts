@@ -26,7 +26,7 @@ import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { capturePage, NotAPageFileError } from "../../../src/core/view/page-io.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";

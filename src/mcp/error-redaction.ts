@@ -18,9 +18,9 @@
 import { realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 
-import { TRANSPORT_REACH, type TransportReach } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../core/paths/index.ts";
 import { redactRawOutput } from "../core/redactor.ts";
-import { sortedDistinctLiterals } from "../core/brain/secrets/secret-ref.ts";
+import { sortedDistinctLiterals } from "../core/egress/literals.ts";
 
 function withRealpath(path: string): string[] {
   const out = [path];

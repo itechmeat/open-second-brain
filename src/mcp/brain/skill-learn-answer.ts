@@ -31,7 +31,8 @@ import {
   type SkillProposalLearnResult,
 } from "../../core/surface/skill-proposals.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
-import { laneEntryInPrivate, lanePageExists } from "../../core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../core/store/lane-entry-store.ts";
+import { lanePageExists } from "../../core/store/lane-pages.ts";
 
 /** The pages of the proposal an id names, or null for an id of another shape. */
 function pagesOf(vault: string, id: string): string[] | null {

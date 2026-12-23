@@ -16,9 +16,9 @@ import "../../core/maintenance/board-dream-work.ts";
 import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
-import { sortedReplacer } from "../helpers.ts";
-import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { sortedReplacer } from "../sorted-replacer.ts";
+import { restrictToOwner } from "../../core/runtime/index.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 
 export const DREAM_STATUS_USAGE =
   "usage: o2b dream status [--vault <path>] [--config <file>] [--json]";

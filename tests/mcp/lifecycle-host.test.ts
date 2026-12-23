@@ -16,7 +16,7 @@ import { readDecisionChangeReceipts } from "../../src/core/commitments/decisions
 import { storePagesIn } from "../../src/core/rules/memory-pages.ts";
 import { removeLegacy } from "../core/store-migration/fixtures/outcome.ts";
 import { runMigration } from "../core/store-migration/fixtures/migrate.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { writeFrontmatter } from "../../src/core/vault.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";

@@ -60,7 +60,7 @@
 import { relative } from "node:path";
 
 import { retiredPageKeys } from "../../paths/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
 import {
@@ -82,7 +82,7 @@ import {
   sourceContentHashFrontmatter,
   untrustedSourceFrontmatter,
   type IntakeTrust,
-} from "../../rules/trust/untrusted-provenance.ts";
+} from "../../text/index.ts";
 import {
   renderProvenanceSection,
   sourceIdentityHash,

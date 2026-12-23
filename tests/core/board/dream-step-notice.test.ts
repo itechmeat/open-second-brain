@@ -23,7 +23,7 @@ import {
   renderLogEntryBlock,
   type BrainLogEntry,
 } from "../../../src/core/brain/log.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/paths/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../../src/core/serving/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

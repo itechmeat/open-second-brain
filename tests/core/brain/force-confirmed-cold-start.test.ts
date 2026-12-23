@@ -46,7 +46,7 @@ import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/regis
 import { listLogDates, readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { parsePreference, writePreference } from "../../../src/core/rules/preference.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { searchMembers } from "../../helpers/search-members.ts";

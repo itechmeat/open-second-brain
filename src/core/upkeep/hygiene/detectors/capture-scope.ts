@@ -57,7 +57,7 @@ import { join, posix, relative, sep } from "node:path";
 
 import { listVaultNotePaths } from "../../../vault.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../../../store/lane-pages.ts";
-import type { FrontmatterMap } from "../../../types.ts";
+import type { FrontmatterMap } from "../../../text/index.ts";
 import {
   BRAIN_DISTILLATIONS_REL,
   BRAIN_ENTITIES_REL,

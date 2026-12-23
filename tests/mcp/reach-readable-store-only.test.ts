@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { readableAtContextReach } from "../../src/mcp/brain/reach-readable.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";

@@ -7,7 +7,8 @@
  */
 
 import { extractId } from "./../wikilink.ts";
-import { BRAIN_APPLY_RESULT, BRAIN_LOG_EVENT_KIND, type BrainLogEventKind } from "./../types.ts";
+import { BRAIN_APPLY_RESULT, type BrainLogEventKind } from "./../types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import type { TemporalEvent } from "./types.ts";
 
 /** Status transition entry shared by daily / weekly briefs. */

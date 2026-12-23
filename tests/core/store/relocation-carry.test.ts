@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import * as fsAtomic from "../../../src/core/fs-atomic.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
-import { STORE_LOCKS_DIR } from "../../../src/core/store/constants.ts";
+import { STORE_LOCKS_DIR } from "../../../src/core/store-engine/index.ts";
 import { blobPath } from "../../../src/core/store/store-paths.ts";
 import * as localLock from "../../../src/core/store/local-lock.ts";
 import {

@@ -1,8 +1,13 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { memoryFromStore, storePagesIn } from "../rules/memory-pages.ts";
-import { BRAIN_INBOX_REL, BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../brain/paths.ts";
+import { memoryFromStore } from "../store/read/memory-ids.ts";
+import { storePagesIn } from "../rules/memory-pages.ts";
+import {
+  BRAIN_INBOX_REL,
+  BRAIN_PREFERENCES_REL,
+  BRAIN_RETIRED_REL,
+} from "../brain/path-constants.ts";
 import type { ActivityWindow } from "./activity-git.ts";
 
 export interface VaultDelta {

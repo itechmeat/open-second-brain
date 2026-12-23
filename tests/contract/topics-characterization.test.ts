@@ -15,7 +15,7 @@ import { openInstall } from "../../src/core/install/index.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { shellWord } from "../../src/core/shell-quote.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
-import type { TopicPlanningReport } from "../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../src/core/dream/index.ts";
 import { readTopicsOf } from "../../src/core/topics/read.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

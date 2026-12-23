@@ -10,15 +10,14 @@ import {
   STORE_BODY_MAX_DEPTH,
   STORE_FORMAT_VERSION,
   STORE_LINE_CAP_BYTES,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
+import { buildRecord, canonicalBodyText } from "../../../src/core/store/envelope.ts";
 import {
-  buildRecord,
-  canonicalBodyText,
   EnvelopeError,
   type RecordBody,
   type StoreRecord,
-} from "../../../src/core/store/envelope.ts";
+} from "../../../src/core/store-engine/index.ts";
 import { writeBlob } from "../../../src/core/store/blobs.ts";
 import {
   classifyMissingShard,

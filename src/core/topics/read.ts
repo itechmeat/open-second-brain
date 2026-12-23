@@ -20,11 +20,11 @@
 import { recordSessionOf } from "../text/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import type { StorePartition } from "../store/constants.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StorePartition } from "../store-engine/index.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import {
   TOPIC_ASSIGN_KIND,
   TOPIC_SPLIT_KIND,

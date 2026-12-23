@@ -2,9 +2,10 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import type { SignalLifecycle } from "../store/fold-signals.ts";
-import { memoryFromStore } from "./memory-pages.ts";
+import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { storeRetiredRecords, storeSignalRecords } from "./memory-page-records.ts";
-import { brainDirs, vaultRelative } from "../brain/paths.ts";
+import { brainDirs } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
 import { parseRetired } from "./preference.ts";
 import { parseSignal } from "./signal.ts";
 import type { BrainRetired, BrainSignal } from "../brain/types.ts";

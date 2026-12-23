@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { openInstall } from "../../src/core/install/index.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { changedPaths, treeEntries } from "../helpers/vault-digest.ts";
 import { card, milestone, pledge, topic, writeSource } from "../core/board/fixtures/projection.ts";

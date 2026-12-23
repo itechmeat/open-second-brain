@@ -8,7 +8,7 @@
  * `dictionary.ts`. The adapter only projects and translates.
  */
 import { openPulse, type PulseFold } from "../../../src/core/pulse/index.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import {
   T,
   comparedBoard,

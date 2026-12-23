@@ -35,18 +35,12 @@ import { lstatSync } from "node:fs";
 
 import { sameDevIno } from "../../fs/index.ts";
 
-import type { StorePartition } from "../constants.ts";
-import type { StoreRecord } from "../envelope.ts";
-import {
-  fromCaller,
-  replacedShards,
-  rethrowCaller,
-  scanShard,
-  shardScanGap,
-  type Compaction,
-} from "../reader.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
+import { fromCaller, replacedShards, rethrowCaller, scanShard, shardScanGap } from "../reader.ts";
+import type { Compaction } from "../../store-engine/index.ts";
 import { listShards } from "../shard-list.ts";
-import { partitionDir, type StreamRef } from "../store-paths.ts";
+import { partitionDir, type StreamRef } from "../../store-engine/index.ts";
 import { hashRange } from "./stream-read.ts";
 
 /** Where a read of one shard stopped. */

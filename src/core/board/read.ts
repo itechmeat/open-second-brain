@@ -30,11 +30,8 @@
  */
 
 import { privateWithheld } from "../store/caller-reach.ts";
-import {
-  SETTING_BOARD_CAPTURE,
-  SETTING_BOARD_INBOX_EXPIRY_DAYS,
-  type StorePartition,
-} from "../store/constants.ts";
+import { SETTING_BOARD_CAPTURE, SETTING_BOARD_INBOX_EXPIRY_DAYS } from "../store/constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { heldPartitionsChecked, type StoreHandle } from "../store/store-open.ts";
@@ -49,7 +46,8 @@ import {
   REFUSAL_LOCAL_ONLY,
   TOPIC_STREAM,
 } from "./constants.ts";
-import { foldBoard, type BoardFold, type BoardPlacedRecord, type BoardTopicFold } from "./fold.ts";
+import { foldBoard } from "./fold.ts";
+import type { BoardFold, BoardPlacedRecord, BoardTopicFold } from "./fold-types.ts";
 
 export { BOARD_NEEDS_PRIVATE };
 

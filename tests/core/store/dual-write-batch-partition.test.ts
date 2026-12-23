@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { PartitionUnavailableError } from "../../../src/core/store/appender.ts";
+import { PartitionUnavailableError } from "../../../src/core/store-engine/index.ts";
 import { appendStoreRecords, type DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";

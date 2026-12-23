@@ -21,10 +21,10 @@
 
 import { Semaphore } from "./embeddings/http-util.ts";
 import { search } from "./search.ts";
-import { resolvedTransportReach, type TransportReach } from "../graph/transport-reach.ts";
+import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
 import { BLOCKED_TIER_ERROR_CODE, type BlockedCapabilityTier } from "./capability-tier.ts";
 import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "./vocabulary.ts";
-import { SearchError } from "./types.ts";
+import { SearchError } from "./search-error.ts";
 import type { ReindexStartInput, ResolvedSearchConfig, SearchOutcome } from "./types.ts";
 
 /** Default rank depth for hit@k / reciprocal rank. */

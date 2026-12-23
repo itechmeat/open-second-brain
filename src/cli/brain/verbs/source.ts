@@ -9,7 +9,9 @@
 import { resolve } from "node:path";
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { fail, normalizeFlagString, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { parse, resolveBrainVault } from "../helpers.ts";
 
 export async function cmdBrainSource(argv: string[]): Promise<number> {
   const action = argv[0];

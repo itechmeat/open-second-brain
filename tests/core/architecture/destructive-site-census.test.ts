@@ -136,7 +136,7 @@ import {
   isRecoverabilityBlocker,
   isRecoveryCoverage,
   RECOVERABILITY_STATE,
-} from "../../../src/core/rules/gates/recoverability.ts";
+} from "../../../src/core/paths/index.ts";
 import { type LexedSource, lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");

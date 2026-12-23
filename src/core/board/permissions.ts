@@ -17,7 +17,7 @@
 
 import { authorityRank, isAuthority } from "../store/fold.ts";
 import type { Authority } from "../store/constants.ts";
-import type { RecordBody } from "../store/envelope.ts";
+import type { RecordBody } from "../store-engine/index.ts";
 import {
   AGENT_ACCEPTED_ORIGINS,
   AGENT_INBOX_ORIGINS,

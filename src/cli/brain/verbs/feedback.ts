@@ -10,23 +10,13 @@ import { computeDedupHash } from "../../../core/brain/dedup-hash.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
 import { appendLogEvent, mirrorReportFields } from "../../../core/brain/log.ts";
-import { isoDate, isoSecond } from "../../../core/brain/time.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  BRAIN_PREFERENCE_STATUS,
-  BRAIN_SIGNAL_SIGN,
-} from "../../../core/brain/types.ts";
+import { isoDate, isoSecond } from "../../../core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SIGN } from "../../../core/paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../../core/brain/types.ts";
 import { renderPrefLink } from "../../../core/brain/wikilink.ts";
 import { isStoreOnly } from "../../../core/store/store-only.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  okJson,
-  openRulePolicy,
-  parse,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { brainVerbContext, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 
 import type { SubjectWrite, RuleSubjectRead } from "../../../core/rules/index.ts";
 

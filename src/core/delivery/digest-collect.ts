@@ -11,11 +11,11 @@ import { logEntriesAtReach, logEntryAtReach } from "../brain/log-events-at-reach
 import { computeAgentSummary } from "./digest-agent-summary.ts";
 import { findMergeCandidates } from "../rules/merge-candidates.ts";
 import { computeMostApplied } from "../rules/most-applied.ts";
-import { BRAIN_RETIRED_REL, brainDirs, vaultRelative } from "../brain/paths.ts";
-import {
-  collectMaintenanceActions,
-  type MaintenanceCollectError,
-} from "../upkeep/maintenance/collect.ts";
+import { BRAIN_RETIRED_REL } from "../brain/path-constants.ts";
+import { brainDirs } from "../brain/paths.ts";
+import { vaultRelative } from "../path-safety.ts";
+import { collectMaintenanceActions } from "../upkeep/maintenance/collect.ts";
+import type { MaintenanceCollectError } from "../rules/index.ts";
 import {
   loadActiveMostAppliedSafe,
   loadIntegrityConfigSafe,
@@ -36,10 +36,10 @@ import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { logDayReader } from "../brain/log-days.ts";
 import {
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
 } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import type { BrainRetired } from "../brain/types.ts";
 import type {
   DigestReplay,

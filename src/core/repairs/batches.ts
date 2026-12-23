@@ -32,12 +32,15 @@
  */
 
 import { personRuleProblem, PERSON_FACETS, RULE_ABOUT } from "../rules/rule-subject.ts";
-import { ClassifyError, ownerWordsOf, type ClassifyItem } from "../rules/rule-classify.ts";
+import { ClassifyError, ownerWordsOf } from "../rules/rule-classify.ts";
+import type { ClassifyItem } from "../rules/index.ts";
 import { projectKey } from "../rules/rule-subject-place.ts";
-import type { RuleSubjectRead } from "../rules/rule-subject-store.ts";
+import type { RuleSubjectRead } from "../rules/index.ts";
 import { newUlid } from "../store/ulid.ts";
-import { BATCHES_FILE, readJsonObject, repairsPath, writeJsonObject } from "./local-state.ts";
-import { foldRepairUndos, isExempt } from "./records.ts";
+import { BATCHES_FILE, writeJsonObject } from "./local-state.ts";
+import { readJsonObject, repairsPath } from "../store/device-state-files.ts";
+import { foldRepairUndos } from "../store/repair-records.ts";
+import { isExempt } from "./records.ts";
 import {
   prefilterOf,
   prefTarget,

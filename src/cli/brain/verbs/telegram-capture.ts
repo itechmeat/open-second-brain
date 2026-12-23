@@ -23,13 +23,12 @@ import {
 } from "../../../core/sources/capture/telegram-capture.ts";
 import {
   brainVerbContext,
-  fail,
   markerGrammarOperation,
-  ok,
   parse,
   resolveBrainAgent,
   usageError,
 } from "../helpers.ts";
+import { fail, ok } from "../../output.ts";
 
 const ACTIONS = ["run", "catchup"] as const;
 

@@ -18,8 +18,8 @@ import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
 import * as guard from "../../src/core/store/lane-reach-guard.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { laneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
 import {
-  laneEntryInPrivate,
   moveLanePage,
   readLaneText,
   removeLanePage,

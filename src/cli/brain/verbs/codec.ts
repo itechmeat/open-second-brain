@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 
 import { compress, expand } from "../../../core/text/index.ts";
-import { fail, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
+import { parse } from "../helpers.ts";
 import { readStdinText } from "../../stdin.ts";
 
 /**

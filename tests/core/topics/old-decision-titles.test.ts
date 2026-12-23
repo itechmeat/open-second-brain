@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { runMigration } from "../store-migration/fixtures/migrate.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { logEventRecord } from "../../../src/core/store/dual-write-records.ts";
 import { laneEntryRecord } from "../../../src/core/store/lane-records.ts";
@@ -25,7 +25,7 @@ import {
   catchUpSettings,
   catchUpWhere,
   partitionRecords,
-} from "../../../src/core/view/catch-up.ts";
+} from "../../../src/core/store/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
 import { claimSettled, claimViewWriter, foldViewWriter } from "../../helpers/view-writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

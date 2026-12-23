@@ -83,14 +83,14 @@ import { readFileSync } from "node:fs";
 import { listVaultPages, parseFrontmatter } from "../vault.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { BRAIN_PENDING_REL, isUnderBrainRoot } from "./path-constants.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import { hasUntrustedSourceMarker } from "../rules/trust/untrusted-provenance.ts";
 import { BRAIN_CAPTURE_KIND } from "../sources/capture/capture-note.ts";
 import { BRAIN_SOURCE_KIND } from "../sources/ingest/ingest.ts";
 import { BRAIN_DISTILLATION_KIND } from "../sources/distill/claim.ts";
 import { BRAIN_ENTITY_KIND, BRAIN_ENTITY_STATUS } from "../claims/entities/types.ts";
-import { PROVENANCE_LEVELS } from "../sources/provenance/provenance.ts";
-import { fencedLineMask } from "../sources/source-links.ts";
+import { PROVENANCE_LEVELS } from "../text/index.ts";
+import { fencedLineMask } from "../text/index.ts";
 import {
   MARKDOWN_STRUCTURE_KIND,
   detectMarkdownStructure,
@@ -99,7 +99,8 @@ import {
   type MarkerGrammarPort,
   requireMarkerGrammar,
 } from "./text/neutralize-markdown.ts";
-import type { FrontmatterMap, VaultPage } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
+import type { VaultPage } from "../types.ts";
 
 /** Where the review queue holds staged copies, `/`-separated and vault-relative. */
 const PENDING_DIR = `${BRAIN_PENDING_REL}/`;

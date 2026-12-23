@@ -11,11 +11,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { listContinuityRecords } from "../../../src/core/audit/continuity/store.ts";
-import {
-  emitRecallTelemetry,
-  listRecallTelemetry,
-  RECALL_CHANNEL,
-} from "../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../../src/core/audit/continuity/telemetry-facts.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { partitionRecords, switchDevice } from "./store-only/fixtures.ts";

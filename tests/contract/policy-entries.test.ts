@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 
 import { BOARD_LOCAL_REACH_ONLY } from "../../src/mcp/brain/board-tools.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { SETTING_SET_KIND, SETTING_UNSET_KIND } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { mcpHarness, type McpHarness } from "../helpers/in-process-mcp.ts";

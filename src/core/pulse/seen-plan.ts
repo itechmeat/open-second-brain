@@ -25,7 +25,8 @@
 
 import { isUlid } from "../store-engine/index.ts";
 import { PULSE_STRINGS } from "./i18n.ts";
-import { transition, type PlanContext, type PlannedRecord } from "./outcomes.ts";
+import { transition } from "./outcomes.ts";
+import type { PlanContext, PlannedRecord } from "./change-context.ts";
 
 /** The owner's mark: the item, and the newest change the page showed for it (`null`: none). */
 export interface PulseSeenMark {

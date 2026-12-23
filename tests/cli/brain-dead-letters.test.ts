@@ -48,7 +48,7 @@ import { DEAD_LETTER_ITEM_VERDICT } from "../../src/core/upkeep/dead-letter-reco
 import { verdictText } from "../../src/cli/brain/verbs/dead-letters.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { freezeVault } from "../../src/core/brain/policy/freeze.ts";
-import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { importSessionRecall } from "../../src/core/brain/session-recall.ts";
 import {

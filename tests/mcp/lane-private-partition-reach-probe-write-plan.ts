@@ -24,11 +24,8 @@ import {
 } from "../../src/core/brain/paths.ts";
 import { writeSkillAcceptJournal } from "../../src/core/surface/skill-accept-journal.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import {
-  laneEntryInPrivate,
-  removeLanePage,
-  writeLanePage,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { removeLanePage, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import type { MCPServer } from "../../src/mcp/server.ts";
 import type { ToolDefinition } from "../../src/mcp/tool-contract.ts";
 import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";

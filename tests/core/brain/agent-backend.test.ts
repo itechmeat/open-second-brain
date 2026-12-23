@@ -21,10 +21,7 @@ import {
 } from "../../../src/core/brain/agent-backend/registry.ts";
 import { claudeMemoryBackend } from "../../../src/core/brain/agent-backend/claude.ts";
 import { parseClaudeMemoryFile } from "../../../src/core/brain/claude-memory-parser.ts";
-import {
-  renderPreferenceFromMemory,
-  slugifyMemoryName,
-} from "../../../src/core/brain/claude-memory-render.ts";
+import { renderPreferenceFromMemory, slugifyMemoryName } from "../../../src/core/paths/index.ts";
 import { defaultMemoryDir } from "../../../src/core/brain/claude-memory-paths.ts";
 import { importClaudeMemory } from "../../../src/core/brain/import-claude-memory.ts";
 

@@ -87,12 +87,8 @@ import type { DegradationNotice } from "../integrity/index.ts";
 import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../audit/metrics.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
-import {
-  OPERATION,
-  progressCounter,
-  withProgressAsync,
-  type ProgressCounter,
-} from "../brain/progress.ts";
+import { OPERATION } from "../brain/policy/index.ts";
+import { progressCounter, withProgressAsync, type ProgressCounter } from "../brain/progress.ts";
 import { extractEntities } from "./entities.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 
@@ -105,23 +101,26 @@ import {
 } from "./store/writer-lock.ts";
 import {
   describeUnreadableIndex,
-  embeddingAbiFixCommand,
-  formatEmbedderRecordContradiction,
-  formatEmbeddingAbiDrift,
-  peekPendingVectorsSync,
-  peekVisibilityColumnCensus,
-  readEmbedderRecordCensusSync,
-  readEmbeddingAbiSync,
-  runtimeEmbeddingAbi,
-  indexedSnapshotStale,
-  Store,
   CHUNKER_VERSION_STATE_KEY,
   EMBEDDING_PREFIX_QUERY_STATE_KEY,
   EMBEDDING_PREFIX_PASSAGE_STATE_KEY,
   LAST_FULL_INDEX_AT_STATE_KEY,
   LAST_INDEXED_AT_STATE_KEY,
   LINK_RESOLUTION_PENDING_STATE_KEY,
-} from "./store.ts";
+} from "./store/state.ts";
+import {
+  embeddingAbiFixCommand,
+  formatEmbeddingAbiDrift,
+  readEmbeddingAbiSync,
+  runtimeEmbeddingAbi,
+} from "./store/embedding-abi.ts";
+import {
+  formatEmbedderRecordContradiction,
+  readEmbedderRecordCensusSync,
+} from "./store/embedder-audit.ts";
+import { peekPendingVectorsSync } from "./store/counts.ts";
+import { peekVisibilityColumnCensus } from "./store/visibility-tag.ts";
+import { indexedSnapshotStale, Store } from "./store.ts";
 import {
   LATEST_SCHEMA_VERSION,
   REINDEX_COMMAND,
@@ -141,17 +140,18 @@ import {
   waitForStagingReaders,
 } from "./build-progress.ts";
 import { purgeStoreRecords } from "./brain-store/ingest.ts";
-import { STORE_INDEX_GENERATION_KEY, STORE_RECORD_PATH_PREFIX } from "./brain-store/constants.ts";
+import { STORE_INDEX_GENERATION_KEY } from "./brain-store/constants.ts";
+import { STORE_RECORD_PATH_PREFIX } from "../sources/provenance/store-record-path.ts";
 import {
   callableVisibilitySurfaces,
   excludedCallableVisibilitySurfaces,
 } from "./visibility-surface-registry.ts";
-import type { ChunkInput, LinkInput } from "./store.ts";
+import type { ChunkInput } from "./store/chunks.ts";
+import type { LinkInput } from "./store/links.ts";
 import type { ChunkHoldExclusion, PendingVectorScope } from "./store/chunks.ts";
 import {
   chunkWindowDiagnosticCode,
   CHUNK_HOLD_REASON,
-  SearchError,
   type ChunkWindowCensus,
   type EmbedderRecordCensus,
   type HeldChunkRecord,
@@ -165,9 +165,10 @@ import {
   type ResolvedSearchConfig,
   type VisibilityHonestyFinding,
 } from "./types.ts";
+import { SearchError } from "./search-error.ts";
 import type { ValidityWindow } from "./validity.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { closeDatabase } from "../sqlite-close.ts";
 import { renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
 import {

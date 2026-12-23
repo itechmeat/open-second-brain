@@ -44,16 +44,14 @@ import { readFileSync } from "node:fs";
 
 import { emitTokenImpact, TOKEN_COUNT_METHOD } from "../audit/token-impact.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
-import {
-  decisionModelModeFor,
-  type ResolvedDecisionModelConfig,
-} from "../decision-model/config.ts";
-import {
-  decisionTokenImpactSource,
-  type DecisionModelMode,
-  type DecisionProvider,
-  type DecisionResponse,
-} from "../decision-model/contract.ts";
+import { decisionModelModeFor } from "../decision-model/config.ts";
+import type { ResolvedDecisionModelConfig } from "../decision-model/index.ts";
+import { decisionTokenImpactSource } from "../decision-model/contract.ts";
+import type {
+  DecisionModelMode,
+  DecisionProvider,
+  DecisionResponse,
+} from "../decision-model/index.ts";
 import {
   SKILLS_FINAL_MIN,
   SKILLS_NEEDS_ANY_MIN,
@@ -65,9 +63,10 @@ import {
   SKILLS_STAGE2_MIN_REMAINING_MS,
   SKILLS_TURN_CLIP_CHARS,
 } from "../decision-model/questions.ts";
-import { runDecision, type DecisionRunResult } from "../decision-model/run.ts";
+import { runDecision } from "../decision-model/run.ts";
+import type { DecisionRunResult } from "../decision-model/index.ts";
 import { buildCandidateState, mayLeaveMachine } from "../decision-model/state.ts";
-import { pageVisibility } from "../graph/visibility.ts";
+import { pageVisibility } from "../paths/index.ts";
 import { privateRegionTexts, stripPrivateRegions } from "../redactor.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import {

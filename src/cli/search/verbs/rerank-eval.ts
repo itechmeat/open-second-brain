@@ -29,10 +29,8 @@ import {
   decisionThresholdsPathFor,
   resolveDecisionModelConfig,
 } from "../../../core/decision-model/config.ts";
-import {
-  buildDecisionModelReport,
-  type DecisionModelUseSummary,
-} from "../../../core/decision-model/diagnostics.ts";
+import { buildDecisionModelReport } from "../../../core/decision-model/diagnostics.ts";
+import type { DecisionModelUseSummary } from "../../../core/decision-model/index.ts";
 import type {
   RecallBenchmarkQueryResult,
   RecallBenchmarkReport,
@@ -40,12 +38,11 @@ import type {
   RerankEvalGateResult,
   ResolvedRerankConfig,
 } from "../../../core/search/index.ts";
+import { CliError, parseFlags } from "../../argparse.ts";
 import {
-  CliError,
   flagBoolean,
   flagString,
   isIntegerWithin,
-  parseFlags,
   resolveConfig,
   resolveConfigPath,
   VAULT_FLAGS,

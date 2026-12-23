@@ -12,7 +12,7 @@
  */
 
 import "../core/maintenance/board-dream-work.ts";
-import { resolvedTransportReach, TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
+import { resolvedTransportReach, TRANSPORT_REACH } from "../core/paths/index.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { openTopics } from "../core/topics/index.ts";
 import { runTopicShowWithPage } from "../core/view/topic-show.ts";

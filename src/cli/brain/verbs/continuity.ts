@@ -29,7 +29,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { join, resolve } from "node:path";
 
-import type { PlannedFile } from "../../../core/brain/claude-memory-plan.ts";
+import type { PlannedFile } from "../../../core/paths/index.ts";
 import { loadNormalizedContinuityRecords } from "../../../core/audit/continuity/read-model.ts";
 import { promoteHostMemory } from "../../../core/audit/continuity/promote-host-memory.ts";
 import {
@@ -53,7 +53,8 @@ import {
   renderAtifTrajectories,
 } from "../../../core/audit/continuity/export-atif.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../core/version.ts";
-import { brainVerbContext, fail, openRulePolicy, parse, usageError } from "../helpers.ts";
+import { brainVerbContext, openRulePolicy, parse, usageError } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import {

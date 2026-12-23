@@ -19,7 +19,7 @@ import type { RetrievalTrustRefusal } from "../../rules/index.ts";
 import type { SearchReadOperations } from "./request.ts";
 import { applyRelationPolarityPhase } from "../graph-phases.ts";
 import { clamp01 } from "../../math.ts";
-import { isVisible, pageVisibility } from "../../graph/visibility.ts";
+import { isVisible, pageVisibility } from "../../paths/index.ts";
 import { SUPERSEDED_BY_RELATION } from "../../graph/relation-vocab.ts";
 import {
   couplingVerdict,
@@ -40,24 +40,26 @@ import { applyReinforceBoost, loadReinforceStrengths } from "../reinforce.ts";
 import { applyCrossEncoderRerank } from "../rerank/index.ts";
 import { applyRelationalRerankPin } from "./relational-arm.ts";
 import type { DecisionRerankExtras } from "../rerank/decision-model.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import {
   applyReachFilter,
-  isPathReadableAtReach,
   readCachedFrontmatter,
+  supersedeFadeAdjuster,
+} from "../result-filters.ts";
+import {
+  isPathReadableAtReach,
   readCachedFrontmatterEntry,
   storedMemoryPageText,
-  supersedeFadeAdjuster,
-  type FrontmatterCache,
-} from "../result-filters.ts";
+} from "../../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
 import { isPathOwnerVisible, sendableVisibility } from "../../sources/provenance/reach-read.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
 import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { Store } from "../store.ts";
+import type { BrainSearchResult } from "../search-result.ts";
 import type {
-  BrainSearchResult,
   ResolvedSearchConfig,
   SearchOptions,
   StructuredRecallQueryDocument,

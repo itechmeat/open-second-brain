@@ -16,15 +16,12 @@ import { join } from "node:path";
 
 import { writePreference, type WritePreferenceInput } from "../../src/core/rules/preference.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
-import {
-  BRAIN_CONFIDENCE,
-  BRAIN_PREFERENCE_STATUS,
-  BRAIN_SIGNAL_SIGN,
-} from "../../src/core/brain/types.ts";
+import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { SCHEMA_TOOLS } from "../../src/mcp/schema-tools.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.

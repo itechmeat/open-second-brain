@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { buildHandoffNote, writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { parseFrontmatterTextWithNotices } from "../../../src/core/vault.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";

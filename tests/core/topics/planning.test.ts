@@ -14,15 +14,14 @@ import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { STORE_ROOT_ENV, type StorePartition } from "../../../src/core/store/constants.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import type { StorePartition } from "../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import {
-  runAutoTopicPlanning,
-  topicPlanLockTarget,
-  type TopicPlanningReport,
-} from "../../../src/core/topics/planning.ts";
+import { runAutoTopicPlanning, topicPlanLockTarget } from "../../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../../src/core/dream/index.ts";
 import {
   claimSettled,
   claimViewWriter,

@@ -55,8 +55,8 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardAbortError,
 } from "../../../core/brain/policy/index.ts";
-import { isoSecond } from "../../../core/brain/time.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../core/brain/types.ts";
+import { isoSecond } from "../../../core/paths/index.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { advisoryIsLegal, emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { shellQuote } from "../../cron-recipe.ts";
@@ -67,12 +67,12 @@ import {
   flagBoolean,
   flagString,
   flagStrings,
-  parseFlags,
   resolveConfig,
   resolveConfigPath,
   searchAdvisoryStream,
   VAULT_FLAGS,
 } from "../helpers.ts";
+import { parseFlags } from "../../argparse.ts";
 
 /**
  * The state this verb leaves an operator in when work remains: an index

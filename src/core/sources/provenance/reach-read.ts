@@ -17,13 +17,14 @@ import {
   quotesReadable,
 } from "../../vault.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
-import { isBrainLogRel, isCompiledDigestRel } from "../../brain/paths.ts";
+import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
-import type { FrontmatterMap } from "../../types.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../graph/visibility.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
-import { storeRecordPages, type StoreMemoryPage } from "../../rules/memory-pages.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
+import { storeRecordPages } from "../../rules/memory-pages.ts";
+import type { StoreMemoryPage } from "../../rules/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import type { CachedFrontmatter, FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { isStoreRecordPath } from "./store-record-path.ts";

@@ -18,7 +18,7 @@ import { runNeighbourRelevant } from "../../../src/core/delivery/agent-context/n
 import { resolveDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
 import { MIN_REQUEST_MS } from "../../../src/core/decision-model/request-floor.ts";
 import { foldTopics, type TopicState } from "../../../src/core/topics/fold.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { formatHlc } from "../../../src/core/store-engine/index.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";

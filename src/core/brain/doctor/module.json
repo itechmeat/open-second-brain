@@ -10,6 +10,7 @@
     "core/claims",
     "core/decision-model",
     "core/dream",
+    "core/fs",
     "core/integrity",
     "core/paths",
     "core/rules",
@@ -22,10 +23,6 @@
     "core/view"
   ],
   "exceptions": [
-    {
-      "imports": "core/agent-identity.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
     {
       "imports": "core/audit/attestation/record.ts",
       "until": "core/audit claims this file and the import uses its door"
@@ -199,10 +196,6 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/transport-reach.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/path-safety.ts",
       "until": "core/fs claims this file and the import uses its door"
     },
@@ -236,10 +229,6 @@
     },
     {
       "imports": "core/sources/provenance/page-origin.ts",
-      "until": "core/sources claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/sources/source-links.ts",
       "until": "core/sources claims this file and the import uses its door"
     },
     {
@@ -283,15 +272,7 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/store/envelope.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
       "imports": "core/store/fold-settings.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/fold.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
@@ -395,20 +376,12 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/validate.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/vault-adapter/vault-binding.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/vault-unexaminable.ts",
-      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/vault.ts",

@@ -17,7 +17,8 @@ import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
-import { BRAIN_PREFERENCE_STATUS, BRAIN_SIGNAL_SIGN } from "../../src/core/brain/types.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../src/core/paths/index.ts";
 
 let tmp: string;
 let vault: string;

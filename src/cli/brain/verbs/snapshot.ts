@@ -18,7 +18,8 @@ import {
   isBrainSnapshotReason,
   type BrainSnapshotReason,
 } from "../../../core/brain/types.ts";
-import { brainVerbContext, fail, ok, parse, usageError } from "../helpers.ts";
+import { brainVerbContext, parse, usageError } from "../helpers.ts";
+import { fail, ok } from "../../output.ts";
 import {
   renderDerivedStoreCoverage,
   renderSnapshotListingFailure,

@@ -55,7 +55,7 @@
  * last count names such a record in the report.
  */
 
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import {
   appendFileSync,
   cpSync,
@@ -70,11 +70,11 @@ import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
-  BRAIN_ROOT_REL,
   BRAIN_SNAPSHOT_EXCLUDED_ENTRIES,
   BRAIN_SNAPSHOTS_REL,
   SECRET_FOLDERS,
 } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
   atomicCopyFileSync,
   atomicWriteFileSync,
@@ -91,13 +91,14 @@ import { extractSnapshotToTemp } from "../snapshots/snapshot.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { withoutReferenceJudging } from "../store/reference-privacy.ts";
 import { appendRecord } from "../store/appender.ts";
-import { AUTHORITY_FIELD, LEDGER_ROW_KIND } from "../store/constants.ts";
-import { type StoreRecord } from "../store/envelope.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import { LEDGER_ROW_KIND } from "../store/constants.ts";
+import { type StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { clearSwitchMarker, deviceSwitchedHere } from "../store/store-only.ts";
 import { unbindVaultFromStore } from "../vault-adapter/vault-binding.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   backupVaultMismatch,
@@ -159,12 +160,9 @@ import { claims, isTransientLegacyFile } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
 import { MigrationScratch, type SpillMap } from "./spill-map.ts";
 import type { LegacyItem } from "./destinations.ts";
-import {
-  DEVICE_UNSWITCHED_KIND,
-  legacyTreeRemovedRecords,
-  MIGRATION_STREAM,
-  migratedMark,
-} from "./migration-records.ts";
+import { DEVICE_UNSWITCHED_KIND, MIGRATION_STREAM } from "../store/switch-facts.ts";
+import { legacyTreeRemovedRecords } from "./migration-records.ts";
+import { migratedMark } from "../store/lane-records.ts";
 import { readMigrationGate, recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
 import {

@@ -30,7 +30,7 @@ import {
   type TakenItem,
 } from "../../src/core/dream/queue/queue.ts";
 import { dream } from "./dream.ts";
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { STANDING_MARK } from "../../src/core/topics/verdicts.ts";
 
 /** The store's device holds the dream owner role, settled. */

@@ -11,16 +11,17 @@ import { dirname, join } from "node:path";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
 import { catchUpBrainStore } from "../../../src/core/search/brain-store/catch-up.ts";
 import { brainChanges } from "../../../src/core/search/brain-store/changes.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { buildRecord, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { shardPath } from "../../../src/core/store/store-paths.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

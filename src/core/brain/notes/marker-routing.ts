@@ -35,7 +35,8 @@ import {
   type SkillMarker,
 } from "./inline.ts";
 import type { FactMarkerPolicy } from "./note-walk.ts";
-import { preferencePath, vaultRelative } from "../paths.ts";
+import { preferencePath } from "../paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 
 /**
  * The marker kinds this module has a destination for. Callers gate on

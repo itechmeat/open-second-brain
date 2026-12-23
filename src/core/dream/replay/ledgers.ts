@@ -15,7 +15,7 @@
 import { existsSync } from "node:fs";
 
 import { canonicalJson, sha256Hex } from "../../integrity/index.ts";
-import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
+import { compareRecords, type StoreRecord } from "../../store-engine/index.ts";
 import {
   CROSS_TOPIC_LEDGER_VERSION,
   readCrossTopicLedger,

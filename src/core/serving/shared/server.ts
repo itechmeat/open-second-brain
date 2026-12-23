@@ -47,7 +47,7 @@ import { lstatSync, renameSync, unlinkSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
 import { isAbsolute, resolve } from "node:path";
 
-import { writerSessionKey } from "../../delivery/agent-context/session-identity.ts";
+import { writerSessionKey } from "../../text/index.ts";
 import {
   type ConnectionContext,
   connectionFrom,

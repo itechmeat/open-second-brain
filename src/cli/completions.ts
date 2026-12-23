@@ -1,9 +1,5 @@
-import {
-  allFlagNames,
-  commandNames,
-  nestedCommandGroups,
-  type CliRootManifest,
-} from "./command-manifest.ts";
+import { allFlagNames, commandNames, nestedCommandGroups } from "./command-manifest.ts";
+import type { CliRootManifest } from "./registrations/compose.ts";
 
 export const COMPLETION_SHELLS = [
   "bash",

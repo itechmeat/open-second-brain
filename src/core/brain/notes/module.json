@@ -13,10 +13,6 @@
   ],
   "exceptions": [
     {
-      "imports": "core/agent-identity.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/audit/continuity/emit.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
@@ -113,18 +109,6 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/graph/agent-scope.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/privacy-markers.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/graph/visibility.ts",
-      "until": "core/graph claims this file and the import uses its door"
-    },
-    {
       "imports": "core/origin-channel.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
@@ -199,10 +183,6 @@
     {
       "imports": "core/store/store-write.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/types.ts",
-      "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/vault-adapter/index.ts",

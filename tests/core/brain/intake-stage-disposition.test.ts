@@ -52,8 +52,8 @@ import {
   applyPendingLane,
   listPendingLane,
 } from "../../../src/core/brain/notes/pending/pending-lanes.ts";
-import { REVIEW_LANE } from "../../../src/core/brain/policy/write-gate.ts";
-import { WriteRefusedError } from "../../../src/core/rules/write-disposition.ts";
+import { REVIEW_LANE } from "../../../src/core/paths/index.ts";
+import { WriteRefusedError } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 
 let vault: string;

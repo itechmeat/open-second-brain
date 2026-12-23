@@ -21,7 +21,8 @@ import { resolveAgentName } from "../../src/core/config.ts";
 import { appendStoreRecords } from "../../src/core/store/dual-write.ts";
 import { entryRecord } from "../../src/core/store/lane-entry-store.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {

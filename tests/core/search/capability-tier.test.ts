@@ -38,10 +38,8 @@ import {
   semanticCapabilityLabel,
 } from "../../../src/core/search/capability-tier.ts";
 import { SEMANTIC_VECTOR_CODE } from "../../../src/core/search/vocabulary.ts";
-import {
-  providerProducesVectors,
-  type EmbeddingProvider,
-} from "../../../src/core/search/embeddings/contract.ts";
+import { providerProducesVectors } from "../../../src/core/egress/provider-vectors.ts";
+import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
 import { NullProvider } from "../../../src/core/search/embeddings/null-provider.ts";
 import { indexCheck, indexVault } from "../../../src/core/search/indexer.ts";
 import { PROVIDER_PROBE } from "../../../src/core/search/provider-probe.ts";

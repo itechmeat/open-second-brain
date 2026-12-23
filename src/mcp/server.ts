@@ -14,8 +14,8 @@ import type {
   ToolScope,
   TransportRuntime,
 } from "../core/serving/index.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
 import {
-  ConfigReadError,
   deviceConfigSecretData,
   discoverConfig,
   installNamedSecretResolver,
@@ -23,7 +23,7 @@ import {
   resolveMcpRouteMetricsEnabled,
   machinePlace,
 } from "../core/config.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
 import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
 import {
   openDream,
@@ -35,7 +35,7 @@ import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/route-scope.ts";
 import { assertKnownArguments } from "./argument-guard.ts";
-import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
+import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import {
   MigrationInProgressError,
   type MigrationRefusalRecorder,
@@ -95,7 +95,6 @@ import { evaluateToolSurface, findTool } from "./tools.ts";
 import {
   VAULT_REQUIRED_CODE,
   vaultRequiredToolMessage,
-  type RequestIdentity,
   type RuleScopeSources,
   type ServerContext,
   type ToolCapabilityReport,
@@ -103,6 +102,7 @@ import {
   type VaultMissing,
   openRulePolicy,
 } from "./tool-contract.ts";
+import type { RequestIdentity } from "../core/serving/index.ts";
 import { withConfigFile } from "../core/paths/index.ts";
 import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
 import { assertOutputContract } from "./output-contract.ts";
@@ -114,14 +114,14 @@ import {
   resolveNamedSecret,
   resolvedSecretLiterals,
 } from "../core/brain/secrets/secret-resolver.ts";
-import type { InstallTargetId } from "../core/runtime/host-facts.ts";
-import type { HarnessId } from "../core/rules/scoped-rules.ts";
+import type { InstallTargetId } from "../core/paths/index.ts";
+import type { HarnessId } from "../core/paths/index.ts";
 import { resolveHarnessScope } from "../core/brain/scope-identity.ts";
 import {
   resolvedTransportReach,
   TRANSPORT_REACH,
   type TransportReach,
-} from "../core/graph/transport-reach.ts";
+} from "../core/paths/index.ts";
 import { boardStoreSource } from "../core/maintenance/board-store.ts";
 
 // Entry code wires the named-secret resolver into the configuration's

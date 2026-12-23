@@ -1,7 +1,7 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/policy", "core/runtime"],
+  "allow": ["core/brain/policy", "core/paths", "core/runtime", "core/text"],
   "exceptions": [
     {
       "imports": "core/audit/attestation/store-facts.ts",

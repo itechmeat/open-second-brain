@@ -5,12 +5,12 @@ import { join } from "node:path";
 
 import {
   checkpointPath,
-  checkpointingEnabled,
   clearCheckpoint,
   computePlanId,
   readCheckpoint,
   recordCompleted,
 } from "../../../../src/core/sources/ingest/checkpoint.ts";
+import { checkpointingEnabled } from "../../../../src/core/brain/checkpoint-store.ts";
 
 function setupVault(): string {
   return mkdtempSync(join(tmpdir(), "o2b-ckpt-"));

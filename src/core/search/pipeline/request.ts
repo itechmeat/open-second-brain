@@ -23,7 +23,7 @@ import {
 } from "../temporal-intent.ts";
 import { resolveTimeRange, type ResolvedTimeRange } from "../time-range.ts";
 import { applyTunedParameters, loadTunedParameters } from "../tuning-store.ts";
-import { SearchError } from "../types.ts";
+import { SearchError } from "../search-error.ts";
 import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { LinkGraphSnapshotGroup } from "../../brain/link-graph/index.ts";
 import type { ClaimsEntityReadsGroup, ClaimsSchemaPackGroup } from "../../claims/index.ts";

@@ -4,19 +4,12 @@ import {
   BrainUpgradeError,
   BrainUpgradeStoreOnlyError,
   upgradeBlockedByStore,
-  type UpgradePlan,
   type UpgradeReads,
 } from "../../../core/maintenance/upgrade.ts";
+import type { UpgradePlan } from "../../../core/maintenance/index.ts";
 import { basename } from "node:path";
-import {
-  brainVerbContext,
-  describeErrorChain,
-  fail,
-  ok,
-  okJson,
-  parse,
-  upgradeRenderers,
-} from "../helpers.ts";
+import { brainVerbContext, parse, upgradeRenderers } from "../helpers.ts";
+import { describeErrorChain, fail, ok, okJson } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
 import { info } from "../../output.ts";
 import {
@@ -31,11 +24,11 @@ import {
   describeSelfHealUpgradeFailure,
   readSelfHealUpgradeFailure,
   recordSelfHealUpgradeFailure,
-  type SelfHealUpgradeFailure,
 } from "../../../core/maintenance/self-heal-upgrade-state.ts";
+import type { SelfHealUpgradeFailure } from "../../../core/store-migration/index.ts";
 import { storeMachinePlace } from "../../../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../../../core/store/store-paths.ts";
-import { processFacts } from "../../../core/runtime/process-identity.ts";
+import { processFacts } from "../../../core/runtime/index.ts";
 import { machineStateRoot } from "../../../core/state/machine-state.ts";
 
 /** The report of the store migration, loaded before the upgrade writes. */

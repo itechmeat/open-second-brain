@@ -4,7 +4,8 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import { buildRecord, type StoreRecord } from "../../../../src/core/store/envelope.ts";
+import { buildRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { foldDreamOwner } from "../../../../src/core/dream/owner/fold.ts";
 import { DREAM_OWNER_RECORD_KINDS } from "../../../../src/core/dream/owner/constants.ts";
 import { shippedFormatDoc } from "../../../../src/core/store/format-doc.ts";

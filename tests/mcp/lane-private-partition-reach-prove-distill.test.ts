@@ -18,8 +18,9 @@ import { join } from "node:path";
 import { sourceIdentityHash } from "../../src/core/sources/provenance/provenance.ts";
 import { distillationPagePath } from "../../src/core/brain/paths.ts";
 import { wholeLaneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import { laneEntryInPrivate, moveLanePage } from "../../src/core/store/lane-pages.ts";
-import { slugify, titleKeySlug } from "../../src/core/vault.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { moveLanePage } from "../../src/core/store/lane-pages.ts";
+import { slugify, titleKeySlug } from "../../src/core/text/index.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   callJson,

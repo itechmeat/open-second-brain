@@ -19,14 +19,10 @@
 
 import { runRecallBenchmark } from "./benchmark.ts";
 import type { RecallBenchmarkDataset, RecallBenchmarkReport } from "./benchmark.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import type { ResolvedDecisionModelConfig } from "../decision-model/index.ts";
-import {
-  SearchError,
-  type ReindexStartInput,
-  type ResolvedRerankConfig,
-  type ResolvedSearchConfig,
-} from "./types.ts";
+import { SearchError } from "./search-error.ts";
+import type { ReindexStartInput, ResolvedRerankConfig, ResolvedSearchConfig } from "./types.ts";
 
 export interface RerankEvalGateOptions {
   /** Rank depth for the benchmark (defaults to the benchmark default). */

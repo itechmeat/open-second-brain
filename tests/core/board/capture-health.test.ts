@@ -22,7 +22,7 @@ import { BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
 import { setBrainSetting } from "../../../src/core/brain/policy/settings-write.ts";
 import * as streamRead from "../../../src/core/store/read/stream-read.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { newCardId } from "../../../src/core/board/records.ts";

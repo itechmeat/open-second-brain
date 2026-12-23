@@ -49,7 +49,7 @@ import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { vaultRelative } from "./pack-shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { defaultRetrievalPlanPack } from "./retrieval-plan-pack.ts";
 
 export function coerceNonNegativeNumber(name: string, raw: unknown): number | undefined {

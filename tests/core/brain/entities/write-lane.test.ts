@@ -37,7 +37,7 @@ import {
   upsertEntity,
 } from "../../../../src/core/claims/entities/registry.ts";
 import { BRAIN_ENTITY_STATUS } from "../../../../src/core/claims/entities/types.ts";
-import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/rules/trust/untrusted-provenance.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../../src/core/text/index.ts";
 
 let vault: string;
 let configHome: string;

@@ -40,10 +40,8 @@ import {
 import { MAINTENANCE_FAILURE_STREAK_LIMIT_DEFAULT } from "../../../../src/core/brain/policy/blocks/maintenance.ts";
 import { brainConfigPath } from "../../../../src/core/brain/paths.ts";
 import { SafeguardTimeoutError } from "../../../../src/core/brain/policy/safeguard.ts";
-import {
-  emitRecallTelemetry,
-  RECALL_CHANNEL,
-} from "../../../../src/core/search/recall-telemetry.ts";
+import { emitRecallTelemetry } from "../../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../../src/core/audit/gate-telemetry.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";

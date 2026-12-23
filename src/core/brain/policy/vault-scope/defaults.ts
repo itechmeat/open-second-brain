@@ -13,7 +13,7 @@
  * Anchored in docs/plans/2026-05-19-vault-scope-design.md §5.
  */
 
-import { STORE_VAULT_DIR } from "../../../store/constants.ts";
+import { STORE_VAULT_DIR } from "../../../fs/index.ts";
 import { BRAIN_SNAPSHOTS_REL } from "../../paths.ts";
 
 export { normalisePathSegments, pathCovers } from "../../../paths/index.ts";

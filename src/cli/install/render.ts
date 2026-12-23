@@ -19,15 +19,15 @@
  * pins the key set of all four.
  */
 
-import type { DataOwnership } from "../../core/install/ownership.ts";
-import type { FrictionDiff, FrictionMatrix } from "../../core/install/friction.ts";
+import type { DataOwnership } from "../../core/install/index.ts";
+import type { FrictionDiff, FrictionMatrix } from "../../core/install/index.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
 import type {
   ApplyResult,
   DetectResult,
   InstallPlan,
   VerifyResult,
-} from "../../core/install/types.ts";
+} from "../../core/install/index.ts";
 import type { PulseWatchUnitResult } from "./pulse-watch-unit.ts";
 
 /**

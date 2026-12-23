@@ -7,7 +7,8 @@ import { requirePolicyOperations } from "../../paths/index.ts";
 import type { ForgetPlanPort } from "../ports.ts";
 import { parseFrontmatter } from "../../vault.ts";
 import { storeLogDays } from "../../brain/log-days.ts";
-import { brainDirs, vaultRelative } from "../../brain/paths.ts";
+import { brainDirs } from "../../brain/paths.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { storeUnreachable } from "./store-unreachable.ts";
 
 export interface ForgetPlanEntry {

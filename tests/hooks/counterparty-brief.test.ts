@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { addPledge } from "../../src/core/commitments/pledges.ts";
 import { hookAuditDir } from "../../src/core/state/machine-state-paths.ts";
 import { upsertEntity } from "../../src/core/claims/entities/registry.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { readBriefDelivered } from "../../hooks/lib/injection-ledger.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { CHMOD_CANNOT_DENY, homeEnv } from "../helpers/platform.ts";

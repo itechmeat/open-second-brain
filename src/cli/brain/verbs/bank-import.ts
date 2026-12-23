@@ -4,13 +4,8 @@ import { readFileSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
 import type { GraphImportMode } from "../../../core/brain/portability/index.ts";
-import {
-  bankImportOperations,
-  brainVerbContext,
-  fail,
-  parse,
-  resolveBrainAgent,
-} from "../helpers.ts";
+import { bankImportOperations, brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
+import { fail } from "../../output.ts";
 
 const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
 

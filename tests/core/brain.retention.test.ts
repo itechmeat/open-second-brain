@@ -7,12 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import {
-  preferencePath,
-  processedSignalPath,
-  signalPath,
-  vaultRelative,
-} from "../../src/core/brain/paths.ts";
+import { preferencePath, processedSignalPath, signalPath } from "../../src/core/brain/paths.ts";
+import { vaultRelative } from "../../src/core/path-safety.ts";
 import { moveToRetired, writePreference } from "../../src/core/rules/preference.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { buildRetentionReview } from "../../src/core/rules/retention.ts";

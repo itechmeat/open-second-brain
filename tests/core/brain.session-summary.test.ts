@@ -13,10 +13,7 @@ import {
   SessionSummaryError,
   type SessionSummaryRecordRef,
 } from "../../src/core/brain/session-summary.ts";
-import {
-  resolveSessionScope,
-  SESSION_SCOPE_MAX_LENGTH,
-} from "../../src/core/brain/session-scope.ts";
+import { resolveSessionScope, SESSION_SCOPE_MAX_LENGTH } from "../../src/core/text/index.ts";
 import {
   listContinuityRecords,
   appendContinuityRecord,

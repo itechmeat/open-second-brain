@@ -22,8 +22,8 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   BRAIN_DISTILLATIONS_REL,
   BRAIN_REPORTS_REL,
-  brainConfigPath,
-} from "../../../src/core/brain/paths.ts";
+} from "../../../src/core/brain/path-constants.ts";
+import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import {
   ResponseShapeError,

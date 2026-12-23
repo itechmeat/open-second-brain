@@ -23,7 +23,7 @@ import {
   type DreamQueue,
   type ProduceSpec,
 } from "../../../../src/core/dream/queue/queue.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import {
   FIXTURE_CLOSED,
   registerFixtureOperations,

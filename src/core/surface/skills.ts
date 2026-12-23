@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 
-import type { FrontmatterValue } from "../types.ts";
+import type { FrontmatterValue } from "../text/index.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { firstLine } from "./descriptor.ts";
 import { defaultSkillsDir } from "./skills-dir.ts";

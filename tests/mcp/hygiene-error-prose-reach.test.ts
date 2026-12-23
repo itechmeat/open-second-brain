@@ -28,7 +28,7 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { manifestPath } from "../../src/core/sources/ingest/content-manifest.ts";
 import { HYGIENE_TOOLS } from "../../src/mcp/brain/hygiene-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
-import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
 let tmp: string;

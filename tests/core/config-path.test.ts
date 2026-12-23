@@ -10,12 +10,12 @@
 import { describe, expect, test } from "bun:test";
 import { join, win32 } from "node:path";
 
+import { defaultConfigPath } from "../../src/core/config.ts";
 import {
-  defaultConfigPath,
   resolveDefaultConfigPath,
   UnsupportedPlatformError,
   type ConfigPathEnv,
-} from "../../src/core/config.ts";
+} from "../../src/core/paths/index.ts";
 import { configBaseDir, processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 
 const HOME = "/home/tester";

@@ -65,7 +65,7 @@ import { providerProducesVectors } from "../../../egress/provider-vectors.ts";
 
 import { listLaneFiles, parseLanePage } from "../../../store/lane-pages.ts";
 import { compositeScopeKey, scopeFromFrontmatter } from "../../../scope-key.ts";
-import { BRAIN_SOURCES_REL } from "../../../brain/paths.ts";
+import { BRAIN_SOURCES_REL } from "../../../brain/path-constants.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS, roundScore } from "../../../brain/near-duplicate.ts";
 import { findSimilarPairs, tokenise } from "../../../text/index.ts";

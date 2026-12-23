@@ -10,7 +10,8 @@ import { join } from "node:path";
 
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { journalGet, loadJournal } from "../../../src/core/store-migration/journal.ts";
 import {
   dualWriteFromVault,

@@ -33,7 +33,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { EXPIRATION_DATE_FIELD } from "../../../src/core/rules/expiration.ts";
+import { EXPIRATION_DATE_FIELD } from "../../../src/core/store/constants.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");

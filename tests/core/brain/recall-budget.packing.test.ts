@@ -33,7 +33,7 @@ import {
   isPackingPolicy,
   PACKING_POLICIES,
   type RecallBudgetEntry,
-} from "../../../src/core/search/recall-budget.ts";
+} from "../../../src/core/audit/receipts/char-budget.ts";
 
 const page = (item: string, tokens: number): RecallBudgetEntry<string> => ({ item, tokens });
 

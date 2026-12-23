@@ -17,9 +17,9 @@ import { join } from "node:path";
 import {
   computeSchemaPackDigest,
   SCHEMA_MUTATION_AUDIT_ACTION,
-  SCHEMA_MUTATION_AUDIT_DIR,
   SCHEMA_PACK_DIGEST_FIELD,
 } from "../../../src/core/claims/schema-integrity.ts";
+import { SCHEMA_MUTATION_AUDIT_DIR } from "../../../src/core/audit/attestation/store-facts.ts";
 import {
   applySchemaMutations,
   previewSchemaMutations,

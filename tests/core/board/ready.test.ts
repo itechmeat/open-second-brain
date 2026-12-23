@@ -12,7 +12,7 @@ import { openInstall } from "../../../src/core/install/index.ts";
 import { newCardId, shortCardId } from "../../../src/core/board/records.ts";
 import { isReady, readyOrder, type ReadyOrderItem } from "../../../src/core/board/ready.ts";
 import { writeBoardRecords, type BoardWrite } from "../../../src/core/board/write.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import {
   boardRecords,

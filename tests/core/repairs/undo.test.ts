@@ -8,11 +8,11 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { foldQuarantine, REPAIR_UNDO_KIND } from "../../../src/core/repairs/records.ts";
+import { foldQuarantine, REPAIR_UNDO_KIND } from "../../../src/core/store/repair-records.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
 import { undoRepairs } from "../../../src/core/repairs/undo.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { fixture } from "./fixtures/leaked-test-samples.ts";
 import {
   cloneStore,

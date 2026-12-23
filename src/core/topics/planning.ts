@@ -54,7 +54,7 @@ import {
   type AppendInput,
   type AppendResult,
 } from "../store/appender.ts";
-import { type StorePartition, type StoreStream } from "../store/constants.ts";
+import { type StorePartition, type StoreStream } from "../store-engine/index.ts";
 import { readClock } from "../store/clock-store.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";

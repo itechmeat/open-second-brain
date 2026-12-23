@@ -24,7 +24,7 @@ import {
 } from "../../../../src/core/dream/queue/queue.ts";
 import { withDreamRunLock } from "../../../../src/core/dream/queue/run-record.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import {
   FIXTURE_CLOSED,
   registerFixtureOperations,

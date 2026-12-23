@@ -26,10 +26,10 @@ import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freez
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   FREEZE_MARKER_UNREADABLE_REASON,
-  frozenMarkerPath,
   readFreezeMarker,
   resetFreezeMarkerCache,
-} from "../../../src/core/brain/freeze-marker.ts";
+} from "../../../src/core/store/freeze-gate.ts";
+import { frozenMarkerPath } from "../../../src/core/brain/freeze-marker.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";

@@ -60,21 +60,15 @@ import {
 import { isViewPageText } from "../fs-atomic.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../graph/visibility.ts";
-import { hasPrivacyDenyMarker } from "../graph/privacy-markers.ts";
-import type { FrontmatterMap } from "../types.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../paths/index.ts";
+import { hasPrivacyDenyMarker } from "../paths/index.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "./vault-identity.ts";
 import { heldInStore, insideBrain } from "../store/lane-entry-store.ts";
-import {
-  lanePagesInStore,
-  listLaneTree,
-  parseLanePage,
-  readLaneEntrySnapshot,
-  withLaneLock,
-  writeLanePage,
-} from "../store/lane-pages.ts";
-import { BRAIN_ROOT_REL } from "./path-constants.ts";
+import { lanePagesInStore, readLaneEntrySnapshot } from "../store/lane-entry-store.ts";
+import { listLaneTree, parseLanePage, withLaneLock, writeLanePage } from "../store/lane-pages.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** U+FEFF, which may precede a page's opening fence (see vault.ts). */
 const BYTE_ORDER_MARK = 0xfeff;

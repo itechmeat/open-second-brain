@@ -5,7 +5,7 @@
  * wrote under the key `zz` that nobody adopted, and one item outside
  * every project; each with one open item.
  */
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref } from "./records.ts";
 
 export const MY_APP_ID = ref(at(0));

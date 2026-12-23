@@ -49,8 +49,9 @@ import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
 import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
-import type { StorePartition } from "../store/constants.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import {
   archiveSyncCopies,
   archiveUnparseable,
@@ -103,18 +104,20 @@ import {
 import {
   cohortBody,
   ownSwitchLacksCut,
-  deviceSwitchedBody,
   hasCohortRecord,
   latestOwnSwitch,
-  legacyDevices,
   standingDoneRecords,
-  MIGRATION_COHORT_KIND,
   MIGRATION_DONE_KIND,
+  migrationDoneBody,
+} from "./migration-records.ts";
+import {
+  deviceSwitchedBody,
+  legacyDevices,
+  MIGRATION_COHORT_KIND,
   DEVICE_SWITCHED_KIND,
   MIGRATION_STREAM,
-  migrationDoneBody,
   type PartitionCut,
-} from "./migration-records.ts";
+} from "../store/switch-facts.ts";
 import { legacyFileStamps, recordImportWatermark } from "./transition-watermark.ts";
 import {
   holdGateFor,

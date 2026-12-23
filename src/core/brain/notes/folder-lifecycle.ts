@@ -119,7 +119,8 @@ import {
   WIKILINK_RETARGET_POLICY_MEMBERS,
   retargetWikilinks,
 } from "./wikilink-retarget.ts";
-import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
+import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
@@ -130,9 +131,9 @@ import {
   namesSameEntry,
   relocateFileBytes,
   unreadAtReach,
-  type IndexEvidence,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
+import type { IndexEvidence } from "./index-refresh.ts";
 // The claim itself is NOT re-exported by `./lifecycle.ts` (only the
 // vocabulary and the evidence read are, for reporters): sibling writers
 // import it from the module that owns it, exactly as the create and

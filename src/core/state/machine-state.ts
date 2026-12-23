@@ -49,11 +49,12 @@
  * not brought back.
  */
 
-import { pathPresent } from "../vault-unexaminable.ts";
+import { pathPresent } from "../fs/index.ts";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
 import { ensureInsideVault } from "../path-safety.ts";
 import { switchMarkerStamp } from "../store/store-only.ts";

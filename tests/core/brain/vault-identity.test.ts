@@ -78,7 +78,7 @@ import {
 } from "../../../src/core/delivery/pinned.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { appendPrefAudit } from "../../../src/core/rules/pref-audit.ts";
-import type { RecallResultSet, RecallRetriever } from "../../../src/core/delivery/recall-inject.ts";
+import type { RecallResultSet, RecallRetriever } from "../../../src/core/search/index.ts";
 import { archivePage } from "../../../src/core/brain/recompile.ts";
 import { writeResearchReport } from "../../../src/core/sources/research/research.ts";
 import { writeRollupLedger } from "../../../src/core/dream/rollup-ladder.ts";

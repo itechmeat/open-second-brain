@@ -19,13 +19,12 @@ import {
 } from "../../../core/rules/trust/operator-summary.ts";
 import {
   brainVerbContext,
-  fail,
-  okJson,
   parse,
   openRulePolicy,
   doctorReadOperations,
   mergedLinkOperations,
 } from "../helpers.ts";
+import { fail, okJson } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";

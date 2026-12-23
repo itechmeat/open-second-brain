@@ -27,7 +27,7 @@ import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { STORE_PARTITIONS } from "../store/constants.ts";
+import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { foldLaneEntries, laneEntryRecord, laneEntryRemoveRecord } from "../store/lane-records.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { isPrivatePageFile } from "../store/private-page.ts";
@@ -35,7 +35,7 @@ import { protectionStore, StoreUnavailableError } from "../store/read/protection
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection } from "../store-engine/index.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { keepHeldFieldsInText, parseFrontmatterText, readPageToReplace } from "../vault.ts";
 import { brainStateDir, exactStatePath, validateSlug } from "./paths.ts";

@@ -12,7 +12,7 @@ import {
   MIGRATION_STREAM,
 } from "../../../../src/core/store-migration/migration-records.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../../src/core/store/store-only.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";

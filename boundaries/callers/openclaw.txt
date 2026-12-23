@@ -1,4 +1,3 @@
-src/core/agent-identity.ts
 src/core/config.ts
 src/core/doctor.ts
 src/core/identity-reminder.ts

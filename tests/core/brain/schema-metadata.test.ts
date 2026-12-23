@@ -13,14 +13,14 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../src/core/rules/preference.ts";
-import { resolveSchemaVocabulary } from "../../../src/core/claims/schema-vocab.ts";
+import { resolveSchemaVocabulary } from "../../../src/core/paths/index.ts";
 import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_RETIRED_REASON,
-  BRAIN_SIGNAL_SIGN,
 } from "../../../src/core/brain/types.ts";
+import { BRAIN_SIGNAL_SIGN } from "../../../src/core/paths/index.ts";
 
 let vault: string;
 

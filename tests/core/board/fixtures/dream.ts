@@ -17,7 +17,7 @@ import { readBoardDreamLogs } from "../../../../src/core/board/dream-reads.ts";
 import { configuredBoardStore } from "../../../../src/core/board/read.ts";
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
-import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../../src/core/store/store-handle.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../../brain/store-only/fixtures.ts";
 import { agentCapture } from "./capture.ts";

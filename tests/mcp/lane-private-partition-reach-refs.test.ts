@@ -26,11 +26,8 @@ import {
 } from "../../src/core/store/reference-privacy.ts";
 import { foldIncomplete } from "../../src/core/store/lane-entry-store.ts";
 import { laneStoreFold } from "../../src/core/store/lane-fold-cache.ts";
-import {
-  laneEntryInPrivate,
-  readLaneText,
-  writeLaneText,
-} from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { readLaneText, writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { listShards } from "../../src/core/store/shard-list.ts";
 import { makeLaneEnv, type LaneEnv, type LaneMode } from "../core/lanes/fixtures/lane-env.ts";

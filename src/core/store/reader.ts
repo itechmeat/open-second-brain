@@ -55,7 +55,7 @@ import {
   type ShardRead,
   type ShardScan,
 } from "../store-engine/index.ts";
-import { BLOB_REF_KEY } from "./constants.ts";
+import { BLOB_REF_KEY } from "../store-engine/index.ts";
 import { readBlob } from "./blobs.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "./clock-floor.ts";
 import { BODY_TOO_DEEP_REASON, bodyChecksum, bodyTooDeep } from "./envelope.ts";

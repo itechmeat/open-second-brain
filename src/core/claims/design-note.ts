@@ -45,7 +45,8 @@ import { ensureInsideVault } from "../path-safety.ts";
 
 import { titleIdentity, titleKeySlug } from "../vault.ts";
 import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
-import { BRAIN_TENSIONS_REL, decisionsDir } from "../brain/paths.ts";
+import { BRAIN_TENSIONS_REL } from "../brain/path-constants.ts";
+import { decisionsDir } from "../brain/paths.ts";
 import {
   assertResponseCheck,
   registerResponseCheck,

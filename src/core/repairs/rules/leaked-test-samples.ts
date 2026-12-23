@@ -43,7 +43,7 @@
 
 import { parseHlc } from "../../store-engine/index.ts";
 import { LOG_EVENT_KIND } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 import {
   foldLaneEntries,
   LANE_ENTRY_KIND,
@@ -57,7 +57,7 @@ import {
   PRODUCT_AUTHORITY,
   recordTarget,
   REPAIR_UNDO_KIND,
-} from "../records.ts";
+} from "../../store/repair-records.ts";
 import type { PlannedRecord, RepairRule, Violation, WorkItem } from "../types.ts";
 
 export const LEAKED_TEST_SAMPLES_RULE = "leaked-test-samples";

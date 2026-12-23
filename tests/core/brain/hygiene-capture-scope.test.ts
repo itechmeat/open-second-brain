@@ -21,7 +21,7 @@ import { tmpdir } from "node:os";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { formatFrontmatter, parseFrontmatter } from "../../../src/core/vault.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 import { ingestSource } from "../../../src/core/sources/ingest/ingest.ts";
 import {
   BRAIN_REPORT_KIND,
@@ -38,10 +38,8 @@ import {
   detectCaptureScope,
 } from "../../../src/core/upkeep/hygiene/detectors/capture-scope.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
-import {
-  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
-  hasUntrustedSourceMarker,
-} from "../../../src/core/rules/trust/untrusted-provenance.ts";
+import { UNTRUSTED_SOURCE_FRONTMATTER_KEY } from "../../../src/core/text/index.ts";
+import { hasUntrustedSourceMarker } from "../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -1,5 +1,4 @@
 {"rule":"C2","file":"src/core/identity-reminder.ts","count":1}
-{"rule":"D1","file":"src/core/config.ts","target":"src/core/brain/secrets/secret-ref.ts"}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/runtime/connection-context.ts"}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/doctor.ts","target":"src/core/install/launcher-check.ts"}

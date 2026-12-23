@@ -19,13 +19,14 @@ import { applySchemaAdminMutations } from "../../../src/core/claims/schema-admin
 import {
   assessSchemaPackIntegrity,
   computeSchemaPackDigest,
-  schemaMutationAuditDir,
 } from "../../../src/core/claims/schema-integrity.ts";
+import { schemaMutationAuditDir } from "../../../src/core/audit/attestation/store-facts.ts";
 import type { SchemaMutation } from "../../../src/core/claims/schema-mutate.ts";
 import { loadSchemaPack } from "../../../src/core/claims/schema-pack.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { SETTING_ENTRY_KIND, SETTING_SET_KIND } from "../../../src/core/store/constants.ts";
-import { bodyChecksum, type StoreRecord } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
 import { runCli } from "../../helpers/run-cli.ts";

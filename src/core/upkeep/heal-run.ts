@@ -31,15 +31,15 @@ import {
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import { planHealEnrichmentPrepared, prepareHealPhrases } from "./heal-enrich.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { OPERATION } from "../brain/policy/index.ts";
 import {
-  OPERATION,
   progressCounter,
   withProgress,
   type ProgressCounter,
   type ProgressSink,
 } from "../brain/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
-import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 
 /** The one stage this pass has: it walks the vault's user pages. */
 const HEAL_ENRICH_STAGE = "heal-enrich";

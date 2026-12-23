@@ -58,13 +58,12 @@ import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/policy/signa
 import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/brain/next-step.ts";
 import {
   brainVerbContext,
-  ok,
-  okJson,
   parse,
   openRulePolicy,
   noteWriteOperations,
   vaultMapOperations,
 } from "../helpers.ts";
+import { ok, okJson } from "../../output.ts";
 import { fail } from "../../output.ts";
 
 /**

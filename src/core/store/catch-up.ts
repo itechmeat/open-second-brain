@@ -7,18 +7,20 @@
 import { join } from "node:path";
 
 import { hiddenByQuarantine, quarantinedTargets } from "./repair-records.ts";
-import type { StorePartition, StoreStream } from "./constants.ts";
-import { compareRecords, isBlobRef, type StoreRecord } from "./envelope.ts";
-import { prepareRecords } from "./fold.ts";
+import type { StorePartition, StoreStream } from "../store-engine/index.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
+import { isBlobRef } from "./envelope.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import { observeClock } from "./clock-store.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { shardReadGap, readShard } from "./reader.ts";
 import { readStreamRecords, type ShardTails } from "./read/stream-read.ts";
 import { trackSeenShards } from "./seen-shards.ts";
 import { listShards } from "./shard-list.ts";
-import { forEachPartitionRecord, streamRefs, type UnreadableShard } from "./state-digest.ts";
-import type { StoreHandle } from "./store-open.ts";
-import { partitionDir, type StreamRef } from "./store-paths.ts";
+import { forEachPartitionRecord, type UnreadableShard } from "./state-digest.ts";
+import { streamRefs } from "./digest-streams.ts";
+import type { StoreHandle } from "./store-handle.ts";
+import { partitionDir, type StreamRef } from "../store-engine/index.ts";
 
 /** What one catch-up read. */
 export interface ViewCatchUp {

@@ -68,7 +68,8 @@ import { vaultRelative } from "./path-safety.ts";
 import { type TransportReach } from "./paths/index.ts";
 import { remoteDenyVisibilityTokens } from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
-import type { FrontmatterMap, FrontmatterValue, VaultPage } from "./types.ts";
+import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
+import type { VaultPage } from "./types.ts";
 import {
   SLUG_FALLBACK_HASH_LEN,
   SLUG_FALLBACK_PREFIX,

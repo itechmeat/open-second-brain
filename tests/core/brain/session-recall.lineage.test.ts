@@ -18,7 +18,7 @@ import {
   importSessionRecall,
   searchSessionRecall,
 } from "../../../src/core/brain/session-recall.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;

@@ -10,12 +10,8 @@
 
 import { classifyFreshnessTrend, type PlatformDirsEnv } from "../paths/index.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
-import {
-  BRAIN_LOG_EVENT_KIND,
-  type BrainConfidence,
-  type BrainConfig,
-  type BrainPreference,
-} from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
+import type { BrainConfidence, BrainConfig, BrainPreference } from "../brain/types.ts";
 import type { WindowEvidence } from "./replay/window.ts";
 import { countersForShared } from "../store/read/store-entities.ts";
 import { isPinned } from "./pin.ts";

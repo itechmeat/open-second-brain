@@ -7,7 +7,8 @@ import {
   isAgentSourceContributionKind,
   type AgentSourceContributionKind,
 } from "../../../core/audit/agent-source/types.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail } from "../../output.ts";
 import { memoryFolderPages } from "../../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/rules/preference.ts";

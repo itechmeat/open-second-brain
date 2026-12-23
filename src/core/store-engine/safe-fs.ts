@@ -23,7 +23,7 @@ import {
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 import { sameDevIno } from "../fs/index.ts";
-import { STORE_VAULT_DIR } from "../store/constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 
 function errnoCode(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException | null)?.code;

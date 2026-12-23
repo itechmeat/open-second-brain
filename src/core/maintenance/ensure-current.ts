@@ -18,7 +18,7 @@
  */
 import type { FreshenDecision, SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { repairsAtStart } from "../repairs/start.ts";
-import { isPathInsideResolved } from "../store/store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
 import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import {
@@ -49,7 +49,7 @@ import {
   type SelfHealSpawnDecision,
 } from "./self-heal-reindex.ts";
 import { closeDatabase } from "../sqlite-close.ts";
-import type { SelfHealUpgradeOutcome } from "./self-heal-upgrade.ts";
+import type { SelfHealUpgradeOutcome } from "../store-migration/index.ts";
 import {
   claimSelfHealUpgradeLock,
   readSelfHealUpgradeFailure,

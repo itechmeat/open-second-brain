@@ -70,11 +70,8 @@ import {
   sampleStorageUsage,
   type StorageForecastTier,
 } from "../storage/forecast.ts";
-import {
-  CAPACITY_GATE_DECISION,
-  evaluateCapacityGate,
-  type CapacityGateDecision,
-} from "../storage/gate.ts";
+import { CAPACITY_GATE_DECISION } from "../../sources/capture/capacity-remedy.ts";
+import { evaluateCapacityGate, type CapacityGateDecision } from "../storage/gate.ts";
 import { acquireLease, MAINTENANCE_LEASE_NAME, releaseLease } from "./lease.ts";
 import {
   appendJournal,
@@ -83,9 +80,9 @@ import {
   MAINTENANCE_VERDICT,
   sweepJournal,
   type MaintenanceJournalEntry,
-  type MaintenanceSpendReceipt,
   type MaintenanceVerdict,
 } from "./journal.ts";
+import type { MaintenanceSpendReceipt } from "../../search/index.ts";
 import { HOST_PRESSURE, measureHostPressure, type HostPressureReading } from "./host-pressure.ts";
 import type { CustomLaneTask } from "./custom-task-id.ts";
 import {
@@ -101,7 +98,7 @@ import type { LaneSettingsPort } from "../ports.ts";
 import { MAINTENANCE_CAPACITY_REMEDY } from "../../sources/capture/capacity-remedy.ts";
 
 /** The persisted model-spend receipt; defined beside the row it rides. */
-export type { MaintenanceSpendReceipt } from "./journal.ts";
+export type { MaintenanceSpendReceipt } from "../../search/index.ts";
 
 /** Default lease TTL: generous enough for a full reindex + dream. */
 export const MAINTENANCE_LEASE_TTL_MS = 30 * 60 * 1000;

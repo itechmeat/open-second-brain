@@ -9,7 +9,7 @@
  * `normalizeRelationTarget` recovers the bare id from every shape.
  */
 
-import type { FrontmatterMap } from "../types.ts";
+import type { FrontmatterMap } from "../text/index.ts";
 import { relationFromFrontmatterField } from "./relation-vocab.ts";
 
 export interface RelationEdge {

@@ -36,7 +36,7 @@
 import { join } from "node:path";
 
 import type { StoreHandle } from "../store/store-open.ts";
-import { isPathInsideResolved } from "../store/store-paths.ts";
+import { isPathInsideResolved } from "../fs/index.ts";
 import { boardFamilyNames, projectPageName } from "./board-names.ts";
 import { catchUpWhere } from "../store/catch-up.ts";
 import { VIEW_RENDER_KIND } from "./constants.ts";

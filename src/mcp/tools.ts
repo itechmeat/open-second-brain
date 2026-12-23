@@ -24,7 +24,8 @@ import {
 } from "../core/serving/index.ts";
 import { callerEnv } from "../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
-import { ConfigReadError, discoverConfig } from "../core/config.ts";
+import { ConfigReadError } from "../core/paths/index.ts";
+import { discoverConfig } from "../core/config.ts";
 import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
 import { redactConfigMapping } from "../core/egress/guard.ts";
 import {
@@ -34,7 +35,7 @@ import {
 import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
 import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
-import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
@@ -56,9 +57,9 @@ import {
   writerTools,
 } from "./registrations/compose.ts";
 import { TOOL_OWNERS } from "./registrations/owners.ts";
-import { normalizeAgentArgument } from "../core/agent-identity.ts";
+import { normalizeAgentArgument } from "../core/paths/index.ts";
 import { vaultRelative } from "../core/path-safety.ts";
-import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/graph/agent-scope.ts";
+import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/paths/index.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/index.ts";
 import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
@@ -83,7 +84,7 @@ import {
   type ToolCapabilityReport,
   type ToolDefinition,
 } from "./tool-contract.ts";
-import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../core/runtime/index.ts";
 
 // Entry code wires the named-secret resolver before any configuration use.
 installNamedSecretResolver({ resolveNamedSecret });

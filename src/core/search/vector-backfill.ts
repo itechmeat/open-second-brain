@@ -49,12 +49,8 @@ import { Store } from "./store.ts";
 import type { PendingVectorScope } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
-import {
-  OPERATION,
-  progressCounter,
-  withProgressAsync,
-  type ProgressCounter,
-} from "../brain/progress.ts";
+import { OPERATION } from "../brain/policy/index.ts";
+import { progressCounter, withProgressAsync, type ProgressCounter } from "../brain/progress.ts";
 
 export interface VectorBackfillOptions {
   /** When true, compute and store the missing vectors. Default false. */

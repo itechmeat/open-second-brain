@@ -24,7 +24,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { describeBytes } from "../../../src/core/store-migration/sizes.ts";
 import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { MIGRATION_STREAM } from "../../../src/core/store-migration/migration-records.ts";
+import { MIGRATION_STREAM } from "../../../src/core/store/switch-facts.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { migrateStore, removeLegacy, removeLegacyTree } from "./fixtures/outcome.ts";
 import {

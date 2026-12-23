@@ -25,7 +25,7 @@
  */
 
 import { MIGRATED_FIELD } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store/envelope.ts";
+import type { StoreRecord } from "../../store-engine/index.ts";
 
 export { MIGRATED_FIELD } from "../../store/constants.ts";
 

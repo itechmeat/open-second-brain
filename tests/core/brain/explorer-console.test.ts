@@ -34,9 +34,9 @@ import {
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import {
   emitRecallTelemetry,
-  RECALL_CHANNEL,
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 

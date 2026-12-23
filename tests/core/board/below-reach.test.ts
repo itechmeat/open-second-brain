@@ -23,7 +23,7 @@ import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { boardSessionBlock, boardSessionStore } from "../../../src/core/board/session-block.ts";
 import { openInstall } from "../../../src/core/install/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { dreamEnv, type DreamEnv } from "./fixtures/dream.ts";
 import { ROUTE } from "./fixtures/dream-operations.ts";
 import { card, topic, treeState } from "./fixtures/projection.ts";

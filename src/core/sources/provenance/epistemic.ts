@@ -29,7 +29,7 @@
  * from natural-language vocabulary.
  */
 
-import { asProvenanceLevel } from "./provenance.ts";
+import { asProvenanceLevel } from "../../text/index.ts";
 import { readLifecycle, PAGE_LIFECYCLE } from "../../paths/index.ts";
 
 /** Epistemic grounding of a context item, most-grounded first. */

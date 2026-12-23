@@ -22,8 +22,8 @@ import {
 import { join } from "node:path";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_RECOVER_DAYS } from "../../../src/core/view/constants.ts";
 import { readPageStats } from "../../../src/core/view/page-stats.ts";
@@ -33,7 +33,8 @@ import type { ReplaceHooks } from "../../../src/core/view/page-io.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { blobPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
 import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";

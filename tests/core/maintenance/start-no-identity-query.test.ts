@@ -21,7 +21,7 @@ import { readDeviceId } from "../../../src/core/config.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
+import { resetFreezeMarkerCache } from "../../../src/core/store/freeze-gate.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { AUTO_MIGRATION_SPAWN, ensureVaultCurrent } from "../../helpers/ensure-current.ts";

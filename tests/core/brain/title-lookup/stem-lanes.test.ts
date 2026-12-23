@@ -43,7 +43,7 @@ import {
 } from "../../../../src/core/brain/notes/write-session/panel.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { slugify, titleKeySlug } from "../../../../src/core/vault.ts";
+import { slugify, titleKeySlug } from "../../../../src/core/text/index.ts";
 import { capitalised, wordsOutsideLatin } from "../../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 

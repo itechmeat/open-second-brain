@@ -18,8 +18,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
+import { GITIGNORE_GUARD_IGNORE_LINE } from "../../../../src/core/brain/gitignore-guard.ts";
 import {
-  GITIGNORE_GUARD_IGNORE_LINE,
   gitTrackedStateCheck,
   probeDerivedStoreGitState,
 } from "../../../../src/core/brain/doctor/git-tracked-state-check.ts";

@@ -7,7 +7,7 @@
  */
 
 import { describeManualRevisionAhead } from "../../core/brain/manifest.ts";
-import type { UpgradeFilePlan, UpgradePlan } from "../../core/maintenance/upgrade.ts";
+import type { UpgradeFilePlan, UpgradePlan } from "../../core/maintenance/index.ts";
 import { info, ok } from "../output.ts";
 
 import { renderUnifiedDiff } from "../../core/diff.ts";

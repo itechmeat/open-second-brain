@@ -18,7 +18,8 @@ import { join } from "node:path";
 import { temporalReplace } from "../../src/core/rules/lifecycle/temporal-replace.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LANE_ENTRY_WITHHELD_MESSAGE } from "../../src/core/store/lane-reach-guard.ts";
-import { laneEntryInPrivate, writeLaneText } from "../../src/core/store/lane-pages.ts";
+import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";
+import { writeLaneText } from "../../src/core/store/lane-pages.ts";
 import { makeLaneEnv, type LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import {
   REGION,

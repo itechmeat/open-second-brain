@@ -15,7 +15,7 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { resolveLinkOutputFormat, resolveTriggerCooldownDays } from "../../core/config.ts";
 import { buildMorningBrief } from "../../core/brain/temporal/morning-brief.ts";
 import {
@@ -44,33 +44,28 @@ import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
-import { renderDigest, type DigestFormat } from "../../core/delivery/digest.ts";
-import {
-  buildOperatorSummary,
-  type SummaryDoctorPass,
-} from "../../core/rules/trust/operator-summary.ts";
-import type { VerificationDeltaEntry } from "../../core/rules/trust/compute-verification-delta.ts";
+import { renderDigest } from "../../core/delivery/digest.ts";
+import type { DigestFormat } from "../../core/delivery/digest-types.ts";
+import { buildOperatorSummary } from "../../core/rules/trust/operator-summary.ts";
+import type { SummaryDoctorPass } from "../../core/rules/index.ts";
+import type { VerificationDeltaEntry } from "../../core/rules/index.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
-import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
+import { type DoctorIssueNaming } from "../../core/brain/policy/index.ts";
 import type { ActionItem } from "../../core/rules/index.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
-import { isoDate } from "../../core/brain/time.ts";
+import { isoDate } from "../../core/paths/index.ts";
 import { captureReportDelta } from "../../core/brain/report-snapshot.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 import { pledgesReadable } from "./pledge-tools.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
-import {
-  eventAtReach,
-  eventsAtReach,
-  logEntriesFor,
-  recordRefs,
-  requestRefView,
-} from "./reach-events.ts";
+import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
+import { eventsAtReach, logEntriesFor, requestRefView } from "./reach-events.ts";
+import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {

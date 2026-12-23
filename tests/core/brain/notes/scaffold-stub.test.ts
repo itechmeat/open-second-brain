@@ -38,8 +38,8 @@ import { resolveSearchConfig } from "../../../../src/core/search/search-config.t
 import {
   requireScaffoldPolicy,
   scaffoldStub,
-  ScaffoldStubError,
 } from "../../../../src/core/brain/notes/scaffold-stub.ts";
+import { ScaffoldStubError } from "../../../../src/core/paths/index.ts";
 import {
   DANGLING_SCAN,
   DANGLING_SCANS,

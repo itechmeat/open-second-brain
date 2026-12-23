@@ -20,7 +20,7 @@ import { readBoardFold } from "../../../src/core/board/read.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { completeObligation, showObligation } from "../../../src/core/commitments/obligations.ts";
 import { showPledge } from "../../../src/core/commitments/pledges.ts";
-import { isoDate } from "../../../src/core/brain/time.ts";
+import { isoDate } from "../../../src/core/paths/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   clearOriginChannel,

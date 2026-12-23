@@ -14,11 +14,12 @@ import {
   STORE_FORMAT_FILE,
   STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
-  STORE_ROOT_ENV,
-} from "../../../src/core/store/constants.ts";
+} from "../../../src/core/store-engine/index.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import * as blobs from "../../../src/core/store/blobs.ts";
-import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
-import { initStore, StoreInitRefusal } from "../../../src/core/store/store-init.ts";
+import { shippedFormatDoc } from "../../../src/core/store/format-doc-text.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
+import { StoreInitRefusal } from "../../../src/core/store-engine/index.ts";
 import * as ulid from "../../../src/core/store/ulid.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { runCli } from "../../helpers/run-cli.ts";

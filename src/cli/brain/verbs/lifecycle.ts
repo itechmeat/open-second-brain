@@ -18,15 +18,9 @@
 
 import { defaultConfigPath, resolveDeviceId } from "../../../core/config.ts";
 import { claimGraphStorePages } from "./claims.ts";
-import {
-  normalizeFlagString,
-  ok,
-  okJson,
-  openRulePolicy,
-  parse,
-  resolveBrainVault,
-  retargetOperations,
-} from "../helpers.ts";
+import { normalizeFlagString } from "../../helpers.ts";
+import { ok, okJson } from "../../output.ts";
+import { openRulePolicy, parse, resolveBrainVault, retargetOperations } from "../helpers.ts";
 import { resolveAgentName } from "../../../core/config.ts";
 import { appendDecisionChangeReceipt } from "../../../core/commitments/decisions/receipts.ts";
 

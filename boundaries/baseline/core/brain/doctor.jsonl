@@ -15,7 +15,6 @@
 {"rule":"D1","file":"tests/core/brain.doctor-trust-atoms.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain.doctor.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain.dream-kept-texts.test.ts","target":"src/core/brain/doctor/run.ts"}
-{"rule":"D1","file":"tests/core/brain.init.test.ts","target":"src/core/brain/doctor/git-tracked-state-check.ts"}
 {"rule":"D1","file":"tests/core/brain.init.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain.operator-snapshot.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/active-budget-pressure.test.ts","target":"src/core/brain/doctor/run.ts"}

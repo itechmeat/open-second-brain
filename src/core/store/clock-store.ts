@@ -46,7 +46,7 @@ import {
 import { basename, dirname, join } from "node:path";
 
 import { renameWithRetry } from "../fs-atomic.ts";
-import { STORE_CLOCK_DIR } from "./constants.ts";
+import { STORE_CLOCK_DIR } from "../store-engine/index.ts";
 import {
   compareHlc,
   formatHlc,

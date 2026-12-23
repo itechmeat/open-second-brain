@@ -33,11 +33,11 @@ import {
 import {
   REMOTE_DENY_VISIBILITY_TOKEN as RESERVED,
   strictestVisibility,
-} from "../../../src/core/graph/visibility.ts";
+} from "../../../src/core/paths/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { isPathReadableAtReach } from "../../../src/core/sources/provenance/reach-read.ts";
 import { readLanePage, writeLanePage } from "../../../src/core/store/lane-pages.ts";
 import { makeLaneEnv } from "../lanes/fixtures/lane-env.ts";

@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * produced and the brain is unchanged.
  */
 
-import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../core/runtime/index.ts";
 import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { writePreference } from "../../core/rules/preference.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";

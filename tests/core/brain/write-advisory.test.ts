@@ -22,14 +22,15 @@ import { writePreference } from "../../../src/core/rules/preference.ts";
 import { readAllLogEntries } from "../../../src/core/search/query.ts";
 import { routeExtractedFacts } from "../../../src/core/claims/fact-extract.ts";
 import type { DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
-import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
+import { BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
 import {
   adviseIncomingFeedback,
   adviseOnIncoming,
   type PreferenceForContradiction,
 } from "../../../src/core/brain/notes/write-advisory.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS } from "../../../src/core/brain/near-duplicate.ts";
-import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/brain/policy/config-exports.ts";
+import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/paths/index.ts";
 import { createRouteScope, ROUTE_STAGE } from "../../../src/core/route-scope.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
 import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";

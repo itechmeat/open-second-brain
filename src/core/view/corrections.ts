@@ -30,24 +30,24 @@
  */
 
 import { shellWord } from "../shell-quote.ts";
-import { AUTHORITY_FIELD, PREFERENCE_SET_KIND } from "../store/constants.ts";
-import { compareRecords, type StoreRecord } from "../store/envelope.ts";
+import { AUTHORITY_FIELD } from "../store-engine/index.ts";
+import { PREFERENCE_SET_KIND } from "../store/constants.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   authorityRank,
-  prepareRecords,
   recordAuthority,
   RegisterSet,
   TOMBSTONE,
   type RegisterEntry,
 } from "../store/fold.ts";
+import { prepareRecords } from "../store-engine/index.ts";
 import {
   VIEW_ADDITION_KIND,
   VIEW_CORRECTION_KIND,
-  VIEW_DECISIONS_DIR,
-  VIEW_DECISIONS_PAGE,
   VIEW_RENDER_KIND,
   VIEW_RULE_PAGES,
 } from "./constants.ts";
+import { VIEW_DECISIONS_DIR, VIEW_DECISIONS_PAGE } from "../paths/index.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 import { withoutRuleMarks } from "./rule-pages.ts";
 import type { EditRecord } from "./edit-record.ts";

@@ -6,7 +6,8 @@ import {
 } from "./coverage.ts";
 import type { CoverageReport } from "./coverage.ts";
 import { formatLinePointer } from "./line-numbering.ts";
-import type { BrainSearchResult, EvidencePack, EvidenceUnionRecord } from "./types.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { EvidencePack, EvidenceUnionRecord } from "./types.ts";
 
 /**
  * Verification extras computed by the coverage engine when the search

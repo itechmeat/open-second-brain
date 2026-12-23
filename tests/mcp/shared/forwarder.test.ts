@@ -31,10 +31,8 @@ import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
-import {
-  SHARED_HELLO_MAX_BYTES,
-  SHARED_SESSION_ONLY_ENV,
-} from "../../../src/core/serving/shared/protocol.ts";
+import { SHARED_HELLO_MAX_BYTES } from "../../../src/core/serving/shared/protocol.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../../../src/core/runtime/index.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

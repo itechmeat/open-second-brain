@@ -20,24 +20,20 @@
  *    are on the roster again; doctor names them.
  */
 
-import { isValidDeviceId } from "../config.ts";
+import { isValidDeviceId } from "../paths/index.ts";
 import { legacyDevices, switchedDevices } from "./switch-facts.ts";
 import { observeClock, type WallClock } from "./clock-store.ts";
-import {
-  AUTHORITY_FIELD,
-  DAY_MS,
-  DEVICE_RETIRE_KIND,
-  DIGEST_ROSTER_WINDOW_DAYS,
-  STORE_PARTITIONS,
-} from "./constants.ts";
+import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND, STORE_PARTITIONS } from "../store-engine/index.ts";
+import { DAY_MS, DIGEST_ROSTER_WINDOW_DAYS } from "./constants.ts";
 import { appendRecord } from "./appender.ts";
-import { latestRetirements, returnedAfterRetirement, wroteAfter } from "./device-retirement.ts";
-import { compareRecords, type StoreRecord } from "./envelope.ts";
+import { latestRetirements } from "../store-engine/index.ts";
+import { returnedAfterRetirement, wroteAfter } from "./device-retirement.ts";
+import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "./operation-privacy.ts";
 import { forEachPartitionRecord } from "./state-digest.ts";
-import type { StoreHandle } from "./store-open.ts";
-import { partitionDir } from "./store-paths.ts";
+import type { StoreHandle } from "./store-handle.ts";
+import { partitionDir } from "../store-engine/index.ts";
 
 /** The stream retirements are written to, in `shared`. */
 const RETIRE_STREAM = "settings";

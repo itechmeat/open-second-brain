@@ -12,12 +12,8 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  CronTemplateError,
-  parseInterval,
-  renderCronTemplate,
-  SEARCH_REINDEX_RECIPE,
-} from "../../src/cli/search-cron-template.ts";
+import { CronTemplateError, parseInterval } from "../../src/cli/cron-recipe.ts";
+import { renderCronTemplate, SEARCH_REINDEX_RECIPE } from "../../src/cli/search-cron-template.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

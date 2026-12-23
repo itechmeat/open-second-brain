@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { FrontmatterMap } from "../../../src/core/types.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
 
 import {
   sourcesSectionTargets,

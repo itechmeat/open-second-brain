@@ -25,7 +25,6 @@ export type {
   BrainSkipCorruptedLogEvent,
   BrainPinLogEvent,
   BrainRollbackLogEvent,
-  BrainSignalSign,
   BrainPreferenceStatus,
   BrainConfidence,
   BrainRetiredReason,
@@ -39,14 +38,14 @@ export type {
   BrainIntegrityConfig,
   ResolvedBrainIntegrityConfig,
 } from "./types.ts";
+export type { BrainSignalSign } from "../paths/index.ts";
 
+export { BRAIN_SIGNAL_SIGN, BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 export {
-  BRAIN_SIGNAL_SIGN,
   BRAIN_PREFERENCE_STATUS,
   BRAIN_CONFIDENCE,
   BRAIN_RETIRED_REASON,
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
 } from "./types.ts";
 
 // ----- Path helpers ---------------------------------------------------------
@@ -68,9 +67,8 @@ export {
   validateIsoDate,
   validateRunId,
   brainVaultRelative,
-  ensureInsideVault,
-  vaultRelative,
 } from "./paths.ts";
+export { ensureInsideVault, vaultRelative } from "../path-safety.ts";
 export { snapshotsDir, snapshotPath } from "../state/machine-state-paths.ts";
 
 // ----- Dream: single-step requests and per-run gate overrides ---------------
@@ -96,7 +94,7 @@ export {
 
 // ----- Active-preferences digest --------------------------------------------
 export { regenerateActive, regenerateActiveQuiet } from "../rules/active.ts";
-export type { RegenerateActiveOptions, RegenerateActiveResult } from "../rules/active.ts";
+export type { RegenerateActiveOptions, RegenerateActiveResult } from "../rules/index.ts";
 
 // ----- Lessons digest (signed, recency-scored, corroboration-tiered) --------
 export {
@@ -113,7 +111,7 @@ export type {
   ComputeLessonsOptions,
   RegenerateLessonsOptions,
   RegenerateLessonsResult,
-} from "../rules/lessons.ts";
+} from "../rules/index.ts";
 
 // ----- Backlink index -------------------------------------------------------
 export { buildBacklinkIndex, backlinkCount } from "./link-graph/backlinks.ts";
@@ -138,8 +136,6 @@ export type {
 export { DEFAULT_BRAIN_CONFIG_YAML, renderBrainConfigTemplate } from "./config-template.ts";
 export {
   DEFAULT_BRAIN_CONFIG,
-  BRAIN_CONFIG_SUPPORTED_VERSIONS,
-  BrainConfigError,
   loadBrainConfig,
   loadBrainConfigDetailed,
   validateBrainConfig,
@@ -149,16 +145,14 @@ export {
   resolveIntegrity,
   loadIntegrityConfigSafe,
 } from "./policy/config-exports.ts";
+export { BRAIN_CONFIG_SUPPORTED_VERSIONS, BrainConfigError } from "../paths/index.ts";
 export { parseBrainYaml } from "./yaml-parse.ts";
 
-export type {
-  BrainConfigLoadWarning,
-  LoadBrainConfigResult,
-  ValidateResult,
-} from "./policy/config-exports.ts";
+export type { BrainConfigLoadWarning } from "../paths/index.ts";
+export type { LoadBrainConfigResult, ValidateResult } from "./policy/config-exports.ts";
 
 // ----- Time helpers ---------------------------------------------------------
-export { isoSecond, isoDate } from "./time.ts";
+export { isoSecond, isoDate } from "../paths/index.ts";
 
 // ----- Wikilink helpers -----------------------------------------------------
 export { normaliseWikilinkTarget, parseWikilink, parseArtifactRef } from "./wikilink.ts";

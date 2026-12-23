@@ -53,7 +53,8 @@ import { withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
 import { requirePlatformDirsEnv, type PlatformDirsEnv, isoSecondAt } from "../paths/index.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
-import { isPrivatePageFile, preferenceEvidenceRecord } from "../store/dual-write-records.ts";
+import { isPrivatePageFile } from "../store/private-page.ts";
+import { preferenceEvidenceRecord } from "../store/dual-write-records.ts";
 import {
   callerInput,
   opaqueFields,
@@ -70,10 +71,10 @@ import { renderPrefLink } from "../brain/wikilink.ts";
 import {
   BRAIN_APPLY_OUTCOME,
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   type BrainApplyOutcome,
   type BrainApplyResult,
 } from "../brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 
 const ARTIFACT_MAX_LEN = 512;
 const NOTE_MAX_LEN = 4096;

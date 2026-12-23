@@ -71,7 +71,7 @@ import {
   RECOVERABILITY_BLOCKER,
   RECOVERABILITY_STATE,
   RECOVERY_COVERAGE,
-} from "../../../src/core/rules/gates/recoverability.ts";
+} from "../../../src/core/paths/index.ts";
 import { brainDirs, dreamWorkrunPath } from "../../../src/core/brain/paths.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

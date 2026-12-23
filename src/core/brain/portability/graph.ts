@@ -33,7 +33,7 @@ import {
   writeEditedPage,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 import { endsInsideOpenFence } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
@@ -41,11 +41,13 @@ import {
 } from "../../graph/frontmatter-relations.ts";
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
-import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { ensureInsideVault } from "../../path-safety.ts";
+import { isUnderBrainRoot } from "../paths.ts";
 import { isViewPageFile } from "../../fs-atomic.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
-import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
+import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
 import {
   requirePlatformDirsEnv,

@@ -7,10 +7,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { STORE_IDENTITY_FILE } from "../../src/core/store/constants.ts";
+import { STORE_IDENTITY_FILE } from "../../src/core/store-engine/index.ts";
 import { recordSwitchMarker } from "../../src/core/store/store-only.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { preferencePage } from "../helpers/private-entry-pair.ts";
 import { runCli } from "../helpers/run-cli.ts";

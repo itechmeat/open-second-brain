@@ -27,7 +27,7 @@ import {
   type GoldenRun,
 } from "../../scripts/store-golden.ts";
 import { REPO_ROOT } from "../../scripts/surface-snapshot.ts";
-import { STORE_STREAMS } from "../../src/core/store/constants.ts";
+import { STORE_STREAMS } from "../../src/core/store-engine/index.ts";
 import { readShard } from "../../src/core/store/reader.ts";
 import { parseArchive } from "../helpers/tree-archive.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";

@@ -16,7 +16,7 @@ import {
   probeLabel,
   type ProbeCall,
 } from "../../../helpers/tool-probe-catalogue.ts";
-import type { TransportReach } from "../../../../src/core/graph/transport-reach.ts";
+import type { TransportReach } from "../../../../src/core/paths/index.ts";
 import { CLI_CHILD_LIMIT_MS } from "../../../helpers/cli-timeout.ts";
 import { runCli, spawnWithLimit } from "../../../helpers/run-cli.ts";
 import { argvFor, cliRefused, driveCli, REFUSAL_RE } from "./drive.ts";

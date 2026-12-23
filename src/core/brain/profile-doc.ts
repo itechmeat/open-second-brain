@@ -18,13 +18,9 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { buildMorningBrief } from "./temporal/morning-brief.ts";
-import { fileAgeMs } from "./time.ts";
-import {
-  assertLaneWrite,
-  lanePagesInStore,
-  readLanePage,
-  rewriteLaneText,
-} from "../store/lane-pages.ts";
+import { fileAgeMs } from "../paths/index.ts";
+import { assertLaneWrite, readLanePage, rewriteLaneText } from "../store/lane-pages.ts";
+import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { storeLogDays } from "./log-days.ts";
 import { storeRecordPages } from "../rules/memory-pages.ts";
 import { brainDirs } from "./paths.ts";

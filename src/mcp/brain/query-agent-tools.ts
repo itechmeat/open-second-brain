@@ -26,7 +26,7 @@ import { reachView } from "../../core/brain/reach-view.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { pageKeepAtContextReach } from "./reach-readable.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";

@@ -41,7 +41,7 @@ import { preferencePath } from "../../../src/core/brain/paths.ts";
 import { deviceMintTag } from "../../../src/core/brain/record-name.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { retireSignal, SignalNotFoundError } from "../../../src/core/rules/signal-retire.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { SIGNAL_STATE_KIND } from "../../../src/core/store/fold-signals.ts";
 import { readPreferences, readRetired } from "../../../src/core/store/read/preferences.ts";
 import { preferencePageProse } from "../../../src/core/rules/preference-body.ts";

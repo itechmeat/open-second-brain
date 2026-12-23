@@ -32,13 +32,16 @@ import {
   CONTENT_CLASS_FIELD,
   CONTENT_CLASS,
   contentClassCreationStamp,
-  ContentClassValueError,
   isContentClass,
+} from "../../../../src/core/origin-channel.ts";
+import {
+  ContentClassValueError,
   omittedPageReferenceMatcher,
   readContentClass,
   resolveContentClass,
 } from "../../../../src/core/sources/provenance/content-class.ts";
-import { applyWriteBatch, WriteBatchError } from "../../../../src/core/brain/notes/write-batch.ts";
+import { applyWriteBatch } from "../../../../src/core/brain/notes/write-batch.ts";
+import { WriteBatchError } from "../../../../src/core/paths/index.ts";
 import { createNote } from "../../../../src/core/brain/notes/create-note.ts";
 import {
   clearOriginChannel,

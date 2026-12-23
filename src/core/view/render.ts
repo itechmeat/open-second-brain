@@ -40,22 +40,18 @@ import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { assertDestinationOutsideGatedVault } from "../migration-gate.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import {
   catchUpSettings,
   catchUpWhere,
   partitionRecords,
-  withOwnRecord,
   withoutQuarantinedRead,
   type ViewCatchUp,
-} from "./catch-up.ts";
-import {
-  VIEW_FIXED_WORDS,
-  VIEW_PULSE_PAGE,
-  VIEW_RENDER_ATTEMPTS,
-  VIEW_RENDER_KIND,
-} from "./constants.ts";
+} from "../store/catch-up.ts";
+import { withOwnRecord } from "./catch-up.ts";
+import { VIEW_FIXED_WORDS, VIEW_RENDER_ATTEMPTS, VIEW_RENDER_KIND } from "./constants.ts";
+import { VIEW_PULSE_PAGE } from "../paths/index.ts";
 import {
   applyCorrections,
   foldCorrections,

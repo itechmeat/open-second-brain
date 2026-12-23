@@ -25,12 +25,9 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../../src/core/brain/config-template.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { buildTimelineIndex } from "../../../../src/core/brain/temporal/build-index.ts";
-import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/brain/types.ts";
-import {
-  normalizeCitationName,
-  parseCitations,
-  scanCitations,
-} from "../../../../src/core/brain/temporal/citations.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../../src/core/paths/index.ts";
+import { normalizeCitationName, parseCitations } from "../../../../src/core/text/index.ts";
+import { scanCitations } from "../../../../src/core/brain/temporal/citations.ts";
 
 let tmp: string;
 

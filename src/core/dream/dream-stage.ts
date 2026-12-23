@@ -40,7 +40,8 @@ import { join } from "node:path";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendMetric } from "../audit/metrics.ts";
 import { brainDirs } from "../brain/paths.ts";
-import { dream, type DreamOptions, type DreamRunSummary } from "./dream.ts";
+import { dream } from "./dream.ts";
+import type { DreamOptions, DreamRunSummary } from "./dream-types.ts";
 import {
   requireDreamHost,
   requireDreamOperations,

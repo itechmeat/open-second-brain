@@ -55,10 +55,10 @@ import {
 } from "../../../src/core/dream/salience-gate.ts";
 import {
   BRAIN_APPLY_RESULT,
-  BRAIN_LOG_EVENT_KIND,
   BRAIN_PREFERENCE_STATUS,
   type BrainConfig,
 } from "../../../src/core/brain/types.ts";
+import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
 

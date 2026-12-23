@@ -46,19 +46,17 @@ import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
-import { LEDGER_ROW_KIND, STORE_PARTITIONS } from "../store/constants.ts";
+import { LEDGER_ROW_KIND } from "../store/constants.ts";
+import { STORE_PARTITIONS } from "../store-engine/index.ts";
 import { listShards } from "../store/shard-list.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { partitionDir, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { partitionDir } from "../store-engine/index.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { storeWrite } from "../store/store-write.ts";
 
-import type {
-  BrainSearchResult,
-  ResolvedSearchConfig,
-  SearchOutcome,
-  WeightProfile,
-} from "./types.ts";
-import type { TransportReach } from "../graph/transport-reach.ts";
+import type { BrainSearchResult } from "./search-result.ts";
+import type { ResolvedSearchConfig, SearchOutcome, WeightProfile } from "./types.ts";
+import type { TransportReach } from "../paths/index.ts";
 import { semanticLaneMissing } from "./retrieval-trail.ts";
 import { type RetrievalDegradationCode } from "./vocabulary.ts";
 

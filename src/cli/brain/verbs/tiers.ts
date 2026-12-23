@@ -17,9 +17,10 @@ import { existsSync } from "node:fs";
 
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { FrontmatterEditError, editPageFrontmatter } from "../../../core/vault.ts";
-import type { FrontmatterMap } from "../../../core/types.ts";
+import type { FrontmatterMap } from "../../../core/text/index.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import { brainVerbContext, parse } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 

@@ -12,7 +12,8 @@
  * session notice (once a day), the MCP status block and the doctor.
  */
 
-import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../store/constants.ts";
+import { MOVE_INTO_VAULT_COMMAND } from "../store/constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 
 /** The plain waiting text for a store another device created (no store here yet). */
 export function storeNotArrivedText(devices: ReadonlyArray<string>, since: string | null): string {

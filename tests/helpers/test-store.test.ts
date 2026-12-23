@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { appendPinnedContext } from "../../src/core/delivery/pinned.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
-import { inspectStore } from "../../src/core/store/store-open.ts";
+import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { readPinned } from "../../src/core/store/read/pinned.ts";
 import { StoreWriteError } from "../../src/core/store/store-write.ts";
 import { makeTestStore } from "./test-store.ts";

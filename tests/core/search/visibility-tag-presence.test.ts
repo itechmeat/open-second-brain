@@ -26,7 +26,7 @@ import { dirname } from "node:path";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { peekVisibilityColumnCensus } from "../../../src/core/search/store/visibility-tag.ts";
-import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/graph/visibility.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../../src/core/paths/index.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 
 let vault: string;

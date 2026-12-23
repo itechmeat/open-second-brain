@@ -13,7 +13,7 @@ import {
   settingsFingerprint,
   settingValue,
 } from "../../../src/core/store/fold-settings.ts";
-import type { StoreRecord } from "../../../src/core/store/envelope.ts";
+import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { settingEntrySlot } from "../../../src/core/store/fold-setting-lists.ts";
 import { authored, pick, rec, seededRandom, shuffled } from "./fixtures/fold-records.ts";
 

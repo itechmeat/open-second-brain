@@ -12,7 +12,7 @@ import {
 import * as continuityStore from "../../../src/core/audit/continuity/store.ts";
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import type { ContinuityRecord } from "../../../src/core/audit/continuity/types.ts";
-import type { SessionTurn } from "../../../src/core/brain/sessions/types.ts";
+import type { SessionTurn } from "../../../src/core/paths/index.ts";
 import { codePointsWhere } from "../../helpers/unicode-samples.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 

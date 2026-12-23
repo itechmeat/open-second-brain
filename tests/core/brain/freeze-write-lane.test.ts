@@ -35,7 +35,7 @@ import {
   VaultFrozenError,
   WRITE_LANE,
   resetFreezeMarkerCache,
-} from "../../../src/core/brain/freeze-marker.ts";
+} from "../../../src/core/store/freeze-gate.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { brainDirs, brainDirsForWrite } from "../../../src/core/brain/paths.ts";

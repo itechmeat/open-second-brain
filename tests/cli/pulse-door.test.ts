@@ -32,7 +32,8 @@ import { join } from "node:path";
 import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
-import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 import { readPulseRecords, foldPulse } from "../../src/core/pulse/fold.ts";
 import { pulseDispatcherHost } from "../../src/core/runtime/pulse-command.ts";
 import {

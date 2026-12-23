@@ -69,9 +69,10 @@
 import { closeSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { containedRecordPath } from "../record-path.ts";
-import type { Authority, StorePartition } from "./constants.ts";
+import type { Authority } from "./constants.ts";
+import type { StorePartition } from "../store-engine/index.ts";
 import { dualWrite, type DualWriteContext, type DualWriteRecord } from "./dual-write.ts";
 import {
   brainRelOf,

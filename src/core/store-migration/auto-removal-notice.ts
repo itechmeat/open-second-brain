@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { MissingOperationError, requireMembers } from "../paths/index.ts";
-import { STORE_VAULT_DIR } from "../store/constants.ts";
+import { STORE_VAULT_DIR } from "../fs/index.ts";
 import { legacyRootPresent } from "./auto-probe.ts";
 import { autoMigrationStateDir, printable, reportableText } from "./auto-state.ts";
 import { requireDetachedLauncher, type DetachedCommandLauncher } from "./detached-launcher.ts";

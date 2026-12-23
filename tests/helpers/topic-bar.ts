@@ -17,7 +17,7 @@ import {
   SETTING_TOPIC_MIN_NOTE_SESSIONS,
   SETTING_TOPIC_MIN_NOTES,
 } from "../../src/core/store/constants.ts";
-import type { StoreHandle } from "../../src/core/store/store-open.ts";
+import type { StoreHandle } from "../../src/core/store/store-handle.ts";
 
 /** The three bar settings at their lowest value. */
 export const LOWEST_TOPIC_BAR: Readonly<Record<string, number>> = Object.freeze({

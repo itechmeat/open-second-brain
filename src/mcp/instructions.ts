@@ -17,7 +17,7 @@
 import { TOOL_SCOPE, type ToolScope } from "../core/serving/index.ts";
 import { PARAGRAPH_BREAK, renderScopeBody } from "./instruction-segments.ts";
 import { pendingDreamDigest } from "../core/delivery/digest-brief.ts";
-import type { TransportReach } from "../core/graph/transport-reach.ts";
+import type { TransportReach } from "../core/paths/index.ts";
 import { withTrustedVerifiedPrefixes } from "../core/store/verified-prefixes.ts";
 import type { BoardStoreSource } from "../core/board/index.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";

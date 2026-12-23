@@ -45,12 +45,11 @@ import { basename, dirname, join } from "node:path";
 
 import {
   LEGACY_VIEW_DEFAULT_DIR,
-  VIEW_PULSE_MARKER,
   VIEW_PULSE_PAGE,
   VIEW_PAGE_EXT,
   VIEW_STATE_DIR,
-  VIEW_TEMP_PREFIX,
-} from "./constants.ts";
+} from "../paths/index.ts";
+import { VIEW_PULSE_MARKER, VIEW_TEMP_PREFIX } from "./constants.ts";
 
 /** The marker every page the view writer writes starts with. */
 const VIEW_MARKER = "<!-- open-second-brain-view";

@@ -25,7 +25,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { STORE_VAULT_DIR } from "../../src/core/store/constants.ts";
+import { STORE_VAULT_DIR } from "../../src/core/fs/index.ts";
 import { VIEW_DEFAULT_DIR } from "../../src/core/view/constants.ts";
 import {
   ageRemovalAttempt,

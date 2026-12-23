@@ -40,7 +40,7 @@
 
 import { join } from "node:path";
 
-import type { StorePartition } from "../../store/constants.ts";
+import type { StorePartition } from "../../store-engine/index.ts";
 import { readShard } from "../../store/reader.ts";
 import {
   PENDING_BLOB_QUARANTINE_AGE_MS,
@@ -48,8 +48,8 @@ import {
   pendingRecordWrittenMs,
   probeLineHashAt,
 } from "../../store/shard-quarantine.ts";
-import { partitionDir } from "../../store/store-paths.ts";
-import type { StoreInspection } from "../../store/store-open.ts";
+import { partitionDir } from "../../store-engine/index.ts";
+import type { StoreInspection } from "../../store-engine/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings } from "./check.ts";
 import { STORE_SHARD_CORRUPT_LINE_CODE } from "../../paths/index.ts";

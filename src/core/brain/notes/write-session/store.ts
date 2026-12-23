@@ -31,12 +31,12 @@ import {
 import {
   assertLaneWrite,
   lanePageExists,
-  lanePagesInStore,
   listLaneFiles,
   readLaneText,
   removeLanePage,
   writeLaneText,
 } from "../../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../../store/lane-entry-store.ts";
 import type { DestructiveSnapshotGate } from "../../types.ts";
 import { takenOnWholeFold } from "../../../store/lane-reach-guard.ts";
 import { deviceMintTag } from "../../record-name.ts";

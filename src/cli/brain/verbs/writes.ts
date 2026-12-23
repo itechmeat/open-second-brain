@@ -13,16 +13,9 @@ import type {
   NotesHistoryGroup,
   WriteDestinationRow,
 } from "../../../core/brain/notes/index.ts";
-import {
-  brainVerbContext,
-  fail,
-  normalizeFlagString,
-  ok,
-  okJson,
-  parse,
-  usageError,
-  viewGuardOperations,
-} from "../helpers.ts";
+import { brainVerbContext, parse, usageError, viewGuardOperations } from "../helpers.ts";
+import { fail, ok, okJson } from "../../output.ts";
+import { normalizeFlagString } from "../../helpers.ts";
 import { shellWord } from "../../cron-recipe.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
 

@@ -12,7 +12,7 @@ import { chmodSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync
 import { join } from "node:path";
 
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-store/constants.ts";
 import {
   catchUpBrainStore,
@@ -35,8 +35,9 @@ import { planRead } from "../../../src/core/search/graph-prepass.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
-import { blobPath, partitionDir, shardPath } from "../../../src/core/store/store-paths.ts";
+import type { StoreHandle } from "../../../src/core/store/store-handle.ts";
+import { blobPath, shardPath } from "../../../src/core/store/store-paths.ts";
+import { partitionDir } from "../../../src/core/store-engine/index.ts";
 import {
   LOCAL_DEVICE,
   makeStoreIndexFixture,

@@ -26,9 +26,9 @@ import {
   hasPrivacyMarkerKey,
   markerDenyTokens,
   remoteDenyVisibilityTokens,
-} from "../../../src/core/graph/privacy-markers.ts";
-import type { FrontmatterMap } from "../../../src/core/types.ts";
-import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
+} from "../../../src/core/paths/index.ts";
+import type { FrontmatterMap } from "../../../src/core/text/index.ts";
+import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";
 import {
   REMOTE_DENY_VISIBILITY_TOKEN,
   isRemotelyReadable,
@@ -36,7 +36,7 @@ import {
   normalizeVisibilityScope,
   normToken,
   pageVisibility,
-} from "../../../src/core/graph/visibility.ts";
+} from "../../../src/core/paths/index.ts";
 
 describe("the marker vocabulary", () => {
   test("names the three informal keys and the three deny values", () => {

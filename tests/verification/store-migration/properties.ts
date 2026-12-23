@@ -26,9 +26,9 @@ import { holdGateFor } from "../../../src/core/store-migration/quiesce.ts";
 import {
   DEVICE_SWITCHED_KIND,
   MIGRATION_COHORT_KIND,
-  MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
-} from "../../../src/core/store-migration/migration-records.ts";
+} from "../../../src/core/store/switch-facts.ts";
+import { MIGRATION_DONE_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import {
   MigrationBackupError,
   takeMigrationBackups,
