@@ -13,7 +13,7 @@
  * verified and that are proven unchanged; nothing is read from or written
  * to disk; outside it, and after it, every line is checked.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { createHash } from "node:crypto";

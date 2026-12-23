@@ -13,7 +13,7 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * an identical pair is not an empty surface.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";

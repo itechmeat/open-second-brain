@@ -6,7 +6,7 @@
  * legacy pages. A guard below fails when a reader answers "nothing" on a
  * switched machine that has data, the inventory's top reader risk.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";

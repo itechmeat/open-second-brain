@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";

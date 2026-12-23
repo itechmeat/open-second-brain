@@ -10,11 +10,8 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * live process is unambiguous and refuses.
  */
 
-import {
-  refuseDocumentDenyWithTestPolicy,
-  testMarkerGrammar,
-  testRulePolicy,
-} from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
+import { refuseDocumentDenyWithTestPolicy, testMarkerGrammar } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";

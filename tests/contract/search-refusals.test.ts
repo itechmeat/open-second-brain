@@ -23,7 +23,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../src/core/search/types.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
 import { makeEmbeddingSunsetCheck } from "../../src/core/brain/doctor/embedding-sunset-check.ts";
