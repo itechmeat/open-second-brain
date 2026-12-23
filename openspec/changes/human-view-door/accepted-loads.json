@@ -7,7 +7,6 @@
   "src/cli/brain/verbs/doctor.ts": ["src/core/board/open.ts"],
   "src/cli/brain/verbs/explorer.ts": ["src/core/board/open.ts"],
   "src/cli/brain/verbs/health.ts": ["src/core/board/open.ts"],
-  "src/cli/brain/verbs/init.ts": ["src/core/topics/open.ts"],
   "src/cli/brain/verbs/migrate-store.ts": ["src/core/topics/open.ts"],
   "src/cli/brain/verbs/status.ts": ["src/core/board/open.ts"],
   "src/cli/brain/verbs/summary.ts": ["src/core/board/open.ts"],
@@ -20,7 +19,6 @@
   "src/cli/store-migration-host.ts": ["src/core/topics/open.ts"],
   "src/cli/store.ts": ["src/core/topics/open.ts"],
   "src/cli/update.ts": ["src/core/pulse/open.ts", "src/core/topics/open.ts"],
-  "src/core/install/init-store.ts": ["src/core/topics/open.ts"],
   "src/core/upkeep/maintenance/dream-pass-steps.ts": [
     "src/core/board/open.ts",
     "src/core/dream/open.ts",

@@ -77,7 +77,6 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
@@ -95,7 +94,6 @@ import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
 import { cmdVersion } from "./version.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   INSTALL_TARGET_IDS,
@@ -1096,11 +1094,13 @@ async function cmdIndex(argv: string[]): Promise<number> {
     { BRAIN_INDEX_REL },
     { pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
+    { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
     import("../core/vault.ts"),
     import("../core/brain/paths.ts"),
     import("../core/path-safety.ts"),
     import("../core/brain/vault-identity.ts"),
+    import("./transport-reach.ts"),
   ]);
   let pages;
   try {
@@ -1461,6 +1461,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // before the verb returns, so the top-level `main().catch` still fails
   // loudly once the server stops. The probe above returns before this
   // point: a one-shot check should crash loudly. See `mcp-fault-guard.ts`.
+  const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
   const faults = installMcpFaultGuard();
   try {
     // A served transport's own modules: the signal drain, and - per
@@ -1849,7 +1850,10 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // The server is this command's alone, and the heaviest module in the
   // CLI: loaded once the arguments are known to be well-formed, so a usage
   // error never pays for it.
-  const { MCPServer } = await import("../mcp/server.ts");
+  const [{ MCPServer }, { CLI_TRANSPORT_REACH }] = await Promise.all([
+    import("../mcp/server.ts"),
+    import("./transport-reach.ts"),
+  ]);
   // The CLI tool-call bridge runs in the operator's own shell against
   // the operator's own vault, so it establishes the same reach stdio
   // does - and for the same reason: filesystem-equivalent access is
