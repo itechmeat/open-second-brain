@@ -96,12 +96,17 @@ describe("dream window evidence", () => {
       const slugs = ["first-rule", "second-rule", "third-rule"];
       for (const slug of slugs) seedPreference(env.vault, slug);
       let looks = 0;
+      const askedAlone: string[] = [];
       const evidence = evidenceOf(
         {
           ...testDreamOperations,
           storePreferenceEntries: (configPath) => {
             looks += 1;
             return testDreamOperations.storePreferenceEntries(configPath);
+          },
+          privateEvidenceCounts: (slug, entryOf) => {
+            if (entryOf === undefined) askedAlone.push(slug);
+            return testDreamOperations.privateEvidenceCounts(slug, entryOf);
           },
         },
         env.vault,
@@ -111,6 +116,11 @@ describe("dream window evidence", () => {
       for (const slug of slugs) {
         expect(evidence.isPrivate(slug)).toBe(testDreamOperations.privateEvidenceCounts(slug));
       }
+      expect(askedAlone).toEqual([]);
+      // A rule written after the read is not looked for in the store as it was.
+      evidence.isPrivate("written-later");
+      expect(looks).toBe(1);
+      expect(askedAlone).toEqual(["written-later"]);
     } finally {
       env.cleanup();
     }
