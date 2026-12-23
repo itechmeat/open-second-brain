@@ -113,6 +113,7 @@ const repoRelative = (file: string): string => relative(REPO, file).split(sep).j
 /** The durable write primitives the census searches for. */
 export const WRITE_PRIMITIVES = [
   "writeLaneText",
+  "rewriteLaneText",
   "writeLanePage",
   "removeLanePage",
   "removeLaneTree",
@@ -161,6 +162,7 @@ export const LANE_READS = [
  */
 const LANE_WRITERS = new Set([
   "writeLaneText",
+  "rewriteLaneText",
   "writeLanePage",
   "removeLanePage",
   "removeLaneTree",
