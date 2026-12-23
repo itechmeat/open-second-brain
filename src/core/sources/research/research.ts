@@ -20,7 +20,7 @@
 import { createHash } from "node:crypto";
 import { relative } from "node:path";
 
-import { LIFECYCLE_STAMP_KEYS } from "../../paths/index.ts";
+import { retiredPageKeys } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { SLUG_MAX_LEN, slugify } from "../../vault.ts";
@@ -370,7 +370,7 @@ export function writeResearchReport(
     writeLanePage(
       vault,
       path,
-      withHeldFields(vault, path, meta, [CAPTURE_SCOPES_KEY, ...LIFECYCLE_STAMP_KEYS]),
+      withHeldFields(vault, path, meta, (held) => [CAPTURE_SCOPES_KEY, ...retiredPageKeys(held)]),
       body,
       { overwrite: true },
     );

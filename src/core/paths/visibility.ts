@@ -29,7 +29,7 @@
 
 import { TRANSPORT_REACH, type TransportReach } from "./transport-reach.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { VALID_UNTIL_KEY } from "./time.ts";
+import { boundaryToMs, VALID_UNTIL_KEY } from "./time.ts";
 
 /**
  * Lower-case + NFC + trim a single visibility token. Exported because the
@@ -180,17 +180,11 @@ export const TOMBSTONE_REASON_KEY = "tombstone_reason";
 /** Frontmatter key: wikilink to the successor that replaced this entry. */
 export const SUPERSEDED_BY_KEY = "superseded_by";
 
-/**
- * The keys a retired page carries, the end of a closed validity window
- * included. A writer that renders a page anew from its source brings the
- * page back, so it does not keep them.
- */
-export const LIFECYCLE_STAMP_KEYS: ReadonlyArray<string> = Object.freeze([
+const LIFECYCLE_STAMP_KEYS: ReadonlyArray<string> = Object.freeze([
   LIFECYCLE_STATUS_KEY,
   TOMBSTONED_AT_KEY,
   TOMBSTONE_REASON_KEY,
   SUPERSEDED_BY_KEY,
-  VALID_UNTIL_KEY,
 ]);
 
 // ----- Lifecycle state ------------------------------------------------------
@@ -202,6 +196,20 @@ export interface LifecycleState {
   readonly tombstoneReason: string | null;
   /** Normalized successor wikilink (`[[...]]`), or `null`. */
   readonly supersededBy: string | null;
+}
+
+/**
+ * The keys that mark the page holding `held` as retired: its lifecycle
+ * stamps, and the end of its validity window once the page is retired or
+ * that end has passed. A writer that renders a page anew from its source
+ * brings the page back, so it does not keep them; an end still ahead on a
+ * live page is a person's and stays.
+ */
+export function retiredPageKeys(held: Readonly<Record<string, unknown>>): ReadonlyArray<string> {
+  const { tombstoned, supersededBy } = readLifecycleState(held);
+  const until = boundaryToMs(held[VALID_UNTIL_KEY]);
+  const closed = tombstoned || supersededBy !== null || (until !== null && until <= Date.now());
+  return closed ? [...LIFECYCLE_STAMP_KEYS, VALID_UNTIL_KEY] : LIFECYCLE_STAMP_KEYS;
 }
 
 /**

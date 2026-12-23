@@ -24,6 +24,7 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   FrontmatterEditError,
+  isFrontmatterKey,
   listVaultPages,
   matchFrontmatterBlock,
   parseFrontmatter,
@@ -332,14 +333,32 @@ function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
   const [held] = parseFrontmatterText(raw);
   const isRelation = (key: string): boolean => relationFromFrontmatterField(key) !== null;
   const gone = Object.keys(held).filter(isRelation);
-  const given = Object.entries(stub).filter(
-    ([key]) => key === "title" || isRelation(key) || !Object.hasOwn(held, key),
+  const [given, text] = relationsAsLinks(
+    stub,
+    body,
+    (key) => isRelation(key) || !Object.hasOwn(held, key),
   );
-  const changes = {
-    ...Object.fromEntries(gone.map((key) => [key, null])),
-    ...Object.fromEntries(given),
-  };
-  writeEditedPage(path, raw, editFrontmatterText(raw, changes, body, true));
+  const changes = { ...Object.fromEntries(gone.map((key) => [key, null])), ...given };
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true));
+}
+
+/**
+ * The stub with every relation that cannot be a field of the page turned
+ * into a link in the text: one `asField` refuses, or one whose name is no
+ * frontmatter key.
+ */
+function relationsAsLinks(
+  stub: FrontmatterMap,
+  body: string,
+  asField: (key: string) => boolean,
+): [FrontmatterMap, string] {
+  const fields: FrontmatterMap = {};
+  const lines: string[] = [];
+  for (const [key, value] of Object.entries(stub)) {
+    if (key === "title" || (isFrontmatterKey(key) && asField(key))) fields[key] = value;
+    else lines.push(`- ${String(value)}\n`);
+  }
+  return [fields, body + lines.filter((line) => !body.includes(line)).join("")];
 }
 
 /** The vault map readers and the settings operations the import reads from its caller. */
@@ -515,7 +534,10 @@ export function importVaultGraph(
       continue;
     }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, stub, body, { overwrite: true, vaultForRelativePath: vault });
+    writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
+      overwrite: true,
+      vaultForRelativePath: vault,
+    });
     result.created.push(node.path);
   }
 

@@ -538,15 +538,17 @@ export function writeLaneText(
 /**
  * The fields a writer rendered for the page at `path`, with the ones the
  * page holds and the writer does not write (`keepHeldFields`). Throws on a
- * page that is there and cannot be read: what it reserves is unknown.
+ * page that is there and cannot be read: what it reserves is unknown. `own`
+ * may depend on what the page holds.
  */
 export function withHeldFields(
   vault: string,
   path: string,
   rendered: FrontmatterMap,
-  own: ReadonlyArray<string> = [],
+  own: ReadonlyArray<string> | ((held: FrontmatterMap) => ReadonlyArray<string>) = [],
 ): FrontmatterMap {
-  return keepHeldFields(readLanePageToReplace(vault, path)[0], rendered, own);
+  const [held] = readLanePageToReplace(vault, path);
+  return keepHeldFields(held, rendered, typeof own === "function" ? own(held) : own);
 }
 
 /** {@link withHeldFields} for a page rendered as text; its own lines stay byte for byte. */

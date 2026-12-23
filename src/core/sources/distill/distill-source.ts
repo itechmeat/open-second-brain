@@ -59,7 +59,7 @@
 
 import { relative } from "node:path";
 
-import { LIFECYCLE_STAMP_KEYS } from "../../paths/index.ts";
+import { retiredPageKeys } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { formatFrontmatter, locateSuffixedTitleStem } from "../../vault.ts";
@@ -501,7 +501,12 @@ export function distillSource(
     };
     // What the page holds besides stays; the keys written only at times do not.
     return formatFrontmatter(
-      existed ? withHeldFields(vault, absPath, meta, DISTILLATION_CONDITIONAL_KEYS) : meta,
+      existed
+        ? withHeldFields(vault, absPath, meta, (held) => [
+            ...DISTILLATION_CONDITIONAL_KEYS,
+            ...retiredPageKeys(held),
+          ])
+        : meta,
       body,
     );
   };
@@ -535,7 +540,6 @@ const DISTILLATION_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
   EXCERPT_HASH_KEY,
   QUOTES_VERIFIED_KEY,
   QUOTES_UNQUOTED_KEY,
-  ...LIFECYCLE_STAMP_KEYS,
 ]);
 
 /** Read a stable `created_at` from an existing distillation page, else fall back. */

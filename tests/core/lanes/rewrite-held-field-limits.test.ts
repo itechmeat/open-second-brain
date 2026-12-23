@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { retiredPageKeys } from "../../../src/core/paths/index.ts";
 import { openRules } from "../../../src/core/rules/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -126,6 +127,17 @@ describe("a page rendered anew after its validity window was closed", () => {
   });
 });
 
+test("an end still ahead on a live page stays when the page is rendered anew", () => {
+  expect(retiredPageKeys({ valid_until: "2999-01-01" })).not.toContain("valid_until");
+  for (const held of [
+    { valid_until: "2026-11-01" },
+    { valid_until: "2999-01-01", superseded_by: "[[b]]" },
+    { valid_until: "2999-01-01", _status: "tombstoned" },
+  ]) {
+    expect(retiredPageKeys(held)).toContain("valid_until");
+  }
+});
+
 describe("a graph import that overwrites", () => {
   const overwrite = (vault: string, relations: Record<string, string[]>) =>
     importVaultGraph(
@@ -162,11 +174,25 @@ describe("a graph import that overwrites", () => {
   test("a relation named like a field the page holds does not replace it", () => {
     const vault = legacyVault();
     const path = page(vault, NOTE, "---\ntitle: Old\nvisibility: private\n---\n\nOld.\n");
-    overwrite(vault, { visibility: ["b"], related: ["c"] });
-    const [meta] = parseFrontmatter(path);
+    overwrite(vault, { visibility: ["held"], related: ["c"] });
+    const [meta, body] = parseFrontmatter(path);
     expect(meta["visibility"]).toBe("private");
     expect(JSON.stringify(meta["related"])).toContain("c");
+    // What it names is still linked.
+    expect(body).toContain("[[held]]");
   });
+
+  test.each([true, false])(
+    "a relation name no field can have is a link (page there: %p)",
+    (there) => {
+      const vault = legacyVault();
+      const path = join(vault, NOTE);
+      if (there) page(vault, NOTE, "---\ntitle: Old\n---\n\nOld.\n");
+      const { created, overwritten } = overwrite(vault, { "see also": ["d"] });
+      expect([...created, ...overwritten]).toEqual([NOTE]);
+      expect(readFileSync(path, "utf8")).toContain("[[d]]");
+    },
+  );
 });
 
 test("a persona whose added field names a private page is refused and stays as it was", async () => {
