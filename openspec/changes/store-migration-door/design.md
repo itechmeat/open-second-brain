@@ -119,26 +119,27 @@ The part 2 rows wait for the declaration of search, which imports the names from
 
 ## Decision 4. Ports (part 1)
 
-There is no common container. Each function declares a `Pick` of what it reads.
+There is no common container of operations. Each function declares a `Pick` of what it reads. M4 and M5 travel together in one parameter `at`, a `Pick` of `MigrationSite` (`place.ts`, types only): the second argument after the vault, or the member `at` of an option object, where it replaces the configuration path. About 90 functions take it, and two parameters would only have doubled the argument lists.
 
 | Port | Members | Taken by | Passed by |
 | --- | --- | --- | --- |
 | M1 `StoreMigrationHost`, extended | today's six, each required; `copyOwnerOnly`, `ensureOwnerOnlyRoot`; `writeDeviceSettings`, `placeDeviceTokens`; `permissionWarningSink`; M2 and M3 | migrate, resume, worker, update | `src/cli/store-migration-host.ts` |
 | M2 `SettingsImport` | the policy group `settingsImport`, `DEFAULT_BRAIN_CONFIG` included; of the claims group `schemaPack` `STORE_SCHEMA_PACK_SOURCE` and `schemaRecordAttestation` | `brain-settings.ts`, the permissions check of `outcome.ts` | inside M1 |
 | M3 `PreferenceBodies` | `preferencePageBody`, `withPreferenceProse` | `exporters.ts`, `row-records.ts`, so every entry that imports or exports | inside M1; by the commands for a rollback and a removal; for the late import by the callers of `runAutoViewPass` |
-| M4 `MigrationPlace` | device id, agent, store location, `dirs`, home folders, configuration path, the resolved root of the machine state, lock wait budget, the settings for the automatic migration and removal | every entry point, each its own part | the caller, from the resolvers it uses today |
-| M5 `ProcessFacts` | `pid`, host name, own start identity, `processAlive`, `processStartIdentity`, `releaseAtExit`, the environment of a started worker | gate, claims, spill files, worker, removal start, `upgrade-state.ts` | the caller |
+| M4 `MigrationPlace` | `dirs`, `configPath`, and as functions `vault`, `device`, `recordedDevice`, `agent`, `storeLocation`, `autoMigration`, `autoLegacyRemoval`, `stateRoot`. The home folder, the platform, the lock wait budget and the device id of the environment are read from `dirs` | every entry point, each its own part | the caller: `machinePlace(configPath)` of `store/store-paths.ts`, `machineStateRoot` |
+| M5 `ProcessFacts` | `pid`, `hostName`, `processAlive`, `processStartIdentity` (the own one included), `releaseAtExit`. The environment of a started worker is the member `env` of the start of the removal | gate, claims, spill files, worker, removal start, `upgrade-state.ts` | the caller: `processFacts()` of `runtime/process-identity.ts` |
 | M6 rollback and removal | `handBackDeviceTokens`, `removeDeviceTokens`; `readProceduralState`; both also M7 and M3 | `rollback.ts`; `retire-adopted.ts` | the two command forms, the removal worker |
 | M7 state move | `copyOwnerOnly`, `ensureOwnerOnlyRoot`, `protectToOwner` | `applyStateMigration`, `applyStateRollback` | `src/cli/state.ts`, in the form that applies |
 
 The callers of `runAutoViewPass` are `hooks/view-render.ts`, `src/cli/brain/verbs/migrate-store.ts`, `src/cli/brain/verbs/repair.ts` and `src/core/view/dream-view-step.ts`. The last one gets M3 through `dreamPassHost` and `dreamPassHostAtStart` of `dream-pass-steps.ts`, which five entries call: `src/cli/brain/verbs/dream.ts`, `src/cli/brain/verbs/maintenance.ts`, `src/cli/dream/run.ts`, `src/mcp/brain/dream-tools.ts` and `src/mcp/brain/admin-tools.ts`. The member is required there, so the type check names an entry that is left out.
 
-1. **A value is not a missing field.** The empty device id of a machine without configuration keeps its meaning. Only an absent member is refused. The silent fallbacks of `safeAgent` and of the lane repair move into the caller with the same results.
-2. **Lower adapters.** These read the platform folders in a default and gain one explicit `dirs` parameter for this unit: `migration-gate.ts`, `vault-adapter/vault-binding.ts`, and of `store/` `store-only.ts`, `store-open.ts`, `held-ledger.ts`, `store-write.ts`, `store-identity.ts`, `store-paths.ts` and `migration-availability.ts`. `holdMigrationGate` also takes the holder. `store/store-relocation.ts` takes the owed relocation, the device and `dirs` instead of a configuration path. These read them too and belong to the same rule, found with the decoy of G8: `appender.ts`, `clock-floor.ts`, `lane-fold-cache.ts`, `reader.ts`, `read/stream-read.ts`, `seen-shards.ts`, `shard-quarantine.ts`, `shard-quarantine-write.ts`, `store-init.ts` and `store-inspect.ts`. An open store handle carries the folders it was opened with (`storesDirOf` in `appender.ts` shows the form), so a function that takes a handle needs no new parameter. Other callers keep the default. `state/machine-state.ts` stays as it is: its lookup settles state on disk, so the caller makes it once and passes the root, and `upgrade-state.ts` no longer calls it.
+1. **A value is not a missing field.** The empty device id of a machine without configuration keeps its meaning. Only an absent member is refused. The silent fallbacks of `safeAgent` and of the lane repair move into the caller with the same results. What a run can change is a function, asked when it is needed: a run writes the device id on first use and creates the store.
+2. **Lower adapters.** These read the platform folders in a default and gain one explicit `dirs` parameter for this unit: `migration-gate.ts`, `vault-adapter/vault-binding.ts`, and of `store/` `store-only.ts`, `store-open.ts`, `held-ledger.ts`, `store-write.ts`, `store-identity.ts`, `store-paths.ts` and `migration-availability.ts`. `holdMigrationGate` also takes the holder. `store/store-relocation.ts` takes `dirs`, the vault, the store location and the recorded device, each asked under its lock as today, instead of a configuration path; an owed relocation and a device read beforehand could be stale by then. These read them too and belong to the same rule, found with the decoy of G8: `appender.ts`, `clock-floor.ts`, `lane-fold-cache.ts`, `reader.ts`, `read/stream-read.ts`, `seen-shards.ts`, `shard-quarantine.ts`, `shard-quarantine-write.ts`, `store-init.ts` and `store-inspect.ts`. An open store handle carries the folders it was opened with (`storesDirOf` in `appender.ts` shows the form), so a function that takes a handle needs no new parameter. Other callers keep the default. `state/machine-state.ts` stays as it is: its lookup settles state on disk, so the caller passes the function that resolves the root, and the unit joins below it with `machineStatePathIn`, which keeps the check that a path stays inside.
 3. **The one builder.** `storeMigrationHost` becomes asynchronous. It awaits the secrets door, the policy, claims and rules groups and the modules of the roles. `ensureVaultCurrent` takes the function that builds the record instead of the record, refuses a missing function at its entry and calls it only on its foreground path. A session start runs the background path, which starts a worker and never needs the record.
 4. **The background path stays synchronous.** `hooks/active-inject.ts` does not await `ensureVaultCurrent`, which yields once and then runs without a pause until the workers are started. A dynamic import in between could let the hook end first. No further await may come before `startAutoMigration`, `startSwitchFinish`, `startAutoLegacyRemoval` and `startSelfHealUpgrade`. A test calls the function without awaiting it, lets one turn of the event loop pass and requires the recorded start.
 5. **Bindings.** A presence check cannot tell a permissive stand-in from the real operation. The composer test covers every composer: the builder, the command forms of rollback and removal, `src/cli/state.ts`, the callers of `runAutoViewPass` and the start in `ensure-current.ts`. It requires the identical binding of `copyOwnerOnly`, `ensureOwnerOnlyRoot`, `protectToOwner`, `placeDeviceTokens`, `removeDeviceTokens`, `schemaRecordAttestation`, `processAlive`, `processStartIdentity`, `readProceduralState` and M3. The policy handle wraps its members, so for `storedPermissionsText` and `legacyPermissionsConflict` it compares results, a conflict and an unreadable document included. For the two switches of the automatic runs it proves that "off" in the configuration arrives as off. A census allows these names to be taken from their owners only.
-6. **Owner-only copies.** The secrets door is eager with 220 files (M), so neither the unit nor a hook imports it for two functions. The door exports them from `owner-copy.ts`, which defines them and which `store.ts` loads already. `owner-only-copy.ts` then has no shipped importer; it is removed together with the lines of `state/surfaces.ts` and of the tests that name it.
+6. **The limit of M4.** A function of another module that routes a write or a read of the vault asks the process itself which store is switched: the brain log, the metrics, the continuity rows, the snapshot with its event and its index, and the privacy readers of a converted record. The operations of the caller (M1, M2, M6) look up their own machine as well. Every route composes `at` from the same process, so both see one machine. `context.test.ts` proves the unit's own reads and writes, with a decoy that answers "not switched" for the vault and with stand-ins for the roles. The repair of lane ids writes through that routing too, and hands over the store it read, so a configuration that names another one refuses the write.
+7. **Owner-only copies.** The secrets door is eager with 220 files (M), so neither the unit nor a hook imports it for two functions. The door exports them from `owner-copy.ts`, which defines them and which `store.ts` loads already. `owner-only-copy.ts` then has no shipped importer; it is removed together with the lines of `state/surfaces.ts` and of the tests that name it.
 
 ## Decision 5. How a missing operation surfaces (part 1)
 
@@ -146,7 +147,7 @@ Three rules decide every catch:
 
 1. **Entry.** An entry point checks all members its run needs in its first statement: before any `try`, before an early answer such as the skipped `update`, and before any read or write such as the cleaning of scratch files at the import lock.
 2. **Inside the unit.** A catch around a call that takes a port rethrows `MissingOperationError` first. What it absorbs for another reason stays absorbed.
-3. **Outside.** A caller that absorbs failures for its reader checks the members it hands over at its own entry, before its blocks of best effort. Its catches do not change. So the diagnostics still degrade one block when an operation of another module is missing, and a hook still ends without an error.
+3. **Outside.** A caller that absorbs failures for its reader checks the members it hands over at its own entry, before its blocks of best effort. A reader that composes the place itself (`machinePlace`, `processFacts`) hands over every member and needs no check. A missing operation of another module leaves the doctor, the status and the notices by name: the search capability decides that, and its catches are kept. Any other failure still costs one block, and a hook still ends without an error. `tests/contract/search-refusals.test.ts` holds both for each of the three.
 
 `requireMigrationHost`, `requireDetachedLauncher`, `requireOwnerProtection` and `requirePlatformDirsEnv` raise other errors today. They raise `MissingOperationError` or a subclass of it, with the same messages. That class is a `TypeError`, and it arrives with `search-door`.
 
@@ -160,18 +161,18 @@ Three rules decide every catch:
 | `transition.ts`, the import lock | 1 | scratch files removed before the refusal |
 | `legacy-scan.ts`, `convert.ts`, `dry-run.ts`, `rollback.ts`, the reading of one item | 1, 2 | an unparseable, kept or uncounted item |
 | `backup.ts`, the snapshot and the backups | 1, 2 | `MigrationBackupError` after retries |
-| `migrate.ts`, the dream owner claim; `removal.ts` and `retire-adopted.ts`, the retired entries | 1, 2 | no claim, a record left live |
+| `migrate.ts`, the dream owner claim; `removal.ts` and `retire-adopted.ts`, the retired entries | 1, 2 | no claim, a record left live; both files of the removal rethrow |
 | `lane-id-repair.ts` | 1 | no repair |
 | `cohort-here.ts`, `auto-report.ts`, `auto-probe.ts`, `auto-state.ts`, the results of `move-into-vault.ts` | 1, 2 | `null`, "unreadable" or a result line |
 | `spill-map.ts` | 1, in the constructor | a scratch folder that stays |
 | `auto-render.ts`, `repairs/start.ts`, `dream.ts`, the worker forms of `migrate-store.ts`, `ensure-current.ts` | 3 | an error status, a log line, an entry in `errors` |
 | `doctor/run.ts`, `doctor/store-side-pass.ts`, `store-status.ts`, `operator-snapshot.ts`, `runtime-notices.ts` | 3 | a missing finding or line |
 
-Task 4.1 repeats the list on the merged base, one evidence row for each catch. The unit has catches in 37 files, most around file reads, which no rule touches.
+Task 4.1 repeats the list on the merged base, one evidence row for each catch. The unit has catches in 40 files, most around file reads, which no rule touches.
 
 ## Decision 6. Loads
 
-**The base.** For each part it is the merged tree it starts from. The base below is the tree with search part 1 and without this change (M). The head is part 1 without M4 and M5, with the corrections merged (M); M4 and M5 add no file by design, and task 6.2 measures them. The comparison is of sets: for each traced point the evidence lists the files that left and that arrived. A file may arrive only if this section names it for that point, and no total rises at a hook or a route of another module. No pin is raised; a pin with slack is lowered.
+**The base.** For each part it is the merged tree it starts from. The base below is the tree with search part 1 and without this change (M). The head is the whole of part 1, with the corrections merged (M). M4 and M5 changed no set at any of the 45 traced points and at the move that finishes: `place.ts` holds types only, and each file that composes a place was loaded there already. The comparison is of sets: for each traced point the evidence lists the files that left and that arrived. A file may arrive only if this section names it for that point, and no total rises at a hook or a route of another module. No pin is raised; a pin with slack is lowered.
 
 **New files of part 1.** `auto-removal-notice.ts` holds the state record, `peekAutoRemovalNotice` and `startAutoLegacyRemoval` with its check. `relocation-surface.ts` holds the relocation line and its texts. `hooks/lib/device-audit-dir.ts` holds `deviceHookAuditDir`, which the four hooks import; `auto-render.ts` loses it. `ensure-current.ts` imports `auto-worker.ts` on its foreground path only. `src/cli/store.ts` imports `store-move.ts` when that verb runs.
 
@@ -218,7 +219,16 @@ The other traced hooks and `brain upgrade`, `brain note` and `store status` load
 | `store move-into-vault`, up to its refusal of a store root the person set | 518 | 104 | N, L | 416 | D arrives; a form loads its own groups only |
 | `update --dry-run` | 714 | 1 | as a run, without N | 729 | as above |
 
-These routes may not exceed their base except for the files named here. A move of keys and secrets pays for the door that protects them. Each gets a pin (task 9.3). Time is measured beside the files for `active-inject`, `view-render` and the owned routes: the median of 20 runs on base and head, stated and not pinned.
+The move that finishes loads the same 416 files as its refusal. These routes may not exceed their base except for the files named here. A move of keys and secrets pays for the door that protects them. Each gets a pin (task 9.3). Time is measured beside the files for `active-inject`, `view-render` and the owned routes: the median of 20 runs on base and head, stated and not pinned. Measured in turns on a machine that did other work (`view-render` with 40 runs, as its first 20 scattered); a migration is measured up to its refusal of a vault without a store:
+
+| Point | Base | Head |
+| --- | --- | --- |
+| `active-inject` | 613 ms | 603 ms |
+| `view-render` | 540 ms | 540 ms |
+| `brain migrate-store --dry-run` | 162 ms | 160 ms |
+| `brain migrate-store --rollback`, refused | 153 ms | 152 ms |
+| `state status` | 60 ms | 62 ms |
+| `store move-into-vault --dry-run` | 88 ms | 72 ms |
 
 ## Decision 7. The door (part 2)
 

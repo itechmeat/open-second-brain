@@ -1,6 +1,6 @@
 # Evidence
 
-Measured on Linux x64 against scratch vaults. Part 1 without its ports M4 and M5.
+Measured on Linux x64 against scratch vaults. Part 1.
 
 ## Catches around a call of a port
 
@@ -16,10 +16,52 @@ Every call of a member of M1, M2, M3, M6 or M7 that stands inside a `try` with a
 | `migrate.ts`, the dream owner claim | `claimDreamOwner` | entry, rethrows | `operation-inside-run.test.ts` |
 | `migrate.ts`, the switch | `writeDeviceSettings`, `placeDeviceTokens` | entry; the catch records the failure for its cleanup and raises it again | `operations-required.test.ts` |
 | `rollback.ts`, two steps | `handBackDeviceTokens`, `removeDeviceTokens` | entry; as above | `operations-required.test.ts` |
-| `retire-adopted.ts` | `readProceduralState` | entry, rethrows | `operations-required.test.ts` |
-| `auto-removal.ts`, the removal and the whole run | the removal | entry, rethrows | `operations-required.test.ts` |
+| `retire-adopted.ts`, and `removal.ts` around it | `readProceduralState` | entry, rethrows | `removal-operation-inside.test.ts` |
+| `auto-removal.ts`, the lock, the own cut, the removal and the whole run | the removal, the place | entry, rethrows | `removal-operation-inside.test.ts`, `place-required.test.ts` |
 
-With the rethrows of `auto-worker.ts`, `backup.ts` and `migrate.ts` taken out, 5 of the 10 cases of `operation-inside-run.test.ts` fail, one for each member. The five cases of an ordinary failure pass in both forms.
+The members of M4 and M5 are checked at the entry of each of their functions. `place-required.test.ts` leaves out every member of every entry in turn.
+
+## Disabled behaviour of the ports
+
+Each line is one run with that behaviour taken out of a copy of the tree.
+
+| Behaviour taken out | Test file | Result |
+| --- | --- | --- |
+| G7, the check of the members | `place-required.test.ts` | all 250 cases fail |
+| G7, the rethrows of `auto-worker.ts` | `operation-inside-run.test.ts` | 5 of 10 fail, one for each member |
+| G7, the rethrows of `backup.ts` | the same | 2 of 10 fail |
+| G7, the rethrow of `migrate.ts` | the same | 1 of 10 fails |
+| G7, the rethrow of `retire-adopted.ts` | `removal-operation-inside.test.ts` | 2 of 4 fail |
+| G7, the rethrow of `removal.ts` | the same | 2 of 4 fail |
+| G7, the rethrows of `auto-removal.ts` | the same | 1 of 4 fails, the removal of the worker |
+| G8, the state of the automatic migration is looked up in the folders of the process | `context.test.ts` | 1 of 6 fails |
+| G8, the gate is looked up there | the same | 3 of 6 fail |
+| G8, the store location is taken from the configuration of the process | the same | 2 of 6 fail |
+| G8, a state move asks the gate of the process | the same | 1 of 6 fails |
+| G8, an open store handle does not carry its folders | the same | 2 of 6 fail |
+
+The cases of an ordinary failure pass in both forms.
+
+Each binding of a composer was replaced by a stand-in with the right type, one at a time, against `tests/contract/store-migration-composers.test.ts` with its 14 cases:
+
+| Composer | Members | Cases that fail for each |
+| --- | --- | --- |
+| `src/cli/owner-copies.ts` | `copyOwnerOnly`, `ensureOwnerOnlyRoot`, `protectToOwner` | 4 |
+| `src/cli/store-migration-host.ts`, the rollback | `handBackDeviceTokens`, `removeDeviceTokens` | 1 |
+| the same, the removal | `readProceduralState` | 1 |
+| the same, the migration | `writeDeviceSettings`, `placeDeviceTokens`, `permissionWarningSink`, `schemaRecordAttestation`, `storedPermissionsText` | 1 |
+| the same, the migration | `legacyPermissionsConflict` | 2 |
+| the same, the place | `stateRoot` | 1 |
+| `machinePlace` | `dirs`, `configPath`, `vault`, `device`, `recordedDevice`, `agent`, `storeLocation`, `autoMigration`, `autoLegacyRemoval` | 1 |
+| `processFacts` | `processAlive`, `processStartIdentity`, `releaseAtExit` | 1 |
+
+| the rollback, the removal and the migration | `preferenceText` | 1 |
+| the same, the migration | `STORE_SCHEMA_PACK_SOURCE` | 1 |
+| `src/mcp/rule-claims-operations.ts` | the preference bodies of the tools | 1 |
+
+## Protocol evidence
+
+The migration takes its place from the caller, so the guards that ten of the seeded fault patches disable have new line numbers, and two of them (`gateHeld`, `oneRunnerPerVault`) new arguments. The patches were set again on the same guards. All 55 cases of `tests/verification/store-migration` pass, every check of `verify:models --only store-migration` has its expected word, and nothing else in the folder of the evidence changed.
 
 The cases named for `retire-adopted.ts` and `auto-removal.ts` prove the check at the entry. Their rethrows have no case of their own.
 
@@ -39,7 +81,7 @@ G3 states a limit. At the nine other entries a second check refuses the store as
 
 ## Files that left, by traced point
 
-Paths without `src/` stand below `src/core`. Sets with the same members share a row.
+Paths without `src/` stand below `src/core`. Sets with the same members share a row. Traced again after M4 and M5: no file left and none arrived at any point.
 
 | Points | Files |
 | --- | --- |

@@ -93,6 +93,11 @@ Every operation of another module, every process fact and every resolved place t
 #### Scenario: A diagnostic meets the defect of another module
 
 - **WHEN** the doctor, the status or the notices of a session have every member of this module and an operation of another module is missing below one block
+- **THEN** the refusal of that operation leaves the diagnostic by name, as the search capability states, and a hook that calls it still ends without an error
+
+#### Scenario: A diagnostic meets an ordinary failure
+
+- **WHEN** one block of the doctor, the status or the notices fails for any other reason
 - **THEN** that block degrades as today and the others are shown
 
 #### Scenario: A failure that is absorbed today

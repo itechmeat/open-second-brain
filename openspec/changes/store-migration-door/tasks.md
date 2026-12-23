@@ -62,19 +62,19 @@ Compare the file lists with the open branches again before a slice starts.
 
 Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each entry and member, with a case for the failure that stays absorbed, and brings the catches of Decision 5 that lie around it.
 
-- [x] 3.1 Give the storage adapters their explicit parameter. Run the tests of each changed file. `store-relocation.ts` keeps the configuration path as its default until 3.2.
+- [x] 3.1 Give the storage adapters their explicit parameter. Run the tests of each changed file. `store-relocation.ts` follows with 3.2.
 - [x] 3.2a The four refusal helpers raise `MissingOperationError`.
-- [ ] 3.2 G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument. The move into the vault passes its place to `store-relocation.ts`, and the configuration path leaves that file. `inspectStore()` and the ledger of seen shards still read the platform folders of the process: give both the folders of the caller.
-- [ ] 3.3 M5: process identity, host name, liveness, exit cleanup and the environment of the removal worker, `upgrade-state.ts` included. Exercise a live, a stopped, a reused and an undecidable holder.
+- [x] 3.2 G8: write `context.test.ts` with the decoy and see it fail; M4: replace each read of device, configuration, store location, machine state and home folder. Remove `resolveAppendShardId()` and `configuredStore()` without an argument. The move into the vault passes its place to `store-relocation.ts`, and the configuration path leaves that file. `inspectStore()` and the ledger of seen shards still read the platform folders of the process: give both the folders of the caller.
+- [x] 3.3 M5: process identity, host name, liveness, exit cleanup and the environment of the removal worker, `upgrade-state.ts` included. Exercise a live, a stopped, a reused and an undecidable holder.
 - [x] 3.4 Add the read groups `settingsImport` of policy and `preferenceText` of rules and the two names of the secrets door, with their door tests, group types and the lines of their contract pages. Look whether one of the three capabilities is in `openspec/specs/` by now, and if so carry its delta as Decision 1 states.
 - [x] 3.5 M1, M2, M3, M6 and M7 with their callers.
-- [x] 3.6 Write the composer test of Decision 4, item 5, with its census: `tests/contract/store-migration-composers.test.ts`. The bindings of M5 and the two switches of the automatic runs join it with 3.2 and 3.3.
+- [x] 3.6 Write the composer test of Decision 4, item 5, with its census: `tests/contract/store-migration-composers.test.ts`. It holds the bindings of M4 and M5 and the two switches of the automatic runs too.
 
 ## 4. Refusals (design Decision 5)
 
 - [x] 4.1 List every catch around a port call, inside the unit and in its callers, one evidence row each with its rule. A row without a case of G7 gets one.
 - [x] 4.2 `ensureVaultCurrent` takes the function that builds the record. Write the test of Decision 4, item 4.
-- [ ] 4.3 The callers outside check their members at their entry. Done for M1, M2, M3, M6 and M7; M4 and M5 follow with 3.2 and 3.3. Prove for the doctor, the status and the notices that a missing operation of another module still costs one block only.
+- [x] 4.3 The callers outside check their members at their entry, or compose the place themselves. Prove for the doctor, the status and the notices that a missing operation of another module leaves by name and that any other failure costs one block only.
 
 ## 5. Light readers (design Decision 6)
 
@@ -85,10 +85,10 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 ## 6. Acceptance of part 1
 
-- [ ] 6.1 The measurement prints no `inner`, `shim`, `host` or `later` line, and the direction list holds the six search files only. `bun run boundaries:check -- --base origin/main` passes with a baseline that only lost entries.
-- [ ] 6.2 Done without M4 and M5, except the times. Repeat 0.3 and state for each point base, head, files left and files arrived, and the times of Decision 6. Lower the pins that gained slack.
-- [ ] 6.3 Done without M4 and M5. Repeat 0.4. Counts differ by the added cases only; the evidence folders differ by the adapter, its mapping and the listed patches.
-- [ ] 6.4 Record one disabled-behaviour run for G7, for G8 and for each composer binding.
+- [x] 6.1 The measurement prints no `inner`, `shim`, `host` or `later` line, and the direction list holds the six search files only. `bun run boundaries:check -- --base origin/main` passes with a baseline that only lost entries.
+- [x] 6.2 Repeat 0.3 and state for each point base, head, files left and files arrived, and the times of Decision 6. Lower the pins that gained slack.
+- [x] 6.3 Repeat 0.4. Counts differ by the added cases only; the evidence folders differ by the adapter, its mapping and the listed patches.
+- [x] 6.4 Record one disabled-behaviour run for G7, for G8 and for each composer binding.
 - [ ] 6.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract, architecture, hook and doctor tests, the surface snapshots, `store-golden --check`, `catalog:check`, the plugin mirror check, the pack manifest and the bundle check.
 - [ ] 6.6 Correct the figures here and run `openspec validate store-migration-door --strict`. It passes while the changes that add the modified capabilities are open; only the archive needs them archived.
 
