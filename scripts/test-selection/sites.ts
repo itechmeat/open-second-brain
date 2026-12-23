@@ -284,6 +284,15 @@ function argumentPrefixes(value: Value): string[] {
   return prefixesOf(value);
 }
 
+/** Whether an argument after fixed code may be a flag that loads or runs more. */
+function mayLoad(arg: Value): boolean {
+  if (arg.t === "alt") return arg.vs.some(mayLoad);
+  if (arg.t === "repo" || arg.t === "nonrepo" || arg.t === "exec") return false;
+  if (arg.t !== "str") return true;
+  const flag = arg.v.split("=")[0]!;
+  return PRELOAD_FLAGS.has(flag) || CODE_FLAGS.has(flag);
+}
+
 /** Classify an interpreter launch by its arguments. */
 function interpreterLaunch(
   args: ReadonlyArray<Value>,
@@ -301,9 +310,7 @@ function interpreterLaunch(
       if (CODE_FLAGS.has(flag)) {
         const code = args[i + 1];
         const after = args.slice(i + 2);
-        const loadsAfter = after.some(
-          (one) => one.t === "str" && PRELOAD_FLAGS.has(one.v.split("=")[0]!),
-        );
+        const loadsAfter = rest !== null || after.some(mayLoad);
         return arg.v === flag && code?.t === "str" && !loadsAfter && isPlainCode(code.v)
           ? { ...externalLaunch(after, rest, cwd), entries }
           : broad(`${detail}: interpreter code flag ${flag}`, observes);

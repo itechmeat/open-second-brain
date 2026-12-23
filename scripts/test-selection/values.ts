@@ -340,7 +340,7 @@ function binds(binding: ts.BindingName, name: string): boolean {
 
 /**
  * Whether the nearest binding of `name` seen from `at` is one no value is
- * followed through: a `let`, a loop, a `catch` or a destructured one. An
+ * followed through: a `let`, a loop, a `catch`, a `switch` clause or a destructured one. An
  * outer constant of the same name is not what `at` reads then.
  */
 function shadowed(at: ts.Node, name: string): boolean {
@@ -355,6 +355,12 @@ function shadowed(at: ts.Node, name: string): boolean {
     } else if (ts.isFunctionLike(node)) {
       const param = node.parameters.find((one) => binds(one.name, name));
       if (param !== undefined) return !ts.isIdentifier(param.name);
+    } else if (ts.isCaseBlock(node)) {
+      // `findLocalConst` does not look into a clause: its constant is not followed either.
+      for (const statement of node.clauses.flatMap((clause) => [...clause.statements]))
+        if (ts.isVariableStatement(statement))
+          if (statement.declarationList.declarations.some((one) => binds(one.name, name)))
+            return true;
     } else if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node)) {
       for (const statement of node.statements) {
         if (!ts.isVariableStatement(statement)) continue;

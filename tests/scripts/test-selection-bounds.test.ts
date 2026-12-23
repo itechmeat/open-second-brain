@@ -73,6 +73,22 @@ const TREE: Record<string, string> = {
     [],
     'spawn(process.execPath, ["-e", "0", "--preload", "./src/core/loads-leaf.ts"]);',
   ),
+  "tests/core/unproven-flags-child.test.ts": caseOf(
+    ["declare const flags: string[];"],
+    'spawn(process.execPath, ["-e", "0", ...flags]);',
+  ),
+  "tests/core/either-flag-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", process.argv[2] ? "--preload" : "--smol", "./src/core/loads-leaf.ts"]);',
+  ),
+  "tests/core/second-code-child.test.ts": caseOf(
+    [],
+    'spawn(process.execPath, ["-e", "0", "-e", "import(process.argv[1])"]);',
+  ),
+  "tests/core/clause-load.test.ts": caseOf(
+    ['const path = "../../src/core/beside.ts";'],
+    "switch (process.argv.length) { case 3: const path = process.argv[2]!; await import(path); }",
+  ),
   "tests/core/shadowed-load.test.ts": caseOf(
     ['const path = "../../src/core/beside.ts";'],
     "for (const path of process.argv) await import(path);",
@@ -121,11 +137,15 @@ describe("an unrelated test edit", () => {
       "any-load",
       "calls-tool",
       "changed",
+      "clause-load",
+      "either-flag-child",
       "hands-path-on",
       "late-preload-child",
       "loading-child",
+      "second-code-child",
       "shadowed-load",
       "starts-tool",
+      "unproven-flags-child",
     ]);
   });
 });
@@ -143,8 +163,16 @@ describe("a bounded test still follows the files it reaches", () => {
     expect(select("src/core/leaf.ts")).toContain("late-preload-child");
   });
 
+  test.each(["unproven-flags-child", "either-flag-child", "second-code-child"])(
+    "what an argument after fixed code may load: %s",
+    (name) => {
+      expect(select("src/core/leaf.ts")).toContain(name);
+    },
+  );
+
   test("a load by a name a nearer binding takes is not bounded by the outer constant", () => {
     expect(select("src/core/folder/one.ts")).toContain("shadowed-load");
+    expect(select("src/core/folder/one.ts")).toContain("clause-load");
   });
 
   test("a change of the started file itself runs everything", () => {
