@@ -12,7 +12,8 @@
  * supervisor that cannot tell them apart retries the wrong one.
  */
 
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   existsSync,
   mkdirSync,
@@ -27,6 +28,7 @@ import { dirname, join } from "node:path";
 
 import {
   MIGRATION_MANIFEST_FILE,
+  stateRollbackCommand,
   type MigrationPlan,
 } from "../../src/core/store-migration/state-migrate.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../src/core/state/surfaces.ts";
@@ -156,6 +158,42 @@ describe("o2b state migrate", () => {
       "index-bytes",
     );
   });
+
+  for (const json of [false, true]) {
+    test(`a file edited while the move runs stays, is named and exits 1${json ? ", as JSON" : ""}`, async () => {
+      const vault = seedVault();
+      const dest = join(tempDir("o2b-state-dest-"), "moved");
+      const index = surfacePath(vault, STATE_SURFACE_ID.searchIndex);
+      const real = fs.renameSync;
+      // Every copy is made by the time the manifest lands, and nothing is removed yet.
+      const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+        real(from, to);
+        if (String(to) === join(dest, MIGRATION_MANIFEST_FILE)) writeFileSync(index, "edited");
+      });
+      const args = ["state", "migrate", "--vault", vault, "--to", dest, "--apply", "--yes"];
+      let r: Awaited<ReturnType<typeof runCli>>;
+      try {
+        r = await runCli(json ? [...args, "--json"] : args);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(r.returncode).toBe(1);
+      const rel = ".open-second-brain/brain.sqlite";
+      if (json) {
+        const { result } = JSON.parse(r.stdout) as {
+          result: { kept: Array<{ relative_path: string }> };
+        };
+        expect(result.kept.map((k) => k.relative_path)).toEqual([rel]);
+      } else {
+        expect(r.stdout).toContain("moved 1 file(s)");
+        expect(r.stdout).toContain(
+          "1 file(s) could not be confirmed as moved and were NOT deleted",
+        );
+        expect(r.stdout).toContain(`  - ${rel}: `);
+      }
+      expect(readFileSync(index, "utf8")).toBe("edited");
+    });
+  }
 });
 
 describe("o2b state rollback", () => {
@@ -202,6 +240,27 @@ describe("o2b state rollback", () => {
     expect(existsSync(vault)).toBe(false);
   });
 
+  test("an index placed by the config of --config comes back with the command migrate printed", async () => {
+    const vault = seedVault();
+    const dest = join(tempDir("o2b-state-dest-"), "moved");
+    const index = join(vault, "data", "search.sqlite");
+    mkdirSync(join(vault, "data"));
+    writeFileSync(index, "own place");
+    const config = join(tempDir("o2b-state-config-"), "other.yaml");
+    writeFileSync(config, `search_db_path: ${JSON.stringify(index)}\n`);
+    const move = ["state", "migrate", "--vault", vault, "--to", dest, "--config", config];
+    const migrated = await runCli([...move, "--apply", "--yes"]);
+    expect(migrated.returncode).toBe(0);
+    expect(existsSync(index)).toBe(false);
+    expect(migrated.stdout).toContain(
+      `roll back with: ${stateRollbackCommand(dest, config, " --apply --yes")}\n`,
+    );
+
+    const args = ["state", "rollback", "--from", dest, "--config", config, "--apply", "--yes"];
+    expect((await runCli(args)).returncode).toBe(0);
+    expect(readFileSync(index, "utf8")).toBe("own place");
+  });
+
   test("a refused entry is named and exits 1 even though the rest restored", async () => {
     const vault = seedVault();
     const dest = join(tempDir("o2b-state-dest-"), "moved");
@@ -214,6 +273,10 @@ describe("o2b state rollback", () => {
     expect(r.returncode).toBe(1);
     expect(r.stdout).toContain("Brain/metrics/recall.jsonl");
     expect(r.stdout).toContain("digest_mismatch");
+    // What was found and what to do, not the code alone.
+    expect(r.stdout).toContain(`at ${edited}`);
+    expect(r.stdout).toMatch(/found: changed since the migration/);
+    expect(r.stdout).toMatch(/do: +\S/);
     // Refused means LEFT ALONE, never deleted.
     expect(readFileSync(edited, "utf8")).toContain("edited after the migration");
   });

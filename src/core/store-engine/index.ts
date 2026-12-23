@@ -15,6 +15,7 @@ export {
   RecordTooLargeError,
   RelocatedStoreUnavailableError,
   StoreClosedError,
+  StoreFormatError,
   StoreIdentityError,
   StoreInitRefusal,
   StoreOpenError,

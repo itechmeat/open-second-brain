@@ -122,6 +122,7 @@ export const WRITE_PRIMITIVES = [
   "appendStoreRecords",
   "appendRecord",
   "atomicWriteFileSync",
+  "atomicCopyFileSync",
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFileSync",

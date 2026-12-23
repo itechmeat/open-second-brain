@@ -53,7 +53,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, posix, relative, resolve } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import {
   EXCLUDED_DIRS,
   extractWikilinks,
@@ -74,7 +74,13 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../paths.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  requirePlatformDirsEnv,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
+import type { RulesGatesGroup } from "../../rules/index.ts";
 import { vaultDisplayName } from "../manifest.ts";
 import { ORIGIN_CHANNEL_FIELD, isOriginChannelStamp } from "../../origin-channel.ts";
 import { contentClassCreationStamp } from "../../sources/provenance/content-class.ts";
@@ -141,6 +147,8 @@ const CLASS_DIR: Readonly<Record<OkfPageClass, string>> = {
   query: "queries",
   reference: "references",
 };
+/** The folders a bundle keeps its pages in. */
+export const OKF_PAGE_DIRS: ReadonlyArray<string> = Object.freeze(Object.values(CLASS_DIR));
 
 /** `kind:` values that route a page to `queries/`. */
 const QUERY_KINDS: ReadonlySet<string> = new Set(["query", "brain-report", "report"]);
@@ -438,8 +446,13 @@ function stem(p: string): string {
  * research-report pages under `Brain/reports/` (queries). All other
  * Brain machinery (preferences, inbox, entities, log, …) is excluded —
  * the log feeds `log.md` separately, the rest is not knowledge content.
+ * A page of the human view is left out and handed to `onViewPage`: the view
+ * writes its own pages again wherever it stands, and an import refuses them.
  */
-export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
+export function collectOkfPages(
+  vault: string,
+  onViewPage?: (page: OkfPage) => void,
+): ReadonlyArray<OkfPage> {
   const seenBundlePaths = new Set<string>();
   const out: OkfPage[] = [];
 
@@ -450,6 +463,8 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
     } catch {
       return;
     }
+    const viewPage = isViewPageText(raw);
+    if (viewPage && onViewPage === undefined) return;
     const [parsed, body] = parseFrontmatterText(raw);
     const meta = privateStamped(vault, abs, parsed);
     const kind = stringField(meta, "kind") ?? DEFAULT_KIND;
@@ -463,8 +478,7 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
       slug = `${id}-${n}`;
       bundlePath = posix.join(CLASS_DIR[cls], `${slug}.md`);
     }
-    seenBundlePaths.add(bundlePath);
-    out.push({
+    const page: OkfPage = {
       id,
       path,
       cls,
@@ -478,7 +492,13 @@ export function collectOkfPages(vault: string): ReadonlyArray<OkfPage> {
       producer_meta: producerMeta(meta),
       frontmatter: meta,
       body,
-    });
+    };
+    if (viewPage) {
+      onViewPage?.(page);
+      return;
+    }
+    seenBundlePaths.add(bundlePath);
+    out.push(page);
   };
 
   // 1. User pages (outside Brain). listing is sorted by path below.
@@ -1418,7 +1438,16 @@ export function readOkfBundle(dir: string): ParsedOkfBundle {
   };
 }
 
+/** The view folder guard a writer of imported pages reads from its caller. */
+export type ViewGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
 export interface OkfImportOptions {
+  /** The view folder guard, asked for each page before it is written. */
+  readonly policy: ViewGuardPort;
+  /** Platform directories of the host, for the guard. */
+  readonly platformDirsEnv: PlatformDirsEnv;
+  /** The machine config that names the view folder. */
+  readonly configPath: string;
   /**
    * When true, write each page directly to its recorded vault-relative
    * path (a true round-trip). When false (default), stage every page
@@ -1689,8 +1718,10 @@ function importFrontmatter(
 export function importOkfBundle(
   vault: string,
   bundle: ParsedOkfBundle,
-  opts: OkfImportOptions = {},
+  opts: OkfImportOptions,
 ): OkfImportResult {
+  requirePlatformDirsEnv(opts?.platformDirsEnv, "importOkfBundle");
+  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "importOkfBundle");
   // Lane write guard: the vault identity guard on an unswitched machine.
   // Every page this import writes lands in the user's vault (OKF Review/
   // or a trusted user path), so a store-only machine runs the vault
@@ -1721,8 +1752,30 @@ export function importOkfBundle(
       errors.push({ path: targetRel, message: (exc as Error).message ?? String(exc) });
       continue;
     }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const viewRefusal = opts.policy.viewFolderRefusalWith(
+      vault,
+      targetRel,
+      "an OKF import",
+      opts.platformDirsEnv,
+      { configPath: opts.configPath },
+    );
+    if (viewRefusal !== null) {
+      errors.push({ path: targetRel, message: viewRefusal });
+      continue;
+    }
     if (!trusted && lanePageExists(vault, abs)) {
       skipped.push(targetRel);
+      continue;
+    }
+    // A bundle of an earlier release may carry a rendered page. Kept as a
+    // note it would be one no later write could touch.
+    if (isViewPageText(page.body)) {
+      errors.push({
+        path: targetRel,
+        message: "a page of the human view is not imported: the view writer renders it",
+      });
       continue;
     }
     const meta: FrontmatterMap = {

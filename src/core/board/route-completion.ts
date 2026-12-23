@@ -49,6 +49,7 @@ import {
 import { fulfillPledge, PledgeAlreadyFulfilledError, PledgeError } from "../commitments/pledges.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { appendStoreRecords } from "../store/dual-write.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { LaneEntryChangedError, LaneWriteNotAppliedError } from "../store/lane-standing.ts";
@@ -57,7 +58,7 @@ import type { StoreHandle } from "../store/store-open.ts";
 import { TOPIC_MILESTONE_DONE_KIND, TOPIC_STREAM } from "../topics/constants.ts";
 import { readTopics, readTopicsOf } from "../topics/read.ts";
 import { topicBodyRejection } from "../topics/records.ts";
-import { writeTopicEvents } from "../topics/write.ts";
+import { topicsUnreadable, writeTopicEvents } from "../topics/write.ts";
 import {
   BOARD_DONE_KIND,
   CARD_CLOSE_KIND,
@@ -231,8 +232,16 @@ function completeMilestone(
   const found = topic?.items.find(
     (i) => i.id === item && i.owner === owner && i.kind === "milestone",
   );
+  if (found?.done !== undefined) return "already-done";
+  // A milestone a partial read lacks is not known to be absent, and the
+  // privacy of one it holds cannot be judged.
+  if (read.unreadable.length > 0) {
+    return {
+      refused: REFUSAL_STORE_INCOMPLETE,
+      message: topicsUnreadable(read.unreadable).message,
+    };
+  }
   if (found === undefined) return { refused: REFUSAL_UNKNOWN_TARGET };
-  if (found.done !== undefined) return "already-done";
   const authority: Authority = options.actor === "human" ? "human" : "agent";
   const evidence = text(options.evidence);
   const body = { milestone: item, ...(evidence !== undefined ? { evidence } : {}) };
@@ -248,6 +257,7 @@ function completeMilestone(
     const full = { ...body, [AUTHORITY_FIELD]: authority };
     const rejected = topicBodyRejection(TOPIC_MILESTONE_DONE_KIND, owner, full);
     if (rejected !== null) return { refused: REFUSAL_UNKNOWN_TARGET, message: rejected };
+    assertStoreNativeWrite({ vault });
     assertStoreIdentityForWrite(store.root, store.storeId, store.device);
     appendStoreRecords(
       store,

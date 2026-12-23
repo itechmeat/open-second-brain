@@ -17,7 +17,7 @@
 
 import "../../board/dream-operations.ts";
 import { dream } from "../../dream/dream.ts";
-import { assertDreamOwner, DreamNotOwnerError } from "../../dream/owner/gate.ts";
+import { assertDreamOwner, DreamNotOwnerError, isDreamStop } from "../../dream/owner/gate.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { holdDreamRunClaim, recordDreamOutcome } from "../../dream/trigger/outcome.ts";
@@ -145,7 +145,9 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
             configPath: opts.configPath,
           });
         } catch (exc) {
-          if (exc instanceof DreamNotOwnerError) throw new MaintenanceTaskSkipped(exc.message);
+          if (exc instanceof DreamNotOwnerError || isDreamStop(exc)) {
+            throw new MaintenanceTaskSkipped((exc as Error).message);
+          }
           throw exc;
         }
         // The wall clock the day record is kept on (change
@@ -204,7 +206,9 @@ export function buildLaneTasks(opts: LaneTaskBuildOptions): LaneTaskSet {
               result: { threw: exc },
               by: "lane",
             });
-            if (exc instanceof DreamNotOwnerError) throw new MaintenanceTaskSkipped(exc.message);
+            if (exc instanceof DreamNotOwnerError || isDreamStop(exc)) {
+              throw new MaintenanceTaskSkipped((exc as Error).message);
+            }
             throw exc;
           }
           recordDreamOutcome(vault, {

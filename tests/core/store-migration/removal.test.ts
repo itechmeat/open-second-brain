@@ -41,12 +41,11 @@ import {
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { readRemovalMarker, sameVaultPath } from "../../../src/core/rules/gates/legacy-archive.ts";
@@ -357,7 +356,11 @@ describe("removing the legacy tree", () => {
     a.use();
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     const journal = join(migrationDir(a.store()), "removal.json");
-    const other = { vault: join(fleet.parent, "other-vault"), at: "x", archive: "y" };
+    const other = {
+      vault: join(fleet.parent, "other-vault"),
+      at: "2026-11-08T10:00:00.000Z",
+      archive: join(fleet.parent, "legacy-archive", "2026-11-08T10-00-00-000Z"),
+    };
     writeFileSync(journal, `${JSON.stringify(other)}\n`);
     expect(() => removeLegacy(a.vault, { force: true })).toThrow(/unfinished/);
     expect(readRemovalInProgress(a.store())?.vault).toBe(other.vault);

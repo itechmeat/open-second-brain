@@ -38,6 +38,7 @@ const WRITE_CALL_RE = new RegExp(
       "cpSync",
       "copyFileSync",
       "atomicWriteFileSync",
+      "atomicCopyFileSync",
       "atomicWriteText",
       "atomicCreateFileSyncExclusive",
       "writeFrontmatterAtomic",

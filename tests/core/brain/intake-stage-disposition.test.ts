@@ -23,7 +23,7 @@
  * source still staged dedupes onto the open queue entries.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -151,7 +151,10 @@ describe("intakeExtraction under a stage disposition", () => {
       join(vault, "Brain", "pending", "notes", `${staged!.pendingId}.md`),
       "utf8",
     );
-    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     const page = canonicalPage("concept", staged!.entityId);
     expect(existsSync(join(vault, page))).toBe(true);
     expect(readFileSync(join(vault, page), "utf8")).toBe(stagedBytes);
@@ -327,7 +330,10 @@ describe("the manifest row owes the disposition verdict too", () => {
     // Applying the staged entries publishes exactly what a publish-disposition
     // ingest would have left behind.
     for (const entry of notesEntries)
-      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, { policy: testRulePolicy });
+      applyPendingLane(vault, entry.id, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        viewGuard: testViewGuard(),
+      });
     expect(listEntities(vault, { category: "concept" })).toHaveLength(2);
   });
 
@@ -540,7 +546,10 @@ describe("staged intake defers relations into published pages (review M13)", () 
     const res = stageValidatorsToRestaking();
     const staged = res.stagedEntityPages?.[0];
     expect(staged).toBeDefined();
-    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, staged!.pendingId, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     // The same extraction again - the re-run the held-back manifest row
     // guarantees. Both endpoints are published now, so nothing is deferred
     // and the edge lands on the published page.

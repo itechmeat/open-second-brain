@@ -17,7 +17,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { NOTE_REFRESH_OPERATIONS } from "../../src/core/search/post-write-refresh.ts";
 import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { testRulePolicy as policy } from "../helpers/rule-policy.ts";
+import { testRulePolicy as policy, testViewGuard } from "../helpers/rule-policy.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -117,7 +117,11 @@ function update(p: Place, path: string, body: string) {
   return only;
 }
 
-const revertOpts = ({ configPath }: Place) => ({ platformDirsEnv: processDirsEnv(), configPath });
+const revertOpts = ({ configPath }: Place) => ({
+  policy,
+  platformDirsEnv: processDirsEnv(),
+  configPath,
+});
 
 const undo = (p: Place, selector: NoteRevertSelector, digest: string) =>
   applyNoteRevert(p.vault, selector, digest, SNAPSHOT_GATE, revertOpts(p));
@@ -252,7 +256,10 @@ describe("promise 3: nothing that waits for approval reaches a note before it is
         .toSorted(),
     ).toEqual(["Notes/dropped.md", "Notes/kept.md"]);
     const staged = readFileSync(listed(p).find((e) => e.id === kept!.pendingId)!.path, "utf8");
-    applyPendingLane(p.vault, kept!.pendingId!, SNAPSHOT_GATE, { policy });
+    applyPendingLane(p.vault, kept!.pendingId!, SNAPSHOT_GATE, {
+      policy,
+      viewGuard: testViewGuard(),
+    });
     expect(read(p, "Notes/kept.md")).toBe(staged);
     rejectPendingLane(p.vault, dropped!.pendingId!, "not needed", SNAPSHOT_GATE, { policy });
     expect(has(p, "Notes/dropped.md")).toBe(false);
@@ -383,7 +390,10 @@ describe("promise 5: vaults do not affect each other", () => {
     if (stagedA!.outcome !== "staged" || stagedB!.outcome !== "staged") {
       throw new Error("both notes were to be staged");
     }
-    applyPendingLane(a.vault, stagedA!.pendingId!, SNAPSHOT_GATE, { policy });
+    applyPendingLane(a.vault, stagedA!.pendingId!, SNAPSHOT_GATE, {
+      policy,
+      viewGuard: testViewGuard(),
+    });
     expect([has(a, "Notes/staged.md"), has(b, "Notes/staged.md")]).toEqual([true, false]);
     expect([listed(a).length, listed(b).length]).toEqual([0, 1]);
 

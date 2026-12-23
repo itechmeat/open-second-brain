@@ -45,9 +45,11 @@ import { STORE_VAULT_DIR } from "../store/constants.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
 import { openMigrationStore, recordOwnSwitchCut, safeAgent } from "./migrate.ts";
 import { removeLegacy } from "./outcome.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   legacyRootPresent,
   readRemovalInProgress,
+  RemovalJournalError,
   removeEmptyLegacyRoots,
   RemovalStoppedError,
   replacedByUnfinishedRemoval,
@@ -426,6 +428,8 @@ function publishOwnSwitchCut(vault: string, options: RunAutoLegacyRemovalOptions
 export interface RunAutoLegacyRemovalOptions {
   readonly configPath?: string;
   readonly now?: Date;
+  /** Restricts the secret folders the removal copies to their owner (the host's). */
+  readonly protectToOwner: OwnerProtection;
   /** One-line progress for the worker log. */
   readonly progress?: (line: string) => void;
 }
@@ -434,14 +438,16 @@ export interface RunAutoLegacyRemovalOptions {
  * Whether a removal this machine began is unfinished: its journal names an
  * archive that still holds what it moved out of the vault. The removal is
  * then resumed, even though the vault holds no legacy root any more: the
- * final import and the completion steps are what is left of it.
+ * final import and the completion steps are what is left of it. A journal
+ * that cannot be read throws, so the attempt records it as refused.
  */
 function unfinishedRemoval(vault: string, configPath?: string): boolean {
   try {
     const store = openMigrationStore(vault, configPath);
     const resumed = readRemovalInProgress(store);
     return resumed !== null && sameVaultPath(resumed.vault, vault);
-  } catch {
+  } catch (error) {
+    if (error instanceof RemovalJournalError) throw error;
     return false;
   }
 }
@@ -456,7 +462,7 @@ function unfinishedRemoval(vault: string, configPath?: string): boolean {
  */
 export function runAutoLegacyRemoval(
   vault: string,
-  options: RunAutoLegacyRemovalOptions = {},
+  options: RunAutoLegacyRemovalOptions,
 ): AutoRemovalState | null {
   const now = options.now ?? new Date();
   let enabled: boolean;
@@ -503,6 +509,7 @@ export function runAutoLegacyRemoval(
         const result = removeLegacy(vault, {
           ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
           now,
+          protectToOwner: options.protectToOwner,
         });
         state = stateOf(result, at);
       }

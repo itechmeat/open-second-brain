@@ -131,13 +131,17 @@ export type ReplaceOutcome =
   /** The page changed after it was checked; nothing was replaced. */
   | { readonly status: "changed" }
   /** The page is the new text. `replaced`: the bytes it replaced (`null`: there was no page). */
-  | { readonly status: "placed"; readonly replaced: Buffer | null; readonly discard: () => void }
+  | ({ readonly status: "placed" } & ReplacedPage)
   /** The page was renamed away, but a new page appeared before the new text could take its name. */
-  | {
-      readonly status: "lost-race";
-      readonly replaced: Buffer | null;
-      readonly discard: () => void;
-    };
+  | ({ readonly status: "lost-race" } & ReplacedPage);
+
+/** The page a replacement captured, until the caller has stored its bytes. */
+export interface ReplacedPage {
+  readonly replaced: Buffer | null;
+  /** The temp name that holds those bytes until {@link discard}. */
+  readonly away: string;
+  readonly discard: () => void;
+}
 
 export interface ReplaceHooks {
   /**
@@ -212,7 +216,7 @@ export function replacePage(
       linkSync(temp, path);
     } catch (err) {
       const code = errnoCode(err);
-      if (code === "EEXIST") return { status: "lost-race", replaced, discard };
+      if (code === "EEXIST") return { status: "lost-race", replaced, away, discard };
       if (code === undefined || !NO_LINK_CODES.has(code)) {
         if (replaced !== null) restore(away, path);
         throw err;
@@ -224,12 +228,14 @@ export function replacePage(
       try {
         writeExclusive(path, bytes);
       } catch (writeErr) {
-        if (errnoCode(writeErr) === "EEXIST") return { status: "lost-race", replaced, discard };
+        if (errnoCode(writeErr) === "EEXIST") {
+          return { status: "lost-race", replaced, away, discard };
+        }
         if (replaced !== null) restore(away, path);
         throw writeErr;
       }
     }
-    return { status: "placed", replaced, discard };
+    return { status: "placed", replaced, away, discard };
   } finally {
     removeQuietly(temp);
   }

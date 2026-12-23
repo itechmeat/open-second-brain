@@ -34,10 +34,8 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-  uninstallKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import {
-  importOkfBundle,
   OKF_REVIEW_REL,
   readOkfBundle,
   writeOkfBundle,
@@ -58,6 +56,10 @@ import { attachTrustMetadata } from "../../../../src/core/search/result-filters.
 import type { BrainSearchResult } from "../../../../src/core/search/types.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import {
+  importOkfBundleGuarded as importOkfBundle,
+  uninstallKnowledgePackGuarded as uninstallKnowledgePack,
+} from "../../../helpers/view-guard.ts";
 
 let root: string;
 let src: string;

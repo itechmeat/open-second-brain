@@ -12,14 +12,14 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import { pathIsInsideOn } from "../../path-safety.ts";
-import { MIGRATION_STATE_DIR } from "../../state/layout.ts";
+import { MIGRATION_STATE_DIR, vaultKey } from "../../state/layout.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { deviceStateDirFor } from "../../store/store-paths.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
-/** The device-local marker of a removal, read by the doctor. */
-export const LEGACY_REMOVED_MARKER = "legacy-removed.json";
+/** The name of the device-local marker of a removal, before the vault's key. */
+const LEGACY_REMOVED_MARKER = "legacy-removed";
 
 export interface LegacyRemovalMarker {
   readonly vault: string;
@@ -62,24 +62,58 @@ export function sameVaultPath(
   return pathIsInsideOn(rules, left, right) && pathIsInsideOn(rules, right, left);
 }
 
-/** The device-local path of this machine's removal marker, for its writer and its reader. */
-export function removalMarkerPath(store: Pick<StoreHandle, "deviceStateDir">): string {
-  return join(store.deviceStateDir, MIGRATION_STATE_DIR, LEGACY_REMOVED_MARKER);
+/**
+ * The device-local removal marker of `vault`, then the one file for all
+ * vaults that 2.6.4 and earlier wrote: it still counts for the vault it names.
+ */
+export function removalMarkerPaths(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  vault: string,
+): readonly [string, string] {
+  const real = realOrSelf(vault);
+  const key = vaultKey(process.platform === "win32" ? real.toLowerCase() : real);
+  const dir = join(store.deviceStateDir, MIGRATION_STATE_DIR);
+  return [
+    join(dir, `${LEGACY_REMOVED_MARKER}-${key}.json`),
+    join(dir, `${LEGACY_REMOVED_MARKER}.json`),
+  ];
 }
 
-/** This machine's removal marker for `vault`, or null. */
+/** One marker file as a read found it: null when there is none. */
+function readMarkerFile(path: string): LegacyRemovalMarker | "unreadable" | null {
+  try {
+    const marker = JSON.parse(readFileSync(path, "utf8")) as LegacyRemovalMarker | null;
+    return typeof marker?.vault === "string" ? marker : "unreadable";
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : "unreadable";
+  }
+}
+
+/** This machine's removal marker for `vault`, or null (also when it cannot be read). */
 export function readRemovalMarker(
   store: Pick<StoreHandle, "deviceStateDir">,
   vault: string,
 ): LegacyRemovalMarker | null {
-  try {
-    const marker = JSON.parse(
-      readFileSync(removalMarkerPath(store), "utf8"),
-    ) as LegacyRemovalMarker;
-    return typeof marker.vault === "string" && sameVaultPath(marker.vault, vault) ? marker : null;
-  } catch {
-    return null;
+  for (const path of removalMarkerPaths(store, vault)) {
+    const marker = readMarkerFile(path);
+    if (marker === null || marker === "unreadable") continue;
+    if (sameVaultPath(marker.vault, vault)) return marker;
   }
+  return null;
+}
+
+/**
+ * The marker file that may be `vault`'s and cannot be read, or null: for
+ * the rollback, which must not take it for "the tree never left".
+ */
+export function unreadableRemovalMarker(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  vault: string,
+): string | null {
+  if (readRemovalMarker(store, vault) !== null) return null;
+  return (
+    removalMarkerPaths(store, vault).find((path) => readMarkerFile(path) === "unreadable") ?? null
+  );
 }
 
 /**

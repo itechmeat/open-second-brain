@@ -133,7 +133,11 @@ function destination(
 export function attachNoteToTopic(
   plan: NoteTopicPlan,
   record: string | undefined,
-  context: { readonly configPath?: string; readonly agent?: string },
+  context: {
+    readonly configPath?: string;
+    readonly agent?: string;
+    readonly servedVault?: string | null;
+  },
 ): NoteTopicOutcome {
   const head = { id: plan.topic.id, name: plan.name, title: plan.topic.title };
   if (record === undefined) {
@@ -150,6 +154,7 @@ export function attachNoteToTopic(
       {
         ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
         ...(context.agent !== undefined ? { agent: context.agent } : {}),
+        ...(context.servedVault !== undefined ? { servedVault: context.servedVault } : {}),
       },
     );
     const written = (answer["records"] as string[] | undefined)?.[0];

@@ -15,6 +15,10 @@
  *     error is thrown. A store handle the caller gives passes the same
  *     store identity check as the configured store (review of WP2,
  *     findings 3 and 6).
+ *     A frozen vault, or one a migration of this machine holds, is refused
+ *     here by the errors the vault guard refuses with
+ *     (`assertStoreNativeWrite`): the board lives in the store on every
+ *     machine, so no vault guard stands before it.
  *  3. **The channel's authority** (D2). The authority follows the channel
  *     (`cli` human, `mcp` and `checkpoint` agent, `queue` model, `rule`
  *     the rule records, whose authority is `model`); a record that names
@@ -71,6 +75,7 @@ import { resolveAgentName, resolveDeviceId } from "../config.ts";
 import { PartitionUnavailableError, type AppendResult } from "../store/appender.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { Authority } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { appendStoreRecords, storeFor, type DualWriteRecord } from "../store/dual-write.ts";
 import { buildRecord, type RecordBody, type StoreRecord } from "../store/envelope.ts";
 import { observedClockFloor } from "../store/clock-floor.ts";
@@ -438,6 +443,10 @@ export function writeBoardRecords(
   const store = options.store ?? configuredHandle(vault, options.configPath);
   if (store === null || !boardHeld(store))
     return refuse(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
+  assertStoreNativeWrite({
+    vault,
+    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
+  });
   // A handle the caller gives passes the same identity check as the
   // configured store (review of WP2, finding 6).
   if (options.store !== undefined) {

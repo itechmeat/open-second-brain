@@ -13,6 +13,7 @@ import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { DreamOptions } from "../dream-types.ts";
+import { assertDreamMayWrite } from "../owner/gate.ts";
 import { DreamReplayUnreadableError, foldDreamReplay, type DreamReplayState } from "./fold.ts";
 import { DREAM_REPLAY_STREAM } from "./records.ts";
 
@@ -20,6 +21,8 @@ export { DreamReplayUnreadableError } from "./fold.ts";
 
 export interface DreamReplayPass {
   readonly store: StoreHandle;
+  /** The vault of the pass, or null for a pass on the store alone. */
+  readonly vault: string | null;
   /** The run id of the pass: a fact about the run, never part of a window's identity. */
   readonly run: string;
   /** Identity written on each record envelope. */
@@ -46,7 +49,7 @@ export function openReplayPass(
   const configPath = opts.configPath;
   const context = configPath !== undefined ? { configPath } : {};
   if (vault !== null && !isStoreOnly({ vault, ...context })) return null;
-  return { store, run, writer: opts.agentName?.trim() || "o2b", now, owner, ...context };
+  return { store, vault, run, writer: opts.agentName?.trim() || "o2b", now, owner, ...context };
 }
 
 /** The partitions a replay record may live in, in the order they are read. */
@@ -103,7 +106,8 @@ export function readReplayState(pass: {
 /**
  * Append one replay record; returns its id. `isPrivate` sends it to the
  * `private` partition when this device holds it; a device without it read
- * nothing private, so it has nothing private to write.
+ * nothing private, so it has nothing private to write. A migration that
+ * began since the pass took its lock stops the pass here.
  */
 export function writeReplayRecord(
   pass: DreamReplayPass,
@@ -111,6 +115,7 @@ export function writeReplayRecord(
   body: object,
   isPrivate = false,
 ): string {
+  assertDreamMayWrite(pass.vault);
   return appendRecord(pass.store, {
     partition: isPrivate && pass.store.partitions.has("private") ? "private" : "shared",
     stream: DREAM_REPLAY_STREAM,

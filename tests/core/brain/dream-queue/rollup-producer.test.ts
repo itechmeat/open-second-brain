@@ -16,6 +16,7 @@ import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
+import { readLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_KIND } from "../../../../src/core/store/lane-records.ts";
 import {
   DREAM_WORK_CLOSED_KIND,
@@ -24,6 +25,8 @@ import {
 } from "../../../../src/core/dream/queue/constants.ts";
 import * as queueModule from "../../../../src/core/dream/queue/queue.ts";
 import {
+  answerWork,
+  applyAccepted,
   dreamQueueOn,
   readDreamWork,
   releaseWork,
@@ -37,7 +40,7 @@ import {
 } from "../../../../src/core/dream/queue/rollup-work.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
-import { writePreference } from "../../../../src/core/rules/preference.ts";
+import { moveToRetired, writePreference } from "../../../../src/core/rules/preference.ts";
 import { applySalienceGate, gateSalience } from "../../../../src/core/dream/salience-gate.ts";
 import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
@@ -54,7 +57,7 @@ let configPath: string;
 const saved: Record<string, string | undefined> = {};
 const NOW = new Date("2026-11-20T12:00:00Z");
 
-function seed(slug: string): void {
+function seed(slug: string, visibility?: ReadonlyArray<string>): void {
   writePreference(
     vault,
     {
@@ -70,13 +73,22 @@ function seed(slug: string): void {
       violated_count: 0,
       last_evidence_at: "2026-11-10T00:00:00Z",
       confidence: "medium",
+      ...(visibility !== undefined ? { visibility } : {}),
     },
     {
+      ...(visibility !== undefined ? { overwrite: true } : {}),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     },
   );
+}
+
+function retire(slug: string): void {
+  moveToRetired(vault, join(vault, "Brain", "preferences", `pref-${slug}.md`), "rebutted", {
+    now: NOW,
+    retired_by: "[[test]]",
+  });
 }
 
 function store(): StoreHandle {
@@ -446,6 +458,184 @@ describe("produceRollupWork", () => {
     ).toEqual(ids.toSorted());
   }, 60_000);
 
+  test("a fact made private after its item was produced makes the item and the one above it private", () => {
+    seed("a");
+    seed("b");
+    const q = queue();
+    produceRollupWork(q, {
+      plan: plan(["fact", "rollup"], 1),
+      admittedIds: ["pref-a", "pref-b"],
+      day: "2026-11-20",
+    });
+    const [fact, identity] = items();
+    expect([fact!.partition, identity!.partition]).toEqual(["shared", "shared"]);
+    seed("b", ["private"]);
+    const taken = takeWork(q, {
+      run: "hosted",
+      filter: (item) => item.partition !== "private",
+    });
+    expect(taken.item).toBeNull();
+    const replaced = items().find((item) => item.id === fact!.id)!.closed!.successor!;
+    expect(items().find((item) => item.id === replaced)!.partition).toBe("private");
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, {
+        store: store(),
+        vault,
+        configPath,
+        now: NOW.getTime(),
+      }),
+    ).toMatchObject({ evidence: [replaced], partition: "private" });
+  });
+
+  /** Take the next item and answer it with a rollup note. */
+  function acceptNext(): string {
+    const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
+    const text = "---\nkind: rollup\n---\nThe facts.\n";
+    const answered = answerWork(queue(), {
+      item: id,
+      generation,
+      lease_token,
+      text,
+      agent: "tester",
+      model: "none",
+    });
+    expect(answered.status).toBe("accepted");
+    return id;
+  }
+
+  test("a fact made private after its answer was accepted makes the note private", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    const id = acceptNext();
+    seed("a", ["private"]);
+    expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+    const target = join(vault, String(items()[0]!.body.payload["target_path"]));
+    expect(readLanePage(vault, target, configPath)?.frontmatter["visibility"]).toContain("private");
+  });
+
+  /** The visibility of the first item's note. */
+  const noteVisibility = () =>
+    readLanePage(vault, join(vault, String(items()[0]!.body.payload["target_path"])), configPath)
+      ?.frontmatter["visibility"];
+
+  test("a note written before its item was marked applied is made private when it is applied again", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    const id = acceptNext();
+    // The first apply ended between the note and the applied record.
+    const item = items()[0]!;
+    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(item, item.answer!, context);
+    expect(noteVisibility()).toBeUndefined();
+    seed("a", ["private"]);
+    expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+    expect(noteVisibility()).toContain("private");
+  });
+
+  for (const [was, visibility, partition] of [
+    ["shared", undefined, "shared"],
+    ["private", ["private"], "private"],
+  ] as const) {
+    test(`a fact that was ${was} when it retired leaves its note and the item above it ${partition}`, () => {
+      seed("a");
+      seed("b");
+      produceRollupWork(queue(), {
+        plan: plan(["fact", "rollup"], 1),
+        admittedIds: ["pref-a", "pref-b"],
+        day: "2026-11-20",
+      });
+      const id = acceptNext();
+      if (visibility !== undefined) seed("a", visibility);
+      retire("a");
+      expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
+      expect(noteVisibility() ?? "shared").toContain(partition);
+      const taken = takeWork(queue(), { run: "r2" }).item!;
+      expect(taken.partition).toBe(partition);
+    });
+  }
+
+  test("a fact the store does not hold makes the item above it private", () => {
+    seed("a");
+    const q = queue();
+    const fact = queueModule.produceWork(q, {
+      operation: ROLLUP_SUMMARY_OPERATION,
+      subject: "lower",
+      occurrence: "2026-11-20/000001",
+      input: ["pref-gone"],
+      prompt_version: "1",
+      schema_version: "1",
+      answer_schema: { type: "text" },
+      after: [],
+      resources: [],
+      evidence: ["pref-a", "pref-gone"],
+      payload: { tier: "fact" },
+      sources: ["shared"],
+    });
+    const above = { ...items()[0]!, body: { ...items()[0]!.body, evidence: [fact.id] } };
+    above.body.payload = { tier: "rollup" };
+    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(above, context),
+    ).toMatchObject({ partition: "private" });
+  });
+
+  test("a fact made private below a finished item makes the item above it private", () => {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact", "rollup"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    acceptNext();
+    applyAccepted(queue());
+    seed("a", ["private"]);
+    const taken = takeWork(queue(), {
+      run: "hosted",
+      filter: (item) => item.partition !== "private",
+    });
+    expect(taken.item).toBeNull();
+    expect(items().map((item) => [item.partition, item.state])).toEqual([
+      ["shared", "finished"],
+      ["shared", "closed"],
+      ["private", "waiting"],
+    ]);
+  });
+
+  test("an answer refused because its input became private says so", () => {
+    seed("a");
+    seed("b");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a", "pref-b"],
+      day: "2026-11-20",
+    });
+    const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
+    seed("a", ["private"]);
+    const whole = queue();
+    const sharedOnly = {
+      ...whole,
+      store: { ...whole.store, partitions: new Set(["shared"] as const) },
+    };
+    expect(
+      answerWork(sharedOnly, {
+        item: id,
+        generation,
+        lease_token,
+        text: "---\nkind: rollup\n---\nThe facts.\n",
+        agent: "tester",
+        model: "none",
+      }),
+    ).toEqual({ status: "cancelled", reason: "the input is private now" });
+  });
+
   test("the identity rung names the fact rung's items as evidence and the unfinished in after", () => {
     const result = produceRollupWork(queue(), {
       plan: plan(["fact", "rollup"], 1),
@@ -462,6 +652,7 @@ describe("produceRollupWork", () => {
   });
 
   test("a superseded lower item keeps its resolved identity in higher-rung evidence", () => {
+    seed("b");
     const q = queue();
     const rungSpec = (
       tier: "fact" | "rollup",
@@ -520,6 +711,33 @@ describe("produceRollupWork", () => {
         day: "2026-11-20",
       }).produced,
     ).toBe(0);
+    // A successor this device does not hold is one of the private partition.
+    const close = {
+      item: successor.id,
+      reason: "superseded",
+      note: "input changed",
+      successor: "dw-not-held-here",
+      authority: "agent",
+    };
+    appendRecord(
+      store(),
+      {
+        partition: "shared",
+        stream: DREAM_WORK_STREAM,
+        kind: DREAM_WORK_CLOSED_KIND,
+        agent: "o2b",
+        body: close,
+      },
+      { now: () => NOW.getTime() + 200 },
+    );
+    expect(
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
+        store: store(),
+        vault,
+        configPath,
+        now: NOW.getTime(),
+      }),
+    ).toMatchObject({ evidence: ["dw-not-held-here"], partition: "private" });
   });
 });
 

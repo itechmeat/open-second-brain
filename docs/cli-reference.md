@@ -54,9 +54,9 @@ o2b dream run [--claim <token>] [--catch-up <minutes>]
                               Run a whole live dream pass on the dream owner's device and record the day (see docs/dream.md, "How dream starts"): the owner gate, the closed questions produced and asked, the decision model and the dream agent, the pass, then the outcome, all within the dream deadline. The day is closed when nothing is behind, no source has a gap and no ready work is left that this machine answers; otherwise it stays open and the next attempt waits one hour after the first failure, doubling, at most one day. `--claim` is the worker the session start started: it runs only when the trigger's claim holds that token and gives the claim back after recording the outcome. `--catch-up <minutes>` runs passes one after another, each giving the dream agent what is left of the given time while ready work and the pass's agent time last, so a backlog of questions is answered in one sitting (see docs/dream.md, "A backlog of questions"). Refused with `dream_not_owner` on another device. --vault (or --no-vault: no vault, as a check that served none starts its worker), --config, --json (one document with `run_id`, `changed`, `model_work` and `day`). Exit 0, 1 for a failed or refused pass, 2 for a usage error
 o2b dream status              The state of the dream day on this machine: whether automatic dream is on (the shared setting `dream.auto`, and the machine switch `OPEN_SECOND_BRAIN_DREAM_AUTO`), the dream owner and whether this device is it, today's UTC day, whether it is closed and why not, the last run with its outcome, the retry time, then the replay and the queue summary. Writes nothing and starts nothing. --vault, --config, --json. Exit 0
 o2b topic list [--scope <scope>]
-                              List topics, newest first, each with its id, status, scope and title; `--scope` keeps one scope (`project:<name>` or `personal`). See docs/topics.md for what a topic is
+                              List topics, newest first, each with its id, status, scope and title; `--scope` keeps one scope (`project:<name>` or `personal`). See docs/topics.md for what a topic is. When the store could be read only in part it lists what was read, says so (`incomplete: true` under --json) and exits 1
 o2b topic show <topic> [--held]
-                              One topic: its head, items and page; `--held` lists every record the topic holds with its kind, day and text, leaving out a signal that was removed or rejected
+                              One topic: its head, items and page; `--held` lists every record the topic holds with its kind, day and text, leaving out a signal that was removed or rejected. When the store could be read only in part it says so and exits 1, and a topic it did not find is refused as unreadable, not as absent
 o2b topic review              Proposed merges and quiet topics (`nothing to review` when there are none); exits 1 when the store could be read only in part, since a review over a partial read is not a clean one
 o2b topic create <title> [--scope project:<p>|personal] [--goal <goal>] [--description <text>] [--private|--shared]
                               Create a topic and print its id with the record id; a personal topic is written to the private partition unless `--shared`, and `--private` with `--shared` is a usage error (exit 2)
@@ -1178,7 +1178,7 @@ o2b brain synthesise          Concept-scoped JSON envelope: target node + linker
 o2b brain moc-audit           Per-MOC coverage audit: classify cluster members into well-covered / fragile / candidate-missing
 o2b brain unlinked            Raw-text mentions outside `[[...]]` (Unicode-aware boundaries)
 o2b brain skill-proposals recover [--discard-unreadable]
-                              Resolve accept sequences a crash abandoned, rolling each back to its pending draft or forward to rebuilt projections. Refuses by name, naming the exact file, on a held `Brain/skill-proposals/accept.lock` (nothing breaks a lock - a live writer cannot be told from a crashed one) and on an accept-journal marker that cannot be parsed; `--discard-unreadable` removes those markers, which unblocks accepting without claiming the sequence each marked was resolved
+                              Resolve accept sequences a crash abandoned, rolling each back to its pending draft or forward to rebuilt projections. Refuses by name, naming the exact file, on a held `Brain/skill-proposals/accept.lock` (nothing breaks a lock - a live writer cannot be told from a crashed one) on an accept-journal marker that cannot be parsed, and on one that would change a file outside the vault for an accept this machine did not start; `--discard-unreadable` removes those markers, which unblocks accepting without claiming the sequence each marked was resolved
 o2b brain procedural-memory   reconcile [--root <path> ...] | list | mark-used <entry-id> [--vault <path>] [--json] - the procedural memory index: `reconcile` walks the roots (by default `Brain/procedures/`, `skills/` and `runbooks/`) and indexes every procedure page, `SKILL.md` and runbook (`*.prompt.md`, `*runbook.md`) with its triggers, tags and permissions, reports total, added, updated and removed, and rebuilds the procedural graph and its hints; `list` prints each entry with its kind, use count, source path and triggers; `mark-used` counts one use of an entry. A missing operation or an unknown entry id exits 1. MCP: `brain_procedural_memory`
 o2b brain procedural-graph    rebuild | show | hints [--vault <path>] [--json] - the procedural graph (procedures, skills, runbooks, skill proposals and entities, with the edges between them) and its prospective hint projection: `rebuild` writes both and prints the node, edge and hint counts, `show` prints the graph and `hints` the hint projection; `show` exits 1 until a rebuild has written the graph. MCP: `brain_procedural_graph`
 o2b brain recurrence          list | show <content-hash> | learn --hash <h> --scope <scope> --source <id> | forget --hash <h> --scope <scope> --source <id> | purge-source --source <id> [--vault <path>] [--json] - recurrence and support diagnostics per content hash: `list` prints each entry's support count, recurrence count (the number of supporting scopes) and commitment (`exploring`, `leaning`, `decided`, `locked`, reached at 3, 5 and 8 supports by default); `learn` and `forget` add or remove one source's support in a scope; `purge-source` drops every support one source gave. `show` of an unknown hash and a missing operation exit 1. MCP: `brain_recurrence`
@@ -2664,11 +2664,11 @@ nothing there when the path is admitted.
 o2b state status              One row per declared state surface: where it resolved, whether it is reachable, which layer put it there
 o2b state migrate --to <dir>  Plan the move of every in-vault state surface to <dir>; --apply --yes performs it, --dry-run is the explicit form of the plan
 o2b state rollback --from <dir>
-                              Put back what the migration's manifest binds and whose digest still matches; --to <vault> names a vault that has moved since
+                              Put back what the migration's manifest binds and whose digest still matches; --to <vault> names a vault that has moved since, --config <file> the machine config the migration was given
 ```
 
-All three take `--json`; `status` and `migrate` also take `--vault` and
-`--config`.
+All three take `--json` and `--config`; `status` and `migrate` also take
+`--vault`.
 
 Three questions an operator asks before they copy, migrate or delete a
 vault had no surface that answered them: where each surface lives on this
@@ -2735,7 +2735,7 @@ Seven refusal classes, each a distinct repair:
 
 | Code                   | Refused because                                                                                                                                                                                                                     |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind                                                                          |
+| `symlink`              | a bound path is a symbolic link. A migration copies bytes, so the link would arrive pointing at the OLD location and its target would silently stay behind; or a folder above it is a link that leads outside the vault, where the move would delete files                                                                          |
 | `special_file`         | a FIFO, socket or device node, which has no bytes to copy; copying it would produce a plain file that only looks like the original                                                                                                  |
 | `destination_occupied` | the destination exists and is not an empty directory, or could not be examined or listed. Merging would make the manifest unable to say which files this migration put there                                                        |
 | `insufficient_space`   | the destination filesystem has less free space than the plan needs, or its free space could not be measured at all                                                                                                                  |
@@ -2766,7 +2766,10 @@ skeleton, so the identical retry is not blocked by the abort - and leaves
 the source exactly as it found it. Only once the whole tree has landed and
 verified does the removal pass run, and it prunes only directories that are
 now empty, so an operator's own file inside a state root keeps its parent
-alive.
+alive. Right before each removal both copies are read again: a file edited,
+or whose copy was lost, while the others were being copied stays in the
+vault, is named, and the command exits `1`. So does a file that could not be
+deleted; the byte count printed is that of the files that were moved.
 
 The destination gets `state-migration.json`: a schema version, the digest
 algorithm, the source type, the absolute source and destination roots, the
@@ -2775,7 +2778,7 @@ minimal set of vault-relative directories covering every moved file
 the one that contains it, so no byte is bound twice), a byte count and a
 SHA-256 per file, and one digest over all of it.
 
-### Rollback needs `--from`, and takes `--to`
+### Rollback needs `--from`, and takes `--to` and `--config`
 
 `--from <dir>` is the directory a migration was moved TO - the directory
 holding its manifest - and it is required. `--to <vault>` is optional and
@@ -2786,10 +2789,23 @@ vault with nothing. A recorded root that is no longer a directory is
 therefore refused BY NAME before a single entry is classified, and the plan
 prints the recorded root beside the override either way, so restoring
 somewhere else is something the operator reads rather than remembers typing.
+`--config <file>` names the machine config whose `search_db_path` placed the
+search index; after a migration run with `--config` the rollback needs the
+same one, and every rollback command the migration prints carries it, the
+one in its error message included.
 
 The ladder is the migration's: a bare invocation (or `--dry-run`) plans and
 prints, `--apply --yes` performs it, and `--apply` without `--yes` prompts
 on a TTY and is refused under `--json` or a non-TTY stdin.
+
+The two folders must lie apart. One folder under two names, or one inside
+the other, is refused before anything is read, because a file could be its
+own copy; move the folder with the manifest out of the vault and roll back
+from its new place.
+
+A rollback that stopped, or refused some files, is finished by running it
+again: a file whose copy is gone and whose bound bytes are back in the vault
+counts as restored.
 
 Only what the manifest binds AND whose digest still matches goes back.
 Everything else is refused by name and left exactly where it is: nothing
@@ -2799,9 +2815,12 @@ thing it must never do is delete it.
 | Code                     | Left alone because                                                                             |
 | ------------------------ | ---------------------------------------------------------------------------------------------- |
 | `digest_mismatch`        | the destination copy has changed since the migration                                           |
-| `missing_at_destination` | the manifest binds it and nothing is there now                                                 |
+| `missing_at_destination` | the manifest binds it, nothing is there now, and the vault does not hold the bound bytes       |
 | `source_diverged`        | something has written the source path since the migration                                      |
-| `unreadable`             | this run could not read one end of it, so it cannot be shown to be the file the manifest binds |
+| `unreadable`             | this run could not read one end of it, or saw it written meanwhile                             |
+| `copy_not_removed`       | the file is back in the vault, but its copy could not be deleted; the next rollback removes it |
+| `leads_outside`          | a symbolic link stands on the way to one end of it                                             |
+| `not_a_state_path`       | no state of this tool lives there; a search index a setting had put there comes back when `OPEN_SECOND_BRAIN_SEARCH_DB` or `search_db_path` names it |
 
 Every entry is measured AGAIN at apply time, because a plan is a statement
 about the moment it was made. The manifest is removed only when there is
