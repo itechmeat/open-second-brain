@@ -53,15 +53,15 @@ test("a private page moves no usage count and no verdict of the schema views", a
 const DAY = "Brain/log/2026-05-02.md";
 const FIELD_VISIT = "field-visit";
 const TOMBSTONE = "tombstone";
+const DECLARED = `schema_version: 1\n\nschema:\n  log_event_kinds: [${FIELD_VISIT}]\n`;
 const event = (at: string, id: string): string =>
   `## ${at}Z - ${TOMBSTONE}\n- preference: [[${id}]]\n- reason: done\n`;
 
 test("an event of a declared kind counts by what its block names", async () => {
   const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
-  const declared = `schema_version: 1\n\nschema:\n  log_event_kinds: [${FIELD_VISIT}]\n`;
   const visit = (at: string, id: string): string => event(at, id).replace(TOMBSTONE, FIELD_VISIT);
   pair = privateEntryPair(
-    { "Brain/_brain.yaml": declared, [DAY]: head + visit("10:00:00", "pref-shared") },
+    { "Brain/_brain.yaml": DECLARED, [DAY]: head + visit("10:00:00", "pref-shared") },
     {
       "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved: true }),
       [DAY]: `${head}${visit("10:00:00", "pref-shared")}\n${visit("11:00:00", "pref-closed")}`,
@@ -83,12 +83,11 @@ test("an event of a declared kind counts by what its block names", async () => {
 
 test("an event spelled by hand counts by its own block", async () => {
   const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
-  const declared = `schema_version: 1\n\nschema:\n  log_event_kinds: [${FIELD_VISIT}]\n`;
   // A space before the colon, a bare id, and a tab in the next heading.
   const shared = `## 10:00:00Z - ${FIELD_VISIT}\n- preference : pref-shared\n`;
   const closed = `##\t11:00:00Z - ${FIELD_VISIT}\n- preference : pref-closed\n`;
   pair = privateEntryPair(
-    { "Brain/_brain.yaml": declared, [DAY]: head + shared },
+    { "Brain/_brain.yaml": DECLARED, [DAY]: head + shared },
     {
       "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved: true }),
       [DAY]: head + shared + closed,
