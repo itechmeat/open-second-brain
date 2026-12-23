@@ -31,6 +31,7 @@ import {
   readSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   type Stats,
   unlinkSync,
@@ -373,6 +374,52 @@ function withWindowsSharingRetry(
       sleep(delay);
       delay = Math.min(delay * 2, 250);
     }
+  }
+}
+
+/** What {@link removeTreeSync} waits for a folder another process still changes. */
+const REMOVE_TREE_BUDGET_MS = 2_000;
+
+/**
+ * Remove `path` with everything below it, for a caller that reports it as
+ * removed or relies on it; absent is a no-op. The return of `rmSync` does not
+ * say that: Bun 1.4 stops without an error at an entry another process
+ * removed first and leaves the rest, and Bun 1.5 throws `ENOTEMPTY` when one
+ * was added. So the path is looked at after each attempt, the removal is
+ * repeated for up to two seconds, and one that is still there throws with
+ * its name. Any other refusal is thrown at once.
+ *
+ * `seams` exist for tests only.
+ */
+export function removeTreeSync(
+  path: string,
+  seams: Pick<RenameRetrySeams, "sleep" | "now"> & {
+    readonly remove?: (path: string) => void;
+  } = {},
+): void {
+  const remove =
+    seams.remove ??
+    ((p: string) => rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const now = seams.now ?? (() => performance.now());
+  const deadline = now() + REMOVE_TREE_BUDGET_MS;
+  let delay = 10;
+  for (;;) {
+    let cause: unknown;
+    try {
+      remove(path);
+    } catch (err) {
+      if ((err as { code?: string } | null)?.code !== "ENOTEMPTY") throw err;
+      cause = err;
+    }
+    if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
+    if (now() + delay > deadline) {
+      throw Object.assign(
+        new Error(`${path} was not removed whole: another process keeps changing it`, { cause }),
+        { code: "ENOTEMPTY" },
+      );
+    }
+    (seams.sleep ?? sleepSync)(delay);
+    delay = Math.min(delay * 2, 250);
   }
 }
 

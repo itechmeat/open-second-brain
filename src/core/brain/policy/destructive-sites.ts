@@ -583,10 +583,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "removes the transient writability probe file and temporary config file that the doctor itself created at the vault root; both carry no vault content and disappear at once.",
     },
     "src/core/fs-atomic.ts": {
-      calls: ["renameSync", "unlinkSync"],
+      calls: ["renameSync", "rmSync", "unlinkSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write; callers pass guarded targets and no vault path is built here.",
+        "the shared atomic write pipeline renames its sibling temp file over the caller's target and unlinks only its own temp after a failed write, and `removeTreeSync` repeats the recursive removal its caller declares for itself; callers pass guarded targets and no vault path is built here.",
     },
     "src/core/fs-lock.ts": {
       calls: ["rmdirSync", "unlinkSync"],

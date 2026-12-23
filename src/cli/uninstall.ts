@@ -2,10 +2,11 @@
  * Read-only uninstall planner. Mirrors `src/open_second_brain/uninstall.py`.
  */
 
-import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 
 import { discoverConfig } from "../core/config.ts";
+import { removeTreeSync } from "../core/fs-atomic.ts";
 import { findLegacyDisciplineJobs } from "../core/discipline/legacy-jobs.ts";
 import { installedIntegrations } from "../core/install/integrations.ts";
 import type { UninstallPlan } from "../core/types.ts";
@@ -86,7 +87,7 @@ export function planUninstall(opts: PlanUninstallOptions): UninstallPlan {
         skipped.push([cfgDir, reason]);
       } else {
         try {
-          rmSync(cfgDir, { recursive: true, force: true });
+          removeTreeSync(cfgDir);
           removed.push(cfgDir);
         } catch (exc) {
           errors.push([cfgDir, (exc as Error).message ?? String(exc)]);

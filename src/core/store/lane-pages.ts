@@ -43,6 +43,7 @@ import {
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   FileAlreadyExistsError,
+  removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
@@ -855,7 +856,7 @@ export function removeLaneTree(
   if (!heldInStore(vault, dir)) {
     snapshotGate(vault, BRAIN_SNAPSHOT_REASON.noteDelete, () => {
       guardUserVaultWrite(vault, dir);
-      rmSync(dir, { recursive: true, force: true });
+      removeTreeSync(dir);
       dualWriteLaneRemoval(vault, () => storedLanePathsBelow(vault, dir, "", true), context(vault));
     });
     return;

@@ -50,6 +50,7 @@ import {
   atomicCopyFileSync,
   atomicWriteFileSync,
   isFileAlreadyExists,
+  removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
 
@@ -124,7 +125,7 @@ export function createOwnerOnly(
       });
     }
   } finally {
-    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    removeTreeSync(staging);
   }
   return true;
 }

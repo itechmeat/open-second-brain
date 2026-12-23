@@ -76,7 +76,6 @@ import {
   readSync,
   renameSync,
   rmdirSync,
-  rmSync,
   type Stats,
   statSync,
   unlinkSync,
@@ -84,7 +83,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { atomicWriteFileSync, removeTreeSync, renameWithRetry } from "../fs-atomic.ts";
 import { requireMembers } from "../paths/index.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
@@ -530,7 +529,7 @@ function copyPartitions(
   destinationRoot(to);
   const stage = join(to, stagingName(storeId));
   // A crashed run's staging folder: removed, never followed through a link.
-  rmSync(stage, { recursive: true, force: true });
+  removeTreeSync(stage);
   const copied = new Map<string, number>();
   const copyAll = (partition: StorePartition, partitionRoot: string): void => {
     const list = files.get(partition)!;
@@ -573,7 +572,7 @@ function copyPartitions(
     }
   } finally {
     // Nothing of this store stays in the vault's sync outside its partitions.
-    rmSync(stage, { recursive: true, force: true });
+    removeTreeSync(stage);
   }
   return copied;
 }
@@ -722,7 +721,7 @@ export function relocateStore(options: RelocationOptions): RelocationOutcome {
     // A staging folder a run killed mid-copy left (`copyPartitions`) goes
     // first, so a refusal below leaves none of this store's files in the
     // vault's sync.
-    rmSync(join(to, stagingName(storeId)), { recursive: true, force: true });
+    removeTreeSync(join(to, stagingName(storeId)));
     let target: ReturnType<typeof heldPartitions>;
     try {
       target = heldPartitions(to);

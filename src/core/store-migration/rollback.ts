@@ -80,6 +80,7 @@ import {
   atomicWriteFileSync,
   LOCK_SIBLING_SUFFIX,
   lockSiblingOriginal,
+  removeTreeSync,
   renameWithRetry,
 } from "../fs-atomic.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
@@ -503,7 +504,7 @@ function extractSnapshot(
 function restoreBrain(vault: string, brainRoot: string): number {
   const brain = join(vault, BRAIN_ROOT_REL);
   const staging = join(brain, `${BRAIN_RESTORE_STAGING_PREFIX}rollback`);
-  rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  removeTreeSync(staging);
   const entries = readdirSync(brainRoot).filter(
     (name) => !BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(name),
   );
@@ -518,15 +519,15 @@ function restoreBrain(vault: string, brainRoot: string): number {
     }
   } catch (error) {
     // Nothing of the tree was deleted yet: leave no half copy of it in the vault.
-    rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    removeTreeSync(staging);
     throw error;
   }
   for (const name of readdirSync(brain)) {
     if (BRAIN_SNAPSHOT_EXCLUDED_ENTRIES.includes(name) || join(brain, name) === staging) continue;
-    rmSync(join(brain, name), { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    removeTreeSync(join(brain, name));
   }
   for (const name of entries) renameWithRetry(join(staging, name), join(brain, name));
-  rmSync(staging, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+  removeTreeSync(staging);
   return entries.length;
 }
 

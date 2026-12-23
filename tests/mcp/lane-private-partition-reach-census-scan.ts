@@ -130,6 +130,7 @@ export const WRITE_PRIMITIVES = [
   "appendFileSync",
   "unlinkSync",
   "rmSync",
+  "removeTreeSync",
   "renameSync",
 ] as const;
 

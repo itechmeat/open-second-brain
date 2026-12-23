@@ -28,7 +28,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 
 import { readOwnRegularFile } from "../core/fs/index.ts";
-import { atomicWriteFileSync } from "../core/fs-atomic.ts";
+import { atomicWriteFileSync, removeTreeSync } from "../core/fs-atomic.ts";
 import {
   entryState,
   posixEntryState,
@@ -257,5 +257,5 @@ export function pointEntriesAtLauncher(input: {
  * lock's release, which leaves them to a holder that took the lock over.
  */
 export function removeLauncherFolder(dir: string): void {
-  rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 });
+  removeTreeSync(dir);
 }

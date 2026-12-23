@@ -119,6 +119,7 @@ import {
   readSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   unlinkSync,
   writeSync
@@ -226,6 +227,29 @@ function withWindowsSharingRetry(op, seams, beforeAttempt) {
       sleep(delay);
       delay = Math.min(delay * 2, 250);
     }
+  }
+}
+function removeTreeSync(path, seams = {}) {
+  const remove = seams.remove ?? ((p) => rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
+  const now = seams.now ?? (() => performance.now());
+  const deadline = now() + REMOVE_TREE_BUDGET_MS;
+  let delay = 10;
+  for (;; ) {
+    let cause;
+    try {
+      remove(path);
+    } catch (err) {
+      if (err?.code !== "ENOTEMPTY")
+        throw err;
+      cause = err;
+    }
+    if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
+      return;
+    if (now() + delay > deadline) {
+      throw Object.assign(new Error(`${path} was not removed whole: another process keeps changing it`, { cause }), { code: "ENOTEMPTY" });
+    }
+    (seams.sleep ?? sleepSync)(delay);
+    delay = Math.min(delay * 2, 250);
   }
 }
 function isViewPageText(text) {
@@ -438,7 +462,7 @@ function withTempFile(target, contents, commit, access, flushDir, exactMode = fa
     throw err;
   }
 }
-var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
+var HOST_FILE_WRITE, PRIVATE_MODE = 384, LINK_CHAIN_LIMIT = 40, LINK_SEPARATOR, WINDOWS_TRANSIENT_RENAME_CODES, WINDOWS_RENAME_RETRY_BUDGET_MS = 2000, REMOVE_TREE_BUDGET_MS = 2000, VIEW_PAGE_LINE_RE, FENCE_LINE_RE, ViewPageWriteError, NO_PAGE_CODES, COPY_CHUNK_BYTES, FILE_DRIFT_CODE = "FILE_DRIFT", FileDriftError, FILE_EXISTS_CODE = "EEXIST", NAME_MAX_BYTES = 255;
 var init_fs_atomic = __esm(() => {
   HOST_FILE_WRITE = Object.freeze({
     followLink: true,
@@ -16956,7 +16980,6 @@ import {
   readdirSync as readdirSync8,
   readFileSync as readFileSync34,
   renameSync as renameSync4,
-  rmSync,
   statSync as statSync31,
   writeFileSync as writeFileSync8
 } from "node:fs";
@@ -16975,7 +16998,7 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
-  rmSync(staging, { recursive: true, force: true });
+  removeTreeSync(staging);
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
@@ -16987,7 +17010,7 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
         throw err;
     }
   } finally {
-    rmSync(staging, { recursive: true, force: true });
+    removeTreeSync(staging);
   }
 }
 function storePath(vault, protectToOwner) {

@@ -66,7 +66,12 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  removeTreeSync,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../fs-atomic.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { appendRecord } from "../store/appender.ts";
 import { compareRecords } from "../store/envelope.ts";
@@ -276,7 +281,7 @@ function dropRebuildable(
       const claimed = locators.some((l) => claims(l, asInVault, name));
       if (claimed) {
         const bytes = treeBytes(path);
-        rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+        removeTreeSync(path);
         skipped.push({ path: rel, bytes });
       } else if (stat.isDirectory()) {
         walk(path);
@@ -616,7 +621,7 @@ function putBack(
     );
   }
   rmSync(journal, { force: true });
-  rmSync(archive, { recursive: true, force: true });
+  removeTreeSync(archive);
 }
 
 /** Prefix of the migration gate run id a removal holds. */

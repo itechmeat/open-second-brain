@@ -44,6 +44,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { removeTreeSync } from "../fs-atomic.ts";
 import { requireViewTargetHost, type ViewTargetHost } from "../paths/index.ts";
 import { clearSessionPaths } from "./session-paths-clear.ts";
 import { STORE_IDENTITY_FILE, type StorePartition } from "./constants.ts";
@@ -72,7 +73,7 @@ export function boardHtmlLockTarget(stateDir: string): string {
  * Returns whether the page was there; throws when a removal fails.
  */
 export function removeBoardHtml(stateDir: string): boolean {
-  rmSync(join(stateDir, BOARD_HTML_STAGE_REL), { recursive: true, force: true });
+  removeTreeSync(join(stateDir, BOARD_HTML_STAGE_REL));
   const page = join(stateDir, BOARD_HTML_REL);
   const existed = existsSync(page);
   rmSync(page, { force: true });
@@ -403,7 +404,7 @@ export function leavePartition(options: {
     if (partition === "private") options.board.clearQuietNoticeDay(storeId);
     const cacheDir = options.digestCacheRoot(storeId);
     const existed = existsSync(cacheDir);
-    rmSync(cacheDir, { recursive: true, force: true });
+    removeTreeSync(cacheDir);
     digestCaches = existed;
     seenShards = forgetSeenPartition(root, storeId, partition);
     // The index of transcript paths leaves with the board (session-paths.ts),
