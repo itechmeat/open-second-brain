@@ -35,7 +35,7 @@ import { join } from "node:path";
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
 import { isObsidianTagValue } from "../../../text/index.ts";
 import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /** The one frontmatter field this detector audits. */
 const TAGS_FIELD = "tags";
@@ -63,10 +63,16 @@ function frontmatterTagValues(vault: string, path: string): string[] {
   return [];
 }
 
-export function detectFrontmatterTags(vault: string): ReadonlyArray<HygieneFinding> {
+export function detectFrontmatterTags(
+  vault: string,
+  readable: HygieneDetectorContext["readable"] = undefined,
+): ReadonlyArray<HygieneFinding> {
+  // A finding names every page of its group, so one the caller may not read
+  // is left out before the pages are grouped.
+  const notes = listVaultNotePaths(vault).filter((path) => readable?.(path) ?? true);
   // value -> vault-relative paths carrying it, insertion-ordered then sorted.
   const docsByValue = new Map<string, string[]>();
-  for (const path of listVaultNotePaths(vault)) {
+  for (const path of notes) {
     for (const value of frontmatterTagValues(vault, path)) {
       if (isObsidianTagValue(value)) continue;
       const paths = docsByValue.get(value) ?? [];

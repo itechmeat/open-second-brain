@@ -50,7 +50,7 @@ import { join } from "node:path";
 import { listVaultNotePaths, titleKeySlug } from "../../../vault.ts";
 import { pathStem } from "../../../fs-utils.ts";
 import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /** A group smaller than this is one page under one stem - no collision. */
 export const COLLISION_GROUP_MIN_SIZE = 2;
@@ -147,9 +147,15 @@ function collectStemGroups(notes: ReadonlyArray<string>): SlugStemGroup[] {
  * them in. Evidence carries the stem, the directory, and one mtime per
  * member in target order - the lost-race story lives in those mtimes.
  */
-export function detectSlugCollisions(vault: string): ReadonlyArray<HygieneFinding> {
+export function detectSlugCollisions(
+  vault: string,
+  readable: HygieneDetectorContext["readable"] = undefined,
+): ReadonlyArray<HygieneFinding> {
+  // A finding names every page of its group, so one the caller may not read
+  // is left out before the pages are grouped.
+  const notes = listVaultNotePaths(vault).filter((path) => readable?.(path) ?? true);
   const findings: HygieneFinding[] = [];
-  for (const group of collectStemGroups(listVaultNotePaths(vault))) {
+  for (const group of collectStemGroups(notes)) {
     if (group.members.length < COLLISION_GROUP_MIN_SIZE) continue;
     if (!group.members.some((member) => member.attempt === LADDER_BASE_ATTEMPT)) continue;
     const targets = group.members

@@ -783,7 +783,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "detector registered after this one inherits it; `counts` is recomputed from the visible " +
       "findings and a withheld id lands in `unknown_ids` exactly as one nobody issued does. " +
       "refresh plans only the derived pages readableAtContextReach(ctx) keeps, so a withheld " +
-      "stale or orphaned page is neither named, re-derived nor archived.",
+      "stale or orphaned page is neither named, re-derived nor archived. The detectors that put " +
+      "several pages in one finding or quote claims (dedup, conflicts, tags, frontmatter-tags, " +
+      "slug-collisions) are handed the same two views, so a reserved member is left out before " +
+      "the finding is built instead of taking the finding with it.",
   },
   {
     surface: "brain_skill_proposals",

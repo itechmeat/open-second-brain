@@ -8,15 +8,22 @@
  * CONTESTED. Detection here is always deterministic; resolution
  * (supersede / merge / flag) happens later through the external
  * resolver bridge or stays `review` for the operator.
+ *
+ * A finding quotes the contested values with their sources, so a claim
+ * whose source the caller may not see is left out before the fold, as
+ * `brain_truth` leaves it out.
  */
 
 import { computeTruthStateWithConflicts } from "../../../claims/truth/conflicts.ts";
 import { readClaimEvents } from "../../../claims/truth/store.ts";
 import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
-export function detectConflicts(vault: string): ReadonlyArray<HygieneFinding> {
-  const events = readClaimEvents(vault).events;
+export function detectConflicts(
+  vault: string,
+  visible: HygieneDetectorContext["visible"] = undefined,
+): ReadonlyArray<HygieneFinding> {
+  const events = readClaimEvents(vault).events.filter((event) => visible?.(event.source) ?? true);
   if (events.length === 0) return Object.freeze([]);
   const state = computeTruthStateWithConflicts(events);
   return Object.freeze(

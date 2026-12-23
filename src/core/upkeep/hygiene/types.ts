@@ -97,9 +97,17 @@ export interface HygieneDetectorContext {
    * May the caller read the vault file at this vault-relative path? Supplied
    * by a surface that answers at a reach narrower than the vault; a local
    * caller passes nothing. A detector that derives an answer from another
-   * file's presence treats a refused file as absent.
+   * file's presence, or names several pages in one finding, treats a refused
+   * file as absent: a finding with one refused page is dropped whole after
+   * the scan, the readable pages with it.
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * May the caller see what this reference names, a page id, a path or a
+   * wikilink? The same rule as {@link readable} for a detector that holds a
+   * reference and no path: a claim is read only when its source is seen.
+   */
+  readonly visible?: (ref: string) => boolean;
 }
 
 export type HygieneDetector = (
