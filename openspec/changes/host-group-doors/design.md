@@ -34,7 +34,7 @@ grep -n 'core/runtime' docs/module-store-remainder.md
 
 | Agreed earlier | Now | Why |
 | --- | --- | --- |
-| Every domain door merges first | `search-door` and the move of the store creation for the first pull request, six named changes for the second | install and serving keep no edge into a unit a neighbour declares, except that of the store creation into the dream until `dream-door`; pages and maintenance keep about thirty (Decision 7) |
+| Every domain door merges first | `search-door` and the move of the store creation for the first pull request, six named changes for the second | install and serving keep no edge into a unit a neighbour declares; pages and maintenance keep about thirty (Decision 7) |
 | One pull request, six declarations in catalogue order | two | install and serving can be declared today; the runtime still gains files and importers, and pages and maintenance need the doors of their neighbours |
 | Six static doors | one static door over light files (runtime), one static file with a loader (pages), three light doors, and the serving door as it is | a static door loads its whole unit at every caller of one name |
 | A runtime file with a loader for each host file of the earlier doors | none | entry code imports those files by recorded edges, and no declared module needs them |
@@ -65,7 +65,7 @@ The agreed intent stays: host modules of tier 1 in place, no source file moved, 
 | Unit | Edges into units that neighbours declare (M) | Declared when |
 | --- | --- | --- |
 | serving | `shared/watch-module.ts` to two files of `pulse/`, dynamic | at any time: `pulse-board-door` turns this file to its door itself |
-| install | the launcher files to `board/regular-file.ts`; `init.ts` to the creation of a store | after `upkeep-and-diagnostics-doors` has moved that file to `install/init-store.ts` (its slice R), and after Decision 4 has taken its edge to the view away; the edge to `dream/owner/create.ts` stays as an exception until `dream-door`, because the owner of that claim has no door yet |
+| install | the launcher files to `board/regular-file.ts`; `init.ts` to the creation of a store | after `upkeep-and-diagnostics-doors` has moved that file to `install/init-store.ts` (its slice R), and after Decision 4 has taken its edges to the view and to `dream/owner/create.ts` away |
 | runtime, project history | none | when no neighbour adds an edge to an inner file of theirs |
 | pages | 9 files of `board/`, 13 of `pulse/`, 1 of `dream/` by value | after those three have doors (Decision 7) |
 | maintenance | files of `store-migration/`, `dream/`, `view/`, and types of `board/` and `pulse/` | after those have doors, and last |
@@ -167,7 +167,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 | Operation | Consumer | Filled from | Reason |
 | --- | --- | --- | --- |
 | `loadInstallBlockSafe`, a member of `InstallEnv` | `install/settings.ts` | the policy group `settingReads` | the reader is synchronous and opening a door is not |
-| `claimViewWriter`; `claimDreamOwnerOnCreate` with `dream-door` | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous. The first pull request passes the claim of the view alone |
+| `claimViewWriter`; `claimDreamOwnerOnCreate`, for a new brain | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous. The claim of the dream is a member of `dreamOwnerFor`, which only the creation of a new brain sets, so the type and the refusal ask for it exactly there |
 | `loadBrainConfig` | `maintenance/upgrade.ts` | `settingReads` | the plan is synchronous |
 | `readSettingsInStore`, `readBrainSettingsFromStore` | `runtime/quote-check-modes.ts` | `settingReads` | the same |
 | the two paths of the token map | `runtime/device-config.ts` | the secrets door | the runtime needs two paths and no custody |
@@ -177,7 +177,8 @@ Whichever change merges second drops the edits the other made. Validated shims s
 | Operation | Entries that pass it |
 | --- | --- |
 | install settings | the callers of `buildInstallEnv`: `src/cli/install/install.ts`, `init-interactive.ts`, `uninstall-target.ts`, `src/cli/setup.ts`, `src/cli/update.ts`, `src/cli/bootstrap/run.ts`, `src/mcp/wiring-tools.ts`, and `install/doctor-readiness.ts`, which builds its own environment and opens the policy door inside its asynchronous probe |
-| the claim of the view, and that of the dream with `dream-door` | `src/cli/brain/verbs/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`. `bootstrapBrain` creates a store only when it is called without a vault (M) |
+| the claim of the view | `src/cli/brain/verbs/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`. `bootstrapBrain` creates a store only when it is called without a vault (M) |
+| the claim of the dream | `src/cli/brain/verbs/init.ts`, when it is called without a vault, and `src/cli/dispatch.ts`, both from the group `creation` of the dream door. The migration moves a brain that exists and binds no owner at the creation |
 | configuration of an upgrade | `src/cli/brain/verbs/upgrade.ts`, `src/cli/brain/upgrade-render.ts`, `src/cli/store-migration-host.ts`, and the callers of `ensureVaultCurrent`: `src/cli/dispatch.ts`, `src/cli/mcp-shared.ts`, `hooks/active-inject.ts` |
 | settings of the quote check | `hooks/active-inject.ts`, `hooks/answer-quote-check.ts` |
 | paths of the token map | copying: `src/cli/store-migration-host.ts`, which serves `migrate-store` with and without `--resume`, the update and the worker. Undoing: the rollback form in `src/cli/brain/verbs/migrate-store-forms.ts`. The removal of the legacy tree reads no token path (M) |

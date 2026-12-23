@@ -4,7 +4,7 @@ Runs on scratch homes and vaults only. A disabled-behaviour run changes the name
 
 ## Loads of the base
 
-Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows were the first limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised. The limits are now the lower figures of the head in "Loads beside the upkeep door".
+Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows were the first limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised. The limits are now the lower figures of the head in "Loads beside the doors of the dream and the topics".
 
 | Route | Files | Exit |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ The comparison of what the installer writes ran for all ten adapters in this ord
 
 ## Loads beside the upkeep door
 
-Traced again after the search module and the upkeep door were joined. The base is the tree with both and without this change. Each route ran in a fresh process on its own copy of one scratch vault. No route grew. The limits of the host routes, the commands, the tools and the hooks are set to the figures of the head.
+Traced again after the search module and the upkeep door were joined. The base is the tree with both and without this change. Each route ran in a fresh process on its own copy of one scratch vault. No route grew. The limits of the host routes, the commands, the tools and the hooks were set to the figures of the head.
 
 | Route | Base | Head |
 | --- | --- | --- |
@@ -109,6 +109,36 @@ Traced again after the search module and the upkeep door were joined. The base i
 The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged. The routes over HTTP and the watch were not traced again.
 
 The ownership statement has one point where both changes meet. The correction opens what the statement needs before the first write, and the statement itself now opens the secrets door for a key that is a reference. That late load cannot lose the receipt of an install: a failure is reported as a check that could not run.
+
+## Loads beside the doors of the dream and the topics
+
+Traced again after both doors were joined with this change. The base is the tree with the two doors and without this change. Each route ran in a fresh process on its own copy of one scratch vault. Of the 333 routes, hooks and tools that the load tests trace, none loads more files than on the base or than on this change before the join, and the limits are set to the figures of the head.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version` | 122 | 122 |
+| `o2b doctor` | 244 | 238 |
+| `o2b doctor --readiness` | 485 | 480 |
+| `o2b install`, its check, one target | 484 | 469 |
+| `o2b install --target cursor --apply --yes` | 514 | 494 |
+| `o2b uninstall --target cursor` without an installation | 485 | 470 |
+| `o2b setup` of one target, plan | 492 | 477 |
+| `o2b update` | 710 | 693 |
+| `o2b onboarding` | 563 | 554 |
+| `o2b status` | 560 | 552 |
+| `o2b aider --help` | 281 | 276 |
+| `o2b brain settings list` | 343 | 337 |
+| `o2b brain pulse --json` | 454 | 448 |
+| `o2b brain note-history` of an absent note | 296 | 290 |
+| `o2b init` without a vault, a new store or an existing one | 562 | 557 |
+| `o2b init` with a vault, a new store or an existing one | 612 | 607 |
+| `o2b brain init` without a vault | 500 | 493 |
+| `o2b brain init` with a vault | 500 | 478 |
+| `o2b store init` | 519 | 511 |
+
+The claim of the dream now comes from the door of the dream. `o2b brain init` opens it only without a vault, because only then does it create a store. The text the six forms of the last five rows print is the same on both sides.
+
+The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged.
 
 ## Promises and the tests that hold them
 

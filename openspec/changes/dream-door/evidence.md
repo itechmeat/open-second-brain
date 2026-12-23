@@ -61,7 +61,7 @@ The census of durable writes and the visibility census follow the handle of the 
 
 The same run found an import cycle of types among `dream-types.ts`, `dream-refresh.ts`, `salience-gate.ts` and `replay/window.ts`, which this change had made. The three readers take the type of the rules group they use.
 
-The recorded edges past the door are 44 in 25 shipped files, since the topics take the dream from its door, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
+The recorded edges past the door are 43 in 24 shipped files, since the topics take the dream from its door, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
 
 The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 44 entries of the baseline and one exception on the contract page are open.
 

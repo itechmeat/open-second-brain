@@ -51,7 +51,7 @@ The runtime SHALL have a static door over the six files its contract test names.
 
 ### Requirement: Host modules take foreign operations from the caller
 
-The install settings, the claim of the view at the creation of a store, that of the dream from `dream-door` on, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
+The install settings, the claim of the view at the creation of a store, that of the dream at the creation of a store for a new brain, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
 
 #### Scenario: No key in the store
 
@@ -80,6 +80,11 @@ An entry of a host module SHALL check every operation its run needs before its f
 #### Scenario: A creation without the claim of the view
 
 - **WHEN** `brain init` creates a store without the claim of the view
+- **THEN** it is refused by name and no store exists
+
+#### Scenario: A creation without the claim of the dream
+
+- **WHEN** a store is created for a new brain without the claim of the dream owner
 - **THEN** it is refused by name and no store exists
 
 #### Scenario: A refusal after the writes
