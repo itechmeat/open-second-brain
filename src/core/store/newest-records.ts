@@ -54,8 +54,8 @@ import { openRegularFileForRead } from "./safe-fs.ts";
 import { trackSeenShards } from "./seen-shards.ts";
 import { isReadableDeviceDir, isShardFileName, listShards, type ShardEntry } from "./shard-list.ts";
 import { streamRefs } from "./digest-streams.ts";
-import type { StoreHandle } from "./store-handle.ts";
-import { partitionDir, type StreamRef } from "./store-paths.ts";
+import type { ReadableStore } from "./store-handle.ts";
+import { partitionDir, stateDirsOf, type StateDirs, type StreamRef } from "./store-paths.ts";
 
 /** Each device's newest record, and the devices whose answer may be short. */
 export interface NewestRecords {
@@ -127,7 +127,8 @@ const NEWLINE = 0x0a;
 
 /** Each device's newest record over the held partitions; see the module docblock. */
 export function newestRecordOfEachDevice(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: ReadableStore,
+  dirs: StateDirs | undefined = stateDirsOf(store),
 ): NewestRecords {
   const newest = new Map<string, StoreRecord>();
   const uncertain = new Set<string>();
@@ -150,12 +151,14 @@ export function newestRecordOfEachDevice(
       for (const device of devicesWithSpecialShards(root, ref)) uncertain.add(device);
       for (const shard of listShards(root, ref)) {
         listed.push(shard.rel);
-        const fast = greatestByPrefix(shard, root, buffer);
+        const fast = greatestByPrefix(shard, root, buffer, dirs);
         if (fast !== null && fast !== "doubt") {
           if (fast !== "empty") keep(fast);
           continue;
         }
-        readWhole(shard, root, keep, compactions, () => uncertain.add(shard.device));
+        readWhole(shard, { partitionRoot: root, dirs }, keep, compactions, () =>
+          uncertain.add(shard.device),
+        );
       }
     }
     // A shard this machine saw before and the listing no longer finds (a
@@ -163,7 +166,13 @@ export function newestRecordOfEachDevice(
     // been in it. The listing is recorded as seen, as the fold records it,
     // and a shard a verified compaction record replaced is no gap, as in
     // the fold (a shard holding a compaction record is read whole).
-    for (const rel of trackSeenShards(root, { prefix: "" }, listed, replacedShards(compactions))) {
+    for (const rel of trackSeenShards(
+      root,
+      { prefix: "" },
+      listed,
+      replacedShards(compactions),
+      dirs,
+    )) {
       const parts = rel.split("/");
       const device = parts.at(-2);
       if (device !== undefined) uncertain.add(device);
@@ -175,13 +184,13 @@ export function newestRecordOfEachDevice(
 /** The shard read whole through the reader, as the fold reads it. */
 function readWhole(
   shard: ShardEntry,
-  partitionRoot: string,
+  at: { readonly partitionRoot: string; readonly dirs: StateDirs | undefined },
   keep: (record: StoreRecord) => void,
   compactions: Compaction[],
   cannotTell: () => void,
 ): void {
   try {
-    const scan = scanShard(shard.path, { partitionRoot }, (read) => keep(read.record));
+    const scan = scanShard(shard.path, at, (read) => keep(read.record));
     compactions.push(...scan.compactions);
     if (scan.diagnostics.some((d) => d.kind === "not-a-file")) cannotTell();
     else if (shardScanGap({ ...scan, pending: 0 }) !== null) cannotTell();
@@ -199,6 +208,7 @@ function greatestByPrefix(
   shard: ShardEntry,
   partitionRoot: string,
   buffer: Buffer,
+  dirs: StateDirs | undefined,
 ): StoreRecord | "empty" | "doubt" | null {
   let fd: number | null;
   try {
@@ -261,7 +271,7 @@ function greatestByPrefix(
   }
   if (best === null) return lines === 0 ? "empty" : "doubt";
   if (ties > 0) return "doubt";
-  return verifiedAt(shard, partitionRoot, best) ?? "doubt";
+  return verifiedAt(shard, partitionRoot, best, dirs) ?? "doubt";
 }
 
 /** Thrown to stop the reader after the first record it hands back. */
@@ -277,9 +287,10 @@ function verifiedAt(
   shard: ShardEntry,
   partitionRoot: string,
   scanned: { readonly text: string; readonly id: string; readonly offset: number },
+  dirs: StateDirs | undefined,
 ): StoreRecord | null {
   try {
-    scanShard(shard.path, { offset: scanned.offset, partitionRoot }, (read) => {
+    scanShard(shard.path, { offset: scanned.offset, partitionRoot, dirs }, (read) => {
       throw new FirstRecord(read.record, read.offset);
     });
   } catch (stop) {

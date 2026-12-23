@@ -117,7 +117,7 @@ function storeSide(source: MigrationAvailabilitySource): {
     if (source.vault !== null && storeRootForbiddenInVault(root, source.vault, process.platform)) {
       throw new StoreRootInsideVaultError(root, source.vault, origin);
     }
-    const store = inspectStore(root);
+    const store = inspectStore(root, source.dirs);
     if (store === null) return { storeExists: false, switched: false, error: null };
     const device = source.device === undefined ? readDeviceId(source.configPath) : source.device;
     // The reader the store-only write path uses, so the status block and

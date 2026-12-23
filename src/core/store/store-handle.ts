@@ -7,6 +7,14 @@
 
 import type { StorePartition } from "./constants.ts";
 
+/**
+ * A store to read: an opened one, whose reads keep their device-local facts
+ * in the state folders it was opened with, or an inspected one, which names
+ * no such folders.
+ */
+export type ReadableStore = Pick<StoreHandle, "root" | "partitions"> &
+  Partial<Pick<StoreHandle, "storeId" | "deviceStateDir">>;
+
 /** An opened store, as one device sees it. */
 export interface StoreHandle {
   /** The store root. */

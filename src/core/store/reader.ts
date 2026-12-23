@@ -59,7 +59,7 @@ import { BLOB_REF_KEY } from "./constants.ts";
 import { readBlob } from "./blobs.ts";
 import { legacyFloorStore, legacyStoreResources, noteRootClock } from "./clock-floor.ts";
 import { BODY_TOO_DEEP_REASON, bodyChecksum, bodyTooDeep } from "./envelope.ts";
-import { nativeStorePath, storesStateDir } from "./store-paths.ts";
+import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
 import { legacyPrefixTrust } from "./verified-prefixes.ts";
 
 export type {
@@ -88,6 +88,8 @@ export interface ReadShardOptions {
    * A shard shorter than the limit is read to its end.
    */
   readonly until?: number;
+  /** The state folders the quarantine and the clock floor lie in (default: this process's). */
+  readonly dirs?: StateDirs | undefined;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -138,7 +140,7 @@ function fileOptions(options: ReadShardOptions): ShardFileOptions {
     ...(options.partitionRoot !== undefined
       ? { partitionRoot: nativeStorePath(options.partitionRoot) }
       : {}),
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(options.dirs)),
     ...(trust !== undefined ? { trust } : {}),
   };
 }
@@ -150,7 +152,7 @@ function fileOptions(options: ReadShardOptions): ShardFileOptions {
  * after it. Without a partition there is no store to raise.
  */
 function receiving(
-  partitionRoot: string | undefined,
+  { partitionRoot, dirs }: ReadShardOptions,
   onRecord: (record: ReadRecord) => void,
 ): (record: ReadRecord) => void {
   if (partitionRoot === undefined) return onRecord;
@@ -167,7 +169,7 @@ function receiving(
     if (store === null && newest !== null) {
       // Looked up until the root names one store id, so a record read after
       // its identity appears raises that store's floor before it is handed on.
-      store = legacyFloorStore(root);
+      store = legacyFloorStore(root, dirs);
       if (store !== null) noteEngineFloor(legacyStoreResources(), store, newest);
     } else if (newer && store !== null) noteEngineFloor(legacyStoreResources(), store, clock);
     onRecord(record);
@@ -204,11 +206,7 @@ export function scanShard(
   options: ReadShardOptions,
   onRecord: (record: ReadRecord) => void,
 ): ShardScan {
-  return scanShardFile(
-    nativeStorePath(path),
-    fileOptions(options),
-    receiving(options.partitionRoot, onRecord),
-  );
+  return scanShardFile(nativeStorePath(path), fileOptions(options), receiving(options, onRecord));
 }
 
 /**

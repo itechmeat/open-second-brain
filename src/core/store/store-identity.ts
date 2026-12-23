@@ -30,10 +30,9 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { withLocalLock } from "./local-lock.ts";
-import { storesStateDir } from "./store-paths.ts";
+import { storesStateDir, type StateDirs } from "./store-paths.ts";
 
 /** Device-local file holding the store bindings. */
 export const STORE_IDENTITY_FILE = "identity.json";
@@ -58,7 +57,7 @@ export class StoreIdentityMismatchError extends Error {
 }
 
 /** The binding file of this machine. */
-export function storeIdentityPath(dirs: PlatformDirsEnv = processDirsEnv()): string {
+export function storeIdentityPath(dirs: StateDirs = processDirsEnv()): string {
   return join(storesStateDir(dirs), STORE_IDENTITY_FILE);
 }
 
@@ -176,7 +175,7 @@ export function bindRelocatedStoreIdentity(
   to: string,
   storeId: string,
   device: string,
-  dirs?: PlatformDirsEnv,
+  dirs?: StateDirs,
 ): void {
   const path = storeIdentityPath(dirs);
   const bindings = readBindingsStrict(path);
@@ -203,7 +202,7 @@ export function assertStoreIdentityForWrite(
   root: string,
   storeId: string,
   device: string,
-  dirs?: PlatformDirsEnv,
+  dirs?: StateDirs,
 ): void {
   const pin = pinned.get(root);
   if (pin !== undefined && pin !== storeId) {

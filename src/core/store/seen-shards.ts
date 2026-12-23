@@ -52,14 +52,13 @@ import { basename, dirname, join, resolve } from "node:path";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { stampKey } from "../fs/index.ts";
 import { compareCodeUnits } from "./compare.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { SEEN_SHARDS_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { latestRetirements } from "./device-retirement.ts";
 import type { StoreRecord } from "./envelope.ts";
 import { readShard } from "./reader.ts";
 import { listShards } from "./shard-list.ts";
 import { readStoreId } from "./store-inspect.ts";
-import { deviceStateDirFor, partitionDir } from "./store-paths.ts";
+import { deviceStateDirFor, partitionDir, type StateDirs } from "./store-paths.ts";
 
 /** What part of a partition a listing covered. */
 export interface SeenScope {
@@ -325,13 +324,16 @@ function lockHolderStamp(path: string): number | null {
  * two copies of one store on one machine (a moved root, a test bench of two
  * machines) never share a ledger.
  */
-function seenLedgerFile(storeRoot: string, storeId: string): string {
+function seenLedgerFile(storeRoot: string, storeId: string, dirs?: StateDirs): string {
   const rootKey = createHash("sha256").update(resolve(storeRoot)).digest("hex").slice(0, 16);
   const name = SEEN_SHARDS_FILE.replace(/\.json$/, `-${rootKey}.json`);
-  return join(deviceStateDirFor(storeId, processDirsEnv()), name);
+  return join(deviceStateDirFor(storeId, dirs), name);
 }
 
-function ledgerPath(partitionRoot: string): { path: string; partition: StorePartition } | null {
+function ledgerPath(
+  partitionRoot: string,
+  dirs?: StateDirs,
+): { path: string; partition: StorePartition } | null {
   const partition = basename(partitionRoot);
   if (!isPartition(partition)) return null;
   let storeId: string | null;
@@ -341,7 +343,7 @@ function ledgerPath(partitionRoot: string): { path: string; partition: StorePart
     return null;
   }
   if (storeId === null) return null;
-  return { path: seenLedgerFile(dirname(partitionRoot), storeId), partition };
+  return { path: seenLedgerFile(dirname(partitionRoot), storeId, dirs), partition };
 }
 
 /**
@@ -404,13 +406,13 @@ function monthOf(rel: string): string {
  * The devices a human retired, from the `settings` shards of `shared`
  * under the store root, read raw: this runs inside stream reads.
  */
-function retiredDevices(storeRoot: string): Set<string> {
+function retiredDevices(storeRoot: string, dirs?: StateDirs): Set<string> {
   const sharedRoot = partitionDir(storeRoot, "shared");
   const records: StoreRecord[] = [];
   try {
     for (const shard of listShards(sharedRoot, { stream: "settings" })) {
       try {
-        for (const r of readShard(shard.path, { partitionRoot: sharedRoot }).records) {
+        for (const r of readShard(shard.path, { partitionRoot: sharedRoot, dirs }).records) {
           if (r.bodyState !== "pending") records.push(r.record);
         }
       } catch {
@@ -428,15 +430,17 @@ function retiredDevices(storeRoot: string): Set<string> {
  * `scope` in the partition at `partitionRoot`) as seen, and return the
  * shards of that scope this machine saw before and the listing no longer
  * finds, sorted. `replaced` names shards a compaction replaced. Answers
- * `[]` for a partition that is not held.
+ * `[]` for a partition that is not held. The ledger lies in the state
+ * folders `dirs` names (default: this process's).
  */
 export function trackSeenShards(
   partitionRoot: string,
   scope: SeenScope,
   listed: ReadonlyArray<string>,
   replaced: ReadonlySet<string> = new Set(),
+  dirs?: StateDirs,
 ): string[] {
-  const at = ledgerPath(partitionRoot);
+  const at = ledgerPath(partitionRoot, dirs);
   if (at === null) return [];
   // What this machine has seen: the ledger, and what this process saw but
   // could not write to it yet (a queued change), so a shard tracked behind
@@ -459,7 +463,7 @@ export function trackSeenShards(
   let expected: string[] = missing.filter((rel) => replaced.has(rel));
   missing = missing.filter((rel) => !replaced.has(rel));
   if (missing.length > 0) {
-    const retired = retiredDevices(dirname(partitionRoot));
+    const retired = retiredDevices(dirname(partitionRoot), dirs);
     expected = [...expected, ...missing.filter((rel) => retired.has(deviceOf(rel)))];
     missing = missing.filter((rel) => !retired.has(deviceOf(rel)));
   }

@@ -35,6 +35,16 @@ import {
   recordHeldPartitions,
 } from "../../../src/core/store/held-ledger.ts";
 import { migrationAvailability } from "../../../src/core/store/migration-availability.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
+import { inspectStore } from "../../../src/core/store/store-inspect.ts";
+import { laneLockTarget } from "../../../src/core/store/lane-fold-cache.ts";
+import { ledgerPath as quarantineLedgerPath } from "../../../src/core/store/shard-quarantine.ts";
+import {
+  addQuarantine,
+  releaseQuarantine,
+} from "../../../src/core/store/shard-quarantine-write.ts";
+import { readPartition } from "../../../src/core/store/state-digest.ts";
+import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
 import {
   assertStoreIdentityForWrite,
   readStoreBindings,
@@ -52,7 +62,9 @@ import {
   openStore,
 } from "../../../src/core/store/store-open.ts";
 import {
+  partitionDir,
   resolveConfiguredStoreRoot,
+  stateDirsOf,
   storesStateDir,
   vaultStoreRoot,
 } from "../../../src/core/store/store-paths.ts";
@@ -242,6 +254,58 @@ describe("the records of this machine under explicit folders", () => {
     expect(migrationAvailability({ vault: a.vault, configPath })).toMatchObject({
       storeExists: false,
     });
+    expect(decoyFiles()).toEqual([]);
+  });
+});
+
+describe("the reads of a store under the folders it was opened with", () => {
+  test("an open store names the folders, an inspected one names none", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    expect(stateDirsOf(store)).toEqual({ storesStateDir: storesStateDir(dirs) });
+    expect(stateDirsOf({})).toBeUndefined();
+    expect(stateDirsOf({ storeId: store.storeId, deviceStateDir: "/elsewhere/other" })).toBe(
+      undefined,
+    );
+  });
+
+  test("a shard seen there and gone is named there, and is unknown to other folders", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    const own = { dirs: stateDirsOf(store) };
+    const root = partitionDir(store.root, "shared");
+    expect(readPartition(root, own).length).toBeGreaterThan(0);
+    const before = readStreamRecords(store.root, "shared", { stream: "events" }, own);
+    expect(before.unreadable).toEqual([]);
+    rmSync(ownEventsShard(store.root));
+    expect(
+      readStreamRecords(store.root, "shared", { stream: "events" }, own).unreadable,
+    ).toHaveLength(1);
+    expect(decoyFiles()).toEqual([]);
+    expect(readStreamRecords(store.root, "shared", { stream: "events" }).unreadable).toEqual([]);
+  });
+
+  test("a line set aside there is skipped there only", () => {
+    const store = openStore({ root: machine.a.externalStore, device: DEVICE, dirs });
+    const own = stateDirsOf(store);
+    const line = {
+      partition: "shared",
+      shard: "events/dev-a/x.jsonl",
+      offset: 0,
+      sha256: "0".repeat(64),
+      kind: "corrupt-line",
+      reason: "fixture",
+    } as const;
+    expect(addQuarantine(store.root, line, new Date(), own)).toBe("quarantined");
+    expect(existsSync(quarantineLedgerPath(store.root, dirs))).toBe(true);
+    expect(existsSync(quarantineLedgerPath(store.root))).toBe(false);
+    expect(releaseQuarantine(store.root, "shared", line.shard, 0, own)).toBe("released");
+    expect(decoyFiles()).toEqual([]);
+  });
+
+  test("a store is made and inspected there, and a lane lock lies there", () => {
+    const root = join(machine.fleet.parent, "fresh-store");
+    const made = initStore({ root, dirs });
+    expect(inspectStore(root, dirs)?.storeId).toBe(made.storeId);
+    expect(laneLockTarget("/lane", "", dirs)).not.toBe(laneLockTarget("/lane"));
     expect(decoyFiles()).toEqual([]);
   });
 });

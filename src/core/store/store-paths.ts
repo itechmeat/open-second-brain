@@ -403,18 +403,43 @@ export function fileStampNow(path: string): string | null {
   }
 }
 
+/** The directory of every store's state, known already: the one an open store was opened with. */
+export interface OpenedStateDirs {
+  readonly storesStateDir: string;
+}
+
+/** Where this machine's store state lies: the platform folders, or the directory itself. */
+export type StateDirs = PlatformDirsEnv | OpenedStateDirs;
+
+/**
+ * The state folders the descriptor `store` was opened with, or `undefined`
+ * for an inspected store, which names none. A device state directory of
+ * another shape than the open gives (`<stores state>/<store id>`) names none
+ * either.
+ */
+export function stateDirsOf(store: {
+  readonly storeId?: string;
+  readonly deviceStateDir?: string;
+}): OpenedStateDirs | undefined {
+  const { deviceStateDir, storeId } = store;
+  if (deviceStateDir === undefined || storeId === undefined) return undefined;
+  const paths = pathsFor(process.platform);
+  return paths.basename(deviceStateDir) === storeId
+    ? { storesStateDir: paths.dirname(deviceStateDir) }
+    : undefined;
+}
+
 /** The device-local directory holding every store's state: `<state base>/open-second-brain/stores`. */
-export function storesStateDir(source: PlatformDirsEnv = processDirsEnv()): string {
+export function storesStateDir(source: StateDirs = processDirsEnv()): string {
+  if ("storesStateDir" in source) return source.storesStateDir;
   return pathsFor(source.platform).join(stateBaseDir(source), APP_DIR_NAME, STORE_STATE_DIR);
 }
 
 /** The device-local state directory of store `storeId`: `<state base>/open-second-brain/stores/<id>`. */
-export function deviceStateDirFor(
-  storeId: string,
-  source: PlatformDirsEnv = processDirsEnv(),
-): string {
+export function deviceStateDirFor(storeId: string, source: StateDirs = processDirsEnv()): string {
   if (!isUlid(storeId)) throw new Error(`store id "${storeId}" is not a ULID`);
-  return pathsFor(source.platform).join(storesStateDir(source), storeId);
+  const platform = "platform" in source ? source.platform : process.platform;
+  return pathsFor(platform).join(storesStateDir(source), storeId);
 }
 
 /**

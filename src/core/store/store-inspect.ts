@@ -25,7 +25,7 @@ import {
   type StorePartition,
 } from "./constants.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
-import { nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
+import { nativeStorePath, partitionDir, storesStateDir, type StateDirs } from "./store-paths.ts";
 import { isUlid } from "./ulid.ts";
 
 /**
@@ -112,11 +112,12 @@ export function heldPartitions(root: string): {
  * {@link StoreOpenError} when the partitions belong to different stores,
  * or a partition this machine has held lost its identity file. For
  * read-only callers (doctor); writers use the writable open. The store
- * engine inspects, with this process's stores state directory.
+ * engine inspects, with the stores state directory of `dirs` (default:
+ * this process's).
  */
-export function inspectStore(root: string): StoreInspection | null {
+export function inspectStore(root: string, dirs?: StateDirs): StoreInspection | null {
   return inspectEngineStore({
     root: nativeStorePath(root),
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(dirs)),
   });
 }

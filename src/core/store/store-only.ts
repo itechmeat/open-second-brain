@@ -46,14 +46,18 @@ import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
 } from "./switch-facts.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { inspectStore } from "./store-inspect.ts";
-import type { StoreHandle } from "./store-handle.ts";
+import type { ReadableStore } from "./store-handle.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
-import { resolveConfiguredStoreRoot, storesStateDir } from "./store-paths.ts";
+import {
+  resolveConfiguredStoreRoot,
+  stateDirsOf,
+  storesStateDir,
+  type StateDirs,
+} from "./store-paths.ts";
 
 /** Kind of the record that switches the device that wrote it (D11, D14 item 1). */
 export const DEVICE_SWITCHED_KIND = MIGRATION_DEVICE_SWITCHED_KIND;
@@ -158,7 +162,7 @@ export function hasLegacyTree(vault: string | null): boolean {
   return look === "present";
 }
 
-function markerPath(dirs: PlatformDirsEnv = processDirsEnv()): string {
+function markerPath(dirs: StateDirs = processDirsEnv()): string {
   return join(storesStateDir(dirs), SWITCH_MARKER_FILE);
 }
 
@@ -170,7 +174,7 @@ const ABSENT_STAMP = "\u0000absent";
  * checked against. The marker is only ever replaced through a rename, so a
  * change always shows in these fields.
  */
-export function switchMarkerStamp(dirs?: PlatformDirsEnv): string {
+export function switchMarkerStamp(dirs?: StateDirs): string {
   const path = markerPath(dirs);
   try {
     const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
@@ -249,7 +253,7 @@ let markerRead: { readonly stamp: string; readonly named: Set<string> | null } |
 function updateMarker(
   change: (known: Set<string>) => boolean,
   strict = false,
-  dirs?: PlatformDirsEnv,
+  dirs?: StateDirs,
 ): void {
   try {
     const path = markerPath(dirs);
@@ -277,11 +281,11 @@ function updateMarker(
  */
 const seenSwitched = new Map<string, string>();
 
-function seenKey(key: string, dirs?: PlatformDirsEnv): string {
+function seenKey(key: string, dirs?: StateDirs): string {
   return `${markerPath(dirs)}\u0000${key}`;
 }
 
-function writeMarker(root: string, device: string, strict = false, dirs?: PlatformDirsEnv): void {
+function writeMarker(root: string, device: string, strict = false, dirs?: StateDirs): void {
   const key = markerKey(root, device);
   updateMarker(
     (known) => {
@@ -302,7 +306,7 @@ function writeMarker(root: string, device: string, strict = false, dirs?: Platfo
  * lies in the state folder of `dirs` (default: this process's), here and in
  * the two functions below that take it.
  */
-export function recordSwitchMarker(root: string, device: string, dirs?: PlatformDirsEnv): void {
+export function recordSwitchMarker(root: string, device: string, dirs?: StateDirs): void {
   // As in `isSwitched`: taken before the write.
   const stamp = switchMarkerStamp(dirs);
   writeMarker(root, device, true, dirs);
@@ -317,13 +321,13 @@ export function recordSwitchMarker(root: string, device: string, dirs?: Platform
  * where the marker says otherwise.
  */
 export function deviceSwitchedHere(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: ReadableStore,
   device: string,
-  dirs?: PlatformDirsEnv,
+  dirs: StateDirs | undefined = stateDirsOf(store),
 ): boolean {
   return (
     readMarker(markerPath(dirs)).has(markerKey(store.root, device)) ||
-    isDeviceSwitched(store, device)
+    isDeviceSwitched(store, device, dirs)
   );
 }
 
@@ -610,7 +614,7 @@ export function isStoreOnly(
  * written also when it does not name the device, so that another process
  * that knows the switch from the store alone sees a change and looks again.
  */
-export function clearSwitchMarker(root: string, device: string, dirs?: PlatformDirsEnv): void {
+export function clearSwitchMarker(root: string, device: string, dirs?: StateDirs): void {
   const key = markerKey(root, device);
   seenSwitched.delete(seenKey(key, dirs));
   updateMarker(
