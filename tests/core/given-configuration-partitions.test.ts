@@ -131,6 +131,23 @@ describe("a schema change", () => {
   });
 });
 
+describe("a freeze through the policy handle", () => {
+  test("is set, lifted and logged in the given brain", async () => {
+    b = makeTwoBrains();
+    const { vault, configPath } = b.given;
+    const policy = openPolicy({ vault, configPath, deviceProvider: () => "dev-a" });
+    const { freezeVault, unfreezeVault, readFreezeMarker, assertVaultNotFrozen } =
+      await policy.freeze();
+    await leavesOther(b, () => {
+      expect(freezeVault({ agent: "tester", reason: "a pause" }).logError).toBeNull();
+      expect(readFreezeMarker()?.reason).toBe("a pause");
+      expect(() => assertVaultNotFrozen()).toThrow("a pause");
+      expect(unfreezeVault({ agent: "tester" }).logError).toBeNull();
+    });
+    expect(filesHolding(b.given, "shared", "a pause").length).toBeGreaterThan(0);
+  });
+});
+
 describe("the write protection of a host", () => {
   test("asks the given brain whether it is set up", async () => {
     b = makeTwoBrains();

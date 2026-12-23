@@ -519,34 +519,45 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     },
 
     async freeze(): Promise<PolicyFreezeGroup> {
-      const loadModule = () => Promise.all([import("./freeze.ts"), import("../freeze-marker.ts")]);
-      return load(loadModule, ([freeze, marker]) => {
+      const loadModule = () =>
+        Promise.all([
+          import("./freeze.ts"),
+          import("../freeze-marker.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([freeze, marker, { withConfigFile }]) => {
+        // The marker and the log entry of a change lie in the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
           freezeVault: guard((opts) => {
             const vault = requireVault(ctx, "freezeVault");
             const deviceProvider = requireDeviceProvider(ctx);
             const now = opts.now ?? ctx.clock?.();
-            return freeze.freezeVault(vault, {
-              ...opts,
-              deviceProvider,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.freezeVault(vault, {
+                ...opts,
+                deviceProvider,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           unfreezeVault: guard((opts) => {
             const vault = requireVault(ctx, "unfreezeVault");
             const now = opts.now ?? ctx.clock?.();
-            return freeze.unfreezeVault(vault, {
-              ...opts,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.unfreezeVault(vault, {
+                ...opts,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           readFreezeMarker: guard(() => {
             const vault = requireVault(ctx, "readFreezeMarker");
-            return marker.readFreezeMarker(vault);
+            return given(() => marker.readFreezeMarker(vault));
           }),
           assertVaultNotFrozen: guard(() => {
             const vault = requireVault(ctx, "assertVaultNotFrozen");
-            marker.assertVaultNotFrozen(vault);
+            given(() => marker.assertVaultNotFrozen(vault));
           }),
         };
       });

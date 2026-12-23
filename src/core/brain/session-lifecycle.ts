@@ -64,6 +64,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
   MissingOperationError,
+  withConfigFile,
 } from "../paths/index.ts";
 
 /** The marker operations of the notes module a capture reads from its caller. */
@@ -316,6 +317,15 @@ export async function captureSessionLifecycleEvent(
 ): Promise<CaptureSessionLifecycleResult> {
   // The capture steps below are fail-soft: a missing operation refuses the call instead.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
+  // Every step, also after an await, follows the given configuration.
+  return await withConfigFile(opts.configPath, () => captureEvent(vault, payload, opts));
+}
+
+async function captureEvent(
+  vault: string,
+  payload: unknown,
+  opts: CaptureSessionLifecycleOptions,
+): Promise<CaptureSessionLifecycleResult> {
   const {
     PACK_STAMP_READ_MEMBERS,
     SEARCH_CONFIG_MEMBERS,
