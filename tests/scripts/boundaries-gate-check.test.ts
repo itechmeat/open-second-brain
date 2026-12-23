@@ -43,6 +43,12 @@ function variant(files: Record<string, string> = {}): string {
   return root;
 }
 
+const D7_LINE = `unrecorded D7 boundaries/recorded.txt: no line "callers flat-roots"; run bun run boundaries:update -- --base origin/main`;
+/** What the gate prints after its verdict: the callers of the tree take nothing of `src/core`. */
+const CALLER_LINES =
+  "callers cli: flat roots 0 files, 0 edges; units 0 files, 0 edges\n" +
+  "callers mcp: flat roots 0 files, 0 edges; units 0 files, 0 edges\n";
+
 describe("the first recording", () => {
   test("case 1: a tree without boundaries/ gives one unrecorded finding per enforced rule", () => {
     const result = check(treeOf(GATE_TREE));
@@ -51,9 +57,9 @@ describe("the first recording", () => {
       `unrecorded - boundaries/recorded.txt: no line "cuts"`,
       ...ENFORCED.map(
         (rule) => `unrecorded ${rule} boundaries/recorded.txt: no line "rule ${rule}"`,
-      ),
+      ).toSpliced(ENFORCED.indexOf("L1"), 0, D7_LINE),
     ]);
-    expect(result.stdout).toBe("boundaries: 8 findings\n");
+    expect(result.stdout).toBe("boundaries: 9 findings\n" + CALLER_LINES);
   });
 
   test("case 2: the update records every breach in the file of its unit, byte for byte", () => {
@@ -64,7 +70,11 @@ describe("the first recording", () => {
     expect(boundariesOf(root)).toEqual(GATE_BASELINE);
     const result = check(root);
     expect(result.code).toBe(0);
-    expect(result.stdout).toBe("boundaries: ok\n");
+    expect(result.stdout).toBe(
+      "boundaries: ok\n" +
+        "callers cli: flat roots 0 files, 0 edges; units 0 files, 0 edges\n" +
+        "callers mcp: flat roots 0 files, 0 edges; units 0 files, 0 edges\n",
+    );
     expect(result.stderr).toBe("");
   });
 
