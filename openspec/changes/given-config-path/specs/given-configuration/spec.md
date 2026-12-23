@@ -36,9 +36,32 @@ An operation that is given a configuration path SHALL take its settings from tha
 - **WHEN** a rule with a key, or a batch of notes with a request id, is written twice with the configuration of A while the environment names the file of B
 - **THEN** the receipt lies in A, and the second call finds it there
 
+### Requirement: Partitions, set-up and plans follow the given configuration
+
+The pinned context, a schema change, the write protection of a host, the apply step of the daily pass and the capture of a session with its work id SHALL ask the brain of the configuration they are given which partitions it holds, whether it is set up and what it declares, and SHALL write there alone.
+
+#### Scenario: Private words and the partitions of a brain
+
+- **WHEN** the pinned context is written, or a schema change gives a reason, with the configuration of A, and only one of A and B holds the `private` partition
+- **THEN** the partitions of A decide where the text lies, and no file of B changes
+
+#### Scenario: A plan applied to another brain
+
+- **WHEN** a plan that retires a rule is applied with the configuration of A, and B holds an active rule of the same name
+- **THEN** the rule of A is retired and that of B stays active
+
+### Requirement: The router and the command read one configuration
+
+A command line on which another flag takes `--` or `--config` as its value, so that the value of `--config` read before the command is known differs from the one the command reads, SHALL be refused by name before anything is written.
+
+#### Scenario: A flag that takes the separator as its value
+
+- **WHEN** a decision is recorded with `--title -- --config` of A
+- **THEN** the command is refused, the message names `--config`, and no file of A or B changes
+
 ### Requirement: A command given a configuration works under it
 
-The commands `brain`, `search`, `status`, `doctor`, `onboarding` and `decision-model` SHALL run whole under the configuration file `--config` names, whatever file the environment names. A command line that gives `--config` more than once SHALL follow the last one, and nothing after `--` SHALL count as a flag.
+A command that takes `--config` SHALL run whole under the configuration file it names, whatever file the environment names. A command line that gives `--config` more than once SHALL follow the last one, and nothing after `--` SHALL count as a flag.
 
 `topic` is a known limit: it SHALL write into the brain of the given file and SHALL record the agent name of the configuration the environment names, as before.
 
@@ -56,6 +79,25 @@ The commands `brain`, `search`, `status`, `doctor`, `onboarding` and `decision-m
 
 - **WHEN** a person creates a topic with `--config` of A, and A and B name different agents
 - **THEN** the topic lies in A and carries the agent name of B, which the environment names
+
+#### Scenario: A token for another brain
+
+- **WHEN** a person mints an agent token with `--config` of A while the environment names the file of B
+- **THEN** the token is listed for A, and no file of B changes
+
+### Requirement: A printed command acts on the brain of the run
+
+When a command is given a configuration file other than the one the environment names, a next step it prints or returns SHALL name that file, so that the step run as printed acts on the same brain. Where no form of the step can carry the file, or a sentence names a command without it, the run SHALL end with one line on standard error that says what to set. When the environment names the same file, and in an answer of the server, a next step SHALL be printed as before.
+
+#### Scenario: The release of a parked index
+
+- **WHEN** a person reads the search status with `--config` of A while the environment names the file of B, both indexes are parked, and the person runs the printed command
+- **THEN** the parked index of A is set aside and that of B stays
+
+#### Scenario: A next step that takes no such flag
+
+- **WHEN** the next step of a run given A is a command that takes no `--config`
+- **THEN** it is printed behind `OPEN_SECOND_BRAIN_CONFIG` with the file of A
 
 ### Requirement: Direct settings of the environment keep their rank
 

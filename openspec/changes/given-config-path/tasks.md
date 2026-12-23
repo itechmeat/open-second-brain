@@ -31,12 +31,16 @@ One pull request.
 - [x] 3.5 The board step of a checkpoint given A sees the configuration of A; a step that opens its own scope keeps it; after a step that throws, the caller has its scope back.
 - [x] 3.6 The option on each operation, and the path in the input of the checkpoint.
 - [x] 3.7 The callers of the design hand on the path they hold.
+- [x] 3.8 Failing first: the pinned context, a schema change, the write protection, the apply step of the daily pass and the work id of a session, each given A by a direct call.
 
 ## 4. The command line
 
 - [x] 4.1 Failing first: `claims`, `decision`, `lifecycle` and `search` with `--config` of A read and write A alone.
-- [x] 4.2 The scope where a command line is routed, for the six commands.
+- [x] 4.2 The scope where a command line is routed.
 - [x] 4.3 `topic` stays as its contract test holds it.
+- [x] 4.4 Every command that takes `--config` checked on two brains; `init`, `discipline report`, `mcp token`, `bootstrap`, `install`, `uninstall` and `setup` join the scope.
+- [x] 4.5 Failing first: the printed release of a parked index, run as printed, acts on A. The next steps, the checklist and the line at the end of a run.
+- [x] 4.6 Failing first: a line on which a flag takes `--` or `--config` as its value is refused, and nothing is written.
 
 ## 5. The limit
 

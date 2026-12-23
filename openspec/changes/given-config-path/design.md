@@ -18,6 +18,13 @@ R reproduced on scratch data before the repair, C found by reading the code.
 | `brain/notes/write-batch.ts` | The lookup and the receipt of a batch; the operation holds `configPath` | R |
 | `brain/doctor/active-budget-check.ts` | The path of the digest it measures | C, a split from the writer once the writer was repaired |
 | `answer-quote-check.ts` under `hooks/` | The path of the digest a quote is checked against | R by a direct call |
+| `delivery/pinned.ts` | The five operations on the pinned context asked the environment whether the brain has a `private` partition, and wrote into its store | R by a direct call |
+| `claims/schema-mutate.ts` | Whether the brain is switched, its schema pack, and whether the reason of a change goes into the `private` partition | R by a direct call |
+| `brain/policy/open.ts` | The write protection of a host asked the environment whether the brain is set up | R by a direct call |
+| `dream/dream-apply.ts` | The retires and the moved signals of a plan; `dream()` opens the scope before it | R by a direct call |
+| `brain/session-lifecycle.ts` | The declared work id and lane of a captured session | R by a direct call |
+
+No released command, tool or hook reaches the last five with another brain than its own: the verbs take no `--config`, the server and the daily pass open the scope first, and the hooks are given the path of the environment. They are repaired because each takes a path and a next caller would rely on it.
 
 Callers that held a path and dropped it hand it on: `brain/session-lifecycle.ts`, `brain/sessions/import.ts`, `dream/dream.ts`, and the checkpoint and digest tools of the server.
 
@@ -35,7 +42,27 @@ An asynchronous body is awaited inside the scope. The scope around only the firs
 
 ## Decision 3. The command line opens the scope once
 
-The scope opens where a command line is routed, for `brain`, `search`, `status`, `doctor`, `onboarding` and `decision-model`, and not in each verb. A verb added later under them is covered without a step to remember. `dream` opens it in its verbs and `mcp` in its server. The other commands hand the path on themselves, or write the configuration of a host and compare it with the one the environment names, so they keep that difference.
+The scope opens where a command line is routed, and not in each verb, so a verb added later is covered without a step to remember. Which commands need it rests on a check of every command that takes `--config`, run on two scratch brains with the files each run opened and changed:
+
+| Command | Given A, the environment naming B, before | Now |
+| --- | --- | --- |
+| `brain`, `search`, `status`, `doctor`, `onboarding`, `decision-model` | See the proposal | Scope at the router |
+| `mcp token mint` | Wrote the token into the store of B | Scope at the router |
+| `mcp token list` | Listed the tokens of B | Scope at the router |
+| `bootstrap` | Wrote a lock into the device state of B; `--check` and `--token` read B | Scope at the router |
+| `init` | Answered its checklist from B | Scope at the router |
+| `discipline report` | Read the settings of B | Scope at the router |
+| `install --check` | Read B | Scope at the router, with `uninstall` and `setup`, which run the same code |
+| `dream` | Right: opens the scope in its verbs | As before |
+| `mcp` as a server | Right: opens the scope itself | As before |
+| `store`, `state`, `view`, `secrets`, `export-config`, `aider wrap` | Right: hand the path on in every place | As before |
+| `topic` | Right but for the agent name, see the limits | As before |
+
+The commands that write the configuration of a host compare the given file with the one the environment names. They read the environment itself for that (`configPathFromEnv`), so the scope does not hide the difference from them.
+
+**The router and the command read one value.** The router reads `--config` before it knows the command's flags. A flag that takes `--` or `--config` as its value would make the two disagree: `--title -- --config A` ran under B. One parser for both would need the flags of every command at the router. Instead the parser of the command compares its value with the router's and refuses the line when they differ, before anything is written. The spelling `--title=--` remains for such a value.
+
+**A printed command acts on the brain of the run.** Under the scope the default path is the given file, so a hint that compared the two found no difference and left the path out: the repair of a parked index that `search status --config A` printed moved the index of B. The parked index compares with the environment again. For the registered next steps one resolver completes the command: with `--config` where the command takes it, otherwise behind `OPEN_SECOND_BRAIN_CONFIG=<path>`. A test holds the list of commands that take the flag to what they accept. A command named inside a sentence cannot carry the path; there the run ends with one line on standard error that says what to set, only when such a command was named and the given file is not the environment's. An answer of the server names no path of the machine and stays as it was.
 
 ## Decision 4. Two different paths
 
@@ -62,7 +89,7 @@ A record written into the wrong store carries no sign that it is wrong, so nothi
 
 - **`topic` names the agent of the environment.** `o2b topic create --config` writes the topic into the given brain, but records the agent name of the configuration the environment names, and a contract test holds that. The commands of Decision 3 take a default agent name from the given file wherever they ask for it without a path. The two differ until a decision makes them one.
 - **A batch given another file of the same brain.** On a machine that still keeps vault files and copies receipts to a store, the running operation's file decides whether the receipt of a batch is copied, and a test holds that. So the receipt of a batch follows the given file only when that file names another store.
-- **The path is read before the verb parses its flags.** After a flag that lacks its value, a following `--config` is taken as the given configuration.
+- **A printed command on Windows.** No one form of a variable in front of a command serves every shell there, so a next step that takes no `--config` is printed plain, and the line at the end of the run says what to set.
 
 ## Risks
 
