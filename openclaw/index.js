@@ -16465,7 +16465,7 @@ var init_audit = __esm(() => {
   init_ledger_shards();
   init_paths();
   init_dual_write_records();
-  init_envelope2();
+  init_store_engine();
   init_reference_privacy();
   init_store_only();
   init_fs();
