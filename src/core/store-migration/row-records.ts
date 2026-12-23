@@ -46,7 +46,7 @@ import {
   truthClaimRowRecord,
   type RowPartition,
 } from "../store/dual-write-records.ts";
-import { isRecordLabel } from "../store/envelope.ts";
+import { isRecordLabel } from "../store-engine/index.ts";
 import {
   callerInput,
   operationPrivacy,

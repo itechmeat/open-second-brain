@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { hiddenByQuarantine, quarantinedTargets } from "./repair-records.ts";
 import type { StorePartition, StoreStream } from "../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
-import { isBlobRef } from "./envelope.ts";
+import { isBlobRef } from "../store-engine/index.ts";
 import { prepareRecords } from "../store-engine/index.ts";
 import { observeClock } from "./clock-store.ts";
 import { parseHlc } from "../store-engine/index.ts";

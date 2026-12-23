@@ -76,7 +76,7 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
-import { bodyChecksum } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { CHANGE_TEXT, SPOKEN_TEXT, withChangeText } from "./fixtures/change-text.ts";
 import {

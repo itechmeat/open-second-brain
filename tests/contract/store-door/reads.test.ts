@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 
 import { GC_HINT_EVERY } from "../../../src/core/store-engine/index.ts";
-import { bodyChecksum } from "../../../src/core/store/envelope.ts";
+import { bodyChecksum } from "../../../src/core/store-engine/index.ts";
 import {
   openStoreReadOnly,
   prepareRecords,

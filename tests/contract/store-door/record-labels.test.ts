@@ -11,10 +11,8 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { appendRecord as legacyAppendRecord } from "../../../src/core/store/appender.ts";
-import {
-  buildRecord as legacyBuildRecord,
-  isRecordLabel as legacyIsRecordLabel,
-} from "../../../src/core/store/envelope.ts";
+import { buildRecord as legacyBuildRecord } from "../../../src/core/store/envelope.ts";
+import { isRecordLabel as legacyIsRecordLabel } from "../../../src/core/store-engine/index.ts";
 import { readShard as legacyReadShard } from "../../../src/core/store/reader.ts";
 import {
   appendRecord,

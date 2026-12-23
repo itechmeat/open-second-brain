@@ -17,7 +17,7 @@ import {
   DUAL_WRITE_LEDGERS,
   ledgerRowRecord,
 } from "../store/dual-write-records.ts";
-import { isRecordLabel } from "../store/envelope.ts";
+import { isRecordLabel } from "../store-engine/index.ts";
 import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { isPathInsideResolved } from "../fs/index.ts";

@@ -9,12 +9,12 @@ import {
   BODY_TOO_DEEP_REASON,
   bodyChecksum,
   bodyTooDeep,
-  buildRecord,
   canonicalBodyText,
   isBlobRef,
   isRecordLabel,
   RECORD_KIND_RE,
-} from "../../../src/core/store/envelope.ts";
+} from "../../../src/core/store-engine/index.ts";
+import { buildRecord } from "../../../src/core/store/envelope.ts";
 import {
   compareRecords,
   EnvelopeError,

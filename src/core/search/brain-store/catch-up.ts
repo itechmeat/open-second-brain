@@ -44,7 +44,7 @@ import type { StorePartition } from "../../store-engine/index.ts";
 import { SIGNAL_STATE_KIND } from "../../store/fold-signals.ts";
 import { LANE_ENTRY_KIND } from "../../store/lane-records.ts";
 import { TOMBSTONE_KINDS } from "../../store/removal-backlog.ts";
-import { isBlobRef } from "../../store/envelope.ts";
+import { isBlobRef } from "../../store-engine/index.ts";
 import type { StoreRecord } from "../../store-engine/index.ts";
 import { LATEST_SCHEMA_VERSION, readSchemaVersion } from "../schema.ts";
 import { Store } from "../store.ts";

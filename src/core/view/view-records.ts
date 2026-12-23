@@ -45,7 +45,7 @@ import { writeBlob } from "../store/blobs.ts";
 import { assertStoreContentWrite, assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { DAY_MS } from "../store/constants.ts";
 import { STORE_TMP_DIR, type StorePartition } from "../store-engine/index.ts";
-import { canonicalBodyText } from "../store/envelope.ts";
+import { canonicalBodyText } from "../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
