@@ -39,7 +39,7 @@ import {
 } from "./fixtures/html-publish.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -168,13 +168,13 @@ describe("a board command rewrites the page while it exists", () => {
     ok(env.vault, { action: "show" });
     ok(env.vault, { action: "move", id, column: "doing" });
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       configPath: env.configPath,
     });
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: env.configPath,
@@ -228,7 +228,7 @@ describe("the session start and the dream pass", () => {
     });
     const before = pageState(paths);
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       configPath: e.configPath,
@@ -241,7 +241,7 @@ describe("the session start and the dream pass", () => {
       undefined,
       PULSE_VIEW_OPERATIONS,
       loadedBoardPageStep(),
-      MIGRATION_HOST.preferenceText,
+      TRANSITION_IMPORT,
     );
     expect(page(paths)).toContain("Added before the dream pass");
     expect(page(paths)).toContain("Pledge synced from the other machine");
@@ -254,7 +254,7 @@ describe("the session start and the dream pass", () => {
   test("a throttled session start, a spent time budget, and a sync with no session start, dream pass, show or open leave it unchanged", () => {
     const { e, paths } = withPage("o2b-html-refresh-unchanged-");
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       configPath: e.configPath,
@@ -264,7 +264,7 @@ describe("the session start and the dream pass", () => {
     expect(pageState(paths)).toBe(before);
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         configPath: e.configPath,
@@ -273,7 +273,7 @@ describe("the session start and the dream pass", () => {
       status: "throttled",
     });
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
@@ -291,7 +291,7 @@ describe("the session start and the dream pass", () => {
     });
     try {
       const result = runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),
@@ -302,7 +302,7 @@ describe("the session start and the dream pass", () => {
       publishes.mockClear();
       withPrivateWithheld(true, () => {
         runAutoViewPass({
-          preferenceText: MIGRATION_HOST.preferenceText,
+          ...TRANSITION_IMPORT,
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "dream",
           boardPage: loadedBoardPageStep(),
@@ -318,7 +318,7 @@ describe("the session start and the dream pass", () => {
     const spies = [spyOn(htmlState, "publishBoardHtml"), spyOn(projection, "buildBoard")];
     try {
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),
@@ -339,7 +339,7 @@ describe("the session start and the dream pass", () => {
     const started = Date.now();
     try {
       const result = runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: loadedBoardPageStep(),

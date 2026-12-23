@@ -10,7 +10,7 @@ import type {
   PulseLaunchOptions,
   PulseSpawned,
 } from "../pulse/view-operations.ts";
-import type { DetachedCommandLauncher } from "../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../store-migration/index.ts";
 
 /** One host launch port over `o2b-command.ts`. */
 function launchPort(): {

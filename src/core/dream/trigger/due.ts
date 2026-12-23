@@ -58,10 +58,8 @@ import {
 } from "./constants.ts";
 import { dreamAgentUnset, noOwnerLine, silentOwnerLineFor } from "./line.ts";
 import { retryDelayMs } from "./outcome.ts";
-import {
-  requireDetachedLauncher,
-  type DetachedCommandLauncher,
-} from "../../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../../store-migration/index.ts";
+import { requireDetachedLauncher } from "../../store-migration/detached-launcher.ts";
 import {
   dreamDayRecordWaits,
   dreamTriggerClaimPath,

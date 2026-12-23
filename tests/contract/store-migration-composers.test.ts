@@ -18,14 +18,15 @@ import {
   resolveDeviceId,
   resolveVault,
 } from "../../src/core/config.ts";
-import { ownerCopies } from "../../src/cli/helpers.ts";
+import { ownerCopies, transitionImport } from "../../src/cli/helpers.ts";
+import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
 import {
   removalOperations,
   rollbackOperations,
   storeMigrationHost,
   storeMigrationSite,
 } from "../../src/cli/store-migration-host.ts";
-import { loadPreferenceText } from "../../src/mcp/rule-claims-operations.ts";
+import { loadTransitionImport } from "../../src/mcp/rule-claims-operations.ts";
 import * as custody from "../../src/core/brain/secrets/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
@@ -124,8 +125,11 @@ describe("each composer hands over the operation its owner exports", () => {
     });
   });
 
-  test("the tools of the server", async () => {
-    same(await loadPreferenceText(), bodies);
+  test("the import of a view pass, for the command line and for the tools of the server", async () => {
+    for (const composed of [await transitionImport(), await loadTransitionImport()]) {
+      expect(composed.runAutoTransition).toBe(runAutoTransition);
+      same(composed.preferenceText, bodies);
+    }
   });
 });
 

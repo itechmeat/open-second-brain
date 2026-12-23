@@ -8,12 +8,11 @@
  * refused or the gate's holder is still running.
  */
 
-import { removeLegacy } from "../../../core/store-migration/removal-outcome.ts";
-import { rollback } from "../../../core/store-migration/rollback-outcome.ts";
-import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-migration/quiesce.ts";
-import type { SilenceReport } from "../../../core/store-migration/removal.ts";
-import { describeBytes } from "../../../core/store-migration/sizes.ts";
-import { RollbackRefusedError } from "../../../core/store-migration/rollback.ts";
+import {
+  openStoreMigration,
+  type SilenceReport,
+  type StoreMigrationGroupsOf,
+} from "../../../core/store-migration/index.ts";
 import {
   removalOperations,
   rollbackOperations,
@@ -22,7 +21,8 @@ import {
 import { failWith, writeJson } from "../helpers.ts";
 
 /** Release a migration gate a run that is gone left on this machine. */
-export function runForceReleaseGate(json: boolean): number {
+export async function runForceReleaseGate(json: boolean): Promise<number> {
+  const { forceReleaseGate, MigrationGateBusyError } = await openStoreMigration().gate();
   let result;
   try {
     result = forceReleaseGate(storeMigrationSite());
@@ -58,6 +58,7 @@ export async function runRemoveLegacy(
   force: boolean,
   json: boolean,
 ): Promise<number> {
+  const { removeLegacy, describeBytes } = await openStoreMigration().removal();
   let result;
   try {
     result = removeLegacy(vault, {
@@ -91,7 +92,7 @@ export async function runRemoveLegacy(
     );
     return 1;
   }
-  process.stdout.write(`${removedLines(result).join("\n")}\n`);
+  process.stdout.write(`${removedLines(result, { describeBytes }).join("\n")}\n`);
   return 0;
 }
 
@@ -154,7 +155,8 @@ export function onlyInStoreWarning(
   ];
 }
 
-type KeptResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: false }>;
+type Removal = StoreMigrationGroupsOf<"removal">;
+type KeptResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: false }>;
 
 /** Why the legacy tree stayed, one sentence per reason; a new reason fails the type check. */
 function keptBecause(result: KeptResult): string {
@@ -197,6 +199,7 @@ export async function runRollback(
   configPath: string,
   json: boolean,
 ): Promise<number> {
+  const { rollback, RollbackRefusedError } = await openStoreMigration().rollback();
   let result;
   try {
     result = rollback(vault, {
@@ -256,10 +259,13 @@ export function summariseList(items: ReadonlyArray<string>, shown: number = LIST
   return `${items.slice(0, shown).join(", ")} and ${items.length - shown} more`;
 }
 
-type RemovedResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: true }>;
+type RemovedResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: true }>;
 
 /** The text report of a removal that moved the tree, one line per fact. */
-export function removedLines(result: RemovedResult): string[] {
+export function removedLines(
+  result: RemovedResult,
+  { describeBytes }: Pick<Removal, "describeBytes">,
+): string[] {
   const dropped = result.skipped_sizes;
   const lines = [
     result.tree_already_left

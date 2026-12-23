@@ -20,17 +20,17 @@ import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts
 import { openRules } from "../core/rules/index.ts";
 import { readProceduralState } from "../core/surface/procedural-graph.ts";
 import type {
+  MigrationSite,
   RemovalOperations,
   RollbackOperations,
   SettingsImport,
   StoreMigrationHost,
-} from "../core/store-migration/migration-host.ts";
+} from "../core/store-migration/index.ts";
 import { ownerCopies } from "./helpers.ts";
 import { machinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { processFacts } from "../core/runtime/process-identity.ts";
 import { machineStateRoot } from "../core/state/machine-state.ts";
-import type { MigrationSite } from "../core/store-migration/place.ts";
 
 /** This machine and this process, as the store migration takes them (`configPath`: the machine config). */
 export function storeMigrationSite(configPath?: string): MigrationSite {

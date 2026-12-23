@@ -18,7 +18,7 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { MIGRATION_HOST } from "../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
 import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
@@ -68,7 +68,7 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
     undefined,
     PULSE_VIEW_OPERATIONS,
     null,
-    MIGRATION_HOST.preferenceText,
+    TRANSITION_IMPORT,
   );
   const strikes = readRuleSubjects(env.configPath)!.strikes;
   expect(strikes.map((s) => new Date(s.at).toISOString())).toEqual([PAST.toISOString()]);

@@ -80,10 +80,10 @@ import { runUpdate, type UpdateResult, type UpdateTargetResult } from "../core/i
 import { storeMigrationHost, storeMigrationSite } from "./store-migration-host.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import {
-  describeUpdateStoreMigration,
-  updateStoreMigration,
+  openStoreMigration,
+  type StoreMigrationGroupsOf,
   type UpdateStoreMigration,
-} from "../core/store-migration/update-step.ts";
+} from "../core/store-migration/index.ts";
 import type { InstallEnv, VerifyResult } from "../core/install/types.ts";
 import {
   describePulseWatchRestart,
@@ -205,6 +205,9 @@ function statusIcon(status: UpdateTargetResult["status"]): string {
 function renderResult(
   result: UpdateResult,
   storeMigration: UpdateStoreMigration,
+  {
+    describeUpdateStoreMigration,
+  }: Pick<StoreMigrationGroupsOf<"update">, "describeUpdateStoreMigration">,
   watchUnit: PulseWatchUnitResult,
   watchRestart: PulseWatchRestart,
   cliLinks: CliLinksReport | null,
@@ -323,6 +326,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   }
 
   // Loaded before the update writes: afterwards the files on disk may be another release's.
+  const migrationStep = await openStoreMigration().update();
   const migrationHost = await storeMigrationHost();
   const result = runUpdate(defaultRegistry, env, {
     dryRun: args.dryRun,
@@ -330,7 +334,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     target: args.target,
   });
 
-  const storeMigration = updateStoreMigration(env.vault, {
+  const storeMigration = migrationStep.updateStoreMigration(env.vault, {
     host: migrationHost,
     at: storeMigrationSite(env.env["OPEN_SECOND_BRAIN_CONFIG"]!),
     skip: args.skipStoreMigration,
@@ -385,6 +389,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   renderResult(
     result,
     storeMigration,
+    migrationStep,
     watchUnit,
     watchRestart,
     cliLinks,

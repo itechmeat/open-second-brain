@@ -288,7 +288,7 @@ export async function toolBrainDream(
           ? await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath)
           : null,
         action === "apply"
-          ? await (await import("../rule-claims-operations.ts")).loadPreferenceText()
+          ? await (await import("../rule-claims-operations.ts")).loadTransitionImport()
           : null,
       ),
       now,
@@ -516,7 +516,9 @@ export async function toolBrainDream(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath),
-          dryRun ? null : await (await import("../rule-claims-operations.ts")).loadPreferenceText(),
+          dryRun
+            ? null
+            : await (await import("../rule-claims-operations.ts")).loadTransitionImport(),
         ),
       );
     } catch (exc) {

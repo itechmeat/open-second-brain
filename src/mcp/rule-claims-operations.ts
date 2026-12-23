@@ -44,7 +44,8 @@ import {
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
-import type { RuleClaimsPort, RulesGroupsOf } from "../core/rules/index.ts";
+import type { RuleClaimsPort } from "../core/rules/index.ts";
+import type { TransitionImport } from "../core/view/auto-render.ts";
 import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -83,11 +84,16 @@ export async function policyGroups<K extends PolicyGroupName>(
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
 }
 
-/** The preference bodies the view step of a dream pass takes for the late legacy writes it imports. */
-export async function loadPreferenceText(): Promise<RulesGroupsOf<"preferenceText">> {
+/**
+ * The import of late legacy writes the view step of a dream pass runs, with
+ * the preference bodies it takes, loaded before the pass begins.
+ */
+export async function loadTransitionImport(): Promise<TransitionImport> {
   const { openRules } = await import("../core/rules/index.ts");
   const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
-  return { preferencePageBody, withPreferenceProse };
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { runAutoTransition } = await openStoreMigration().transition();
+  return { preferenceText: { preferencePageBody, withPreferenceProse }, runAutoTransition };
 }
 
 /** The schema pack read and the write binding check the submit of a write session reads. */

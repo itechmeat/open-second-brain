@@ -9,29 +9,28 @@ import { runHealEnrichment } from "../heal-run.ts";
 import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
-import type { RulesGroupsOf } from "../../rules/index.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
-import { viewDreamPassStep } from "../../view/dream-view-step.ts";
+import { viewDreamPassStep, type TransitionImport } from "../../view/dream-view-step.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
 
 /**
  * The host record of a live dream pass: topic, board and view steps, and
  * heal enrichment. `boardPage` is the board page step as the entry loaded
  * it (`PulseViewOperations.boardPage`), or `null` when the store has no page.
- * `preferenceText` is what the import of late legacy writes before the render
- * takes of the rules module, or `null` for a pass that renders no view.
+ * `transition` is the import of late legacy writes before the render with what
+ * it takes of the rules module, or `null` for a pass that renders no view.
  */
 export function dreamPassHost(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
-  preferenceText: RulesGroupsOf<"preferenceText"> | null,
+  transition: TransitionImport | null,
 ): DreamHost {
   return {
     passSteps: [
       topicDreamPassStep(),
       boardDreamPassStep(),
-      viewDreamPassStep(pulse, boardPage, preferenceText),
+      viewDreamPassStep(pulse, boardPage, transition),
     ],
     healEnrichment: (vault, options) => runHealEnrichment(vault, options),
     boardHost,
@@ -48,8 +47,8 @@ export function dreamPassHostAtStart(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   configPath: string,
-  preferenceText: () => Promise<RulesGroupsOf<"preferenceText">>,
+  transition: () => Promise<TransitionImport>,
 ): () => Promise<DreamHost> {
   return async () =>
-    dreamPassHost(boardHost, pulse, await pulse.boardPage.load(configPath), await preferenceText());
+    dreamPassHost(boardHost, pulse, await pulse.boardPage.load(configPath), await transition());
 }

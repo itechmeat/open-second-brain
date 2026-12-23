@@ -64,11 +64,13 @@ import {
   SELF_HEAL_UPGRADE_OUTCOME,
   selfHealUpgradeCooldownMs,
   selfHealUpgradeLockPath,
-  type SelfHealUpgradeFailure,
-  type SelfHealUpgradeLockHolder,
-  type SelfHealUpgradeLockRecord,
-  type SelfHealUpgradeOutcome,
 } from "../store-migration/upgrade-state.ts";
+import type {
+  SelfHealUpgradeFailure,
+  SelfHealUpgradeLockHolder,
+  SelfHealUpgradeLockRecord,
+  SelfHealUpgradeOutcome,
+} from "../store-migration/index.ts";
 
 export {
   describeSelfHealUpgradeFailure,

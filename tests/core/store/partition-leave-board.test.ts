@@ -49,7 +49,7 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 
 /** The real lock, for spies that forward to it. */
 const realAcquireDirLock = localLock.acquireDirLock;
@@ -277,7 +277,7 @@ describe("a lost private partition, with no store handle", () => {
         expect(res.stderr).toContain("o2b store partition leave private");
       } else if (entry === "session-start") {
         const result = runAutoViewPass({
-          preferenceText: MIGRATION_HOST.preferenceText,
+          ...TRANSITION_IMPORT,
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "session-start",
           configPath: e.configPath,

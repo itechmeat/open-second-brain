@@ -25,8 +25,8 @@ import { resolveSignal } from "../policy/signals/registry.ts";
 import {
   describeSelfHealUpgradeFailure,
   readSelfHealUpgradeFailure,
-  type SelfHealUpgradeFailure,
 } from "../../store-migration/upgrade-state.ts";
+import type { SelfHealUpgradeFailure } from "../../store-migration/index.ts";
 import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
 import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";

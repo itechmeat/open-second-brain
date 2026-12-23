@@ -4,8 +4,8 @@
  * vault's hidden `.open-second-brain-store/` folder, where the vault's
  * sync carries it to the other machines. A person runs it with the agent
  * sessions of this machine closed; nothing runs it by itself. The work
- * lives in `core/store-migration/move-into-vault.ts`; this file parses
- * flags and renders.
+ * lives in the `relocation` group of `core/store-migration`; this file
+ * parses flags and renders.
  *
  * `--dry-run` prints the plan and writes nothing. `--carry` only carries
  * over what a process of an older release wrote to the old folder after
@@ -17,11 +17,10 @@
  */
 
 import {
-  moveStoreIntoVault,
-  planMoveIntoVault,
+  openStoreMigration,
   type MoveIntoVaultPlan,
   type MoveIntoVaultResult,
-} from "../core/store-migration/move-into-vault.ts";
+} from "../core/store-migration/index.ts";
 import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../core/store/constants.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
@@ -182,7 +181,7 @@ function failureText(result: MoveIntoVaultResult): string | null {
   }
 }
 
-export function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): number {
+export async function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): Promise<number> {
   let configPath: string | undefined;
   let dryRun: boolean;
   let carry: boolean;
@@ -209,6 +208,7 @@ export function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): number {
     carryOnly: carry,
   };
 
+  const { moveStoreIntoVault, planMoveIntoVault } = await openStoreMigration().relocation();
   if (dryRun) {
     const plan = planMoveIntoVault(opts);
     process.stdout.write(

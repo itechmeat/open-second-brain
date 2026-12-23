@@ -47,7 +47,7 @@ import {
 } from "../../store-migration/migration-records.ts";
 import { readRemovalMarker } from "../../rules/gates/legacy-archive.ts";
 import { cohortStatusHere, migrationStoreHere } from "../../store-migration/cohort-here.ts";
-import type { CohortStatus } from "../../store-migration/cohort-status.ts";
+import type { AutoMigrationReport, CohortStatus } from "../../store-migration/index.ts";
 import { legacyDeviceEvidence } from "../../store-migration/device-evidence.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import { deviceSwitchedHere } from "../../store/store-only.ts";
@@ -61,11 +61,7 @@ import {
   migrationAvailability,
 } from "../../store/migration-availability.ts";
 import { interruptedSwitch, ownMigrationRunRead } from "../../store-migration/auto-probe.ts";
-import {
-  AUTO_MIGRATION_STATE,
-  autoMigrationReport,
-  type AutoMigrationReport,
-} from "../../store-migration/auto-report.ts";
+import { AUTO_MIGRATION_STATE, autoMigrationReport } from "../../store-migration/auto-report.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../path-constants.ts";
 import { describeBytes, treeBytes } from "../../store-migration/sizes.ts";
 import type {

@@ -1,7 +1,8 @@
 /**
  * `o2b store` loads the move into the vault, and the store migration
  * behind it, when that verb runs. The verbs that only look at the store
- * and the usage text load neither.
+ * and the usage text load neither, and a wrong flag is refused before the
+ * move is loaded.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 
@@ -56,9 +57,17 @@ describe("o2b store loads the move with its verb", () => {
     expect(files.filter((f) => f === COMMAND || f === MOVE)).toEqual([]);
   });
 
-  test("the verb loads both, at a wrong flag too", () => {
+  test("the verb loads both", () => {
+    const { files, exitCode } = trace(["move-into-vault", "--dry-run"]);
+    // The fixture has no store to move: that refusal is an answer of the plan.
+    expect(exitCode).toBe(1);
+    expect(files).toEqual(expect.arrayContaining([COMMAND, MOVE]));
+  });
+
+  test("a wrong flag is refused before the move is loaded", () => {
     const { files, exitCode } = trace(["move-into-vault", "--no-such-flag"]);
     expect(exitCode).toBe(2);
-    expect(files).toEqual(expect.arrayContaining([COMMAND, MOVE]));
+    expect(files).toContain(COMMAND);
+    expect(files).not.toContain(MOVE);
   });
 });

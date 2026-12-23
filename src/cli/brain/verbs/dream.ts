@@ -86,9 +86,9 @@ import {
   requireBrainVaultFor,
   openRulePolicy,
 } from "../helpers.ts";
+import { transitionImport } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { openRules } from "../../../core/rules/index.ts";
 
 // The runnable set is read from the step registry, never retyped: a
 // usage line that advertises a step the pass refuses is its own dead end.
@@ -448,7 +448,7 @@ async function brainDream(argv: string[]): Promise<number> {
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(config) : null,
-          action === "apply" ? await openRules().preferenceText() : null,
+          action === "apply" ? await transitionImport() : null,
         ),
         now: now ?? new Date(),
         platformDirsEnv: processDirsEnv(),
@@ -722,7 +722,7 @@ async function brainDream(argv: string[]): Promise<number> {
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
           dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(config),
-          dryRun ? null : await openRules().preferenceText(),
+          dryRun ? null : await transitionImport(),
         ),
       );
     } catch (exc) {

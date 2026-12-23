@@ -20,7 +20,7 @@ import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
 import { searchMembers } from "./search-members.ts";
-import { MIGRATION_HOST } from "./store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
 export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
@@ -74,7 +74,7 @@ export function buildLaneTasks(
             BOARD_HOST,
             PULSE_VIEW_OPERATIONS,
             loadedBoardPageStep(),
-            MIGRATION_HOST.preferenceText,
+            TRANSITION_IMPORT,
           )),
     },
     searchMembers,

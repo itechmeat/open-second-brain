@@ -31,7 +31,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -70,7 +70,7 @@ describe("the session start", () => {
     ];
     try {
       const result = runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         configPath: e.configPath,
@@ -82,7 +82,7 @@ describe("the session start", () => {
     }
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: e.configPath,
@@ -165,7 +165,7 @@ describe("the maintenance lane's board page step", () => {
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
         e.configPath,
-        async () => MIGRATION_HOST.preferenceText,
+        async () => TRANSITION_IMPORT,
       ),
     });
     publishBoardHtml(
@@ -196,10 +196,14 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { openRules } = await import(${JSON.stringify(
           join(REPO, "src", "core", "rules", "index.ts"),
         )});`,
+        `const { openStoreMigration } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "store-migration", "index.ts"),
+        )});`,
         `const preferenceText = await openRules().preferenceText();`,
+        `const { runAutoTransition } = await openStoreMigration().transition();`,
         // An entry loads the board page step before a dream or worker pass; a session start never does.
         `const boardPage = ${JSON.stringify(trigger)} === "session-start" ? undefined : await PULSE_VIEW_OPERATIONS.boardPage.load(${JSON.stringify(e.configPath)});`,
-        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, preferenceText, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,
+        `runAutoViewPass({ pulse: PULSE_VIEW_OPERATIONS, preferenceText, runAutoTransition, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,
         `console.log(Object.keys(require.cache).some((k) => k.endsWith("html-state.ts")));`,
       ].join("\n");
       const proc = Bun.spawn(["bun", "-e", script], {

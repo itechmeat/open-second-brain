@@ -16,7 +16,8 @@ import type {
   SearchConfigOperations,
   SearchGroupsOf,
 } from "../core/search/index.ts";
-import type { OwnerCopies } from "../core/store-migration/destinations.ts";
+import type { OwnerCopies } from "../core/store-migration/index.ts";
+import type { TransitionImport } from "../core/view/auto-render.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -266,6 +267,18 @@ export async function ownerCopies(): Promise<OwnerCopies> {
     import("../core/brain/secrets/index.ts"),
   ]);
   return { protectToOwner: restrictToOwner, copyOwnerOnly, ensureOwnerOnlyRoot };
+}
+
+/**
+ * The import of late legacy writes a view pass runs before it renders, with
+ * what it takes of the rules module, loaded before the pass begins.
+ */
+export async function transitionImport(): Promise<TransitionImport> {
+  const { openRules } = await import("../core/rules/index.ts");
+  const preferenceText = await openRules().preferenceText();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { runAutoTransition } = await openStoreMigration().transition();
+  return { preferenceText, runAutoTransition };
 }
 
 /** The stderr line naming the notes an export left out as pages of the human view. */

@@ -39,8 +39,8 @@ import {
 } from "../../../core/repairs/start.ts";
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
 import { runAutoViewPass } from "../../../core/view/auto-render.ts";
+import { transitionImport } from "../../helpers.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
-import { openRules } from "../../../core/rules/index.ts";
 
 const USAGE =
   "usage: o2b brain repair status [--json]\n" +
@@ -146,13 +146,13 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         // The board page step is loaded before the worker, which renders
         // synchronously; the pass itself loads nothing.
         const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
-        const preferenceText = await openRules().preferenceText();
+        const transition = await transitionImport();
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
           render: () =>
             void runAutoViewPass({
-              preferenceText,
+              ...transition,
               pulse: PULSE_VIEW_OPERATIONS,
               trigger: "worker",
               configPath: config,
@@ -177,7 +177,7 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       // The board page step is loaded before the worker, which renders
       // synchronously; the pass itself loads nothing.
       const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
-      const preferenceText = await openRules().preferenceText();
+      const transition = await transitionImport();
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
@@ -185,7 +185,7 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         ...(rule !== undefined ? { only: rule } : {}),
         render: () =>
           void runAutoViewPass({
-            preferenceText,
+            ...transition,
             pulse: PULSE_VIEW_OPERATIONS,
             trigger: "worker",
             configPath: config,

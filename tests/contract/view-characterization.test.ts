@@ -66,7 +66,7 @@ import {
 } from "../core/view/fixtures/auto-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { MIGRATION_HOST } from "../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
 
 const mkTemp = tempDirs();
 const TEMPLATE_DIR = mkTemp("o2b-view-char-template-");
@@ -180,7 +180,7 @@ describe("the automatic pass of each trigger", () => {
                 now: () => AUTO_NOW + 1000,
                 boardPage: null,
               }),
-          preferenceText: MIGRATION_HOST.preferenceText,
+          ...TRANSITION_IMPORT,
         });
         expect(result).toEqual({
           status: "rendered",
@@ -325,7 +325,7 @@ describe("the board page and the automatic pass", () => {
     const before = readFileSync(machine.paths.page, "utf8");
     expect(before).not.toContain("Card after the page");
     const start = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       configPath: machine.e.configPath,
@@ -333,7 +333,7 @@ describe("the board page and the automatic pass", () => {
     expect(start?.status).not.toBe("error");
     expect(readFileSync(machine.paths.page, "utf8")).toBe(before);
     const dream = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: machine.e.configPath,
@@ -355,7 +355,7 @@ describe("the board page and the automatic pass", () => {
     const m = machine;
     // An entry finds no page before the pass, so it hands in no step.
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: m.e.configPath,
@@ -370,7 +370,7 @@ describe("the board page and the automatic pass", () => {
     expect(readFileSync(m.paths.page, "utf8")).not.toContain("Card created during the pass");
     // The next pass loads the step now that the page exists and shows the card.
     const next = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       configPath: m.e.configPath,
@@ -405,7 +405,7 @@ describe("the pulse page's header", () => {
     settleClaim(store);
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: null,
@@ -432,7 +432,7 @@ describe("a configured folder inside the store", () => {
     settleClaim(store);
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         now: () => AUTO_NOW + 1000,
@@ -442,7 +442,7 @@ describe("a configured folder inside the store", () => {
     const inside = join(auto.root, "shared", "view");
     rememberSet(VIEW_TARGET_ENV, inside);
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "session-start",
       now: () => AUTO_NOW + 2000,
@@ -465,7 +465,7 @@ describe("a configured folder inside the store", () => {
     settleClaim(store);
     rememberSet(VIEW_TARGET_ENV, join(env.root, "shared", "view"));
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: null,

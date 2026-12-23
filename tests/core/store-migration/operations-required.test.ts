@@ -36,6 +36,7 @@ import {
   MIGRATION_HOST,
   OWNER_COPIES,
   SEARCH_READS,
+  TRANSITION_IMPORT,
   UNDO_OPERATIONS,
 } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
@@ -172,11 +173,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "runAutoViewPass",
-    members: ["preferenceText"],
-    operations: MIGRATION_HOST,
+    members: ["preferenceText", "runAutoTransition"],
+    operations: TRANSITION_IMPORT,
     call: (operations: object) =>
       runAutoViewPass({
-        ...(operations as typeof MIGRATION_HOST & typeof UNDO_OPERATIONS),
+        ...(operations as typeof TRANSITION_IMPORT),
         pulse: PULSE_VIEW_OPERATIONS,
         configPath,
         trigger: "session-start",

@@ -43,7 +43,7 @@ import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import {
   customTaskSettings,
   laneTaskOperations,
-  loadPreferenceText,
+  loadTransitionImport,
   policyGroups,
   searchConfigOperations,
 } from "../rule-claims-operations.ts";
@@ -238,7 +238,7 @@ async function toolBrainMaintenance(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
         ctx.configPath ?? defaultConfigPath(),
-        loadPreferenceText,
+        loadTransitionImport,
       ),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),

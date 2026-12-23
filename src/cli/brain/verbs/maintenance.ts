@@ -27,7 +27,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { searchConfigOperations } from "../../helpers.ts";
+import { searchConfigOperations, transitionImport } from "../../helpers.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
@@ -78,7 +78,6 @@ import {
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { openRules } from "../../../core/rules/index.ts";
 
 /**
  * What this verb's exit code says, and why a refusal has its own number.
@@ -429,8 +428,11 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config, () =>
-            openRules().preferenceText(),
+          dreamHost: dreamPassHostAtStart(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            config,
+            transitionImport,
           ),
           vault,
           configPath: config,

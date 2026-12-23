@@ -292,7 +292,9 @@ describe("what an older process writes to the old root after the move", () => {
 });
 
 /** What the command prints on stdout, run in this process; with `carry` standing in for the carry. */
-function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; out: string } {
+async function moveOutput(
+  carry: () => storeRelocation.CarryResult,
+): Promise<{ code: number; out: string }> {
   let out = "";
   const write = spyOn(process.stdout, "write").mockImplementation(((chunk: string | Uint8Array) => {
     out += String(chunk);
@@ -300,7 +302,7 @@ function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; o
   }) as typeof process.stdout.write);
   const carrySpy = spyOn(storeRelocation, "carryLateWrites").mockImplementation(carry);
   try {
-    return { code: cmdStoreMoveIntoVault([]), out };
+    return { code: await cmdStoreMoveIntoVault([]), out };
   } finally {
     carrySpy.mockRestore();
     write.mockRestore();
@@ -308,20 +310,20 @@ function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; o
 }
 
 describe("the recovery copy the move names", () => {
-  test("is kept while late writes wait there; its removal waits for a carry that finds none", () => {
+  test("is kept while late writes wait there; its removal waits for a carry that finds none", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const waiting = moveOutput(() => ({ carried: 0, waiting: 1 }));
+    const waiting = await moveOutput(() => ({ carried: 0, waiting: 1 }));
     expect(waiting.code).toBe(0);
     expect(waiting.out).toContain("Moved the brain store into the vault");
     expect(waiting.out).toContain("Keep it");
     expect(waiting.out).not.toContain("Remove it once");
   });
 
-  test("is kept when the carry at the end of the move fails", () => {
+  test("is kept when the carry at the end of the move fails", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const failed = moveOutput(() => {
+    const failed = await moveOutput(() => {
       throw new Error("the disk refused the write");
     });
     expect(failed.out).toContain("Moved the brain store into the vault");
@@ -329,10 +331,10 @@ describe("the recovery copy the move names", () => {
     expect(failed.out).not.toContain("Remove it once");
   });
 
-  test("may go once sessions from before the move ended and a carry finds nothing", () => {
+  test("may go once sessions from before the move ended and a carry finds nothing", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const clean = moveOutput(() => ({ carried: 0, waiting: 0 }));
+    const clean = await moveOutput(() => ({ carried: 0, waiting: 0 }));
     expect(clean.out).toContain("Remove it once every agent session that ran before the move");
     expect(clean.out).toContain("o2b store move-into-vault --carry says nothing waits there");
   });

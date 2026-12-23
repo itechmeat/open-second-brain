@@ -6,8 +6,12 @@
 import { holdBackMisfiled } from "../rules/rule-classify.ts";
 import { writeRuleSummary } from "../rules/rule-subject-summary.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
-import { requirePreferenceBodies, type PreferenceBodies } from "../store-migration/destinations.ts";
-import { describeAutoView, runAutoViewPass } from "./auto-render.ts";
+import {
+  describeAutoView,
+  requireTransitionImport,
+  runAutoViewPass,
+  type TransitionImport,
+} from "./auto-render.ts";
 import { VIEW_DREAM_BUDGET_MS } from "./constants.ts";
 import type {
   DreamOptions,
@@ -15,6 +19,8 @@ import type {
   DreamRunSummary,
   TailStage,
 } from "../dream/dream-types.ts";
+
+export type { TransitionImport } from "./auto-render.ts";
 
 /**
  * Render the human view at the end of a pass that wrote (design D7): the
@@ -30,10 +36,13 @@ export function withViewPass(
   stage: TailStage | undefined,
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
-  preferenceText: PreferenceBodies | null,
+  transition: TransitionImport | null,
 ): DreamRunSummary {
   if (opts.dryRun === true) return summary;
-  const bodies = requirePreferenceBodies(preferenceText, "the view step of a dream pass");
+  const { preferenceText, runAutoTransition } = requireTransitionImport(
+    transition,
+    "the view step of a dream pass",
+  );
   // The later check of the rules about the person, before the render, so a
   // rule it holds back leaves About me on this very pass. Fail-open: a
   // check that cannot run leaves the pages as they were.
@@ -53,7 +62,8 @@ export function withViewPass(
     trigger: "dream",
     pulse,
     boardPage,
-    preferenceText: bodies,
+    preferenceText,
+    runAutoTransition,
     onStart: () => {
       started = true;
       stage?.start();
@@ -80,16 +90,16 @@ export function withViewPass(
  * The view step of the pass list (runs last, after the topic and board
  * steps), with the board page step the entry loaded: `null` when the store
  * has no page, or for a pass that renders no view. Such a pass alone takes
- * `null` for the preference bodies too.
+ * `null` for the import of late legacy writes too.
  */
 export function viewDreamPassStep(
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
-  preferenceText: PreferenceBodies | null,
+  transition: TransitionImport | null,
 ): DreamPassStep {
   return {
     name: "view",
     run: ({ summary, opts, stages }) =>
-      withViewPass(summary, opts, stages.view, pulse, boardPage, preferenceText),
+      withViewPass(summary, opts, stages.view, pulse, boardPage, transition),
   };
 }

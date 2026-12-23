@@ -30,7 +30,7 @@ import {
   seedWriterStore,
   type AutoViewEnv,
 } from "./fixtures/auto-env.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 
 const HOUR = 3_600_000;
 
@@ -57,7 +57,7 @@ describe("automatic view render", () => {
   test("no store, or no device id: nothing runs", () => {
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: null,
@@ -67,7 +67,7 @@ describe("automatic view render", () => {
     process.env["O2B_DEVICE_ID"] = "";
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
       }),
@@ -80,7 +80,7 @@ describe("automatic view render", () => {
     const now = () => clock;
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         now,
@@ -89,7 +89,7 @@ describe("automatic view render", () => {
     clock += HOUR - 1;
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         now,
@@ -98,7 +98,7 @@ describe("automatic view render", () => {
     clock += 2;
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "session-start",
         now,
@@ -108,7 +108,7 @@ describe("automatic view render", () => {
     // The dream trigger is not throttled.
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: null,
@@ -120,13 +120,13 @@ describe("automatic view render", () => {
   test("a spent time budget defers the remaining pages to the next pass", () => {
     writerStore();
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: null,
     });
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),
@@ -143,14 +143,14 @@ describe("automatic view render", () => {
   test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {
     expect(() =>
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
       } as never),
     ).toThrow(/board page step/u);
     expect(() =>
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "worker",
         budgetMs: 1,
@@ -160,7 +160,7 @@ describe("automatic view render", () => {
     // `null` is the step of an entry that found no page: the pass runs and skips the step.
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: null,
@@ -181,7 +181,7 @@ describe("automatic view render", () => {
       return { answer: {}, wrote: true, stamp: null };
     });
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: step,
@@ -204,7 +204,7 @@ describe("automatic view render", () => {
     // The step runs only while the page exists.
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: step,
@@ -214,7 +214,7 @@ describe("automatic view render", () => {
     fs.writeFileSync(boardHtmlPath(store), "<html></html>");
     expect(
       runAutoViewPass({
-        preferenceText: MIGRATION_HOST.preferenceText,
+        ...TRANSITION_IMPORT,
         pulse: PULSE_VIEW_OPERATIONS,
         trigger: "dream",
         boardPage: step,
@@ -229,7 +229,7 @@ describe("automatic view render", () => {
     writerStore();
     process.env[VIEW_TARGET_ENV] = join(root, "shared", "view");
     const result = runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: null,

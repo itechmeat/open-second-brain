@@ -57,8 +57,6 @@ import {
 import { isStoreOnly } from "../store/store-only.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
-import type { AutoMigrationFailure } from "../store-migration/auto-state.ts";
-import type { GateDecision } from "../store-migration/gate-decision.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
 import {
@@ -70,7 +68,12 @@ import { machinePlace } from "../config.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
-import type { GatherPlace, StatePlace } from "../store-migration/place.ts";
+import type {
+  AutoMigrationFailure,
+  GateDecision,
+  GatherPlace,
+  StatePlace,
+} from "../store-migration/index.ts";
 import type { RelocationPlace } from "../store/store-relocation.ts";
 
 export type RuntimeNoticeSeverity = "info" | "warning";

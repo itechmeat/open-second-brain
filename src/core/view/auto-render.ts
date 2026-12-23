@@ -4,7 +4,8 @@
  * the view current and doctor does not report it silent.
  *
  * The same trigger first runs the automatic transition import of a
- * switched machine (`store-migration/auto-transition.ts`).
+ * switched machine, which the entry that starts the pass loads and hands
+ * in (the `transition` group of `store-migration/index.ts`).
  *
  * Rules:
  *
@@ -22,8 +23,8 @@
  *  - **Fail open.** Every failure of the pass is returned as
  *    `{ status: "error" }`, never thrown: a dream pass or a session start
  *    must not fail because the view could not be rendered. A caller that
- *    passes no pulse operations is refused by name before anything runs
- *    (`PulseViewOperationsError`): a missing host input is a wiring fault,
+ *    passes no pulse operations, or no transition import, is refused by
+ *    name before anything runs: a missing host input is a wiring fault,
  *    not a render failure.
  */
 
@@ -35,8 +36,8 @@ import { readVaultIdentity } from "../brain/vault-identity.ts";
 import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
-import { runAutoTransition } from "../store-migration/auto-transition.ts";
-import { requirePreferenceBodies, type PreferenceBodies } from "../store-migration/destinations.ts";
+import type { PreferenceBodies, StoreMigrationGroupsOf } from "../store-migration/index.ts";
+import { requireMembers } from "../paths/index.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
@@ -46,10 +47,31 @@ import { resolveViewTarget } from "./target.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
+/**
+ * The import of late legacy writes a pass runs before it renders, and what
+ * it takes of the rules module; the entry that starts the pass loads both.
+ */
+export interface TransitionImport extends Pick<
+  StoreMigrationGroupsOf<"transition">,
+  "runAutoTransition"
+> {
+  readonly preferenceText: PreferenceBodies;
+}
+
+/** `given`, or a refusal by name before anything runs. */
+export function requireTransitionImport(
+  given: TransitionImport | null | undefined,
+  consumer: string,
+): TransitionImport {
+  requireMembers(given?.preferenceText, ["preferencePageBody", "withPreferenceProse"], consumer);
+  requireMembers(given, ["runAutoTransition"], consumer);
+  return given!;
+}
+
 /** What started the pass. */
 export type AutoViewTrigger = "dream" | "session-start" | "worker";
 
-interface AutoViewPassOptions {
+interface AutoViewPassOptions extends TransitionImport {
   readonly configPath?: string;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
@@ -63,8 +85,6 @@ interface AutoViewPassOptions {
   readonly onStart?: () => void;
   /** The pulse board's view and launch operations, supplied by host or entry code. */
   readonly pulse: PulseViewOperations;
-  /** For the late legacy writes the pass imports before it renders. */
-  readonly preferenceText: PreferenceBodies;
 }
 
 /**
@@ -129,7 +149,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
         "starts it, loaded when the page exists, or null when there is no page",
     );
   }
-  const preferenceText = requirePreferenceBodies(options.preferenceText, "runAutoViewPass");
+  const { preferenceText, runAutoTransition } = requireTransitionImport(options, "runAutoViewPass");
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the

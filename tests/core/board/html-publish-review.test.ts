@@ -54,7 +54,7 @@ import {
 } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { VIEW_TARGET_HOST } from "../../../src/core/config.ts";
-import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -216,7 +216,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
       let after = 0;
       try {
         runAutoViewPass({
-          preferenceText: MIGRATION_HOST.preferenceText,
+          ...TRANSITION_IMPORT,
           pulse: PULSE_VIEW_OPERATIONS,
           trigger: "dream",
           boardPage: loadedBoardPageStep(),
@@ -240,7 +240,7 @@ describe("the view pass's deadline reaches the publisher (ruling 3)", () => {
     const { e, paths } = withPage("o2b-html-deadline-inside-");
     card(e.vault, "Added before the dream pass");
     runAutoViewPass({
-      preferenceText: MIGRATION_HOST.preferenceText,
+      ...TRANSITION_IMPORT,
       pulse: PULSE_VIEW_OPERATIONS,
       trigger: "dream",
       boardPage: loadedBoardPageStep(),

@@ -24,7 +24,7 @@ import type { ConfigDiscovery } from "../../types.ts";
 import { insideDreamSession } from "../queue/dream-session.ts";
 import { isoDate } from "../../brain/time.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
-import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../../store-migration/index.ts";
 import type { DreamDayCheckResult } from "./due.ts";
 import {
   configuredTriggerStoreRoot,

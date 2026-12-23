@@ -4,7 +4,7 @@
  */
 
 import { openSearch } from "../../src/core/search/index.ts";
-import { ownerCopies } from "../../src/cli/helpers.ts";
+import { ownerCopies, transitionImport } from "../../src/cli/helpers.ts";
 import {
   removalOperations,
   rollbackOperations,
@@ -22,3 +22,6 @@ export const UNDO_OPERATIONS = { ...(await rollbackOperations()), ...(await remo
 
 /** What the dry run of the migration and the plan of a state move read of search. */
 export const SEARCH_READS = await openSearch().migrationReads();
+
+/** The import of late legacy writes a view pass runs before it renders. */
+export const TRANSITION_IMPORT = await transitionImport();

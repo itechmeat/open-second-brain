@@ -67,17 +67,14 @@ import {
   claimAutoMigrationLock,
   claimMutexBudgetMs,
   handAutoMigrationLock,
-  type LostAutoMigrationWorker,
   recordAutoMigrationSpawnFailure,
   recordLostAutoMigrationWorker,
   releaseAutoMigrationLock,
   settleExitedAutoMigrationWorker,
   underOwnAutoMigrationClaim,
 } from "../store-migration/auto-state.ts";
-import type { GateNone } from "../store-migration/gate-decision.ts";
 import { gatherGate } from "../store-migration/gate-state.ts";
 import { hostDetachedLauncher } from "./detached-launcher.ts";
-import type { StoreMigrationHost } from "../store-migration/migration-host.ts";
 import { startAutoLegacyRemoval } from "../store-migration/auto-removal-notice.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {
@@ -88,7 +85,13 @@ import {
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
-import type { MigrationSite, StatePlace } from "../store-migration/place.ts";
+import type {
+  GateNone,
+  LostAutoMigrationWorker,
+  MigrationSite,
+  StatePlace,
+  StoreMigrationHost,
+} from "../store-migration/index.ts";
 
 /**
  * The flag that tells the child to record its own terminal outcome. It
@@ -836,14 +839,18 @@ async function ensureVaultCurrentJudged(
 
   // The migration this process runs itself, with its operations, is loaded
   // before anything is changed. A start loads neither: the worker does.
-  const migrateHere = background
-    ? null
-    : await Promise.all([
-        import("../store-migration/auto-worker.ts"),
-        opts.storeMigrationHost(),
-      ]).then(([{ runAutoStoreMigration }, host]) => (): void => {
-        runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) });
-      });
+  let migrateHere: (() => void) | null = null;
+  if (!background) {
+    const { runAutoStoreMigration } = await (
+      await import("../store-migration/index.ts")
+    )
+      .openStoreMigration()
+      .worker();
+    const host = await opts.storeMigrationHost();
+    migrateHere = () => {
+      runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) });
+    };
+  }
 
   // A store 2.0.0 left at the per-user default outside the vault is never
   // moved from here: a person runs `o2b store move-into-vault` with the

@@ -406,6 +406,7 @@ const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
 const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
 const SEARCH_DOOR = doorOf("search", "openSearch");
 const UPKEEP_DOOR = doorOf("upkeep", "openUpkeep");
+const STORE_MIGRATION_DOOR = doorOf("store-migration", "openStoreMigration");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -416,6 +417,7 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   DECISION_MODEL_DOOR,
   SEARCH_DOOR,
   UPKEEP_DOOR,
+  STORE_MIGRATION_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;

@@ -59,10 +59,9 @@ import { readBoardDreamLogs } from "../../core/board/dream-reads.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
-import { sortedReplacer } from "../helpers.ts";
+import { sortedReplacer, transitionImport } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { openRules } from "../../core/rules/index.ts";
 
 export const DREAM_RUN_USAGE =
   "usage: o2b dream run [--claim <token>] [--catch-up <minutes>] [--vault <path> | --no-vault] [--config <file>] [--json]";
@@ -463,7 +462,7 @@ async function runOnePass(
   // The board page step of the pass, its publisher loaded while the page
   // exists (the pass itself loads nothing).
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configOpt.configPath);
-  const preferenceText = await openRules().preferenceText();
+  const transition = await transitionImport();
   const policy = await openRulePolicy();
   let summary: ReturnType<typeof dream>;
   try {
@@ -488,7 +487,7 @@ async function runOnePass(
           ...(boardReads !== undefined ? { boardReads } : {}),
           safeguard,
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, preferenceText),
+        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, boardPage, transition),
       ),
     );
   } catch (err) {
