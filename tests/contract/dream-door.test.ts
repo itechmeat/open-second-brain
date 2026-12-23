@@ -101,7 +101,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "start path": {
     "hooks/active-inject.ts": ["trigger/check.ts", "trigger/constants.ts"],
     "src/core/maintenance/ensure-current.ts": ["owner/gate.ts"],
-    "src/core/install/init-store.ts": ["owner/create.ts"],
   },
   "error table": {
     "src/mcp/tool-error-codes.ts": ["owner/gate.ts", "replay/behind.ts"],

@@ -66,7 +66,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return { ...report };
     },
     opens: true,
-    pin: 1362,
+    pin: 1357,
     base: 1618,
   },
   {
@@ -79,7 +79,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return { active, profiles };
     },
     opens: true,
-    pin: 1360,
+    pin: 1355,
     base: 1618,
   },
   {
@@ -103,7 +103,7 @@ const ROUTES: ReadonlyArray<Route> = [
       };
     },
     opens: true,
-    pin: 1360,
+    pin: 1355,
     base: 1618,
   },
 ];
