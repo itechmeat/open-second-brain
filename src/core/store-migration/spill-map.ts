@@ -20,7 +20,7 @@
  */
 
 import { Database, type Statement } from "bun:sqlite";
-import { existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { closeDatabase } from "../sqlite-close.ts";
@@ -29,6 +29,7 @@ import type { ProcessFacts } from "./place.ts";
 
 /** The folder of the scratch files, inside the migration folder. */
 export const SCRATCH_DIR = "scratch";
+const SCRATCH_DIR_MODE = 0o700;
 const SCRATCH_FILE_RE = /^scratch-(\d+)-[0-9a-z]+\.sqlite$/;
 
 /** Entries a map holds in memory before it moves to disk. */
@@ -152,11 +153,18 @@ export class MigrationScratch {
  * Create the scratch file at `path` in `folder`, making the folder first.
  * Another run's close may remove the folder once it is empty
  * ({@link removeEmptyScratchFolder}) between the `mkdir` and the create:
- * then it is made again, a bounded number of times.
+ * then it is made again, a bounded number of times. The file holds what the
+ * maps hold, private pages among it, and SQLite creates it with the mode of
+ * any other file: the folder is the owner's alone, one another run made too.
  */
 function openScratchFile(folder: string, path: string): Database {
   for (let attempt = 0; ; attempt++) {
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(folder, { recursive: true, mode: SCRATCH_DIR_MODE });
+    try {
+      chmodSync(folder, SCRATCH_DIR_MODE);
+    } catch {
+      // Removed since (made again below), or no modes here.
+    }
     try {
       return new Database(path, { create: true });
     } catch (error) {

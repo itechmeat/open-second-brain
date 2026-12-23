@@ -10,8 +10,10 @@ import { dirname, join } from "node:path";
 
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../src/core/state/surfaces.ts";
 import { claimAutoMigrationLock } from "../../src/core/store-migration/auto-state.ts";
+import { boardHtmlPath } from "../../src/core/pages/html-paths.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
 import {
   makeLegacyVault,
   UNMAPPED_LEGACY_ENTRIES,
@@ -24,6 +26,8 @@ export interface MigrationSandbox {
   readonly env: Readonly<Record<string, string>>;
   /** Create the empty store a manual migration expects. */
   createStore(): void;
+  /** Open the page of the board, as `o2b brain board open` leaves it; its path. */
+  openBoardPage(): string;
   /** The claim the detached worker is handed. */
   claimWorker(): string;
   /** Put a search index and metrics below the vault, which `state migrate` moves. */
@@ -44,10 +48,18 @@ export function migrationSandbox(prefix: string): MigrationSandbox {
   const env: Record<string, string> = {
     OPEN_SECOND_BRAIN_CONFIG: configPath,
     HOME: join(fx.parent, "home"),
+    USERPROFILE: join(fx.parent, "home"),
     XDG_CONFIG_HOME: join(fx.parent, "config"),
     XDG_STATE_HOME: join(fx.parent, "state"),
     XDG_DATA_HOME: join(fx.parent, "data"),
+    XDG_CACHE_HOME: join(fx.parent, "cache"),
+    XDG_RUNTIME_DIR: join(fx.parent, "run"),
     LOCALAPPDATA: join(fx.parent, "state"),
+    APPDATA: join(fx.parent, "config"),
+    // The hosts an update looks for: none of this account's own.
+    CODEX_HOME: join(fx.parent, "home", ".codex"),
+    CLAUDE_CONFIG_DIR: join(fx.parent, "home", ".claude"),
+    HERMES_HOME: join(fx.parent, "home", ".hermes"),
     [STORE_ROOT_ENV]: storeRoot,
     O2B_DEVICE_ID: "dev-a",
     OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: "true",
@@ -59,6 +71,12 @@ export function migrationSandbox(prefix: string): MigrationSandbox {
     vault: fx.vault,
     env,
     createStore: () => void initStore({ root: storeRoot }),
+    openBoardPage: () => {
+      const page = boardHtmlPath(openStore({ root: storeRoot, device: "dev-a" }));
+      mkdirSync(dirname(page), { recursive: true, mode: 0o700 });
+      writeFileSync(page, "<!doctype html>\n");
+      return page;
+    },
     claimWorker: () => {
       const token = claimAutoMigrationLock(fx.vault, migrationSite(), new Date());
       if (token === null) throw new Error("the claim of the worker was not given");

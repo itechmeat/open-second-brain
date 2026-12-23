@@ -29,6 +29,9 @@ import {
 } from "../../../src/core/migration-gate.ts";
 import { acquireDirLock } from "../../../src/core/store/local-lock.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
+import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import {
   ensureVaultCurrent,
   AUTO_MIGRATION_SPAWN,
@@ -88,6 +91,23 @@ let lockPath: string;
 let upgradeLockPath: string;
 const savedEnv: Record<string, string | undefined> = {};
 
+/** One signal in the legacy tree of `target`, so it has something to migrate. */
+function legacySignal(target: string): void {
+  writeSignal(
+    target,
+    {
+      topic: "legacy",
+      signal: "positive",
+      agent: "@a",
+      principle: "A legacy signal to migrate",
+      created_at: "2026-11-17T09:00:00.000Z",
+      date: "2026-11-17",
+      slug: "legacy-signal",
+    },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+  );
+}
+
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "o2b-ensure-auto-"));
   vault = join(root, "vault");
@@ -109,19 +129,7 @@ beforeEach(() => {
   delete process.env["OPEN_SECOND_BRAIN_STORE_DUAL_WRITE"];
   atomicWriteFileSync(configPath, `vault: ${vault}\n`);
   bootstrapBrain(vault, { configPath });
-  writeSignal(
-    vault,
-    {
-      topic: "legacy",
-      signal: "positive",
-      agent: "@a",
-      principle: "A legacy signal to migrate",
-      created_at: "2026-11-17T09:00:00.000Z",
-      date: "2026-11-17",
-      slug: "legacy-signal",
-    },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
-  );
+  legacySignal(vault);
   lockPath = autoMigrationLockPath(vault, migrationSite());
   upgradeLockPath = selfHealUpgradeLockPath(vault, migrationSite());
 });
@@ -393,6 +401,57 @@ describe("the migration step of ensureVaultCurrent", () => {
       "applied",
     );
     expect(existsSync(autoMigrationLockPath(vault, migrationSite()))).toBe(false);
+  });
+
+  test("the foreground mode works on the machine its configuration names, whatever the process names", async () => {
+    // Two machines, told apart by their configuration alone.
+    delete process.env[STORE_ROOT_ENV];
+    delete process.env["O2B_DEVICE_ID"];
+    const machine = (name: string, itsVault: string) => {
+      const config = join(root, `${name}.yaml`);
+      atomicWriteFileSync(
+        config,
+        `vault: ${itsVault}\nstore_root: ${join(root, `${name}-store`)}\ndevice_id: ${name}\n`,
+      );
+      return config;
+    };
+    const run = (itsVault: string, config: string) =>
+      ensureVaultCurrent(itsVault, {
+        searchOperations,
+        ...host(),
+        background: false,
+        configPath: config,
+      });
+    // The machine the process names has switched: its snapshots lie in its own state.
+    const otherVault = join(root, "other-vault");
+    const other = machine("machine-other", otherVault);
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = other;
+    bootstrapBrain(otherVault, { configPath: other });
+    legacySignal(otherVault);
+    expect((await run(otherVault, other)).errors).toEqual([]);
+    forgetMachineStateCache();
+    expect(storeOnlyMode({ vault: otherVault, configPath: other }).storeOnly).toBe(true);
+    const otherStore = join(root, "machine-other-store");
+    const its = [
+      otherVault,
+      otherStore,
+      openStore({ root: otherStore, device: "machine-other" }).deviceStateDir,
+    ];
+    const state = () => its.map((path) => digestVaultTree(path));
+    const before = state();
+
+    const given = machine("machine-given", vault);
+    writeFileSync(brainManualPath(vault), "hand edited\n");
+    const r = await run(vault, given);
+
+    expect(r.errors).toEqual([]);
+    expect(r.brainUpgraded.length).toBeGreaterThan(0);
+    expect(r.migrationSpawn).toBe(AUTO_MIGRATION_SPAWN.foreground);
+    expect(state()).toEqual(before);
+    expect(process.env["OPEN_SECOND_BRAIN_CONFIG"]).toBe(other);
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = given;
+    forgetMachineStateCache();
+    expect(storeOnlyMode({ vault, configPath: given }).storeOnly).toBe(true);
   });
 
   test("an uninitialised vault is skipped before any probe", async () => {

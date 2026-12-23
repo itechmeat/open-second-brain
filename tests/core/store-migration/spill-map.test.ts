@@ -7,7 +7,16 @@
  * journal file.
  */
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +26,7 @@ import {
   SCRATCH_DIR,
   SpillMap,
 } from "../../../src/core/store-migration/spill-map.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let dir: string | null = null;
@@ -32,6 +42,24 @@ function tempDir(): string {
 
 const scratchFiles = (d: string): string[] =>
   existsSync(join(d, SCRATCH_DIR)) ? readdirSync(join(d, SCRATCH_DIR)) : [];
+
+test.skipIf(IS_WINDOWS)("the scratch folder is its owner's alone, one that was open too", () => {
+  const d = tempDir();
+  const folder = join(d, SCRATCH_DIR);
+  const modeInUse = (): number => {
+    const scratch = new MigrationScratch(d, migrationSite());
+    try {
+      scratch.database();
+      return lstatSync(folder).mode & 0o777;
+    } finally {
+      scratch.close();
+    }
+  };
+  expect(modeInUse()).toBe(0o700);
+  mkdirSync(folder);
+  chmodSync(folder, 0o755);
+  expect(modeInUse()).toBe(0o700);
+});
 
 test("a map answers as a Map before and after it moves to disk", () => {
   const d = tempDir();

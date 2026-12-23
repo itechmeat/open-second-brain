@@ -36,7 +36,7 @@ import { join } from "node:path";
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue, recordDestination } from "./catalogue.ts";
-import { migrationDir } from "./journal.ts";
+import { closeRunRecords, migrationDir } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyDevices } from "./migration-records.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
@@ -146,6 +146,8 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
       }
       writeJson(dir, vaultFile(THROTTLE_FILE, vault), { at: nowMs });
     }
+    // A tree that never changes again has no later import to close them.
+    closeRunRecords(dir);
     // Stats only: no legacy file is opened unless one changed.
     const stamps = legacyFileStamps(vault);
     const partitionsSame =

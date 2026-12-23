@@ -112,7 +112,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   if (autoRemove) {
     // The automatic removal worker: never throws, records its own outcome
     // and prints nothing; its stderr is its device-local log.
-    await afterSwitch(vault, config, await loadAfterSwitch(), workerLogLine);
+    afterSwitch(vault, config, await loadAfterSwitch(config), workerLogLine);
     return 0;
   }
   if (autoToken !== undefined) {
@@ -129,7 +129,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     workerLogLine(
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
-    const [host, after] = await Promise.all([storeMigrationHost(), loadAfterSwitch()]);
+    const [host, after] = await Promise.all([storeMigrationHost(), loadAfterSwitch(config)]);
     const outcome = worker.runAutoStoreMigration(vault, {
       host,
       lockToken: autoToken,
@@ -142,7 +142,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // this machine alone), and the human view is rendered, so one update
     // ends with readable pages and no machine files in the vault.
     if (outcome.outcome === AUTO_MIGRATION_OUTCOME.applied)
-      await afterSwitch(vault, config, after, workerLogLine);
+      afterSwitch(vault, config, after, workerLogLine);
     return 0;
   }
   if (flags["dry-run"] !== true) {
@@ -549,14 +549,19 @@ function workerLogLine(text: string): void {
   }
 }
 
-/** What follows a switch takes, loaded before the operation that may switch the machine. */
-async function loadAfterSwitch() {
-  const [{ runAutoLegacyRemoval }, operations, transition] = await Promise.all([
+/**
+ * What follows a switch takes, loaded before the operation that may switch
+ * the machine. The board page step is one of them: a store that has a page
+ * has it before the switch, and a store the operation creates has none.
+ */
+async function loadAfterSwitch(configPath: string) {
+  const [{ runAutoLegacyRemoval }, operations, transition, boardPage] = await Promise.all([
     openStoreMigration().removalWorker(),
     removalOperations(),
     transitionImport(),
+    PULSE_VIEW_OPERATIONS.boardPage.load(configPath),
   ]);
-  return { runAutoLegacyRemoval, operations, transition };
+  return { runAutoLegacyRemoval, operations, transition, boardPage };
 }
 
 /**
@@ -568,15 +573,17 @@ async function loadAfterSwitch() {
  * runs before the removal and one after it. Never throws; each step's
  * outcome goes to `log`.
  */
-async function afterSwitch(
+function afterSwitch(
   vault: string,
   configPath: string,
-  { runAutoLegacyRemoval, operations, transition }: Awaited<ReturnType<typeof loadAfterSwitch>>,
+  {
+    runAutoLegacyRemoval,
+    operations,
+    transition,
+    boardPage,
+  }: Awaited<ReturnType<typeof loadAfterSwitch>>,
   log: (line: string) => void,
-): Promise<void> {
-  // The board page step is loaded before the first pass, which renders
-  // synchronously; the pass itself loads nothing.
-  const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
+): void {
   const view = (): void => {
     try {
       const result = runAutoViewPass({

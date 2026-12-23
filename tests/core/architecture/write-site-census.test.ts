@@ -413,15 +413,6 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "(what sync leaves after another machine's removal) is removed folder by folder with rmdir, " +
       "which refuses any folder a file is in.",
   },
-  "src/core/store-migration/transition-watermark.ts": {
-    categories: [C.machineArtifact],
-    calls: ["writeFileSync"],
-    reason:
-      "the automatic transition import keeps its hourly throttle stamp and its per-file watermark " +
-      "of the legacy tree (recorded by the migration and the transition imports at their final " +
-      "pass) as two small JSON files in the device-local migration folder; it reads the vault and " +
-      "writes nothing into it.",
-  },
   "src/core/store-migration/rollback.ts": {
     categories: [C.archiveTransfer, C.appendOnlyLedger, C.machineArtifact],
     calls: ["appendFileSync", "cpSync", "renameSync", "rmSync"],
@@ -1643,8 +1634,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
  * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
+ * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
  */
-const DIRECT_WRITE_ROWS = 101;
+const DIRECT_WRITE_ROWS = 100;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1947,8 +1939,10 @@ const DIRECT_WRITE_ROWS = 101;
  * dream-one-brain), through the shared atomic writer.
  * 134 -> 135: `src/core/store-migration/freeze-carry.ts` writes the freeze
  * marker a migration carries and a rollback brings back.
+ * 135 -> 136: `src/core/store-migration/transition-watermark.ts` writes the
+ * watermark of the transition import whole, owner-only.
  */
-const SHARED_HELPER_ROWS = 135;
+const SHARED_HELPER_ROWS = 136;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2091,8 +2085,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
  * 98 -> 99: the freeze marker a migration carries (`src/core/store-migration/freeze-carry.ts`), a stop signal and no note.
  * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
+ * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
  */
-const UNSTAMPED_DIRECT_ROWS = 100;
+const UNSTAMPED_DIRECT_ROWS = 99;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2272,8 +2267,9 @@ const UNSTAMPED_DIRECT_ROWS = 100;
  * `processed/` (change dream-one-brain); the page keeps the origin channel
  * it was written with.
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
+ * 131 -> 132: the watermark of the transition import, device-local, and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 131;
+const UNSTAMPED_SHARED_ROWS = 132;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

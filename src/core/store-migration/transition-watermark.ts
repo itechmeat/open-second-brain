@@ -16,20 +16,19 @@
  * from a point whose content is in the store (`auto-transition.ts`).
  */
 
-import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 import { stampKey } from "../fs/index.ts";
+import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalVault } from "../migration-gate.ts";
 import { vaultKey } from "../state/layout.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue, recordDestination } from "./catalogue.ts";
 import type { Locator } from "./destinations.ts";
-import { migrationDir } from "./journal.ts";
+import { migrationDir, RUN_RECORD_MODE, WATERMARK_FILE } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { findSyncLeftovers, SYNC_COPY_RULE } from "./sync-leftovers.ts";
-
-const WATERMARK_FILE = "transition-watermark";
 
 /**
  * The device-local file `stem` of `vault`: a store may serve several
@@ -74,9 +73,9 @@ function readJson<T>(path: string): T | null {
   }
 }
 
+/** Write `value` whole, for the owner alone: a watermark names every page, the private ones too. */
 export function writeJson(dir: string, name: string, value: unknown): void {
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, name), `${JSON.stringify(value)}\n`);
+  atomicWriteFileSync(join(dir, name), `${JSON.stringify(value)}\n`, { mode: RUN_RECORD_MODE });
 }
 
 /**

@@ -33,6 +33,7 @@ import {
   lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   readSync,
   rmSync,
@@ -70,7 +71,11 @@ import type { HeldStore } from "./place.ts";
 const JOURNAL_FILE = "journal.jsonl";
 /** The items no import could read, raw, in the backup folder (`backup.ts`). */
 export const UNPARSEABLE_FILE = "unparseable.jsonl";
-/** The journal names private items and the kept ones hold them: their owner's alone. */
+/** The watermark of the transition import (`transition-watermark.ts`), one per vault after this stem. */
+export const WATERMARK_FILE = "transition-watermark";
+/** What the passes read of the legacy files (`incremental-reads.ts`). */
+export const INCREMENTAL_READS_FILE = "incremental-reads.json";
+/** These name private items or hold them: their owner's alone. */
 export const RUN_RECORD_MODE = 0o600;
 /** The run state file in the migration folder. */
 export const MIGRATION_STATE_FILE = "state.json";
@@ -366,13 +371,27 @@ export function readJournal(
 }
 
 /**
- * Close the journal and the kept unreadable items to everyone but their
- * owner: earlier releases wrote them with the mode of any other file, and no
- * folder above them has to be closed. Called once this machine's run or
- * import is the only one. A file system without modes keeps what it has.
+ * Close the journal, the kept unreadable items, the watermarks and the state
+ * of the reads to everyone but their owner: earlier releases wrote them with
+ * the mode of any other file, and no folder above them has to be closed.
+ * Called by a run, by an import and by the session-start look at the legacy
+ * tree. A file system without modes keeps what it has.
  */
 export function closeRunRecords(dir: string): void {
-  for (const path of [join(dir, JOURNAL_FILE), join(dir, MIGRATION_BACKUP_DIR, UNPARSEABLE_FILE)]) {
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return;
+  }
+  const records = names.filter(
+    (name) =>
+      name === JOURNAL_FILE ||
+      name === INCREMENTAL_READS_FILE ||
+      (name.startsWith(WATERMARK_FILE) && name.endsWith(".json")),
+  );
+  for (const rel of [...records, join(MIGRATION_BACKUP_DIR, UNPARSEABLE_FILE)]) {
+    const path = join(dir, rel);
     try {
       const stat = lstatSync(path, { throwIfNoEntry: false });
       if (stat?.isFile() === true && (stat.mode & 0o077) !== 0) chmodSync(path, RUN_RECORD_MODE);

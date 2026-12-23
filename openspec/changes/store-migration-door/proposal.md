@@ -10,7 +10,7 @@ The protocol has a model with twelve properties and a large test suite. Two corr
 
 ## What Changes
 
-The change has two parts, one pull request each.
+The change has two parts in one pull request.
 
 **Part 1, safety and seams.**
 
@@ -27,7 +27,7 @@ The change has two parts, one pull request each.
 - The six names of search are lowered or taken from a read group of its handle.
 - `core/store-migration` is declared as a domain module of tier 2, with its contract page, promises, route pins and records. The replay of the kept traces goes through the door.
 
-Reports, exit codes, records, journals and stored bytes do not change, apart from the corrections the specification names: a missing operation is refused before the first effect, the journal and the kept unreadable items are readable by their owner only, a lifted freeze does not come back after two kills, and a dream pass whose lane repair failed says so in its summary. No hook and no route of another module loads more files than on its base.
+Reports, exit codes, records, journals and stored bytes do not change, apart from the corrections the specification names: a missing operation is refused before the first effect, the records of a run that name or hold private items are readable by their owner only, a lifted freeze does not come back after two kills, and a dream pass whose lane repair failed says so in its summary. No hook and no route of another module loads more files than on its base.
 
 ## Capabilities
 

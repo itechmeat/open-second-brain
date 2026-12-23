@@ -4,9 +4,9 @@ The domain module of Open Second Brain that moves a vault from the old layout, f
 
 A caller supplies the vault root, the machine (`MigrationSite`: the platform folders, the path of the configuration, the device, the store location, the switches of the automatic runs, the facts of the process) and the operations of other modules a run reads or calls, such as the owner-only copies, the claim of the view writer and of the dream owner, the readers of the policy and the managed-file upgrade. The production record of them is built by `src/cli/store-migration-host.ts`. An operation refuses a record without a member it needs with an error that names the member, before it reads or writes anything, and no catch turns that refusal into another outcome (`tests/core/store-migration/operations-required.test.ts`).
 
-A caller loads the group of a command before the command writes. From the first change of a file to its end a command loads no further source file, so an install that is replaced meanwhile cannot stop a run half way (`tests/cli/migrate-store-late-loads.test.ts`).
+A caller loads the group of a command before the command writes. From the first change of a file to its end a command loads no further source file, so an install that is replaced meanwhile cannot stop a run half way (`tests/cli/migrate-store-late-loads.test.ts`). One load of `o2b update` can follow the migration it runs: when a shared MCP process of an older version hands over and ran the watch service of the pulse board, the code that starts the service again. A start that fails is reported and changes nothing the migration wrote.
 
-A write or a read that another module routes by itself, such as the brain log and the place of the recovery snapshot, asks the process which machine is switched. Every caller builds the record from the same process, so both name one machine.
+A write or a read that another module routes by itself, such as the brain log and the place of the recovery snapshot, asks the process which machine is switched. Every caller builds the record from the same process, so both name one machine. `ensureVaultCurrent` in the foreground is given a configuration: it runs its upgrade and its migration with the process naming that one.
 
 ## State
 

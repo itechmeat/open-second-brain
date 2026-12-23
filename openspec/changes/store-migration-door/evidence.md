@@ -95,6 +95,8 @@ G3 states a limit. At the nine other entries a second check refuses the store as
 | the device of the given configuration (`config.ts`)                                                                | `store-migration-composers.test.ts`                           |
 | the removal of the old marker before the note (`freeze-carry.ts`)                                                  | `freeze-carried.test.ts`                                      |
 | the mode of the journal, of the kept items, and the closing of older files                                         | `owner-only-copies.test.ts`                                   |
+| the mode of the watermark and of the state of the reads, the write as a whole, the closing at a session start      | `two-vault-throttle.test.ts`                                  |
+| the mode of the scratch folder, new or left open                                                                   | `spill-map.test.ts`                                           |
 
 ## Files that left, by traced point
 
@@ -144,7 +146,7 @@ The figures of part 2 are pinned in `tests/cli/migrate-store-routes.test.ts`, wi
 
 ## Nothing loads after the first write
 
-`tests/cli/migrate-store-late-loads.test.ts` runs each writing command as a process and lists the source files resolved for the first time after its first change to a file. The list is empty for the migration, its repetition, the rollback, both removals, the release of the gate, the automatic worker, the move of the store and the move of the state both ways. With the load of the automatic removal put back after the switch, the case of the worker fails and names ten files.
+`tests/cli/migrate-store-late-loads.test.ts` runs each writing command as a process and lists the source files resolved for the first time after its first change to a file. The list is empty for the migration, its repetition, the rollback, both removals, the release of the gate, the automatic worker, the worker and the automatic removal of a brain that has a board page, the update, the move of the store and the move of the state both ways. With the load of the automatic removal put back after the switch, the case of the worker fails and names ten files; with the board page step put back there, the case with the page names eleven. With `mcp-shared.ts` loaded after the update has written, the case of the update names it, and without the load of the shared process step it names five files.
 
 ## Declaration
 
@@ -168,7 +170,7 @@ Each behaviour was removed alone in a copy of the tree. The test of the promise,
 | 7       | one member of the check of the host record                                                   | the missing operation                   |
 | 7       | the given folders, once for the gate and once for the switch marker, replaced by the process | both cases of the two vaults            |
 
-The recovery snapshot asks the process where it lies (design Decision 4, item 6). Beside a machine that has switched, a run or a rollback for another machine than the one the process names would keep its snapshot there. No route builds such a record; the contract page states it and the test of the two vaults has the process name the running machine at these two steps. It ends when the snapshots take their place from the caller.
+The recovery snapshot asks the process where it lies (design Decision 4, item 6). Beside a machine that has switched, a run or a rollback for another machine than the one the process names would keep its snapshot there. No route builds such a record. The foreground of `ensureVaultCurrent`, which is given a configuration, runs both steps with the process naming it; `ensure-current-auto-migrate.test.ts` runs it beside a switched machine and fails when either step runs without. The contract page states the limit and the test of the two vaults has the process name the running machine at these two steps. It ends when the snapshots take their place from the caller.
 
 ## Replay through the door
 

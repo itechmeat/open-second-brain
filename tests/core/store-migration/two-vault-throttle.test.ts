@@ -5,7 +5,18 @@
  * wrote still count for the vault that has none of its own.
  */
 import { afterEach, beforeEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
-import { readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  copyFileSync,
+  lstatSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
@@ -16,8 +27,13 @@ import {
   type AutoTransitionTrigger,
 } from "../../../src/core/store-migration/auto-transition.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
-import { vaultFile } from "../../../src/core/store-migration/transition-watermark.ts";
+import {
+  readWatermark,
+  vaultFile,
+  writeWatermark,
+} from "../../../src/core/store-migration/transition-watermark.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import {
   makeLegacyVault,
@@ -104,4 +120,38 @@ test("the files of an earlier release are honoured", () => {
   // The other vault's tree does not match the old watermark: it is read.
   expect(run(second.vault, "worker")).toBe("imported");
   expect(run(a.vault, "worker")).toBe("idle");
+});
+
+test.skipIf(IS_WINDOWS)("a session start closes the lists an earlier release left open", () => {
+  const dir = migrationDir(a.store());
+  const own = join(dir, vaultFile("transition-watermark", a.vault));
+  const reads = join(dir, "incremental-reads.json");
+  // As the migration of this release left them.
+  for (const list of [own, reads]) expect(lstatSync(list).mode & 0o777).toBe(0o600);
+  const shared = join(dir, "transition-watermark.json");
+  copyFileSync(own, shared);
+  const lists = [own, shared, reads];
+  for (const list of lists) chmodSync(list, 0o664);
+  const before = readFileSync(own, "utf8");
+  // Nothing to import: no write closes them on its way.
+  expect(run(a.vault, "session-start")).toBe("idle");
+  expect(readFileSync(own, "utf8")).toBe(before);
+  for (const list of lists) expect(lstatSync(list).mode & 0o777).toBe(0o600);
+});
+
+test.skipIf(IS_WINDOWS)("the watermark is replaced whole, for its owner alone", () => {
+  const store = a.store();
+  const path = join(migrationDir(store), vaultFile("transition-watermark", a.vault));
+  writeWatermark(store, a.vault, { files: { "Brain/a.md": "1" }, devices: [] });
+  chmodSync(path, 0o664);
+  // A reader that holds the file open keeps the whole old text.
+  const held = openSync(path, "r");
+  try {
+    writeWatermark(store, a.vault, { files: {}, devices: ["dev-a"] });
+    expect(JSON.parse(readFileSync(held, "utf8")).files).toEqual({ "Brain/a.md": "1" });
+  } finally {
+    closeSync(held);
+  }
+  expect(readWatermark(store, a.vault)).toEqual({ files: {}, devices: ["dev-a"] });
+  expect(lstatSync(path).mode & 0o777).toBe(0o600);
 });

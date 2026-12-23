@@ -371,13 +371,31 @@ A removal SHALL delete an original only while it equals its archived copy. A rol
 - **WHEN** the configured store changes while a migration waits for its gate
 - **THEN** the migration stops, no record lands in either store and the gate is open
 
+### Requirement: The foreground maintenance works for the given configuration
+
+The foreground path of `ensureVaultCurrent` SHALL run the upgrade and the migration for the machine the given configuration names, whatever machine the process names.
+
+#### Scenario: The process names a machine that has switched
+
+- **WHEN** the foreground path is given the configuration of another, unswitched machine
+- **THEN** that machine is upgraded and migrated, and no file of the machine the process names changes
+
+### Requirement: The temporary files of a run are closed
+
+The watermark of the late import SHALL be replaced whole. The folder of the temporary database a run keeps its maps in SHALL be open to its owner only, also when the folder exists already.
+
+#### Scenario: A folder left open
+
+- **WHEN** a run needs the temporary database and its folder is open to others
+- **THEN** the folder is closed before the database is created
+
 ### Requirement: The records of a run are their owner's alone
 
-The journal of a migration names private items, and the kept unreadable items hold their raw text. Both SHALL be readable by their owner only from their first byte, where the file system has modes. A run or an import SHALL close the files an earlier release left open.
+The journal of a migration, the watermark of the late import and the state of its reads name private items, and the kept unreadable items hold their raw text. All SHALL be readable by their owner only from their first byte, where the file system has modes. A run, an import or the look at the legacy tree at a session start SHALL close the files an earlier release left open.
 
 #### Scenario: Files of an earlier release
 
-- **WHEN** a migration is resumed, or late writes are imported, and those files are readable by others
+- **WHEN** a migration is resumed, late writes are imported, or a session start finds nothing to import, and those files are readable by others
 - **THEN** only their owner can read them afterwards
 
 ### Requirement: Late legacy writes are imported exactly once

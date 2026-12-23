@@ -38,6 +38,7 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
+import { callerEnv } from "../runtime/connection-context.ts";
 import {
   mintSelfHealRunId,
   recordSelfHealSpawn,
@@ -283,12 +284,35 @@ function readLastIndexedAt(
   }
 }
 
+/** Names the machine config to this process and to a worker it starts. */
+const CONFIG_ENV = "OPEN_SECOND_BRAIN_CONFIG";
+
 /** The live environment a worker starts with; the config path travels the way every verb reads it. */
 function workerEnvironment(configPath?: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
-    ...(configPath !== undefined ? { OPEN_SECOND_BRAIN_CONFIG: configPath } : {}),
+    ...(configPath !== undefined ? { [CONFIG_ENV]: configPath } : {}),
   };
+}
+
+/**
+ * Run `step` as a process of the machine `configPath` names. The upgrade and
+ * the migration a caller runs in this process write what asks the process
+ * which machine it is, such as the place of their recovery snapshots and the
+ * brain log; a worker of the same work gets the configuration through its
+ * environment. The step is synchronous, so no other work of this process
+ * reads the setting it stands under.
+ */
+function asMachineOf<T>(configPath: string, step: () => T): T {
+  const env = callerEnv();
+  const before = env[CONFIG_ENV];
+  env[CONFIG_ENV] = configPath;
+  try {
+    return step();
+  } finally {
+    if (before === undefined) delete env[CONFIG_ENV];
+    else env[CONFIG_ENV] = before;
+  }
 }
 
 /** This machine and this process, as the store migration takes them. */
@@ -848,7 +872,9 @@ async function ensureVaultCurrentJudged(
       .worker();
     const host = await opts.storeMigrationHost();
     migrateHere = () => {
-      runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) });
+      asMachineOf(opts.configPath, () =>
+        runAutoStoreMigration(vault, { host, at: migrationSiteOf(opts.configPath) }),
+      );
     };
   }
 
@@ -887,9 +913,8 @@ async function ensureVaultCurrentJudged(
         }
       } else {
         // The same machine config this run judged store-only mode by.
-        const upgrade = runSelfHealUpgrade(
-          vault,
-          opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+        const upgrade = asMachineOf(opts.configPath, () =>
+          runSelfHealUpgrade(vault, { configPath: opts.configPath }),
         );
         brainUpgradeOutcome = upgrade.outcome;
         brainUpgraded = upgrade.filesUpdated;
@@ -1017,7 +1042,7 @@ async function ensureVaultCurrentJudged(
   //    settings records read, and a release written only on the owner's
   //    device under its pass lock, so a pass in progress is never cut.
   try {
-    maintainDreamOwner(vault, opts.configPath);
+    asMachineOf(opts.configPath, () => maintainDreamOwner(vault, opts.configPath));
   } catch (e) {
     errors.push(`dream-owner: ${message(e)}`);
   }

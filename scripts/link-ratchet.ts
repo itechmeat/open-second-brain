@@ -32,12 +32,17 @@ import { searchConfigOperations } from "../src/cli/helpers.ts";
  * reviewable line in a diff - which is why the write form records a
  * rise instead of refusing it, and why only `--check` fails on one.
  *
+ * The command measures in a process of its own under a temporary home:
+ * indexing a subject records metrics in the store its machine names, and
+ * the one of the person who runs the gate is not to be touched.
+ *
  * Usage:
  *   bun run link-ratchet          # measure and record
  *   bun run link-ratchet:check    # exit 1 on a rise, no writes
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -48,7 +53,10 @@ import type {
 } from "../src/core/search/index.ts";
 import { openPolicy } from "../src/core/brain/policy/index.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
+import { initStore } from "../src/core/store/store-init.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+
+import { makeEnvironment } from "./scratch-environment.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -197,7 +205,30 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
   return { exitCode: 0, verdicts };
 }
 
+/** Names the temporary home to the process that measures in it. */
+const HOME_ENV = "O2B_LINK_RATCHET_HOME";
+
+/** Run this script again in a home of its own, and answer with its exit code. */
+function mainInOwnHome(argv: ReadonlyArray<string>): number {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "o2b-link-ratchet-")));
+  try {
+    const child = Bun.spawnSync([process.execPath, fileURLToPath(import.meta.url), ...argv], {
+      cwd: ROOT,
+      env: { ...makeEnvironment(home, join(home, "bin"), "bun"), [HOME_ENV]: home },
+      stdin: "ignore",
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    return child.exitCode ?? 1;
+  } finally {
+    rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  }
+}
+
 async function main(argv: ReadonlyArray<string>): Promise<number> {
+  if (process.env[HOME_ENV] === undefined) return mainInOwnHome(argv);
+  // The metrics of the measurement land here and go with the home.
+  initStore({ root: process.env["OPEN_SECOND_BRAIN_STORE_ROOT"]! });
   const check = argv.includes("--check");
   const run = await runLinkRatchet({
     root: ROOT,
