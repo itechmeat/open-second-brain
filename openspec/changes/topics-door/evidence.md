@@ -12,7 +12,7 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | G4 | the `unavailable` mark of the closed questions | the same, seven cases | an input without `unavailable` |
 | G7 | a read of topics that keeps the first store it opened | `topics-two-vaults.test.ts` | a topic of one vault is unknown in the other |
 | G8 | the configuration path the command hands over | `topics-one-store.test.ts` | the store of the environment lists the topic |
-| G9 | the call of `assertStoreNativeWrite` in `writeTopicEvents` | `migration-gate.test.ts`, the first case | the create under the gate does not throw |
+| G9 | the body of `assertTopicWriteAllowed`, which the action and `writeTopicEvents` both ask | `migration-gate.test.ts`, the first case | the create under the gate does not throw |
 | G10 | the early return of the topic step on a dry run | `planning-refusals.test.ts` | the summary is another object |
 | G11 | the refusal of a record no topic can hold | `assign-lane-entry.test.ts`, four cases | the assign is written |
 | T7 | the check of the operations in the review action, in the read of the digest, in the merge hints and in `renderDigest`, one at a time | `topics-operations.test.ts`, two cases each | the call was not refused |
@@ -139,10 +139,12 @@ Each row was broken once in a disposable copy, and the named test failed.
 
 A freeze is refused by the action, by the write of a topic and by the appender below it; with one check removed the promise still holds.
 
-Three corrections of the review, each with a test that failed before it: `bun test tests/core/topics/merged-into-private.test.ts tests/core/topics/migration-gate.test.ts`.
+Five corrections of the review, each with a test that failed before it: `bun test tests/core/topics/merged-into-private.test.ts tests/core/topics/migration-gate.test.ts`.
 
 | Behaviour | Failed with |
 | --- | --- |
 | text typed on a private topic stays private when the merge is undone before the write | the record lies in the shared partition |
+| text typed over a private change of an item stays private when that change is undone before the write | the record lies in the shared partition |
+| a completion through the board keeps its evidence private when the merge is undone before the write | the record lies in the shared partition |
 | a caller below local reach sees its change of an item the private topic changed too | the record lies in the private partition |
 | a held gate is told before the topics are read | "no topic with id" in place of the refusal of the migration |

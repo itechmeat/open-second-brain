@@ -123,6 +123,56 @@ test("text typed on the private topic stays private when the merge is undone bef
   expect(partitionOf(written)).toEqual(["private"]);
 });
 
+test("text typed over a private change stays private when that change is undone before the write", () => {
+  act({ action: "undo", record: merge });
+  const change = idOf(
+    act({
+      action: "record",
+      topic: work,
+      kind: "decision",
+      fields: { item: "d1", text: "Ask my brother" },
+      private: true,
+    }),
+  );
+  let undone = false;
+  const fields = Object.defineProperty({ item: "d1" } as Record<string, unknown>, "text", {
+    enumerable: true,
+    get: () => {
+      if (!undone) {
+        undone = true;
+        act({ action: "undo", record: change });
+      }
+      return "Ask my brother again";
+    },
+  });
+  const written = record(work, "decision", fields);
+  expect(undone).toBe(true);
+  expect(partitionOf(written)).toEqual(["private"]);
+});
+
+test("a completion keeps its evidence private when the merge is undone before the write", () => {
+  let undone = false;
+  const options = Object.defineProperty(
+    { actor: "agent", agent: "probe" } as Parameters<typeof completeItem>[2],
+    "evidence",
+    {
+      enumerable: true,
+      get: () => {
+        if (!undone) {
+          undone = true;
+          act({ action: "undo", record: merge });
+        }
+        return "My brother's letter";
+      },
+    },
+  );
+  expect(completeItem(env.vault, `milestone:${work}/m1`, options)).toBe("done");
+  expect(readTopics(env.configPath).fold.canonical(work)).toBe(work);
+  const done = topicRecords("private").filter((r) => r.kind === "milestone-done");
+  expect(done.map((r) => r.topic)).toEqual([work]);
+  expect(JSON.stringify(topicRecords("shared"))).not.toContain("brother");
+});
+
 test("a caller below local reach still sees its change of an item the private topic changed too", () => {
   record(home, "decision", { item: "d1", text: "Ask my brother" });
   const answer = withPrivateWithheld(true, () =>

@@ -221,7 +221,11 @@ function changedItem(read: TopicRead, event: TopicEvent): TopicItem | undefined 
  * below local reach that sees the item (`seen`, its own read) changes what
  * it sees: its change stays where it can read it.
  */
-function touchesPrivateItem(read: TopicRead, seen: TopicRead | null, event: TopicEvent): boolean {
+export function touchesPrivateItem(
+  read: TopicRead,
+  seen: TopicRead | null,
+  event: TopicEvent,
+): boolean {
   if (changedItem(read, event)?.private !== true) return false;
   return seen === null || changedItem(seen, event) === undefined;
 }

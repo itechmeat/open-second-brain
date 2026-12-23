@@ -61,6 +61,7 @@ import {
   assertTopicWriteAllowed,
   createTopicEvent,
   resolvesToPrivate,
+  touchesPrivateItem,
   topicsUnreadable,
   writeTopicEvents,
   type TopicEvent,
@@ -760,8 +761,11 @@ export function runTopicAction(
           : false;
   const events = eventsOf(input, read, now, context.humanRequest === true);
   // Judged by the read the caller typed over as well: the writer reads
-  // again, and the merge into the private topic may be undone by then.
-  const typedOnPrivate = events.some((e) => resolvesToPrivate(read, e));
+  // again, and the merge into the private topic or the private change of the
+  // item may be undone by then.
+  const typedOnPrivate = events.some(
+    (e) => resolvesToPrivate(read, e) || touchesPrivateItem(read, null, e),
+  );
   const written: AppendResult[] = writeTopicEvents(
     events
       .map((e) => stampSession(e, context.session))
