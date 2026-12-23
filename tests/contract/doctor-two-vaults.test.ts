@@ -272,9 +272,11 @@ test("the steps of a brain in the store read and write nothing of the one in the
   const answers = STEPS.map((step) => step(given));
   expect(brainEntries(other)).toEqual(before);
   const text = JSON.stringify(answers);
+  // As JSON text holds it: the separators of a Windows path stand there escaped.
+  const quoted = (value: string): string => JSON.stringify(value).slice(1, -1);
   for (const foreign of [other.vault, other.store, "topic-other", other.text]) {
-    expect(text).not.toContain(foreign);
+    expect(text).not.toContain(quoted(foreign));
   }
   // The store of the given brain was read.
-  expect(text).toContain(join(given.store, "shared"));
+  expect(text).toContain(quoted(join(given.store, "shared")));
 });
