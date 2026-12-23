@@ -105,7 +105,7 @@ The move of the store creation is a relocation and lands as its own pull request
 | A program is ended with everything it started | `tests/core/process/run-program.test.ts` |
 | A token map copied by a migration stays private | `tests/core/store-migration/device-config.test.ts` |
 | An unreadable configuration is reported and does not throw | `tests/mcp/config-read-failure-tools.test.ts` |
-| An unknown tool profile is refused at the start (R) | `tests/mcp/profiles.test.ts` |
+| An unknown tool profile is refused at the start (R) | `tests/cli/mcp-scope-arg.test.ts` |
 | A malformed JSON configuration of a host is left untouched (seen by a probe) | `tests/core/install/json-merge.test.ts` |
 
 **Repaired by the correction `host-file-and-history-guards`.** Both were reproduced on scratch data.
@@ -194,7 +194,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 ## Decision 5. Refusals
 
-1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requireOperationFacts`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write.
+1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requirePolicyOperations`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write.
 2. A catch that would turn the error into another answer rethrows it first.
 3. A hook or a worker whose own block is best effort names the member on standard error and keeps its exit code.
 
@@ -288,7 +288,7 @@ The door tests pin the members of each group. A name that only tests import gets
 
 A group loads all its files at once, so files that one route needs and another does not lie in groups of their own: the wrapper of aider, the order of the hooks before a tool call, the creation of the store, the host that opens the board, and the comparison of the resolvers. The door of install is taken by `src/cli/dispatch.ts`, whose routes found the room for its two files; the other commands and hooks keep their recorded edges.
 
-**Serving** keeps its door, its names and its laziness. In the first pull request it lists its four page files and the page operations as exceptions. In the second `shared/watch-module.ts` loads the pages door where it loads page files today and opens the maintenance door for the page operations.
+**Serving** keeps its door, its names and its laziness. In the first pull request it lists its three page files and the page operations as exceptions. In the second `shared/watch-module.ts` loads the pages door where it loads page files today and opens the maintenance door for the page operations.
 
 **OpenClaw.** Its entry reaches `src/core/doctor.ts` and through it five files of install, three of project history and six of the runtime (M). Two of the six start programs: `owner-acl.ts`, and `process-identity.ts`, which the resolver of secrets reaches by a `require` when it needs the store. A door would bind the entry to every file behind it, also to one that starts to import a program starter later. So `install/launcher-check.ts`, `launcher-entry-state.ts` and `launcher-layout.ts` take the pure functions from the `core/paths` door, and the environment as a required value of type `PlatformDirsEnv` from their callers. `src/core/doctor.ts` is unclaimed and keeps its recorded edges.
 
@@ -343,7 +343,7 @@ The edges of the doctor to install, maintenance and project history end with `up
 
 ## Decision 9. Tests
 
-- Per module `tests/contract/<name>-door.test.ts` pins names, groups, closure and the recorded edges of shipped importers with their dispositions, and `tests/contract/<name>-promises.test.ts` has one part per promise, through the door.
+- Per module `tests/contract/<name>-door.test.ts` pins names, groups, closure and the recorded edges of shipped importers with their dispositions, and `tests/contract/<name>-promises.test.ts` has one part per promise, through the door. The first pull request differs in two points. The door tests of install and serving do not list the recorded edges: those stand in `boundaries/baseline/`, where the gate refuses a new one, and their dispositions in Decision 7. There is no promise test of serving, and that of install names the tests that hold the remaining promises; the contract page of each module names the test of every promise.
 - A table in `tests/cli/install-verb.test.ts`, which starts the command line already, pins the routes of Decision 6, `host-two-vaults.test.ts` holds G7 and G8, `openclaw-reach.test.ts` G9, and `host-missing-operation.test.ts` G4 as a table of every operation of Decision 4 at every entry.
 - G1, G2, G3, G5 and G6 are held by the tests of the correction. `tests/core/runtime/garbage-and-quote-modes.test.ts` holds G10.
 - Existing tests keep every assertion and change imports or pass an operation. The censuses move with the code they count.

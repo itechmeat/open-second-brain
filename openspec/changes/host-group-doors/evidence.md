@@ -70,7 +70,7 @@ Every command, tool and transport of Decision 6, on the base that holds the merg
 | `o2b setup --apply` of one target | 1570 | 1552 |
 | `o2b doctor selftest` | 391 | 376 |
 
-The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the twelve that the load comparison asks for.
+The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the thirteen that the load comparison asks for.
 
 The comparison of what the installer writes ran for all ten adapters in this order: plan, apply, second apply, check of one target, check of all, update, plan of the removal, removal. Printed text, bytes, modes and links are the same on both sides.
 
@@ -121,7 +121,7 @@ The ownership statement has one point where both changes meet. The correction op
 | Install: a second apply, a check, the user's entries, a malformed configuration | `tests/contract/install-promises.test.ts`, which names the tests of the other promises |
 | Serving: a transport without its operations refuses | `tests/mcp/transport-contract.test.ts` |
 | Serving: the door loads no transport | `tests/cli/entry-lazy.test.ts` |
-| Serving: an unknown profile is refused | `tests/mcp/profiles.test.ts` |
+| Serving: an unknown profile is refused | `tests/cli/mcp-scope-arg.test.ts`; `tests/mcp/profiles.test.ts` holds that the name is reported |
 | Serving: a foreign host and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
 | Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
 

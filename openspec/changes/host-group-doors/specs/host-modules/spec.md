@@ -99,7 +99,7 @@ An entry of a host module SHALL check every operation its run needs before its f
 
 ### Requirement: No load point grows
 
-No traced command, tool, hook or worker SHALL load more files than on the base of its pull request. A file added at a load point that is neither a door nor a kernel file SHALL be listed with that point in the accept file of the change, and the design SHALL give its reason. The limits of the load test SHALL equal the figures recorded for the base.
+No traced command, tool, hook or worker SHALL load more files than on the base of its pull request. A file added at a load point that is neither a door nor a kernel file SHALL be listed with that point in the accept file of the change, and the design SHALL give its reason. The limits of the load test SHALL equal the figures recorded for the head and SHALL NOT exceed those recorded for the base.
 
 #### Scenario: The routes are traced
 
