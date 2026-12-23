@@ -1349,3 +1349,17 @@ describe("the lane guard", () => {
     expect(isDeadLetterLane("time-machine")).toBe(false);
   });
 });
+
+test("a payload nobody registered a check for is an error and not a letter without a payload", () => {
+  const child = Bun.spawnSync(
+    [
+      process.execPath,
+      join(import.meta.dir, "..", "..", "helpers", "unjudged-letter-child.ts"),
+      vault,
+      defaultConfigPath(),
+    ],
+    { stdout: "pipe", stderr: "pipe" },
+  );
+  expect([child.exitCode, child.stderr.toString()]).toEqual([0, ""]);
+  expect(child.stdout.toString()).toBe("ResponseCheckError: semantic_check_unregistered");
+});

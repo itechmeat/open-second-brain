@@ -59,7 +59,11 @@ import type {
 } from "../rules/index.ts";
 import type { DeadLetterPort } from "./ports.ts";
 import type { NotesPendingGroup, PendingSignalReads } from "../brain/notes/index.ts";
-import { assertResponseCheck } from "../brain/response-checks.ts";
+import {
+  assertResponseCheck,
+  ResponseCheckError,
+  SEMANTIC_VIOLATION_CODES,
+} from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
@@ -178,7 +182,15 @@ function recoverablePayload(record: DeadLetterRecord): {
   try {
     assertResponseShape(EXTRACTED_SIGNALS_SURFACE, EXTRACTED_SIGNALS_SHAPE, payload);
     assertResponseCheck(EXTRACTED_SIGNALS_SURFACE, payload);
-  } catch {
+  } catch (err) {
+    // The check is registered by the file that owns the surface. Without it
+    // nobody judged the payload, which says nothing about the letter.
+    if (
+      err instanceof ResponseCheckError &&
+      err.violations.some(({ code }) => code === SEMANTIC_VIOLATION_CODES.unregistered)
+    ) {
+      throw err;
+    }
     return null;
   }
   return { items: (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items };
