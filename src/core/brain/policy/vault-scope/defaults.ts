@@ -16,7 +16,7 @@
 import { STORE_VAULT_DIR } from "../../../fs/index.ts";
 import { BRAIN_SNAPSHOTS_REL } from "../../paths.ts";
 
-export { normalisePathSegments, pathCovers } from "../../../paths/index.ts";
+export { pathCovers } from "../../../paths/index.ts";
 
 /**
  * One declared entry, classified. POLARITY-FREE by design: the same
