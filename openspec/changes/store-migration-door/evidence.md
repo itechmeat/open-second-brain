@@ -145,3 +145,31 @@ The figures of part 2 are pinned in `tests/cli/migrate-store-routes.test.ts`, wi
 ## Nothing loads after the first write
 
 `tests/cli/migrate-store-late-loads.test.ts` runs each writing command as a process and lists the source files resolved for the first time after its first change to a file. The list is empty for the migration, its repetition, the rollback, both removals, the release of the gate, the automatic worker, the move of the store and the move of the state both ways. With the load of the automatic removal put back after the switch, the case of the worker fails and names ten files.
+
+## Declaration
+
+The module is declared in the layer `domain`, tier 2, with ten allowed doors. The measurement still counts 78 unmet lines of condition 2 and 33 of condition 3: imports of undeclared storage, audit, snapshot and kernel files, each with the module that will claim it in `module.json`, and the edges of outside code to inner files, each in the list of `tests/contract/store-migration-door.test.ts`.
+
+## Promises with their behaviour disabled
+
+Each behaviour was removed alone in a copy of the tree. The test of the promise, in `store-migration-promises.test.ts` or `store-migration-two-vaults.test.ts`, failed on its own assertion; an unchanged copy passes all eleven.
+
+| Promise | Behaviour removed                                                                            | Test that fails                         |
+| ------- | -------------------------------------------------------------------------------------------- | --------------------------------------- |
+| 1       | the refusal of a second runner (`oneRunnerPerVault.patch`)                                   | both cases of promise 1                 |
+| 2       | the migrated marks the store tells (`importOnce.patch`)                                      | the stopped and continued run           |
+| 3       | the backups themselves                                                                       | the backups before the import, and more |
+| 3       | the stop after a snapshot or a backup that failed                                            | the backup that cannot be made          |
+| 4       | the limit of what a removal deletes to rebuildable views                                     | the kept files                          |
+| 5       | the skip of an item already in the store, and the match of its copies                        | the late write, and more                |
+| 6       | the restore of the brain folder                                                              | the rollback, by the page it lost       |
+| 6       | the write-back of records made since the switch                                              | the rollback                            |
+| 6       | the judgement that a migrated record is in the snapshot already (`rollbackOnce.patch`)       | the rollback                            |
+| 7       | one member of the check of the host record                                                   | the missing operation                   |
+| 7       | the given folders, once for the gate and once for the switch marker, replaced by the process | both cases of the two vaults            |
+
+The recovery snapshot asks the process where it lies (design Decision 4, item 6). Beside a machine that has switched, a run or a rollback for another machine than the one the process names would keep its snapshot there. No route builds such a record; the contract page states it and the test of the two vaults has the process name the running machine at these two steps. It ends when the snapshots take their place from the caller.
+
+## Replay through the door
+
+The adapter calls `migrateStore`, `rollback`, `removeLegacy`, `runAutoTransition` and `forceReleaseGate` as members of the groups the routes load, and the fault runner copies the tree from the door on. All 55 cases of the folder pass, the twelve patches applied as they stood, and `traces.ts --check` finds the twelve kept traces unchanged.

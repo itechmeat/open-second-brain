@@ -103,14 +103,14 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 ## 8. Declaration (design Decision 8)
 
-- [ ] 8.1 Correct the inventory row of the gate file. Write `module.json` from the printed lines and both catalogue rows. Record the `unmet` counts.
-- [ ] 8.2 Run `bun run boundaries:update -- --base origin/main` and compare the recorded edges with the list of the door test.
+- [x] 8.1 Correct the inventory row of the gate file. Write `module.json` from the printed lines and both catalogue rows. Record the `unmet` counts.
+- [x] 8.2 Run `bun run boundaries:update -- --base origin/main` and compare the recorded edges with the list of the door test.
 
 ## 9. Contract and evidence (design Decisions 8 and 9)
 
-- [ ] 9.1 Write `docs/modules/core/store-migration.md` and one promise test for each of its seven promises, through the door.
-- [ ] 9.2 Point the replay adapter at the door. Every kept trace replays unchanged and the time budget of its capability holds.
-- [ ] 9.3 Pin the owned routes. Record one disabled-behaviour run for each promise and guard.
+- [x] 9.1 Write `docs/modules/core/store-migration.md` and one promise test for each of its seven promises, through the door.
+- [x] 9.2 Point the replay adapter at the door. Every kept trace replays unchanged and the time budget of its capability holds.
+- [x] 9.3 Pin the owned routes. Record one disabled-behaviour run for each promise and guard.
 
 ## 10. Acceptance of part 2
 

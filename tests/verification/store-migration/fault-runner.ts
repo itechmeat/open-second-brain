@@ -21,13 +21,7 @@ const CHILD = "tests/verification/store-migration/fault-child.ts";
 const ENTRIES = [
   "tests/verification/store-migration/fault-child.ts",
   "tests/verification/store-migration/properties.ts",
-  "src/core/store-migration/migrate.ts",
-  "src/core/store-migration/outcome.ts",
-  "src/core/store-migration/removal-outcome.ts",
-  "src/core/store-migration/rollback-outcome.ts",
-  "src/core/store-migration/rollback.ts",
-  "src/core/store-migration/removal.ts",
-  "src/core/store-migration/auto-transition.ts",
+  "src/core/store-migration/index.ts",
 ];
 const RESOURCES = ["src/core/store/FORMAT.md"];
 export const FAULT_CHILD_TIMEOUT_MS = 180_000;

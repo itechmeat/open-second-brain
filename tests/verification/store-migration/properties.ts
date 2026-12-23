@@ -22,11 +22,7 @@ import { dirname, join, resolve } from "node:path";
 
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { processAlive } from "../../../src/core/runtime/process-alive.ts";
-import {
-  forceReleaseGate,
-  MigrationGateBusyError,
-  holdGateFor,
-} from "../../../src/core/store-migration/quiesce.ts";
+import { holdGateFor } from "../../../src/core/store-migration/quiesce.ts";
 import {
   DEVICE_SWITCHED_KIND,
   MIGRATION_COHORT_KIND,
@@ -49,9 +45,11 @@ import {
   CRASH_AFTER_RECORD,
   CRASH_AFTER_REPLAY,
   expectHookCrash,
+  forceReleaseGate,
   logRow,
   makeSandbox,
   migrateStoreEntry,
+  MigrationGateBusyError,
   productionHost,
   replacedOf,
   readAllText,

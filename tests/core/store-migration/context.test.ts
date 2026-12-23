@@ -15,8 +15,7 @@ import {
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { processFacts } from "../../../src/core/runtime/process-identity.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { readAutoRemovalState } from "../../../src/core/store-migration/auto-removal-notice.ts";
 import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
@@ -33,8 +32,6 @@ import {
 } from "../../../src/core/store-migration/lane-id-repair.ts";
 import { migrateStore } from "../../../src/core/store-migration/outcome.ts";
 import { rollback } from "../../../src/core/store-migration/rollback-outcome.ts";
-import type { StoreMigrationHost } from "../../../src/core/store-migration/migration-host.ts";
-import { SELF_HEAL_UPGRADE_OUTCOME } from "../../../src/core/store-migration/upgrade-state.ts";
 import type { MigrationSite } from "../../../src/core/store-migration/place.ts";
 import { forceReleaseGate, holdGateFor } from "../../../src/core/store-migration/quiesce.ts";
 import {
@@ -51,7 +48,6 @@ import {
 import { initStore } from "../../../src/core/store/store-init.ts";
 import {
   clearSwitchMarker,
-  deviceSwitchedHere,
   isStoreOnly,
   recordSwitchMarker,
 } from "../../../src/core/store/store-only.ts";
@@ -61,11 +57,16 @@ import {
   vaultBindingPath,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import {
-  MIGRATION_HOST,
   OWNER_COPIES,
   UNDO_OPERATIONS,
   SEARCH_READS,
 } from "../../helpers/store-migration-operations.ts";
+import {
+  foldersBelow,
+  givenMachine,
+  standingHost,
+  type GivenMachine,
+} from "./fixtures/given-machine.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
 import {
   dropUnparseable,
@@ -83,39 +84,9 @@ let bench: MigrationBench;
 let decoy: string;
 let before: string;
 let at: MigrationSite;
-let given: { readonly root: string; readonly store: string; readonly dirs: PlatformDirsEnv };
+let given: GivenMachine;
 
-/** Folders below `root`, as one platform's environment names them. */
-function foldersBelow(root: string): Record<string, string> {
-  const env = {
-    HOME: join(root, "home"),
-    USERPROFILE: join(root, "home"),
-    XDG_STATE_HOME: join(root, "state"),
-    LOCALAPPDATA: join(root, "state"),
-    XDG_DATA_HOME: join(root, "data"),
-    APPDATA: join(root, "data"),
-    XDG_CONFIG_HOME: join(root, "config"),
-    XDG_CACHE_HOME: join(root, "cache"),
-  };
-  for (const folder of Object.values(env)) mkdirSync(folder, { recursive: true });
-  return env;
-}
-
-/**
- * The operations of the caller that look up their own machine (the roles,
- * the managed-file upgrade) stand aside: what they read is theirs, and the
- * unit is what is judged here.
- */
-const HOST: StoreMigrationHost = {
-  ...MIGRATION_HOST,
-  createStore: () => {
-    throw new Error("the store is there already");
-  },
-  runUpgrade: () => ({ outcome: SELF_HEAL_UPGRADE_OUTCOME.current }),
-  claimViewWriter: () => ({ claimed: true }),
-  readViewWriter: () => ({ writer: DEVICE }),
-  claimDreamOwner: () => null,
-};
+const HOST = standingHost(DEVICE);
 
 let saved: Record<string, string | undefined>;
 
@@ -150,24 +121,8 @@ beforeEach(() => {
   }
 
   // The machine the entries are handed. Its environment names no store and no device.
-  const root = join(bench.fx.parent, "given");
-  const dirs = { ...processDirsEnv(), home: join(root, "home"), env: foldersBelow(root) };
-  given = { root, store: join(root, "store"), dirs };
-  initStore({ root: given.store, dirs });
-  at = {
-    ...processFacts(),
-    dirs,
-    configPath: join(root, "config.yaml"),
-    vault: () => bench.vault,
-    device: () => DEVICE,
-    recordedDevice: () => DEVICE,
-    agent: () => "given-agent",
-    storeLocation: () => ({ root: given.store, source: "config" }) as never,
-    autoMigration: () => ({ enabled: true, problem: null }),
-    autoLegacyRemoval: () => true,
-    stateRoot: (vault) => join(root, "machine-state", vault.split("/").at(-1)!),
-  };
-  writeFileSync(at.configPath, `vault: ${bench.vault}\nstore_root: ${given.store}\n`);
+  given = givenMachine(join(bench.fx.parent, "given"), bench.vault, DEVICE);
+  at = given.at;
   // What the routing of a vault write and the snapshot ask of the process
   // they ask themselves, and keep what they saw: noted before the runs.
   expect(isStoreOnly({ vault: bench.vault })).toBe(false);
@@ -187,12 +142,7 @@ function expectDecoyUntouched(): void {
   expect(readMigrationGate()?.run_id).toBe(DECOY_RUN);
 }
 
-const switched = (): boolean =>
-  deviceSwitchedHere(
-    openStore({ root: given.store, device: DEVICE, dirs: given.dirs }),
-    DEVICE,
-    given.dirs,
-  );
+const switched = (): boolean => given.switched();
 
 describe("the machine the caller names, not the one of the environment", () => {
   test("a migration, the report of it and its rollback", () => {
@@ -271,7 +221,7 @@ describe("the machine the caller names, not the one of the environment", () => {
 });
 
 test("a write into the decoy is seen", () => {
-  clearSwitchMarker(join(given.store), DEVICE);
+  clearSwitchMarker(given.storeRoot, DEVICE);
   expect(digestVaultTree(decoy, { mtime: true })).not.toBe(before);
   rmSync(decoy, { recursive: true, force: true });
 });

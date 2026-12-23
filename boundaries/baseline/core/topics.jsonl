@@ -1,3 +1,4 @@
+{"rule":"D1","file":"src/core/topics/candidates.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"src/core/topics/decide-auto.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/topics/decide-auto.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/topics/decide-operations.ts","target":"src/core/decision-model/questions-topics.ts"}

@@ -15,6 +15,7 @@ module core/rules
 module core/search
 module core/serving
 module core/store-engine
+module core/store-migration
 module core/text
 module core/upkeep
 rule C2

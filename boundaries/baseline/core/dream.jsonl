@@ -32,7 +32,9 @@
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/signal-archive.ts"}
+{"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/store-migration/lane-id-repair.ts"}
 {"rule":"D1","file":"src/core/dream/freshness-trend.ts","target":"src/core/search/freshness-trend.ts"}
+{"rule":"D1","file":"src/core/dream/owner/constants.ts","target":"src/core/store-migration/dream-owner-state.ts"}
 {"rule":"D1","file":"src/core/dream/owner/status.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/decision-model/config.ts"}
@@ -59,6 +61,8 @@
 {"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/brain/policy/field-checks.ts"}
 {"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/rules/confidence.ts"}
 {"rule":"D1","file":"src/core/dream/salience-gate.ts","target":"src/core/rules/lessons.ts"}
+{"rule":"D1","file":"src/core/dream/trigger/due.ts","target":"src/core/store-migration/detached-launcher.ts"}
+{"rule":"D1","file":"src/core/dream/trigger/due.ts","target":"src/core/store-migration/worker-log.ts"}
 {"rule":"D1","file":"src/core/dream/trigger/outcome.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"L1","file":"src/core/dream/trigger/check.ts","count":1}
 {"rule":"L1","file":"src/core/dream/trigger/record.ts","count":2}
