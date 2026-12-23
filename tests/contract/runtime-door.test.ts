@@ -6,7 +6,7 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, posix, resolve } from "node:path";
 import ts from "typescript";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
@@ -132,7 +132,7 @@ describe("the door of core/runtime", () => {
     if (load === undefined) throw new Error("the door is no load point");
     const files = [...load.files];
     expect(sorted(files.filter((file) => file.startsWith(`${UNIT}/`)))).toEqual(
-      sorted([DOOR, ...Object.keys(VALUES).map((file) => join(UNIT, file))]),
+      sorted([DOOR, ...Object.keys(VALUES).map((file) => posix.join(UNIT, file))]),
     );
     expect(
       files.filter(

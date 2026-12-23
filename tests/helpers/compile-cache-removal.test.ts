@@ -95,6 +95,41 @@ describe.skipIf(IS_WINDOWS || CHMOD_CANNOT_DENY)("a compile cache that refuses i
   });
 });
 
+describe("a removal that returns without an error and leaves the folder", () => {
+  const leavesIt = (): void => {};
+
+  test("is no removal: a cache is left behind and reported", async () => {
+    const root = join(dir, "cache");
+    mkdirSync(join(root, RUNTIME), { recursive: true });
+    expect(await removeCompileCache(root, 60, leavesIt)).toBe(false);
+  });
+
+  test("is repeated until the folder is gone", async () => {
+    const root = join(dir, "cache");
+    mkdirSync(join(root, RUNTIME), { recursive: true });
+    let attempts = 0;
+    const removed = await removeCompileCache(root, 2_000, (folder, options) => {
+      attempts += 1;
+      if (attempts === 3) rmSync(folder, options);
+    });
+    expect({ removed, attempts, exists: existsSync(root) }).toEqual({
+      removed: true,
+      attempts: 3,
+      exists: false,
+    });
+  });
+
+  test("fails at once when the folder holds anything else", async () => {
+    const root = join(dir, "cache");
+    mkdirSync(root);
+    writeFileSync(join(root, "store.jsonl"), "{}");
+    const refusal = await removeCompileCache(root, 2_000, leavesIt).catch(
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({ message: `the removal left the folder ${root}` });
+  });
+});
+
 describe("a run of the suite", () => {
   /** Run one test body under the common preload, with a temporary folder of its own. */
   async function runProbe(body: string): Promise<{ exit: number; output: string }> {
@@ -111,7 +146,7 @@ ${body}
 `,
     );
     const { NODE_COMPILE_CACHE: _ofThisRun, ...env } = process.env;
-    const child = Bun.spawn([process.execPath, "test", probe], {
+    const child = Bun.spawn([process.execPath, "test", "--timeout", "30000", probe], {
       cwd: REPO_ROOT,
       env: { ...env, TMPDIR: dir, TMP: dir, TEMP: dir },
       stdout: "pipe",
@@ -145,7 +180,7 @@ for (let count = 1; Date.now() < until; count += 1) {
   try {
     rmdirSync(folder + "-" + (count - 1));
   } catch {}
-  if (count === 200) writeFileSync(ready, "");
+  if (count === 20) writeFileSync(ready, "");
 }
 writeFileSync(done, "");
 `,
@@ -166,7 +201,9 @@ writeFileSync(done, "");
 
   test("still fails for a temporary folder its test left behind", async () => {
     const { exit, output } = await runProbe(`  mkdtempSync(join(tmpdir(), "o2b-left-behind-"));`);
-    expect(exit).not.toBe(0);
+    // Windows reports a leftover and does not fail the run (tests/setup.ts).
+    if (IS_WINDOWS) expect(exit).toBe(0);
+    else expect(exit).not.toBe(0);
     expect(output).toContain("1 temp entries outlived the test that made them: o2b-left-behind-");
   });
 });

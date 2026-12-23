@@ -72,7 +72,7 @@ test("the record of the entries holds each member as its owner exports it", () =
 
 test("the migration's place is this process and the machine of the given configuration", () => {
   const given = join(vault, "given.yaml");
-  writeFileSync(given, `vault: ${JSON.stringify(vault)}\n`);
+  writeFileSync(given, `vault: ${vault}\n`);
   const site = diagnosticHost.migrationSite(given);
   expect(site.configPath).toBe(given);
   expect(site.vault()).toBe(vault);
