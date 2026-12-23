@@ -7,8 +7,6 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
@@ -108,6 +106,27 @@ describe("status answers below local reach", () => {
     );
   });
 
+  test("a log day the caller may read something of stays a file of the vault", async () => {
+    pair = privateEntryPair(SHARED, PAGES["a private preference"]!);
+    const files = async (): Promise<number> =>
+      (
+        JSON.parse(await toolAnswer(pair!.withEntry, "second_brain_status", {}, false)) as {
+          vault: { included: { files: number } };
+        }
+      ).vault.included.files;
+    const log = (preference: string): unknown =>
+      appendLogEvent(pair!.withEntry.vault, {
+        timestamp: "2026-02-03T10:00:00.000Z",
+        eventType: BRAIN_LOG_EVENT_KIND.applyEvidence,
+        body: { preference, artifact: "[[pref-aa]]", agent: "tester", result: "applied" },
+      });
+    const before = await files();
+    log("[[pref-hidden]]");
+    expect(await files()).toBe(before);
+    log("[[pref-aa]]");
+    expect(await files()).toBeGreaterThan(before);
+  });
+
   test("evidence for a private preference moves no log day, time or debt", async () => {
     pair = privateEntryPair(SHARED, PAGES["a private preference"]!);
     // Newer than every shared event, on days of its own.
@@ -123,13 +142,9 @@ describe("status answers below local reach", () => {
         },
       });
     }
-    // The scope counts files of the log folder, so both vaults have as many.
-    const days = (n: number): string => `Brain/log/pad-${n}.txt`;
-    for (const n of [1, 2]) {
-      const pad = join(pair.withoutEntry.vault, days(n));
-      mkdirSync(dirname(pad), { recursive: true });
-      appendFileSync(pad, "");
-    }
+    // The scope counts files of the log folder, by the events they hold.
+    const tool = await remoteAnswers(pair, "second_brain_status");
+    expect(tool.withEntry).toBe(tool.withoutEntry);
     expect(await statusResource(pair.withEntry)).toBe(await statusResource(pair.withoutEntry));
     const brain = async (fixture: ReachLogFixture, local: boolean): Promise<string> =>
       JSON.stringify(

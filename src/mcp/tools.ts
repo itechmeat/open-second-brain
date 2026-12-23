@@ -33,7 +33,7 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
-import { computeBrainStatus } from "../core/delivery/status.ts";
+import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
@@ -195,11 +195,16 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
     try {
       const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
       const readable = restricted ? readableAtContextReach(ctx) : undefined;
+      const logRefs = requestRefView(ctx);
       const walk = walkVaultScope(
         ctx.vault,
         scope,
-        // Only a page carries a reservation; another file is not opened.
-        readable && ((rel) => !rel.toLowerCase().endsWith(".md") || readable(rel)),
+        // Only a page carries a reservation, and a file of the day log
+        // answers by its events; another file is not opened.
+        readable &&
+          ((rel) =>
+            logFileShown(ctx.vault, rel, logRefs) &&
+            (!rel.toLowerCase().endsWith(".md") || readable(rel))),
       );
       vault = {
         ignore_source: scope.source,

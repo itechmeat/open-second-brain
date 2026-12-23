@@ -61,19 +61,20 @@
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, posix, relative } from "node:path";
 
 import { memorySource, signalPageRaw, storePagesIn } from "../rules/memory-pages.ts";
 import { posixRel } from "../path-safety.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
+import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { storeLogDays, withLogReadPass } from "../brain/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../brain/log-events-at-reach.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
-import { listLogDates, readLogDay } from "../brain/log-jsonl.ts";
+import { listLogDates, parseLogFileName, readLogDay } from "../brain/log-jsonl.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { parseSignal, parseStoreSignal } from "../rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";
@@ -458,6 +459,26 @@ function countLogDays(vault: string, refs: ArtifactRefView): number {
       return true;
     }
   }).length;
+}
+
+/**
+ * Whether the file at `rel` shows the reader something: a file of the
+ * day log that holds events counts by the events the reader may see, and
+ * any other file is not the log's to judge. A file that cannot be read,
+ * or holds a line the reader cannot parse, counts.
+ */
+export function logFileShown(vault: string, rel: string, refs: ArtifactRefView): boolean {
+  if (posix.dirname(rel) !== BRAIN_LOG_REL) return true;
+  const name = posix.basename(rel);
+  const parsed = parseLogFileName(name);
+  if (parsed === null) return true;
+  try {
+    const file = { ...parsed, name, path: join(vault, rel) };
+    const { entries, warnings } = readLogDay(vault, parsed.date, [file]);
+    return entries.length === 0 || warnings.length > 0 || shownEntries(entries, refs).length > 0;
+  } catch {
+    return true;
+  }
 }
 
 /** Days of the store log the overdue flag looks at before it reads the whole log. */
