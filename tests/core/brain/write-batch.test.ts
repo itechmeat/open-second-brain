@@ -27,7 +27,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  *      is not an update and is unaffected.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -859,6 +859,135 @@ describe("applyWriteBatch note operations", () => {
     expect(statSync(abs).isDirectory()).toBe(true);
   });
 
+  test("the same update twice writes once, whatever the text ends with and with or without a block", () => {
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const plain = join(vault, "Notes", "Plain.md");
+    seedNote("Notes/Block.md", "body", "title: Block");
+    writeFileSync(plain, "body\n");
+    for (const path of ["Notes/Block.md", "Notes/Plain.md"]) {
+      const update: WriteOperation = { kind: "update_note", path, body: "New text.\n" };
+      applyWriteBatch(vault, [update], io);
+      const once = readFileSync(join(vault, path), "utf8");
+      expect(applyWriteBatch(vault, [update], io).results[0]).toMatchObject({ updated: false });
+      expect(readFileSync(join(vault, path), "utf8")).toBe(once);
+    }
+  });
+
+  test("a field added to a page without a block keeps its text byte for byte", () => {
+    const plain = join(vault, "Notes", "Plain.md");
+    mkdirSync(dirname(plain), { recursive: true });
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const update: WriteOperation = {
+      kind: "update_note",
+      path: "Notes/Plain.md",
+      frontmatter: { reviewed: "yes" },
+    };
+    writeFileSync(plain, "Text.\r\n\r\n");
+    applyWriteBatch(vault, [update], io);
+    expect(readFileSync(plain, "utf8")).toBe("---\r\nreviewed: yes\r\n---\r\n\r\nText.\r\n\r\n");
+    // A block that is never closed may hold fields the write cannot see.
+    writeFileSync(plain, "---\ntitle: Open\n\nText.\n");
+    expect(() => applyWriteBatch(vault, [update], io)).toThrow("no closing line");
+    expect(readFileSync(plain, "utf8")).toBe("---\ntitle: Open\n\nText.\n");
+  });
+
+  test("an append keeps a first line that looks like a field above a rule as text", () => {
+    const plain = join(vault, "Notes", "Plain.md");
+    mkdirSync(dirname(plain), { recursive: true });
+    writeFileSync(plain, "Status: done\n\n---\nMore\n");
+    applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Plain.md", content: "tail" }], {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    });
+    const [fields, text] = parseFrontmatterText(readFileSync(plain, "utf8"));
+    expect(fields).toEqual({});
+    expect(text).toBe("Status: done\n\n---\nMore\n\ntail");
+  });
+
+  test("a note changed by another program while the batch was prepared stops the whole batch", () => {
+    const abs = seedNote("Notes/Busy.md", "body", "title: Busy");
+    seedNote("Notes/Next.md", "body", "title: Next");
+    const before = seedNote("Notes/Before.md", "body", "title: Before");
+    const untouched = readFileSync(before, "utf8");
+    const theirs = "---\ntitle: Busy\n---\n\nTheir text.\n";
+    let refusal: unknown;
+    try {
+      applyWriteBatch(
+        vault,
+        [
+          { kind: "update_note", path: "Notes/Before.md", body: "Mine." },
+          { kind: "update_note", path: "Notes/Busy.md", body: "Mine." },
+          { kind: "update_note", path: "Notes/Next.md", body: "Mine." },
+        ],
+        {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          configPath: defaultConfigPath(),
+          // Asked for the second note once the first one was read.
+          readable: (rel) => {
+            if (rel === "Notes/Next.md") writeFileSync(abs, theirs);
+            return true;
+          },
+        },
+      );
+    } catch (err) {
+      refusal = err;
+    }
+    expect(refusal).toMatchObject({
+      code: "target_changed",
+      details: { path: "Notes/Busy.md", operations_written: 0 },
+    });
+    expect(readFileSync(abs, "utf8")).toBe(theirs);
+    expect(readFileSync(before, "utf8")).toBe(untouched);
+  });
+
+  test("an update and an append keep a comment and a nested value of the note", () => {
+    const abs = seedNote("Notes/Rich.md", "body", "title: Rich\n# mine\nplace:\n  city: Lyon");
+    const io = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    applyWriteBatch(
+      vault,
+      [{ kind: "update_note", path: "Notes/Rich.md", frontmatter: { reviewed: "yes" } }],
+      io,
+    );
+    applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Rich.md", content: "tail" }], io);
+    const text = readFileSync(abs, "utf8");
+    expect(text).toContain("title: Rich\n# mine\nplace:\n  city: Lyon\nreviewed: yes\n---\n");
+    expect(text).toContain("body\n\ntail");
+    // Replacing the nested value itself would lose it.
+    let code = "";
+    try {
+      applyWriteBatch(
+        vault,
+        [{ kind: "update_note", path: "Notes/Rich.md", frontmatter: { place: "here" } }],
+        io,
+      );
+    } catch (err) {
+      code = (err as WriteBatchError).code;
+    }
+    expect(code).toBe("target_frontmatter_lossy");
+    expect(readFileSync(abs, "utf8")).toBe(text);
+
+    const bytes = Buffer.from("---\ntitle: Latin\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(abs, bytes);
+    expect(() =>
+      applyWriteBatch(vault, [{ kind: "append_note", path: "Notes/Rich.md", content: "x" }], io),
+    ).toThrow("not valid UTF-8");
+    expect(readFileSync(abs)).toEqual(bytes);
+  });
+
   test("an update on a note whose frontmatter the scanner cannot express is refused", () => {
     // The line scanner has no branch for a continuation line, so it drops
     // it and says so. A read-modify-write re-serialises the PARSED map, so
@@ -1485,6 +1614,7 @@ describe("applyWriteBatch staged creates (review gate)", () => {
     );
     const applied = applyPendingLane(vault, only.pending_id, SNAPSHOT_GATE, {
       policy: testRulePolicy,
+      viewGuard: testViewGuard(),
     });
     expect(readFileSync(applied.path, "utf8")).toBe(stagedBytes);
     expect(applied.path).toBe(join(vault, "Notes/Round.md"));

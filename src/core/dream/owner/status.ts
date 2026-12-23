@@ -8,7 +8,12 @@
 import { requirePolicyOperations, UNCONFIGURED_AGENT_NAME } from "../../paths/index.ts";
 import type { PolicyDreamSettingsGroup } from "../../brain/policy/index.ts";
 import type { DreamPlace } from "../place.ts";
-import { lookAtDreamOwner, openDreamOwnerStore, requireDreamPlace } from "./gate.ts";
+import {
+  dreamStopReason,
+  lookAtDreamOwner,
+  openDreamOwnerStore,
+  requireDreamPlace,
+} from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";
 import { claimSeen, readDreamOwner, releaseBlocked } from "./owner.ts";
 import { DreamOwnerSettingsUnreadableError } from "./owner.ts";
@@ -95,7 +100,7 @@ export function dreamOwnerStatus(
   let unsettled = false;
   try {
     if (options.look) {
-      const look = lookAtDreamOwner(store, { place });
+      const look = lookAtDreamOwner(store, { vault, place });
       state = look.state;
       releasedTo = look.released;
       unsettled = !look.settled;
@@ -121,17 +126,19 @@ export function dreamOwnerStatus(
     };
   }
   const own = state.requests.get(store.device);
+  const isOwner = state.owner?.device === store.device;
+  const stopped = isOwner && state.pending !== null ? dreamStopReason(vault) : null;
   return {
     enforced: true,
     reason: null,
     device: store.device,
     owner: state.owner,
-    isOwner: state.owner?.device === store.device,
+    isOwner,
     pending:
       state.pending === null
         ? null
         : { device: state.pending.device, agent: state.pending.agent, at: state.pending.at },
-    releaseBlocked: releaseBlocked(store, state),
+    releaseBlocked: stopped ?? releaseBlocked(store, state),
     ownRequest: own?.outcome ?? null,
     releasedTo,
     unsettled,

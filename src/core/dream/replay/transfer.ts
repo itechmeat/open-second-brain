@@ -43,7 +43,9 @@ export interface CoveredWindow {
  *    not arrived. A line that names another kind stops nothing, and neither
  *    does one this device wrote before a coverage record it can read, since
  *    windows are covered in order. So the refusal ends with the next window
- *    this device covers;
+ *    this device covers. The lines are looked at before the records are read,
+ *    and a coverage record seen then has to be among the records, so a body
+ *    or a line that arrives between the two never hides a later window;
  *  - the window the release before this one named is never undercut, whether
  *    or not its coverage has synced here.
  */
@@ -52,6 +54,7 @@ export function lastCoveredWindow(
   owner: DreamOwnerState,
 ): CoveredWindow | null {
   const { root, device } = store;
+  const seen = scanCoverage(root);
   const read = readStreamRecords(root, "shared", { stream: DREAM_REPLAY_STREAM });
   const coverage = read.records.filter((record) => record.kind === DREAM_COVERAGE_KIND);
   const named = coveredOf(owner.released?.body["covered"]);
@@ -61,7 +64,8 @@ export function lastCoveredWindow(
   const ownOnly =
     named !== null ||
     coverage.some((r) => r.device === device && since !== null && compareRecords(r, since) > 0);
-  const unread = unreadCoverage(root, read.unreadable).filter(
+  const held = new Set(coverage.map((record) => record.id));
+  const unread = unreadCoverage(seen, read.unreadable, held).filter(
     (shard) => !ownOnly || shard.device === device,
   );
   if (unread.length > 0) {
@@ -85,21 +89,32 @@ function compareWindows(a: string, b: string): number {
   return Number(seqA ?? 0) - Number(seqB ?? 0);
 }
 
-/**
- * The shards of the replay stream with a line that may hold a coverage
- * record nobody here can read, after the last one that can be read of the
- * same device. `unreadable` is what the stream read could not see: a shard
- * it names that is not listed is gone, and counts whole.
- */
-function unreadCoverage(
-  root: string,
-  unreadable: ReadonlyArray<string>,
-): Array<{ readonly rel: string; readonly device: string }> {
+/** What one look at the shards of the replay stream found of its coverage. */
+interface CoverageScan {
+  /**
+   * The device of each shard with a line that may hold a coverage record
+   * nobody here can read, after the last one that can be read of that device.
+   */
+  readonly unread: Map<string, string>;
+  readonly listed: ReadonlySet<string>;
+  /** The coverage records that can be read, by id. */
+  readonly readable: ReadonlyMap<string, { readonly rel: string; readonly device: string }>;
+}
+
+function scanCoverage(root: string): CoverageScan {
   const partitionRoot = partitionDir(root, "shared");
   const unread = new Map<string, string>();
   const listed = new Set<string>();
+  const readable = new Map<string, { readonly rel: string; readonly device: string }>();
+  let shards: ReturnType<typeof listShards>;
+  try {
+    shards = listShards(partitionRoot, { stream: DREAM_REPLAY_STREAM });
+  } catch {
+    // The stream's folder, or a device folder in it, cannot be listed.
+    throw new DreamReplayUnreadableError([`shared/${DREAM_REPLAY_STREAM}`]);
+  }
   // Sorted by path: the shards of one device follow each other by month.
-  for (const { path, rel, device } of listShards(partitionRoot, { stream: DREAM_REPLAY_STREAM })) {
+  for (const { path, rel, device } of shards) {
     listed.add(rel);
     let read: ReturnType<typeof readShard>;
     try {
@@ -114,15 +129,36 @@ function unreadCoverage(
     for (const { record, bodyState, offset } of read.records) {
       if (record.kind !== DREAM_COVERAGE_KIND) continue;
       if (bodyState === "pending") holes.push(offset);
-      else lastRead = offset;
+      else {
+        lastRead = offset;
+        readable.set(record.id, { rel, device });
+      }
     }
     if (lastRead >= 0) {
       for (const [earlier, of] of unread) if (of === device) unread.delete(earlier);
     }
     if (holes.some((offset) => offset > lastRead)) unread.set(rel, device);
   }
+  return { unread, listed, readable };
+}
+
+/**
+ * The shards whose coverage the stream read may have missed: those `seen`
+ * could not read whole, those it read a coverage record in that is not among
+ * the ids `held` now, and those of `unreadable` (what the stream read could
+ * not see) that are not listed: such a shard is gone, and counts whole.
+ */
+function unreadCoverage(
+  seen: CoverageScan,
+  unreadable: ReadonlyArray<string>,
+  held: ReadonlySet<string>,
+): Array<{ readonly rel: string; readonly device: string }> {
+  const unread = new Map(seen.unread);
   for (const rel of unreadable) {
-    if (!listed.has(rel)) unread.set(rel, rel.split("/")[1] ?? "");
+    if (!seen.listed.has(rel)) unread.set(rel, rel.split("/")[1] ?? "");
+  }
+  for (const [id, { rel, device }] of seen.readable) {
+    if (!held.has(id)) unread.set(rel, device);
   }
   return [...unread].map(([rel, device]) => ({ rel, device }));
 }
@@ -154,8 +190,11 @@ function coveredOf(value: unknown): CoveredWindow | null {
     : null;
 }
 
-const WAITS =
-  "dream waits for sync (if the previous owner is gone for good, " +
+const WAITS = "dream waits for sync";
+
+/** {@link WAITS} where force ends it: on the owner's device, or after a release to nobody. */
+const OWNER_WAITS =
+  `${WAITS} (if the previous owner is gone for good, ` +
   `\`${DREAM_OWNER_HERE_COMMAND} --force\` here goes on without it)`;
 
 /**
@@ -179,13 +218,26 @@ export function waitForSync(
 ): string | null {
   const { root, device } = store;
   const owner = ownerState(root, options.whole);
-  const parts = state.unmergedParts.filter(
-    (window) => !owner.forced || state.admissions.get(window)?.device === device,
-  );
-  if (store.partitions.has("private") && parts.length > 0) {
-    return `the private part of the admission of ${parts.join(", ")} has not synced here yet; ${WAITS}`;
+  const isOwner = owner.owner?.device === device;
+  // A claim on a brain that never had an owner ends no wait (`takeDreamOwner`).
+  const forceEnds = isOwner || (owner.owner === null && owner.released !== null);
+  if (store.partitions.has("private")) {
+    const own = (window: string) => state.admissions.get(window)?.device === device;
+    const lost = state.unmergedParts.filter(own);
+    if (lost.length > 0) {
+      return (
+        `the private part of the admission of ${lost.join(", ")}, which this device wrote, is not ` +
+        "here; dream waits until this device's shards of the private partition are restored"
+      );
+    }
+    if (state.unmergedParts.length > 0 && !owner.forced) {
+      return (
+        `the private part of the admission of ${state.unmergedParts.join(", ")} has not synced ` +
+        `here yet; ${forceEnds ? OWNER_WAITS : WAITS}`
+      );
+    }
   }
-  if (owner.owner?.device !== device) return null;
+  if (!isOwner) return null;
   const covered = coveredOf(owner.released?.body["covered"]);
   if (covered === null) return null;
   for (const own of state.coverage.values()) {
@@ -195,12 +247,12 @@ export function waitForSync(
   if (!state.coverage.has(covered.window)) {
     return (
       `this device became the dream owner after a release that names ${covered.window} as the ` +
-      `last covered window, and that window's coverage has not synced here yet; ${WAITS}`
+      `last covered window, and that window's coverage has not synced here yet; ${OWNER_WAITS}`
     );
   }
   const admission = [...state.admissions.values()].find((a) => a.id === covered.admission);
   if (admission === undefined) {
-    return `the admission of ${covered.window} has not synced here yet; ${WAITS}`;
+    return `the admission of ${covered.window} has not synced here yet; ${OWNER_WAITS}`;
   }
   for (const position of admission.body.positions) {
     const path = join(partitionDir(root, position.partition as StorePartition), position.shard);
@@ -213,7 +265,7 @@ export function waitForSync(
     if (size < position.offset) {
       return (
         `${position.partition}/${position.shard} has not synced up to where ${covered.window} ` +
-        `read it; ${WAITS}`
+        `read it; ${OWNER_WAITS}`
       );
     }
   }

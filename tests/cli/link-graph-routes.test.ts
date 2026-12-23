@@ -56,7 +56,7 @@ const OWNED: ReadonlyArray<{
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 446,
+    pin: 389,
     base: 634,
   },
   {
@@ -65,7 +65,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 395,
+    pin: 338,
     base: 631,
   },
   {
@@ -80,7 +80,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 440,
+    pin: 406,
     base: 639,
   },
   {
@@ -141,7 +141,7 @@ const INBOX_DRAIN_PIN = 527;
 const INBOX_DRAIN_BASE = 564;
 
 /** The figure of a cluster run over an index, and its figure before the link graph door. */
-const CLUSTERS_RUN_PIN = 635;
+const CLUSTERS_RUN_PIN = 446;
 const CLUSTERS_RUN_BASE = 641;
 
 let template: Fixture;

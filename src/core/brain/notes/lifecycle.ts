@@ -184,6 +184,8 @@ import {
 import {
   WIKILINK_RETARGET_POLICY_MEMBERS,
   retargetWikilinks,
+  VIEW_PAGE_LINKS_KEPT,
+  type WikilinkRetargetReport,
   type WikilinkRetarget,
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
@@ -301,11 +303,18 @@ export interface NoteReferenceReport {
    * inside the file being removed strands nothing.
    */
   readonly inboundFiles: ReadonlyArray<string>;
+  /**
+   * Pages and folders this plan could not read, so {@link inboundFiles} may
+   * fall short. An apply is refused while there is one. Under a restricted
+   * reach a place the caller may not know is called `.`.
+   */
+  readonly unreadFiles: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
   /** Files whose bytes this call rewrote. Zero for a dry run and for a delete. */
   readonly filesRewritten: number;
   /**
    * Files whose spellings this call meant to rewrite and could not, with
-   * the filesystem's reason. Non-empty means the operation is
+   * the filesystem's reason, and pages of the human view, which only the
+   * view writer changes. Non-empty means the operation is
    * HALF-APPLIED: the note is at its new path and these files still name
    * the old one. See {@link noteLifecycle} for why that is reported
    * rather than rolled back.
@@ -932,11 +941,16 @@ export async function noteLifecycle(
   // Pass one: walk, count, write nothing. This is both the blast radius
   // the count guard asserts against and the population the basename
   // decision is made from.
+  const viewPage = (rel: string): boolean =>
+    input.policy.viewFolderRefusalWith(vault, rel, "the note tools", input.platformDirsEnv, {
+      editable: true,
+      configPath: input.configPath,
+    }) !== null;
   const probe = retargetWikilinks(
     vault,
     input.configPath,
     spellingsOf(source.relPath).map((from) => ({ from })),
-    { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
+    { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
   );
   const reported = (rel: string): boolean => input.readable?.(rel) ?? true;
   const basename =
@@ -955,16 +969,21 @@ export async function noteLifecycle(
   // names every file the apply will write, and `--expect` counts the
   // same set. A delete has no destination and so no repairs; the union
   // below is its plain probe then.
-  const repairMatched =
+  const repairProbe =
     repairs.length > 0
       ? retargetWikilinks(
           vault,
           input.configPath,
           repairs.map((r) => ({ from: r.from })),
-          { policy: input.policy, root: VAULT_ROOT_REL, apply: false },
-        ).matched
-      : [];
-  const matched = [...new Set([...probe.matched, ...repairMatched])].toSorted();
+          { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
+        )
+      : null;
+  // A page of the human view keeps its links, and is named all the same:
+  // it holds a reference, and an apply reports it as not rewritten.
+  const viewPages = [...new Set([...probe.viewPages, ...(repairProbe?.viewPages ?? [])])];
+  const matched = [
+    ...new Set([...probe.matched, ...(repairProbe?.matched ?? []), ...viewPages]),
+  ].toSorted();
   // A delete drops its own file, so a reference living inside it strands
   // nothing and is not counted. A relocation REWRITES its own file when
   // the note names its own old path, so that file is one of the writes
@@ -977,6 +996,15 @@ export async function noteLifecycle(
       : matched
   ).filter(reported);
   const filesScanned = probe.files.filter(reported).length;
+
+  // As above: what a note being deleted links to does not matter.
+  const unreadFiles = unreadAtReach(
+    action === NOTE_LIFECYCLE_ACTION.delete
+      ? probe.unread.filter((place) => place.path !== source.relPath)
+      : probe.unread,
+    input.readable,
+  );
+  if (apply) assertReferencesRead(unreadFiles);
 
   const cascade = deleteLinked
     ? planCascade(vault, source.relPath, inboundFiles, reported, effects.traceNoteDerivations)
@@ -1073,6 +1101,7 @@ export async function noteLifecycle(
         snapshot,
         filesScanned,
         inboundFiles,
+        unreadFiles,
         0,
         [],
         [],
@@ -1114,6 +1143,7 @@ export async function noteLifecycle(
         ? retargetWikilinks(vault, input.configPath, repairs, {
             policy: input.policy,
             root: VAULT_ROOT_REL,
+            viewPage,
             apply: true,
             neverRewrite: APPEND_ONLY_REL,
           })
@@ -1121,6 +1151,7 @@ export async function noteLifecycle(
     const mainPass = retargetWikilinks(vault, input.configPath, mainRetargets, {
       policy: input.policy,
       root: VAULT_ROOT_REL,
+      viewPage,
       apply: true,
       neverRewrite: APPEND_ONLY_REL,
     });
@@ -1130,6 +1161,9 @@ export async function noteLifecycle(
     const failureByPath = new Map<string, string>();
     for (const failure of [...(repairPass?.failed ?? []), ...mainPass.failed]) {
       if (!failureByPath.has(failure.path)) failureByPath.set(failure.path, failure.reason);
+    }
+    for (const page of [...(repairPass?.viewPages ?? []), ...mainPass.viewPages]) {
+      failureByPath.set(page, VIEW_PAGE_LINKS_KEPT);
     }
     rewriteFailures = [...failureByPath]
       .filter(([rel]) => reported(rel))
@@ -1197,6 +1231,7 @@ export async function noteLifecycle(
     snapshot,
     filesScanned,
     inboundFiles,
+    unreadFiles,
     rewritten.length,
     // A bare-name repair derived from a page the caller may not read is
     // applied (the readers who can see that page keep a working link)
@@ -1388,6 +1423,31 @@ function mainRetargetsFor(
   return Object.freeze(pairs);
 }
 
+/** What a caller below full reach is told of the places a scan could not read. */
+export function unreadAtReach(
+  unread: WikilinkRetargetReport["unread"],
+  readable: ((rel: string) => boolean) | undefined,
+): WikilinkRetargetReport["unread"] {
+  if (readable === undefined || unread.length === 0) return unread;
+  return Object.freeze([
+    { path: ".", reason: "a page or folder that may link to it could not be read" },
+  ]);
+}
+
+/**
+ * Refuse an apply whose reference scan is incomplete: the count `--expect`
+ * guards would fall short, and a link there would be left stale.
+ */
+export function assertReferencesRead(unread: WikilinkRetargetReport["unread"]): void {
+  if (unread.length === 0) return;
+  throw new NoteLifecycleError(
+    "reference_scan_incomplete",
+    "nothing was changed, because what links to it is not known: " +
+      unread.map((place) => `${place.path}: ${place.reason}`).join("; ") +
+      ". Make each place readable, or leave it out of the vault scope with vault.ignore_paths",
+  );
+}
+
 /** Compose the frozen result. One place, so no arm can omit a field. */
 function finish(
   action: NoteLifecycleAction,
@@ -1398,6 +1458,7 @@ function finish(
   snapshot: NoteLifecycleResult["snapshot"],
   filesScanned: number,
   inboundFiles: ReadonlyArray<string>,
+  unreadFiles: NoteReferenceReport["unreadFiles"],
   filesRewritten: number,
   rewrittenSpellings: ReadonlyArray<{ readonly from: string; readonly to: string }>,
   rewriteFailures: ReadonlyArray<{ readonly path: string; readonly reason: string }>,
@@ -1418,6 +1479,7 @@ function finish(
     references: Object.freeze({
       filesScanned,
       inboundFiles: Object.freeze([...inboundFiles]),
+      unreadFiles,
       filesRewritten,
       rewrittenSpellings: Object.freeze([...rewrittenSpellings]),
       rewriteFailures: Object.freeze([...rewriteFailures]),

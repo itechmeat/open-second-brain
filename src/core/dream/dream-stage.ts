@@ -50,7 +50,10 @@ import {
 import { assertNoWindowsBehind } from "./replay/behind.ts";
 import {
   assertDreamOwner,
+  DreamBundleNotArchivedError,
+  DreamNotOwnerError,
   type DreamOwnerGate,
+  isDreamStop,
   requireDreamPlace,
   underDreamPassLock,
 } from "./owner/gate.ts";
@@ -678,7 +681,7 @@ function applyUnderConfig(
     host,
   );
 
-  return withStagedOwnerLock(vault, gate, () => {
+  const archive = (): DreamStageApplyOutcome => {
     const dir = join(stagedRoot(vault), runId);
     const manifest = readManifest(vault, dir);
     const appliedDir = join(appliedRoot(vault), runId);
@@ -713,7 +716,37 @@ function applyUnderConfig(
     }
 
     return Object.freeze({ applied: true, validation, summary });
-  });
+  };
+  try {
+    return withStagedOwnerLock(vault, gate, archive);
+  } catch (err) {
+    // The pass above is done, so the refusal's own words, that nothing was
+    // written or that the pass was refused, would be false here.
+    const applied =
+      `dream bundle ${runId} was applied and its changes stay; only moving it out of ` +
+      "Brain/dream/staged/ was refused, because ";
+    if (err instanceof DreamNotOwnerError) {
+      const why =
+        err.reason === "ownership-changed"
+          ? "the dream owner role moved meanwhile"
+          : "this device could not confirm the dream owner role any more";
+      const where =
+        err.owner === null
+          ? "on a device that may run live dream passes"
+          : `on ${err.owner.device}, the dream owner`;
+      err.message =
+        `${applied}${why}. Do not apply it again: remove it with ` +
+        `\`o2b brain dream discard ${runId}\` ${where}`;
+      throw err;
+    }
+    if (!isDreamStop(err)) throw err;
+    throw new DreamBundleNotArchivedError(
+      `${applied}the brain was frozen or a store migration took ` +
+        `this machine meanwhile. Do not apply it again: once writing goes on, remove it with ` +
+        `\`o2b brain dream discard ${runId}\``,
+      { cause: err },
+    );
+  }
 }
 
 // ----- retriage ------------------------------------------------------------

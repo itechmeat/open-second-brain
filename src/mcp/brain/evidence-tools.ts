@@ -221,6 +221,7 @@ export async function toolBrainNote(
         attachNoteToTopic(plan, recordId, {
           ...(ctx.configPath ? { configPath: ctx.configPath } : {}),
           agent,
+          servedVault: vault,
         });
     } catch (err) {
       if (err instanceof NoteTopicError) throw new MCPError(INVALID_PARAMS, err.message);

@@ -7,7 +7,7 @@
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import type { DoctorFindings } from "../../../../src/core/brain/doctor/check.ts";
@@ -16,6 +16,7 @@ import { maintainDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import {
   claimDreamOwner,
   readDreamOwner,
+  releaseBlocked,
   releaseDreamOwner,
   releaseIfRequested,
   takeDreamOwner,
@@ -144,6 +145,21 @@ describe("a release whose coverage cannot be read whole", () => {
     expect(releases()).toMatchObject([{ to: "dev-b", covered: { day: dateOf(2) } }]);
   });
 
+  test("leaves the request pending as well when the stream's folder cannot be listed", () => {
+    request();
+    const stream = join(f.storeRoot, "shared", "dream-replay");
+    const aside = join(f.parent, "aside");
+    renameSync(stream, aside);
+    writeFileSync(stream, "no folder");
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBeNull();
+    expect(releaseBlocked(store(), readDreamOwner(store()))).toContain("shared/dream-replay");
+    expect(() => releaseDreamOwner(store(), human)).toThrow(WAY_OUT);
+    expect(releases()).toEqual([]);
+    rmSync(stream);
+    renameSync(aside, stream);
+    expect(maintainDreamOwner(f.vault, testPlace(f.configPath))).toBe("dev-b");
+  });
+
   test("does not stop a forced take", () => {
     damage(2);
     switchDevice(f.storeRoot, "dev-b");
@@ -174,6 +190,27 @@ describe("a release whose coverage cannot be read whole", () => {
     expect(() => releaseDreamOwner(store(), human)).toThrow(WAY_OUT);
     expect(releases()).toEqual([]);
   });
+});
+
+test("a body that arrives while the release looks never names an earlier day", () => {
+  const body = { day: dateOf(3), window: dateOf(3), admission: "", plan: "x".repeat(40_000) };
+  f.append("dream-coverage", body);
+  const blobs = join(f.storeRoot, "shared", "blobs");
+  const away = join(f.parent, "blobs-away");
+  renameSync(blobs, away);
+  request();
+  const owner = readDreamOwner(store());
+  // The records were read without the last day when the owner is looked at.
+  const arriving = Object.defineProperty({ ...owner }, "released", {
+    get() {
+      renameSync(away, blobs);
+      return owner.released;
+    },
+  });
+  expect(releaseBlocked(store(), arriving)).toContain(SHARD);
+  expect(releaseBlocked(store(), owner)).toBeNull();
+  expect(releaseDreamOwner(store(), human).status).toBe("released");
+  expect(releases()).toMatchObject([{ covered: { day: dateOf(3) } }]);
 });
 
 describe("which unread line stops a release", () => {

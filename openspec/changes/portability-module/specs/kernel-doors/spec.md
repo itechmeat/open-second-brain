@@ -42,7 +42,7 @@ The `core/text` door SHALL export `maskPromptInjection`, `CONTEXT_GUARD_PLACEHOL
 #### Scenario: One detector for both readers
 
 - **WHEN** a text with a prompt injection pattern passes through the context guard of the policy module and through the preview of a knowledge pack
-- **THEN** both mask the match with `CONTEXT_GUARD_PLACEHOLDER` and give the reasons they gave before
+- **THEN** both replace the whole text with `CONTEXT_GUARD_PLACEHOLDER` and give the reasons they gave before
 
 ### Requirement: The paths door holds the read side of the vault pointer
 

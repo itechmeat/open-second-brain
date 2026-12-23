@@ -353,6 +353,27 @@ describe("dream replay: the role after a release", () => {
     });
   }
 
+  test("--here --force on a role released to nobody goes on at once", () => {
+    const f = ownedBrain();
+    releaseDreamOwner(storeOf(f, "dev-a"), human);
+    moveReplayShards(f.storeRoot, join(f.parent, "unsynced"));
+    const taken = take(f, true);
+    expect(taken.status).toBe("forced");
+    expect(taken.status === "forced" && taken.warning).toContain("may be evaluated again");
+    expect(waiting(f)).toBeNull();
+    expect(pass(f).windows?.outcome).toBeUndefined();
+  });
+
+  test("force on a brain that never had an owner is a plain claim, which waits one catch-up", () => {
+    const f = makeDreamReplayFixture();
+    fx = f;
+    const taken = takeDreamOwner(storeOf(f, "dev-a"), "claude", { ...human, force: true });
+    expect(taken).toMatchObject({
+      status: "taken",
+      warning: expect.stringContaining("no release to force past"),
+    });
+  });
+
   test("a device that already covered a later window does not start to wait", () => {
     const f = ownedBrain();
     takeUnsynced(f, "nobody");
@@ -363,6 +384,26 @@ describe("dream replay: the role after a release", () => {
       agent: "o2b",
       body: { day: dateOf(6), window: dateOf(6), admission: "" },
     });
+    expect(waiting(f)).toBeNull();
+  });
+
+  test("a private part that waits after a release to nobody names the way out, not before one", () => {
+    const f = ownedBrain();
+    f.append("dream-admission", {
+      day: dateOf(6),
+      window: dateOf(6),
+      positions: [],
+      gaps: [],
+      late: [],
+      clamped: [],
+      private_part: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    });
+    // Another device holds the role: a move by force is not for this one.
+    expect(waiting(f)).toContain("dream waits for sync");
+    expect(waiting(f)).not.toContain("--force");
+    releaseDreamOwner(storeOf(f, "dev-a"), human);
+    expect(waiting(f)).toContain("o2b dream owner --here --force");
+    take(f, true);
     expect(waiting(f)).toBeNull();
   });
 
@@ -379,7 +420,40 @@ describe("dream replay: the role after a release", () => {
     });
     transfer(f);
     expect(waiting(f)).toContain("the private part");
+    expect(waiting(f)).toContain("--here --force");
     take(f, true);
     expect(waiting(f)).toBeNull();
+  });
+
+  test("a missing private part of the owner's own admission is to be restored, not forced", () => {
+    const f = ownedBrain();
+    transfer(f);
+    appendRecord(storeOf(f, "dev-b"), {
+      partition: "shared",
+      stream: "dream-replay",
+      kind: "dream-admission",
+      agent: "o2b",
+      body: {
+        day: dateOf(6),
+        window: dateOf(6),
+        positions: [],
+        gaps: [],
+        late: [],
+        clamped: [],
+        private_part: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+      },
+    });
+    const restore = () => {
+      expect(waiting(f)).toContain("restored");
+      expect(waiting(f)).not.toContain("--force");
+    };
+    restore();
+    // On a device that is not the owner it only has not synced yet.
+    const status = replayStatus(f.vault, { place: testPlace(), now: end(7) });
+    const elsewhere = status.available ? status.waitingForSync : null;
+    expect(elsewhere).toContain("dream waits for sync");
+    expect(elsewhere).not.toContain("--force");
+    take(f, true);
+    restore();
   });
 });

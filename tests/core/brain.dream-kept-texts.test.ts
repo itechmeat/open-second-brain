@@ -5,6 +5,7 @@
  * reported as done.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -13,6 +14,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,7 +34,7 @@ import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../helpers/dream.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
-import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
@@ -332,6 +334,140 @@ describe("a consumed signal whose name is taken in processed/", () => {
       expect(readdirSync(brainDirs(vault).archived)).toEqual(["sig-2026-01-01-a-2.md"]);
     },
   );
+
+  test.skipIf(IS_WINDOWS)("a renamed signal keeps the permissions of its file", () => {
+    const again = secondSignalOfTheDay();
+    chmodSync(again, 0o664);
+    const umask = process.umask(0o022);
+    try {
+      expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    } finally {
+      process.umask(umask);
+    }
+    expect(statSync(processedSignalPath(vault, "2026-05-14", "a-2")).mode & 0o777).toBe(0o664);
+  });
+
+  /** The pages directly in the inbox. */
+  const inboxPages = (): string[] =>
+    readdirSync(brainDirs(vault).inbox).filter((name) => name.endsWith(".md"));
+
+  test("a name another signal takes during the rename keeps both texts", () => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const taken = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const open = fs.openSync;
+    const race = spyOn(fs, "openSync").mockImplementation(((path, flags, mode) => {
+      if (path === taken) writeFileSync(taken, "another text\n");
+      return open(path, flags, mode);
+    }) as typeof fs.openSync);
+    try {
+      expect(() => pass("2026-05-15")).toThrow("the name was taken since the scan");
+    } finally {
+      race.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+    expect(readFileSync(taken, "utf8")).toBe("another text\n");
+  });
+
+  test("a claimed name another writer fills before the rename keeps both texts", () => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const rename = fs.renameSync;
+    const race = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename(from, to);
+      // The new id was just written: the rename onto the claim comes next.
+      if (to === again && !existsSync(claimed)) throw new Error("the name was not claimed");
+      if (to === again) writeFileSync(claimed, "another text\n");
+    });
+    try {
+      expect(() => pass("2026-05-15")).toThrow("the name was taken since the scan");
+    } finally {
+      race.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+    expect(readFileSync(claimed, "utf8")).toBe("another text\n");
+  });
+
+  test("a page replaced between its new id and its new name stays, and no id is cited for it", () => {
+    const again = secondSignalOfTheDay();
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const edited = readFileSync(again, "utf8").replace("tester", "somebody else");
+    const rename = fs.renameSync;
+    const race = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      rename(from, to);
+      // An editor or a sync client puts its own version there right after.
+      if (to === again) writeFileSync(again, edited);
+    });
+    try {
+      // The whole message: nothing was left to restore, so no failed restore is reported.
+      expect(() => pass("2026-05-15")).toThrow(/: the page changed while it was renamed$/);
+    } finally {
+      race.mockRestore();
+    }
+    const { preferences } = brainDirs(vault);
+    const rules = readdirSync(preferences).filter((name) => name.endsWith(".md"));
+    expect(rules).not.toEqual([]);
+    for (const rule of rules) {
+      expect(readFileSync(join(preferences, rule), "utf8")).not.toContain("sig-2026-05-14-a-2");
+    }
+    expect(readFileSync(again, "utf8")).toBe(edited);
+    expect(existsSync(claimed)).toBe(false);
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(readFileSync(processedSignalPath(vault, "2026-05-14", "a-2"), "utf8")).toContain(
+      "somebody else",
+    );
+  });
+
+  test.each([
+    ["is still empty", undefined],
+    ["was filled by another writer", "another text\n"],
+  ])("a failed rename restores the page when its claimed name %s", (_state, other) => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const rename = fs.renameSync;
+    const failing = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (to !== claimed) return rename(from, to);
+      if (other !== undefined) writeFileSync(claimed, other);
+      throw Object.assign(new Error("no rename"), { code: "EIO" });
+    });
+    try {
+      expect(() => pass("2026-05-15")).toThrow("could not be renamed to sig-2026-05-14-a-2");
+    } finally {
+      failing.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+    expect(existsSync(claimed) ? readFileSync(claimed, "utf8") : undefined).toBe(other);
+    if (other !== undefined) return;
+    expect(pass("2026-05-15").moved_to_processed).toEqual(["sig-2026-05-14-a-2"]);
+    expect(inboxPages()).toEqual([]);
+  });
+
+  test("a claimed name that cannot be removed does not keep the page from being restored", () => {
+    const again = secondSignalOfTheDay();
+    const before = readFileSync(again, "utf8");
+    const claimed = join(brainDirs(vault).inbox, "sig-2026-05-14-a-2.md");
+    const { renameSync: rename, unlinkSync: unlink } = fs;
+    const refuse = (what: string) => {
+      throw Object.assign(new Error(`no ${what}`), { code: "EIO" });
+    };
+    const renaming = spyOn(fs, "renameSync").mockImplementation((from, to) =>
+      to === claimed ? refuse("rename") : rename(from, to),
+    );
+    const unlinking = spyOn(fs, "unlinkSync").mockImplementation((path) =>
+      path === claimed ? refuse("unlink") : unlink(path),
+    );
+    try {
+      expect(() => pass("2026-05-15")).toThrow(
+        "no rename; the rename could not be rolled back: no unlink",
+      );
+    } finally {
+      renaming.mockRestore();
+      unlinking.mockRestore();
+    }
+    expect(readFileSync(again, "utf8")).toBe(before);
+  });
 
   test("the same page twice is one signal and keeps its name", () => {
     const again = secondSignalOfTheDay();

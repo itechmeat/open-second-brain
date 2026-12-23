@@ -109,6 +109,11 @@ export function topicsUnreadable(unreadable: ReadonlyArray<string>): TopicWriteE
 export interface WriteTopicOptions extends DualWriteContext {
   /** Force the partition: `true` private, `false` shared unless a named topic is private. */
   readonly private?: boolean;
+  /**
+   * The vault the caller serves (`null`: none), when that may be another
+   * than the configured one: its freeze or migration stops the write too.
+   */
+  readonly servedVault?: string | null;
 }
 
 /** A fresh topic id. */
@@ -239,6 +244,9 @@ export function writeTopicEvents(
 ): AppendResult[] {
   if (events.length === 0) return [];
   assertStoreNativeWrite(options);
+  if (typeof options.servedVault === "string") {
+    assertStoreNativeWrite({ ...options, vault: options.servedVault });
+  }
   const records = events.map(recordOf);
   // The writer judges privacy from every partition this machine holds,
   // whatever the caller's reach: a remote caller's event for a private

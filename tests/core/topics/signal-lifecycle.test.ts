@@ -6,7 +6,11 @@
  * after its capture reaches neither a shared record nor a hosted provider,
  * also when an item was planned from it before.
  */
-import { readTopicQuestionState, produceTopicQuestions } from "../../helpers/topic-operations.ts";
+import {
+  produceTopicQuestions,
+  readTopicQuestionState,
+  runTopicPlanning,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -125,6 +129,17 @@ describe("before planning", () => {
     expect(sent).toEqual([]);
   });
 
+  test("a signal stays private once a record made it so, whatever a later one says", async () => {
+    f.seedTopic(TOPIC);
+    f.signal(TEXT);
+    change(PRIVATE[1]![1]);
+    change({ partition: "shared", body: { fields: { visibility: null } } });
+    await ask(f, "topic_route:enforce", provider());
+    expect(f.items("topic-route").map((item) => item.partition)).toEqual(["private"]);
+    expect(sharedCopies()).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
   test("a signal captured again after its removal is a new signal", () => {
     f.seedTopic(TOPIC);
     const first = f.signal(TEXT);
@@ -151,6 +166,21 @@ describe("before planning", () => {
     expect(ids).toContain(again);
     expect(ids).not.toContain(first);
   });
+});
+
+test("the counts for a caller below local reach do not tell of a private lifecycle record", () => {
+  f.signal(TEXT);
+  const counts = () => {
+    const report = runTopicPlanning(f.a, { agent: "o2b", now: f.still, queue: f.queue });
+    if (report.status !== "planned") throw new Error(report.status);
+    return [report.unheld, report.shared.unheld];
+  };
+  expect(counts()).toEqual([1, 1]);
+  // A machine that holds only `shared` cannot see the record, and still counts the signal.
+  change(FORGOTTEN[1]![1]);
+  expect(counts()).toEqual([0, 1]);
+  change(FORGOTTEN[0]![1]);
+  expect(counts()).toEqual([0, 0]);
 });
 
 describe("an item planned while the signal was shared", () => {

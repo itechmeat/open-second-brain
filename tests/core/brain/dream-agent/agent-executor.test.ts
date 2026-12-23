@@ -274,6 +274,34 @@ describe("the files of a run", () => {
     expect(result.status).toBe("ran");
     expect(seen[0]).toBe("directory: ");
   }, 60_000);
+
+  test("a folder that cannot be restricted writes no run file", async () => {
+    x.text("a");
+    const dir = dreamRunsDir(x.f.a.deviceStateDir);
+    let asked = 0;
+    const refuse = Object.assign(
+      (path: string) => {
+        if (path !== dir) return true;
+        asked += 1;
+        return false;
+      },
+      { warn: () => {} },
+    ) as unknown as typeof restrictToOwner;
+    await expect(run("answer-all", {}, { protectToOwner: refuse })).rejects.toThrow(
+      "runs folder could not be restricted to its owner",
+    );
+    expect(asked).toBe(1);
+    expect(existsSync(dir) ? readdirSync(dir) : []).toEqual([]);
+    expect(readDreamAgentLastRun(testAgentStateDir())).toMatchObject({
+      status: "ran",
+      agent: "custom",
+      answered: 0,
+      failed: true,
+    });
+    expect(readDreamAgentLastRun(testAgentStateDir())?.ended).toContain(
+      "runs folder could not be restricted to its owner",
+    );
+  }, 60_000);
 });
 
 describe("the front door", () => {

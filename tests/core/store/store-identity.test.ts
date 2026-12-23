@@ -8,7 +8,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { readStoreBindings, storeIdentityPath } from "../../../src/core/store/store-identity.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { StoreWriteError, storeWrite } from "../../../src/core/store/store-write.ts";

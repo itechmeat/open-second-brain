@@ -271,19 +271,18 @@ async function decideOverRetrieval(
   // alternative was the producer's old `1`, which put every unweighable
   // prompt above every floor and injected on it.
   let admission: SurfacingKeyDecision;
-  const { computeSurfacingKey, deriveRecallHint } = await (
-    await import("../search/index.ts")
-  )
-    .openSearch()
-    .delivery();
+  let delivery: SearchGroupsOf<"delivery">;
   try {
-    admission = computeSurfacingKey({ matchQuality, channel: RECALL_CHANNEL.hook, floor });
+    delivery = await (await import("../search/index.ts")).openSearch().delivery();
+    admission = delivery.computeSurfacingKey({ matchQuality, channel: RECALL_CHANNEL.hook, floor });
   } catch (exc) {
+    // A group that cannot be loaded gets the answer a failed retrieval gets.
     // A retriever that reports NaN where the contract says a [0,1] number
     // or `null` has broken its report contract - an explicit error
     // decision, never a silent admit.
     return retrievalError(exc);
   }
+  const { deriveRecallHint } = delivery;
   if (!admission.admit) {
     return Object.freeze({
       kind: "abstain",
@@ -354,6 +353,14 @@ interface ResolvedCaps {
   readonly maxChars: number;
   readonly timeBudgetMs: number;
   readonly floor: number;
+}
+
+/**
+ * A search module the hook could not load, as the `error` decision a failed
+ * retriever gets: no retrieval ran, and the record has to say so.
+ */
+export function recallLoadError(exc: unknown): RecallInjectDecision {
+  return retrievalError(exc);
 }
 
 /** A failed or timed-out retrieval as an explicit `error` decision. */
@@ -438,12 +445,10 @@ async function decideSliced(
     return retrievalError(exc);
   }
   let verdicts: ReadonlyArray<SliceVerdict>;
-  const { computeSurfacingKey, deriveRecallHint } = await (
-    await import("../search/index.ts")
-  )
-    .openSearch()
-    .delivery();
+  let delivery: SearchGroupsOf<"delivery">;
   try {
+    delivery = await (await import("../search/index.ts")).openSearch().delivery();
+    const { computeSurfacingKey } = delivery;
     verdicts = slices.map((spec, i) =>
       judgeSlice(spec, sets[i]!, caps.floor, { computeSurfacingKey }),
     );
@@ -451,9 +456,10 @@ async function decideSliced(
     // A slice's coverage report broke the calculator's contract (a
     // non-finite or out-of-range `idfWeightedCoverage`): the same explicit
     // error decision a broken or slow retrieval gets, never a throw out of
-    // the exported decision core.
+    // the exported decision core. A failed load of the group is the same.
     return retrievalError(exc);
   }
+  const { deriveRecallHint } = delivery;
   const total = sets.reduce((sum, set) => sum + set.total, 0);
   const partial = sets.some(isPartial);
   const groups = verdicts.map((v) =>
@@ -727,8 +733,8 @@ function renderRecallBrief(
   chosen: ReadonlyArray<RecallCandidate>,
   total: number,
   maxChars: number,
-  /** How many candidates were on offer (the cut line counts the rest); `chosen.length` by default. */
   { deriveRecallHint }: Pick<SearchGroupsOf<"delivery">, "deriveRecallHint">,
+  /** How many candidates were on offer (the cut line counts the rest); `chosen.length` by default. */
   offered: number = chosen.length,
   /** The index is still being built: the brief says so ({@link RECALL_INDEX_BUILDING_LINE}). */
   partial = false,
@@ -831,8 +837,8 @@ function renderSlicedBrief(
   pools: ReadonlyArray<ReadonlyArray<RecallCandidate>>,
   total: number,
   caps: Pick<ResolvedCaps, "maxNotes" | "maxChars">,
-  /** Notes an earlier layout's budget left out of `pools`: still counted in the cut line. */
   { deriveRecallHint }: Pick<SearchGroupsOf<"delivery">, "deriveRecallHint">,
+  /** Notes an earlier layout's budget left out of `pools`: still counted in the cut line. */
   omittedBefore = 0,
   /** The index is still being built: the brief says so ({@link RECALL_INDEX_BUILDING_LINE}). */
   partial = false,

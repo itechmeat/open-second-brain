@@ -122,6 +122,7 @@ async function cmdIngest(argv: string[]): Promise<number> {
         skipped_records: res.skippedCommits,
         new_tags: res.newTags,
         watermark: res.watermark,
+        remaining_commits: res.remainingCommits,
         digest_path: res.digestPath,
         warning: res.warning,
       });

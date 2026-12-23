@@ -12,7 +12,18 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -228,6 +239,41 @@ describe("harden-permissions (D2)", () => {
     expect(statSync(wideFile).mode & 0o777).toBe(0o644);
   });
 
+  test("a folder replaced by a link after the plan: its target keeps its mode", () => {
+    if (!posix) return;
+    const { preferences } = brainDirs(vault);
+    const outside = mkdtempSync(join(tmpdir(), "o2b-remediation-outside-"));
+    try {
+      writeFileSync(join(preferences, "wide.md"), "x", "utf8");
+      chmodSync(join(preferences, "wide.md"), 0o644);
+      const plan = planRemediation(
+        {
+          ...allFindings,
+          driftedSlugs: [],
+          widePermissions: collectWidePermissions(vault, { platform: "linux" }),
+        },
+        { stepCap: 10 },
+      );
+      renameSync(preferences, `${preferences}.moved`);
+      for (const folder of [outside, join(vault, "own-notes")]) {
+        mkdirSync(folder, { recursive: true });
+        const file = join(folder, "wide.md");
+        writeFileSync(file, "x", "utf8");
+        chmodSync(file, 0o644);
+        symlinkSync(folder, preferences);
+        const outcome = applyRemediation(vault, plan, {
+          platformDirsEnv: processDirsEnv(),
+          dryRun: false,
+        });
+        expect(statSync(file).mode & 0o777).toBe(0o644);
+        expect(outcome.skipped.map((s) => s.target)).toContain("Brain/preferences/wide.md");
+        rmSync(preferences);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   test("re-running after a chmod is idempotent (no new findings)", () => {
     if (!posix) return;
     const dirs = brainDirs(vault);
@@ -261,4 +307,29 @@ describe("harden-permissions (D2)", () => {
     expect(logged.length).toBe(1);
     expect(logged[0]).toMatch(/win32/i);
   });
+});
+
+test("a page left as it is is a skipped step that says why", () => {
+  writeDriftedPref("a-drift");
+  const page = join(brainDirs(vault).preferences, "pref-a-drift.md");
+  appendFileSync(page, Buffer.from([0xe9, 0x0a]));
+  const before = readFileSync(page);
+  const findings = {
+    driftedSlugs: ["a-drift"],
+    contradictions: [],
+    staleClaims: [],
+    conceptGaps: [],
+  };
+  // The preview says the same as the run.
+  for (const dryRun of [true, false]) {
+    const outcome = applyRemediation(vault, planRemediation(findings, { stepCap: 10 }), {
+      platformDirsEnv: processDirsEnv(),
+      dryRun,
+    });
+    expect(outcome.applied).toEqual([]);
+    expect(outcome.skipped.map((s) => s.detail)).toEqual([
+      expect.stringContaining("left as it is: the page is not valid UTF-8"),
+    ]);
+    expect(readFileSync(page)).toEqual(before);
+  }
 });

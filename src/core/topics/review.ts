@@ -53,7 +53,7 @@ export function readTopicReview(
 
 /**
  * The `## Topics` section of a digest or brief; empty when there is nothing to ask,
- * and one line when the topics could not be read in full.
+ * and one line when the topics or the hints about them could not be read in full.
  */
 export function renderTopicReview(read: TopicReviewRead | null): string {
   if (read === null) return "";
@@ -62,7 +62,7 @@ export function renderTopicReview(read: TopicReviewRead | null): string {
     return [
       "## Topics",
       "",
-      "- The topics could not be read in full, so nothing is asked about them. Run `o2b brain doctor`.",
+      "- The topics or the merge hints about them could not be read in full, so nothing is asked about them. Run `o2b brain doctor`.",
       "",
     ].join("\n");
   }

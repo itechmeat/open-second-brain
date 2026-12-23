@@ -9,6 +9,7 @@
  * the notes operations other modules take from the notes door.
  */
 
+import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { loadDreamStatusOperations } from "../../src/core/dream/pass-operations.ts";
 import type { DoctorDreamReads } from "../../src/core/brain/doctor/check.ts";
@@ -243,6 +244,9 @@ export const testRulePolicy: RuleCallerPort &
   resolveDecisionModelConfig: dreamStatus.decisions.resolveDecisionModelConfig,
   loadBrainConfig: dreamStatus.settings.loadBrainConfig,
 };
+
+/** What an applied note of the review queue asks its caller for. */
+export const testViewGuard = () => ({ viewFolderRefusal });
 
 /** The deny consult with the test policy bound at the fourth parameter. */
 export function refuseDocumentDenyWithTestPolicy(

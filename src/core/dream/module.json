@@ -180,6 +180,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/private-page.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/process-lock.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

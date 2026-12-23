@@ -84,4 +84,28 @@ describe("dream temporal extraction on promotion", () => {
     expect(pref.valid_from).toBeUndefined();
     expect(pref.valid_until).toBeUndefined();
   });
+
+  test("a date or a duration outside the calendar does not stop the pass", () => {
+    const odd = {
+      "odd-duration": "Rule expires P999999Y",
+      "odd-day": "Rule of 2026-13-45 for P1D",
+    };
+    for (const [topic, principle] of Object.entries(odd)) {
+      for (const day of ["2026-05-20", "2026-05-21", "2026-05-22"]) {
+        seed(topic, `${topic}-${day}`, day, principle);
+      }
+    }
+
+    const summary = dream(vault, {
+      platformDirsEnv: processDirsEnv(),
+      now,
+      configPath: defaultConfigPath(),
+    });
+    for (const topic of Object.keys(odd)) {
+      expect(summary.new_unconfirmed).toContain(`pref-${topic}`);
+      const pref = parsePreference(preferencePath(vault, topic));
+      expect(pref.valid_from).toBeUndefined();
+      expect(pref.valid_until).toBeUndefined();
+    }
+  });
 });

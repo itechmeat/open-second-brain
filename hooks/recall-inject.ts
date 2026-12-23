@@ -75,6 +75,7 @@ import {
   recallInjectNoteKey,
   recallInjectAuditDetails,
   recallInjectTelemetryMetadata,
+  recallLoadError,
   type RecallInjectDecision,
   type RecallInjectFilter,
   type RecallRetriever,
@@ -103,6 +104,9 @@ import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 const { resolveNamedSecret: hookResolveSecret } =
   await import("../src/core/brain/secrets/index.ts");
 
+/** What only the hook knows about a decision; see {@link auditDecision}. */
+type HookDetails = Readonly<Record<string, unknown>>;
+
 /**
  * Record one decision on both surfaces: the hook audit trail, and the
  * recall-telemetry channel.
@@ -119,7 +123,7 @@ function recordDecision(
   vault: string,
   decision: RecallInjectDecision,
   { emitRecallTelemetry }: Pick<SearchGroupsOf<"recallTelemetry">, "emitRecallTelemetry">,
-  hookDetails: Readonly<Record<string, unknown>> = {},
+  hookDetails: HookDetails = {},
 ): void {
   auditDecision(vault, decision, hookDetails);
   emitGatedTelemetry(true, () =>
@@ -181,7 +185,7 @@ function telemetryStatus(decision: RecallInjectDecision): RecallTelemetryStatus 
 function auditDecision(
   vault: string,
   decision: RecallInjectDecision,
-  hookDetails: Readonly<Record<string, unknown>>,
+  hookDetails: HookDetails,
 ): void {
   try {
     appendAuditRecord(hookAuditDir(vault), {
@@ -374,8 +378,8 @@ async function main(): Promise<void> {
 
   const startedAt = Date.now();
   const ceilingMs = resolveHookCeilingMs();
-  // Records an expired ceiling: set once the vault is known and the telemetry
-  // is loaded, so the ceiling is armed before either is waited for.
+  // Records an expired ceiling: set once the vault is known, before any
+  // search group is waited for.
   let recordExpiry: (() => void) | null = null;
   const disarm = armProcessCeiling({ ceilingMs, onExpire: () => recordExpiry?.() });
   try {
@@ -399,60 +403,63 @@ async function main(): Promise<void> {
     const target = resolveHookTarget();
     if (target === null) return;
     const vault = target.vault;
-    const { emitRecallTelemetry, SEARCH_CONFIG_MEMBERS } = await (
-      await import("../src/core/search/index.ts")
-    )
-      .openSearch()
-      .groups("recallTelemetry", "config");
-    recordExpiry = () =>
-      recordDecision(
-        vault,
-        { kind: "error", fault: RECALL_INJECT_FAULT.hookCeilingExceeded },
-        { emitRecallTelemetry },
-      );
     const configPath = defaultConfigPath();
-
-    const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
+    // Until the telemetry is loaded a decision reaches the local audit line only.
+    let record = (decision: RecallInjectDecision, details: HookDetails = {}): void =>
+      auditDecision(vault, decision, details);
+    recordExpiry = () => record({ kind: "error", fault: RECALL_INJECT_FAULT.hookCeilingExceeded });
     const { caps, invalid } = resolveRecallInjectCaps(configPath);
-    const { sets: delivered, ledgerRead } = deliveredSetsFor(vault, configPath, sessionId);
-    const sliceConfig = slicesFor(vault);
-
-    const decisionFilter = await decisionFilterFor(configPath, vault);
-    const searchOperations = await searchConfigOperations(configPath);
-    const decision = await decideRecallInject(
-      prompt,
-      defaultRecallRetriever(
+    let searchOperations: SearchConfigOperations;
+    let configMembers: Pick<SearchGroupsOf<"config">, "SEARCH_CONFIG_MEMBERS">;
+    let retriever: ReturnType<typeof defaultRecallRetriever>;
+    try {
+      const search = (await import("../src/core/search/index.ts")).openSearch();
+      const members = await search.groups("recallTelemetry", "config");
+      record = (decision, details) => recordDecision(vault, decision, members, details);
+      configMembers = members;
+      searchOperations = await searchConfigOperations(configPath);
+      // The retriever's own group, loaded here so that its load is not paid
+      // out of the retrieval budget. An empty prompt retrieves nothing.
+      if (prompt.trim().length > 0) await search.crossVault();
+      retriever = defaultRecallRetriever(
         configPath,
         vault,
         restrictToOwner,
         processDirsEnv(),
         searchOperations,
         reindexStartInput(),
-        { SEARCH_CONFIG_MEMBERS },
+        configMembers,
         caps.maxNotes,
-      ),
-      {
-        ...caps,
-        ...(decisionFilter !== undefined
-          ? {
-              decisionFilter,
-              // The decision wait ends at half the ceiling: on a hung
-              // provider the brief goes out without the model's filter
-              // instead of being lost to the ceiling.
-              decisionWaitLeftMs: () => decisionWaitMs(ceilingMs, Date.now() - startedAt),
-            }
-          : {}),
-        ...(sliceConfig.slices.length > 0
-          ? {
-              slices: sliceConfig.slices,
-              sliceRetriever: sliceRetrieverFor(configPath, vault, searchOperations, {
-                SEARCH_CONFIG_MEMBERS,
-              }),
-            }
-          : {}),
-        ...delivered,
-      },
-    );
+      );
+    } catch (exc) {
+      record(recallLoadError(exc));
+      return;
+    }
+
+    const sessionId = isRealSessionId(payload.session_id) ? payload.session_id : null;
+    const { sets: delivered, ledgerRead } = deliveredSetsFor(vault, configPath, sessionId);
+    const sliceConfig = slicesFor(vault);
+
+    const decisionFilter = await decisionFilterFor(configPath, vault);
+    const decision = await decideRecallInject(prompt, retriever, {
+      ...caps,
+      ...(decisionFilter !== undefined
+        ? {
+            decisionFilter,
+            // The decision wait ends at half the ceiling: on a hung
+            // provider the brief goes out without the model's filter
+            // instead of being lost to the ceiling.
+            decisionWaitLeftMs: () => decisionWaitMs(ceilingMs, Date.now() - startedAt),
+          }
+        : {}),
+      ...(sliceConfig.slices.length > 0
+        ? {
+            slices: sliceConfig.slices,
+            sliceRetriever: sliceRetrieverFor(configPath, vault, searchOperations, configMembers),
+          }
+        : {}),
+      ...delivered,
+    });
     const hookDetails = {
       ...(invalid.length > 0 ? { config_invalid: invalid } : {}),
       ...(sliceConfig.invalid ? { slices_config: "invalid" } : {}),
@@ -468,7 +475,7 @@ async function main(): Promise<void> {
     };
     recordTokenImpact(vault, configPath, decision);
     if (decision.kind !== "inject") {
-      recordDecision(vault, decision, { emitRecallTelemetry }, hookDetails);
+      record(decision, hookDetails);
       return;
     }
 
@@ -483,12 +490,7 @@ async function main(): Promise<void> {
     // will repeat these notes) leaves evidence on the same line.
     const recorded =
       delivered === null || sessionId === null || recordInjected(vault, sessionId, decision);
-    recordDecision(
-      vault,
-      decision,
-      { emitRecallTelemetry },
-      recorded ? hookDetails : { ...hookDetails, ledger_recorded: false },
-    );
+    record(decision, recorded ? hookDetails : { ...hookDetails, ledger_recorded: false });
   } finally {
     disarm();
   }

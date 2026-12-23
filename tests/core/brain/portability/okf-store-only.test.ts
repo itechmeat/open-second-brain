@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { appendLogEvent } from "../../../../src/core/brain/log.ts";
 import {
   buildOkfBundle,
-  importOkfBundle,
   readOkfBundle,
   writeOkfBundle,
 } from "../../../../src/core/brain/portability/okf.ts";
@@ -32,6 +31,7 @@ import { StoreUnavailableError } from "../../../../src/core/store/read/protectio
 import { copySharedLogIntoPrivate, logShardsOf } from "../../store/fixtures/log-shards.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { switchDevice } from "../store-only/fixtures.ts";
+import { importOkfBundleGuarded as importOkfBundle } from "../../../helpers/view-guard.ts";
 
 let env: StoreEnv;
 

@@ -35,6 +35,7 @@ import {
   MigrationInProgressError,
   type MigrationRefusalRecorder,
   recordMigrationRefusals,
+  StoppedAfterWriteError,
 } from "../core/migration-gate.ts";
 import {
   migrationInProgressRefusal,
@@ -591,9 +592,13 @@ export class MCPServer {
     gateRefusal: MigrationInProgressError | null = null,
   ): unknown {
     // A store migration running on this machine refuses like a freeze,
-    // also when the handler reported the refusal as an error of its own.
+    // also when the handler reported the refusal as an error of its own;
+    // a bundle that was applied and only not archived says so itself.
     if (exc instanceof MigrationInProgressError) return migrationInProgressRefusal(tool.name, exc);
-    if (gateRefusal !== null && !(exc instanceof VaultFrozenError)) {
+    if (
+      gateRefusal !== null &&
+      !(exc instanceof VaultFrozenError || exc instanceof StoppedAfterWriteError)
+    ) {
       return migrationInProgressRefusal(tool.name, gateRefusal);
     }
     if (!(exc instanceof VaultFrozenError) || this.vault === null) return exc;

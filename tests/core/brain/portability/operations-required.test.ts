@@ -6,7 +6,7 @@
  * (`restore-policy-required.test.ts`).
  */
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
@@ -27,19 +27,29 @@ import {
   selectKnowledgePack,
   uninstallKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { PREFERENCE_RESTORE_MEMBERS } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { aggregateSources } from "../../../../src/core/brain/portability/sources.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
+import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 
+const { importOkfBundle } = await openPortability().okf();
 const mkTemp = tempDirs();
 type Policy = typeof testPortabilityPolicy;
 
 const ROWS = ["legacyMemoryPage", "storeMemoryPages", "parsePreferenceMeta"];
 const SOURCES = ["memoryFolderPages", "parseSignalPage"];
-const GRAPH = ["loadVaultMap", "resolveTokens", "getBrainSettingAt", "carryOverBrainSetting"];
+const VIEW = ["viewFolderRefusalWith"];
+const GRAPH = [
+  "loadVaultMap",
+  "resolveTokens",
+  "getBrainSettingAt",
+  "carryOverBrainSetting",
+  ...VIEW,
+];
 const PACK = { preferences: [], okf: { pages: [] } } as never;
 
 const CASES: ReadonlyArray<{
@@ -89,7 +99,7 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "installKnowledgePack",
-    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS],
+    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS, ...VIEW],
     run: (vault, policy) =>
       installKnowledgePack(
         vault,
@@ -105,9 +115,24 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "uninstallKnowledgePack",
-    members: ["memoryFolderPages"],
+    members: ["memoryFolderPages", ...VIEW],
     run: (vault, policy) =>
-      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, { policy, confirm: true }),
+      uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, {
+        policy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: join(vault, "config.yaml"),
+        confirm: true,
+      }),
+  },
+  {
+    name: "importOkfBundle",
+    members: VIEW,
+    run: (vault, policy) =>
+      importOkfBundle(vault, { pages: [] } as never, {
+        policy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: join(vault, "config.yaml"),
+      }),
   },
 ];
 
@@ -120,27 +145,24 @@ function freshVault(): string {
   return vault;
 }
 
-const treeOf = (vault: string): ReadonlyArray<string> =>
-  readdirSync(vault, { recursive: true }).map(String).toSorted();
-
 for (const { name, members, run } of CASES) {
   describe(name, () => {
     test("refuses a missing value before any write", () => {
       const vault = freshVault();
-      const before = treeOf(vault);
+      const before = digestVaultTree(vault);
       expect(() => run(vault, undefined as never)).toThrow("missing the policy value");
-      expect(treeOf(vault)).toEqual(before);
+      expect(digestVaultTree(vault)).toEqual(before);
     });
 
     test.each([...members])("refuses a value without %s by name", (member) => {
       const vault = freshVault();
-      const before = treeOf(vault);
+      const before = digestVaultTree(vault);
       const lacking: Record<string, unknown> = { ...testPortabilityPolicy };
       delete lacking[member];
       const call = (): unknown => run(vault, lacking as never);
       expect(call).toThrow(TypeError);
       expect(call).toThrow(`requires the policy operation ${member} from the caller`);
-      expect(treeOf(vault)).toEqual(before);
+      expect(digestVaultTree(vault)).toEqual(before);
     });
   });
 }

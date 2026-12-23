@@ -146,7 +146,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "scaffold-stub", "write", "Ghost", "--json"],
     answer: { ok: true, target: "Ghost", path: "Ghost.md", applied: false },
     opens: true,
-    pin: 434,
+    pin: 429,
     base: 447,
   },
   {

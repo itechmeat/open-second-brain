@@ -58,6 +58,12 @@ const CLASSES: ReadonlyArray<{
     fields: { root: "/old" },
   },
   {
+    name: "StoreFormatError",
+    legacy: storeOpen,
+    make: () => new door.StoreFormatError("/r/shared/store.json", 2, null),
+    fields: { path: "/r/shared/store.json", storeId: null },
+  },
+  {
     name: "StoreInitRefusal",
     legacy: storeInit,
     make: () => new door.StoreInitRefusal("exists", "there"),
@@ -126,6 +132,7 @@ describe("the door's error classes", () => {
   test("the open errors keep their hierarchy", () => {
     for (const name of [
       "NoStoreError",
+      "StoreFormatError",
       "StoreIdentityError",
       "HeldPartitionLostError",
       "LinkedVaultStoreFolderError",

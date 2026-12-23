@@ -754,6 +754,7 @@
         "core/brain/sessions",
         "core/decision-model",
         "core/delivery",
+        "core/dream",
         "core/egress",
         "core/fs",
         "core/integrity",
@@ -764,7 +765,7 @@
         "core/sources",
         "core/store-engine",
         "core/text",
-        "core/upkeep"
+        "core/view"
       ]
     },
     {

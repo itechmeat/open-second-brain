@@ -36,7 +36,6 @@
 {"rule":"D1","file":"src/core/upkeep/hygiene/members-at-reach.ts","target":"src/core/rules/preference-store.ts"}
 {"rule":"D1","file":"src/core/upkeep/hygiene/scan.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"src/core/upkeep/hygiene/scan.ts","target":"src/core/rules/rule-subject-summary.ts"}
-{"rule":"D1","file":"src/core/upkeep/init-store.ts","target":"src/core/dream/owner/create.ts"}
 {"rule":"D1","file":"src/core/upkeep/lint-consolidate.ts","target":"src/core/brain/policy/signals/lint-kinds.ts"}
 {"rule":"D1","file":"src/core/upkeep/lint-consolidate.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"src/core/upkeep/lint-consolidate.ts","target":"src/core/rules/preference-store.ts"}

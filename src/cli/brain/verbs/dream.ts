@@ -133,6 +133,7 @@ function printStepResult(result: DreamStepResult): void {
   }
   ok(`scanned: ${result.scanned}`);
   ok(`enriched: ${result.enriched}`);
+  for (const page of result.skipped) ok(`left as it was: ${page.path}: ${page.reason}`);
   if (result.pages.length > 0) ok(`pages: ${result.pages.join(", ")}`);
 }
 

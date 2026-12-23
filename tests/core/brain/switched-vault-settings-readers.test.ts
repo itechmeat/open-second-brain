@@ -145,7 +145,6 @@ describe("settings readers on a switched vault", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

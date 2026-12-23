@@ -194,7 +194,7 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       authority: "human",
       force: false,
     });
-    const look = lookAtDreamOwner(store, { place: testPlace(b.configPath) });
+    const look = lookAtDreamOwner(store, { vault: b.vault, place: testPlace(b.configPath) });
     return [
       taken.status,
       look.settled,

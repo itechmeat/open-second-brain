@@ -57,6 +57,7 @@ import {
   parseFrontmatterWithNotices,
   writeFrontmatterAtomic,
 } from "../vault.ts";
+import { isViewPageText } from "../fs-atomic.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 import { MAINTENANCE_LANE_REACH } from "../graph/transport-reach.ts";
@@ -398,6 +399,15 @@ export function planPrivacyMarkerRestamp(
           Object.freeze({
             path: candidate.path,
             reason: `page could not be re-read before the write (${code})`,
+          }),
+        );
+        continue;
+      }
+      if (isViewPageText(raw)) {
+        skipped.push(
+          Object.freeze({
+            path: candidate.path,
+            reason: "a page of the human view, written by the view writer only",
           }),
         );
         continue;

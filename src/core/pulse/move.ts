@@ -107,7 +107,11 @@ function moveLocked(
         body: plan.record.body,
       },
     ],
-    { store, ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}) },
+    {
+      store,
+      sharedOnly: true,
+      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    },
   );
   return {
     kind: "moved",

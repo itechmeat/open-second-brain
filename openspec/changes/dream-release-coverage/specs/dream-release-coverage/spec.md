@@ -27,6 +27,11 @@ The dream owner's device SHALL write a release only when no line of its coverage
 - **WHEN** the owner covers one more window after the line that cannot be read
 - **THEN** the next release is written and names that window
 
+#### Scenario: A body arrives while the release looks
+
+- **WHEN** the body of the last coverage record arrives between two looks of one release
+- **THEN** the release names that window or is refused, and never names an earlier one
+
 #### Scenario: A plan body is missing
 
 - **WHEN** the body of a window plan never arrives and every coverage record can be read
@@ -59,6 +64,21 @@ The device that becomes the owner after a release SHALL run no window until the 
 - **THEN** the next pass goes on from the windows this device holds
 - **AND** the status says that windows of the previous owner may be missing
 
+#### Scenario: The role is taken by force after a release to nobody
+
+- **WHEN** a device runs `o2b dream owner --here --force` while a release left the brain without an owner
+- **THEN** it becomes the owner and its next pass does not wait for the window that release names
+
+#### Scenario: Force on a brain that never had an owner
+
+- **WHEN** a device runs `o2b dream owner --here --force` on a brain that never had an owner
+- **THEN** it becomes the owner by a plain claim, and the command says that nothing was forced
+
+#### Scenario: The forced owner gives the role up
+
+- **WHEN** a device that took the role by force releases it to nobody
+- **THEN** the force ends with its ownership, and a missing private part of another device's admission is waited for again
+
 ### Requirement: A stopped brain is not written by a pass
 
 A live dream pass, a staged route that writes, a dream step that writes and a change of the work queue SHALL be refused before their first write while the vault is frozen, or while a store migration of it, the rollback or the removal of its legacy tree holds this machine. With no vault, a migration of any vault of the machine SHALL refuse them. The vault and the store SHALL stay as they were, except that a freeze records the refusal in the log.
@@ -87,6 +107,23 @@ A pass refused on a stopped brain SHALL NOT hand the owner role over, spend the 
 - **WHEN** a session starts while a migration holds the machine
 - **THEN** no dream worker is started and no retry time is set
 - **AND** the first check after the migration starts the worker
+
+#### Scenario: A request waits on a stopped brain
+
+- **WHEN** a request is pending and the owner's device looks at the role while the brain is stopped
+- **THEN** the owner status and the doctor name the stop as the reason the request stays pending
+- **AND** for a stop that does not end by itself they name what ends it
+- **AND** `o2b dream owner --release` and `--here --force`, the explicit moves, still move the role
+
+#### Scenario: The migration began between a staged pass and its archive
+
+- **WHEN** the pass of `o2b brain dream apply` is done and moving the bundle is refused
+- **THEN** the error says that the bundle was applied and how to remove it, from the command and from the tool
+
+#### Scenario: The role moved between a staged pass and its archive
+
+- **WHEN** the pass of `o2b brain dream apply` is done and another device holds the role before the bundle is moved
+- **THEN** the refusal keeps the code `dream_not_owner`, says that the bundle was applied and names the device to remove it on
 
 #### Scenario: The migration began during the pass
 
