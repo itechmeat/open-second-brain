@@ -231,6 +231,7 @@ function validateRoot(root: string): {
 
 function doorPreview(root: string): Report {
   const result = relocate(["doors", "--dry-run", "--json"], root);
+  expect(result.report.refusals).toEqual([]);
   expect(result.exitCode).toBe(0);
   return result.report;
 }
