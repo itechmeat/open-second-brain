@@ -122,6 +122,23 @@ async function toolBrainDoctor(
     .groups("config", "stamp");
   // One value for the whole call: the index path and the pass.
   const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
+  // Where the index lives depends on the store: one that does not open is a
+  // finding of the pass, which then runs without the index checks.
+  const indexPath = (): string | undefined => {
+    const configPath = ctx.configPath ?? defaultConfigPath();
+    try {
+      return resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+        searchOperations,
+      }).dbPath;
+    } catch (err) {
+      if (lookAtConfiguredStore(configPath) === "damaged") return undefined;
+      throw err;
+    }
+  };
   if (repair) {
     const outcome = applyRepair(ctx.vault, {
       policy,
@@ -145,13 +162,7 @@ async function toolBrainDoctor(
       // The index-backed findings (`tier-drift`, `freshen-failing`) join
       // the plan as they join the report below. `tier-drift` is counted
       // over `readable`, so a withheld drifted page adds nothing to it.
-      dbPath: resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: ctx.vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations,
-      }).dbPath,
+      dbPath: indexPath(),
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
       // caller both read and REWROTE another owner's preferences
@@ -172,23 +183,6 @@ async function toolBrainDoctor(
     return { format, repair: outcome };
   }
 
-  // Where the index lives depends on the store: one that does not open is a
-  // finding of the pass, which then runs without the index checks.
-  const indexPath = (): string | undefined => {
-    const configPath = ctx.configPath ?? defaultConfigPath();
-    try {
-      return resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault,
-        configPath,
-        searchOperations,
-      }).dbPath;
-    } catch (err) {
-      if (lookAtConfiguredStore(configPath) === "damaged") return undefined;
-      throw err;
-    }
-  };
   const result = runDoctor(
     vault,
     {
@@ -427,6 +421,7 @@ async function toolBrainHealth(
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
       reach: contextReach(ctx),
+      issuesOnly: true,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -549,6 +544,7 @@ async function toolBrainStatus(
           policy,
           env: callerEnv(),
           ...options,
+          issuesOnly: true,
           ...(bounded && readable !== undefined ? { readable } : {}),
           reach: contextReach(ctx),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

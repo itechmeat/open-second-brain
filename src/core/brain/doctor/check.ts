@@ -100,7 +100,7 @@ export interface DoctorCheckContext {
   readonly withholdsPrivate?: boolean;
   /**
    * The caller reads the pass's errors and warnings alone and drops its
-   * advice (a repair and its preview). A check that only advises and
+   * advice (a repair and its preview, a count, a semantic verdict). A check that only advises and
    * keeps a result on this machine for that is not run for it. Absent
    * reads as false.
    */

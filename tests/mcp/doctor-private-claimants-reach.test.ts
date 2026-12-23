@@ -72,6 +72,21 @@ const CASES: ReadonlyArray<Case> = [
     localNames: ["pref-a0.md"],
   },
   {
+    title: "a relation to an entity only a private file carries",
+    shared: {
+      [`${PEOPLE}/open.md`]: personPage("open", "Alan Open").replace(
+        "status:",
+        'related: "[[closed]]"\nstatus:',
+      ),
+      [`${PEOPLE}/other.md`]: personPage("other", "Berta Other").replace(
+        "status:",
+        'related: "[[nowhere]]"\nstatus:',
+      ),
+    },
+    reserved: { [`${PEOPLE}/closed.md`]: personPage("closed", "Ada Closed", { reserved }) },
+    localNames: ["other declares 'related: [[nowhere]]'"],
+  },
+  {
     title: "a person a private record names as well",
     shared: { [`${PEOPLE}/ent-people-ada.md`]: personPage("ent-people-ada", "Ada Lovelace") },
     reserved: {

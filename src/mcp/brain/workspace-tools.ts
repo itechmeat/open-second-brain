@@ -256,6 +256,7 @@ async function toolBrainTrigger(
             policy,
             env: callerEnv(),
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

@@ -23,6 +23,7 @@ import {
   buildEntityIndex,
   conflictClaimants,
   ENTITY_CONFLICT_KIND,
+  entityIndexOver,
   type EntityIndex,
 } from "../../claims/entities/index-builder.ts";
 import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../claims/entities/person-nicknames.ts";
@@ -308,8 +309,12 @@ export const entityRegistryCheck: DoctorCheck = {
       });
     }
 
-    const knownIds = new Set(index.entities.map((e) => e.id));
-    for (const entity of index.entities) {
+    // Over the entities the caller may read, as every comparison here: an
+    // id only a withheld record carries answers as an unknown one.
+    const admitted =
+      keep === undefined ? index : entityIndexOver(index, (entity) => keep(entity.path));
+    const knownIds = new Set(admitted.entities.map((e) => e.id));
+    for (const entity of admitted.entities) {
       for (const edge of entity.relations) {
         if (knownIds.has(edge.target)) continue;
         issues.push({

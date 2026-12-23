@@ -56,8 +56,8 @@ export const disciplineDoctorCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
     if (withholdsPrivate(ctx)) return;
-    // This check only advises, and a miss writes its cache: a repair and
-    // its preview, which drop the advice, leave the machine state alone.
+    // This check only advises, and a miss writes its cache: a repair, its
+    // preview and a count, which drop the advice, leave the machine state alone.
     if (ctx.issuesOnly === true) return;
     if (ctx.vault === null || !brainConfigExists(ctx.vault, ctx.configPath)) return;
     const config = loadBrainConfig(ctx.vault, ctx.configPath).discipline_report;

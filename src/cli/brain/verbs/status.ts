@@ -50,6 +50,7 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
             policy,
             env: process.env,
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

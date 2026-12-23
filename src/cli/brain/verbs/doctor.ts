@@ -279,13 +279,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
             configPath: config ?? defaultConfigPath(),
-            dbPath: resolveSearchConfig({
-              protectToOwner: restrictToOwner,
-              platformDirsEnv: processDirsEnv(),
-              vault,
-              configPath: config ?? defaultConfigPath(),
-              searchOperations,
-            }).dbPath,
+            dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
             searchOperations,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
@@ -318,13 +312,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         dryRun,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
-        dbPath: resolveSearchConfig({
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          vault,
-          configPath: config ?? defaultConfigPath(),
-          searchOperations,
-        }).dbPath,
+        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
       });
