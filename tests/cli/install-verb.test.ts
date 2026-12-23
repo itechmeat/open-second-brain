@@ -414,7 +414,7 @@ describe("o2b uninstall --target X", () => {
  */
 describe("a host route loads at most the files it loaded before the doors", () => {
   const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
-    { args: ["--version"], exitCode: 0, limit: 122 },
+    { args: ["--version"], exitCode: 0, limit: 9 },
     { args: ["doctor"], exitCode: 1, limit: 234 },
     { args: ["doctor", "--readiness"], exitCode: 1, limit: 476 },
     { args: ["install"], exitCode: 0, limit: 428 },

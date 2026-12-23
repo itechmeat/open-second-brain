@@ -30,6 +30,8 @@
   ],
   "src/cli/topic.ts": ["src/core/maintenance/board-dream-work.ts"],
   "src/core/pages/html-state.ts": ["src/core/board/open.ts"],
+  "src/core/topics/decide-auto.ts": ["src/core/topics/read.ts"],
+  "src/core/topics/dream-topic-step.ts": ["src/core/topics/read.ts"],
   "src/mcp/dream-executor.ts": ["src/core/project-history/git/reader.ts"],
   "src/mcp/index.ts": [
     "src/core/board/open.ts",

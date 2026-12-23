@@ -230,7 +230,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "backlog-nudge",
     event: "SessionStart",
-    pin: 294,
+    pin: 292,
     base: 294,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_BACKLOG_NUDGE_ENABLED: "true" },
@@ -238,7 +238,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "log-catchup", event: "SessionStart", pin: 221, base: 223 },
   { name: "view-render", event: "SessionStart", pin: 481, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 234, base: 511 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 232, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 263, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 80, base: 160 },
   {
