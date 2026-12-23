@@ -341,11 +341,12 @@ async function answer(reach: TransportReach, cacheEnabled: boolean): Promise<str
 }
 
 test.each([
-  ["reserved", "visibility: [private]\n", "status: active"],
-  ["reserved and quarantined", "visibility: [private]\n", "status: quarantine"],
+  ["reserved", "status: active"],
+  ["reserved and archived", "status: archived"],
+  ["reserved and quarantined", "status: quarantine"],
 ])(
   "an entity %s between two cached searches is named in neither its reasons nor its order",
-  async (_how, reserved, status) => {
+  async (_how, status) => {
     const { entity } = upsertEntity(tmp.vault, {
       category: "people",
       name: "Robert Smith",
@@ -368,7 +369,7 @@ test.each([
     expect(text).toContain("status: active");
     writeFileSync(
       entity.path,
-      text.replace("---\n", `---\n${reserved}`).replace("status: active", status),
+      text.replace("---\n", "---\nvisibility: [private]\n").replace("status: active", status),
     );
 
     const uncached = await answer(remote, false);
