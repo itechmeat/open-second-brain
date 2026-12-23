@@ -314,7 +314,7 @@ export async function applyHygienePlan(
   let onlyReachRefusals = true;
   for (const finding of plan.selected) {
     try {
-      assertHygieneActionAtReach(vault, finding, opts.now, opts.configPath, opts.policy);
+      assertHygieneActionAtReach(vault, finding, opts.configPath, opts.policy);
       applied.push(await executeFinding(vault, finding, opts, snapshotGate));
     } catch (error) {
       if (error instanceof MissingOperationError) throw error;
