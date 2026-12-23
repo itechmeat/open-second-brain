@@ -682,6 +682,7 @@ function collectDoctorIssues(
       ...(readable !== undefined ? { readable } : {}),
       ...(dbPath !== undefined ? { dbPath } : {}),
       withholdsPrivate,
+      issuesOnly: true,
       // The repair reads the findings' codes, counts and referenced pages,
       // never their wording, and the gate mode is read for wording alone.
       readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
