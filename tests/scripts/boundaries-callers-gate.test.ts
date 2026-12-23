@@ -369,7 +369,7 @@ describe("the form of the files", () => {
       "line 3 is no source file of a flat root",
       false,
     ],
-    ["a bare carriage return", good.replace("\n", "\r"), "holds a bare carriage return", false],
+    ["a bare carriage return", `${SERVED}\r${FLAT}\n`, "holds a bare carriage return", false],
   ] as const) {
     test(`${name} is malformed, and the update ${readable ? "repairs" : "refuses"} it`, () => {
       const root = copyOf(base);
