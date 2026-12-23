@@ -23,7 +23,8 @@
  * and the last three exist because the first two are a list of places:
  * it lives under one of {@link VAULT_WRITE_ROOTS}, or it is one of
  * {@link VAULT_WRITER_FILES}, or it imports the vault-location
- * vocabulary ({@link VAULT_VOCABULARY_IMPORT_RE}), or it NAMES a vault
+ * vocabulary ({@link VAULT_VOCABULARY_IMPORT_RE}, or by a door
+ * {@link VAULT_VOCABULARY_DOOR_RE}), or it NAMES a vault
  * location itself - a `join(` rooted on a vault argument
  * ({@link VAULT_ROOT_JOIN_RE}), or the derived-store directory as a bare
  * literal ({@link DERIVED_STORE_LITERAL_RE}).
@@ -175,6 +176,15 @@ const VAULT_WRITER_FILES: ReadonlyArray<string> = Object.freeze([
  */
 const VAULT_VOCABULARY_IMPORT_RE =
   /(?:^[ \t]*import\b[^;]*?\bfrom|\bimport\s*\(\s*)\s*"\.(?:[^"]*\/)?(?:paths|path-constants|surfaces)\.ts"/m;
+
+/**
+ * The same vocabulary through a door. The root folder of the Brain and the
+ * folder of the store in a vault are declared in `core/fs`, so a module
+ * that takes one of the two names from a door addresses the vault as much
+ * as one that imports `path-constants.ts`.
+ */
+const VAULT_VOCABULARY_DOOR_RE =
+  /^[ \t]*import\s*\{[^}]*\b(?:BRAIN_ROOT_REL|STORE_VAULT_DIR)\b[^}]*\}\s*from\s*"\.[^"]*\/index\.ts"/m;
 
 /**
  * A path built from a vault root by hand, which is what `doctor.ts` does
@@ -372,6 +382,54 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "mode of every folder down to one custody file at a time (a keyfile being adopted into the " +
       "machine store, a secret file being copied out of a legacy tree); the bytes go through " +
       "the shared atomic writer, owner-only from the first one.",
+  },
+  "src/core/reliability/audit.ts": {
+    categories: [C.appendOnlyLedger],
+    calls: ["writeFileSync"],
+    reason:
+      "one line per audited operation, written on a descriptor opened for append to this device's " +
+      "own week shard and flushed before it is closed; the audit is evidence of what already ran, " +
+      "so a rewrite through a shared writer could lose the earlier lines it is appended to.",
+  },
+  "src/core/store/safe-fs.ts": {
+    categories: [C.lifecycleMove, C.retentionDelete],
+    calls: ["unlinkSync"],
+    reason:
+      "the symlink-safe file layer below the store removes the leftover of a stopped write before " +
+      "it creates its own temp file under that exact name; a folder there is refused, and the " +
+      "record or blob bytes are written by the caller on the descriptor it gets back.",
+  },
+  "src/core/store-migration/auto-removal-notice.ts": {
+    categories: [C.retentionDelete],
+    calls: ["rmSync"],
+    reason:
+      "forgets the device-local record of the automatic removal of the legacy tree, which lies in " +
+      "the machine's state folder and never in the vault; the record itself is written through " +
+      "the shared atomic writer.",
+  },
+  "src/core/store-migration/relocation-surface.ts": {
+    categories: [C.retentionDelete],
+    calls: ["rmSync"],
+    reason:
+      "drops the device-local record of an earlier run of the move into the vault once a further " +
+      "run settled it; the record lies in the machine's state folder and is written through the " +
+      "shared atomic writer.",
+  },
+  "src/core/view/page-io.ts": {
+    categories: [C.sharedWriterItself, C.lifecycleMove, C.retentionDelete],
+    calls: [
+      "copyFileSync",
+      "linkSync",
+      "renameSync",
+      "rmdirSync",
+      "symlinkSync",
+      "unlinkSync",
+      "writeSync",
+    ],
+    reason:
+      "this module IS the writer of the human view: it captures the bytes on disk by a rename " +
+      "before it links the new render into place, so an edit a sync tool delivers in between is " +
+      "kept; the shared atomic writer replaces a file without keeping what it replaced.",
   },
   "src/core/store/lane-pages.ts": {
     categories: [C.lifecycleMove, C.retentionDelete],
@@ -1380,6 +1438,7 @@ function addressesVault(path: string, views: LexedSource): boolean {
   if (VAULT_WRITE_ROOTS.some((root) => path.startsWith(root))) return true;
   if (VAULT_WRITER_FILES.includes(path)) return true;
   if (VAULT_VOCABULARY_IMPORT_RE.test(views.withoutComments)) return true;
+  if (VAULT_VOCABULARY_DOOR_RE.test(views.withoutComments)) return true;
   if (DERIVED_STORE_LITERAL_RE.test(views.withoutComments)) return true;
   return VAULT_ROOT_JOIN_RE.test(views.code);
 }
@@ -1639,8 +1698,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 99 -> 100: `src/core/store-migration/freeze-carry.ts` removes the marker of a lifted freeze and opens an unreadable one.
  * 100 -> 101: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 101 -> 100: `src/core/store-migration/transition-watermark.ts` writes the watermark through the shared atomic writer, owner-only.
+ * 100 -> 105: the audit ledger, the symlink-safe file layer of the store, two device-local records of the store migration and the page writer of the human view join when the vocabulary is read through a door as well; none of the five is a new write.
  */
-const DIRECT_WRITE_ROWS = 100;
+const DIRECT_WRITE_ROWS = 105;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -1945,8 +2005,11 @@ const DIRECT_WRITE_ROWS = 100;
  * marker a migration carries and a rollback brings back.
  * 135 -> 136: `src/core/store-migration/transition-watermark.ts` writes the
  * watermark of the transition import whole, owner-only.
+ * 136 -> 138: the two device-local records of the store migration
+ * (`auto-removal-notice.ts`, `relocation-surface.ts`) join when the
+ * vocabulary is read through a door as well.
  */
-const SHARED_HELPER_ROWS = 136;
+const SHARED_HELPER_ROWS = 138;
 
 // ----- Origin-channel coverage boundary (Unit C) ----------------------------
 
@@ -2090,8 +2153,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 98 -> 99: the freeze marker a migration carries (`src/core/store-migration/freeze-carry.ts`), a stop signal and no note.
  * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  * 100 -> 99: the watermark of the transition import (`src/core/store-migration/transition-watermark.ts`) goes through the shared atomic writer.
+ * 99 -> 104: the five modules that join when the vocabulary is read through a door as well; none writes a note a channel is stamped on.
  */
-const UNSTAMPED_DIRECT_ROWS = 99;
+const UNSTAMPED_DIRECT_ROWS = 104;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same
@@ -2272,8 +2336,9 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * it was written with.
  * 130 -> 131: the freeze marker a migration carries, a stop signal and no note.
  * 131 -> 132: the watermark of the transition import, device-local, and no note.
+ * 132 -> 134: two device-local records of the store migration, and no note.
  */
-const UNSTAMPED_SHARED_ROWS = 132;
+const UNSTAMPED_SHARED_ROWS = 134;
 
 describe("in-vault write-site census", () => {
   test("every direct-fs write site carries a written exclusion", () => {

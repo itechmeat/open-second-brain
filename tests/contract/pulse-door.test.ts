@@ -75,7 +75,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
       "identity.ts",
       "language-rule.ts",
       "notice-rule.ts",
-      "outcomes.ts",
       "rename.ts",
       "replace-plan.ts",
     ],

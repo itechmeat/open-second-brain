@@ -278,7 +278,6 @@ const PROCESS_IDENTITY = "src/core/runtime/process-identity.ts";
 const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/brain/idempotency-ledger.ts", PLATFORM_DIRS, "remainder-owner"),
   storage("src/core/brain/ledger-shards.ts", CONFIG, "remainder-owner"),
-  storage("src/core/brain/log.ts", CONFIG, "remainder-owner"),
   storage("src/core/migration-gate.ts", PLATFORM_DIRS, "remainder-owner"),
   storage("src/core/migration-gate.ts", PROCESS_ALIVE, "lock-injected"),
   storage("src/core/migration-gate.ts", PROCESS_IDENTITY, "lock-injected", "unlisted"),
@@ -291,7 +290,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/state/layout.ts", PLATFORM_DIRS, "remainder-owner", "unlisted"),
   storage("src/core/state/state-moves.ts", "src/core/runtime/owner-acl.ts", "acl-injected"),
   storage("src/core/store/content-write-gates.ts", PLATFORM_DIRS, "engine-adopted"),
-  storage("src/core/store/device-roster.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/device-state-scan.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/dual-write.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/fresh-switch.ts", CONFIG, "engine-adopted"),
@@ -301,7 +299,6 @@ const EXCEPTIONS: ReadonlyArray<ExceptionRecord> = [
   storage("src/core/store/process-lock.ts", PROCESS_ALIVE, "lock-injected"),
   storage("src/core/store/process-lock.ts", PROCESS_IDENTITY, "lock-injected"),
   storage("src/core/store/reference-privacy.ts", PLATFORM_DIRS, "engine-adopted"),
-  storage("src/core/store/shard-list.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/store-identity.ts", PLATFORM_DIRS, "engine-adopted"),
   storage("src/core/store/store-location.ts", CONFIG, "engine-adopted"),
   storage("src/core/store/store-only.ts", CONFIG, "engine-adopted"),
