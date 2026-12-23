@@ -10,7 +10,9 @@ import { dirname, join, relative } from "node:path";
 
 import { clockFilePath } from "../../src/core/store/clock-store.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { takesConfigFlag } from "../../src/core/paths/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { runCli, type RunResult } from "../helpers/run-cli.ts";
 import { brainEntries, makeTwoBrains, type Brain, type TwoBrains } from "../helpers/two-brains.ts";
 
@@ -105,7 +107,14 @@ describe("a printed command", () => {
     const { steps } = JSON.parse(out.stdout) as { steps: { command: string | null }[] };
     const commands = steps.flatMap(({ command }) => (command === null ? [] : [command]));
     expect(commands).toContain(`o2b search index --config ${b.given.configPath}`);
-    expect(commands.filter((command) => !command.includes(b.given.configPath))).toEqual([]);
+    const plain = commands.filter((command) => !command.includes(b.given.configPath));
+    if (IS_WINDOWS) {
+      // Windows has no one variable form both shells read alike.
+      expect(plain.length).toBeGreaterThan(0);
+      expect(plain.filter((command) => takesConfigFlag(command))).toEqual([]);
+    } else {
+      expect(plain).toEqual([]);
+    }
   });
 
   test("a sentence that names a command is followed by the configuration it needs", async () => {
@@ -121,9 +130,13 @@ describe("a printed command", () => {
         .join("\n"),
     );
     expect(named).toBe(true);
-    expect(doctor.stderr).toContain(`OPEN_SECOND_BRAIN_CONFIG=${b.given.configPath}`);
+    expect(doctor.stderr).toContain(
+      IS_WINDOWS
+        ? `OPEN_SECOND_BRAIN_CONFIG to this path, without quotes: ${b.given.configPath}`
+        : `OPEN_SECOND_BRAIN_CONFIG=${b.given.configPath}`,
+    );
     // Nothing named, nothing said.
-    expect((await run(b, args)).stderr).not.toContain("OPEN_SECOND_BRAIN_CONFIG=");
+    expect((await run(b, args)).stderr).not.toContain("OPEN_SECOND_BRAIN_CONFIG");
   });
 });
 
@@ -136,7 +149,11 @@ describe("a command that hands its configuration on by itself", () => {
     const out = await run(b, args);
     expect(out.returncode).toBe(1);
     expect(`${out.stdout}${out.stderr}`).toContain("o2b store clock restore");
-    expect(out.stderr).toContain(`set OPEN_SECOND_BRAIN_CONFIG=${b.given.configPath}`);
+    expect(out.stderr).toContain(
+      IS_WINDOWS
+        ? `set OPEN_SECOND_BRAIN_CONFIG to this path, without quotes: ${b.given.configPath}`
+        : `set OPEN_SECOND_BRAIN_CONFIG=${b.given.configPath}`,
+    );
   });
 
   test("is refused when a flag takes `--` as its value and the router stops there", async () => {

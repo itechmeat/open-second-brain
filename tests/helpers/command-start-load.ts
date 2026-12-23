@@ -8,7 +8,7 @@ import { rmSync } from "node:fs";
 import { basename } from "node:path";
 
 import { lingerGuardEnv } from "./hook-linger.ts";
-import { homeEnv } from "./platform.ts";
+import { IS_WINDOWS, homeEnv } from "./platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "./process-mark.ts";
 import type { CommandLoad } from "./released-start-load.ts";
 import { traceCliRoute } from "./route-load-trace.ts";
@@ -31,7 +31,9 @@ export function commandStartLoadCases(commands: ReadonlyArray<CommandLoad>): voi
     if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
   });
 
-  for (const { args, released, pin, above, exitCode = 0 } of commands) {
+  for (const { args, released, pin, above, exitCode = 0, windowsExitCode } of commands) {
+    const expectedExitCode =
+      IS_WINDOWS && windowsExitCode !== undefined ? windowsExitCode : exitCode;
     const label = args.join(" ");
     test(`${label} loads no more than in release 2.6.4, or its pin with a reason`, () => {
       const f = copyFixture(template);
@@ -45,7 +47,7 @@ export function commandStartLoadCases(commands: ReadonlyArray<CommandLoad>): voi
           [PROCESS_MARK_ENV]: mark,
         };
         const trace = traceCliRoute(args, env, f.root, ROUTE_NOW_ISO);
-        expect(trace.exitCode).toBe(exitCode);
+        expect(trace.exitCode).toBe(expectedExitCode);
         expect(markedProcesses(mark)).toEqual([]);
         console.log(`${label} loads ${trace.files.length} src files`);
         // The tracer saw more than the entry it was given: a blind tracer

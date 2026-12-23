@@ -33,7 +33,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * vault file.
  */
 
-import { existsSync, lstatSync, readdirSync, realpathSync, type Stats } from "node:fs";
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync, type Stats } from "node:fs";
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
@@ -68,7 +68,7 @@ import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { landingPath, pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
 import {
-  ANCHORED_WIKILINK_RE,
+  RICH_WIKILINK_RE,
   extractId,
   isBrainArtifactId,
   stripBrainIdPrefix,
@@ -142,10 +142,13 @@ export interface RecordedSources {
   /**
    * What the source is to the reader: a `page` it may read, `none` for one
    * that names no page at all, `gone` for one that has the form of a page or a
-   * record and names none that is there, `withheld` for any other.
+   * record and names none that is there, `withheld` for any other. Of several
+   * links the one that withholds most decides.
    */
-  readonly verdict: (source: string) => "page" | "none" | "gone" | "withheld";
+  readonly verdict: (source: string) => Verdict;
 }
+
+type Verdict = "page" | "none" | "gone" | "withheld";
 
 /**
  * The kinds of reference a record stores that name no page: a session, a
@@ -196,7 +199,7 @@ export function recordedRefShown(
  * answers to and a signal under its own ({@link recordIdsAt}): one retired or
  * moved to another folder since is not gone.
  *
- * When no name of the source finds a page, it is asked once, as it was
+ * When no name of a link finds a page, it is asked once, as it was
  * written, where its record is now ({@link recordNow}), then which notes have
  * that name ({@link notesByName}; all of them must be shown), then whether it
  * has the form of a page at all ({@link hasPageForm}).
@@ -232,35 +235,38 @@ export function recordedSources(
     withReferenceFold(() => namesOf(source).every(nameShown)),
   );
   const findsPage = remembered((name) => placesOf(name)?.some((rel) => lookAt(rel).page) === true);
-  const unfound = (source: string): "page" | "none" | "gone" | "withheld" => {
-    const spelled = spelledSource(source);
-    for (const target of spelled.targets) {
+  const unfound = (link: SourceLink): Verdict => {
+    for (const target of link.targets) {
       const places = placesOf(target) ?? [];
       const record = places.map((rel) => recordNow(vault, rel, scope)).find((rel) => rel !== null);
       if (record !== undefined) return refs.visible(record) ? "page" : "withheld";
       if (target.includes("/")) continue;
-      const notes = named(spelled.linked ? target.replace(/\.md$/iu, "") : target);
+      const notes = named(link.linked ? target.replace(/\.md$/iu, "") : target);
       if (notes.length > 0) return notes.every(shownAt) ? "page" : "withheld";
     }
-    const pageLike = [...spelled.targets, spelled.written].some((name) => {
+    const pageLike = link.forms.some((name) => {
       // With no vault a path is judged as it is written.
       const places = vaultless ? [name] : placesOf(name);
-      return places?.some((rel) => formOf(posixForm(rel), spelled.linked)) === true;
+      return places?.some((rel) => formOf(posixForm(rel), link.linked)) === true;
     });
     return pageLike ? "gone" : "none";
   };
-  const judged = (source: string): "page" | "none" | "gone" | "withheld" => {
+  const linkVerdict = (link: SourceLink): Verdict =>
+    spellings(link.targets).some(findsPage) ? "page" : unfound(link);
+  const judged = (source: string): Verdict => {
     if (!spelledShown(source)) return "withheld";
-    if (namesOf(source).some(findsPage)) return "page";
+    // The whole text may be a file name; as a reference it would end at its first link.
+    if (!source.trimStart().startsWith("[[") && findsPage(source)) return "page";
     try {
-      return unfound(source);
+      const verdicts = new Set(spelledLinks(source).map(linkVerdict));
+      return (["withheld", "gone", "page"] as const).find((each) => verdicts.has(each)) ?? "none";
     } catch (error) {
       if (error instanceof MissingOperationError) throw error;
       // A lookup that fails says nothing of a reservation.
       return "withheld";
     }
   };
-  const verdicts = new Map<string, ReturnType<typeof judged>>();
+  const verdicts = new Map<string, Verdict>();
   return {
     spelledShown,
     verdict: (source) => {
@@ -301,76 +307,122 @@ function recordIdsAt(rel: string): ReadonlyArray<ArtifactRef> {
   return SIGNAL_ID_RE.test(id) ? [id] : recordRefs(extractId(id));
 }
 
-/** A Markdown link or image: its destination, in angle brackets or with the title after it. */
-const MARKDOWN_LINK_RE = /^!?\[.*?\]\((<[^>]*>|(?:[^()]|\([^()]*\))*)/su;
+/** Where the destination of a Markdown link or image starts. */
+const MARKDOWN_DESTINATION = "](";
 
-/** The title at the end of a Markdown destination. */
-const LINK_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+/** A destination up to the parenthesis that closes it, those of its name in pairs. */
+const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
 
-/** The place in a page a reference points at: `:12`, `:10-20`, `:L10-L20` or `:12:5`. */
-const LINE_RANGE_RE = /(?::L?\d+(?:-L?\d+)?){1,2}$/u;
+/** The title after a Markdown destination. */
+const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
+
+/** The last title alone, after a name that may hold quotes too. */
+const LAST_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+
+/** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
+const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;
+
+/** A name without its line range, or without its line and its column. */
+const withoutPlace = (name: string): string =>
+  name.replace(LINE_RANGE_RE, "").replace(LINE_RANGE_RE, "");
 
 /**
  * Every name of a page a recorded source may stand for: the source as it is
- * spelled, and what it links to without the brackets, the label and the
- * heading; each also without its line range, with `/` for `\`, and with `.md`,
- * since a bare name is taken for an id, which a note at the root of the vault
- * has none of.
+ * spelled, and all it links to ({@link linksOf}).
  */
 function namesOf(ref: string): ReadonlyArray<string> {
-  const names = new Set([ref, ...linkOf(ref.trim()).targets]);
-  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
-  for (const name of [...names]) names.add(name.replaceAll("\\", "/"));
-  for (const name of [...names].map((spelled) => spelled.replace(/[\\/]$/u, ""))) {
-    if (!name.endsWith(".md")) names.add(`${name}.md`);
-  }
-  return [...names].filter((name) => name === ref || !/^(?:\[\[|\.md$|$)/u.test(name));
+  const text = ref.trim();
+  const spelled = [
+    ref,
+    stripWikilinkDecoration(text),
+    ...linksOf(text).flatMap(({ targets }) => targets),
+  ];
+  return spellings(spelled).filter((name) => name === ref || !/^(?:\[\[|\.md$|$)/u.test(name));
 }
 
-/** A recorded source taken apart. */
+/**
+ * Each name also without its line range or its line and column, with `/` for
+ * `\`, and with `.md`, since a bare name is taken for an id, which a note at the
+ * root of the vault has none of.
+ */
+function spellings(spelled: ReadonlyArray<string>): ReadonlyArray<string> {
+  const names = new Set(spelled);
+  // Once for the column, once for the line.
+  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
+  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
+  for (const name of [...names]) names.add(name.replaceAll("\\", "/"));
+  for (const name of [...names].map((held) => held.replace(/[\\/]$/u, ""))) {
+    if (!name.endsWith(".md")) names.add(`${name}.md`);
+  }
+  return [...names];
+}
+
+/** One link of a recorded source, or the whole of a source that holds none. */
 interface SourceLink {
-  /** What it leads to, without the brackets, the label and the heading. */
+  /** What it may lead to, without the brackets, the label and the heading. */
   readonly targets: ReadonlyArray<string>;
-  /** The same with its label and heading, which may be part of a file name. */
-  readonly written: string;
+  /** The readings whose form tells whether it names a page at all. */
+  readonly forms: ReadonlyArray<string>;
   /** Whether it is a link or an embedded page. */
   readonly linked: boolean;
 }
 
 /**
- * What a link or an embedded page leads to; any other text without its label
- * and heading. Parentheses at the end of a Markdown destination are a title or
- * part of the name, so both readings count.
+ * All a text links to; the text itself when it holds no link. Every link
+ * counts, so none hides the page another one names.
  */
-function linkOf(ref: string): SourceLink {
-  const markdown = MARKDOWN_LINK_RE.exec(ref);
-  if (markdown !== null) {
-    const target = markdown[1]!.trim();
-    // The heading goes before the escapes: an escaped `#` belongs to the name.
-    const targets = [target, target.replace(LINK_TITLE_RE, "")].map((name) =>
-      decoded(
-        name
-          .replace(/^<(.*)>$/su, "$1")
-          .replace(/#.*$/su, "")
-          .trim(),
-      ),
-    );
-    return { targets, written: targets[0]!, linked: true };
+function linksOf(ref: string): ReadonlyArray<SourceLink> {
+  const [, ...destinations] = ref.split(MARKDOWN_DESTINATION);
+  const links = [
+    ...Array.from(ref.matchAll(RICH_WIKILINK_RE), (link) => link[1]!.trim()).map((inner) => {
+      const target = stripWikilinkDecoration(inner);
+      // The label and the heading may be part of a file name.
+      return { targets: [target], forms: [target, inner], linked: true };
+    }),
+    ...destinations.map(markdownLink),
+  ];
+  if (links.length > 0) return links;
+  // A link to a name that holds a bracket itself.
+  const wrapped = /^!?\[\[(.+)\]\]$/su.exec(ref)?.[1]?.trim();
+  if (wrapped !== undefined) {
+    const target = stripWikilinkDecoration(wrapped);
+    return [{ targets: [target], forms: [target, wrapped], linked: true }];
   }
-  const link = ANCHORED_WIKILINK_RE.exec(ref.replace(/^!(?=\[\[)/u, ""));
-  const written = link === null ? ref : link[1]!.trim();
-  return { targets: [stripWikilinkDecoration(written)], written, linked: link !== null };
+  const target = stripWikilinkDecoration(ref);
+  return [{ targets: [target], forms: [target, ref], linked: false }];
 }
 
-/** {@link linkOf} of a source as it was written, without the lines it points at. */
-function spelledSource(source: string): SourceLink {
-  const link = linkOf(source.trim());
+/**
+ * The readings of the text after `](`: a parenthesis may close the destination
+ * or belong to the name or the title, and an ending may be a title or a name.
+ * The form is asked of the destination its own parentheses close, since a
+ * longer reading takes in the text after the link.
+ */
+function markdownLink(text: string): SourceLink {
+  const angled = /^\s*<([^>]*)>/u.exec(text);
+  const ends = [text.indexOf(")"), text.lastIndexOf(")")].filter((end) => end >= 0);
+  const readings = (name: string): string[] =>
+    [name, name.replace(LINK_TITLE_RE, ""), name.replace(LAST_TITLE_RE, "")].map((reading) => {
+      // The heading goes before the escapes: an escaped `#` belongs to the name.
+      const heading = reading.indexOf("#");
+      return decoded((heading < 0 ? reading : reading.slice(0, heading)).trim());
+    });
+  const forms = readings(angled?.[1] ?? BALANCED_DESTINATION_RE.exec(text)![0]);
+  const others = angled === null ? ends.flatMap((end) => readings(text.slice(0, end))) : [];
+  return { targets: [...new Set([...forms, ...others])], forms, linked: true };
+}
+
+/** {@link linksOf} of a source as it was written, without the lines it points at. */
+function spelledLinks(source: string): ReadonlyArray<SourceLink> {
   const place = (name: string): string =>
-    name
-      .replace(LINE_RANGE_RE, "")
+    withoutPlace(name)
       .replace(/[\\/]$/u, "")
       .trim();
-  return { ...link, targets: link.targets.map(place), written: place(link.written) };
+  return linksOf(source.trim()).map((link) => ({
+    ...link,
+    targets: link.targets.map(place),
+    forms: link.forms.map(place),
+  }));
 }
 
 function decoded(target: string): string {
@@ -403,10 +455,12 @@ function pageLooks(vault: string, scope: ArtifactRefScope): (rel: string) => Pag
   const root = resolve(vault);
   let source: ReturnType<typeof memorySource> | undefined;
   /** What is at a path; a preference or signal record of the store counts as a file. */
-  const at = (rel: string): "file" | "folder" | "gone" => {
+  const belowFile = remembered((folder) => isFileOrBelow(folder, root));
+  const at = (rel: string): "file" | "folder" | "gone" | "below a file" => {
     const path = resolve(root, rel);
     const entry = entryAt(path);
     if (entry !== undefined) return entry.isDirectory() ? "folder" : "file";
+    if (belowFile(dirname(path))) return "below a file";
     const held =
       !pathIsInside(path, root) ||
       memoryRelOf(scope.entities(), posix.basename(posixRel(rel), ".md")) === posixRel(rel);
@@ -416,6 +470,8 @@ function pageLooks(vault: string, scope: ArtifactRefScope): (rel: string) => Pag
     let noFile = false;
     try {
       const here = at(rel);
+      // Nothing can be there, and the file above it may be reserved.
+      if (here === "below a file") return { nothing: false, noFile, page: false };
       noFile = here !== "file";
       source ??= memorySource(vault);
       if (source === "none") return { nothing: false, noFile, page: !noFile };
@@ -538,6 +594,22 @@ function entryAt(path: string): Stats | undefined {
   }
 }
 
+/**
+ * Whether `folder` in `root`, or the nearest entry above it, is a file. Asked by
+ * a look, since not every system tells a path below a file from one that is
+ * absent.
+ */
+function isFileOrBelow(folder: string, root: string): boolean {
+  for (let above = folder; above !== root && above !== dirname(above); above = dirname(above)) {
+    if (!pathIsInside(above, root)) return false;
+    // A link counts as what it leads to.
+    if (entryAt(above) !== undefined) {
+      return statSync(above, { throwIfNoEntry: false })?.isFile() === true;
+    }
+  }
+  return false;
+}
+
 /** A `.` or `..` segment anywhere in a path, or a separator at its end. */
 const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
 
@@ -550,8 +622,8 @@ const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
  * A link inside the vault does not leave it: the page is judged where it is
  * spelled, as the vault walk sees it. Only what lands in `Brain/`, or in a
  * folder `Brain/` links to, is named as the `Brain/` page, since the rules
- * there go by the path: as each of them, when several links lead there. A
- * wikilink stays as it is.
+ * there go by the path. It is judged as it is spelled too, and as each such
+ * folder when several links lead there. A wikilink stays as it is.
  */
 function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | null | undefined {
   const root = resolve(vault);
@@ -563,14 +635,14 @@ function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | nu
     let spelled: string | null = null;
     if (pathIsInside(path, root)) {
       spelled = isAbsolute(ref) || LOOSE_PATH_RE.test(ref) ? relativeTo(root, path) : ref;
-      if (posixRel(spelled).startsWith(`${BRAIN_ROOT_REL}/`)) return [spelled];
     }
     try {
       real ??= { root: canonical(root), brain: brainFolders(root, canonical) };
       const landed = canonical(path);
       const folders = real.brain.filter(({ at }) => pathIsInside(landed, at));
       if (folders.length > 0) {
-        return folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+        const places = folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+        return spelled === null ? places : [...new Set([spelled, ...places])];
       }
       const place = spelled ?? aliasedPlace(path, landed, real.root, canonical);
       return place === null ? null : [place];

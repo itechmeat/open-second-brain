@@ -10,7 +10,7 @@ import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts"
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { cmdBrainForesight } from "../../../src/cli/brain/verbs/foresight.ts";
 import { writeExactState } from "../../../src/core/brain/exact-state.ts";
@@ -114,8 +114,7 @@ function note(vault: string): void {
   writeFileSync(join(vault, NOTE), "# A\n\nSlashing. ^p1\n");
 }
 
-const slugOf = (path: string, prefix = ""): string =>
-  path.slice(path.lastIndexOf("/") + 1 + prefix.length, -".md".length);
+const slugOf = (path: string, prefix = ""): string => basename(path, ".md").slice(prefix.length);
 
 const decision = (vault: string): string =>
   recordDecision(vault, { title: "Ship the parser", chosen: "ship", agent: "@t", now: NOW }).record

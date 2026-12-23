@@ -78,6 +78,8 @@ export interface CommandLoad extends ReleasedLoad {
   readonly args: ReadonlyArray<string>;
   /** The exit code on the fixture, 0 when absent. */
   readonly exitCode?: number;
+  /** The exit code on Windows when a POSIX-only check decides the POSIX one. */
+  readonly windowsExitCode?: number;
   /** The measured figure of an entry with `above`; it is only lowered. */
   readonly pin?: number;
 }
@@ -92,7 +94,15 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["--version"], released: 15 },
   { args: ["version"], released: 15 },
   { args: ["--help"], released: 15, pin: 47, above: REGISTRATIONS },
-  { args: ["doctor"], exitCode: 1, released: 149, pin: 238, above: KERNEL_DOORS },
+  // The fixture config is group-readable; the permission check runs on POSIX only.
+  {
+    args: ["doctor"],
+    exitCode: 1,
+    windowsExitCode: 0,
+    released: 149,
+    pin: 238,
+    above: KERNEL_DOORS,
+  },
   { args: ["vault", "--help"], released: 896 },
   { args: ["topic", "list"], released: 378 },
   { args: ["brain", "--help"], released: 279, pin: 286, above: KERNEL_DOORS },
