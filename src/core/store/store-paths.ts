@@ -53,9 +53,8 @@ import {
   STORE_STATE_DIR,
   type StorePartition,
 } from "./constants.ts";
-import { shardRelPath, type StreamRef } from "../store-engine/index.ts";
+import { isUlid, shardRelPath, type StreamRef } from "../store-engine/index.ts";
 import { readRelocationMarker, storeIdsAt } from "./relocation-target.ts";
-import { isUlid } from "./ulid.ts";
 
 /** Everything {@link resolveStoreRoot} reads, injected. */
 export interface StoreRootSource extends PlatformDirsEnv {

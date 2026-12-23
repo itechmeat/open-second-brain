@@ -46,7 +46,7 @@ import {
   parseSpelling,
   resolveSpelling,
 } from "./resolver.ts";
-import { isUlid } from "../store/ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
 import { PULSE_STRINGS } from "./i18n.ts";
 import { itemRuleProblem } from "./records.ts";
 import {

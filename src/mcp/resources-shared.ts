@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../core/config.ts";
  * the markdown MIME type. Split from `resources.ts`.
  */
 
-import { isUlid } from "../core/store/ulid.ts";
+import { isUlid } from "../core/store-engine/index.ts";
 import { readFileSync } from "node:fs";
 import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";

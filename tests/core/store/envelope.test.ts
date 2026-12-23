@@ -20,11 +20,12 @@ import {
 } from "../../../src/core/store/envelope.ts";
 import {
   buildRecord as engineBuildRecord,
+  isUlid,
   verifyEnvelope as engineVerifyEnvelope,
   type RecordBody,
 } from "../../../src/core/store-engine/index.ts";
 import { sha256Hex } from "../../../src/core/integrity/index.ts";
-import { isUlid, newUlid, ulidTime } from "../../../src/core/store/ulid.ts";
+import { newUlid, ulidTime } from "../../../src/core/store/ulid.ts";
 
 describe("ulid", () => {
   test("is 26 Crockford base32 characters carrying the time", () => {

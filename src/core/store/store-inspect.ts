@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import {
   inspectStore as inspectEngineStore,
+  isUlid,
   LinkedVaultStoreFolderError,
   StoreFormatError,
   StoreIdentityError,
@@ -26,7 +27,6 @@ import {
 } from "./constants.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
 import { nativeStorePath, partitionDir, storesStateDir, type StateDirs } from "./store-paths.ts";
-import { isUlid } from "./ulid.ts";
 
 /**
  * The store id in a partition's identity file; `null` when the partition is

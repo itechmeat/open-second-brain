@@ -23,7 +23,7 @@
  * handler imports the plan and `seen.ts` the handler with no cycle.
  */
 
-import { isUlid } from "../store/ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
 import { PULSE_STRINGS } from "./i18n.ts";
 import { transition, type PlanContext, type PlannedRecord } from "./outcomes.ts";
 

@@ -22,7 +22,7 @@
  */
 
 import { scopedRuleKey } from "../../../../../src/core/rules/scoped-rule-key.ts";
-import { isUlid } from "../../../../../src/core/store/ulid.ts";
+import { isUlid } from "../../../../../src/core/store-engine/index.ts";
 import {
   PULSE_ANSWER_KIND,
   PULSE_ARCHIVE_KIND,

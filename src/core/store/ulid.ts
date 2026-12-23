@@ -67,9 +67,6 @@ export function newUlid(nowMs: number = Date.now()): string {
   return encodeTime(lastTime) + lastRandom.map((d) => ALPHABET[d]).join("");
 }
 
-/** Whether `value` is a canonical (uppercase) ULID: the store engine's rule. */
-export { isUlid } from "../store-engine/index.ts";
-
 /** The millisecond time encoded in a ULID. */
 export function ulidTime(id: string): number {
   let time = 0;

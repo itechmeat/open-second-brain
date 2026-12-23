@@ -38,7 +38,8 @@
  * what it shows, so an edit maps back to a topic record (`topic-edits.ts`).
  */
 
-import { isUlid, ulidTime } from "../store/ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
+import { ulidTime } from "../store/ulid.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import {
   TOPIC_EARNED_LOG_CLASSES,

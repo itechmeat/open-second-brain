@@ -38,7 +38,7 @@ import {
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { lostHeldPartitions } from "./held-ledger.ts";
 import { readStoreId } from "./store-open.ts";
-import { isUlid } from "./ulid.ts";
+import { isUlid } from "../store-engine/index.ts";
 import {
   deviceStateDirFor,
   partitionDir,
