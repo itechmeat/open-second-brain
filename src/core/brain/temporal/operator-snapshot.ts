@@ -224,8 +224,11 @@ export interface BuildOperatorSnapshotOptions {
   readonly now?: Date;
   /**
    * May the caller read the vault file at this vault-relative path? Handed
-   * to the hygiene scan (see `HygieneDetectorContext.readable`); a local
-   * caller passes nothing.
+   * to the hygiene scan (see `HygieneDetectorContext.readable`) and to the
+   * dry run behind the review queue, and asked before a page is counted or
+   * a stale entry kept, so no figure here moves with a page the caller may
+   * not read. The bound doctor pass applies the same rule to its own
+   * findings. A local caller passes nothing.
    */
   readonly readable?: (rel: string) => boolean;
   /**
@@ -236,6 +239,8 @@ export interface BuildOperatorSnapshotOptions {
    * read. A local caller passes nothing.
    */
   readonly keepFinding?: (finding: HygieneFinding) => boolean;
+  /** Handed to the hygiene scan; see `HygieneDetectorContext.visible`. */
+  readonly visible?: (ref: string) => boolean;
   /**
    * Whether the search writer lock is held at this index path. Injected
    * only by tests - the product asks `isWriterLockHeld`, and a throw from
@@ -368,6 +373,7 @@ async function buildOperatorSnapshotBody(
         now,
         configPath,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+        ...(opts.visible !== undefined ? { visible: opts.visible } : {}),
       });
       const keepFinding = opts.keepFinding;
       const findings =
@@ -387,8 +393,10 @@ async function buildOperatorSnapshotBody(
       const cfg = loadTemporalConfigSafe(vault, configPath);
       const index = buildTimelineIndex(vault, { withholdsPrivate: opts.withholdsPrivate === true });
       const stale = findStaleEntries(index, vault, cfg, { now });
+      const readable = opts.readable;
+      const rows = [...stale.stalePreferences, ...stale.staleSignals, ...stale.staleLogFiles];
       staleTotal =
-        stale.stalePreferences.length + stale.staleSignals.length + stale.staleLogFiles.length;
+        readable === undefined ? rows.length : rows.filter((row) => readable(row.path)).length;
       if (staleTotal > 0) {
         problem("stale-notes", `${staleTotal} stale entr${staleTotal === 1 ? "y" : "ies"}`);
       }
@@ -408,6 +416,7 @@ async function buildOperatorSnapshotBody(
         now,
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
+        ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
       },
       configPath,
     );
@@ -437,9 +446,9 @@ async function buildOperatorSnapshotBody(
 
   return Object.freeze({
     counts: Object.freeze({
-      preferences: countMarkdown(vault, brainDirsOf(vault).preferences),
-      retired: countMarkdown(vault, brainDirsOf(vault).retired),
-      inbox: countMarkdown(vault, brainDirsOf(vault).inbox),
+      preferences: countMarkdown(vault, brainDirsOf(vault).preferences, opts.readable),
+      retired: countMarkdown(vault, brainDirsOf(vault).retired, opts.readable),
+      inbox: countMarkdown(vault, brainDirsOf(vault).inbox, opts.readable),
     }),
     staleTotal,
     reviewQueue,
@@ -585,14 +594,21 @@ export function renderOperatorSnapshot(snap: OperatorSnapshot): string {
 /**
  * Count `.md` files directly under `dir` (non-recursive). Missing dir = 0.
  * On a store-only machine (task 2.10): the fold's records whose page sat
- * in `dir`.
+ * in `dir`. With `readable`, the pages the caller may read.
  */
-function countMarkdown(vault: string | null, dir: string): number {
+function countMarkdown(
+  vault: string | null,
+  dir: string,
+  readable: ((rel: string) => boolean) | undefined,
+): number {
   if (vault === null || memoryFromStore(vault)) {
     // A failed probe degrades to 0 like the legacy branch, never rejects
     // the whole snapshot.
     try {
-      return storePagesIn(vault, dir).length;
+      const pages = storePagesIn(vault, dir);
+      return readable === undefined
+        ? pages.length
+        : pages.filter((page) => readable(page.rel)).length;
     } catch {
       return 0;
     }
@@ -602,8 +618,10 @@ function countMarkdown(vault: string | null, dir: string): number {
     let n = 0;
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".md")) continue;
+      const path = join(dir, name);
       try {
-        if (statSync(join(dir, name)).isFile()) n += 1;
+        if (!statSync(path).isFile()) continue;
+        if (readable === undefined || readable(vaultRelative(path, vault))) n += 1;
       } catch {
         /* race: skip */
       }

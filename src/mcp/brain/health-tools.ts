@@ -28,15 +28,16 @@ import { nextCommandField } from "../../core/brain/next-step.ts";
 import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
 import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
+import type { SemanticHealthReport } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import type { DoctorIssue } from "../../core/brain/types.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { findingRefs } from "./hygiene-tools.ts";
-import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
@@ -373,6 +374,16 @@ async function toolBrainDoctor(
 
 // ----- brain_health --------------------------------------------------------
 
+/** The semantic-health findings whose every named record this caller may see. */
+function visibleSemanticFindings(view: ArtifactRefView, sh: SemanticHealthReport | undefined) {
+  return {
+    contradictions: view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]),
+    conceptGaps: sh?.conceptGaps ?? [],
+    staleClaims: view.keep(sh?.staleClaims ?? [], (s) => [s.id]),
+    batchInflation: view.keep(sh?.batchInflation ?? [], (b) => b.ids),
+  };
+}
+
 async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
@@ -422,10 +433,10 @@ async function toolBrainHealth(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
-  const contradictions = view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]);
-  const conceptGaps = sh?.conceptGaps ?? [];
-  const staleClaims = view.keep(sh?.staleClaims ?? [], (s) => [s.id]);
-  const batchInflation = view.keep(sh?.batchInflation ?? [], (b) => b.ids);
+  const { contradictions, conceptGaps, staleClaims, batchInflation } = visibleSemanticFindings(
+    view,
+    sh,
+  );
   return {
     format,
     // Folded over the FILTERED families, through the same arithmetic
@@ -498,6 +509,9 @@ async function toolBrainStatus(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  // The doctor counts are taken over the findings `brain_doctor` and
+  // `brain_health` would list for this caller, for the same reason.
+  const readable = readableAtContextReachOrUndefined(ctx);
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
   const { attestationIndexStampReader } = await (
     await import("../../core/search/index.ts")
@@ -509,14 +523,16 @@ async function toolBrainStatus(
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
-    doctorPass: (target, options) =>
-      runDoctor(
+    doctorPass: (target, options) => {
+      const result = runDoctor(
         target,
         {
           configPath: defaultConfigPath(),
           policy,
           env: callerEnv(),
           ...options,
+          ...(readable !== undefined ? { readable } : {}),
+          reach: contextReach(ctx),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -524,14 +540,33 @@ async function toolBrainStatus(
           searchOperations: doctorOperations,
         },
         defaultConfigPath(),
-      ),
+      );
+      if (findingView.filtersNothing) return result;
+      const listed = (issues: ReadonlyArray<DoctorIssueNaming>) =>
+        findingView.keep(issues, (issue) => doctorIssueRefs(target, issue));
+      const health = result.semantic_health;
+      return {
+        errors: listed(result.errors),
+        warnings: listed(result.warnings),
+        ...(health !== undefined
+          ? {
+              semantic_health: {
+                verdict: foldSemanticHealthVerdict(visibleSemanticFindings(findingView, health)),
+              },
+            }
+          : {}),
+      };
+    },
     configPath: ctx.configPath ?? defaultConfigPath(),
-    // A cited page the caller may not read at its reach answers as an absent one.
-    readable: readableAtContextReach(ctx),
+    // A page the caller may not read at its reach answers as an absent one.
+    ...(readable !== undefined ? { readable } : {}),
     withholdsPrivate: findingView.withholdsPrivate === true,
     ...(findingView.filtersNothing
       ? {}
-      : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),
+      : {
+          keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)),
+          visible: findingView.visible,
+        }),
     searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   // Below local reach the lock PATH is withheld while every state field

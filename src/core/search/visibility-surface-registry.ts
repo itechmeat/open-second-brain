@@ -476,10 +476,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "its hygiene count asks the owner view ANDed with reachView and its cited pages answer " +
-      "readableAtContextReach(ctx), but the doctor error and warning counts and the preference " +
-      "counts are taken over the whole Brain layer, so they move with a reserved record " +
-      "(a stated, deferred residual: no count is recomputed per reader yet); it returns counts " +
-      "and problem labels, never a note path, title, or body.",
+      "readableAtContextReach(ctx), and below local reach the doctor error and warning counts, the " +
+      "review queue, the stale rows and the memory counts are taken over the records the caller " +
+      "may read, so none moves with a reserved record; it returns counts and problem labels, " +
+      "never a note path, title, or body.",
   },
   {
     surface: "brain_maintenance",
