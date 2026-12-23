@@ -9504,13 +9504,23 @@ function fileStampNow(path) {
     return null;
   }
 }
+function stateDirsOf(store) {
+  const { deviceStateDir, storeId } = store;
+  if (deviceStateDir === undefined || storeId === undefined)
+    return;
+  const paths = pathsFor3(process.platform);
+  return paths.basename(deviceStateDir) === storeId ? { storesStateDir: paths.dirname(deviceStateDir) } : undefined;
+}
 function storesStateDir(source = processDirsEnv()) {
+  if ("storesStateDir" in source)
+    return source.storesStateDir;
   return pathsFor3(source.platform).join(stateBaseDir2(source), APP_DIR_NAME, STORE_STATE_DIR);
 }
 function deviceStateDirFor(storeId, source = processDirsEnv()) {
   if (!isUlid(storeId))
     throw new Error(`store id "${storeId}" is not a ULID`);
-  return pathsFor3(source.platform).join(storesStateDir(source), storeId);
+  const platform = "platform" in source ? source.platform : process.platform;
+  return pathsFor3(platform).join(storesStateDir(source), storeId);
 }
 function dualWriteStatusPath(source = processDirsEnv()) {
   return pathsFor3(source.platform).join(storesStateDir(source), DUAL_WRITE_STATUS_FILE);
@@ -9608,14 +9618,14 @@ var init_blobs = __esm(() => {
 function legacyStoreResources() {
   return legacyResources;
 }
-function legacyFloorStore(storeRoot) {
+function legacyFloorStore(storeRoot, dirs) {
   const root = nativeStorePath(storeRoot);
   const ids = [...storeIdsAt(root)];
   if (ids.length !== 1 || !isUlid(ids[0]))
     return null;
   return {
     root,
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(dirs)),
     storeId: ids[0]
   };
 }
@@ -9624,9 +9634,9 @@ function noteRootClock(root, clock) {
   const copy = Object.freeze({ physical: clock.physical, counter: clock.counter });
   rootFloors.set(root, known === undefined ? copy : maxHlc(known, copy));
 }
-function observedClockFloor2(storeRoot) {
+function observedClockFloor2(storeRoot, dirs) {
   const byRoot = rootFloors.get(nativeStorePath(storeRoot)) ?? null;
-  const store = legacyFloorStore(storeRoot);
+  const store = legacyFloorStore(storeRoot, dirs);
   const byStore = store === null ? null : observedClockFloor(legacyResources, store);
   if (byRoot === null)
     return byStore;
@@ -9664,11 +9674,11 @@ function fileOptions(options) {
     ...options.offset !== undefined ? { offset: options.offset } : {},
     ...options.until !== undefined ? { until: options.until } : {},
     ...options.partitionRoot !== undefined ? { partitionRoot: nativeStorePath(options.partitionRoot) } : {},
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(options.dirs)),
     ...trust !== undefined ? { trust } : {}
   };
 }
-function receiving(partitionRoot, onRecord) {
+function receiving({ partitionRoot, dirs }, onRecord) {
   if (partitionRoot === undefined)
     return onRecord;
   const root = dirname18(nativeStorePath(partitionRoot));
@@ -9682,7 +9692,7 @@ function receiving(partitionRoot, onRecord) {
       noteRootClock(root, clock);
     }
     if (store === null && newest !== null) {
-      store = legacyFloorStore(root);
+      store = legacyFloorStore(root, dirs);
       if (store !== null)
         noteObservedClock(legacyStoreResources(), store, newest);
     } else if (newer && store !== null)
@@ -9707,7 +9717,7 @@ function readShard2(path, options = {}) {
   };
 }
 function scanShard2(path, options, onRecord) {
-  return scanShardFile(nativeStorePath(path), fileOptions(options), receiving(options.partitionRoot, onRecord));
+  return scanShardFile(nativeStorePath(path), fileOptions(options), receiving(options, onRecord));
 }
 function shardScanGap(scan) {
   return gapText(scan.pending, scan.diagnostics);
@@ -9800,10 +9810,10 @@ function heldPartitions2(root) {
   const first = ids.values().next();
   return { held: new Set(ids.keys()), storeId: first.done === true ? null : first.value };
 }
-function inspectStore2(root) {
+function inspectStore2(root, dirs) {
   return inspectStore({
     root: nativeStorePath(root),
-    storesStateDir: nativeStorePath(storesStateDir())
+    storesStateDir: nativeStorePath(storesStateDir(dirs))
   });
 }
 var init_store_inspect = __esm(() => {
@@ -10275,12 +10285,12 @@ function lockHolderStamp2(path) {
     return null;
   }
 }
-function seenLedgerFile(storeRoot, storeId) {
+function seenLedgerFile(storeRoot, storeId, dirs) {
   const rootKey = createHash8("sha256").update(resolve16(storeRoot)).digest("hex").slice(0, 16);
   const name = SEEN_SHARDS_FILE.replace(/\.json$/, `-${rootKey}.json`);
-  return join26(deviceStateDirFor(storeId, processDirsEnv()), name);
+  return join26(deviceStateDirFor(storeId, dirs), name);
 }
-function ledgerPath(partitionRoot) {
+function ledgerPath(partitionRoot, dirs) {
   const partition = basename11(partitionRoot);
   if (!isPartition2(partition))
     return null;
@@ -10292,7 +10302,7 @@ function ledgerPath(partitionRoot) {
   }
   if (storeId === null)
     return null;
-  return { path: seenLedgerFile(dirname20(partitionRoot), storeId), partition };
+  return { path: seenLedgerFile(dirname20(partitionRoot), storeId, dirs), partition };
 }
 function deviceOf2(rel) {
   const parts = rel.split("/");
@@ -10301,13 +10311,13 @@ function deviceOf2(rel) {
 function monthOf2(rel) {
   return rel.slice(rel.lastIndexOf("/") + 1).slice(0, 7);
 }
-function retiredDevices2(storeRoot) {
+function retiredDevices2(storeRoot, dirs) {
   const sharedRoot = partitionDir2(storeRoot, "shared");
   const records = [];
   try {
     for (const shard of listShards2(sharedRoot, { stream: "settings" })) {
       try {
-        for (const r of readShard2(shard.path, { partitionRoot: sharedRoot }).records) {
+        for (const r of readShard2(shard.path, { partitionRoot: sharedRoot, dirs }).records) {
           if (r.bodyState !== "pending")
             records.push(r.record);
         }
@@ -10318,8 +10328,8 @@ function retiredDevices2(storeRoot) {
   }
   return new Set(latestRetirements(records).keys());
 }
-function trackSeenShards2(partitionRoot, scope, listed, replaced = new Set) {
-  const at = ledgerPath(partitionRoot);
+function trackSeenShards2(partitionRoot, scope, listed, replaced = new Set, dirs) {
+  const at = ledgerPath(partitionRoot, dirs);
   if (at === null)
     return [];
   const seen = new Set(load(at.path).get(at.partition) ?? []);
@@ -10337,7 +10347,7 @@ function trackSeenShards2(partitionRoot, scope, listed, replaced = new Set) {
   let expected = missing.filter((rel) => replaced.has(rel));
   missing = missing.filter((rel) => !replaced.has(rel));
   if (missing.length > 0) {
-    const retired = retiredDevices2(dirname20(partitionRoot));
+    const retired = retiredDevices2(dirname20(partitionRoot), dirs);
     expected = [...expected, ...missing.filter((rel) => retired.has(deviceOf2(rel)))];
     missing = missing.filter((rel) => !retired.has(deviceOf2(rel)));
   }
@@ -10354,7 +10364,6 @@ var loaded, TRACK_LOCK_BUDGET_MS2 = 500, TRACK_BACKOFF_MS2 = 1e4, busyUntil, pen
 var init_seen_shards = __esm(() => {
   init_fs_atomic();
   init_fs();
-  init_platform_dirs2();
   init_constants();
   init_device_retirement();
   init_reader();
@@ -10452,11 +10461,12 @@ function sameStamp2(a, b) {
 function appendStampOf(stat) {
   return { size: Number(stat.size), mtimeNs: stat.mtimeNs, ctimeNs: stat.ctimeNs };
 }
-function scanKeeping2(path, partitionRoot, offset, keep, checkpoint, until) {
+function scanKeeping2(path, partitionRoot, offset, keep, checkpoint, dirs, until) {
   const records = [];
   let anyPending = 0;
   const options = {
     partitionRoot,
+    dirs,
     ...offset > 0 ? { offset } : {},
     ...until !== undefined ? { until } : {}
   };
@@ -10494,7 +10504,7 @@ function gapOf(pass) {
 function isCleanPass(pass) {
   return pass.diagnostics.length === 0 && pass.pendingTailBytes === 0 && pass.anyPending === 0;
 }
-function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint) {
+function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint, dirs) {
   const kept = tails.get(rel);
   let base = null;
   const observedAtMs = Date.now();
@@ -10524,11 +10534,11 @@ function readShardWithTails(path, rel, partitionRoot, tails, keep, checkpoint) {
       }
     }
   }
-  const fresh = scanKeeping2(path, partitionRoot, base?.size ?? 0, keep, checkpoint);
+  const fresh = scanKeeping2(path, partitionRoot, base?.size ?? 0, keep, checkpoint, dirs);
   tails.delete(rel);
   const after = lstatSync9(path, { bigint: true });
   if (base !== null && !sameDevIno(after, now)) {
-    return scanKeeping2(path, partitionRoot, 0, keep, checkpoint);
+    return scanKeeping2(path, partitionRoot, 0, keep, checkpoint, dirs);
   }
   const pass = base === null ? fresh : {
     ...fresh,
@@ -10618,7 +10628,7 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
       newest = clock;
       noteRootClock(nativeRoot, clock);
       if (floorStore === null)
-        floorStore = legacyFloorStore(nativeRoot);
+        floorStore = legacyFloorStore(nativeRoot, options.dirs);
       if (floorStore !== null)
         noteObservedClock(legacyStoreResources(), floorStore, clock);
     }
@@ -10628,7 +10638,7 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
   try {
     handle = openStoreReadOnly({
       root: nativeRoot,
-      storesStateDir: nativeStorePath(storesStateDir()),
+      storesStateDir: nativeStorePath(storesStateDir(options.dirs)),
       resources: trust?.resources ?? legacyStoreResources(),
       now: () => Date.now(),
       prefixTrust: trust?.prefixTrust ?? "off",
@@ -10675,7 +10685,7 @@ function readStreamRecordsEngineAdapter(root, partition, ref, options) {
     prefix: `${prefix}/`,
     ...options.device !== undefined ? { device: options.device } : {},
     ...options.month !== undefined ? { month: options.month } : {}
-  }, listed.map((shard) => shard.rel), replaced);
+  }, listed.map((shard) => shard.rel), replaced, options.dirs);
   const legacyGone = new Set(gone);
   const engineGone = (rel) => legacyGone.has(rel) || rel !== prefix && !listedRels.has(rel) && !pathPresent2(join27(partitionRoot, ...rel.split("/")));
   return {
@@ -10723,7 +10733,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     options.checkpoint?.();
     let read;
     try {
-      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, 0, options.keep, options.checkpoint, until) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint);
+      read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, 0, options.keep, options.checkpoint, options.dirs, until) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint, options.dirs);
     } catch (err) {
       if (err instanceof StreamReadInterrupted2)
         throw err.cause;
@@ -10762,7 +10772,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     prefix: `${streamPrefix2(ref)}/`,
     ...options.device !== undefined ? { device: options.device } : {},
     ...options.month !== undefined ? { month: options.month } : {}
-  }, shards.map((shard) => shard.rel), replacedShards2(compactions));
+  }, shards.map((shard) => shard.rel), replacedShards2(compactions), options.dirs);
   return {
     records,
     unreadable: [...unreadable, ...gone],
@@ -10792,10 +10802,12 @@ var init_stream_read = __esm(() => {
 });
 
 // src/core/store/switch-facts.ts
-function sharedSettings(store) {
+function sharedSettings(store, dirs = stateDirsOf(store)) {
   if (!store.partitions.has("shared"))
     return [];
-  return [...readStreamRecords2(store.root, "shared", { stream: MIGRATION_STREAM }).records];
+  return [
+    ...readStreamRecords2(store.root, "shared", { stream: MIGRATION_STREAM }, { dirs }).records
+  ];
 }
 function isHuman(record) {
   return record.body[AUTHORITY_FIELD] === "human";
@@ -10817,8 +10829,8 @@ function switchedDevices(records) {
       out.add(device);
   return out;
 }
-function isDeviceSwitched(store, deviceId) {
-  return switchedDevices(sharedSettings(store)).has(deviceId);
+function isDeviceSwitched(store, deviceId, dirs) {
+  return switchedDevices(sharedSettings(store, dirs)).has(deviceId);
 }
 var DEVICE_SWITCHED_KIND = "device-switched", DEVICE_UNSWITCHED_KIND = "device-unswitched", MIGRATION_STREAM = "settings";
 var init_switch_facts = __esm(() => {
@@ -10827,6 +10839,7 @@ var init_switch_facts = __esm(() => {
   init_envelope2();
   init_newest_records();
   init_stream_read();
+  init_store_paths();
 });
 
 // src/core/store/store-only.ts
@@ -11816,8 +11829,11 @@ function gateRunKind(gate) {
     return GATE_RUN_KIND.removal;
   return GATE_RUN_KIND.unknown;
 }
+function stateRootOf(source) {
+  return "storesStateDir" in source ? dirname24(source.storesStateDir) : stateRootDir2(source);
+}
 function migrationGatePath(source = processDirsEnv()) {
-  return join33(stateRootDir2(source), GATE_FILE);
+  return join33(stateRootOf(source), GATE_FILE);
 }
 function canonicalVault(vault) {
   resolveCount++;
@@ -11872,7 +11888,7 @@ function readGateState(source) {
   return { state: { kind: "damaged" }, text };
 }
 function progressPath(source = processDirsEnv()) {
-  return join33(stateRootDir2(source), PROGRESS_FILE);
+  return join33(stateRootOf(source), PROGRESS_FILE);
 }
 function readMigrationGateProgress(runId, dirs) {
   try {
@@ -13328,18 +13344,18 @@ var init_viewed_read = __esm(() => {
 import { createHash as createHash11 } from "node:crypto";
 import { closeSync as closeSync16, readFileSync as readFileSync25, readSync as readSync9, statSync as statSync20 } from "node:fs";
 import { join as join37, resolve as resolve22 } from "node:path";
-function ledgerPath2(root) {
+function ledgerPath2(root, dirs) {
   const key = createHash11("sha256").update(resolve22(root)).digest("hex").slice(0, 32);
-  return join37(storesStateDir(), SHARD_QUARANTINE_DIR2, `${key}.json`);
+  return join37(storesStateDir(dirs), SHARD_QUARANTINE_DIR2, `${key}.json`);
 }
 function stampOf3(path) {
   const observedAtMs = Date.now();
   const stat = statSync20(path, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? "absent" : stampKey(stat, observedAtMs);
 }
-function quarantineStamp(root) {
+function quarantineStamp(root, dirs) {
   try {
-    return stampOf3(ledgerPath2(root));
+    return stampOf3(ledgerPath2(root, dirs));
   } catch {
     return "unreadable";
   }
@@ -14178,14 +14194,14 @@ function bridgeFloor(store, handle) {
   if (followed.kind === "moved")
     roots.add(nativeStorePath(followed.to));
   let floor = null;
+  const storesDir = storesDirOf(store);
   for (const root of roots) {
-    const seen = observedClockFloor2(root);
+    const seen = observedClockFloor2(root, { storesStateDir: storesDir });
     if (seen !== null)
       floor = floor === null ? seen : maxHlc(floor, seen);
   }
   if (floor === null)
     return;
-  const storesDir = storesDirOf(store);
   for (const root of roots) {
     noteObservedClock(legacyStoreResources(), { root, storesStateDir: storesDir, storeId: handle.storeId }, floor);
   }
@@ -14483,7 +14499,6 @@ function incompleteFingerprint(store, shardStamp, unreadable, pendingBlobs, reco
 }
 var EMPTY_FOLD, cache2, views;
 var init_lane_fold_cache = __esm(() => {
-  init_platform_dirs2();
   init_caller_reach();
   init_constants();
   init_store_engine();
@@ -15132,9 +15147,9 @@ function sameStore(binding, root, storeId) {
     return binding.store_id === storeId;
   return samePath2(realPathOf(binding.root), realPathOf(root));
 }
-function storeIdAt(root) {
+function storeIdAt(root, dirs) {
   try {
-    return inspectStore2(root)?.storeId ?? null;
+    return inspectStore2(root, dirs)?.storeId ?? null;
   } catch {
     return null;
   }
@@ -15146,7 +15161,7 @@ function vaultBindingStatus(vault, options = {}) {
   } catch {
     return { state: "unbound" };
   }
-  const storeId = storeIdAt(root);
+  const storeId = storeIdAt(root, options.dirs);
   let bindings;
   try {
     bindings = readVaultBindings(vaultBindingPath(options.dirs));

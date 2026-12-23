@@ -1978,6 +1978,7 @@ src/core/store-migration/migration-host.ts
 src/core/store-migration/migration-records.ts
 src/core/store-migration/move-into-vault.ts
 src/core/store-migration/outcome.ts
+src/core/store-migration/place.ts
 src/core/store-migration/quiesce.ts
 src/core/store-migration/relocation-surface.ts
 src/core/store-migration/removal.ts
