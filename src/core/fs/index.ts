@@ -30,6 +30,7 @@ export type { DirectoryLook } from "./unexaminable.ts";
 export { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "./vault-layout.ts";
 export { isPathInside, isPathInsideResolved, resolveLinks } from "./path-inside.ts";
 export {
+  compareFiles,
   hashRegularFile,
   hashRegularPrefix,
   isOwnDirectory,

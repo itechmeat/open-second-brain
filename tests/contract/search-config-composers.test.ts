@@ -26,6 +26,9 @@ import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { walkScope } from "../helpers/search-ports.ts";
 
+/** A setting that names a stored value; no value stands in a test. */
+const NAMED_REFERENCE = "$secret:example-name";
+
 const COMPOSERS = {
   commands: commandOperations,
   tools: toolOperations,
@@ -74,12 +77,12 @@ const CASES: ReadonlyArray<{
   { name: "a built-in provider", config: "embedding_provider: local\n", needs: ["always"] },
   {
     name: "a reference in the configuration",
-    config: 'embedding_api_key: "$secret:example-name"\n',
+    config: `embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`,
     needs: ["always", "custody"],
   },
   {
     name: "a reference in the environment",
-    variables: { OPEN_SECOND_BRAIN_EMBEDDING_API_KEY: "$secret:example-name" },
+    variables: { OPEN_SECOND_BRAIN_EMBEDDING_API_KEY: NAMED_REFERENCE },
     needs: ["always", "custody"],
   },
   {
@@ -142,7 +145,7 @@ for (const [consumer, compose] of Object.entries(COMPOSERS)) {
     });
 
     test("the custody operations are the bindings of the secrets door", async () => {
-      writeFileSync(configPath, 'embedding_api_key: "$secret:example-name"\n');
+      writeFileSync(configPath, `embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`);
       const operations = await compose(configPath);
       expect(operations.resolveNamedSecret).toBe(resolveNamedSecret);
       expect(operations.resolveMergedValue).toBe(resolveMergedValue);
@@ -212,11 +215,14 @@ test("no shipped file outside the composers writes the search configuration port
   expect(writers.toSorted()).toEqual(COMPOSER_FILES);
 });
 
+/** Where the module that keeps named values declares its functions. */
+const CUSTODY_FILES = "src/core/brain/secrets/";
+
 /** The names of the port and of the walk decision, each with the files that may declare it. */
 const OWNERS: Readonly<Record<string, string>> = {
   readDeviceId: "src/core/config.ts",
-  resolveMergedValue: "src/core/brain/secrets/",
-  resolveNamedSecret: "src/core/brain/secrets/",
+  resolveMergedValue: CUSTODY_FILES,
+  resolveNamedSecret: CUSTODY_FILES,
   resolveVaultScope: "src/core/brain/policy/",
   resolveVaultScopeAt: "src/core/brain/policy/",
   admitToIndex: "src/core/brain/policy/",

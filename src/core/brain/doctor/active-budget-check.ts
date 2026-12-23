@@ -36,12 +36,13 @@ export const activeBudgetPressureCheck: DoctorCheck = {
   failSoft: true,
   run(ctx, { issues }) {
     if (withholdsPrivate(ctx)) return;
-    const { vault, config } = ctx;
+    const { vault, config, configPath } = ctx;
     // The vault file on an unswitched machine, the device-local digest
-    // cache the session start reads on a switched one.
+    // cache the session start reads on a switched one, of the brain the
+    // pass was given: the writer of the digest looks there too.
     let path: string;
     try {
-      path = compiledDigestPath(vault, "active");
+      path = compiledDigestPath(vault, "active", configPath);
     } catch {
       return;
     }

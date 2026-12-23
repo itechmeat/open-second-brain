@@ -84,6 +84,9 @@ import {
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 
+/** A setting that names a stored value; no value stands in a test. */
+const NAMED_REFERENCE = "$secret:example-name";
+
 /** The variables that override the settings the cases write; every case starts without them. */
 const VARIABLES = [
   "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
@@ -293,7 +296,7 @@ describe("the scope of a walk", () => {
       );
     const needs = [
       ["", SEARCH_CONFIG_MEMBERS.always],
-      ['embedding_api_key: "$secret:example-name"\n', SEARCH_CONFIG_MEMBERS.custody],
+      [`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`, SEARCH_CONFIG_MEMBERS.custody],
       ["search_rerank_kind: decision-model\n", SEARCH_CONFIG_MEMBERS.decision],
     ] as const;
     for (const [settings, members] of needs) {
@@ -449,7 +452,7 @@ describe("operations of a search configuration", () => {
   test("a resolution refuses each member its configuration needs by name", async () => {
     configure("");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.always, resolveWith);
-    configure('embedding_api_key: "$secret:example-name"\n');
+    configure(`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`);
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.custody, resolveWith);
     configure("search_rerank_kind: decision-model\n");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.decision, resolveWith);

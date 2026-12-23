@@ -398,7 +398,11 @@ describe.each(["legacy", "store"] as const)("a rollup note written again (%s)", 
     const target = "Brain/rollups/month/2026-11.md";
     const apply = (id: string) =>
       dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply!(
-        { id, partition: "shared", body: { payload: { target_path: target } } } as never,
+        {
+          id,
+          partition: "shared",
+          body: { payload: { target_path: target, tier: "week" }, evidence: [] },
+        } as never,
         {
           record: "rec",
           generation: 1,

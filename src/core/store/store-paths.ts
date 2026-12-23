@@ -25,12 +25,12 @@
  * running process.
  */
 
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync, lstatSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
-import { isPathInside, isPathInsideResolved, resolveLinks } from "../fs/index.ts";
+import { isPathInside, isPathInsideResolved, resolveLinks, stampKey } from "../fs/index.ts";
 
 export { isPathInside, isPathInsideResolved };
 import {
@@ -365,6 +365,42 @@ export function resolveConfiguredStoreRoot(
     configPath: path,
     vault: vault === undefined ? resolveVault(path) : vault,
   });
+}
+
+/**
+ * What {@link resolveConfiguredStoreRoot} reads by default, as it is now:
+ * the environment that names a store, the stamp of the machine config, and
+ * the vault the environment, a project pointer or the active profile names,
+ * since the default root lies in it. Equal answers mean the same store is
+ * configured.
+ */
+export function configuredStoreStamp(): string {
+  const path = defaultConfigPath();
+  const config = fileStampNow(path) ?? "absent";
+  // The config's own `vault` key is left out: the stamp of the config covers it.
+  let vault: string;
+  try {
+    vault = resolveVault(path, { discovery: { path, exists: false, data: {} } }) ?? "";
+  } catch {
+    // No working folder to look for a project pointer from: the lookup itself answers for that.
+    vault = "unresolved";
+  }
+  return [processDirsEnv().env[STORE_ROOT_ENV] ?? "", path, config, vault].join("\u0000");
+}
+
+/**
+ * The stamp of the file at `path` by one `stat`, or null when it is absent
+ * or cannot be examined. Take it before reading the file; one too young to
+ * vouch for the bytes equals no other (`stampKey`).
+ */
+export function fileStampNow(path: string): string | null {
+  const readAtMs = Date.now();
+  try {
+    const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    return stat === undefined ? null : stampKey(stat, readAtMs);
+  } catch {
+    return null;
+  }
 }
 
 /** The device-local directory holding every store's state: `<state base>/open-second-brain/stores`. */

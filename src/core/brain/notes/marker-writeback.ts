@@ -45,8 +45,9 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
+import { isViewPageFile, isViewPageText } from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
-import { parseFrontmatter } from "../../vault.ts";
+import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
 import { discoverMarkers, type ParsedMarker } from "./inline.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
@@ -250,6 +251,25 @@ interface AppliedMarker {
   readonly entryIndex: number;
 }
 
+/** Why the marker in `file` may not write `resolvedPath`, or `null`: the marker's own page first. */
+function markerRefusal(
+  vault: string,
+  file: string,
+  content: string,
+  resolvedPath: string,
+  opts: MarkerWritebackOptions,
+): string | null {
+  if (isViewPageText(content)) {
+    return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
+  }
+  const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+  if (governed !== null) return governed;
+  if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
+    return `${resolvedPath} is a page of the human view, written by the view writer only`;
+  }
+  return null;
+}
+
 /**
  * Apply (or report on) every `@o2b set` marker found in `opts.files`.
  * See the module header for the mode contract.
@@ -324,10 +344,12 @@ export async function applyMarkerWritebacks(
       }
 
       // ---- 1b. Governance walls, in report AND apply mode. -------------
-      // Before any read of the target: a refused target is reported, not
-      // thrown, so one marker naming Brain machinery or a path outside the
-      // declared write binding cannot abort the markers after it.
-      const refusal = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+      // Before any read of the target's fields: a refused target is
+      // reported, not thrown, so one marker naming Brain machinery, a path
+      // outside the declared write binding or a page of the human view
+      // cannot abort the markers after it. The last is told by its bytes,
+      // so it is asked only of a target the walls let through.
+      const refusal = markerRefusal(vault, file, content, resolvedPath, opts);
       if (refusal !== null) {
         entries.push(
           makeEntry({
@@ -408,33 +430,14 @@ export async function applyMarkerWritebacks(
 
       const priorValue = opts.policy.readAttributes(metadata)[normalizedField] ?? null;
 
-      // ---- 3. Report mode stops here - nothing is written. -------------
-      if (!opts.apply) {
-        entries.push(
-          makeEntry({
-            status: "would-apply",
-            sourcePath: file,
-            sourceLine: marker.originLine,
-            rawTarget,
-            field: normalizedField,
-            value: normalizedValue,
-            resolvedPath,
-            priorValue,
-            error: null,
-            errorCode: null,
-            candidates: [],
-          }),
-        );
-        continue;
-      }
-
-      // ---- 4. Apply mode: write, audit, mark for consumption. ----------
+      // ---- 3. Write. Report mode takes the same path short of the write. -
       // The frontmatter WRITE itself still propagates on failure - a
       // mutation that never landed is a hard error, not a partial state.
-      // The one exception is a governance refusal: the walls ran in step
-      // 1b, but the filesystem or the binding can change between that
-      // check and this write, and a refusal here is still a verdict about
-      // THIS marker, not a reason to abandon the rest of the run.
+      // Two refusals are a verdict instead: a page that cannot be changed
+      // safely, and a governance refusal. The walls ran in step 1b, but the
+      // filesystem or the binding can change between that check and this
+      // write. Either is a verdict about THIS marker, not a reason to
+      // abandon the rest of the run.
       try {
         opts.policy.assignNoteAttribute(
           vault,
@@ -443,6 +446,7 @@ export async function applyMarkerWritebacks(
             field: normalizedField,
             value: normalizedValue,
             pack,
+            ...(opts.apply ? {} : { dryRun: true as const }),
             // The same caller-named write check the attribute write ran before.
             governWritePath: opts.policy.governCallerNamedWritePath,
           },
@@ -451,7 +455,9 @@ export async function applyMarkerWritebacks(
       } catch (err) {
         if (
           !(err instanceof opts.policy.GovernedPathWriteRefusedError) &&
-          !(err instanceof StandingRulesWriteRefusedError)
+          !(err instanceof StandingRulesWriteRefusedError) &&
+          // A page that cannot be changed safely: the other markers go on.
+          !(err instanceof FrontmatterEditError)
         ) {
           throw err;
         }
@@ -472,6 +478,27 @@ export async function applyMarkerWritebacks(
         );
         continue;
       }
+      // ---- 4. Report mode stops here - nothing was written. ------------
+      if (!opts.apply) {
+        entries.push(
+          makeEntry({
+            status: "would-apply",
+            sourcePath: file,
+            sourceLine: marker.originLine,
+            rawTarget,
+            field: normalizedField,
+            value: normalizedValue,
+            resolvedPath,
+            priorValue,
+            error: null,
+            errorCode: null,
+            candidates: [],
+          }),
+        );
+        continue;
+      }
+
+      // ---- 5. Audit, and mark for consumption. -------------------------
       // Post-write steps are hardened per marker. Once the attribute is on
       // disk, an audit-append failure must NOT throw the whole run: the
       // mutation already stands, so we surface an honest `applied-unconsumed`

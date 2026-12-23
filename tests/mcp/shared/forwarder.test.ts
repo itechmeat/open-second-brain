@@ -31,7 +31,10 @@ import { dirname, join } from "node:path";
 
 import { SHARED_CODE_ROOT } from "../../../src/cli/mcp-shared.ts";
 import { SERVER_VERSION } from "../../../src/mcp/protocol.ts";
-import { SHARED_SESSION_ONLY_ENV } from "../../../src/core/serving/shared/protocol.ts";
+import {
+  SHARED_HELLO_MAX_BYTES,
+  SHARED_SESSION_ONLY_ENV,
+} from "../../../src/core/serving/shared/protocol.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { openShared } from "../../helpers/shared-client.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
@@ -707,6 +710,112 @@ describe.skipIf(!canRun)("forwarder", () => {
     },
     { timeout: 60_000 },
   );
+
+  // The kernel closes a killed process's connections one by one, so its
+  // listening socket can take one more connection after the session's own
+  // broke. The stand-in does the same: it hangs up on that hello, and
+  // nothing listens afterwards.
+  for (const during of [true, false]) {
+    const who = during ? "a session that reconnects" : "a new session";
+    test(
+      `a process that ends while it takes the hello of ${who}: the session gets the next shared process`,
+      async () => {
+        const { run, env } = runDir();
+        const socket = socketOf(env);
+        mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+        chmodSync(dirname(socket), 0o700);
+        const connections: Socket[] = [];
+        const dying = createServer((conn) => {
+          connections.push(conn);
+          conn.on("error", () => {});
+          if (connections.length > (during ? 1 : 0)) {
+            // The last connection it takes: no answer, and no listener.
+            conn.once("data", () => {
+              dying.close();
+              conn.destroy();
+            });
+            return;
+          }
+          conn.on("data", (chunk: Buffer) => {
+            for (const line of chunk.toString("utf8").split("\n").filter(Boolean)) {
+              const id = /"id":(\d+)/.exec(line)?.[1];
+              if (line.includes('"o2b_hello"')) conn.write('{"o2b_welcome":1}\n');
+              else if (id !== undefined) conn.write(`{"jsonrpc":"2.0","id":${id},"result":{}}\n`);
+            }
+          });
+        });
+        await new Promise<void>((ready) => dying.listen(socket, () => ready()));
+        try {
+          const session = startSession(env);
+          session.send(INIT);
+          if (during) {
+            await session.answer(1);
+            connections[0]!.end();
+          }
+          session.send(INITED);
+          // Sent once the stand-in is gone: the next server answers it.
+          expect(await waitFor(() => connections.length === (during ? 2 : 1), 5000)).toBe(true);
+          session.send({ jsonrpc: "2.0", id: 3, method: "tools/list" });
+          const list = await session.answer(3, 20_000);
+          expect(((list["result"] as { tools: unknown[] }).tools ?? []).length).toBeGreaterThan(0);
+          const pid = Number((await statusOf(socket))?.["pid"]);
+          expect(pid).toBeGreaterThan(0);
+          if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([pid]);
+          expect(await session.end()).toBe(0);
+          expect(await session.stderr()).toBe("");
+        } finally {
+          for (const conn of connections) conn.destroy();
+          dying.close();
+        }
+      },
+      { timeout: 60_000 },
+    );
+  }
+
+  test(
+    "a hello longer than the shared process reads is not sent: the session runs a server of its own at once",
+    async () => {
+      const { env } = runDir();
+      const socket = socketOf(env);
+      mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+      chmodSync(dirname(socket), 0o700);
+      let connections = 0;
+      // As the shared process does: it hangs up on a first line that is too long.
+      const listening = createServer((conn) => {
+        connections += 1;
+        conn.on("error", () => {});
+        let size = 0;
+        conn.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > SHARED_HELLO_MAX_BYTES) conn.destroy();
+        });
+      });
+      await new Promise<void>((ready) => listening.listen(socket, () => ready()));
+      try {
+        // One variable holds at most 128 KiB on Linux.
+        const large = Object.fromEntries(
+          Array.from({ length: 12 }, (_, i) => [`O2B_TEST_LARGE_${i}`, "x".repeat(100_000)]),
+        );
+        const session = startSession({ ...env, ...large });
+        expect(await handshake(session)).toBeGreaterThan(0);
+        expect(await session.end()).toBe(0);
+        expect(await session.stderr()).toContain("larger than the shared server reads");
+        expect(connections).toBe(0);
+      } finally {
+        listening.close();
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test("the longest hello the forwarder sends is the longest the shared process reads", () => {
+    const source = readFileSync(
+      join(SHARED_CODE_ROOT, "native", "forward", "o2b-forward.c"),
+      "utf8",
+    );
+    const factors = /#define HELLO_MAX_BYTES \((\d+) \* (\d+)\)/.exec(source);
+    expect(Number(factors?.[1]) * Number(factors?.[2])).toBe(SHARED_HELLO_MAX_BYTES);
+  });
 
   test(
     "after a break, only unanswered requests get an error, and every line the session reads is JSON",

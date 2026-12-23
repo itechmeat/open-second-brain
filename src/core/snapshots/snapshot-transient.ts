@@ -89,13 +89,16 @@ function readHead(abs: string | Buffer): Buffer | null {
  * `*.lock` is content) is, or null for content. `targetExists` answers
  * whether the lock's target exists beside it (the caller knows the
  * directory it walks). A file larger than the stamp is content without a
- * read, and the read that classifies a small one is bounded.
+ * read, and the read that classifies a small one is bounded. `unread` is
+ * called when a small lock-named file could not be read (Windows refuses the
+ * open of one its holder is removing): it counts as content, unproven.
  */
 export function productTransientKind(
   abs: string | Buffer,
   name: string,
   stat: Stats,
   targetExists: (original: string) => boolean,
+  unread?: () => void,
 ): ProductTransientKind | null {
   if (stat.isFile() && isAtomicWriteTemp(name)) return "atomic-temp";
   const original = lockSiblingOriginal(name);
@@ -116,7 +119,9 @@ export function productTransientKind(
   try {
     head = readHead(abs);
   } catch (err) {
-    return isGone(err) ? "vanished" : null;
+    if (isGone(err)) return "vanished";
+    unread?.();
+    return null;
   }
   // The guarded opener answers null both for a name that is no longer a
   // regular file (a FIFO, a link, a directory swapped in: content) and for

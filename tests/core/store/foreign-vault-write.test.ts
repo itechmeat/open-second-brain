@@ -13,10 +13,12 @@ import { join } from "node:path";
 
 import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
+import { configuredStoreId, deviceStateDir } from "../../../src/core/state/layout.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { StoreWriteError } from "../../../src/core/store/store-write.ts";
 import { bindVaultToStore } from "../../../src/core/vault-adapter/vault-binding.ts";
+import { snapshot } from "../../contract/store-door/fixtures.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 
 let s: TestStore;
@@ -57,7 +59,15 @@ function sharedText(): string {
 
 const NOW = new Date("2026-08-22T10:00:00Z");
 
+/** Every file of the store and of this machine's state for it: partitions, blobs, clock, ledgers. */
+function everything(): Map<string, string>[] {
+  const storeId = configuredStoreId();
+  if (storeId === null) throw new Error("the test store has no id");
+  return [snapshot(s.root), snapshot(deviceStateDir(storeId))];
+}
+
 test("a decision recorded for a throwaway vault does not reach the configured store", () => {
+  const before = everything();
   expect(() =>
     recordDecision(foreign, {
       title: "Breakfast ranking",
@@ -70,9 +80,11 @@ test("a decision recorded for a throwaway vault does not reach the configured st
   ).toThrow(StoreWriteError);
   expect(sharedText()).not.toContain("Breakfast ranking");
   expect(sharedText()).not.toContain("Muesli");
+  expect(everything()).toEqual(before);
 });
 
 test("a log event for a throwaway vault is refused with the reason, and nothing lands", () => {
+  const before = everything();
   expect(() =>
     appendLogEvent(foreign, {
       timestamp: NOW.toISOString(),
@@ -81,6 +93,7 @@ test("a log event for a throwaway vault is refused with the reason, and nothing 
     }),
   ).toThrow(/not the vault bound to the brain store/);
   expect(sharedText()).not.toContain("from a throwaway vault");
+  expect(everything()).toEqual(before);
 });
 
 test("the bound vault, and no vault, still write the store", () => {

@@ -43,7 +43,11 @@ import type {
   NoteLifecycleResult,
   NoteReferenceReport,
 } from "../../../core/brain/notes/index.ts";
-import { isNoteLifecycleAction, NOTE_LIFECYCLE_ACTIONS } from "../../../core/paths/index.ts";
+import {
+  commandForGivenConfig,
+  isNoteLifecycleAction,
+  NOTE_LIFECYCLE_ACTIONS,
+} from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
   ok,
@@ -73,6 +77,9 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
   return {
     files_scanned: refs.filesScanned,
     inbound_files: [...refs.inboundFiles],
+    // Absent-when-empty: a place that could not be read, so the list above
+    // may fall short and an apply is refused.
+    ...(refs.unreadFiles.length > 0 ? { unread_files: refs.unreadFiles } : {}),
     files_rewritten: refs.filesRewritten,
     rewritten_spellings: refs.rewrittenSpellings.map((s) => ({
       from: s.from,
@@ -86,7 +93,7 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
     index: {
       state: refs.index.state,
       last_indexed_at: refs.index.lastIndexedAt,
-      next_command: refs.index.nextCommand,
+      next_command: commandForGivenConfig(refs.index.nextCommand),
     },
     // `claimed` says a detached refresh run is IN FLIGHT, never that it
     // has landed; every other value names why nothing was started, and
@@ -96,6 +103,15 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
     refresh: refs.refresh,
     refresh_reason: refs.refreshReason,
   };
+}
+
+/** The places a plan could not read, one line each. */
+function renderUnread(refs: NoteReferenceReport): string {
+  if (refs.unreadFiles.length === 0) return "";
+  return (
+    "  NOT read (may hold more references; --apply is refused):\n" +
+    refs.unreadFiles.map((f) => `    ${f.path}: ${f.reason}\n`).join("")
+  );
 }
 
 /** The receipt, snake_cased exactly as the MCP tool renders it. */
@@ -198,6 +214,7 @@ function renderText(res: NoteLifecycleResult): string {
     `${mode}: ${where}\n` +
     `  inbound references: ${refs.inboundFiles.length} file(s) of ${refs.filesScanned} scanned, ` +
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
+    renderUnread(refs) +
     cascade +
     split +
     `  recoverability: ${res.recoverability.state}` +
@@ -210,7 +227,7 @@ function renderText(res: NoteLifecycleResult): string {
     // config-off from a held claim or a broken spawn.
     `; refresh: ${refs.refresh}` +
     (refs.refreshReason === null ? "" : ` (${refs.refreshReason})`) +
-    `; next: ${refs.index.nextCommand}`
+    `; next: ${commandForGivenConfig(refs.index.nextCommand)}`
   );
 }
 
@@ -261,6 +278,7 @@ function renderFolderText(res: FolderLifecycleResult): string {
     dangling +
     `  inbound references: ${refs.inboundFiles.length} file(s) of ${refs.filesScanned} scanned, ` +
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
+    renderUnread(refs) +
     `  recoverability: ${res.recoverability.state}` +
     (res.recoverability.blockers.length > 0 ? ` (${res.recoverability.blockers.join(", ")})` : "") +
     "\n" +
@@ -268,7 +286,7 @@ function renderFolderText(res: FolderLifecycleResult): string {
     (refs.index.lastIndexedAt === null ? "" : ` since ${refs.index.lastIndexedAt}`) +
     `; refresh: ${refs.refresh}` +
     (refs.refreshReason === null ? "" : ` (${refs.refreshReason})`) +
-    `; next: ${refs.index.nextCommand}`
+    `; next: ${commandForGivenConfig(refs.index.nextCommand)}`
   );
 }
 

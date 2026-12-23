@@ -619,7 +619,7 @@ function writeJudgedPreference(
   let idContentHash: string | undefined;
   if (idKey) {
     idContentHash = computePayloadHash(preferencePayloadFields(owned, slug));
-    const existing = lookupKey(vault, idKey);
+    const existing = lookupKey(vault, idKey, undefined, { configPath: options.configPath });
     if (existing) {
       if (existing.contentHash === idContentHash) {
         return { path, id, deduped: true };
@@ -660,7 +660,16 @@ function writeJudgedPreference(
         const unchanged = preferencePrivacy(vault, storeFieldsOf(metadata), [
           callerInput(input, PREFERENCE_OPAQUE_FIELDS),
         ]);
-        recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, unchanged);
+        recordPreferenceKey(
+          vault,
+          idKey,
+          idContentHash,
+          owned.created_at,
+          id,
+          path,
+          unchanged,
+          options,
+        );
         return { path, id };
       }
     } catch {
@@ -680,7 +689,7 @@ function writeJudgedPreference(
   // judged from the fields they carry and the caller's whole input.
   const written = withGuidance(storeFieldsOf(metadata), owned, metadata, body);
   const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
-  recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
+  recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
   // Brain store dual write (task 1.11): off by default, never fails this write.
   dualWrite(
     () =>
@@ -733,7 +742,16 @@ function writeStorePreference(
     // payload, so its retry records the receipt and dedupes instead of
     // refusing the preference it created itself.
     if (idKey !== undefined && idContentHash !== undefined && samePayload(written, live)) {
-      recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
+      recordPreferenceKey(
+        vault,
+        idKey,
+        idContentHash,
+        owned.created_at,
+        id,
+        path,
+        privacy,
+        options,
+      );
       return { path, id, deduped: true };
     }
     throw new FileAlreadyExistsError(path, {
@@ -751,7 +769,7 @@ function writeStorePreference(
     Object.keys(cleared).length === 0 &&
     fieldsUnchanged(preferenceFields(written), live)
   ) {
-    recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
+    recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
     return { path, id };
   }
   const fields = { ...written, ...cleared };
@@ -767,7 +785,7 @@ function writeStorePreference(
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
-  recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy);
+  recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
   return { path, id };
 }
 
@@ -1159,15 +1177,20 @@ function recordPreferenceKey(
   id: string,
   path: string,
   privacy: OperationPrivacy,
+  place: { readonly configPath: string },
 ): void {
   if (!idKey || contentHash === undefined) return;
-  rememberKey(vault, {
-    key: idKey,
-    contentHash,
-    createdAt,
-    ref: { id, path: vault === null ? path : relative(vault, path) },
-    private: privacy,
-  });
+  rememberKey(
+    vault,
+    {
+      key: idKey,
+      contentHash,
+      createdAt,
+      ref: { id, path: vault === null ? path : relative(vault, path) },
+      private: privacy,
+    },
+    { configPath: place.configPath },
+  );
 }
 
 /**

@@ -9,9 +9,18 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import {
@@ -23,6 +32,7 @@ import {
 } from "../../../src/core/brain/freeze-marker.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 let vault: string;
 
@@ -173,5 +183,73 @@ describe("unfreezing", () => {
     expect(out.changed).toBe(true);
     expect(existsSync(frozenMarkerPath(vault))).toBe(false);
     expect(events("unfreeze")[0]!["reason"]).toBe(FREEZE_MARKER_UNREADABLE_REASON);
+  });
+
+  test.skipIf(IS_WINDOWS).each([
+    ["a link loop", (path: string) => path],
+    ["a link whose target is gone", (path: string) => `${path}.gone`],
+  ] as const)("lifts a marker that is %s, by removing the link", (_name, target) => {
+    const path = frozenMarkerPath(vault);
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(target(path), path);
+    expect(() =>
+      freezeVault(vault, { agent: "@operator", deviceProvider: () => "laptop", now: AT }),
+    ).toThrow(/removes the link/);
+    expect(unfreezeVault(vault, { agent: "@operator", now: AT }).changed).toBe(true);
+    expect(readFreezeMarker(vault)).toBeNull();
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "neither verb claims a result while the marker cannot be looked at",
+    () => {
+      const folder = dirname(frozenMarkerPath(vault));
+      mkdirSync(folder, { recursive: true });
+      chmodSync(folder, 0o000);
+      try {
+        expect(() => unfreezeVault(vault, { agent: "@operator", now: AT })).toThrow(/readable/);
+        expect(() =>
+          freezeVault(vault, { agent: "@operator", deviceProvider: () => "laptop", now: AT }),
+        ).toThrow(/readable/);
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect(unfreezeVault(vault, { agent: "@operator", now: AT }).changed).toBe(false);
+    },
+  );
+});
+
+describe("a log that cannot be written", () => {
+  /** A file where the log folder belongs: every append of the vault log fails. */
+  function blockLog(): void {
+    rmSync(join(vault, "Brain", "log"), { recursive: true, force: true });
+    writeFileSync(join(vault, "Brain", "log"), "in the way", "utf8");
+  }
+  const open = () => freezeVault(vault, { agent: "a", deviceProvider: () => "d", now: AT });
+
+  test("a freeze stands, and answers with the reason the entry is missing", () => {
+    blockLog();
+    const out = open();
+    expect(out.changed).toBe(true);
+    expect(out.logError).not.toBeNull();
+    expect(existsSync(frozenMarkerPath(vault))).toBe(true);
+  });
+
+  test("a lifted freeze is lifted, and answers with what the entry would have kept", () => {
+    expect(open().logError).toBeNull();
+    blockLog();
+    const out = unfreezeVault(vault, { agent: "b", now: AT });
+    expect(out.changed).toBe(true);
+    expect(out.logError).not.toBeNull();
+    expect(out.marker).toMatchObject({ by: "a", device_id: "d" });
+    expect(existsSync(frozenMarkerPath(vault))).toBe(false);
+  });
+
+  test("a call that changes nothing misses no entry", () => {
+    blockLog();
+    expect(unfreezeVault(vault, { agent: "b" })).toEqual({
+      changed: false,
+      marker: null,
+      logError: null,
+    });
   });
 });

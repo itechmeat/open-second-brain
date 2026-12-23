@@ -11,8 +11,8 @@
  * `src/cli/brain/helpers.ts` already establishes for the Brain verbs.
  */
 
-import { MissingOperationError } from "../../core/paths/index.ts";
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { configPathFromEnv, MissingOperationError } from "../../core/paths/index.ts";
 import type { ParkedIndexTarget, ResolvedSearchConfig } from "../../core/search/index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
 import {
@@ -147,11 +147,23 @@ export function requireSearchVault(config: ResolvedSearchConfig, command: string
  * store to index) leaves the defaults unknown, and every flag is spelled
  * out: a command that names the index is right, a command that names
  * nothing is not.
+ *
+ * A plain command acts under the config the environment names, whatever
+ * config this run was given. A run given another one spells every flag out
+ * for that reason alone, so the defaults stay unknown and the brain of the
+ * environment is not resolved: a resolution notes the store it found in
+ * the state of that brain.
  */
 export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<ParkedIndexTarget> {
-  const configPath = defaultConfigPath();
-  let defaultDbPath = "";
-  let defaultVaultPath: string | null = null;
+  const configPath = configPathFromEnv(processDirsEnv());
+  const target = {
+    dbPath: cfg.dbPath,
+    vaultPath: cfg.vault,
+    configPath: cfg.configPath ?? null,
+    defaultConfigPath: configPath,
+  };
+  const unknown = Object.freeze({ ...target, defaultDbPath: "", defaultVaultPath: null });
+  if (target.configPath !== null && target.configPath !== configPath) return unknown;
   try {
     const searchOperations = await searchConfigOperations(configPath);
     const { resolveSearchConfig } = await (
@@ -166,20 +178,12 @@ export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<Pa
       configPath,
       searchOperations,
     });
-    defaultDbPath = plain.dbPath;
-    defaultVaultPath = plain.vault;
+    return Object.freeze({ ...target, defaultDbPath: plain.dbPath, defaultVaultPath: plain.vault });
   } catch (e) {
     if (e instanceof MissingOperationError) throw e;
     // Unresolvable plain target: keep the defaults unknown.
+    return unknown;
   }
-  return Object.freeze({
-    dbPath: cfg.dbPath,
-    vaultPath: cfg.vault,
-    configPath: cfg.configPath ?? null,
-    defaultDbPath,
-    defaultVaultPath,
-    defaultConfigPath: configPath,
-  });
 }
 
 /**

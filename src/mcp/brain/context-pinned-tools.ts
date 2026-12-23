@@ -96,18 +96,32 @@ export async function toolBrainPinnedContext(
   }
   const operation = coercePinnedContextOperation(args);
   if (operation === "read") {
-    return serializePinnedContext(ctx, readPinnedContext(contextVault(ctx)), operation, undefined, {
-      shapeBody: true,
-    });
+    return serializePinnedContext(
+      ctx,
+      readPinnedContext(contextVault(ctx), ctx.configPath),
+      operation,
+      undefined,
+      {
+        shapeBody: true,
+      },
+    );
   }
   let pinned: PinnedContext;
   try {
     if (operation === "write") {
-      pinned = writePinnedContext(contextVault(ctx), coerceStr(args, "content", true)!);
+      pinned = writePinnedContext(
+        contextVault(ctx),
+        coerceStr(args, "content", true)!,
+        ctx.configPath,
+      );
     } else if (operation === "append") {
-      pinned = appendPinnedContext(contextVault(ctx), coerceStr(args, "content", true)!);
+      pinned = appendPinnedContext(
+        contextVault(ctx),
+        coerceStr(args, "content", true)!,
+        ctx.configPath,
+      );
     } else {
-      pinned = clearPinnedContext(contextVault(ctx));
+      pinned = clearPinnedContext(contextVault(ctx), ctx.configPath);
     }
   } catch (err) {
     throw pinnedBatchErrorToMcp(err);
@@ -149,6 +163,7 @@ export function runPinnedContextBatch(
     result = applyPinnedOperations(
       contextVault(ctx),
       operationsRaw as ReadonlyArray<PinnedOperation>,
+      ctx.configPath,
     );
   } catch (err) {
     throw pinnedBatchErrorToMcp(err);

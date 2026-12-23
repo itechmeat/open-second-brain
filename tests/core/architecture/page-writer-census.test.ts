@@ -7,8 +7,9 @@
  * answers a remote reader. `rewriteLaneText` and `withHeldFields` keep those
  * fields. So each file that calls a page writer is listed here with the
  * number of its calls and the way the held fields survive; a new call, or
- * one more in a listed file, fails until it is judged. A page written as
- * plain text through `atomicWriteFileSync` is not seen here; those writers
+ * one more in a listed file, fails until it is judged. `writeEditedPage`
+ * changes named fields in the text of the page and leaves the rest as it is,
+ * so its callers are not listed. A page written as plain text through `atomicWriteFileSync` is not seen here; those writers
  * are held by `tests/core/lanes/rewrite-keeps-held-fields.test.ts`.
  */
 import { expect, test } from "bun:test";
@@ -32,18 +33,13 @@ type Way = "create" | "edit" | "held" | "data" | "whole";
 
 const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
   "src/cli/brain/verbs/foresight.ts": ["held"],
-  "src/cli/brain/verbs/tiers.ts": ["edit"],
   "src/cli/dispatch.ts": ["whole"],
-  "src/core/brain/authored-at-backfill.ts": ["edit"],
   "src/core/brain/derived-artifact.ts": ["data"],
-  "src/core/brain/doctor/health/remediation.ts": ["edit"],
   "src/core/brain/doctor/health/thesis.ts": ["create"],
   "src/core/brain/doctor/repair.ts": ["edit", "edit"],
-  "src/core/brain/link-graph/bridge-discovery.ts": ["data", "edit"],
+  "src/core/brain/link-graph/bridge-discovery.ts": ["data"],
   "src/core/brain/link-graph/co-occurrence.ts": ["data"],
   "src/core/brain/link-graph/hallways.ts": ["data"],
-  "src/core/brain/link-graph/orphan-repair.ts": ["edit"],
-  "src/core/brain/link-graph/repair-lane.ts": ["edit"],
   "src/core/brain/notes/create-note.ts": ["create"],
   "src/core/brain/notes/pending/pending-lanes.ts": ["create", "create", "edit"],
   "src/core/brain/notes/write-session/personas.ts": ["held"],
@@ -52,13 +48,11 @@ const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
   "src/core/brain/portability/okf.ts": ["whole"],
   "src/core/brain/privacy-marker-restamp.ts": ["edit", "edit"],
   "src/core/brain/report-snapshot.ts": ["data"],
-  "src/core/claims/attributes.ts": ["edit", "edit"],
   "src/core/claims/dead-ends.ts": ["create"],
   "src/core/claims/design-note.ts": ["create"],
   "src/core/claims/entities/label-hygiene.ts": ["edit"],
   "src/core/claims/entities/page-merge.ts": ["edit", "edit"],
   "src/core/claims/entities/registry.ts": ["edit"],
-  "src/core/claims/labels.ts": ["edit", "edit"],
   "src/core/claims/tensions.ts": ["create"],
   "src/core/commitments/decisions/open-store.ts": ["create"],
   "src/core/commitments/decisions/record.ts": ["create"],
@@ -67,15 +61,10 @@ const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
   "src/core/commitments/pledges.ts": ["create", "edit", "whole"],
   "src/core/delivery/attention-flows.ts": ["create"],
   "src/core/delivery/handoff.ts": ["held"],
-  "src/core/delivery/pin.ts": ["edit"],
   "src/core/dream/dream-stage.ts": ["data", "data", "data", "data", "data"],
   "src/core/dream/queue/rollup-work.ts": ["held"],
   "src/core/project-history/architect/generate.ts": ["edit"],
   "src/core/project-history/git/decisions.ts": ["create"],
-  "src/core/rules/expiration-set.ts": ["edit"],
-  "src/core/rules/lifecycle/correction.ts": ["edit"],
-  "src/core/rules/lifecycle/temporal-replace.ts": ["edit"],
-  "src/core/rules/lifecycle/tombstone.ts": ["edit"],
   "src/core/rules/preference.ts": ["held", "edit"],
   "src/core/rules/signal-retire.ts": ["edit"],
   "src/core/rules/signal.ts": ["create"],
@@ -102,8 +91,6 @@ const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
     "edit",
     "edit",
   ],
-  "src/core/upkeep/heal-run.ts": ["edit"],
-  "src/mcp/brain/admin-policy-tools.ts": ["edit"],
 };
 
 test("every page writer says what happens to the fields the page holds", async () => {

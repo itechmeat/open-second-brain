@@ -14,6 +14,7 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   truncateSync,
   writeFileSync,
@@ -24,11 +25,17 @@ import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-const
 import { isAtomicWriteTemp } from "../../../src/core/fs-atomic.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
+import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import {
   readMigrationBackup,
   restoreMigrationBackups,
 } from "../../../src/core/store-migration/backup.ts";
-import { migrationDir, readMigrationState } from "../../../src/core/store-migration/journal.ts";
+import {
+  migrationDir,
+  readMigrationState,
+  ROLLBACK_RESTORE_FILE,
+  ROLLBACK_STATE_FILE,
+} from "../../../src/core/store-migration/journal.ts";
 import { LEGACY_TREE_REMOVED_KIND } from "../../../src/core/store-migration/migration-records.ts";
 import {
   RollbackRefusedError,
@@ -270,13 +277,106 @@ test("the copy of the tree is named by the error of a stopped run and the report
   expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
 });
 
+for (const torn of ["", '{"run_id":"mig', "null"]) {
+  test(`a restore record that reads ${JSON.stringify(torn)} loses neither the tree nor its copy`, () => {
+    const m = migrated();
+    cutInHalf(join(m.brain, ...PAGE.split("/")));
+    const half = readFileSync(join(m.brain, ...PAGE.split("/")), "utf8");
+    leaveDeadGate(m);
+    faults = stopFs(2, [m.brain]);
+    expect(() => rollback(m.a.vault)).toThrow(STOPPED);
+    faults.restore();
+    faults = null;
+    const dir = migrationDir(m.a.store());
+    writeFileSync(join(dir, ROLLBACK_RESTORE_FILE), torn);
+    // A copy a rollback of an earlier migration made is not this one's.
+    mkdirSync(join(dir, "rollback-kept", "2020-01-01T00-00-00-000Z"));
+    if (process.platform !== "win32") {
+      expect(statSync(join(dir, "rollback-kept")).mode & 0o777).toBe(0o700);
+    }
+
+    const result = rollback(m.a.vault);
+
+    expectRestored(m, result);
+    expect(readFileSync(join(result.legacy_tree_kept!, ...PAGE.split("/")), "utf8")).toBe(half);
+  });
+}
+
+/** The copies of the vault file `rel` below `rollback-kept`, whichever run made them. */
+function keptCopies(m: Migrated, rel: string): string[] {
+  const root = join(migrationDir(m.a.store()), "rollback-kept");
+  return fs
+    .readdirSync(root)
+    .map((run) => join(root, run, ...rel.split("/")))
+    .filter((copy) => existsSync(copy))
+    .map((copy) => readFileSync(copy, "utf8"));
+}
+
+test("a file changed outside Brain since the switch is kept and named before its backup replaces it", () => {
+  for (const stopped of [false, true]) {
+    const m = migrated((vault) => {
+      writeFileSync(join(vault, ".open-second-brain", "secrets", "second"), "unchanged\n");
+    });
+    const outside = readMigrationBackup(migrationDir(m.a.store()))!
+      .files.map((row) => row.path)
+      .filter((path) => !path.startsWith("Brain/"));
+    expect(outside.length).toBeGreaterThan(1);
+    const [changed, same] = outside as [string, string];
+    const text = readFileSync(join(m.a.vault, ...changed.split("/")), "utf8");
+    m.a.write(changed, "changed since the switch\n");
+    if (stopped) {
+      // Every file is back in place, and the run stops before it notes that.
+      const real = fs.renameSync;
+      const spy = spyOn(fs, "renameSync").mockImplementation(((
+        ...args: Parameters<typeof fs.renameSync>
+      ) => {
+        if (basename(String(args[1])) === ROLLBACK_STATE_FILE) throw new Error(STOPPED);
+        return real(...args);
+      }) as never);
+      try {
+        expect(() => rollback(m.a.vault)).toThrow(/stopped by the test.*kept in .*rollback-kept/);
+      } finally {
+        spy.mockRestore();
+      }
+    }
+    const result = rollback(m.a.vault);
+    expect(readFileSync(join(m.a.vault, ...changed.split("/")), "utf8")).toBe(text);
+    expect(keptCopies(m, changed)).toEqual(["changed since the switch\n"]);
+    expect(keptCopies(m, same)).toEqual([]);
+    expect(dirname(result.legacy_tree_kept!)).toBe(
+      join(migrationDir(m.a.store()), "rollback-kept"),
+    );
+    fleet!.cleanup();
+    fleet = null;
+  }
+});
+
+test("a folder that becomes a link while the backup is put back receives nothing", () => {
+  const m = migrated();
+  const backup = readMigrationBackup(migrationDir(m.a.store()))!;
+  const row = backup.files.find((f) => f.path.startsWith(".open-second-brain/secrets/"))!;
+  m.a.write(row.path, "changed since the switch\n");
+  const folder = join(m.a.vault, ".open-second-brain", "secrets");
+  const outside = join(m.a.vault, "..", "outside");
+  mkdirSync(outside);
+  const swap = (path: string): void => {
+    if (dirname(path) !== folder) return;
+    rmSync(folder, { recursive: true });
+    symlinkSync(outside, folder, "junction");
+  };
+  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner, swap)).toThrow(
+    /leads out of the vault by a link, so it was not put back/,
+  );
+  expect(readdirSync(outside)).toEqual([]);
+});
+
 test("a stop while a backed-up file is put back leaves the file that was there", () => {
   const m = migrated();
   const backup = readMigrationBackup(migrationDir(m.a.store()))!;
   expect(backup.files.some((row) => row.path.startsWith("Brain/"))).toBe(true);
   const before = legacyTree(m.brain);
   faults = stopFs(1, [m.brain]);
-  expect(() => restoreMigrationBackups(m.a.vault, backup)).toThrow(STOPPED);
+  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner)).toThrow(STOPPED);
   faults.restore();
   faults = null;
   // Nor is a copy of the backup, which may hold a secret, left beside it.
@@ -303,15 +403,15 @@ test("a backed-up file whose name fills the file system is restored", () => {
     vault: { vault_id: null, path: vault },
   };
   const temps: string[] = [];
-  const real = fs.copyFileSync;
-  const spy = spyOn(fs, "copyFileSync").mockImplementation(((
-    ...args: Parameters<typeof fs.copyFileSync>
+  const real = fs.renameSync;
+  const spy = spyOn(fs, "renameSync").mockImplementation(((
+    ...args: Parameters<typeof fs.renameSync>
   ) => {
-    temps.push(basename(String(args[1])));
+    temps.push(basename(String(args[0])));
     return real(...args);
   }) as never);
   try {
-    expect(restoreMigrationBackups(vault, backup)).toBe(1);
+    expect(restoreMigrationBackups(vault, backup, restrictToOwner)).toBe(1);
   } finally {
     spy.mockRestore();
   }
@@ -480,12 +580,52 @@ describe("a rollback stopped after the tree was restored", () => {
     ).toBe(2);
   });
 
+  test("a state record cut short still names the copy, and the edits are kept", () => {
+    const m = changedSince();
+    stopBeforePages(m);
+    editPages(m);
+    truncateSync(join(migrationDir(m.a.store()), ROLLBACK_STATE_FILE), 9);
+    const result = rollback(m.a.vault);
+    expect(text(m, PAGE)).toContain(STORED);
+    expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
+  });
+
   test("a page that already holds the version of the store is no edit", () => {
     const m = changedSince();
     stopAfterPage(m);
     const result = rollback(m.a.vault);
     expect(text(m, PAGE)).toContain(STORED);
     expect(existsSync(editsOf(result))).toBe(false);
+  });
+
+  test("a page the second read of the store writes again is no edit, and an edit is kept once", () => {
+    for (const edit of [false, true]) {
+      const m = changedSince();
+      stopBeforePages(m);
+      if (edit) editPages(m);
+      const result = rollback(m.a.vault, {
+        hooks: {
+          afterSwitchCleared: () => {
+            appendRecord(m.a.store(), {
+              partition: "shared",
+              stream: "events",
+              kind: "preference-set",
+              agent: "t",
+              body: {
+                authority: "human",
+                preference: "pref-open",
+                fields: { principle: "Written while the rollback ran" },
+              },
+            });
+          },
+        },
+      });
+      expect(text(m, PAGE)).toContain("Written while the rollback ran");
+      expect(existsSync(editsOf(result))).toBe(edit);
+      if (edit) expect(keptText(result, PAGE)).toBe(edited(m, PAGE));
+      fleet!.cleanup();
+      fleet = null;
+    }
   });
 
   test("a stop in the middle of writing a page back leaves the page whole", () => {

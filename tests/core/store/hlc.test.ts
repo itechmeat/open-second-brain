@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -23,7 +23,7 @@ import { clockFilePath, observeClock, readClock } from "../../../src/core/store/
  */
 function tickClock(root: string, device: string, now: () => number): Hlc {
   const local = readClock(root, device) ?? HLC_ZERO;
-  return observeClock(root, device, sendHlc(local, now()), now);
+  return observeClock(root, device, sendHlc(local, now()), now)!;
 }
 
 describe("hlc text form", () => {
@@ -131,11 +131,16 @@ describe("persisted device clock", () => {
     expect(compareHlc(reply, { physical: 7_000, counter: 2 })).toBeGreaterThan(0);
   });
 
-  test("a corrupt clock file falls back to the wall clock instead of failing the write", () => {
+  test("a damaged clock file refuses a tick, saves no observation, and keeps its bytes", () => {
     const path = clockFilePath(root, "dev-c");
     mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, "{not json");
-    expect(tickClock(root, "dev-c", () => 777)).toEqual({ physical: 777, counter: 0 });
+    for (const text of ["", "{not json", "null", '{"hlc":"5"}', '{"hlc":5}']) {
+      writeFileSync(path, text);
+      expect(() => tickClock(root, "dev-c", () => 777)).toThrow("o2b store clock restore");
+      const remote = { physical: 9_000, counter: 0 };
+      expect(observeClock(root, "dev-c", remote, () => 777)).toBeNull();
+      expect(readFileSync(path, "utf8")).toBe(text);
+    }
   });
 
   test("a far-future remote stamp from a broken clock does not poison later ticks", () => {

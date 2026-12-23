@@ -146,6 +146,24 @@ export interface DualWriteContext {
    * pulse-project-names, finding 3).
    */
   readonly readFrom?: StoreIdentity | null;
+  /**
+   * The records are read from `shared` only (the pulse board, the shared
+   * settings): an operation that would place one in `private`, where no
+   * reader looks, is refused with {@link SharedOnlyWriteError} before
+   * anything is appended. It never lowers a private operation to `shared`.
+   */
+  readonly sharedOnly?: boolean;
+}
+
+/** A write of records only `shared` is read for, made where they would go to `private`. */
+export class SharedOnlyWriteError extends Error {
+  constructor() {
+    super(
+      "these records are read from the shared partition only, and a private operation or a " +
+        "<private> region would send them to the private one, so nothing was written",
+    );
+    this.name = "SharedOnlyWriteError";
+  }
 }
 
 /** A store by its folder and its identity. */
@@ -432,6 +450,9 @@ export function appendStoreRecords(
     placed.push([record, raised]);
   }
   try {
+    if (context.sharedOnly === true && placed.some(([, at]) => at !== "shared")) {
+      throw new SharedOnlyWriteError();
+    }
     // Every partition is checked before the first append, so a machine
     // without one writes none of the records rather than half the operation.
     for (const [, at] of placed) {

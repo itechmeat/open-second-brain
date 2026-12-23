@@ -6,25 +6,26 @@
  * through the rules file `brain/gates/legacy-archive.ts`.
  */
 
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 
+import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { pathIsInsideOn } from "../path-safety.ts";
-import { MIGRATION_STATE_DIR } from "../state/layout.ts";
+import { MIGRATION_STATE_DIR, vaultKey } from "../state/layout.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { configuredStore } from "./read/store-entities.ts";
 import type { StoreHandle } from "./store-open.ts";
 import { deviceStateDirFor } from "./store-paths.ts";
 
 /*
- * The rules file `brain/gates/legacy-archive.ts` holds the same four
+ * The rules file `brain/gates/legacy-archive.ts` holds the same
  * computations for its own readers (the doctor, the gates); storage may not
  * import it. `tests/core/store-migration/removal-marker-path.test.ts` holds
  * the writer of this file to the reader of the rules file.
  */
 
-/** The name of the device-local marker of a removal. */
-const REMOVED_MARKER_FILE = "legacy-removed.json";
+/** The name of the device-local marker of a removal, before the vault's key. */
+const REMOVED_MARKER = "legacy-removed";
 
 /** The device-local marker of a removal, read by the doctor. */
 interface RemovalMarker {
@@ -65,8 +66,15 @@ function sameVaultPath(
   return pathIsInsideOn(rules, left, right) && pathIsInsideOn(rules, right, left);
 }
 
-function removalMarkerPath(store: Pick<StoreHandle, "deviceStateDir">): string {
-  return join(store.deviceStateDir, MIGRATION_STATE_DIR, REMOVED_MARKER_FILE);
+/** The marker of `vault`, then the one file for all vaults that 2.6.4 and earlier wrote. */
+function removalMarkerPaths(
+  store: Pick<StoreHandle, "deviceStateDir">,
+  vault: string,
+): readonly [string, string] {
+  const real = realOrSelf(vault);
+  const key = vaultKey(process.platform === "win32" ? real.toLowerCase() : real);
+  const dir = join(store.deviceStateDir, MIGRATION_STATE_DIR);
+  return [join(dir, `${REMOVED_MARKER}-${key}.json`), join(dir, `${REMOVED_MARKER}.json`)];
 }
 
 /** This machine's removal marker for `vault`, or null. */
@@ -74,21 +82,23 @@ function readRemovalMarker(
   store: Pick<StoreHandle, "deviceStateDir">,
   vault: string,
 ): RemovalMarker | null {
-  try {
-    const marker = JSON.parse(readFileSync(removalMarkerPath(store), "utf8")) as RemovalMarker;
-    return typeof marker.vault === "string" && sameVaultPath(marker.vault, vault) ? marker : null;
-  } catch {
-    return null;
+  for (const path of removalMarkerPaths(store, vault)) {
+    try {
+      const marker = JSON.parse(readFileSync(path, "utf8")) as RemovalMarker;
+      if (typeof marker.vault === "string" && sameVaultPath(marker.vault, vault)) return marker;
+    } catch {
+      // none there, or one that cannot be read: the rollback asks which
+    }
   }
+  return null;
 }
 
 export function writeRemovalMarker(
   store: Pick<StoreHandle, "deviceStateDir">,
   marker: RemovalMarker,
 ): void {
-  const path = removalMarkerPath(store);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
+  const [path] = removalMarkerPaths(store, marker.vault);
+  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
 }
 
 /**

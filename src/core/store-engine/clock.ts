@@ -2,10 +2,11 @@
  * The persisted hybrid logical clock of one device, as the engine
  * reserves it (FORMAT.md, "Clock rules"): read, rule and atomic replace
  * under the device-local lock of the clock file, the directory flush
- * after the release. A missing or unparsable file starts from zero; a
- * file that exists but cannot be read propagates its error rather than
- * resetting the saved clock. The legacy `src/core/store/clock-store.ts`
- * keeps the same file protocol for its readers; both take the same lock.
+ * after the release. Only a missing file starts from zero. A file that
+ * exists but cannot be read propagates its error, and one that does not
+ * read as a clock is refused by name: the saved clock is never reset. The
+ * legacy `src/core/store/clock-store.ts` keeps the same file protocol for
+ * its readers; both take the same lock.
  */
 
 import { closeSync, fsyncSync, openSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -13,7 +14,17 @@ import { basename, dirname, join } from "node:path";
 
 import { STORE_CLOCK_DIR } from "../store/constants.ts";
 import { renameOver } from "./atomic.ts";
-import { compareHlc, formatHlc, HLC_ZERO, parseHlc, receiveHlc, sendHlc, type Hlc } from "./hlc.ts";
+import { StoreClockDamagedError } from "./errors.ts";
+import {
+  compareHlc,
+  formatHlc,
+  HLC_ZERO,
+  parseHlc,
+  receiveHlc,
+  sendHlc,
+  unusableStamp,
+  type Hlc,
+} from "./hlc.ts";
 import type { ResourceState } from "./resources.ts";
 import type { StoreLockServices } from "./types.ts";
 
@@ -23,20 +34,30 @@ export function clockFilePath(deviceStateDir: string, device: string): string {
 }
 
 /**
- * The persisted clock of `device`, or `null` when none was stored or its
- * content does not parse. Any read error but a missing file propagates.
+ * The persisted clock of `device`, or `null` when none was stored. Any
+ * read error but a missing file propagates, and content that is no clock
+ * throws {@link StoreClockDamagedError}; the file is left as it is.
  */
 export function readSavedClock(deviceStateDir: string, device: string): Hlc | null {
+  const path = clockFilePath(deviceStateDir, device);
   let text: string;
   try {
-    text = readFileSync(clockFilePath(deviceStateDir, device), "utf8");
+    text = readFileSync(path, "utf8");
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
+  const clock = parseClock(text);
+  if (clock === null) throw new StoreClockDamagedError(path);
+  return clock;
+}
+
+/** The stamp a clock file's text holds, or `null` when it holds no valid one. */
+function parseClock(text: string): Hlc | null {
   try {
-    const parsed = JSON.parse(text) as { hlc?: unknown };
-    return typeof parsed.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    const parsed = JSON.parse(text) as { hlc?: unknown } | null;
+    const clock = typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    return clock !== null && unusableStamp(clock) === null ? clock : null;
   } catch {
     return null;
   }
@@ -122,6 +143,10 @@ export function reserveStamps(
       at = sendHlc(at, wall);
       out.push(at);
     }
+    // The last stamp is the highest: when it can be read back, all can.
+    const fault = unusableStamp(at);
+    if (fault !== null)
+      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}\n`, lock.processId);
     entry = at;
   });

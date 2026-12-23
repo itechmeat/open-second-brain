@@ -11,9 +11,17 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import * as signing from "../../../../src/core/audit/attestation/signing.ts";
 import * as bundle from "../../../../src/core/brain/secrets/bundle.ts";
@@ -368,4 +376,50 @@ describe.skipIf(!IS_WINDOWS)("the Windows protection path through the supplied i
       ).map((meta) => meta.name),
     ).toEqual(["embed-key"]);
   });
+});
+
+describe("a new token map that cannot be restricted", () => {
+  const configPath = (): string => join(xdgRoot, "config.yaml");
+  /** Restricts all but the new token map. */
+  const failing = stand((path) => !basename(path).startsWith("mcp-tokens.json."));
+  const material = (name: string): string =>
+    tokenStore.mintAgentToken(vault, name, "agent-a", configPath(), allowAll).tokenMaterial;
+  const resolves = (token: string): boolean =>
+    tokenStore.resolveAgentForToken(vault, token, configPath(), allowAll, Date.now) !== null;
+
+  test("stops a mint and a rotation, and the map stays as it was", () => {
+    const token = material("mcp_token_one");
+    const map = store.tokenStorePath(vault, allowAll);
+    const before = readFileSync(map, "utf8");
+    for (const write of [
+      () => tokenStore.mintAgentToken(vault, "mcp_token_two", "agent-b", configPath(), failing),
+      () => tokenStore.rotateAgentToken(vault, "mcp_token_one", configPath(), failing),
+    ]) {
+      expect(write).toThrow(/could not be restricted/);
+    }
+    expect(readFileSync(map, "utf8")).toBe(before);
+    expect(existsSync(`${map}.tmp`)).toBe(false);
+    expect(resolves(token)).toBe(true);
+  });
+
+  test("does not stop a revocation", () => {
+    const token = material("mcp_token_one");
+    expect(tokenStore.revokeAgentToken(vault, "mcp_token_one", configPath(), failing)).toBe(true);
+    expect(resolves(token)).toBe(false);
+  });
+});
+
+test("each new token map is restricted while it is empty, not after it has its name", () => {
+  const seen: string[] = [];
+  const protection = stand((path, kind, _platform, force) => {
+    if (basename(path).startsWith("mcp-tokens.json.")) {
+      seen.push(`${kind} ${statSync(path).size} ${force === true}`);
+    }
+    return true;
+  });
+  for (const name of ["mcp_token_one", "mcp_token_two"]) {
+    tokenStore.mintAgentToken(vault, name, "agent-a", join(xdgRoot, "config.yaml"), protection);
+  }
+  // A restriction is remembered by path, so the second file asks for its own.
+  expect(seen).toEqual(["file 0 true", "file 0 true"]);
 });

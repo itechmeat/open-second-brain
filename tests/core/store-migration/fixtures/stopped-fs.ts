@@ -57,12 +57,13 @@ export function cutInHalf(path: string): void {
 /**
  * Stop at the `at`-th change (from 1; 0 never stops) that touches one of
  * `watched`. With `volume`, a rename between it and anywhere else fails as
- * it does across file systems.
+ * it does across file systems. `made` hears of each change before it is made.
  */
 export function stopFs(
   at: number,
   watched: ReadonlyArray<string>,
   volume: string | null = null,
+  made: (name: string, paths: ReadonlyArray<string>) => void = () => {},
 ): StoppedFs {
   let seen = 0;
   let hit = false;
@@ -88,8 +89,10 @@ export function stopFs(
       }
     };
     if (inside) return call();
-    const paths =
-      name === "cpSync" || name === "copyFileSync" ? args.slice(1, 2) : args.slice(0, 2);
+    const copies = name === "cpSync" || name === "copyFileSync";
+    // The other calls take options after their one path.
+    const named = args.slice(0, copies || name === "renameSync" ? 2 : 1);
+    const paths = copies ? args.slice(1, 2) : named;
     if (
       name === "renameSync" &&
       volume !== null &&
@@ -97,6 +100,7 @@ export function stopFs(
     ) {
       throw Object.assign(new Error("EXDEV: cross-device link not permitted"), { code: "EXDEV" });
     }
+    made(name, named.map(String));
     if (hit || !paths.some((path) => watched.some((root) => under(path, root)))) return call();
     seen += 1;
     if (seen !== at) return call();
@@ -107,7 +111,7 @@ export function stopFs(
       for (const file of files.slice(0, Math.ceil(files.length / 2))) real.unlinkSync(file);
     } else {
       call();
-      if (name === "cpSync" || name === "copyFileSync") {
+      if (copies) {
         const files = filesBelow(String(args[1]));
         const middle = Math.floor(files.length / 2);
         for (const file of files.slice(middle + 1)) real.unlinkSync(file);

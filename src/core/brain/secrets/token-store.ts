@@ -28,7 +28,7 @@
  * nothing is written into the vault.
  */
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -305,7 +305,12 @@ export function rotateAgentToken(
   };
 }
 
-/** Revoke one token: the record stays (history), the material stops resolving. */
+/**
+ * Revoke one token: the record stays (history), the material stops
+ * resolving. Unlike a mint or a rotation it goes through when the new map
+ * cannot be restricted to its owner, with the protection's own warning: the
+ * map holds hashes, and a refusal would leave a withdrawn token live.
+ */
 export function revokeAgentToken(
   vault: string,
   name: string,
@@ -321,10 +326,16 @@ export function revokeAgentToken(
     const existing = file.tokens[cleanName];
     if (existing === undefined || existing.status === "revoked") return;
     agent = existing.agent;
-    writeTokenStore(vault, configPath, protectToOwner, {
-      version: MCP_TOKENS_SCHEMA_VERSION,
-      tokens: { ...file.tokens, [cleanName]: { ...existing, status: "revoked" } },
-    });
+    writeTokenStore(
+      vault,
+      configPath,
+      protectToOwner,
+      {
+        version: MCP_TOKENS_SCHEMA_VERSION,
+        tokens: { ...file.tokens, [cleanName]: { ...existing, status: "revoked" } },
+      },
+      "warn",
+    );
     revoked = true;
   });
   if (revoked) auditToken(vault, "mcp_token_revoked", cleanName, { agent });
@@ -529,12 +540,23 @@ function writeTokenStore(
   configPath: string,
   protectToOwner: OwnerProtection,
   file: TokenStoreFile,
+  unrestricted: "refuse" | "warn" = "refuse",
 ): void {
   const path = writePath(vault, configPath, protectToOwner);
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n", { mode: 0o600 });
+  // Restricted while it is empty: the folder of the machine config is not
+  // the secrets folder. Asked for anew each time, since a restriction is
+  // remembered by path and this is another file.
+  writeFileSync(tmp, "", { mode: 0o600 });
+  if (!protectToOwner(tmp, "file", process.platform, true) && unrestricted === "refuse") {
+    rmSync(tmp, { force: true });
+    throw new McpTokenStoreError(
+      `the MCP token map was not written: ${tmp} could not be restricted to the current user. ` +
+        "Resolve the icacls warning above and run the command again",
+    );
+  }
+  writeFileSync(tmp, JSON.stringify(file, null, 2) + "\n");
   renameWithRetry(tmp, path);
-  if (process.platform === "win32") protectToOwner(path, "file");
   // The writer is the one reader whose cache must not survive its own
   // write: dropping the entry makes the next resolve re-stat, so an
   // in-process rotation takes effect even where the filesystem's mtime

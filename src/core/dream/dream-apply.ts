@@ -24,7 +24,7 @@
  */
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -180,7 +180,12 @@ export function plannedSignalArchiveIds(plan: PlanState): string[] {
   return Array.from(plan.signalsToArchive.values(), (sig) => sig.id);
 }
 
+/** Turns the plan into disk state, in the brain `input.configPath` names. */
 export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
+  return withConfigFile(input.configPath, () => applyUnderConfig(input));
+}
+
+function applyUnderConfig(input: DreamApplyInput): DreamApplyResult {
   const { vault, cfg, plan, refresh, wikilinkToRun, workrun } = input;
   const now = input.window.instant;
   const agent = input.agentName ?? DEFAULT_DREAM_AGENT;
@@ -979,7 +984,15 @@ export function runHealEnrichmentSafely(
   // Heal enrichment rewrites user notes; with no vault there are none.
   if (vault === null) return 0;
   try {
-    return healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
+    const result = healEnrichment(vault, safeguard ? { safeguard } : {});
+    const [first] = result.skipped ?? [];
+    if (first !== undefined) {
+      process.stderr.write(
+        `warning: heal enrichment left ${result.skipped!.length} page(s) as they were ` +
+          `(first: ${first.path}: ${first.reason})\n`,
+      );
+    }
+    return result.enriched;
   } catch (err) {
     if (err instanceof SafeguardTimeoutError || err instanceof SafeguardAbortError) throw err;
     process.stderr.write(`warning: heal enrichment failed: ${(err as Error).message}\n`);

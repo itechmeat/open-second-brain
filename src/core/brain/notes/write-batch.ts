@@ -40,11 +40,11 @@ import {
   WriteBatchError,
   type WriteBatchReceiptStatus,
 } from "../../paths/index.ts";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 import type { FrontmatterMap } from "../../types.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, FileDriftError, fileMatchesExpected } from "../../fs-atomic.ts";
 import {
   NOTE_WRITE_POLICY_MEMBERS,
   createNote,
@@ -54,7 +54,16 @@ import {
 } from "./create-note.ts";
 import { refuseBlankOverwrite } from "./blank-overwrite-guard.ts";
 import { recordNoteWrite, storeBeforeImage } from "./write-record.ts";
-import { formatFrontmatter, parseFrontmatterWithNotices } from "../../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  formatFrontmatter,
+  matchFrontmatterBlock,
+  parseFrontmatterText,
+  OPENING_FENCE_RE,
+  parseFrontmatterTextWithNotices,
+  readPageForEdit,
+} from "../../vault.ts";
 import { hasPrivacyDenyMarker, PRIVACY_MARKER_KEYS } from "../../graph/privacy-markers.ts";
 import { normToken } from "../../graph/visibility.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
@@ -76,10 +85,12 @@ import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,
+  batchReceiptPlace,
   lookupKey,
   REMEMBER_KEY_STATUS,
   rememberKey,
   type RememberKeyStatus,
+  type ReceiptPlace,
 } from "../idempotency-ledger.ts";
 
 export {
@@ -278,6 +289,8 @@ export type ReceiptedWriteBatchResult = WriteBatchResult & { readonly receipt: W
 
 /** A validated operation paired with the closure that commits it. */
 interface PlannedOperation {
+  /** Throws when the target changed since it was read; asked for all before the first commit. */
+  readonly check?: () => void;
   readonly commit: () => WriteBatchOpResult;
 }
 
@@ -391,10 +404,11 @@ export function applyWriteBatch(
   // duplicate must never re-validate (the original already passed) and an
   // invalid ID must surface before anything is written.
   const requestId = opts.requestId;
+  const place = requestId === undefined ? {} : batchReceiptPlace(opts.configPath);
   const idempotency =
     requestId === undefined
       ? undefined
-      : consultBatchKey(vault, requestId, operations, opts.origin);
+      : consultBatchKey(vault, requestId, operations, opts.origin, place);
   if (idempotency?.retained !== undefined) return idempotency.retained;
 
   // A note target may appear at most once per batch: projecting each note
@@ -425,6 +439,7 @@ export function applyWriteBatch(
       projectOperation(vault, operation, index, noteTargets, opts, privacy, memo),
     );
 
+    for (const operation of planned) operation.check?.();
     const results = planned.map((p) => p.commit());
     const result: WriteBatchResult = { applied: operations.length, results, done: true };
     if (idempotency !== undefined && requestId !== undefined) {
@@ -439,13 +454,17 @@ export function applyWriteBatch(
       };
       // The receipt's coordinates do not say what the batch touched, so the
       // batch hands the ledger its own verdict for the store copy.
-      const remembered = rememberKey(vault, {
-        key: requestId,
-        namespace: WRITE_BATCH_KEY_NAMESPACE,
-        contentHash: idempotency.contentHash,
-        ref: stored,
-        private: privacy,
-      });
+      const remembered = rememberKey(
+        vault,
+        {
+          key: requestId,
+          namespace: WRITE_BATCH_KEY_NAMESPACE,
+          contentHash: idempotency.contentHash,
+          ref: stored,
+          private: privacy,
+        },
+        place,
+      );
       // The unlocked consult above can miss a concurrent call's record; the
       // locked re-check's verdict is acted on, never dropped. Either way this
       // call's writes have landed, so the verdict is a receipt status on the
@@ -495,6 +514,7 @@ function consultBatchKey(
   requestId: string,
   operations: ReadonlyArray<WriteOperation>,
   origin: RecordOrigin | undefined,
+  place: ReceiptPlace,
 ): { readonly contentHash: string; readonly retained?: ReceiptedWriteBatchResult } {
   // The batch's project is stored on its log lines, so a retry from another
   // project is a different write (a payload mismatch), as for a signal. A
@@ -506,7 +526,7 @@ function consultBatchKey(
     operations: [...operations],
     project: stampsProject ? origin?.project : undefined,
   });
-  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE);
+  const existing = lookupKey(vault, requestId, WRITE_BATCH_KEY_NAMESPACE, place);
   if (existing === null) return { contentHash };
   if (existing.contentHash !== contentHash) {
     throw new IdempotencyPayloadMismatchError(requestId, existing.contentHash, contentHash);
@@ -980,17 +1000,16 @@ function projectUpdateNote(
   }
   // The caller's map wins over the file's; the mutation's own channel
   // correction wins over both (see {@link mutationChannelStamp}).
-  const frontmatter =
-    op.frontmatter !== undefined
-      ? { ...state.frontmatter, ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) }
-      : { ...state.frontmatter, ...mutationChannelStamp(state.frontmatter) };
+  const frontmatter = { ...op.frontmatter, ...mutationChannelStamp(state.frontmatter) };
   const body = op.body !== undefined ? op.body : state.body;
-  const contents = formatFrontmatter(frontmatter, body);
+  const contents = editExistingNote(state, frontmatter, body, target.relPath, index);
   return {
+    check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
         target,
+        index,
         state.raw,
         contents,
         NOTE_WRITE_OP.update,
@@ -1086,15 +1105,20 @@ function projectAppendNote(
   const body = state.body.length > 0 ? `${state.body}${APPEND_SEPARATOR}${appended}` : appended;
   // The appended text is this process's authorship, so the same channel
   // correction the update arm applies holds here ({@link mutationChannelStamp}).
-  const contents = formatFrontmatter(
-    { ...state.frontmatter, ...mutationChannelStamp(state.frontmatter) },
+  const contents = editExistingNote(
+    state,
+    mutationChannelStamp(state.frontmatter),
     body,
+    target.relPath,
+    index,
   );
   return {
+    check: unchangedSince(target, index, state.raw, contents),
     commit: () => {
       const audit = commitNoteRewrite(
         vault,
         target,
+        index,
         state.raw,
         contents,
         NOTE_WRITE_OP.append,
@@ -1138,17 +1162,41 @@ function projectAppendNote(
  */
 type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { readonly wrote: false };
 
+/** The refusal of a rewrite whose note changed since it was read; `written` operations stand. */
+function noteChanged(relPath: string, index: number, written: number): WriteBatchError {
+  const reason = "the note changed while this write was being prepared";
+  return new WriteBatchError(
+    "target_changed",
+    index,
+    `operation ${index}: note ${relPath} was left as it is: ${reason}` +
+      (written > 0 ? "; the operations before it are written" : ""),
+    { path: relPath, reason, operations_written: written },
+  );
+}
+
+/** The {@link PlannedOperation.check} of a rewrite of the note that held `before`. */
+function unchangedSince(
+  target: { readonly relPath: string; readonly abs: string },
+  index: number,
+  before: string,
+  contents: string,
+): () => void {
+  return () => {
+    if (before === contents || fileMatchesExpected(target.abs, before)) return;
+    if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index, 0);
+  };
+}
+
 /**
  * Commit one note rewrite and attribute it: for a rewrite that changes
  * the bytes, keep the bytes it replaces, write, and record the event.
  *
- * The write runs with `skipIfUnchanged`, so a byte-identical re-apply
- * leaves the target untouched - no temp file, no rename, no mtime bump
- * for the recency and validity consumers to misread - and the returned
- * verdict is the one source of truth for what happened. A skipped write
- * stores no before-image (the prior bytes are still the bytes on disk;
- * an image would claim a replace that never occurred) and records no
- * note-write event (no audit line exists for a write that did not
+ * A byte-identical re-apply leaves the target untouched - no temp file, no
+ * rename, no mtime bump for the recency and validity consumers to misread -
+ * and the returned verdict is the one source of truth for what happened. A
+ * skipped write stores no before-image (the prior bytes are still the bytes
+ * on disk; an image would claim a replace that never occurred) and records
+ * no note-write event (no audit line exists for a write that did not
  * happen).
  *
  * The order is the design's: image, then write, then record. Whether an
@@ -1157,12 +1205,13 @@ type CommittedNoteRewrite = ({ readonly wrote: true } & NoteWriteAudit) | { read
  * prior bytes replaced without their copy - a retry would otherwise see
  * the new bytes, skip as unchanged and never reach the ledger. The store
  * is content-addressed and idempotent, so an image stored for a write
- * that `skipIfUnchanged` then skips (the target changed underneath to
- * the new bytes) is harmless.
+ * that is then skipped (the target changed underneath to the new bytes)
+ * is harmless.
  */
 function commitNoteRewrite(
   vault: string,
   target: { readonly relPath: string; readonly abs: string },
+  index: number,
   before: string,
   contents: string,
   op: NoteWriteOp,
@@ -1172,8 +1221,14 @@ function commitNoteRewrite(
   if (before === contents) return { wrote: false };
   storeBeforeImage(vault, before);
   mkdirSync(dirname(target.abs), { recursive: true });
-  const wrote = atomicWriteFileSync(target.abs, contents, { skipIfUnchanged: true });
-  if (!wrote) return { wrote: false };
+  try {
+    atomicWriteFileSync(target.abs, contents, { expectBefore: before });
+  } catch (err) {
+    if (!(err instanceof FileDriftError)) throw err;
+    // Another writer brought the very same bytes: nothing is left to do.
+    if (fileMatchesExpected(target.abs, contents)) return { wrote: false };
+    throw noteChanged(target.relPath, index, index);
+  }
   const audit = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
       op,
@@ -1380,6 +1435,41 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
   );
 }
 
+/** The note's bytes with `fields` and `body` changed and everything else kept. */
+function editExistingNote(
+  state: ExistingNote,
+  fields: FrontmatterMap,
+  body: string,
+  relPath: string,
+  index: number,
+): string {
+  // A page with no block has no field to lose. It gets one, empty when no
+  // field is set, so what follows is always read as text.
+  const mark = state.raw.startsWith("\uFEFF") ? "\uFEFF" : "";
+  const text = state.raw.slice(mark.length);
+  if (
+    matchFrontmatterBlock(text) === null &&
+    !OPENING_FENCE_RE.test(text) &&
+    body.trim() !== state.body
+  ) {
+    const page = formatFrontmatter(fields, body.trim());
+    // Text that opens like a field above a rule would be read as a block
+    // after an empty one; such a page is edited without it.
+    if (parseFrontmatterText(page)[1] === body.trim()) return mark + page;
+  }
+  try {
+    return editFrontmatterText(state.raw, fields, body, true);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
+    throw new WriteBatchError(
+      "target_frontmatter_lossy",
+      index,
+      `operation ${index}: note ${relPath} was left as it is: ${err.message}`,
+      { path: relPath, reason: err.message },
+    );
+  }
+}
+
 /**
  * Read and parse an existing note, or throw a typed error naming which
  * of the two ways it was unavailable. update and append only touch
@@ -1396,10 +1486,8 @@ function refuseReadOnlyAttribute(abs: string, relPath: string, index: number): v
  *
  * A DROPPED frontmatter line raises for the same reason. The parse
  * succeeded, and the scanner reported by name a line it could not
- * express; the callers below re-serialise the parsed map with
- * `formatFrontmatter`, so that line would be deleted from disk by a
- * write the caller never asked to touch it - a frontmatter-only update
- * that answers `updated: true` while removing a field it never mentioned.
+ * express, so the note this write would answer about is not the note the
+ * reserved-key checks saw.
  * Both notices come off the same parse, and both mean the same thing:
  * part of the content this write would replace is unknown to it.
  */
@@ -1421,19 +1509,23 @@ function readExistingNote(
     );
   }
   refuseReadOnlyAttribute(abs, relPath, index);
-  const [frontmatter, body, notices] = parseFrontmatterWithNotices(abs, {
-    site: READ_EXISTING_NOTE_SITE,
-  });
-  const unreadable = notices.find((n) => n.code === DEGRADATION_CODE.frontmatterUnreadable);
-  if (unreadable !== undefined) {
+  let raw: string;
+  try {
+    raw = readPageForEdit(abs);
+  } catch (err) {
+    if (!(err instanceof FrontmatterEditError)) throw err;
     throw new WriteBatchError(
       "target_unreadable",
       index,
       `operation ${index}: note ${relPath} exists but could not be read ` +
-        `(${unreadable.detail}), so the content this write would replace is unknown`,
-      { path: relPath, reason: unreadable.detail },
+        `(${err.message}), so the content this write would replace is unknown`,
+      { path: relPath, reason: err.message },
     );
   }
+  const [frontmatter, body, notices] = parseFrontmatterTextWithNotices(raw, {
+    site: READ_EXISTING_NOTE_SITE,
+    path: abs,
+  });
   const dropped = notices.filter((n) => n.code === DEGRADATION_CODE.frontmatterLineDropped);
   if (dropped.length > 0) {
     const reason = dropped.map((n) => n.detail).join("; ");
@@ -1445,8 +1537,5 @@ function readExistingNote(
       { path: relPath, reason },
     );
   }
-  // Read after the parse rather than before it: the two notices above
-  // are the named ways this file can be unavailable, and a raw read that
-  // ran first would have to invent a third.
-  return { frontmatter: { ...frontmatter }, body, raw: readFileSync(abs, "utf8") };
+  return { frontmatter: { ...frontmatter }, body, raw };
 }

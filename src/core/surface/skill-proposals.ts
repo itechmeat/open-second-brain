@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, mkdirSync, readFileSync, rmdirSync } from "node:fs";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { appendFileSync, mkdirSync, rmdirSync } from "node:fs";
+import { basename, dirname, join, relative } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
@@ -39,8 +39,10 @@ import {
 import { requireNextStep } from "../brain/next-step.ts";
 import {
   clearSkillAcceptJournal,
+  judgeSkillAcceptRollback,
   listSkillAcceptJournals,
   removeSkillAcceptJournalFile,
+  SkillAcceptRollbackRefusedError,
   writeSkillAcceptJournal,
   type SkillAcceptJournalEntry,
 } from "./skill-accept-journal.ts";
@@ -1277,6 +1279,10 @@ export function acceptSkillProposal(
         },
       );
 
+      // Each stamp is adopted once it is written: a rollback after a stamp
+      // that failed goes by the last one that is on disk.
+      let stamp: SkillAcceptJournalEntry = { ...journal, phase: "materialize" };
+
       // Rewrite overwrite discipline: while the incumbent still exists,
       // capture its bytes vault-side and stamp the journal with the copy's
       // path BEFORE the overwrite - so a crash after the overwrite rolls
@@ -1290,12 +1296,13 @@ export function acceptSkillProposal(
         // The copy is machine state beside the journal: a plain file in
         // both modes, never a lane record.
         mkdirSync(dirname(priorPath), { recursive: true });
-        atomicWriteFileSync(priorPath, readLaneFile(vault, materializedPath));
-        journal = { ...journal, priorContentPath: priorPath };
+        const prior = readLaneFile(vault, materializedPath);
+        atomicWriteFileSync(priorPath, prior);
+        stamp = { ...stamp, priorContentPath: priorPath, priorSha256: sha256Hex(prior) };
       }
 
-      journal = { ...journal, phase: "materialize" };
-      writeSkillAcceptJournal(vault, journal);
+      writeSkillAcceptJournal(vault, stamp);
+      journal = stamp;
       if (skillDraft === null) {
         writeLanePage(
           vault,
@@ -1353,8 +1360,9 @@ export function acceptSkillProposal(
         );
       }
 
-      journal = { ...journal, phase: "commit" };
-      writeSkillAcceptJournal(vault, journal);
+      stamp = { ...journal, phase: "commit" };
+      writeSkillAcceptJournal(vault, stamp);
+      journal = stamp;
       removeLanePage(vault, pendingPath, snapshotGate);
       rebuildProceduralProjections(vault);
     } catch (error) {
@@ -1403,8 +1411,9 @@ export function recoverSkillProposalAccepts(
 }
 
 /**
- * Delete every accept-journal marker that cannot be parsed, returning the
- * paths removed in the order they were found.
+ * Delete every accept-journal marker that cannot be parsed, and every one
+ * a recovery here refuses to roll back
+ * ({@link SkillAcceptRollbackRefusedError}), returning the paths removed.
  *
  * This is the ONE mechanical exit in this pair, and it is deliberately not
  * automatic: it runs when an operator asks for it, never inside an accept.
@@ -1420,7 +1429,10 @@ export function discardUnreadableSkillAcceptJournals(vault: string): ReadonlyArr
   assertLaneWrite(vault);
   const lock = acquireAcceptLock(vault);
   try {
-    const discarded = discardableAcceptJournalPaths(vault);
+    const discarded = discardableAcceptJournalPaths(
+      vault,
+      (journal) => !acceptCommitted(vault, journal) && rollbackRefused(vault, journal),
+    );
     for (const path of discarded) removeSkillAcceptJournalFile(vault, path);
     return Object.freeze(discarded);
   } finally {
@@ -1517,6 +1529,25 @@ function resolveOutstandingAccepts(
   );
 }
 
+/** Whether the sequence passed its commit point: the pending copy is gone. */
+function acceptCommitted(vault: string, journal: SkillAcceptJournalEntry): boolean {
+  return (
+    journal.phase === "commit" &&
+    !lanePageExists(vault, skillProposalPendingPath(vault, journal.slug))
+  );
+}
+
+/** Whether a recovery here refuses to roll `journal` back. */
+function rollbackRefused(vault: string, journal: SkillAcceptJournalEntry): boolean {
+  try {
+    judgeSkillAcceptRollback(vault, journal);
+    return false;
+  } catch (error) {
+    if (error instanceof SkillAcceptRollbackRefusedError) return true;
+    throw error;
+  }
+}
+
 /**
  * Roll one journaled sequence back or forward.
  *
@@ -1529,15 +1560,14 @@ function resolveSkillAccept(
   journal: SkillAcceptJournalEntry,
   snapshotGate: DestructiveSnapshotGate,
 ): SkillAcceptRecoveryAction {
-  const committed =
-    journal.phase === "commit" &&
-    !lanePageExists(vault, skillProposalPendingPath(vault, journal.slug));
-
-  if (!committed) {
+  if (!acceptCommitted(vault, journal)) {
+    // Judged before anything is undone: a refusal leaves the whole sequence
+    // as it is, for the machine that started it or for the operator.
+    const undo = judgeSkillAcceptRollback(vault, journal);
     if (!journal.acceptedExisted) {
       removeLanePage(vault, skillProposalAcceptedPath(vault, journal.slug), snapshotGate);
     }
-    if (!journal.materializedExisted) {
+    if (undo.remove) {
       // The recorded path, never a re-derived one: a `mature_page` accept
       // materializes under the skills root, which the slug does not name.
       const target = journal.materializedPath ?? procedurePath(vault, journal.slug);
@@ -1553,13 +1583,14 @@ function resolveSkillAccept(
           // Non-empty or already gone; either way nothing more to undo.
         }
       }
-    } else if (journal.priorContentPath !== undefined) {
+    } else if (undo.restore !== null && journal.materializedPath !== undefined) {
       // The incumbent EXISTED and a scored rewrite may have replaced its
       // bytes mid-sequence: restore the captured incumbent body. This is
       // the one rollback in the module that restores CONTENT, not just
       // existence - a rewrite that could only be undone by deleting the
-      // incumbent would be worse than the crash it recovers from.
-      restorePriorSkillContent(vault, journal);
+      // incumbent would be worse than the crash it recovers from. The
+      // atomic writer leaves either the incumbent or the candidate.
+      writeLaneText(vault, journal.materializedPath, undo.restore.toString("utf8"));
     }
     clearSkillAcceptJournal(vault, journal.slug);
     return "rolled_back";
@@ -1568,81 +1599,6 @@ function resolveSkillAccept(
   rebuildProceduralProjections(vault);
   clearSkillAcceptJournal(vault, journal.slug);
   return "completed";
-}
-
-/**
- * Restore an incumbent SKILL.md's bytes from the journal's prior-content
- * copy. Caller must already hold the accept lock and know
- * `journal.priorContentPath` is set.
- *
- * A missing or unreadable copy is NOT papered over: the rollback would
- * otherwise silently leave the CANDIDATE body on an incumbent's path,
- * which is the one outcome worse than the crash being recovered from.
- * Throwing keeps the journal on disk (the resolver's callers retain it),
- * so the operator decides with the copy gone - the same named refusal
- * posture as an unreadable journal marker.
- */
-function restorePriorSkillContent(vault: string, journal: SkillAcceptJournalEntry): void {
-  if (journal.priorContentPath === undefined) return;
-  // The copy is machine state the accept sequence wrote beside the journal
-  // (the vault unswitched, the device-local state once switched), always
-  // at the one derived location: the recorded path only says a copy was
-  // taken. A path recorded before the switch names the vault the state
-  // moved away from, and a hand-edited one is no recovery input.
-  const source = skillAcceptPriorContentPath(vault, journal.slug);
-  let prior: string;
-  try {
-    prior = readFileSync(source, "utf8");
-  } catch (error) {
-    throw new Error(
-      `skill proposal accept rollback for '${journal.slug}' cannot restore the incumbent body: ` +
-        `the prior-content copy is missing or unreadable (${errorMessage(error)}); ` +
-        `journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
-      { cause: error },
-    );
-  }
-  const target = journal.materializedPath;
-  if (target === undefined) {
-    throw new Error(
-      `skill proposal accept rollback for '${journal.slug}' cannot restore the incumbent body: ` +
-        `the journal records no materialized path; journal retained for recovery: ` +
-        skillAcceptJournalPath(vault, journal.slug),
-    );
-  }
-  // The target is a journal-supplied string, read from the same
-  // agent-writable file as the source above, so it gets the same distrust
-  // (review security M4): a restore may only land inside the vault or the
-  // skills root the materialize step itself resolved - the root the
-  // journal records, else the default resolution for a legacy marker that
-  // names none. A hand-edited journal is not a recovery input.
-  const skillsRoot = journal.skillsRoot ?? resolveSkillsRoot(vault, undefined);
-  if (!isLexicallyInside(target, vault) && !isLexicallyInside(target, skillsRoot)) {
-    throw new Error(
-      `skill proposal accept rollback for '${journal.slug}' refuses the journal's materialized ` +
-        `path ${target}: a restore target must resolve inside the vault or the skills root ` +
-        `(${skillsRoot}); a hand-edited journal is not a recovery input. ` +
-        `Journal retained for recovery: ${skillAcceptJournalPath(vault, journal.slug)}`,
-    );
-  }
-  // The restore rides the shared atomic writer: an interrupted rollback
-  // leaves either the incumbent or the candidate, never a hybrid.
-  writeLaneText(vault, target, prior);
-}
-
-/**
- * Lexical containment of `target` inside `root`, resolved the way
- * `ensureInsideVault` resolves before it checks. The rollback validation
- * is a pure path predicate - the target usually exists (it holds the
- * candidate bytes), but the guard must not depend on that - and the
- * symlink sweep is intentionally not repeated here: the accept that wrote
- * the journal already refused symlinked skills roots, and the restore
- * rides the rename-based atomic writer, which replaces a swapped-in link
- * rather than following it.
- */
-function isLexicallyInside(target: string, root: string): boolean {
-  const resolvedTarget = resolve(target);
-  const resolvedRoot = resolve(root) + sep;
-  return resolvedTarget.startsWith(resolvedRoot);
 }
 
 /**

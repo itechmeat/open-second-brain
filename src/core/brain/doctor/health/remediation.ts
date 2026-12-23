@@ -19,11 +19,16 @@
  */
 
 import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
-import type { PlatformDirsEnv } from "../../../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
-import { ensureInsideVault, vaultRelative } from "../../../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
+import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  editPageFrontmatter,
+  readPageForEdit,
+} from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
@@ -90,6 +95,8 @@ export interface PlanRemediationOptions {
 export interface ApplyRemediationOptions {
   /** When true, compute the outcome but make no writes. */
   readonly dryRun: boolean;
+  /** The machine config of the repaired brain; absent, the running operation's. */
+  readonly configPath?: string;
   /** Platform directories of the host, for the preference lock path. */
   readonly platformDirsEnv: PlatformDirsEnv;
 }
@@ -141,8 +148,18 @@ function classify(code: string): RemediationClass {
  * the auto-safe re-stamp targets. Returns slug stems (no `pref-`
  * prefix), sorted for determinism. Files that fail to parse are
  * skipped (their schema errors surface through the doctor).
+ *
+ * `configPath` is the machine config of the scanned brain; absent, the
+ * running operation's.
  */
-export function collectDriftedSlugs(vault: string): string[] {
+export function collectDriftedSlugs(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): string[] {
+  return withConfigFile(options.configPath, () => driftedUnderConfig(vault));
+}
+
+function driftedUnderConfig(vault: string): string[] {
   const dir = brainDirs(vault).preferences;
   // Store-only (task 2.10): the preference fold, by the page's rules.
   const fromStore = memoryFromStore(vault);
@@ -314,6 +331,8 @@ export function planRemediation(
  *
  * Returns true when a write happened, false when the file is gone, the
  * hash was already correct, or the lock could not be acquired.
+ *
+ * @throws {FrontmatterEditError} when the page is left as it was.
  */
 function restampContentHash(
   vault: string,
@@ -346,9 +365,7 @@ function restampContentHash(
       slug,
       frontmatter: { _content_hash: correct },
       legacy: () => {
-        const [meta, body] = parseFrontmatter(path);
-        meta["_content_hash"] = correct;
-        writeFrontmatterAtomic(path, meta, body, { overwrite: true });
+        editPageFrontmatter(path, { _content_hash: correct });
       },
     });
     return true;
@@ -358,12 +375,24 @@ function restampContentHash(
 }
 
 /**
+ * What a preview asks before it announces a re-stamp: the change is made
+ * and thrown away.
+ *
+ * @throws {FrontmatterEditError} when the apply would leave the page as it is.
+ */
+function assertRestampable(vault: string, slug: string): void {
+  const path = preferencePath(vault, slug);
+  if (preferencesStoreOnly(vault) || !existsSync(path)) return;
+  editFrontmatterText(readPageForEdit(path), { _content_hash: "0" });
+}
+
+/**
  * Chmod a Brain/ entry to owner-only (`0o600` file, `0o700` dir). The
  * path is re-validated through `ensureInsideVault` and re-stat'd so the
  * canonical mode is derived at apply time, keeping the operation
  * idempotent (an already-tight entry writes nothing). Returns true when
- * a chmod happened, false when the entry is gone, a symlink, or already
- * owner-only.
+ * a chmod happened, false when the entry is gone, reached through a
+ * symlink, or already owner-only.
  */
 function hardenPermissions(vault: string, relPath: string): boolean {
   let abs: string;
@@ -378,15 +407,25 @@ function hardenPermissions(vault: string, relPath: string): boolean {
   } catch {
     return false;
   }
-  if (st.isSymbolicLink()) return false;
   const isDir = st.isDirectory();
   if (!isDir && !st.isFile()) return false;
   if ((st.mode & NON_OWNER_MODE_MASK) === 0) return false; // already hardened
+  // `chmod` follows links: every part of the path is looked at right before
+  // it, since a folder of it may have been replaced since the plan.
+  if (linkBelow(abs, vault)) return false;
   chmodSync(abs, isDir ? DIR_TARGET_MODE : FILE_TARGET_MODE);
   return true;
 }
 
 export function applyRemediation(
+  vault: string,
+  plan: RemediationPlan,
+  opts: ApplyRemediationOptions,
+): RemediationOutcome {
+  return withConfigFile(opts.configPath, () => applyUnderConfig(vault, plan, opts));
+}
+
+function applyUnderConfig(
   vault: string,
   plan: RemediationPlan,
   opts: ApplyRemediationOptions,
@@ -408,15 +447,18 @@ export function applyRemediation(
       skipped.push(step);
       continue;
     }
-    if (opts.dryRun) {
-      applied.push(step);
-      budget--;
-      continue;
-    }
-    let didWrite = false;
+    let didWrite = opts.dryRun;
     if (step.action === "restamp-content-hash") {
-      didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
-    } else if (step.action === "harden-permissions") {
+      try {
+        if (opts.dryRun) assertRestampable(vault, step.target);
+        else didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skipped.push({ ...step, detail: `${step.detail}; left as it is: ${err.message}` });
+        continue;
+      }
+    } else if (step.action === "harden-permissions" && !opts.dryRun) {
       didWrite = hardenPermissions(vault, step.target);
     }
     if (didWrite) {

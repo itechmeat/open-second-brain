@@ -19,6 +19,7 @@
 import { join } from "node:path";
 
 import { observeClock } from "../store/clock-store.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -76,6 +77,7 @@ export function adoptPulseGroup(
   target: string,
   ctx: PulseAdoptContext,
 ): PulseAdoptWrite {
+  assertStoreNativeWrite(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {});
   try {
     return withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () =>
       adoptLocked(store, key, target, ctx),
@@ -120,7 +122,11 @@ function adoptLocked(
         },
       },
     ],
-    { store, ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}) },
+    {
+      store,
+      sharedOnly: true,
+      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+    },
   );
   pokePulseWake(store.deviceStateDir);
   return { kind: "adopted", key, target: project, items: legacyItemsOf(fold, key) };

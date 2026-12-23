@@ -68,6 +68,7 @@ import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { DAY_MS } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readViewWriter } from "../topics/writer-state.ts";
 import { withDreamPassLock } from "../dream/owner/owner.ts";
@@ -387,7 +388,8 @@ function boardOutcome(result: BoardDreamStepResult, logsRead: boolean): DreamBoa
  * pass lock this step takes for itself, so two board steps on one device
  * never overlap. It adds no checkpoint of the pass's deadline (it is
  * bounded: well under a second on 1000 cards and twenty logs of a
- * megabyte). Never throws.
+ * megabyte). Throws only the refusal of a frozen vault or of one a migration
+ * holds, before it writes anything.
  */
 export function withBoardPass(
   summary: DreamRunSummary,
@@ -397,6 +399,12 @@ export function withBoardPass(
   owned: boolean,
 ): DreamRunSummary {
   if (opts.dryRun === true) return summary;
+  // A freeze or a migration that began since the pass did stops it here, by
+  // name: the catch below is for a store or a lock, never for a refusal.
+  assertStoreNativeWrite({
+    vault,
+    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+  });
   try {
     if (privateWithheld()) return summary;
     const board = store ?? configuredBoardStore(opts.configPath);

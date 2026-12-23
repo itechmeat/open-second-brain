@@ -264,6 +264,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "partition must first be added on one; the finding names which of the two applies",
   },
   {
+    code: "store-clock-unreadable",
+    reason:
+      "the file that holds this device's saved clock is there and could not be read (permissions, " +
+      "a disk error, a folder in its place); the cause is named in the finding, and what removes " +
+      "it differs per machine",
+  },
+  {
     code: "store-device-state-foreign",
     reason:
       "another machine's clock and locks reached this machine's device-local state because a " +
@@ -550,6 +557,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
   },
   {
+    code: "vault-freeze-unexamined",
+    reason:
+      "the place of the freeze marker could not be examined, so whether the vault is frozen is " +
+      "unknown. What restores the look depends on why it failed - a permission an operator has to " +
+      "decide to grant, a folder owned by another user, or storage that has started failing - and " +
+      "the finding names the place and the error",
+  },
+  {
     code: "attestation-state-unmeasured",
     reason:
       "the attestation family is there and the read over it was refused - the records would " +
@@ -566,6 +581,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "census half succeeded. Which half failed changes what restores it, and the finding names " +
       "the one that did - so the honest exit is the reason rather than a command guessed for a " +
       "state nobody observed",
+  },
+  {
+    code: "payload-scan-incomplete",
+    reason:
+      "a place that may name a payload could not be read: a file or folder without read " +
+      "permission, a link that leads nowhere, a vault bound to the brain store that is not " +
+      "there, or a part of the store that has not arrived or does not verify. What makes it " +
+      "readable depends on which it is, and at local reach the finding names it; until then no " +
+      "payload is called unreferenced and the payload gc removes nothing",
   },
   {
     code: "payload-missing",

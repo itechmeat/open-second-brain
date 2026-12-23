@@ -104,6 +104,8 @@ const LITERAL_KEY_RE = new RegExp(String.raw`\b${EXPIRATION_DATE_FIELD}\s*:`);
 /** The writers that put a frontmatter map on disk. */
 const PAGE_WRITERS: ReadonlyArray<string> = Object.freeze([
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "writeFrontmatter",
   "formatFrontmatter",
 ]);
