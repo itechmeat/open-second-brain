@@ -1,4 +1,8 @@
-import { readWindowEvidence, scanBrain } from "../../helpers/dream-operations.ts";
+import {
+  readWindowEvidence,
+  scanBrain,
+  testDreamOperations,
+} from "../../helpers/dream-operations.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -8,7 +12,10 @@ import { describe, expect, test } from "bun:test";
 
 import { appendApplyEvidence } from "../../../src/core/rules/apply-evidence.ts";
 import { dream } from "../../helpers/dream.ts";
-import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
+import {
+  createWindowContext,
+  readWindowEvidence as evidenceOf,
+} from "../../../src/core/dream/replay/window.ts";
 import { collectEvidenceForSlug } from "../../../src/core/rules/evidence-read.ts";
 import { moveToRetired, writePreference } from "../../../src/core/rules/preference.ts";
 import { preferencePath, retiredPath } from "../../../src/core/brain/paths.ts";
@@ -77,6 +84,33 @@ describe("dream window evidence", () => {
         collectEvidenceForSlug(env.vault, "window-rule", { sinceIso: "" }),
       );
       expect(context.evidence.lookup("window-rule", { sinceIso: "" }).violated).toHaveLength(1);
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  test("the store is looked at once for all rules of a window", () => {
+    const env = makeStoreEnv("o2b-window-evidence-looks-");
+    try {
+      switchDevice(env.storeRoot);
+      const slugs = ["first-rule", "second-rule", "third-rule"];
+      for (const slug of slugs) seedPreference(env.vault, slug);
+      let looks = 0;
+      const evidence = evidenceOf(
+        {
+          ...testDreamOperations,
+          storePreferenceEntries: (configPath) => {
+            looks += 1;
+            return testDreamOperations.storePreferenceEntries(configPath);
+          },
+        },
+        env.vault,
+        createWindowContext(NOW, scanBrain(env.vault)).signals,
+      );
+      expect(looks).toBe(1);
+      for (const slug of slugs) {
+        expect(evidence.isPrivate(slug)).toBe(testDreamOperations.privateEvidenceCounts(slug));
+      }
     } finally {
       env.cleanup();
     }

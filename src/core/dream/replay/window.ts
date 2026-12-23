@@ -66,7 +66,7 @@ export function createWindowContext<Evidence = WindowEvidence>(
 /** What the evidence of a window is read and matched with. */
 type EvidenceOperations = Pick<
   RulesDreamPassGroup,
-  "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays"
+  "matchEvidenceForSlug" | "privateEvidenceCounts" | "readEvidenceDays" | "storePreferenceEntries"
 >;
 
 export function readWindowEvidence(
@@ -90,11 +90,14 @@ export function readWindowEvidence(
     }
   }
 
+  // One look at the store for every rule of the window.
+  let entries: ReturnType<EvidenceOperations["storePreferenceEntries"]> | undefined;
+  const entryOf = (slug: string) => (entries ??= operations.storePreferenceEntries()).get(slug);
   const privateCounts = new Map<string, boolean>();
   const isPrivate = (slug: string): boolean => {
     let value = privateCounts.get(slug);
     if (value === undefined) {
-      value = operations.privateEvidenceCounts(slug);
+      value = operations.privateEvidenceCounts(slug, entryOf);
       privateCounts.set(slug, value);
     }
     return value;
