@@ -6,6 +6,7 @@
  * into the instructions of `initialize`, at local reach only. The check
  * itself is spied (`check.ts` is tested on its own); the clock is set.
  */
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
@@ -190,7 +191,7 @@ describe("a day that is due", () => {
     const s = server();
     await initialize(s);
     await call(s);
-    expect(due.mock.calls).toEqual([[{ marker: "input" }]]);
+    expect(due.mock.calls).toEqual([[{ marker: "input" }, await openStoreMigration().workerLog()]]);
     expect(said()).toBe("");
   });
 

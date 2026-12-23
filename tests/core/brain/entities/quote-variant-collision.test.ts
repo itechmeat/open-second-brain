@@ -32,6 +32,7 @@
  * down.
  */
 
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -108,6 +109,7 @@ function runEntityDoctor(): DoctorIssue[] {
   const issues: DoctorIssue[] = [];
   entityRegistryCheck.run(
     {
+      policy: doctorRulePolicy,
       vault,
       configPath: join(configHome, "config.yaml"),
       platformDirsEnv: processDirsEnv(),

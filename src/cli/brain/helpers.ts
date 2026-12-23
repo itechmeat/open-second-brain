@@ -25,8 +25,6 @@
  * file because they are tiny and called by every verb.
  */
 
-import type { BoardNamesGroup } from "../../core/board/index.ts";
-import type { TopicsViewWriterGroup } from "../../core/topics/index.ts";
 import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
@@ -43,6 +41,18 @@ import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
 import { isoSecondAt } from "../../core/paths/index.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
+import type {
+  EntityAliasVerdictPort,
+  SemanticHealthPolicy,
+  DoctorReadsPort,
+  DoctorRepairPort,
+  DoctorDreamPort,
+  DoctorMigrationPort,
+  DoctorBoardPort,
+  DoctorTopicsPort,
+  DoctorViewPort,
+  DoctorUpkeepPort,
+} from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
 import type {
   SessionSubmitPolicy,
@@ -481,9 +491,28 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** What the doctor pass reads; the work of the queue is registered, the topics before the board. */
+/** What a pass and a repair of the doctor read of the store migration. */
+async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
+  const migration = await (
+    await import("../../core/store-migration/index.ts")
+  )
+    .openStoreMigration()
+    .groups("diagnostics", "report", "sizes");
+  return migration;
+}
+
+/**
+ * What the doctor pass reads from other modules: the diagnostic groups of
+ * the settings, the rules, the claims and the search index, three groups of
+ * upkeep, the reads of the store migration, the record views, the notes
+ * operations and the link graph operations. The work of the queue is
+ * registered, the topics before the board.
+ */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy &
+  DoctorReadsPort &
+    DoctorUpkeepPort &
+    DoctorMigrationPort &
+    BasenameReadPolicy &
     RetiredReadPolicy &
     NotesRecordReadsGroup &
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
@@ -493,24 +522,32 @@ export async function doctorReadOperations(): Promise<
     StoreMemoryPort &
     PayloadReferencesPort &
     RulesDreamScanGroup &
+    DoctorDreamPort &
+    DoctorTopicsPort &
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"] &
-    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter"> &
-    Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">
+    DoctorViewPort &
+    DoctorBoardPort
 > {
   const { openDream } = await import("../../core/dream/index.ts");
   const { openTopics } = await import("../../core/topics/index.ts");
-  await (await openTopics().work()).registerTopicWork();
-  const role = await openTopics().viewWriter();
+  // The reads of the dream come first: their file of the rollups registers its
+  // operation, which an executor is offered before those of the topics.
+  const dreamReads = await openDream().diagnostics();
+  const topics = openTopics();
+  await (await topics.work()).registerTopicWork();
+  const titles = await topics.titles();
+  const role = await topics.viewWriter();
   const { openBoard } = await import("../../core/board/index.ts");
-  const boardNames = await openBoard().names();
+  const board = await openBoard().groups("names", "health");
+  const view = await (await import("../../core/view/index.ts")).openView().writerFacts();
   await import("../../core/maintenance/board-dream-work.ts");
   const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
+    .groups("diagnosticReads", "dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -521,12 +558,38 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
-  const payloads = await (await import("../../core/upkeep/index.ts")).openUpkeep().payloads();
+  const claims = await (await import("../../core/claims/index.ts")).openClaims().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const upkeep = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .groups("payloads", "staleDependencies", "storageSizes");
+  const migration = await doctorMigrationReads();
   return {
+    ...dreamReads,
+    ...titles,
+    ...migration,
+    ...settings,
+    ...rules,
+    ...claims,
+    ...search,
+    ...upkeep,
     VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
     foldViewWriter: role.foldViewWriter,
-    chooseBoardFamilyNames: boardNames.chooseBoardFamilyNames,
-    entryTaking: boardNames.entryTaking,
+    chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+    entryTaking: board.entryTaking,
+    captureHealth: board.captureHealth,
+    VIEW_PASS_KIND: view.VIEW_PASS_KIND,
+    VIEW_RENDER_KIND: view.VIEW_RENDER_KIND,
+    VIEW_WRITER_HERE_COMMAND: view.VIEW_WRITER_HERE_COMMAND,
+    VIEW_WRITER_SILENCE_DAYS: view.VIEW_WRITER_SILENCE_DAYS,
+    VIEW_WRITER_SILENCE_MS: view.VIEW_WRITER_SILENCE_MS,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
@@ -534,7 +597,6 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     memoryFromStore: rules.memoryFromStore,
     resolveVault,
-    outsideReferences: payloads.outsideReferences,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
     buildChainLookup: rules.buildChainLookup,
@@ -557,6 +619,31 @@ export async function doctorReadOperations(): Promise<
     mayShareRecord: dream.decisions.mayShareRecord,
     resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
     loadBrainConfig: dream.settings.loadBrainConfig,
+  };
+}
+
+/** What a repair and a remediation take beyond the pass: the rule writers and the repair codes. */
+export async function doctorRepairOperations(): Promise<DoctorRepairPort> {
+  const work = await (await import("../../core/rules/index.ts")).openRules().diagnosticWork();
+  const signals = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSignals();
+  return {
+    storePreferenceRecords: work.storePreferenceRecords,
+    memoryFromStore: work.memoryFromStore,
+    storeMemoryPageAt: work.storeMemoryPageAt,
+    routePreferencePage: work.routePreferencePage,
+    preferenceLockTarget: work.preferenceLockTarget,
+    preferencesStoreOnly: work.preferencesStoreOnly,
+    loadPreference: work.loadPreference,
+    parsePreference: work.parsePreference,
+    preferencePrivacy: work.preferencePrivacy,
+    preferenceStoreRecords: work.preferenceStoreRecords,
+    storeFieldsOf: work.storeFieldsOf,
+    REPAIR_CODE: signals.REPAIR_CODE,
+    resolveSignal: signals.resolveSignal,
   };
 }
 
@@ -781,10 +868,10 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   return {
     ...(await openRulePolicy()),
     ...(await packReadOperations()),
-    ...(await viewGuardOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
     writePreferenceTxn: rules.writePreferenceTxn,
+    ...(await viewGuardOperations()),
   };
 }
 
@@ -868,6 +955,24 @@ export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
   };
 }
 
+/** What the semantic report reads when no pass runs. */
+export async function semanticHealthOperations(): Promise<SemanticHealthPolicy> {
+  const settings = await (
+    await import("../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const rules = await (await import("../../core/rules/index.ts")).openRules().diagnosticReads();
+  const search = await (await import("../../core/search/index.ts")).openSearch().diagnostics();
+  return { ...settings, ...rules, extractEntities: search.extractEntities };
+}
+
+/** The operations of the decision model a verdict on duplicates calls. */
+const decisionOperations: DedupVerdictPort["decisionOperations"] = async () => {
+  const decisions = await import("../../core/decision-model/index.ts");
+  return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
+};
+
 /** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
 export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
   return {
@@ -875,10 +980,21 @@ export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort 
     parsePreference: scan.parsePreference,
     parsePreferenceMeta: scan.parsePreferenceMeta,
     storePagesIn: scan.storePagesIn,
-    decisionOperations: async () => {
-      const decisions = await import("../../core/decision-model/index.ts");
-      return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
-    },
+    decisionOperations,
+  };
+}
+
+/** What the verdicts on alias candidates read; the decision operations load only for a candidate. */
+export function entityAliasVerdictOperations(
+  reads: Omit<EntityAliasVerdictPort, "decisionOperations">,
+): EntityAliasVerdictPort {
+  return {
+    ENTITY_STATUS_SCOPE: reads.ENTITY_STATUS_SCOPE,
+    buildEntityIndex: reads.buildEntityIndex,
+    decisionOperations,
+    entityLexicalAliasCandidates: reads.entityLexicalAliasCandidates,
+    entityStatusInScope: reads.entityStatusInScope,
+    resolveEntitySemanticDedupConfig: reads.resolveEntitySemanticDedupConfig,
   };
 }
 

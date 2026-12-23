@@ -9,11 +9,23 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
-import type { TopicsViewWriterGroup } from "../../topics/index.ts";
-import type { BoardNamesGroup, BoardStoreSource } from "../../board/index.ts";
-import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
+import type { DoctorHost } from "./host.ts";
+import type { BoardHealthGroup, BoardNamesGroup, BoardStoreSource } from "../../board/index.ts";
+import type {
+  PayloadReferencesPort,
+  StoreMemoryPort,
+  UpkeepPayloadsGroup,
+  UpkeepStaleDependenciesGroup,
+  UpkeepStorageSizesGroup,
+} from "../../upkeep/index.ts";
+import type {
+  StoreMigrationDiagnosticsGroup,
+  StoreMigrationReportGroup,
+  StoreMigrationSizesGroup,
+} from "../../store-migration/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
-import type { SearchConfigOperations } from "../../search/index.ts";
+import type { ClaimsDiagnosticReadsGroup } from "../../claims/index.ts";
+import type { SearchConfigOperations, SearchDiagnosticsGroup } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode, MarkerGrammarPort } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
@@ -25,10 +37,24 @@ import type {
   NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
-import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../dream/index.ts";
-import type { RuleCallerPort, RulesDreamScanGroup } from "../../rules/index.ts";
+import type {
+  PolicyDiagnosticSettingsGroup,
+  PolicyDiagnosticSignalsGroup,
+} from "../policy/index.ts";
+import type {
+  DreamDecisionReads,
+  DreamDiagnosticsGroup,
+  DreamOwnerStatusReads,
+} from "../../dream/index.ts";
+import type { TopicsTitlesGroup, TopicsViewWriterGroup } from "../../topics/index.ts";
+import type { ViewWriterFactsGroup } from "../../view/index.ts";
+import type {
+  RulesDiagnosticReadsGroup,
+  RulesDiagnosticWorkGroup,
+  RulesDreamScanGroup,
+} from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
-import type { OwnerProtection } from "../secrets/owner-protection.ts";
+import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../link-graph/index.ts";
 
@@ -43,8 +69,35 @@ export type DoctorNotesPort = KnownBasenamesPort &
   Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
   MarkerGrammarPort;
 
+/** What the checks read of the settings, the rules, the claims and the search index. */
+export type DoctorReadsPort = PolicyDiagnosticSettingsGroup &
+  RulesDiagnosticReadsGroup &
+  ClaimsDiagnosticReadsGroup &
+  SearchDiagnosticsGroup;
+
+/** The payload inventory, the storage measurement and the stale dependencies of upkeep. */
+export type DoctorUpkeepPort = Pick<
+  UpkeepPayloadsGroup,
+  "buildPayloadInventory" | "findOversizedContinuityRows" | "isNameablePlace"
+> &
+  UpkeepStaleDependenciesGroup &
+  UpkeepStorageSizesGroup;
+
+/** What the checks read of the store migration of this machine. */
+export type DoctorMigrationPort = StoreMigrationDiagnosticsGroup &
+  StoreMigrationSizesGroup &
+  Pick<StoreMigrationReportGroup, "AUTO_MIGRATION_STATE" | "autoMigrationReport">;
+
+/** What an approved repair and a remediation write rules with. */
+export type DoctorWorkPort = RulesDiagnosticWorkGroup;
+
+/** What a repair reads beyond the pass: its writers, its codes and the next step of a finding. */
+export type DoctorRepairPort = DoctorWorkPort & PolicyDiagnosticSignalsGroup;
+
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort &
+export type DoctorPolicy = DoctorReadsPort &
+  DoctorUpkeepPort &
+  DoctorMigrationPort &
   DoctorNotesPort &
   BacklinkIndexPort &
   OrphanSessionPort &
@@ -52,19 +105,30 @@ export type DoctorPolicy = RuleCallerPort &
   PayloadReferencesPort &
   RulesDreamScanGroup &
   DoctorDreamReads &
-  DoctorBoardNames;
+  DoctorDreamPort &
+  DoctorTopicsPort &
+  DoctorViewPort &
+  DoctorBoardPort;
 
-/** What the checks of the dream owner, the dream day and the work queue call. */
-export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads & DoctorViewWriterReads;
+/** What the checks read of the dream: its owner, its queue, its replay, its day and its scan. */
+export type DoctorDreamPort = DreamDiagnosticsGroup;
 
-/** What the check of the vault board chooses the names of its files with. */
-export type DoctorBoardNames = Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">;
+/** What the checks read of the topics: the titles of the private decision pages. */
+export type DoctorTopicsPort = TopicsTitlesGroup;
 
-/** What the check of the view writer reads the role with. */
-export type DoctorViewWriterReads = Pick<
-  TopicsViewWriterGroup,
-  "VIEW_WRITER_KINDS" | "foldViewWriter"
->;
+/** What the reads of the dream take in turn: the decision model and the settings. */
+export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads;
+
+/** What the checks read of the task board: the names of its files in a view folder, and its capture. */
+export type DoctorBoardPort = Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking"> &
+  BoardHealthGroup;
+
+/** What the check of the view writer reads the role and its publications with. */
+export type DoctorViewPort = ViewWriterFactsGroup &
+  Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter">;
+
+/** What a repair takes from its caller: everything a pass reads, and its own port. */
+export type DoctorRepairPolicy = DoctorPolicy & DoctorRepairPort;
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -148,6 +212,8 @@ export interface DoctorCheckContext {
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, for the attestation verify recompute. */
   readonly readIndexStamp: (vault: string) => string | null;
+  /** What the checks read of this machine and of host code of the installation. */
+  readonly host: DoctorHost;
   /** Every valid wikilink target inside `Brain/`, keyed by basename. */
   readonly knownBasenames: ReadonlySet<string>;
   /**
@@ -189,6 +255,7 @@ export interface DoctorFindings {
  */
 export interface StoreSideCheckContext extends Pick<
   DoctorCheckContext,
+  | "policy"
   | "now"
   | "dbPath"
   | "configPath"
@@ -200,10 +267,10 @@ export interface StoreSideCheckContext extends Pick<
   | "protectToOwner"
   | "platformDirsEnv"
   | "readIndexStamp"
+  | "env"
+  | "host"
 > {
   readonly vault: string | null;
-  /** The operations the dream checks read from their caller. */
-  readonly policy: DoctorDreamReads & DoctorBoardNames;
 }
 
 /** A check over the brain store and this machine's state, not the vault's files. */

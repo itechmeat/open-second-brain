@@ -48,6 +48,10 @@ import { readableAtContextReach, readableAtContextReachOrUndefined } from "./rea
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
+/** The import of late legacy writes a pass that writes takes, loaded only for such a pass. */
+const loadTransitionImport = async () =>
+  (await import("../rule-claims-operations.ts")).loadTransitionImport();
+
 // ----- brain_dream ---------------------------------------------------------
 
 /** The set of preference ids a dream summary would create/confirm/retire/move. */
@@ -304,6 +308,7 @@ export async function toolBrainDream(
         action === "apply",
         topicOperations,
         collectBetweenSteps,
+        loadTransitionImport,
       ),
       now,
       platformDirsEnv: processDirsEnv(),
@@ -454,6 +459,7 @@ export async function toolBrainDream(
         false,
         topicOperations,
         collectBetweenSteps,
+        loadTransitionImport,
       ),
     );
     const previewList = dreamChangeList(preview);
@@ -513,6 +519,7 @@ export async function toolBrainDream(
           false,
           topicOperations,
           collectBetweenSteps,
+          loadTransitionImport,
         ),
       },
       "brain_dream",
@@ -576,6 +583,7 @@ export async function toolBrainDream(
           !dryRun,
           topicOperations,
           collectBetweenSteps,
+          loadTransitionImport,
         ),
       );
     } catch (exc) {

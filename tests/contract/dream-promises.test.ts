@@ -5,6 +5,7 @@
  * agent is asked. The seventh, that brains do not affect each other, is
  * `dream-two-vaults.test.ts`.
  */
+import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
 import { TEST_BOARD } from "../helpers/board-dream.ts";
 import { testTopicStep } from "../helpers/topic-operations.ts";
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
@@ -15,7 +16,6 @@ import type { Safeguard } from "../../src/core/brain/policy/index.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
-import { openInstall } from "../../src/core/install/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -41,8 +41,6 @@ import { changedPaths } from "../helpers/vault-digest.ts";
 import { withDeviceId } from "../helpers/device-id.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
-const { BOARD_HOST } = await openInstall().boardHost();
-
 setDefaultTimeout(60_000);
 
 const { dream, loadDreamOperations } = await openDream().groups("pass", "operations");
@@ -61,6 +59,7 @@ const host = dreamPassHost(
   DREAM_GROUPS,
   testTopicStep,
   collectBetweenSteps,
+  TRANSITION_IMPORT,
 );
 
 const HUMAN = { writer: "o2b", authority: "human" as const };

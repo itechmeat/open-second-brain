@@ -1,5 +1,6 @@
 /**
- * The transport operations of the serving unit, loaded on demand. Each
+ * The transport operations of the serving unit and the host record of the
+ * diagnostics, loaded on demand. Each
  * function holds the literal dynamic import of the one file it needs, at
  * the demand point the command line already had, so importing this file,
  * or the door that re-exports it by name, loads no transport, no
@@ -37,4 +38,13 @@ export async function loadStdioTransport() {
 export async function mcpTokenMinted(context: TokenSourceContext): Promise<boolean> {
   const { hasAnyMcpToken } = await import("./token-source.ts");
   return hasAnyMcpToken(context);
+}
+
+/**
+ * The host record of the diagnostics. A command or a tool that runs the
+ * doctor asks for it, and no other route pays for the owners it names.
+ */
+export async function loadDiagnosticHost() {
+  const { composeDiagnosticHost } = await import("./diagnostic-host.ts");
+  return composeDiagnosticHost();
 }

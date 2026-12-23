@@ -22,6 +22,8 @@ import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
+import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { startFakeHttp } from "../../helpers/fake-http.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -261,6 +263,47 @@ test("a missing operation leaves only after every sampled query has settled", as
     expect(await refusal).toBe(missing);
     expect(reranked).toEqual(["beta"]);
   } finally {
+    cleanup();
+  }
+});
+
+test("the probe sends an endpoint only what a search may send it", async () => {
+  const { vault, dbPath, cleanup } = createTempVault("rerank-fit-egress");
+  const server = await startFakeHttp();
+  const sent: string[] = [];
+  server.setHandler((req) => {
+    const { documents } = req.body as { documents: string[] };
+    sent.push(...documents);
+    return { status: 200, body: documents.map((_, index) => ({ index, score: 1 - index * 0.1 })) };
+  });
+  try {
+    const long = Array.from({ length: 400 }, (_, n) => `zzfox region line ${n}.`).join("\n\n");
+    writeMd(vault, "open.md", "# Open\n\nzzfox open. <private>zzfox region</private>");
+    writeMd(vault, "other.md", "# Other\n\nzzfox and zzfox other.");
+    writeMd(vault, "split.md", `# Split\n\n<private>\n${long}\n</private>`);
+    writeMd(vault, "secret.md", "---\nvisibility: private\n---\n\nzzfox secret.");
+    writeMd(
+      vault,
+      "Brain/tensions/tension-a.md",
+      "---\ntype: tension\nsubject_a: open.md\nsubject_b: secret.md\n---\n\nzzfox quoted.",
+    );
+    const endpoint = {
+      enabled: true,
+      kind: "openai-compat",
+      baseUrl: server.url,
+      model: "rerank-1",
+      apiKey: FAKE_PROVIDER_KEY,
+    } as const;
+    const cfg = makeConfig({ vault, dbPath, rerank: endpoint });
+    await indexVault(cfg);
+    const report = await rerankFitCheck(cfg, { queries: ["zzfox"], topK: 50 });
+    // The scores that come back are compared with those of what was sent.
+    expect(report.sampledQueries).toBe(1);
+    expect(sent.some((text) => text.includes("zzfox open."))).toBe(true);
+    expect(sent.some((text) => text.includes("zzfox other."))).toBe(true);
+    expect(sent.filter((text) => /zzfox (?:region|secret|quoted)/u.test(text))).toEqual([]);
+  } finally {
+    await server.close();
     cleanup();
   }
 });

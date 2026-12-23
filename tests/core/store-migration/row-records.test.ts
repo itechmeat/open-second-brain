@@ -8,17 +8,23 @@ import { join } from "node:path";
 
 import type { DualWriteRecord } from "../../../src/core/store/dual-write.ts";
 
-import {
-  blobFileItem,
-  laneEntryItem,
-} from "../../../src/core/store-migration/lane-entry-records.ts";
-import {
-  LegacyItemShapeError,
-  logEventRow,
-  preferencePage,
-  signalPage,
-} from "../../../src/core/store-migration/row-records.ts";
+import * as lanes from "../../../src/core/store-migration/lane-entry-records.ts";
+import * as rows from "../../../src/core/store-migration/row-records.ts";
+import { LegacyItemShapeError } from "../../../src/core/store-migration/row-records.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
+import type { LegacyItem, RecordFromItem } from "../../../src/core/store-migration/destinations.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+
+/** A converter with the preference bodies its caller hands it. */
+const withBodies =
+  (convert: RecordFromItem) =>
+  (vault: string, item: LegacyItem): ReturnType<RecordFromItem> =>
+    convert(vault, item, MIGRATION_HOST.preferenceText);
+const blobFileItem = withBodies(lanes.blobFileItem);
+const laneEntryItem = withBodies(lanes.laneEntryItem);
+const logEventRow = withBodies(rows.logEventRow);
+const preferencePage = withBodies(rows.preferencePage);
+const signalPage = withBodies(rows.signalPage);
 
 let fx: LegacyVaultFixture;
 beforeEach(() => {

@@ -16,6 +16,8 @@ The group `personRules` repeats three members of `subjects` over the one file th
 
 Two read groups serve the dream pass, which plans with rules it does not own and takes every operation from its caller: `dreamScan` holds the parsers and folds of one scan of the memory pages, `dreamPass` what a pass plans and writes rules with, among it the read of every preference in one look (`storePreferenceEntries`), so the plan of a pass looks at the store once whatever the number of rules. Each repeats members of other groups over the files a pass needs, so a pass loads nothing it does not run.
 
+The read group `preferenceText` holds `preferencePageBody` and `withPreferenceProse` of `preference-body.ts` and loads that file alone. The store migration takes both from its caller, for the preference pages it imports and writes back.
+
 The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load neither the merge nor the extraction.
 
 ## State

@@ -29,7 +29,6 @@ import {
   realpathSync,
   rmSync,
   type Stats,
-  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
@@ -38,12 +37,12 @@ import { compareFiles } from "../fs/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
 import { linkBelow, pathIsInside, realpathInsideVault } from "../path-safety.ts";
 
-import { requireOwnerProtection } from "../paths/index.ts";
-import type { OwnerProtection } from "../paths/index.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL, secretFolderOf } from "../brain/path-constants.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
@@ -55,13 +54,8 @@ import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
 } from "../state/layout.ts";
-import { rawLines } from "./legacy-scan.ts";
+import { rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-  secretFolderOf,
-} from "../brain/secrets/owner-only-copy.ts";
 
 /** A backup that could not be taken or did not verify. */
 export class MigrationBackupError extends Error {
@@ -99,7 +93,6 @@ export interface MigrationBackup {
 const SNAPSHOT_DIR = "snapshot";
 const VERIFY_DIR = ".verify";
 const MANIFEST_FILE = "manifest.json";
-const UNPARSEABLE_FILE = "unparseable.jsonl";
 const SNAPSHOT_ATTEMPTS = 3;
 
 /** Pause before a retry, growing with each attempt, so a sync client can finish its write. */
@@ -197,7 +190,7 @@ function backupFiles(catalogue: ReadonlyArray<CatalogueEntry>): string[] {
 function verifyRestore(
   root: string,
   rows: ReadonlyArray<BackupManifestRow>,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
 ): void {
   const scratch = join(root, VERIFY_DIR);
   rmSync(scratch, { recursive: true, force: true });
@@ -205,7 +198,7 @@ function verifyRestore(
     for (const row of rows) {
       const parts = row.path.split("/");
       const restored = join(scratch, ...parts);
-      copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
+      owner.copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, owner.protectToOwner);
       // Against the manifest only: the copy was checked against the source
       // when it was taken, and a synced source may have changed since.
       if (sha256HexOfFile(restored) !== row.sha256) {
@@ -218,6 +211,7 @@ function verifyRestore(
 }
 
 function asBackupError(error: unknown): MigrationBackupError {
+  if (error instanceof MissingOperationError) throw error;
   if (error instanceof MigrationBackupError) return error;
   return new MigrationBackupError(
     `the migration backup failed: ${error instanceof Error ? error.message : String(error)}`,
@@ -236,9 +230,9 @@ export function takeMigrationSnapshot(
   vault: string,
   configPath: string,
   migrationDir: string,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
 ): string | null {
-  requireOwnerProtection(protectToOwner);
+  requireOwnerCopies(owner);
   if (filesBelow(join(vault, BRAIN_ROOT_REL)).length === 0) return null;
   let failure: unknown = null;
   // The Brain log and other machines' synced files stay writable under the
@@ -255,13 +249,14 @@ export function takeMigrationSnapshot(
       );
       const root = join(migrationDir, BACKUP_DIR);
       const copy = join(root, SNAPSHOT_DIR, basename(taken.path));
-      ensureOwnerOnlyRoot(root, protectToOwner);
-      copyOwnerOnly(taken.path, copy, root, protectToOwner);
+      owner.ensureOwnerOnlyRoot(root, owner.protectToOwner);
+      owner.copyOwnerOnly(taken.path, copy, root, owner.protectToOwner);
       if (sha256HexOfFile(copy) !== sha256HexOfFile(taken.path)) {
         throw new MigrationBackupError(`the copy of snapshot ${taken.runId} does not match it`);
       }
       return taken.runId;
     } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       failure = error;
     }
   }
@@ -279,12 +274,12 @@ function copyVerified(
   target: string,
   root: string,
   path: string,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
 ): BackupManifestRow {
   for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt++) {
     pauseBeforeRetry(attempt);
     const before = sha256HexOfFile(file);
-    copyOwnerOnly(file, target, root, protectToOwner);
+    owner.copyOwnerOnly(file, target, root, owner.protectToOwner);
     const copied = sha256HexOfFile(target);
     if (copied === before) return { path, sha256: copied, bytes: lstatSync(target).size };
   }
@@ -307,21 +302,19 @@ export function takeMigrationBackups(
   catalogue: ReadonlyArray<CatalogueEntry>,
   migrationDir: string,
   snapshot: string | null,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
   hooks: MigrationBackupHooks = {},
 ): MigrationBackup {
-  requireOwnerProtection(protectToOwner);
+  requireOwnerCopies(owner);
   const root = join(migrationDir, BACKUP_DIR);
   try {
     // Secrets and signing keys: owner-only whatever mode the source had.
-    ensureOwnerOnlyRoot(root, protectToOwner);
+    owner.ensureOwnerOnlyRoot(root, owner.protectToOwner);
     mkdirSync(join(root, FILES_DIR), { recursive: true, mode: 0o700 });
     const rows: BackupManifestRow[] = [];
     for (const file of backupFiles(catalogue)) {
       const path = rel(vault, file);
-      rows.push(
-        copyVerified(file, join(root, FILES_DIR, ...path.split("/")), root, path, protectToOwner),
-      );
+      rows.push(copyVerified(file, join(root, FILES_DIR, ...path.split("/")), root, path, owner));
     }
     const of = backupVaultOf(vault);
     const archive = snapshotCopyIn({ dir: root, snapshot });
@@ -335,7 +328,7 @@ export function takeMigrationBackups(
     // must never outlive the manifest it speaks of.
     atomicWriteFileSync(join(root, MANIFEST_FILE), `${JSON.stringify(taken, null, 2)}\n`);
     hooks.afterManifest?.();
-    verifyRestore(root, rows, protectToOwner);
+    verifyRestore(root, rows, owner);
     dropEarlierSnapshotCopies(root, snapshot);
     return { dir: root, ...taken };
   } catch (error) {
@@ -418,7 +411,9 @@ export function archiveUnparseable(
       bytes_base64: bytes.toString("base64"),
     });
   });
-  writeFileSync(path, rows.length === 0 ? "" : `${rows.join("\n")}\n`);
+  atomicWriteFileSync(path, rows.length === 0 ? "" : `${rows.join("\n")}\n`, {
+    mode: RUN_RECORD_MODE,
+  });
   return path;
 }
 
@@ -535,17 +530,18 @@ export function refuseLinkedPlaces(
 export function restoreMigrationBackups(
   vault: string,
   backup: MigrationBackup,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
   beforeReplace?: (path: string) => void,
 ): number {
-  requireOwnerProtection(protectToOwner);
+  requireOwnerCopies(owner);
   refuseLinkedPlaces(
     vault,
     backup.files.map((row) => row.path),
   );
   const secrets = new Set(backup.files.map((row) => secretFolderOf(row.path)));
   for (const folder of secrets) {
-    if (folder !== null) ensureOwnerOnlyRoot(join(vault, ...folder.split("/")), protectToOwner);
+    if (folder !== null)
+      owner.ensureOwnerOnlyRoot(join(vault, ...folder.split("/")), owner.protectToOwner);
   }
   for (const row of backup.files) {
     const parts = row.path.split("/");
@@ -655,11 +651,9 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
   }
 }
 
-export { SECRET_FOLDERS, secretFolderOf } from "../brain/secrets/owner-only-copy.ts";
-
 /** Make the folder of copies `dir`, open to its owner alone as every copy on this machine. */
-export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection): void {
-  ensureOwnerOnlyRoot(dir, protectToOwner);
+export function prepareCopiesFolder(dir: string, owner: OwnerCopies): void {
+  owner.ensureOwnerOnlyRoot(dir, owner.protectToOwner);
 }
 
 /**

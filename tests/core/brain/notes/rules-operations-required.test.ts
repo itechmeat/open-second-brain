@@ -742,8 +742,9 @@ describe("the basename universe of a pass names the missing set of signal states
   ];
   for (const [name, run] of entries) {
     test(`${name} refuses before it reads`, () => {
+      const noun = name === "lintWrittenPages" ? "value" : "fact";
       expect(run).toThrow(
-        new TypeError(`${name} requires the policy value UNSTAGED_STATES from the caller`),
+        new TypeError(`${name} requires the policy ${noun} UNSTAGED_STATES from the caller`),
       );
     });
   }

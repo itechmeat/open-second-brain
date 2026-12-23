@@ -1,3 +1,4 @@
+import { doctorRulePolicy } from "../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Whom a rule is about, end to end on a store-only machine with invented
@@ -355,7 +356,10 @@ describe("the doctor and the hygiene report", () => {
       feedback({ topic: "v", principle: "Edit main.ts first.", about: "person", facet: "tone" }),
     );
     const out = { issues: [] as Array<{ code: string; message: string }>, uncertain: [] };
-    ruleSubjectsCheck.run({ configPath: env.configPath, now: new Date() } as never, out as never);
+    ruleSubjectsCheck.run(
+      { policy: doctorRulePolicy, configPath: env.configPath, now: new Date() } as never,
+      out as never,
+    );
     expect(out.issues.map((i) => i.code)).toEqual(["rules-strikes"]);
     expect(out.issues[0]!.message).toContain("agent agent-a has 1 strike(s)");
     const report = runHygieneScan(env.vault, {

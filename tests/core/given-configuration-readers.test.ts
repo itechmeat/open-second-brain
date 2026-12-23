@@ -9,8 +9,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { evidenceFor } from "../../hooks/answer-quote-check.ts";
-import { activeBudgetPressureCheck } from "../../src/core/brain/doctor/active-budget-check.ts";
-import type { DoctorCheckContext, DoctorFindings } from "../../src/core/brain/doctor/check.ts";
 import { lookupKey, rememberKey } from "../../src/core/brain/idempotency-ledger.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { saveSessionCheckpoint } from "../../src/core/brain/session-checkpoint.ts";
@@ -25,7 +23,8 @@ import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
+import { pass } from "../helpers/doctor-runs.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
 
 const rules = await openRules().groups("digests", "preferences");
@@ -120,18 +119,14 @@ describe("a digest written with the given configuration", () => {
   });
 
   test("is the one the doctor check measures", () => {
-    const findings = { issues: [], uncertain: [] } as unknown as DoctorFindings;
-    activeBudgetPressureCheck.run(
-      {
-        vault: b.given.vault,
-        config: { active: { inject_budget_chars: 100 } },
-        configPath: b.given.configPath,
-      } as unknown as DoctorCheckContext,
-      findings,
-    );
-    expect(findings.issues.map((issue) => [issue.code, issue.path])).toEqual([
-      ["active-budget-pressure", path],
-    ]);
+    // A brain folder that holds no record is no archive, so the whole pass runs.
+    mkdirSync(join(b.given.vault, "Brain"), { recursive: true });
+    const { warnings } = pass(b.given, {
+      policy: { ...testRulePolicy, INJECT_BUDGET_CHARS_DEFAULT: 100 as never },
+    });
+    expect(
+      warnings.filter((issue) => issue.code === "active-budget-pressure").map(({ path: at }) => at),
+    ).toEqual([path]);
   });
 
   test("is the one a quote is checked against", () => {

@@ -52,6 +52,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 const portability = await openPortability().groups(
   "bank",
+  "bankImport",
   "graph",
   "knowledgePack",
   "okf",
@@ -188,7 +189,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 339,
+    pin: 338,
     base: 410,
   },
   {
@@ -222,7 +223,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 407,
+    pin: 405,
     base: 448,
   },
   {
@@ -423,7 +424,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 441,
+    pin: 440,
     base: 488,
   },
   {
@@ -508,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 865,
+    pin: 415,
     base: 1111,
   },
   {

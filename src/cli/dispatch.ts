@@ -1513,14 +1513,12 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // before its triggers waits for the hand-off before it returns.
       vaultRefresh = Promise.all([
         import("../core/maintenance/ensure-current.ts"),
-        import("./store-migration-host.ts").then(async (host) =>
-          host.storeMigrationHost(await host.viewWriterRole()),
-        ),
+        import("./store-migration-host.ts"),
         searchConfigOperations(config),
       ])
-        .then(([maintenance, storeMigrationHost, searchOperations]) =>
+        .then(([maintenance, host, searchOperations]) =>
           maintenance.ensureVaultCurrent(vault, {
-            storeMigrationHost,
+            storeMigrationHost: host.storeMigrationHost,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             searchOperations,

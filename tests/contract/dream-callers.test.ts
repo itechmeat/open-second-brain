@@ -5,6 +5,7 @@
  * write, and no line of a failed pass stands in its place. What fails for
  * another reason keeps the answer it had.
  */
+import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -185,6 +186,7 @@ describe("a pass that lacks an operation writes no question before it is refused
       VIEW_PASS_HOST,
       f.configPath,
       collectBetweenSteps,
+      async () => TRANSITION_IMPORT,
     );
   const lane = (dreamHost: DreamHostAtStart = hostAtStart()) =>
     buildLaneTasks({

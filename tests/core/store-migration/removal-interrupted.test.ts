@@ -30,7 +30,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   autoRemovalNoticeFor,
   type AutoRemovalState,
-} from "../../../src/core/store-migration/auto-removal.ts";
+} from "../../../src/core/store-migration/auto-removal-notice.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
@@ -54,6 +54,7 @@ import {
   type StoppedFs,
 } from "./fixtures/stopped-fs.ts";
 import { removeLegacyTree, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -425,7 +426,7 @@ describe("a tree put back into the vault across volumes", () => {
     expect(state).toMatchObject({ outcome: "refused", replaced });
     expect(state!.reason).toMatch(/move them back by hand/);
     // The notice names the folder once, beside the clipped reason.
-    const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
+    const message = autoRemovalNoticeFor(state!, migrationSite(), new Date(AT), true)!.message;
     expect(message.split(replaced)).toHaveLength(2);
     expect(existsSync(earlier)).toBe(true);
   });
@@ -605,7 +606,7 @@ describe("a tree put back into the vault across volumes", () => {
         expect(state).toMatchObject({ replaced: replacedOf(r) });
         expect(state!.reason).toMatch(reason);
         // The session line names the folder, whether the removal waits or was refused.
-        const message = autoRemovalNoticeFor(state!, new Date(AT), true)!.message;
+        const message = autoRemovalNoticeFor(state!, migrationSite(), new Date(AT), true)!.message;
         expect(message.split(replacedOf(r))).toHaveLength(2);
       });
     }

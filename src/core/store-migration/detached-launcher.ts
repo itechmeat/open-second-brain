@@ -5,6 +5,8 @@
  * fresh-process traces keep one launch point (`o2b-command.ts`).
  */
 
+import { MissingOperationError } from "../paths/index.ts";
+
 /** Options of one detached spawn that the callers of this port set. */
 export interface DetachedLaunchOptions {
   /** The child's environment; absent keeps the host's live environment. */
@@ -24,7 +26,7 @@ export interface DetachedCommandLauncher {
 }
 
 /** Raised before any effect when a portable operation got no launcher. */
-export class DetachedLauncherMissingError extends Error {
+export class DetachedLauncherMissingError extends MissingOperationError {
   override readonly name = "DetachedLauncherMissingError";
   constructor(subject: string) {
     super(`the ${subject} requires its detached launch operation`);

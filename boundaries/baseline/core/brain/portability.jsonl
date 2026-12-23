@@ -45,7 +45,6 @@
 {"rule":"D1","file":"tests/core/brain/portability/operations-required.test.ts","target":"src/core/brain/portability/sources.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/page-contract.test.ts","target":"src/core/brain/portability/page-contract.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/profiles.test.ts","target":"src/core/brain/portability/profiles.ts"}
-{"rule":"D1","file":"tests/core/brain/portability/redacted-identity-restore.test.ts","target":"src/core/brain/portability/bundle.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/redacted-identity-restore.test.ts","target":"src/core/brain/portability/graph.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/redacted-identity-restore.test.ts","target":"src/core/brain/portability/preference-restore.ts"}
 {"rule":"D1","file":"tests/core/brain/portability/restore-policy-required.test.ts","target":"src/core/brain/portability/preference-restore.ts"}

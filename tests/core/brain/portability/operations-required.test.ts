@@ -10,10 +10,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import {
-  exportBankBundle,
-  importBankBundle,
-} from "../../../../src/core/brain/portability/bundle.ts";
+import { exportBankBundle } from "../../../../src/core/brain/portability/bundle.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import {
   collectPreferenceRows,
   exportPreferencesJson,
@@ -27,7 +25,6 @@ import {
   selectKnowledgePack,
   uninstallKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
-import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { PREFERENCE_RESTORE_MEMBERS } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { aggregateSources } from "../../../../src/core/brain/portability/sources.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
@@ -36,19 +33,19 @@ import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
 
-const { importOkfBundle } = await openPortability().okf();
+const { importBankBundle } = await openPortability().bankImport();
+
 const mkTemp = tempDirs();
 type Policy = typeof testPortabilityPolicy;
 
 const ROWS = ["legacyMemoryPage", "storeMemoryPages", "parsePreferenceMeta"];
 const SOURCES = ["memoryFolderPages", "parseSignalPage"];
-const VIEW = ["viewFolderRefusalWith"];
 const GRAPH = [
   "loadVaultMap",
   "resolveTokens",
   "getBrainSettingAt",
   "carryOverBrainSetting",
-  ...VIEW,
+  "viewFolderRefusalWith",
 ];
 const PACK = { preferences: [], okf: { pages: [] } } as never;
 
@@ -99,7 +96,7 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "installKnowledgePack",
-    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS, ...VIEW],
+    members: ["memoryPageNamed", ...PREFERENCE_RESTORE_MEMBERS, "viewFolderRefusalWith"],
     run: (vault, policy) =>
       installKnowledgePack(
         vault,
@@ -115,23 +112,13 @@ const CASES: ReadonlyArray<{
   },
   {
     name: "uninstallKnowledgePack",
-    members: ["memoryFolderPages", ...VIEW],
+    members: ["memoryFolderPages", "viewFolderRefusalWith"],
     run: (vault, policy) =>
       uninstallKnowledgePack(vault, "some-pack", SNAPSHOT_GATE, {
         policy,
         platformDirsEnv: processDirsEnv(),
         configPath: join(vault, "config.yaml"),
         confirm: true,
-      }),
-  },
-  {
-    name: "importOkfBundle",
-    members: VIEW,
-    run: (vault, policy) =>
-      importOkfBundle(vault, { pages: [] } as never, {
-        policy,
-        platformDirsEnv: processDirsEnv(),
-        configPath: join(vault, "config.yaml"),
       }),
   },
 ];

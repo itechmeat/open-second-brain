@@ -25,6 +25,7 @@ export type {
   DreamQueueStatusGroup,
   DreamReplayStatusGroup,
   DreamAgentGroup,
+  DreamDiagnosticsGroup,
   DreamExecutorGroup,
   DreamExecutorsGroup,
 } from "./open.ts";

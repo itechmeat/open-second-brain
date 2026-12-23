@@ -44,6 +44,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let tmp: string;
@@ -92,7 +93,10 @@ function writeObservation(sessionRef: string | undefined): string {
   return result.path;
 }
 
-function issuesFor(logs: LogRecords = readLogSnapshot(vault).records): ReadonlyArray<DoctorIssue> {
+function issuesFor(
+  logs: LogRecords = readLogSnapshot(vault).records,
+  withholdsPrivate = false,
+): ReadonlyArray<DoctorIssue> {
   const issues: DoctorIssue[] = [];
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
@@ -103,6 +107,7 @@ function issuesFor(logs: LogRecords = readLogSnapshot(vault).records): ReadonlyA
       // builds it: the lifecycle half of the resolution reads from here.
       logs,
       policy: testRulePolicy,
+      withholdsPrivate,
     } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues, uncertain },
   );
@@ -118,6 +123,12 @@ describe("a session_ref that resolves to nothing is an orphan", () => {
     expect(issues[0]!.path).toBe(path);
     expect(issues[0]!.fix).toBe(ORPHAN_SESSION_REPAIR_COMMAND);
     expect(issues[0]!.message).toContain("session:sess-gone#turn-1");
+  });
+
+  test("a brain kept in files names it below local reach too", () => {
+    writeObservation("session:sess-gone#turn-1");
+    const issues = issuesFor(undefined, true).filter((i) => i.code === ORPHAN_SESSION_REF_CODE);
+    expect(issues.length).toBe(1);
   });
 
   test("a bare session id (the extract-signals form) with no raw turns is an orphan", () => {
@@ -266,6 +277,7 @@ describe("an unreadable log day is uncertainty, not an orphan", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -342,6 +354,7 @@ describe("the check is wired honestly", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

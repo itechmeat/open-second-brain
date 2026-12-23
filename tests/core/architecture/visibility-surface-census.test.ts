@@ -409,6 +409,7 @@ const BOARD_DOOR = doorOf("board", "openBoard");
 const DREAM_DOOR = doorOf("dream", "openDream");
 const TOPICS_DOOR = doorOf("topics", "openTopics");
 const UPKEEP_DOOR = doorOf("upkeep", "openUpkeep");
+const STORE_MIGRATION_DOOR = doorOf("store-migration", "openStoreMigration");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -422,6 +423,7 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   DREAM_DOOR,
   TOPICS_DOOR,
   UPKEEP_DOOR,
+  STORE_MIGRATION_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
@@ -1555,8 +1557,11 @@ const DIRECT_VAULT_READERS = directVaultReadFiles(SURFACE_SOURCE_TREE);
  * lane page store (task 2.10 WP6), asking the store-aware reach rule.
  * 3 -> 2: the clusters verb's staleness check lists its pages through the
  * lane page store in both modes too.
+ * 2 -> 3: the judge of recorded sources (`src/mcp/brain/reach-readable.ts`)
+ * lists the links in `Brain/` and asks whether a folder is there; it opens
+ * no page.
  */
-const DIRECT_VAULT_READ_POPULATION_SIZE = 2;
+const DIRECT_VAULT_READ_POPULATION_SIZE = 3;
 
 /**
  * ## What this sweep cannot see, stated rather than implied

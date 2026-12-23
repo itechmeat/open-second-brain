@@ -18,9 +18,6 @@
  * the note, which count private work too, are not shown.
  */
 
-import { machinePlace } from "../../config.ts";
-import { DREAM_AUTO_ENV } from "../../dream/trigger/constants.ts";
-import { dreamDayStatus } from "../../dream/trigger/status.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_AUTO_OFF_CODE = "dream-auto-off";
@@ -33,7 +30,7 @@ const DAY_MS = 86_400_000;
 export const dreamTriggerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamDayStatus(ctx.vault, machinePlace(ctx.configPath), {
+    const status = ctx.policy.dreamDayStatus(ctx.vault, ctx.host.machinePlace(ctx.configPath), {
       settings: ctx.policy,
       now: ctx.now.getTime(),
     });
@@ -42,7 +39,7 @@ export const dreamTriggerCheck: StoreSideDoctorCheck = {
       out.uncertain.push({
         code: DREAM_AUTO_OFF_CODE,
         message: status.auto.machineOff
-          ? `automatic dream is off on this machine (${DREAM_AUTO_ENV}); no session here starts a dream pass`
+          ? `automatic dream is off on this machine (${ctx.policy.DREAM_AUTO_ENV}); no session here starts a dream pass`
           : "automatic dream is off (the shared setting dream.auto is false); no session starts a dream pass, so run one with `o2b dream run` or turn it on",
       });
     }

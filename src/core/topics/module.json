@@ -36,10 +36,6 @@
       "until": "core/text claims this file and the import uses its door"
     },
     {
-      "imports": "core/store-migration/migration-records.ts",
-      "until": "core/store-migration claims this file and the import uses its door"
-    },
-    {
       "imports": "core/store/appender.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

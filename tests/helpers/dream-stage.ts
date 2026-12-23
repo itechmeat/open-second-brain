@@ -8,6 +8,7 @@ import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-step
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { testDreamOperations } from "./dream-operations.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
+import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
@@ -40,6 +41,7 @@ function options({ configPath, ...opts }: DreamStageOptions): real.DreamStageOpt
         DREAM_GROUPS,
         testTopicStep,
         collectBetweenSteps,
+        TRANSITION_IMPORT,
       ),
   };
 }

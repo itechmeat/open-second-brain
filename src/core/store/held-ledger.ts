@@ -28,9 +28,9 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { processDirsEnv, type PlatformDirsEnv } from "../runtime/platform-dirs.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import { storesStateDir } from "./store-paths.ts";
+import { storesStateDir, type StateDirs } from "./store-paths.ts";
 
 /**
  * Device-local folder holding one marker file per store root and held
@@ -42,7 +42,7 @@ import { storesStateDir } from "./store-paths.ts";
  */
 export const HELD_LEDGER_DIR = "held-partitions";
 
-function ledgerDir(dirs: PlatformDirsEnv = processDirsEnv()): string {
+function ledgerDir(dirs: StateDirs = processDirsEnv()): string {
   return join(storesStateDir(dirs), HELD_LEDGER_DIR);
 }
 
@@ -60,7 +60,7 @@ function markerPath(dir: string, root: string, partition: StorePartition): strin
 export function recordHeldPartitions(
   root: string,
   partitions: Iterable<StorePartition>,
-  dirs?: PlatformDirsEnv,
+  dirs?: StateDirs,
 ): void {
   const dir = ledgerDir(dirs);
   for (const partition of partitions) {
@@ -85,9 +85,10 @@ export function recordHeldPartitions(
 export function lostHeldPartitions(
   root: string,
   held: ReadonlySet<StorePartition>,
+  dirs?: StateDirs,
 ): StorePartition[] {
   if (STORE_PARTITIONS.every((p) => held.has(p))) return [];
-  const dir = ledgerDir();
+  const dir = ledgerDir(dirs);
   return STORE_PARTITIONS.filter((p) => !held.has(p) && existsSync(markerPath(dir, root, p)));
 }
 

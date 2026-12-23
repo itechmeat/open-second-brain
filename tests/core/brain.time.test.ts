@@ -65,6 +65,17 @@ describe("isoSecond", () => {
     expect(isoSecond()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
 
+  test("agrees with the form that takes the observation time, for every instant a run may start at", () => {
+    for (const text of [
+      "2026-05-29T12:00:00Z",
+      "2026-12-31T23:59:59.999Z",
+      "1970-01-01T00:00:00.001Z",
+    ]) {
+      const at = new Date(text);
+      expect(isoSecondAt({ nowMs: at.getTime() })).toBe(isoSecond(at));
+    }
+  });
+
   /**
    * a-label-is-not-a-boundary, U12: the secret-custody store carried its
    * own character-identical copy of this function. Two copies of a

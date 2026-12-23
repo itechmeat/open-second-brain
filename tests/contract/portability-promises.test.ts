@@ -36,6 +36,7 @@ setDefaultTimeout(60_000);
 
 const portability = await openPortability().groups(
   "bank",
+  "bankImport",
   "graph",
   "knowledgePack",
   "okf",

@@ -36,14 +36,25 @@ const LOADS_ON_DEMAND = [
 
 /**
  * Members two groups or more hold: the server of an agent session, the queue
- * and the executors of a pass take theirs without the files of another group.
+ * the executors of a pass and the doctor take theirs without the files of
+ * another group.
  */
 const SHARED: Record<string, string[]> = {
   assertDreamOwner: ["owner", "executors"],
+  configuredAgentName: ["owner", "diagnostics"],
+  dreamAgentStateDir: ["agent", "diagnostics"],
+  dreamAgentVerification: ["agent", "diagnostics"],
+  dreamDayStatus: ["dayStatus", "diagnostics"],
+  dreamOwnerStatus: ["owner", "diagnostics"],
   dreamQueueOn: ["queue", "executor"],
   openDreamOwnerStore: ["owner", "executor"],
+  queueStatus: ["queueStatus", "diagnostics"],
+  readDreamAgentLastRun: ["agent", "diagnostics"],
   readDreamOwner: ["owner", "queue", "executor"],
   readDreamWork: ["queue", "executor"],
+  requireDreamScanOperations: ["scan", "diagnostics"],
+  resolveDreamAgentConfig: ["agent", "diagnostics"],
+  waitingByOperation: ["queueStatus", "diagnostics"],
 };
 
 /**
@@ -51,37 +62,11 @@ const SHARED: Record<string, string[]> = {
  * importing unit ends it. Tests of the inside read the inside.
  */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
-  "waits for store migration": {
+  "one file of a larger group": {
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
   "registration of the board": {
     "src/core/maintenance/board-dream-work.ts": ["queue/operations.ts"],
-  },
-  "synchronous check": {
-    "src/core/brain/doctor/dream-owner-check.ts": ["owner/constants.ts", "owner/status.ts"],
-    "src/core/brain/doctor/dream-queue-check.ts": [
-      "queue/agent-config.ts",
-      "queue/agent-verified.ts",
-      "queue/constants.ts",
-      "queue/status-view.ts",
-    ],
-    "src/core/brain/doctor/dream-replay-check.ts": [
-      "replay/behind.ts",
-      "replay/pass.ts",
-      "replay/plan.ts",
-      "replay/transfer.ts",
-    ],
-    "src/core/brain/doctor/dream-trigger-check.ts": ["trigger/constants.ts", "trigger/status.ts"],
-    "src/core/brain/doctor/inbox-archive-check.ts": [
-      "dream-scan.ts",
-      "replay/behind.ts",
-      "replay/records.ts",
-    ],
-    "src/core/brain/doctor/preference-hygiene.ts": ["dream-plan.ts"],
-    "src/core/brain/doctor/repair.ts": ["dream-workrun.ts"],
-    "src/core/brain/doctor/run.ts": ["dream-scan.ts", "queue/status-view.ts"],
-    "src/core/brain/doctor/store-integrity.ts": ["dream-workrun.ts"],
-    "src/core/brain/doctor/store-side-pass.ts": ["queue/status-view.ts"],
   },
   "read at load": {
     "src/core/brain/index.ts": ["dream-gates.ts", "dream-step.ts"],

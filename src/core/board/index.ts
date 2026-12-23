@@ -19,6 +19,7 @@ export type {
   BoardQuotesGroup,
   BoardSettingsGroup,
   BoardNamesGroup,
+  BoardHealthGroup,
   BoardViewGroup,
 } from "./open.ts";
 export {

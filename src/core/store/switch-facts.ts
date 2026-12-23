@@ -22,7 +22,8 @@ import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "./newest-records.ts";
 import { readStreamRecords } from "./read/stream-read.ts";
 import type { CutEntry } from "./digest-streams.ts";
-import type { StoreHandle } from "./store-handle.ts";
+import type { ReadableStore } from "./store-handle.ts";
+import { stateDirsOf, type StateDirs } from "./store-paths.ts";
 
 export const MIGRATION_COHORT_KIND = "migration-cohort";
 export const DEVICE_SWITCHED_KIND = "device-switched";
@@ -45,9 +46,14 @@ export interface PartitionCut {
  * whole partition to keep one stream made every write cost as much as the
  * whole store (every continuity row verified, per call).
  */
-export function sharedSettings(store: Pick<StoreHandle, "root" | "partitions">): StoreRecord[] {
+export function sharedSettings(
+  store: ReadableStore,
+  dirs: StateDirs | undefined = stateDirsOf(store),
+): StoreRecord[] {
   if (!store.partitions.has("shared")) return [];
-  return [...readStreamRecords(store.root, "shared", { stream: MIGRATION_STREAM }).records];
+  return [
+    ...readStreamRecords(store.root, "shared", { stream: MIGRATION_STREAM }, { dirs }).records,
+  ];
 }
 
 /**
@@ -110,10 +116,11 @@ export function switchedDevices(records: Iterable<StoreRecord>): Set<string> {
  * The store-only write path reads this.
  */
 export function isDeviceSwitched(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: ReadableStore,
   deviceId: string,
+  dirs?: StateDirs,
 ): boolean {
-  return switchedDevices(sharedSettings(store)).has(deviceId);
+  return switchedDevices(sharedSettings(store, dirs)).has(deviceId);
 }
 
 /**
@@ -123,7 +130,7 @@ export function isDeviceSwitched(
  * human retired (`device-retire`).
  */
 export function legacyDevices(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: ReadableStore,
   seen: ReadonlyArray<string>,
   read: NewestRecords = newestRecordOfEachDevice(store),
 ): string[] {

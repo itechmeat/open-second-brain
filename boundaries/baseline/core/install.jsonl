@@ -201,7 +201,6 @@
 {"rule":"D1","file":"tests/core/brain/dream-drafted-visibility.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-expiration-filter.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-modules.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/dream-pass-steps.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-pass-steps.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-phase-refusal.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-progress.test.ts","target":"src/core/install/init.ts"}

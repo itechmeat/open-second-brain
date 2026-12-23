@@ -255,8 +255,9 @@ export function pledgeRel(slug: string): string {
 
 /**
  * `readable` narrowed by the source each pledge quotes: a pledge page it
- * admits is refused when `sourceShown` refuses the source, as the page spells
- * it or normalized. A path that names no pledge page is answered by `readable`.
+ * admits is refused when `sourceShown` refuses the source. It is asked as the
+ * page spells it, since the brackets of a link tell a page from free text, and
+ * normalized. A path that names no pledge page is answered by `readable`.
  */
 export function readableWithPledgeSource(
   vault: string,

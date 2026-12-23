@@ -28,21 +28,15 @@ import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
-import {
-  contextReach,
-  contextVault,
-  type ServerContext,
-  type ToolDefinition,
-  openRulePolicy,
-} from "../tool-contract.ts";
+import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
 import type { DegradationNotice } from "../../core/integrity/index.ts";
 import { listVaultNotePaths, parseFrontmatterWithNotices } from "../../core/vault.ts";
 import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import {
-  recordedRefShown,
   readableAtContextReachOrUndefined,
+  recordedSources,
+  sourceReach,
   type ReadablePredicate,
 } from "./reach-readable.ts";
 import { wrapToolErrors } from "./shared.ts";
@@ -88,28 +82,39 @@ async function tensionNotes() {
  * May the caller read both notes a tension quotes? `undefined` when the
  * request withholds nothing. The page was stamped with the notes'
  * `visibility:` when it was detected; a note reserved since then takes its
- * quotes back. A note that is gone reserves nothing.
+ * quotes back. Below local reach a note that cannot be found does too
+ * ({@link recordedSources}).
  *
- * A subject is named by its path, or by the `id:` its note declares. The
- * second kind is looked up in one walk over the notes, made only when a
- * tension carries such an id.
+ * A subject is named by its path, or by the `id:` its note declares,
+ * whatever form that id has. The second kind is looked up in one walk over
+ * the notes, made only when a tension carries such an id. Below local reach
+ * the declared ids are asked before the form of the subject, and one that no
+ * note declares and that names no page is withheld always: the note that
+ * declared it is gone.
  */
 async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | undefined> {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
-  const ids = contextVault(ctx) === null ? () => NO_NOTE_IDS : await noteIds(vault, readable, ctx);
-  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
-  const named = recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal));
-  // An id no readable note declares may be the one of a withheld note whose
-  // frontmatter, or whose folder, could not be read.
-  const idShown = (subject: string): boolean => {
+  const reach = sourceReach(ctx);
+  const ids = reach.vaultless ? () => NO_NOTE_IDS : await noteIds(vault, readable, ctx);
+  const { spelledShown, verdict } = recordedSources(
+    vault,
+    readable,
+    readerRefView(vault, readable, reach.belowLocal),
+    reach,
+  );
+  const shown = (subject: string): boolean => {
+    if (!spelledShown(subject)) return false;
+    if (readable(subject)) return true;
     const { withheld, declared, unknown } = ids();
     if (withheld.has(subject)) return false;
-    return !unknown || isNotePath(subject) || declared().has(subject);
+    if (reach.belowLocal && declared().has(subject)) return true;
+    // An id no readable note declares may be the one of a withheld note whose
+    // frontmatter, or whose folder, could not be read.
+    if (unknown && !isNotePath(subject) && !declared().has(subject)) return false;
+    return !reach.belowLocal || verdict(subject) === "page";
   };
-  const shown = (subject: string): boolean =>
-    named(subject) && (readable(subject) || idShown(subject));
   return (t) => shown(t.subjectA) && shown(t.subjectB);
 }
 
@@ -254,10 +259,12 @@ async function toolBrainTension(
     // A record-lane tool works with no vault: its pages are store records
     // then; detect alone reads the vault's notes and needs one.
     const vault = laneVault(ctx);
-    // The page's own rule, then the rule of the two notes it quotes.
+    // The page's own rule, then the rule of the two notes it quotes, in every
+    // spelling a page may hold.
+    const pageReadable = readableAtContextReachOrUndefined(ctx, true);
     const notesShown = action === "detect" ? undefined : await tensionNotesShown(ctx);
     const shown: TensionShown = (t) =>
-      (readable === undefined || readable(vaultRelative(t.path, vault))) &&
+      (pageReadable === undefined || pageReadable(vaultRelative(t.path, vault))) &&
       (notesShown === undefined || notesShown(t));
     const visible = (rows: ReadonlyArray<TensionRecord>): TensionRecord[] => rows.filter(shown);
 

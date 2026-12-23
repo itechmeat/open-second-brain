@@ -1,3 +1,4 @@
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +7,7 @@ import { join } from "node:path";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 
 let tmp: string;
 
@@ -43,37 +44,33 @@ describe("discipline doctor check", () => {
     writeBrainConfig(unavailableVault, true);
 
     const source = `
-      import { spyOn } from "bun:test";
-      import * as report from "./src/core/discipline/report.ts";
+      import { diagnosticHost } from "./tests/helpers/diagnostic-host.ts";
       import { disciplineDoctorCheck } from "./src/core/brain/doctor/discipline-check.ts";
       import { defaultConfigPath } from "./src/core/config.ts";
+      import { doctorRulePolicy as testRulePolicy } from "./tests/helpers/doctor-policy.ts";
       const enabledVault = ${JSON.stringify(enabledVault)};
       const disabledVault = ${JSON.stringify(disabledVault)};
       const unavailableVault = ${JSON.stringify(unavailableVault)};
       const now = new Date("2026-10-15T12:00:00.000Z");
-      const original = report.runDisciplineReport;
       let calls = 0;
-      const spy = spyOn(report, "runDisciplineReport").mockImplementation((...args) => {
+      const runDisciplineReport = (...args) => {
         calls += 1;
-        const result = original(...args);
+        const result = diagnosticHost.runDisciplineReport(...args);
         if (args[0].vault === unavailableVault) throw new Error("report unavailable");
         return result;
-      });
+      };
+      const host = { ...diagnosticHost, runDisciplineReport };
       const run = (vault, withholdsPrivate = false) => {
         const findings = { issues: [], uncertain: [] };
-        disciplineDoctorCheck.run({ vault, now, dbPath: undefined, configPath: defaultConfigPath(), withholdsPrivate }, findings);
+        disciplineDoctorCheck.run({ policy: testRulePolicy, vault, now, dbPath: undefined, configPath: defaultConfigPath(), withholdsPrivate, host }, findings);
         return findings;
       };
-      try {
-        const first = run(enabledVault);
-        const second = run(enabledVault);
-        const restricted = run(enabledVault, true);
-        const disabled = run(disabledVault);
-        const unavailable = run(unavailableVault);
-        process.stdout.write(JSON.stringify({ calls, first, second, restricted, disabled, unavailable }));
-      } finally {
-        spy.mockRestore();
-      }
+      const first = run(enabledVault);
+      const second = run(enabledVault);
+      const restricted = run(enabledVault, true);
+      const disabled = run(disabledVault);
+      const unavailable = run(unavailableVault);
+      process.stdout.write(JSON.stringify({ calls, first, second, restricted, disabled, unavailable }));
     `;
     const home = join(tmp, "home");
     mkdirSync(home);
@@ -133,9 +130,11 @@ describe("legacy discipline jobs check", () => {
         const findings = { warnings: [], errors: [], uncertain: [] as Array<{ code: string }> };
         legacyDisciplineJobsCheck.run(
           {
+            policy: testRulePolicy,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
-            policy: testRulePolicy,
+            env: process.env,
+            host: diagnosticHost,
             protectToOwner: restrictToOwner,
             vault: tmp,
             now: new Date(),

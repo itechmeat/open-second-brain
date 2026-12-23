@@ -26,6 +26,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -89,8 +90,10 @@ function runInProgress(): void {
 describe("a refused contender of the same run leaves the live holder's gate", () => {
   test("the gate's own release checks the holder, not the run id alone", async () => {
     const pid = await liveHolder();
-    expect(() => quiesceLegacyWriters(bench.vault, RUN, 0)).toThrow(MigrationGateBusyError);
-    liftQuiesce(bench.vault, RUN);
+    expect(() => quiesceLegacyWriters(bench.vault, migrationSite(), RUN, 0)).toThrow(
+      MigrationGateBusyError,
+    );
+    liftQuiesce(bench.vault, migrationSite(), RUN);
     expect(readMigrationGate()?.pid).toBe(pid);
   });
 

@@ -26,6 +26,10 @@
  * clean bill - evidence that cannot be read is exactly what this family
  * exists to keep visible.
  *
+ * Attestations are signed into the `shared` partition, so below local reach
+ * only that partition is read: damage to the `private` one says nothing
+ * there, and damage to the `shared` one is still named.
+ *
  * The clock is {@link DoctorCheckContext.now}, never a global read, so
  * every age below is pinnable from a test.
  */
@@ -45,6 +49,7 @@ import { attestationKeyPaths } from "../../audit/attestation/signing.ts";
 import { verifyAttestation } from "../../audit/attestation/verify.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import { ATTESTATION_CHECK_CODE, msToWholeDays } from "../../paths/index.ts";
 
@@ -71,7 +76,7 @@ export const attestationCheck: DoctorCheck = {
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     let files: ReadonlyArray<AttestationEntry>;
     try {
-      files = listAttestationRecordFiles(ctx.vault);
+      files = listAttestationRecordFiles(ctx.vault, { withholdPrivate: withholdsPrivate(ctx) });
     } catch {
       pushUncertain(out.uncertain, {
         code: ATTESTATION_STATE_UNMEASURED_CODE,

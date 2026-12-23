@@ -5,7 +5,7 @@
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
-import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
+import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
 /** The groups a dream pass runs, opened as its entry opens them. */
@@ -22,7 +22,10 @@ export const VIEW_PORTS = {
   pulse: VIEW_PULSE,
   board: VIEW_BOARD,
   host: VIEW_PASS_HOST,
-  steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+  steps: {
+    importLateWrites: TRANSITION_IMPORT.importLateWrites,
+    collectGarbage: collectBetweenSteps,
+  },
   rules: VIEW_RULES,
   topics: VIEW_TOPICS,
 };

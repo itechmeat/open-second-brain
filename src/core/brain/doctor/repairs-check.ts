@@ -5,9 +5,11 @@
  * machine where no repair pass ran yet.
  *
  *  - `content-repairs` (one line): the last pass, how many targets this
- *    release changed here, and any rule that is off;
+ *    release changed here, and any rule that is off. The count is told at
+ *    local reach alone: it covers both partitions;
  *  - `content-repairs-failing` (warning): a rule that failed and waits in
- *    its back-off, with its error;
+ *    its back-off, with its error. At local reach alone: the back-off does
+ *    not record which partition the rule failed on;
  *  - `store-requirement-update` (warning): this version must not write a
  *    record kind a newer version reserved; update this machine;
  *  - `store-requirement-ignored` (warning): a requirement record the
@@ -25,6 +27,7 @@ import { keptIgnoredRequirements } from "../../repairs/requirements.ts";
 import { readRepairSummary } from "../../repairs/summary.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { deviceStateDirFor } from "../../store/store-paths.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const CONTENT_REPAIRS_CODE = "content-repairs";
@@ -55,12 +58,17 @@ export const repairsCheck: StoreSideDoctorCheck = {
         message:
           (last === undefined
             ? "content repairs have not run on this machine"
-            : `content repairs last ran ${last.at}; ${changed} target(s) changed by this release here`) +
+            : `content repairs last ran ${last.at}` +
+              (withholdsPrivate(ctx)
+                ? ""
+                : `; ${changed} target(s) changed by this release here`)) +
           `${offText}; o2b brain repair status shows the rules and the journal`,
       });
     }
     const now = ctx.now.getTime();
-    for (const [rule, b] of [...readBackoffs(dir)].toSorted(([a], [z]) => (a < z ? -1 : 1))) {
+    // A rule may have failed on a record of the `private` partition alone.
+    const backoffs = withholdsPrivate(ctx) ? [] : [...readBackoffs(dir)];
+    for (const [rule, b] of backoffs.toSorted(([a], [z]) => (a < z ? -1 : 1))) {
       if (b.until <= now) continue;
       out.issues.push({
         severity: "warning",

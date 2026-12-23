@@ -113,7 +113,6 @@ import {
 } from "../brain/progress.ts";
 import { brainDirsForWrite, collisionCandidateName } from "../brain/paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { repairLaneEntryIds } from "../store-migration/lane-id-repair.ts";
 import { buildReconcileOutcomes } from "./reconcile-outcomes.ts";
 import { buildRollupPlan, memoizedLinkCandidates } from "./dream-rollup.ts";
 import { collectWarnings, hasStateChange, withRetireSiblings } from "./dream-outcome.ts";
@@ -127,6 +126,7 @@ import {
 } from "./queue/pass.ts";
 import { withDestructiveSnapshot } from "../snapshots/snapshot-gate.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 
 // ----- Public surface ------------------------------------------------------
 
@@ -178,6 +178,7 @@ const DREAM_STAGE = Object.freeze({
 
 /** Code carried on the summary when the caller's progress sink failed. */
 const PROGRESS_SINK_FAULT_CODE = "progress-sink-failed";
+const LANE_ID_REPAIR_FAULT_CODE = "lane-id-repair-failed";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -315,6 +316,8 @@ function dreamPass(
   // may it vanish - the fault is carried out on the summary the caller
   // already reads, once, and the sink is detached for the rest of the run.
   const progressFaults: string[] = [];
+  // What went wrong before the first window: no window's own summary names it.
+  const before: DreamWarning[] = [];
   const progress = progressCounter(OPERATION.dream, opts.onProgress, {
     onSinkError: (error) => progressFaults.push(errorMessage(error)),
   });
@@ -353,9 +356,21 @@ function dreamPass(
     let summary = afterStep(
       host,
       withLogReadPass(() =>
-        dreamRun(vault, opts, progress, progressFaults, owner, queue, store, host, configPath),
+        dreamRun(
+          vault,
+          opts,
+          progress,
+          progressFaults,
+          owner,
+          queue,
+          store,
+          host,
+          configPath,
+          (w) => before.push(w),
+        ),
       ),
     );
+    if (before.length > 0) summary = { ...summary, warnings: [...before, ...summary.warnings] };
     const steps = host?.passSteps ?? [];
     // Each step keeps its own fail-open handling; anything it lets through
     // ends the pass here, as the nested steps did before the hand-over.
@@ -500,6 +515,7 @@ function dreamRun(
   store: StoreHandle | null,
   host: DreamHost | null,
   configPath: string,
+  warnBefore: (warning: DreamWarning) => void,
 ): DreamRunSummary {
   const now = opts.now ?? new Date();
   const dryRun = opts.dryRun === true;
@@ -518,10 +534,27 @@ function dreamRun(
   // repaired, and never a reason to fail the pass.
   if (!dryRun && (vault === null || isStoreOnly({ vault, configPath }))) {
     try {
-      repairLaneEntryIds(vault, configPath);
+      requireDreamHost(host ?? undefined).repairLaneEntryIds(vault, {
+        dirs: opts.place.dirs(),
+        configPath,
+        storeLocation: (at) => resolveConfiguredStoreRoot(configPath, at, opts.place.dirs()),
+        device: () => {
+          try {
+            return opts.place.resolveDeviceId();
+          } catch {
+            return "";
+          }
+        },
+      });
     } catch (error) {
       if (error instanceof MissingOperationError) throw error;
-      // The next pass tries again.
+      // The next pass tries again; the summary says why this one did not.
+      warnBefore({
+        code: LANE_ID_REPAIR_FAULT_CODE,
+        message:
+          "pages an earlier release filed under another page's id were not moved to their own; " +
+          `the next pass tries again: ${errorMessage(error)}`,
+      });
     }
   }
   // Answers accepted since the last pass are applied first, on the

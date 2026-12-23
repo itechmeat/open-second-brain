@@ -213,14 +213,12 @@ export async function runSharedProcess(
             const vault = launch.vault;
             await Promise.all([
               import("../core/maintenance/ensure-current.ts"),
-              import("./store-migration-host.ts").then(async (host) =>
-                host.storeMigrationHost(await host.viewWriterRole()),
-              ),
+              import("./store-migration-host.ts"),
               searchConfigOperations(configPath),
             ])
-              .then(([maintenance, storeMigrationHost, searchOperations]) =>
+              .then(([maintenance, host, searchOperations]) =>
                 maintenance.ensureVaultCurrent(vault, {
-                  storeMigrationHost,
+                  storeMigrationHost: host.storeMigrationHost,
                   platformDirsEnv: processDirsEnv(),
                   protectToOwner: restrictToOwner,
                   searchOperations,

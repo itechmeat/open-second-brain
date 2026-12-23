@@ -29,9 +29,9 @@ import {
   UNMAPPED_LEGACY_ENTRIES,
 } from "../core/store-migration/fixtures/legacy-vault.ts";
 import { planMigrationDryRun } from "../../src/core/store-migration/dry-run.ts";
-import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { migrateStore, removeLegacy, rollback } from "../../src/core/store-migration/outcome.ts";
-import { storeMigrationHost } from "../../src/cli/store-migration-host.ts";
+import { migrateStore } from "../../src/core/store-migration/outcome.ts";
+import { removeLegacy } from "../../src/core/store-migration/removal-outcome.ts";
+import { rollback } from "../../src/core/store-migration/rollback-outcome.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
@@ -39,7 +39,12 @@ import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { deviceTokenStorePath } from "../../src/core/brain/secrets/device-token-path.ts";
-import { VIEW_WRITER_ROLE } from "../helpers/view-writer.ts";
+import {
+  MIGRATION_HOST,
+  UNDO_OPERATIONS,
+  SEARCH_READS,
+} from "../helpers/store-migration-operations.ts";
+import { migrationSite } from "../helpers/store-migration-site.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const ENV_KEYS = [
@@ -329,12 +334,15 @@ function runFixture(version: string): unknown {
       const snap = (title: string): void => {
         res[title] = normValue(snapshot(vault, sk), scratch);
       };
-      const dry = planMigrationDryRun(vault);
+      const dry = planMigrationDryRun(vault, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+        search: SEARCH_READS,
+      });
       res["dryRunReport"] = drySummary(dry, scratch);
       snap("afterDryRun");
       const mig = migrateStore(vault, {
-        host: storeMigrationHost(VIEW_WRITER_ROLE),
-        configPath: config,
+        host: MIGRATION_HOST,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
@@ -342,6 +350,8 @@ function runFixture(version: string): unknown {
       snap("afterMigrate");
       writeLegacyPage(vault, "Brain/inbox/2026-11-09-late.md", "sig-late");
       const tr = runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: openStore({ root: sk, device: "dev-a" }),
         vault,
         agent: "t",
@@ -353,9 +363,9 @@ function runFixture(version: string): unknown {
       snap("afterTransition");
       try {
         const rb = rollback(vault, {
-          configPath: config,
+          at: migrationSite(config),
           agent: "t",
-          protectToOwner: restrictToOwner,
+          ...UNDO_OPERATIONS,
         });
         res["rollbackReport"] = normValue({ ok: true, ...rb }, scratch);
       } catch (e) {
@@ -366,8 +376,8 @@ function runFixture(version: string): unknown {
       }
       snap("afterRollback");
       const rem = removeLegacy(vault, {
-        protectToOwner: restrictToOwner,
-        configPath: config,
+        ...UNDO_OPERATIONS,
+        at: migrationSite(config),
         agent: "t",
         now: REMOVAL_NOW,
       });
@@ -396,12 +406,15 @@ function runLegacy(): unknown {
       const snap = (title: string): void => {
         res[title] = normValue(snapshot(fx.vault, sk), fx.parent);
       };
-      const dry = planMigrationDryRun(fx.vault);
+      const dry = planMigrationDryRun(fx.vault, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+        search: SEARCH_READS,
+      });
       res["dryRunReport"] = drySummary(dry, fx.parent);
       snap("afterDryRun");
       const mig = migrateStore(fx.vault, {
-        host: storeMigrationHost(VIEW_WRITER_ROLE),
-        configPath: config,
+        host: MIGRATION_HOST,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
@@ -409,6 +422,8 @@ function runLegacy(): unknown {
       snap("afterMigrate");
       writeLegacyPage(fx.vault, "Brain/inbox/2026-11-09-late.md", "sig-late-legacy");
       const tr = runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: openStore({ root: sk, device: "dev-a" }),
         vault: fx.vault,
         agent: "t",
@@ -423,23 +438,23 @@ function runLegacy(): unknown {
         '{"version":1,"tokens":{"mcp_token_two":{"agent":"agent-a"}}}\n',
       );
       const rb = rollback(fx.vault, {
-        configPath: config,
+        at: migrationSite(config),
         agent: "t",
-        protectToOwner: restrictToOwner,
+        ...UNDO_OPERATIONS,
       });
       res["rollbackReport"] = normValue({ ok: true, ...rb }, fx.parent);
       snap("afterRollback");
       const mig2 = migrateStore(fx.vault, {
-        host: storeMigrationHost(VIEW_WRITER_ROLE),
-        configPath: config,
+        host: MIGRATION_HOST,
+        at: migrationSite(config),
         settleMs: 0,
         agent: "t",
       });
       res["reMigrateReport"] = normValue(mig2, fx.parent);
       snap("afterReMigrate");
       const rem = removeLegacy(fx.vault, {
-        protectToOwner: restrictToOwner,
-        configPath: config,
+        ...UNDO_OPERATIONS,
+        at: migrationSite(config),
         agent: "t",
         now: REMOVAL_NOW,
         force: true,

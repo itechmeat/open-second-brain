@@ -66,11 +66,15 @@ export interface OpenStoreOptions {
  * {@link heldPartitions}, refused with {@link HeldPartitionLostError} when a
  * partition this machine has held no longer shows its identity file. The
  * open's rule, and the move's (`store-relocation.ts`): a store missing a
- * partition it held is neither opened nor moved.
+ * partition it held is neither opened nor moved. The record of what it held
+ * is that of `dirs` (default: this process's platform folders).
  */
-export function heldPartitionsChecked(root: string): ReturnType<typeof heldPartitions> {
+export function heldPartitionsChecked(
+  root: string,
+  dirs?: PlatformDirsEnv,
+): ReturnType<typeof heldPartitions> {
   const found = heldPartitions(root);
-  const lost = lostHeldPartitions(root, found.held);
+  const lost = lostHeldPartitions(root, found.held, dirs);
   if (lost.length > 0) throw new HeldPartitionLostError(root, lost);
   return found;
 }

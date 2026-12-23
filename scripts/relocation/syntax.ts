@@ -30,6 +30,12 @@ export interface SpecifierSite {
   readonly quote: Quote;
 }
 
+/**
+ * A specifier site without its node. A node holds the syntax tree of its
+ * whole file, so what outlives the reading of a file keeps this instead.
+ */
+export type SiteSpan = Omit<SpecifierSite, "node">;
+
 /** Parse TypeScript text into a syntax tree with parent links. */
 export function parseSource(path: string, text: string): ts.SourceFile {
   return ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);

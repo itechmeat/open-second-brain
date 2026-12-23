@@ -80,7 +80,7 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     await import("../../../core/brain/portability/index.ts")
   )
     .openPortability()
-    .groups("bank");
+    .groups("bankImport");
   let result;
   try {
     result = importBankBundle(

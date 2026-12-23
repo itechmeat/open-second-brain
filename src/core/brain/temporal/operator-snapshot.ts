@@ -25,8 +25,8 @@ import { resolveSignal } from "../policy/signals/registry.ts";
 import {
   describeSelfHealUpgradeFailure,
   readSelfHealUpgradeFailure,
-  type SelfHealUpgradeFailure,
 } from "../../store-migration/upgrade-state.ts";
+import type { SelfHealUpgradeFailure } from "../../store-migration/index.ts";
 import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
 import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";
@@ -42,6 +42,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
+import { machineStateRoot } from "../../state/machine-state.ts";
 
 /** One problem line: an issue class, its summary, and the next command. */
 export interface SnapshotProblem {
@@ -350,7 +351,8 @@ async function buildOperatorSnapshotBody(
 
   // --- Automatic upgrade ---
   // Both read files a vault's upgrade writes; with no vault there are none.
-  const selfHealUpgradeFailure = vault === null ? null : readSelfHealUpgradeFailure(vault);
+  const selfHealUpgradeFailure =
+    vault === null ? null : readSelfHealUpgradeFailure(vault, { stateRoot: machineStateRoot });
   if (selfHealUpgradeFailure !== null) {
     problem("self-heal-upgrade-failed", describeSelfHealUpgradeFailure(selfHealUpgradeFailure));
   }

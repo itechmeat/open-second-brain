@@ -4,7 +4,8 @@
  * machines say one thing, once", "The state of the day is visible"). The
  * clock is injected; the spawn helper is spied and never run.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
@@ -70,7 +71,8 @@ function doctor(now = NOW, withholdsPrivate = false): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
   dreamTriggerCheck.run(
     {
-      policy: testRulePolicy,
+      policy: doctorRulePolicy,
+      host: diagnosticHost,
       vault: null,
       configPath: f.configPath,
       now: new Date(now),

@@ -21,18 +21,16 @@
 
 import { readdirSync } from "node:fs";
 
-import { captureHealth } from "../../board/capture-health.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { SETTING_BOARD_VAULT_BOARD } from "../../store/constants.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { inspectStore } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { resolveViewTarget } from "../../config.ts";
 import { VIEW_RENDER_KIND } from "../../board/index.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import type {
-  DoctorBoardNames,
+  DoctorBoardPort,
   DoctorFindings,
   StoreSideCheckContext,
   StoreSideDoctorCheck,
@@ -45,9 +43,13 @@ export const BOARD_CAPTURE_SILENT_CODE = "board-capture-silent";
 /** Every name of the vault board, plain and prefixed, is a file of the user's (design D13). */
 export const BOARD_NAME_TAKEN_CODE = "board-name-taken";
 
-/** Refuse a pass whose caller left out what this check chooses the names with; its own run is fail-soft. */
-export function requireBoardNames(policy: Partial<DoctorBoardNames>, consumer: string): void {
-  requirePolicyOperations(policy, ["chooseBoardFamilyNames", "entryTaking"], consumer);
+/** Refuse a pass whose caller left out what this check reads the board with; its own run is fail-soft. */
+export function requireBoardReads(policy: Partial<DoctorBoardPort>, consumer: string): void {
+  requirePolicyOperations(
+    policy,
+    ["chooseBoardFamilyNames", "entryTaking", "captureHealth"],
+    consumer,
+  );
 }
 
 /** The names the view folder `dir` holds; none when it cannot be listed. */
@@ -73,7 +75,7 @@ export function boardNameTaken(ctx: StoreSideCheckContext): boolean {
   if (settings.unreadable.length > 0) return false;
   if (settingValue(foldSettings(settings.records), SETTING_BOARD_VAULT_BOARD) !== "on")
     return false;
-  const target = resolveViewTarget(store.root, ctx.configPath, ctx.vault);
+  const target = ctx.host.resolveViewTarget(store.root, ctx.configPath, ctx.vault);
   if (target === null) return false;
   const renders = readStreamRecords(
     store.root,
@@ -109,7 +111,7 @@ export const boardCheck: StoreSideDoctorCheck = {
       });
     }
     if (ctx.board === undefined) return;
-    const health = captureHealth(ctx.vault, {
+    const health = ctx.policy.captureHealth(ctx.vault, {
       reach: TRANSPORT_REACH.local,
       now: ctx.now,
       source: ctx.board,

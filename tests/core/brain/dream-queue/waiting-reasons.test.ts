@@ -1,3 +1,6 @@
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * Why closed questions wait, as the surfaces show it (change
@@ -9,7 +12,6 @@ import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
  * and explains every waiting closed question (`dream-questions-waiting`).
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -124,7 +126,7 @@ describe("doctor", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     dreamQueueCheck.run(
       {
-        policy: testRulePolicy,
+        policy: doctorRulePolicy,
         vault: null,
         configPath: f.configPath,
         now: new Date(f.still()),
@@ -134,6 +136,8 @@ describe("doctor", () => {
         withholdsPrivate: false,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        env: process.env,
+        host: diagnosticHost,
       } as never,
       out,
     );

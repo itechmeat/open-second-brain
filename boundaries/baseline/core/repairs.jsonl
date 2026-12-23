@@ -14,4 +14,5 @@
 {"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/records.ts"}
 {"rule":"D1","file":"src/core/repairs/runner.ts","target":"src/core/topics/constants.ts"}
 {"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/rules/rule-subject-summary.ts"}
+{"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/store-migration/detached-launcher.ts"}
 {"rule":"D1","file":"src/core/repairs/undo.ts","target":"src/core/topics/constants.ts"}

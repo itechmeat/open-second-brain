@@ -3,10 +3,10 @@
  * vault's legacy brain into the brain store (tasks 2.2 and 2.3, design
  * D11).
  *
- *  - `--dry-run` prints the plan (`core/store-migration/dry-run.ts`) and
+ *  - `--dry-run` prints the plan (the `plan` group of the migration) and
  *    writes nothing anywhere.
  *  - With no flag it runs the migration on this machine
- *    (`core/store-migration/migrate.ts`); `--resume` continues one that
+ *    (the `run` group); `--resume` continues one that
  *    was interrupted.
  *  - `--remove-legacy [--force]` moves the legacy tree out of the vault
  *    once the cohort allows, and `--rollback` takes this machine back to
@@ -17,6 +17,9 @@
  *    (change auto-store-migration): it runs on the lock claim it was
  *    handed and records its outcome instead of printing it. A manual run
  *    refuses while that worker holds the vault.
+ *
+ * Each form loads its group and the operations it hands over before its
+ * operation begins, so a run meets no file for the first time.
  *
  * Exit codes: 0 when the plan maps every entry or the migration finished,
  * 1 when the plan lists unmapped entries, the migration refused to start,
@@ -31,35 +34,23 @@ import {
 import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
-  planMigrationDryRun,
+  openStoreMigration,
+  type MigrateStoreOutcome,
   type MigrationDryRun,
-  type SurfaceReport,
-} from "../../../core/store-migration/dry-run.ts";
-import {
-  MigrationRefusedError,
   type MigrationResult,
-} from "../../../core/store-migration/migrate.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
-import { storeMigrationHost, viewWriterRole } from "../../store-migration-host.ts";
-import type { ViewWriterRole } from "../../../core/view/index.ts";
-import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
+  type StoreMigrationGroupsOf,
+  type SurfaceReport,
+  type SyncCopyReport,
+} from "../../../core/store-migration/index.ts";
+import { openRules } from "../../../core/rules/index.ts";
+import { openTopics } from "../../../core/topics/index.ts";
+import { openView } from "../../../core/view/index.ts";
 import {
-  clearAutoMigrationState,
-  readAutoMigrationRunning,
-  describeAutoMigrationRunning,
-  AUTO_MIGRATION_LOCK_JUDGE,
-  autoMigrationWorkerLogPath,
-} from "../../../core/store-migration/auto-state.ts";
-import { boundStderrToLog } from "../../../core/store-migration/worker-log.ts";
-import {
-  AUTO_MIGRATION_OUTCOME,
-  runAutoStoreMigration,
-} from "../../../core/store-migration/auto-worker.ts";
-import {
-  AUTO_LEGACY_REMOVAL_FLAG,
-  runAutoLegacyRemoval,
-} from "../../../core/store-migration/auto-removal.ts";
+  removalOperations,
+  storeMigrationHost,
+  storeMigrationSite,
+} from "../../store-migration-host.ts";
+import { viewSteps } from "../../helpers.ts";
 import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
 import {
   cohortLines,
@@ -67,14 +58,6 @@ import {
   runRemoveLegacy,
   runRollback,
 } from "./migrate-store-forms.ts";
-import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
-import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
-
-/** What an automatic pass of the human view takes beside the operations of the other modules. */
-const VIEW_PORTS = {
-  host: VIEW_PASS_HOST,
-  steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
-};
 
 /** The usage error of two forms given together. */
 export const MIGRATE_STORE_ONE_FORM =
@@ -107,7 +90,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   const autoRemove = flags["auto-remove-legacy"] === true;
   if (autoRemove && (forms.length > 0 || flags["wait"] !== undefined || autoToken !== undefined)) {
     return usageError(
-      `${AUTO_LEGACY_REMOVAL_FLAG} is the automatic removal's entry point and takes no other form`,
+      "--auto-remove-legacy is the automatic removal's entry point and takes no other form",
     );
   }
   if (autoToken !== undefined && (forms.length > 0 || flags["wait"] !== undefined)) {
@@ -134,7 +117,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   if (autoRemove) {
     // The automatic removal worker: never throws, records its own outcome
     // and prints nothing; its stderr is its device-local log.
-    await afterSwitch(vault, config, workerLogLine);
+    afterSwitch(vault, config, await loadAfterSwitch(config), workerLogLine);
     return 0;
   }
   if (autoToken !== undefined) {
@@ -142,17 +125,20 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // prints nothing (its streams are ignored). One exit for every way it
     // can end. Its stderr is the device-local worker log: kept to its tail
     // within this run.
-    boundStderrToLog(process.stderr, autoMigrationWorkerLogPath(vault));
+    const { AUTO_MIGRATION_OUTCOME, autoMigrationWorkerLogPath, boundStderrToLog, ...worker } =
+      await openStoreMigration().worker();
+    boundStderrToLog(process.stderr, autoMigrationWorkerLogPath(vault, storeMigrationSite(config)));
     // The log says what the worker did, not only how it crashed: its start,
     // each step with its time, and its outcome.
     const began = performance.now();
     workerLogLine(
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
-    const outcome = runAutoStoreMigration(vault, {
-      host: storeMigrationHost(await viewWriterRole()),
+    const [host, after] = await Promise.all([storeMigrationHost(), loadAfterSwitch(config)]);
+    const outcome = worker.runAutoStoreMigration(vault, {
+      host,
       lockToken: autoToken,
-      configPath: config,
+      at: storeMigrationSite(config),
       progress: workerLogLine,
     });
     workerLogLine(describeAutoWorkerOutcome(outcome, performance.now() - began));
@@ -161,31 +147,41 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     // this machine alone), and the human view is rendered, so one update
     // ends with readable pages and no machine files in the vault.
     if (outcome.outcome === AUTO_MIGRATION_OUTCOME.applied)
-      await afterSwitch(vault, config, workerLogLine);
+      afterSwitch(vault, config, after, workerLogLine);
     return 0;
   }
   if (flags["dry-run"] !== true) {
     // A manual run while the automatic worker holds the vault: say so
     // and exit, before a second migration starts. The dry run stays
     // available: it reads and writes nothing anywhere.
-    const running = readAutoMigrationRunning(vault, new Date(), {
-      judge: AUTO_MIGRATION_LOCK_JUDGE.exact,
+    const run = await openStoreMigration().run();
+    const running = run.readAutoMigrationRunning(vault, storeMigrationSite(config), new Date(), {
+      judge: run.AUTO_MIGRATION_LOCK_JUDGE.exact,
     });
     if (running !== null) {
       process.stderr.write(
         `error: the automatic store migration is running on this machine ` +
-          `(${describeAutoMigrationRunning(running)}); wait for it to finish, or read what it ` +
+          `(${run.describeAutoMigrationRunning(running)}); wait for it to finish, or read what it ` +
           "reports with `o2b doctor` or the store block of `o2b status --json`\n",
       );
       return 1;
     }
     const waitMs = waitRaw === undefined ? 0 : Number(waitRaw) * 1000;
-    return migrate(vault, config, flags["resume"] === true, waitMs, json, await viewWriterRole());
+    return migrate(run, vault, config, flags["resume"] === true, waitMs, json);
   }
 
   let plan: MigrationDryRun;
   try {
-    plan = planMigrationDryRun(vault);
+    const { planMigrationDryRun } = await openStoreMigration().plan();
+    const search = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .migrationReads();
+    plan = planMigrationDryRun(vault, {
+      preferenceText: await openRules().preferenceText(),
+      search,
+    });
   } catch (exc) {
     return failWith("plan the brain store migration", exc);
   }
@@ -206,17 +202,22 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
   return plan.ok ? 0 : 1;
 }
 
-function migrate(
+async function migrate(
+  { migrateStore, MigrationRefusedError, clearAutoMigrationState }: StoreMigrationGroupsOf<"run">,
   vault: string,
   configPath: string,
   resume: boolean,
   waitMs: number,
   json: boolean,
-  role: ViewWriterRole,
-): number {
+): Promise<number> {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { host: storeMigrationHost(role), resume, configPath, waitMs });
+    outcome = migrateStore(vault, {
+      host: await storeMigrationHost(),
+      resume,
+      at: storeMigrationSite(configPath),
+      waitMs,
+    });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -229,7 +230,7 @@ function migrate(
     // recorded (a failure, a waiting state, an attempt that did not
     // report): none of it applies any more.
     try {
-      clearAutoMigrationState(vault);
+      clearAutoMigrationState(vault, storeMigrationSite(configPath));
     } catch {
       // the next start clears it
     }
@@ -527,7 +528,7 @@ export function renderDryRun(
 
 /** The worker log's last line: how the attempt ended, in how long, and what to run when it did not finish. */
 export function describeAutoWorkerOutcome(
-  run: ReturnType<typeof runAutoStoreMigration>,
+  run: ReturnType<StoreMigrationGroupsOf<"worker">["runAutoStoreMigration"]>,
   elapsedMs: number,
 ): string {
   const seconds = Math.round(elapsedMs / 100) / 10;
@@ -554,6 +555,28 @@ function workerLogLine(text: string): void {
 }
 
 /**
+ * What follows a switch takes, loaded before the operation that may switch
+ * the machine. The board page step is one of them: a store that has a page
+ * has it before the switch, and a store the operation creates has none.
+ */
+async function loadAfterSwitch(configPath: string) {
+  const [{ runAutoLegacyRemoval }, operations, pages, steps, pulse, board, rules, topics] =
+    await Promise.all([
+      openStoreMigration().removalWorker(),
+      removalOperations(),
+      openView().auto(),
+      viewSteps(),
+      viewRenderPulse(),
+      viewRenderBoard(),
+      openRules().personRules(),
+      openTopics().groups("fold", "pages", "viewWriter"),
+    ]);
+  const boardPage = await pulse.boardPage.load(configPath);
+  const ports = { host: VIEW_PASS_HOST, steps, pulse, board, rules, topics };
+  return { runAutoLegacyRemoval, operations, pages, ports, boardPage };
+}
+
+/**
  * What follows a switch without a manual command: the automatic removal of
  * the legacy tree (it refuses, and records why, while a device of the
  * cohort is still on the legacy layout) and the human view on the view
@@ -562,31 +585,22 @@ function workerLogLine(text: string): void {
  * runs before the removal and one after it. Never throws; each step's
  * outcome goes to `log`.
  */
-async function afterSwitch(
+function afterSwitch(
   vault: string,
   configPath: string,
+  {
+    runAutoLegacyRemoval,
+    operations,
+    pages,
+    ports,
+    boardPage,
+  }: Awaited<ReturnType<typeof loadAfterSwitch>>,
   log: (line: string) => void,
-): Promise<void> {
-  // The board page step is loaded before the first pass, which renders
-  // synchronously; the pass itself loads nothing.
-  const pulse = await viewRenderPulse();
-  const board = await viewRenderBoard();
-  const boardPage = await pulse.boardPage.load(configPath);
-  const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
-  const topics = await (
-    await import("../../../core/topics/index.ts")
-  )
-    .openTopics()
-    .groups("fold", "pages", "viewWriter");
-  const pages = await (await import("../../../core/view/index.ts")).openView().auto();
+): void {
   const view = (): void => {
     try {
       const result = pages.runAutoViewPass({
-        ...VIEW_PORTS,
-        pulse,
-        board,
-        rules,
-        topics,
+        ...ports,
         trigger: "worker",
         configPath,
         boardPage,
@@ -599,8 +613,8 @@ async function afterSwitch(
   view();
   try {
     runAutoLegacyRemoval(vault, {
-      configPath,
-      protectToOwner: restrictToOwner,
+      at: storeMigrationSite(configPath),
+      ...operations,
       progress: log,
     });
   } catch (err) {

@@ -27,7 +27,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { searchConfigOperations } from "../../helpers.ts";
+import { searchConfigOperations, dreamTransitionImport } from "../../helpers.ts";
 import {
   VIEW_PASS_HOST,
   viewRenderBoard,
@@ -444,6 +444,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
             VIEW_PASS_HOST,
             config,
             collectBetweenSteps,
+            dreamTransitionImport,
           ),
           vault,
           configPath: config,

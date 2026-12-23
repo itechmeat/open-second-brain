@@ -8,36 +8,25 @@
  * all of them are conditions only a walk of the tree can see.
  */
 
+import { MissingOperationError, resolvePermission } from "../../paths/index.ts";
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { loadPermissionsDocumentFor } from "../policy/permissions/document-source.ts";
-import { permissionWarningSinkFor } from "../../runtime/permission-warnings.ts";
 
 import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
-import { resolveAgentName } from "../../config.ts";
-import { readFreshenState } from "../../search/freshen.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { continuityLogDir } from "../../audit/continuity/store.ts";
-import { scanDanglingWorkruns } from "../../dream/dream-workrun.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
-import { gitStoreRootDir } from "../../project-history/git/store.ts";
+import { gitStoreRootDir } from "../../audit/attestation/store-facts.ts";
 import { idempotencyLogDir } from "../idempotency-ledger.ts";
 import { JSONL_LEDGER_EXT, listSyncConflictFiles } from "../ledger-shards.ts";
 import { brainStateDirPath } from "../../audit/lineage/ledger.ts";
 import { metricsDir } from "../../audit/metrics.ts";
 import { BRAIN_SKILL_PROPOSALS_REL } from "../path-constants.ts";
-import {
-  PERMISSIONS_DOCUMENT_REL,
-  PermissionsDocumentError,
-} from "../policy/permissions/document.ts";
-import { resolvePermission } from "../policy/permissions/resolve.ts";
 import { brainDirs, prefAuditDir } from "../paths.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
-import { BRAIN_CONFIG_TARGET } from "../../claims/schema-mutate.ts";
-import { schemaMutationAuditDir } from "../../claims/schema-integrity.ts";
 import { watchdogFallbackAuditDir } from "../../audit/attestation/store-facts.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, DoctorPolicy } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import {
   readSweptDir,
@@ -104,9 +93,9 @@ export const tierDriftCheck: DoctorCheck = {
  */
 export const freshenFailureCheck: DoctorCheck = {
   failSoft: false,
-  run({ dbPath }, { issues }) {
+  run({ dbPath, policy }, { issues }) {
     if (dbPath === undefined) return;
-    const state = readFreshenState(dirname(dbPath));
+    const state = policy.readFreshenState(dirname(dbPath));
     if (state.lastOutcome !== "failed" || state.failures < FRESHEN_FAILURE_WARN_AT) return;
     issues.push({
       severity: "warning",
@@ -143,8 +132,8 @@ function tierDriftMessage(count: number): string {
  */
 export const danglingWorkrunCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { issues }) {
-    for (const path of scanDanglingWorkruns(vault)) {
+  run({ policy, vault }, { issues }) {
+    for (const path of policy.scanDanglingWorkruns(vault)) {
       issues.push({
         severity: "warning",
         code: "dangling-workrun",
@@ -169,7 +158,11 @@ export const danglingWorkrunCheck: DoctorCheck = {
  * reader merges.
  */
 interface LedgerSweep {
-  readonly resolve: (vault: string, uncertain: DoctorUncertainEntry[]) => string[];
+  readonly resolve: (
+    vault: string,
+    uncertain: DoctorUncertainEntry[],
+    policy: Pick<DoctorPolicy, "schemaMutationAuditDir">,
+  ) => string[];
   /**
    * The directory also holds files that are not ledger shards (notes,
    * atomically replaced JSON state). There only a copy carrying the JSON
@@ -186,7 +179,14 @@ const LEDGER_DIRS: ReadonlyArray<LedgerSweep> = Object.freeze([
       BRAIN_LOG_AUDIT_DIRS.map((name) => join(brainDirs(vault).log, name)),
     mixed: false,
   },
-  { resolve: (vault: string) => [schemaMutationAuditDir(vault)], mixed: false },
+  {
+    resolve: (
+      vault: string,
+      _uncertain: DoctorUncertainEntry[],
+      policy: Pick<DoctorPolicy, "schemaMutationAuditDir">,
+    ) => [policy.schemaMutationAuditDir(vault)],
+    mixed: false,
+  },
   { resolve: (vault: string) => [watchdogFallbackAuditDir(vault)], mixed: false },
   { resolve: (vault: string) => [hookAuditDir(vault)], mixed: false },
   { resolve: (vault: string) => [continuityLogDir(vault)], mixed: false },
@@ -275,12 +275,13 @@ function subdirectories(parent: string, uncertain: DoctorUncertainEntry[], kind:
  */
 export const syncConflictLogCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { issues, uncertain }) {
+  run({ vault, policy }, { issues, uncertain }) {
     for (const sweep of LEDGER_DIRS) {
       let ledgerDirs: string[];
       try {
-        ledgerDirs = sweep.resolve(vault, uncertain);
-      } catch {
+        ledgerDirs = sweep.resolve(vault, uncertain, policy);
+      } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         // A directory whose own resolver refuses (a vault path that
         // escapes its root) is not a directory this sweep can visit;
         // the resolver's caller is where that refusal belongs.
@@ -339,26 +340,26 @@ export const DENY_CONSULTED_LANES_CODE = "deny-consulted-lanes";
  */
 export const denyConsultedLanesCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, configPath }, { issues }) {
-    let document: ReturnType<typeof loadPermissionsDocumentFor>["document"];
+  run({ vault, configPath, host, policy }, { issues }) {
+    let document: ReturnType<DoctorPolicy["loadPermissionsDocumentForAt"]>["document"];
     try {
-      document = loadPermissionsDocumentFor(
+      document = policy.loadPermissionsDocumentForAt(
         vault,
         configPath,
-        permissionWarningSinkFor(vault, configPath),
+        host.permissionWarningSinkFor(vault, configPath),
       ).document;
     } catch (err) {
-      if (!(err instanceof PermissionsDocumentError)) throw err;
+      if (!(err instanceof policy.PermissionsDocumentError)) throw err;
       return;
     }
     if (document === null) return;
-    const agent = resolveAgentName(configPath);
+    const agent = host.resolveAgentName(configPath);
     const decision = resolvePermission(document, { agent, via: "config" }, "ingest");
     if (decision.verdict === "deny") {
       issues.push({
         severity: "warning",
         code: DENY_CONSULTED_LANES_CODE,
-        path: join(vault, PERMISSIONS_DOCUMENT_REL),
+        path: join(vault, policy.PERMISSIONS_DOCUMENT_REL),
         message: denyConsultedLanesMessage(agent, decision.source),
       });
       return;
@@ -366,7 +367,7 @@ export const denyConsultedLanesCheck: DoctorCheck = {
     // Blanket allow/ask: the scopes still answer one by one. The candidate
     // targets are the ones the document itself names plus the schema lane's
     // fixed pack target; the resolver's own precedence table decides each.
-    const targets = new Set<string>([BRAIN_CONFIG_TARGET]);
+    const targets = new Set<string>([policy.BRAIN_CONFIG_TARGET]);
     for (const entry of document.entries) {
       if (entry.action === "ingest" && entry.target !== undefined) targets.add(entry.target);
     }
@@ -376,8 +377,8 @@ export const denyConsultedLanesCheck: DoctorCheck = {
       issues.push({
         severity: "warning",
         code: DENY_CONSULTED_LANES_CODE,
-        path: join(vault, PERMISSIONS_DOCUMENT_REL),
-        message: denyTargetedMessage(agent, target, scoped.source),
+        path: join(vault, policy.PERMISSIONS_DOCUMENT_REL),
+        message: denyTargetedMessage(agent, target, scoped.source, policy),
       });
     }
   },
@@ -398,9 +399,14 @@ function denyConsultedLanesMessage(agent: string, rule: string): string {
 }
 
 /** The one lane a target-scoped ingest deny closes at `target`. */
-function denyTargetedMessage(agent: string, target: string, rule: string): string {
+function denyTargetedMessage(
+  agent: string,
+  target: string,
+  rule: string,
+  policy: Pick<DoctorPolicy, "BRAIN_CONFIG_TARGET">,
+): string {
   const lane =
-    target === BRAIN_CONFIG_TARGET
+    target === policy.BRAIN_CONFIG_TARGET
       ? "the schema mutation lane (brain_schema_mutate: the Brain/_brain.yaml pack)"
       : "the destructive source cleanup (delete_by_source: derived entries and the ingest " +
         "manifest entry) when it targets this source";

@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -775,7 +775,7 @@
+@@ -791,7 +791,7 @@
      const mark = migratedMark(record);
      if (mark !== null) {
        const own = sameJournalVault(markVault(scope, mark.vault, record), scope.vault);

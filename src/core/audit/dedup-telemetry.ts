@@ -192,7 +192,7 @@ export interface IngestDedupFilter {
    * a record names counts its readable tracked ones alone too, because the
    * others cannot be asked about.
    */
-  readonly readable?: (ref: string) => boolean;
+  readonly readable?: (ref: string, surface?: string) => boolean;
 }
 
 /** List `ingest_dedup` records newest-first, after applying filters. */
@@ -252,7 +252,9 @@ export function summarizeIngestDedup(
   const { readable, limit, ...window } = filter;
   const listed = listIngestDedupReports(vault, window).map((record) => {
     const all = readSourceMap(record.payload["by_source"]);
-    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
+    const surface = record.payload["surface"];
+    const kind = typeof surface === "string" ? surface : undefined;
+    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref, kind));
     const unnamed = numberOr0(record.payload["by_source_omitted"]) > 0;
     const partial = readable !== undefined && (unnamed || sources.length < all.length);
     return { record, sources, partial };

@@ -33,20 +33,7 @@
  * board before the pass (`doctorReadOperations`).
  */
 
-import { DREAM_QUEUE_COMMAND, DREAM_WORK_BACKLOG_MS } from "../../dream/queue/constants.ts";
-import {
-  describeWaitingGroup,
-  queueStatus,
-  waitingByOperation,
-} from "../../dream/queue/status-view.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
-import { discoverConfig, machinePlace } from "../../config.ts";
-import { resolveDreamAgentConfig } from "../../dream/queue/agent-config.ts";
-import {
-  dreamAgentStateDir,
-  dreamAgentVerification,
-  readDreamAgentLastRun,
-} from "../../dream/queue/agent-verified.ts";
 
 export const DREAM_QUEUE_PARKED_CODE = "dream-queue-parked";
 export const DREAM_QUEUE_BACKLOG_CODE = "dream-queue-backlog";
@@ -62,9 +49,9 @@ export const DREAM_DRAFTS_WAITING_CODE = "dream-drafts-waiting";
 export const dreamQueueCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const place = machinePlace(ctx.configPath);
-    const stateDir = dreamAgentStateDir(ctx.platformDirsEnv);
-    const status = queueStatus(ctx.vault, {
+    const place = ctx.host.machinePlace(ctx.configPath);
+    const stateDir = ctx.policy.dreamAgentStateDir(ctx.platformDirsEnv);
+    const status = ctx.policy.queueStatus(ctx.vault, {
       protectToOwner: ctx.protectToOwner,
       platformDirsEnv: ctx.platformDirsEnv,
       place,
@@ -89,10 +76,10 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
         code: DREAM_QUEUE_BACKLOG_CODE,
         message:
           `${status.ready} dream work item(s) are ready and the oldest has waited ${hours} h ` +
-          `(more than ${DREAM_WORK_BACKLOG_MS / 3_600_000} h); list them with \`${DREAM_QUEUE_COMMAND}\``,
+          `(more than ${ctx.policy.DREAM_WORK_BACKLOG_MS / 3_600_000} h); list them with \`${ctx.policy.DREAM_QUEUE_COMMAND}\``,
       });
     }
-    const waiting = waitingByOperation(status, {
+    const waiting = ctx.policy.waitingByOperation(status, {
       place,
       decisions: ctx.policy,
       now: ctx.now.getTime(),
@@ -127,14 +114,13 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
       if (group.use !== null) {
         out.uncertain.push({
           code: DREAM_QUESTIONS_WAITING_CODE,
-          message: `closed questions: ${describeWaitingGroup(group)}`,
+          message: `closed questions: ${ctx.policy.describeWaitingGroup(group)}`,
         });
       }
     }
-    const env = process.env;
-    const agentCfg = resolveDreamAgentConfig({
-      config: discoverConfig(ctx.configPath).data,
-      env,
+    const agentCfg = ctx.policy.resolveDreamAgentConfig({
+      config: ctx.host.discoverConfig(ctx.configPath).data,
+      env: ctx.env,
     });
     if (agentCfg.command === null) {
       if (agentWork > 0) {
@@ -147,7 +133,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
             "`o2b dream agent check`",
         });
       }
-    } else if (dreamAgentVerification(agentCfg.command, stateDir) === null) {
+    } else if (ctx.policy.dreamAgentVerification(agentCfg.command, stateDir) === null) {
       out.issues.push({
         severity: "warning",
         code: DREAM_AGENT_UNVERIFIED_CODE,
@@ -156,7 +142,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
           "used for real work until `o2b dream agent check` passes",
       });
     }
-    const last = readDreamAgentLastRun(stateDir);
+    const last = ctx.policy.readDreamAgentLastRun(stateDir);
     if (last !== null && last.status === "ran" && last.failed) {
       out.issues.push({
         severity: "warning",
@@ -172,7 +158,7 @@ export const dreamQueueCheck: StoreSideDoctorCheck = {
         code: DREAM_DRAFTS_WAITING_CODE,
         message:
           `${drafts} text answer(s) of the dream agent await review: list them with ` +
-          `\`${DREAM_QUEUE_COMMAND} --state awaiting-review\`, then approve or reject each`,
+          `\`${ctx.policy.DREAM_QUEUE_COMMAND} --state awaiting-review\`, then approve or reject each`,
       });
     }
     for (const operation of status.unknown_operations) {

@@ -5,39 +5,26 @@
  * through hand edits or sync merges - observable, never auto-deleted.
  */
 
+import type { BrainEntity } from "../../claims/index.ts";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 
-import {
-  entityLexicalAliasCandidates,
-  resolveEntitySemanticDedupConfig,
-  type EntityAliasCandidate,
-} from "../../claims/entities/semantic-dedup.ts";
-import {
-  anyDiffersOnlyByQuoteVariant,
-  ENTITY_QUOTE_VARIANT_CAUSE,
-  normalizeEntityName,
-} from "../../claims/entities/canonical.ts";
 import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../paths/index.ts";
-import {
-  buildEntityIndex,
-  conflictClaimants,
-  ENTITY_CONFLICT_KIND,
-  entityIndexOver,
-  type EntityIndex,
-} from "../../claims/entities/index-builder.ts";
-import { PERSON_NICKNAMES_ARTIFACT_REL } from "../../claims/entities/person-nicknames.ts";
-import { isPersonCategory } from "../../claims/entities/person-variants.ts";
-import {
-  resolvePersonDerivedIndex,
-  type PersonDerivedIndex,
-} from "../../claims/entities/registry.ts";
-import { findMalformedEntityLabels } from "../../claims/entities/label-hygiene.ts";
-import type { BrainEntity, EntityConflict } from "../../claims/entities/types.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
-import type { DoctorCheck } from "./check.ts";
+import type { DoctorCheck, DoctorPolicy } from "./check.ts";
 import { readableBelowLocal } from "./store-check.ts";
+
+type EntityIndex = ReturnType<DoctorPolicy["buildEntityIndex"]>;
+type EntityConflict = EntityIndex["conflicts"][number];
+type EntityAliasCandidate = ReturnType<DoctorPolicy["entityLexicalAliasCandidates"]>[number];
+type PersonDerivedIndex = ReturnType<DoctorPolicy["resolvePersonDerivedIndex"]>;
+
+/** What names the claimants of a conflict of the entity index. */
+type ConflictReads = Pick<
+  DoctorPolicy,
+  "ENTITY_CONFLICT_KIND" | "conflictClaimants" | "normalizeEntityName"
+>;
 
 /**
  * The label each claimant contributed to the contested key: its canonical
@@ -52,13 +39,17 @@ import { readableBelowLocal } from "./store-check.ts";
  * in the conflict and the index already holds the records, so this costs
  * a lookup instead.
  */
-function claimedForms(index: EntityIndex, conflict: EntityConflict): string[] {
-  const claimants: ReadonlyArray<BrainEntity> = conflictClaimants(index, conflict);
-  if (conflict.kind === ENTITY_CONFLICT_KIND.duplicateName) {
+function claimedForms(
+  index: EntityIndex,
+  conflict: EntityConflict,
+  policy: ConflictReads,
+): string[] {
+  const claimants: ReadonlyArray<BrainEntity> = policy.conflictClaimants(index, conflict);
+  if (conflict.kind === policy.ENTITY_CONFLICT_KIND.duplicateName) {
     return claimants.map((c) => c.name);
   }
   return claimants.map(
-    (c) => c.aliases.find((a) => normalizeEntityName(a) === conflict.key) ?? c.name,
+    (c) => c.aliases.find((a) => policy.normalizeEntityName(a) === conflict.key) ?? c.name,
   );
 }
 
@@ -160,6 +151,7 @@ export function personVariantCollisionMessage(a: BrainEntity, b: BrainEntity): s
  */
 function derivedVariantCollisionMessages(
   derivedIndex: PersonDerivedIndex,
+  policy: Pick<DoctorPolicy, "isPersonCategory">,
   keep: ((path: string) => boolean) | undefined,
 ): string[] {
   const seenPairs = new Set<string>();
@@ -173,7 +165,7 @@ function derivedVariantCollisionMessages(
     for (const deriver of claimants.derived) {
       for (const claimant of claimants.declared) {
         if (deriver.id === claimant.id) continue;
-        if (!isPersonCategory(claimant.category)) continue;
+        if (!policy.isPersonCategory(claimant.category)) continue;
         if (keep !== undefined && !(keep(deriver.path) && keep(claimant.path))) continue;
         const pairKey = [deriver.id, claimant.id].toSorted().join("\u0000");
         if (seenPairs.has(pairKey)) continue;
@@ -205,8 +197,11 @@ export const PERSON_NICKNAMES_ENTRY_SKIPPED_CODE = "person-nicknames-entry-skipp
  * unparseable reports nothing here - the unreadable warning or the
  * quiet missing-file posture already covers it.
  */
-function personNicknameSkippedEntryWarnings(vault: string): string[] {
-  const path = join(vault, PERSON_NICKNAMES_ARTIFACT_REL);
+function personNicknameSkippedEntryWarnings(
+  vault: string,
+  policy: Pick<DoctorPolicy, "PERSON_NICKNAMES_ARTIFACT_REL" | "normalizeEntityName">,
+): string[] {
+  const path = join(vault, policy.PERSON_NICKNAMES_ARTIFACT_REL);
   let parsed: unknown;
   try {
     parsed = JSON.parse(readFileSync(path, "utf8"));
@@ -218,7 +213,7 @@ function personNicknameSkippedEntryWarnings(vault: string): string[] {
   let entryIndex = 0;
   for (const [rawKey, rawValue] of Object.entries(parsed as Record<string, unknown>)) {
     entryIndex += 1;
-    const nick = normalizeEntityName(rawKey);
+    const nick = policy.normalizeEntityName(rawKey);
     if (!nick) {
       messages.push(
         `person-nicknames entry #${entryIndex} is skipped: the nickname normalizes to an ` +
@@ -229,7 +224,7 @@ function personNicknameSkippedEntryWarnings(vault: string): string[] {
     if (!Array.isArray(rawValue)) continue; // the parser raises an unreadable-config fault for this
     const values = rawValue
       .filter((v): v is string => typeof v === "string")
-      .map((v) => normalizeEntityName(v))
+      .map((v) => policy.normalizeEntityName(v))
       .filter((v) => v !== "");
     if (values.length === 0) {
       messages.push(
@@ -249,8 +244,13 @@ function personNicknameSkippedEntryWarnings(vault: string): string[] {
 }
 
 /** `ent-a (path-a), ent-b (path-b)` - the records, not just their files. */
-function describeClaimants(index: EntityIndex, conflict: EntityConflict): string {
-  return conflictClaimants(index, conflict)
+function describeClaimants(
+  index: EntityIndex,
+  conflict: EntityConflict,
+  policy: ConflictReads,
+): string {
+  return policy
+    .conflictClaimants(index, conflict)
     .map((c) => `${c.id} (${c.path})`)
     .join(", ");
 }
@@ -276,31 +276,32 @@ function describeClaimants(index: EntityIndex, conflict: EntityConflict): string
 export const entityRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx, { issues }) {
-    const { vault, platformDirsEnv } = ctx;
+    const { vault, platformDirsEnv, policy } = ctx;
     const readable = readableBelowLocal(ctx);
     const keep =
       readable === undefined
         ? undefined
         : (path: string): boolean => readable(vaultRelative(path, vault));
-    const index = buildEntityIndex(vault);
+    const index = policy.buildEntityIndex(vault);
     // Over the entities the caller may read, as every comparison here: an
     // id only a withheld record carries answers as an unknown one, and a
     // registry of withheld records as an empty one.
     const admitted =
-      keep === undefined ? index : entityIndexOver(index, (entity) => keep(entity.path));
+      keep === undefined ? index : policy.entityIndexOver(index, (entity) => keep(entity.path));
     if (admitted.entities.length === 0 && admitted.conflicts.length === 0) return;
 
     for (const conflict of reportedConflicts(index, keep)) {
-      const subject = conflict.kind === ENTITY_CONFLICT_KIND.duplicateName ? "identity" : "alias";
-      if (anyDiffersOnlyByQuoteVariant(claimedForms(index, conflict))) {
+      const subject =
+        conflict.kind === policy.ENTITY_CONFLICT_KIND.duplicateName ? "identity" : "alias";
+      if (policy.anyDiffersOnlyByQuoteVariant(claimedForms(index, conflict, policy))) {
         issues.push({
           severity: "warning",
           code: ENTITY_QUOTE_VARIANT_COLLISION_CODE,
           message:
             `${subject} '${conflict.key}' is claimed by ${conflict.paths.length} entity ` +
-            `records: ${describeClaimants(index, conflict)}. They were distinct identities ` +
+            `records: ${describeClaimants(index, conflict, policy)}. They were distinct identities ` +
             `before the identity kernel folded typographic quote variants - ` +
-            `${ENTITY_QUOTE_VARIANT_CAUSE}. Archive the record you do not keep.`,
+            `${policy.ENTITY_QUOTE_VARIANT_CAUSE}. Archive the record you do not keep.`,
         });
         continue;
       }
@@ -333,7 +334,7 @@ export const entityRegistryCheck: DoctorCheck = {
     // gate (structurally junk after decoration stripping, or operator-
     // denylisted) as prune candidates. Warning severity - the operator runs
     // `o2b brain entity prune` (dry-run default) to review and remove them.
-    for (const malformed of findMalformedEntityLabels(vault, { platformDirsEnv })) {
+    for (const malformed of policy.findMalformedEntityLabels(vault, { platformDirsEnv })) {
       issues.push({
         severity: "warning",
         code: "entity-label-malformed",
@@ -361,7 +362,7 @@ export const entityRegistryCheck: DoctorCheck = {
     // warning, naming the path, with the error's own short
     // (position-only) detail. Entries the parser folds away silently
     // surface beside it, one warning each, by position.
-    const derivedIndex = resolvePersonDerivedIndex(vault);
+    const derivedIndex = policy.resolvePersonDerivedIndex(vault);
     if (derivedIndex.nicknameError !== null) {
       issues.push({
         severity: "warning",
@@ -372,15 +373,15 @@ export const entityRegistryCheck: DoctorCheck = {
           `nickname-derived lookups run without it: ${derivedIndex.nicknameError.detail}`,
       });
     }
-    for (const message of personNicknameSkippedEntryWarnings(vault)) {
+    for (const message of personNicknameSkippedEntryWarnings(vault, policy)) {
       issues.push({
         severity: "warning",
         code: PERSON_NICKNAMES_ENTRY_SKIPPED_CODE,
-        path: join(vault, PERSON_NICKNAMES_ARTIFACT_REL),
+        path: join(vault, policy.PERSON_NICKNAMES_ARTIFACT_REL),
         message,
       });
     }
-    for (const message of derivedVariantCollisionMessages(derivedIndex, keep)) {
+    for (const message of derivedVariantCollisionMessages(derivedIndex, policy, keep)) {
       issues.push({
         severity: "warning",
         code: ENTITY_ALIAS_CANDIDATE_CODE,
@@ -394,9 +395,9 @@ export const entityRegistryCheck: DoctorCheck = {
     // synchronous and embeds nothing, so it uses the deterministic lexical
     // (jaccard-over-names) layer; the embedding layer lives on the CLI/MCP
     // reader. Candidates are NOMINATIONS — never an auto-merge.
-    const dedupCfg = resolveEntitySemanticDedupConfig(platformDirsEnv);
+    const dedupCfg = policy.resolveEntitySemanticDedupConfig(platformDirsEnv);
     if (dedupCfg.enabled) {
-      for (const c of entityLexicalAliasCandidates(vault, {
+      for (const c of policy.entityLexicalAliasCandidates(vault, {
         threshold: dedupCfg.lexicalThreshold,
         ...(keep !== undefined ? { keep: (entity: BrainEntity) => keep(entity.path) } : {}),
       })) {

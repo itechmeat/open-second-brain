@@ -64,7 +64,7 @@ import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { describeErrorChain, openRulePolicy } from "../brain/helpers.ts";
-import { sortedReplacer } from "../helpers.ts";
+import { sortedReplacer, dreamTransitionImport } from "../helpers.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
@@ -451,6 +451,7 @@ async function runOnePass(
   )
     .openUpkeep()
     .dreamSteps();
+  const transition = await dreamTransitionImport();
   const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const policy = await openRulePolicy();
   const opened = await openDreamPassGroups();
@@ -466,6 +467,7 @@ async function runOnePass(
       opened,
       topicStep,
       collectBetweenSteps,
+      transition,
     );
   pass.requireDreamPass({ operations, place, host: hostWith(null) }, "dream run");
   // One deadline for the whole run: the safeguard starts before the

@@ -58,8 +58,7 @@ import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";
 import { cmdStorePartition, STORE_PARTITION_USAGE } from "./store-partition.ts";
-import { cmdStoreMoveIntoVault, STORE_MOVE_USAGE } from "./store-move.ts";
-import { cmdStorePath, STORE_PATH_USAGE } from "./store-path.ts";
+import { cmdStorePath, STORE_MOVE_USAGE, STORE_PATH_USAGE } from "./store-path.ts";
 import { cmdStoreShard, STORE_SHARD_USAGE } from "./store-shard.ts";
 
 const INIT_USAGE =
@@ -89,7 +88,8 @@ export async function handleStoreSubcommand(argv: ReadonlyArray<string>): Promis
     case "shard":
       return cmdStoreShard(rest);
     case "move-into-vault":
-      return cmdStoreMoveIntoVault(rest);
+      // Loaded with its verb: it brings the store migration.
+      return (await import("./store-move.ts")).cmdStoreMoveIntoVault(rest);
     case "clock":
       // Loaded for its own verb only: no other store command reads it.
       return (await import("./store-clock.ts")).cmdStoreClock(rest, CLOCK_USAGE);

@@ -664,7 +664,33 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "folds recurring routines, open commitments and open questions from the recurrence ledger " +
       "and the captured extracts. Below local reach a private record is left out, and an " +
       "extract one of whose sources names a page the caller may not read is left out with that " +
-      "page; a source that is gone reserves nothing.",
+      "page or that names a page that cannot be found (recordedRefShown); a source is resolved in " +
+      "every spelling (without its extension, with an alias or an anchor, a record id, a link " +
+      "by name), and one that names no page, by its form or by the kind its record stores, " +
+      "reserves nothing. A kind excuses only a page that is gone, never one that is there and " +
+      "withheld. A looser reading, one for every lane (looseNames: another case, the end of a " +
+      "path, a leading slash, dot segments, a path below the vault's folder, a file or obsidian " +
+      "address, percent escapes, quotes, brackets and marks around the name, a word and a colon " +
+      "before a path, a place after the name), withholds an entry when it finds a withheld " +
+      "note. A source longer than any path (LONGEST_SOURCE, 4096 characters) is not looked at " +
+      "and is withheld, unless it is an address of the web alone or plain text no name can be " +
+      "cut from; so is a source with several links once the request has read MOST_LINKS of them. " +
+      "Every lane has both limits, spelledShown included. What stays shown: a page that is there, named by its frontmatter alias as bare " +
+      "text, by a name inside a sentence, behind another name in the same text (the second of " +
+      "two paths, the label of a link, text after a link), by escapes made twice, by an address " +
+      "with a scheme of its own or a host before the path (vault://, file://localhost/), with a " +
+      "place that has no colon or parenthesis (L10), or as a word with a number alone beside it " +
+      "(call (2)), or as a bare name padded past the limit, and one that is gone, " +
+      "named by a path without an extension, a bare name or a loose spelling, none of them a " +
+      "link, or by the bare id of a decision, a source or an entity with one word after its " +
+      "prefix. The price of the rule: a file of a repository named by a relative note path " +
+      "(docs/mcp.md, README.md) with no kind is withheld when no such page exists, because it " +
+      "cannot be told from a deleted note, and so are any other note file name (session.txt), a " +
+      "drive path of another system and a sentence that ends in a note path. " +
+      "The looser reading may find another note than was meant: a word with a remark that holds " +
+      "a number (call (2 people)) is withheld for a private note of that name, and a file below " +
+      "another folder that is called like the vault (/work/vault/README.md) for a private note " +
+      "at the same place, because a vault synced from another machine is spelled the same way.",
   },
   {
     surface: "brain_pinned_context",
@@ -735,7 +761,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "one; a concept-synthesis linker or mention from an unreadable page is dropped and a " +
       "refused target answers as an empty cluster. view=attention_flows leaves out a flow, a " +
       "proposal, a rule and a procedure whose page the caller cannot read, and view=dedup " +
-      "counts the readable sources of each run alone. Below local reach high_recurrence counts " +
+      "counts the readable sources of each run alone, a page that is gone not among them. " +
+      "Below local reach high_recurrence counts " +
       "no support that names a page the caller may not read. Residual: a run that tracked more " +
       "sources than the dedup summary keeps is counted by the kept ones.",
   },
@@ -961,7 +988,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "evidence quotes are verified against the page's raw bytes, refusing a withheld source " +
       "identically to an absent one, exactly as the intake beside it gates its whole batch. " +
       "A pledge quotes its source, so one whose source page was reserved after it was written " +
-      "is withheld with that page, and an entity the caller may not read is not named as a " +
+      "or whose source page cannot be found is withheld (on a server with no vault every one " +
+      "that names a note), and an entity the caller may not read is not named as a " +
       "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
       "such as search.",
   },
@@ -1063,9 +1091,13 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "confirm, dismiss and resolve transitions ask the same predicate about the tension page's " +
       "vault-relative path, answering a withheld one as absent ('no tension') before any write. " +
       "A tension is judged by its two notes as they are now, too: one reserved after the " +
-      "detection, named by its path or by the id it declares, takes the tension with it. " +
-      "Residual: the tension page keeps the visibility it was written with for readers of " +
-      "pages, such as search.",
+      "detection or gone since, named by its path or by the id it declares, takes the tension " +
+      "with it, and so does a subject that is neither a page nor an id a note declares. The " +
+      "tension page keeps the visibility it was written with, so the readers of pages judge it " +
+      "by its two notes as well: root A and root C in isPathReadableAtReach " +
+      "(quotedNotesReadable), root B in listVaultPages; a decision model outside this machine is " +
+      "sent it by the same rule (sendableVisibility). Residual: a page that is no tension " +
+      "and quotes another one is judged by its own fields alone.",
   },
   {
     surface: "brain_lifecycle",
@@ -1645,5 +1677,15 @@ export const DIRECT_VAULT_READ_REGISTRY: ReadonlyArray<DirectVaultReadEntry> = O
       "atomically. It is a maintenance lane in the operator's own shell, and one that must see " +
       "every page: a repair that stopped reading reserved pages would rewrite the links around " +
       "them and leave the graph pointing at nothing.",
+  },
+  {
+    file: "src/mcp/brain/reach-readable.ts",
+    category: D.discloses_nothing,
+    reason:
+      "the judge of a recorded source readdirSyncs Brain/ for the names of the links in it, so a " +
+      "page reached through one is judged as the Brain/ page it is, and asks whether a folder a " +
+      "source names is there, which tells a page of this vault from a file of a repository. No " +
+      "page is opened and no name leaves the module: each look can only decide whether the " +
+      "reading rules asked beside it withhold an entry.",
   },
 ]);

@@ -11,6 +11,7 @@ import { testPlace } from "./dream-place.ts";
 import { testRulePolicy } from "./rule-policy.ts";
 import { testDreamOperations } from "./dream-operations.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
+import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
@@ -47,6 +48,7 @@ export function dream(
             DREAM_GROUPS,
             testTopicStep,
             collectBetweenSteps,
+            TRANSITION_IMPORT,
           )),
   );
 }

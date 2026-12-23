@@ -389,11 +389,11 @@ describe("hygiene through the tool below local reach", () => {
     const e = env("refresh");
     const held = derivedPage(e, "Brain/research/zqhyg-held.md", "Notes/zqhyg-gone.md");
     derivedPage(e, "Brain/research/zqhyg-free.md", "Notes/zqhyg-gone.md");
-    // The raise arrives after the caller's plan was read and narrowed (the
-    // plan still lists the page), while the first entry's members are
-    // listed: from then on the page's winning record is held in `private`.
-    // The tool reads the plan twice, whole and as the caller may read it;
-    // only the whole reads are counted, and the second one is the listing.
+    // The tool reads the plan twice, whole and as the caller may read it.
+    // The raise arrives after both, and after the narrowing (the plan still
+    // lists the page), while the first entry's members are listed: from then
+    // on the page's winning record is held in `private`. Only the whole
+    // reads are counted, and the second one is the listing.
     const plan = recompile.planRecompile;
     let reads = 0;
     const spy = spyOn(recompile, "planRecompile").mockImplementation((vault, options) => {

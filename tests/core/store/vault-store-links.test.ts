@@ -46,8 +46,10 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -133,7 +135,7 @@ describe("the vault's store folder", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     a.use();
     expect(a.root()).toBe(a.vaultStore);
     const shared = join(a.vaultStore, "shared");
@@ -154,6 +156,7 @@ describe("the vault's store folder", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

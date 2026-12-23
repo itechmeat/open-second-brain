@@ -21,7 +21,6 @@ import { basename, dirname, join } from "node:path";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
@@ -38,6 +37,8 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -281,7 +282,7 @@ describe("a copy the disk cut part way", () => {
     const umask = process.umask(0o077);
     try {
       placeVaultFiles(a.vault, migrationCatalogue(a.vault));
-      copyStateFile(from, root, "plain/SKILL.md", restrictToOwner, new Set());
+      copyStateFile(from, root, "plain/SKILL.md", OWNER_COPIES, new Set());
     } finally {
       process.umask(umask);
     }
@@ -314,11 +315,23 @@ describe("a copy the disk cut part way", () => {
     legacy.write(guarded, body);
     const destination = join(legacy.parent, "destination");
     applyStateMigration(
-      planStateMigration({ vault: legacy.vault, destination, env: {}, config: {} }),
-      restrictToOwner,
+      planStateMigration({
+        writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+        dirs: migrationSite().dirs,
+        vault: legacy.vault,
+        destination,
+        env: {},
+        config: {},
+      }),
+      OWNER_COPIES,
+      migrationSite(),
     );
     cutWrite("state", destination);
-    const again = applyStateRollback(planStateRollback({ destination }), restrictToOwner);
+    const again = applyStateRollback(
+      planStateRollback({ destination }),
+      OWNER_COPIES,
+      migrationSite(),
+    );
     expect(again.refused.filter((r) => r.code === "source_diverged")).toEqual([]);
     for (const path of [rel, guarded]) {
       expect(readFileSync(join(legacy.vault, path), "utf8")).toBe(body);

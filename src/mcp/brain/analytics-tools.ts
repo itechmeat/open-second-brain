@@ -53,7 +53,11 @@ import {
   recordRefs,
   requestRefView,
 } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined, recordedRefShown } from "./reach-readable.ts";
+import {
+  readableAtContextReachOrUndefined,
+  recordedRefShown,
+  sourceReach,
+} from "./reach-readable.ts";
 
 function coerceEventKind(tool: string, raw: unknown): BrainLogEventKind | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -360,6 +364,7 @@ async function toolBrainDedup(
             ctx.vault,
             (rel) => isPathReadableAtReach(ctx.vault, rel, contextReach(ctx), pages),
             atReach,
+            sourceReach(ctx),
           ),
         }),
   });

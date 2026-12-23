@@ -78,12 +78,11 @@ import {
   statfsSync,
   type Stats,
 } from "node:fs";
-import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { atomicWriteFileSync, FileDriftError } from "../fs-atomic.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
-import { requireOwnerProtection, type OwnerProtection } from "../paths/index.ts";
+import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import {
@@ -93,7 +92,6 @@ import {
   sha256HexOfFile,
 } from "../integrity/index.ts";
 import { shellWord, windowsShellWords } from "../shell-quote.ts";
-import { isWriterLockHeld } from "../search/store/writer-lock.ts";
 import {
   inventoryStateSurfaces,
   ledgerShards,
@@ -105,6 +103,8 @@ import {
   type StateSurfaceId,
 } from "../state/surfaces.ts";
 import { copyStateFile } from "./local-state.ts";
+import type { StatePlace } from "./place.ts";
+import { requireMembers, type PlatformDirsEnv } from "../paths/index.ts";
 
 // ----- Vocabularies ---------------------------------------------------------
 
@@ -245,6 +245,8 @@ export interface MigrationPlan {
 }
 
 export interface MigrationPlanInput extends StateInventoryInput {
+  /** This machine's folders: a move into the home folder itself is refused. */
+  readonly dirs: PlatformDirsEnv;
   /** Where the state is to be moved to. Created by the apply, never by the plan. */
   readonly destination: string;
   /** Timestamp the manifest records. Injected so a manifest is reproducible in tests. */
@@ -255,11 +257,11 @@ export interface MigrationPlanInput extends StateInventoryInput {
    */
   readonly freeBytesAt?: (path: string) => number;
   /**
-   * Whether the search writer lock is held. Injected only by tests - the
-   * product asks `isWriterLockHeld`, and a throw from it is a refusal
-   * rather than a `false`, exactly as that module's contract requires.
+   * Whether the search writer lock is held: `isWriterLockHeld` of search,
+   * and a throw from it is a refusal rather than a `false`, exactly as
+   * that module's contract requires.
    */
-  readonly writerLockHeldAt?: (dbPath: string) => boolean;
+  readonly writerLockHeldAt: (dbPath: string) => boolean;
 }
 
 /**
@@ -270,6 +272,7 @@ export interface MigrationPlanInput extends StateInventoryInput {
  * {@link applyStateMigration} accepts.
  */
 export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
+  requireMembers(input, ["dirs", "writerLockHeldAt"], "the plan of a state move");
   const source = resolve(input.vault);
   const destination = resolve(input.destination);
   // The vault-side paths: `o2b state migrate` moves the tree the vault
@@ -329,14 +332,14 @@ export function planStateMigration(input: MigrationPlanInput): MigrationPlan {
   entries.sort((a, b) => (a.relative_path < b.relative_path ? -1 : 1));
   const totalBytes = entries.reduce((sum, entry) => sum + entry.bytes, 0);
 
-  refusals.push(...reservedNamespaceRefusals(source, destination));
+  refusals.push(...reservedNamespaceRefusals(source, destination, input.dirs.home));
   const occupied = destinationRefusal(destination);
   if (occupied !== null) refusals.push(occupied);
   const space = spaceRefusal(destination, totalBytes, input.freeBytesAt ?? freeBytesAt);
   if (space !== null) refusals.push(space);
   const lock = writerLockRefusal(
     inventory.surfaces.find((s) => s.id === STATE_SURFACE_ID.searchIndex)?.path ?? null,
-    input.writerLockHeldAt ?? isWriterLockHeld,
+    input.writerLockHeldAt,
   );
   if (lock !== null) refusals.push(lock);
 
@@ -641,7 +644,11 @@ function specialFileKind(stat: Stats): string {
  * that matters and outside it by every string test - the whole state tree
  * landed in the vault it was being migrated out of, with `refusals: []`.
  */
-function reservedNamespaceRefusals(source: string, destination: string): MigrationRefusal[] {
+function reservedNamespaceRefusals(
+  source: string,
+  destination: string,
+  home: string,
+): MigrationRefusal[] {
   const out: MigrationRefusal[] = [];
   const realSource = realPath(source);
   const realDestination = realPath(destination);
@@ -678,7 +685,7 @@ function reservedNamespaceRefusals(source: string, destination: string): Migrati
         "indistinguishable from everything else there",
     );
   }
-  if (realDestination === realPath(homedir())) {
+  if (realDestination === realPath(home)) {
     push(
       `the home directory itself (${destination})`,
       "name a subdirectory of the home directory instead, so the state stays one tree an " +
@@ -914,14 +921,16 @@ export function stateRollbackCommand(
  */
 export function applyStateMigration(
   plan: MigrationPlan,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
+  at: StatePlace,
   config: string | null = null,
 ): MigrationResult {
-  requireOwnerProtection(protectToOwner);
+  requireOwnerCopies(owner);
+  requireMembers(at, ["dirs"], "the state move");
   // Moving the per-vault state out is a write into it: refused while a store
   // migration of the vault holds this machine's gate (it is moving the same
   // state into the store).
-  assertNoMigrationInProgress(plan.source);
+  assertNoMigrationInProgress(plan.source, at.dirs);
   if (plan.refusals.length > 0) {
     throw new StateMigrationError(
       `refusing to migrate: ${plan.refusals.length} check(s) failed - ` +
@@ -978,7 +987,7 @@ export function applyStateMigration(
         absolute(plan.source, entry.relative_path),
         plan.destination,
         entry.relative_path,
-        protectToOwner,
+        owner,
         prepared,
       );
       // Recorded as soon as it has its name, before it is read back: a copy
@@ -1623,10 +1632,12 @@ export interface RollbackResult {
  */
 export function applyStateRollback(
   plan: RollbackPlan,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
+  at: StatePlace,
 ): RollbackResult {
-  requireOwnerProtection(protectToOwner);
-  assertNoMigrationInProgress(plan.source);
+  requireOwnerCopies(owner);
+  requireMembers(at, ["dirs"], "the rollback of a state move");
+  assertNoMigrationInProgress(plan.source, at.dirs);
   refuseSharedRoot(plan.source, plan.destination);
   const restored: string[] = [];
   const refused: RollbackRefusal[] = [...plan.refusals];
@@ -1681,7 +1692,7 @@ export function applyStateRollback(
     if (atSource.state === DIGEST_PROBE.absent) {
       let digest: string;
       try {
-        copyStateFile(entry.from, plan.source, entry.relative_path, protectToOwner, prepared);
+        copyStateFile(entry.from, plan.source, entry.relative_path, owner, prepared);
         digest = sha256HexOfFile(entry.to);
       } catch (error) {
         if (!(error instanceof FileDriftError)) {

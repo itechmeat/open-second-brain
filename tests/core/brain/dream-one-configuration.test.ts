@@ -16,8 +16,6 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
-import { dreamQueueCheck } from "../../../src/core/brain/doctor/dream-queue-check.ts";
 import { discoverConfig } from "../../../src/core/config.ts";
 import { queueStatus } from "../../../src/core/dream/queue/status-view.ts";
 import { assertDreamOwner, lookAtDreamOwner } from "../../../src/core/dream/owner/gate.ts";
@@ -43,6 +41,7 @@ import {
   stageDream,
   validateDreamBundle,
 } from "../../helpers/dream-stage.ts";
+import { pass } from "../../helpers/doctor-runs.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import {
@@ -255,24 +254,12 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
     expect(releases.map((record) => record.agent)).toEqual(["planner"]);
     return report;
   },
-  "the doctor's look at the queue, called by itself": (b) => {
+  "the doctor's look at the queue": (b) => {
     askedStore(b, false);
-    const out: DoctorFindings = { issues: [], uncertain: [] };
-    dreamQueueCheck.run(
-      {
-        policy: testRulePolicy,
-        vault: b.vault,
-        configPath: b.configPath,
-        now: new Date(),
-        dbPath: undefined,
-        withholdsPrivate: false,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        readIndexStamp: () => null,
-      },
-      out,
+    const out = (pass(b, { now: new Date() }).uncertain ?? []).filter(({ code }) =>
+      code.startsWith("dream-"),
     );
-    expect(out.uncertain.map(({ code }) => code)).toContain("dream-queue-no-executor");
+    expect(out.map(({ code }) => code)).toContain("dream-queue-no-executor");
     return out;
   },
   "the owner role taken, looked at and reported": (b) => {

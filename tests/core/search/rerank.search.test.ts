@@ -240,3 +240,35 @@ test("a failed local reranker records the same code, unclassified and uncached",
     /endpoint/u,
   );
 });
+
+test.each(["local", "remote"] as const)(
+  "at %s reach the endpoint gets no quote of a private note and no private region",
+  async (transportReach) => {
+    writeMd(vault, "open.md", "# Open\n\nzzfox open. <private>zzfox region</private>");
+    writeMd(vault, "secret.md", "---\nvisibility: private\n---\n\nzzfox secret.");
+    writeMd(
+      vault,
+      "Brain/tensions/tension-a.md",
+      "---\ntype: tension\nsubject_a: open.md\nsubject_b: secret.md\n---\n\nzzfox quoted.",
+    );
+    const cfg = makeConfig({ vault, dbPath, rerank: rerankEnabled() });
+    await indexVault(cfg);
+    let sent = "";
+    server.setHandler((req) => {
+      sent += JSON.stringify(req.body);
+      return winnerHandler("open")(req);
+    });
+    const { results } = await search(cfg, {
+      query: "zzfox",
+      transportReach,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    const paths = results.map((r) => r.path);
+    expect(paths).toContain("open.md");
+    expect(paths.includes("Brain/tensions/tension-a.md")).toBe(transportReach === "local");
+    expect(sent).toContain("zzfox open.");
+    for (const kept of ["zzfox region", "zzfox secret", "zzfox quoted"]) {
+      expect([kept, sent.includes(kept)]).toEqual([kept, false]);
+    }
+  },
+);

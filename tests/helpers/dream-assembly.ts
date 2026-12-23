@@ -10,6 +10,7 @@ import { testPlace } from "./dream-place.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { laneTaskPorts } from "./upkeep-ports.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import { runDueDreamDay, type DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
 import * as lane from "../../src/core/upkeep/maintenance/lane-tasks.ts";
@@ -34,6 +35,7 @@ import {
   testDreamStatus,
 } from "./dream-operations.ts";
 import { searchMembers } from "./search-members.ts";
+import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { BOARD_FOLD } from "./board-topics.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
@@ -67,6 +69,8 @@ import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
+const workerLog = await openStoreMigration().workerLog();
+
 /** The whole check, as a caller of the look runs it: the due step only when the look asks for it. */
 export function dreamDayCheck(
   config: Parameters<typeof check.dreamDayLook>[0],
@@ -79,7 +83,7 @@ export function dreamDayCheck(
     ...options,
     launcher: options.launcher ?? hostDetachedLauncher(),
   });
-  return "due" in look ? runDueDreamDay(look.due) : look.result;
+  return "due" in look ? runDueDreamDay(look.due, workerLog) : look.result;
 }
 
 export function buildLaneTasks(
@@ -114,6 +118,7 @@ export function buildLaneTasks(
             DREAM_GROUPS,
             testTopicStep,
             collectBetweenSteps,
+            TRANSITION_IMPORT,
           ),
         load: async () =>
           dreamPassHost(
@@ -125,6 +130,7 @@ export function buildLaneTasks(
             DREAM_GROUPS,
             testTopicStep,
             collectBetweenSteps,
+            TRANSITION_IMPORT,
           ),
       },
     },

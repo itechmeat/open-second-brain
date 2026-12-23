@@ -25,7 +25,6 @@ import { BRAIN_RESTORE_STAGING_PREFIX } from "../../../src/core/brain/path-const
 import { isAtomicWriteTemp } from "../../../src/core/fs-atomic.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
-import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import {
   readMigrationBackup,
   restoreMigrationBackups,
@@ -48,6 +47,7 @@ import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { cutInHalf, STOPPED, stopFs, treeOf, type StoppedFs } from "./fixtures/stopped-fs.ts";
+import { OWNER_COPIES } from "../../helpers/store-migration-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -364,7 +364,7 @@ test("a folder that becomes a link while the backup is put back receives nothing
     rmSync(folder, { recursive: true });
     symlinkSync(outside, folder, "junction");
   };
-  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner, swap)).toThrow(
+  expect(() => restoreMigrationBackups(m.a.vault, backup, OWNER_COPIES, swap)).toThrow(
     /leads out of the vault by a link, so it was not put back/,
   );
   expect(readdirSync(outside)).toEqual([]);
@@ -376,7 +376,7 @@ test("a stop while a backed-up file is put back leaves the file that was there",
   expect(backup.files.some((row) => row.path.startsWith("Brain/"))).toBe(true);
   const before = legacyTree(m.brain);
   faults = stopFs(1, [m.brain]);
-  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner)).toThrow(STOPPED);
+  expect(() => restoreMigrationBackups(m.a.vault, backup, OWNER_COPIES)).toThrow(STOPPED);
   faults.restore();
   faults = null;
   // Nor is a copy of the backup, which may hold a secret, left beside it.
@@ -411,7 +411,7 @@ test("a backed-up file whose name fills the file system is restored", () => {
     return real(...args);
   }) as never);
   try {
-    expect(restoreMigrationBackups(vault, backup, restrictToOwner)).toBe(1);
+    expect(restoreMigrationBackups(vault, backup, OWNER_COPIES)).toBe(1);
   } finally {
     spy.mockRestore();
   }

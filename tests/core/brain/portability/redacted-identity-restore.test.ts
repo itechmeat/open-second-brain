@@ -51,9 +51,11 @@ import {
   restorePreferences,
 } from "../../../../src/core/brain/portability/preference-restore.ts";
 import { importVaultGraph } from "../../../../src/core/brain/portability/graph.ts";
-import { importBankBundle } from "../../../../src/core/brain/portability/bundle.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { REDACTION_PLACEHOLDER } from "../../../../src/core/redactor.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+
+const { importBankBundle } = await openPortability().bankImport();
 
 let dest: string;
 

@@ -23,7 +23,7 @@ import { vaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 
-const { createProfile, switchProfile } = await openPortability().groups("profiles");
+const { createProfile, switchProfile } = await openPortability().profiles();
 
 let env: StoreEnv;
 beforeEach(() => {

@@ -47,18 +47,18 @@ import {
 } from "../../core/claims/entities/status-scope.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
-import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
+import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";
 import { entityIdsShown } from "./entity-tools.ts";
 import {
+  sourceReach,
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   type ReadablePredicate,
   recordedRefShown,
 } from "./reach-readable.ts";
 import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
-import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { vaultRelativeSafe, wrapToolErrors } from "./shared.ts";
 import { isRecord } from "./intake-args.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
@@ -163,17 +163,18 @@ function assertCanonicalCounterparties(
 /**
  * The reach predicate for the pledge lane: a pledge quotes its source, so
  * one whose source page was reserved after it was written is withheld with
- * that page. A source that is gone reserves nothing.
+ * that page, and so is one whose source page cannot be found below local
+ * reach ({@link sourceRefShown}).
  */
 export function pledgesReadable(ctx: ServerContext): ReadablePredicate | undefined {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
-  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const reach = sourceReach(ctx);
   return readableWithPledgeSource(
     vault,
     readable,
-    recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal)),
+    recordedRefShown(vault, readable, readerRefView(vault, readable, reach.belowLocal), reach),
   );
 }
 

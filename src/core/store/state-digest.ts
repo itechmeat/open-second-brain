@@ -63,7 +63,7 @@ import type { StoreHandle } from "./store-handle.ts";
 import { streamRefs, type CutEntry } from "./digest-streams.ts";
 
 export { streamRefs, type CutEntry } from "./digest-streams.ts";
-import { partitionDir, type StreamRef } from "./store-paths.ts";
+import { partitionDir, stateDirsOf, type StateDirs, type StreamRef } from "./store-paths.ts";
 
 /** The stream digests are published in, and which every cut leaves out. */
 export const DIGEST_STREAM: StoreStream = "digests";
@@ -117,6 +117,8 @@ export interface ReadPartitionOptions {
    * read and not handed on. Such a read names no shard as missing.
    */
   readonly reuse?: (shard: { readonly rel: string; readonly path: string }) => boolean;
+  /** The state folders of the reading machine (default: this process's). */
+  readonly dirs?: StateDirs | undefined;
 }
 
 /** Fold name to sha256. */
@@ -309,7 +311,7 @@ export function forEachPartitionRecord(
     let last: string | null = null;
     let read: ShardScan;
     try {
-      read = scanShard(shard.path, { partitionRoot }, (r) => {
+      read = scanShard(shard.path, { partitionRoot, dirs: options.dirs }, (r) => {
         count += 1;
         if (r.bodyState === "pending") pending += 1;
         last = r.record.id;
@@ -360,6 +362,7 @@ export function forEachPartitionRecord(
     { prefix: "" },
     listed,
     replacedShards(compactions),
+    options.dirs,
   )) {
     options.onUnreadable?.({
       rel,
@@ -493,6 +496,7 @@ function readDigestInputs(
   partitionRoot: string,
   device: string,
   topics: TopicDigestContributor,
+  dirs: StateDirs | undefined,
 ): {
   cut: CutEntry[];
   covered: StoreRecord[];
@@ -507,7 +511,7 @@ function readDigestInputs(
   let at: string | null = null;
   forEachPartitionRecord(
     partitionRoot,
-    {},
+    { dirs },
     {
       record: (head, record, pending) => {
         if (at !== head.rel) {
@@ -560,6 +564,7 @@ export function publishStateDigest(
     partitionDir(store.root, options.partition),
     store.device,
     options.topics,
+    stateDirsOf(store),
   );
   const body: DigestBody = {
     partition: options.partition,

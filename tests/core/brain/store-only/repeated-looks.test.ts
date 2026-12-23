@@ -265,3 +265,27 @@ test("the explicit-context reads of a policy handle share its settings fold and 
     handle.close();
   }
 });
+
+test("the read group of the settings shares the handle's settings fold and sees a change", async () => {
+  setThreshold(7);
+  const handle = openPolicy({ vault: null, configPath: "unused" });
+  try {
+    const settings = await handle.settingReads();
+    const { vault, configPath } = env;
+    setSystemTime(Date.now() + RACY_WINDOW_PASSED_MS);
+    const first = countReads();
+    expect(settings.loadBrainConfig(vault, configPath).dream.candidate_threshold).toBe(7);
+    first.stop();
+    expect(first.counts.settingsShards).toBeGreaterThan(0);
+    const warm = countReads();
+    settings.loadBrainConfig(vault, configPath);
+    settings.loadIntegrityConfigSafe(vault, configPath);
+    warm.stop();
+    expect(warm.counts.settingsShards).toBe(0);
+
+    setThreshold(9);
+    expect(settings.loadBrainConfig(vault, configPath).dream.candidate_threshold).toBe(9);
+  } finally {
+    handle.close();
+  }
+});

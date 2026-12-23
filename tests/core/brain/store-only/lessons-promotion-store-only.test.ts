@@ -6,6 +6,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * parsed the preference file (every approval read as stale), and the
  * doctor's budget watermark looked for `Brain/active.md` (never ran).
  */
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
@@ -94,7 +95,11 @@ test("the active-budget watermark reads the digest a switched vault keeps", () =
 
   const issues: Array<{ code: string }> = [];
   activeBudgetPressureCheck.run(
-    { vault: env.vault, config: { active: { inject_budget_chars: 1000 } } } as never,
+    {
+      policy: doctorRulePolicy,
+      vault: env.vault,
+      config: { active: { inject_budget_chars: 1000 } },
+    } as never,
     { issues } as never,
   );
   expect(issues.map((i) => i.code)).toEqual(["active-budget-pressure"]);

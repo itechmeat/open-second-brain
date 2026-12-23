@@ -27,7 +27,7 @@
  *
  * The ledger is one file per store root under the device-local stores
  * state folder, never synced:
- * `<storesStateDir()>/shard-quarantine/<sha256(resolve(root))[0:32]>.json`.
+ * `<storesStateDir>/shard-quarantine/<sha256(resolve(root))[0:32]>.json`.
  * The reader applies entries only from a ledger of the supported version
  * and fails closed on anything else ({@link appliedLines}).
  * Writes are read-modify-write under the local lock, so two processes
@@ -46,7 +46,7 @@ import { join, resolve } from "node:path";
 import { STORE_LINE_CAP_BYTES, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { openRegularFileForRead } from "./safe-fs.ts";
-import { storesStateDir } from "./store-paths.ts";
+import { storesStateDir, type StateDirs } from "./store-paths.ts";
 import { stampKey } from "../fs/index.ts";
 
 /** Folder of the ledgers under the stores state folder. */
@@ -101,10 +101,10 @@ interface Ledger {
   readonly lines: QuarantineLine[];
 }
 
-/** The ledger file of the store at `root`. */
-export function ledgerPath(root: string): string {
+/** The ledger file of the store at `root`, in the state folders `dirs` names (default: this process's). */
+export function ledgerPath(root: string, dirs?: StateDirs): string {
   const key = createHash("sha256").update(resolve(root)).digest("hex").slice(0, 32);
-  return join(storesStateDir(), SHARD_QUARANTINE_DIR, `${key}.json`);
+  return join(storesStateDir(dirs), SHARD_QUARANTINE_DIR, `${key}.json`);
 }
 
 /**
@@ -163,8 +163,8 @@ export function appliedLines(parsed: unknown): QuarantineLine[] {
  * unreadable ledger, or one {@link appliedLines} does not accept,
  * quarantines nothing.
  */
-export function load(root: string): Ledger {
-  const path = ledgerPath(root);
+export function load(root: string, dirs?: StateDirs): Ledger {
+  const path = ledgerPath(root, dirs);
   let stamp: string;
   try {
     stamp = stampOf(path);
@@ -198,9 +198,9 @@ export function dropLoadedLedger(path: string): void {
  * stamps: a quarantine or a release changes no shard byte, yet changes
  * whether a shard reads whole.
  */
-export function quarantineStamp(root: string): string {
+export function quarantineStamp(root: string, dirs?: StateDirs): string {
   try {
-    return stampOf(ledgerPath(root));
+    return stampOf(ledgerPath(root, dirs));
   } catch {
     return "unreadable";
   }
@@ -235,11 +235,12 @@ export interface QuarantinedLine {
 export function quarantinedLines(
   partitionRoot: string,
   rel: string,
+  dirs?: StateDirs,
 ): ReadonlyMap<number, QuarantinedLine> {
   const partition = resolve(partitionRoot).split(/[\\/]/).pop();
   if (!isPartition(partition)) return new Map();
   const out = new Map<number, QuarantinedLine>();
-  for (const line of load(resolve(partitionRoot, "..")).lines) {
+  for (const line of load(resolve(partitionRoot, ".."), dirs).lines) {
     if (line.partition === partition && line.shard === rel) {
       out.set(line.offset, { sha256: line.sha256, kind: line.kind });
     }
@@ -367,6 +368,7 @@ export type QuarantineShardReader = (
 export function listQuarantine(
   root: string,
   read: QuarantineShardReader,
+  dirs?: StateDirs,
 ): ReadonlyArray<QuarantineListEntry> {
   const out: QuarantineListEntry[] = [];
   const reads = new Map<string, QuarantineShardRead | null>();
@@ -382,7 +384,7 @@ export function listQuarantine(
     }
     return reads.get(path) ?? null;
   };
-  for (const line of load(root).lines.toSorted(compareLines)) {
+  for (const line of load(root, dirs).lines.toSorted(compareLines)) {
     const partitionRoot = join(resolve(root), line.partition);
     const path = join(partitionRoot, ...line.shard.split("/"));
     let state: QuarantineState;

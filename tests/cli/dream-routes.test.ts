@@ -47,18 +47,18 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
-  { args: ["brain", "dream"], exitCode: 0, pass: true, pin: 791, base: 829 },
-  { args: ["brain", "dream", "--dry-run"], exitCode: 0, pass: true, pin: 791, base: 829 },
-  { args: ["brain", "dream", "--step", "scan"], exitCode: 0, pass: true, pin: 674, base: 829 },
-  { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 695, base: 829 },
-  { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 695, base: 829 },
+  { args: ["brain", "dream"], exitCode: 0, pass: true, pin: 788, base: 829 },
+  { args: ["brain", "dream", "--dry-run"], exitCode: 0, pass: true, pin: 759, base: 829 },
+  { args: ["brain", "dream", "--step", "scan"], exitCode: 0, pass: true, pin: 640, base: 829 },
+  { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 663, base: 829 },
+  { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 663, base: 829 },
   // A flag the command does not know: refused before the pass is loaded.
   { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 450, base: 809 },
-  { args: ["dream", "run"], exitCode: 0, pass: true, pin: 785, base: 824 },
-  { args: ["dream", "status"], exitCode: 0, pin: 496, base: 804 },
-  { args: ["dream", "owner"], exitCode: 0, pin: 495, base: 804 },
+  { args: ["dream", "run"], exitCode: 0, pass: true, pin: 782, base: 824 },
+  { args: ["dream", "status"], exitCode: 0, pin: 494, base: 804 },
+  { args: ["dream", "owner"], exitCode: 0, pin: 493, base: 804 },
   { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 462, base: 795 },
-  { args: ["dream", "queue"], exitCode: 0, pin: 488, base: 804 },
+  { args: ["dream", "queue"], exitCode: 0, pin: 486, base: 804 },
   { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 457, base: 795 },
   {
     args: ["brain", "reject", "--id", CONCISE_PREFERENCE_ID, "--reason", "x"],
@@ -68,22 +68,22 @@ const ROUTES: ReadonlyArray<Route> = [
   },
   { args: ["brain", "set-primary", "x"], exitCode: 0, pin: 350, base: 407 },
   { args: ["brain", "settings", "list"], exitCode: 0, opens: false, pin: 333, base: 360 },
-  { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 961, base: 1003 },
-  { args: ["brain", "doctor"], exitCode: 0, pin: 955, base: 993 },
-  { args: ["brain", "status"], exitCode: 0, pass: true, pin: 997, base: 1038 },
-  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 382, base: 860 },
+  { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 936, base: 1003 },
+  { args: ["brain", "doctor"], exitCode: 0, pin: 906, base: 993 },
+  { args: ["brain", "status"], exitCode: 0, pass: true, pin: 972, base: 1038 },
+  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 381, base: 860 },
   { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 333, base: 409 },
-  { args: ["brain", "health"], exitCode: 0, pin: 917, base: 958 },
+  { args: ["brain", "health"], exitCode: 0, pin: 877, base: 958 },
   // The store exists already: refused after the group of a creation is loaded.
-  { args: ["store", "init"], exitCode: 1, vault: false, pin: 508, base: 529 },
+  { args: ["store", "init"], exitCode: 1, vault: false, pin: 308, base: 529 },
   {
     args: ["brain", "migrate-store", "--dry-run"],
     exitCode: 0,
     opens: false,
-    pin: 593,
+    pin: 543,
     base: 730,
   },
-  { args: ["status"], exitCode: 0, opens: false, pin: 548, base: 576 },
+  { args: ["status"], exitCode: 0, opens: false, pin: 459, base: 576 },
 ];
 
 let template: Fixture;

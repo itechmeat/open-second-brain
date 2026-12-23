@@ -361,10 +361,13 @@ function relationsAsLinks(
   return [fields, body + [...lines].filter((line) => !body.includes(line)).join("")];
 }
 
-/** The vault map readers and the settings operations the import reads from its caller. */
+/** The view folder guard the imports and the pack uninstall read from their caller. */
+export type ViewFolderGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
+/** The vault map readers, the settings operations and the view folder guard the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
   Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
-  Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+  ViewFolderGuardPort;
 
 /** Every member of {@link GraphImportPolicy}, checked before the first read or write. */
 export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Object.freeze([

@@ -46,6 +46,7 @@ import {
 import { boardRecords, card, pledge, writeSource } from "./fixtures/projection.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
 
 const { dreamPassHost } = await openUpkeep().dreamSteps();
@@ -250,6 +251,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
         DREAM_GROUPS,
         testTopicStep,
         collectBetweenSteps,
+        TRANSITION_IMPORT,
       ),
     );
     expect(summary.board?.warnings).toEqual([]);

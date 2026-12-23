@@ -26,14 +26,18 @@ import {
 } from "../../../src/core/brain/secrets/token-store.ts";
 import { tokenStorePath } from "../../../src/core/brain/secrets/store.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
-import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
 import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving/token-source.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
-import { placeDeviceTokens } from "../../../src/core/runtime/device-config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import {
+  handBackDeviceTokens,
+  placeDeviceTokens,
+  removeDeviceTokens,
+} from "../../../src/core/runtime/device-config.ts";
+import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 
 const FAST = { settleMs: 0 } as const;
 let fleet: Fleet | null = null;
@@ -311,6 +315,47 @@ describe("a revoked token stays revoked", () => {
     rollback(a.vault);
     expect(accepted(a, materials)).toEqual([false, true]);
     expect(existsSync(device)).toBe(true);
+  });
+
+  test("when another map was on the device before the migration, which stays", () => {
+    const { a, device, materials } = minted();
+    copyFileSync(tokenStorePath(a.vault, restrictToOwner), device);
+    // Minted in the vault alone: the two maps differ from here on.
+    const only = mintAgentToken(
+      a.vault,
+      "mcp_token_vault",
+      "vault",
+      defaultConfigPath(),
+      restrictToOwner,
+    ).tokenMaterial;
+    expect(runMigration(a.vault, FAST).device_tokens?.status).toBe("kept");
+    revoke(a, NAMES[0]);
+    // Twice: the map notes only the material the last rotation replaced.
+    for (let turn = 0; turn < 2; turn++) {
+      rotateAgentToken(a.vault, NAMES[1], defaultConfigPath(), restrictToOwner);
+    }
+    const before = readFileSync(device, "utf8");
+    rollback(a.vault);
+    expect(accepted(a, [...materials, only])).toEqual([false, false, true]);
+    expect(readFileSync(device, "utf8")).toBe(before);
+  });
+
+  test("when the vault's map changed too and the machine's is set aside", () => {
+    const { a, device } = minted();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    const path = join(a.vault, ".open-second-brain", "secrets", "mcp-tokens.json");
+    const map = JSON.parse(readFileSync(path, "utf8"));
+    revoke(a, NAMES[0]);
+    // Rotated in the vault later than this machine knows of.
+    Object.assign(map.tokens[NAMES[1]], { rotated_at: "2099-01-01T00:00:00Z", token_hash: "new" });
+    writeFileSync(path, JSON.stringify(map));
+    const dir = migrationDir(a.store());
+    const vaultMap = { path, restored: null };
+    handBackDeviceTokens(dir, vaultMap);
+    const now = JSON.parse(readFileSync(path, "utf8")).tokens;
+    expect(NAMES.map((name) => now[name].status)).toEqual(["revoked", "active"]);
+    expect(now[NAMES[1]].token_hash).toBe("new");
+    expect(removeDeviceTokens(dir, vaultMap)).toBe(`${device}.rolled-back`);
   });
 
   test("when the rollback stops right after the switch was cleared", () => {

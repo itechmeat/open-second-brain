@@ -117,7 +117,7 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["brain", "pulse", "list"], released: 399 },
   { args: ["brain", "board", "show"], released: 371, pin: 457, above: KERNEL_DOORS },
   { args: ["brain", "today"], released: 345, pin: 424, above: KERNEL_DOORS },
-  { args: ["brain", "digest"], released: 468, pin: 510, above: KERNEL_DOORS },
+  { args: ["brain", "digest"], released: 468, pin: 507, above: KERNEL_DOORS },
 ];
 
 /** The commands that load a large part of the core. */
@@ -126,7 +126,7 @@ export const RELEASED_WIDE_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["search", "status"], released: 950 },
   { args: ["search", "notes"], released: 995 },
   { args: ["brain", "status"], released: 1042 },
-  { args: ["brain", "doctor"], released: 912, pin: 955, above: KERNEL_DOORS },
+  { args: ["brain", "doctor"], released: 912 },
   { args: ["brain", "hygiene", "scan"], released: 936 },
   { args: ["brain", "context-pack", "--query", "notes", "--max-tokens", "2000"], released: 924 },
   { args: ["tool-call", "brain_context"], released: 1484 },

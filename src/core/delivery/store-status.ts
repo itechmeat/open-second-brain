@@ -30,11 +30,15 @@ import { migrationAvailability } from "../store/migration-availability.ts";
 import { readStoreStatusFacts, type StoreStatusSource } from "../store/store-status.ts";
 import { autoMigrationReport, autoMigrationReportJson } from "../store-migration/auto-report.ts";
 import { cohortStatusHere } from "../store-migration/cohort-here.ts";
-import { relocationSurface } from "../store-migration/move-into-vault.ts";
+import { relocationSurface } from "../store-migration/relocation-surface.ts";
 import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-outcome.ts";
 import { describeViewTarget } from "./store-location.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
+import { storeMachinePlace } from "../config.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { processFacts } from "../runtime/process-identity.ts";
+import { machineStateRoot } from "../state/machine-state.ts";
 
 export type { StoreStatusSource };
 
@@ -81,7 +85,7 @@ function indexBlock(
  * when there is nothing to say.
  */
 function relocationBlock(configPath: string | undefined): Record<string, unknown> | null {
-  const surface = relocationSurface(configPath);
+  const surface = relocationSurface(storeMachinePlace(resolveConfiguredStoreRoot, configPath));
   if (surface === null) return null;
   return {
     state: surface.code,
@@ -117,14 +121,22 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
         : autoMigrationReportJson(
             autoMigrationReport({
               vault: source.vault,
-              configPath,
+              at: {
+                ...storeMachinePlace(resolveConfiguredStoreRoot, configPath),
+                ...processFacts(),
+                stateRoot: machineStateRoot,
+              },
               availability: m,
             }),
           ),
     // Each cohort device as switched, pending or retired by silence (change
     // stale-device-retirement): null unless this machine switched and the
     // vault still holds the legacy tree.
-    cohort: cohortStatusHere(source.vault, source.configPath ?? undefined, new Date()),
+    cohort: cohortStatusHere(
+      source.vault,
+      storeMachinePlace(resolveConfiguredStoreRoot, source.configPath ?? undefined),
+      new Date(),
+    ),
     // The store's move into the vault (patch 2.0.1): a store outside the
     // vault, or late writes waiting, with the command a person runs.
     relocation: relocationBlock(source.configPath ?? undefined),

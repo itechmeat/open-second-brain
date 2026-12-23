@@ -25,8 +25,7 @@ import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
 import type { AutoViewResult } from "../src/core/view/index.ts";
-import { collectBetweenSteps } from "../src/core/runtime/collect-garbage.ts";
-import { runAutoTransition } from "../src/core/store-migration/auto-transition.ts";
+import { viewPassSteps } from "../src/core/maintenance/view-pass-steps.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookInput } from "./lib/stdin.ts";
 import {
@@ -78,7 +77,13 @@ async function main(): Promise<void> {
     } catch {
       // the payload carries nothing this hook needs
     }
-    const rules = await (await import("../src/core/rules/index.ts")).openRules().personRules();
+    const { openRules } = await import("../src/core/rules/index.ts");
+    const { preferencePageBody, withPreferenceProse, ...rules } = await openRules().groups(
+      "personRules",
+      "preferenceText",
+    );
+    const { openStoreMigration } = await import("../src/core/store-migration/index.ts");
+    const { runAutoTransition } = await openStoreMigration().transition();
     const topics = await (
       await import("../src/core/topics/index.ts")
     )
@@ -89,7 +94,10 @@ async function main(): Promise<void> {
       pulse: await viewRenderPulse(),
       board: await viewRenderBoard(),
       host: VIEW_PASS_HOST,
-      steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+      steps: viewPassSteps({
+        preferenceText: { preferencePageBody, withPreferenceProse },
+        runAutoTransition,
+      }),
       rules,
       topics,
       trigger: "session-start",

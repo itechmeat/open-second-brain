@@ -22,6 +22,9 @@ export const TOPICS_GROUPS: Readonly<
     "./decide-auto.ts": ["decideBudgetWithin", "loadTopicPassOperations", "prepareClosedQuestions"],
   },
   work: { "./decide-operations.ts": ["registerTopicWork"] },
+  titles: {
+    "./decision-titles.ts": ["isDecisionPageInput", "pageReadComplete", "privateDecisionTitlesOf"],
+  },
   step: { "./dream-topic-step.ts": ["topicDreamPassStep"] },
   fold: { "./fold.ts": ["foldTopics"] },
   pages: {
@@ -90,6 +93,7 @@ export const TOPICS_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "TopicsReviewGroup",
     "TopicsShowGroup",
     "TopicsStepGroup",
+    "TopicsTitlesGroup",
     "TopicsViewWriterGroup",
     "TopicsWorkGroup",
     "TopicsWritesGroup",

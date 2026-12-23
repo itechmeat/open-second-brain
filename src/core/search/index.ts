@@ -32,6 +32,7 @@ export type {
   SearchLinksGroup,
   SearchMaintenanceGroup,
   SearchMemoryBenchGroup,
+  SearchMigrationReadsGroup,
   SearchOptionsGroup,
   SearchPackStampGroup,
   SearchProgressGroup,
@@ -55,6 +56,7 @@ export type {
   SearchWalkGroup,
   SearchWatchGroup,
   SearchWeightsGroup,
+  SearchWriterLockGroup,
 } from "./open.ts";
 export { EMBEDDING_QUOTA_MESSAGE, SEARCH_ERROR_CODES, SearchError } from "./search-error.ts";
 export {
@@ -129,7 +131,8 @@ export type {
 export type { RerankDelta, RerankEvalGateResult } from "./rerank-eval-gate.ts";
 export type { BrainSearchResult, DuplicatePassageLocation } from "./search-result.ts";
 export type { Store } from "./store.ts";
-export type { ChunkHoldExclusion } from "./store/chunks.ts";
+export type { EmbeddingSunsetSurvey, EmbeddingSunsetVerdict } from "./embeddings/sunset.ts";
+export type { ChunkHoldExclusion, HeldChunkDocRow } from "./store/chunks.ts";
 export type { DocumentInput } from "./store/documents.ts";
 export type { KeywordHit } from "./store/keyword.ts";
 export type { SurfacingKeyDecision } from "./surfacing-key.ts";

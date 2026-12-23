@@ -25,7 +25,12 @@ import {
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
-import { openDream, type DreamDayLookGroup } from "../core/dream/index.ts";
+import {
+  openDream,
+  type DreamDayCheckResult,
+  type DreamDayLook,
+  type DreamDayLookGroup,
+} from "../core/dream/index.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/route-scope.ts";
@@ -849,8 +854,7 @@ export class MCPServer {
       });
       // The look itself may write the record (a line shown).
       this.dayChecked = { day: today, stamp: stamp() };
-      const { note } =
-        "due" in seen ? (await openDream().dayDue()).runDueDreamDay(seen.due) : seen.result;
+      const { note } = "due" in seen ? await this.runDueDay(seen.due) : seen.result;
       this.dayChecked = { day: today, stamp: stamp() };
       return notes && note !== undefined ? note : null;
     } catch (err) {
@@ -858,6 +862,17 @@ export class MCPServer {
       reportDayCheckFailure(err);
       return null;
     }
+  }
+
+  /** The due step of the day check, with the log of the worker it may start. */
+  private async runDueDay(
+    due: Extract<DreamDayLook, { readonly due: unknown }>["due"],
+  ): Promise<DreamDayCheckResult> {
+    const { openStoreMigration } = await import("../core/store-migration/index.ts");
+    const { runDueDreamDay } = await openDream().dayDue();
+    const workerLog = await openStoreMigration().workerLog();
+    const { beginWorkerLogAttempt, workerLogAttemptHeader } = workerLog;
+    return runDueDreamDay(due, { beginWorkerLogAttempt, workerLogAttemptHeader });
   }
 
   private handleToolsList(): Record<string, unknown> {

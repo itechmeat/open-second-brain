@@ -30,7 +30,7 @@ import {
   requirePolicyOperations,
 } from "../../paths/index.ts";
 import { dreamAutoOffByEnv } from "./constants.ts";
-import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../../store-migration/index.ts";
 import type { DreamPlace, DreamProcess } from "../place.ts";
 import type { DreamDayCheckResult, DueCheckInput } from "./due.ts";
 import {

@@ -33,6 +33,7 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 import { VIEW_PORTS } from "../../helpers/view-ports.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 import { PULSE_VIEW_OPERATIONS, VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
@@ -171,6 +172,7 @@ describe("the maintenance lane's board page step", () => {
         VIEW_PASS_HOST,
         e.configPath,
         collectBetweenSteps,
+        async () => TRANSITION_IMPORT,
       ),
     });
     publishBoardHtml(
@@ -201,6 +203,14 @@ describe("the view pass loads the publisher only when it rewrites", () => {
         `const { VIEW_PORTS } = await import(${JSON.stringify(
           join(REPO, "tests", "helpers", "view-ports.ts"),
         )});`,
+        `const { openRules } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "rules", "index.ts"),
+        )});`,
+        `const { openStoreMigration } = await import(${JSON.stringify(
+          join(REPO, "src", "core", "store-migration", "index.ts"),
+        )});`,
+        `const preferenceText = await openRules().preferenceText();`,
+        `const { runAutoTransition } = await openStoreMigration().transition();`,
         // An entry loads the board page step before a dream or worker pass; a session start never does.
         `const boardPage = ${JSON.stringify(trigger)} === "session-start" ? undefined : await PULSE_VIEW_OPERATIONS.boardPage.load(${JSON.stringify(e.configPath)});`,
         `runAutoViewPass({ ...VIEW_PORTS, pulse: VIEW_PULSE, board: VIEW_BOARD, trigger: ${JSON.stringify(trigger)}, configPath: ${JSON.stringify(e.configPath)}, ...(boardPage === undefined ? {} : { boardPage }) });`,

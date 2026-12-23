@@ -610,6 +610,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
+  "RulesPreferenceTextGroup",
   "RulesPersonRulesGroup",
   "RulesDreamPassGroup",
   "RulesDreamScanGroup",
@@ -645,6 +646,7 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
+  preferenceText: { "./preference-body.ts": ["preferencePageBody", "withPreferenceProse"] },
   personRules: {
     "./rule-subject.ts": ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"],
   },

@@ -33,7 +33,7 @@ import { retireDevice } from "../../../src/core/store/device-roster.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { inspectStore, openStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
-import { shouldStartAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
+import { shouldStartAutoLegacyRemoval } from "./fixtures/auto-removal-notice.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
 import { MIGRATION_STEP } from "./fixtures/migrate.ts";
 import * as migrationRecords from "../../../src/core/store-migration/migration-records.ts";
@@ -295,7 +295,7 @@ describe("the cut a later device of a release that recorded none publishes", () 
     try {
       const now = new Date();
       // A start asks for a worker: the cut, not the removal.
-      expect(shouldStartAutoLegacyRemoval(b.vault, undefined, now)).toBe(true);
+      expect(shouldStartAutoLegacyRemoval(b.vault, now)).toBe(true);
       expect(runAutoLegacyRemoval(b.vault, { now })).toBeNull();
       b.use();
       const own = migrationRecords
@@ -303,9 +303,9 @@ describe("the cut a later device of a release that recorded none publishes", () 
         .filter((r) => r.device === "dev-b");
       expect(own).toHaveLength(1);
       // Asked once: the removal itself stays off and the tree stays.
-      expect(
-        shouldStartAutoLegacyRemoval(b.vault, undefined, new Date(now.getTime() + 7_200_000)),
-      ).toBe(false);
+      expect(shouldStartAutoLegacyRemoval(b.vault, new Date(now.getTime() + 7_200_000))).toBe(
+        false,
+      );
       expect(existsSync(join(b.vault, "Brain"))).toBe(true);
     } finally {
       if (saved === undefined) delete process.env[AUTO_LEGACY_REMOVAL_ENV];

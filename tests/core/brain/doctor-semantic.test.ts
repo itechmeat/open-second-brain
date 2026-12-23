@@ -14,7 +14,8 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { computeSemanticHealth, runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { computeSemanticHealth } from "../../../src/core/brain/doctor/semantic-health-check.ts";
+import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
@@ -27,6 +28,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-05-27T00:00:00Z");
@@ -106,6 +108,7 @@ describe("runDoctor semantic health", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -133,6 +136,7 @@ describe("runDoctor semantic health", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -157,6 +161,7 @@ describe("runDoctor semantic health", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -174,6 +179,7 @@ describe("runDoctor semantic health", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -198,7 +204,10 @@ describe("runDoctor semantic health", () => {
       `[[${neg}]]`,
     ]);
 
-    const standalone = computeSemanticHealth(vault, defaultConfigPath(), { now: NOW });
+    const standalone = computeSemanticHealth(vault, defaultConfigPath(), {
+      now: NOW,
+      policy: testRulePolicy,
+    });
     const viaDoctor = runDoctor(
       vault,
       {
@@ -207,6 +216,7 @@ describe("runDoctor semantic health", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

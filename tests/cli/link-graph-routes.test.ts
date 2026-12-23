@@ -80,7 +80,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 379,
+    pin: 378,
     base: 639,
   },
   {
@@ -136,12 +136,12 @@ const OWNED: ReadonlyArray<{
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 502;
+const INBOX_DRAIN_PIN = 501;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 
 /** The figure of a cluster run over an index, and its figure before the link graph door. */
-const CLUSTERS_RUN_PIN = 419;
+const CLUSTERS_RUN_PIN = 418;
 const CLUSTERS_RUN_BASE = 641;
 
 let template: Fixture;

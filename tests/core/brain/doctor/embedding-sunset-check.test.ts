@@ -1,3 +1,4 @@
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The doctor half of the sunset warning (t_e7a226ce).
@@ -18,6 +19,7 @@ import { searchOperations } from "../../../helpers/search-ports.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,10 +92,12 @@ function run(survey: EmbeddingSunsetSurvey, now: Date = NOW): RunResult {
   const uncertain: DoctorUncertainEntry[] = [];
   makeEmbeddingSunsetCheck(survey).run(
     {
+      policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       searchOperations,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       vault,
       now,
       configPath,
@@ -159,10 +163,12 @@ describe("the SHIPPED survey reaches the warning, with no fixture", () => {
     // `makeEmbeddingSunsetCheck()` with no argument: the real table.
     makeEmbeddingSunsetCheck().run(
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         searchOperations,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         vault,
         now: NOW,
         configPath,
@@ -267,10 +273,12 @@ describe("an operator declaration layers over the survey, end to end", () => {
     const uncertain: DoctorUncertainEntry[] = [];
     makeEmbeddingSunsetCheck(survey).run(
       {
+        policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         searchOperations,
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         vault,
         now,
         configPath,

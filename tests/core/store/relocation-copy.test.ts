@@ -50,6 +50,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -74,7 +75,7 @@ describe("a link where the store is copied to", () => {
     const elsewhere = join(a.home, "elsewhere");
     mkdirSync(elsewhere);
     symlinkSync(elsewhere, a.vaultStore, LINK);
-    expect(relocateStore().kind).toBe("refused");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("refused");
     expect(namesUnder(elsewhere)).toEqual([]);
     a.use();
     expect(a.root()).toBe(a.externalStore);
@@ -88,7 +89,7 @@ describe("a link where the store is copied to", () => {
     mkdirSync(elsewhere);
     mkdirSync(a.vaultStore);
     symlinkSync(elsewhere, join(a.vaultStore, "shared"), LINK);
-    expect(relocateStore().kind).toBe("refused");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("refused");
     expect(namesUnder(elsewhere)).toEqual([]);
   });
 });
@@ -101,6 +102,7 @@ describe("what the vault folder holds already", () => {
     // A move cut short after the copy: the vault folder holds this store.
     expect(() =>
       relocateStore({
+        place: migrationSite(),
         atStep: (at) => {
           if (at === RELOCATION_STEP.copied) throw new Error("crash");
         },
@@ -109,7 +111,7 @@ describe("what the vault folder holds already", () => {
     const there = ownEventsShard(a.vaultStore);
     const extra = lateLine(there, "01KZZZZZZZZZZZZZZZZZZZZZZY");
     appendFileSync(there, extra);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     expect(readFileSync(there, "utf8").endsWith(extra)).toBe(true);
   });
 
@@ -128,7 +130,7 @@ describe("what the vault folder holds already", () => {
       return found;
     });
     try {
-      expect(relocateStore().kind).toBe("refused");
+      expect(relocateStore({ place: migrationSite() }).kind).toBe("refused");
     } finally {
       spy.mockRestore();
     }
@@ -151,7 +153,7 @@ describe("what the vault folder holds already", () => {
       real(from, to, seams);
     });
     try {
-      expect(relocateStore().kind).toBe("refused");
+      expect(relocateStore({ place: migrationSite() }).kind).toBe("refused");
     } finally {
       spy.mockRestore();
     }
@@ -172,7 +174,7 @@ describe("a staging folder a run killed mid-copy left", () => {
     mkdirSync(join(stage, "shared", "events"), { recursive: true });
     writeFileSync(join(stage, "shared", "events", "left.jsonl"), "{}\n");
     initStore({ root: a.vaultStore });
-    expect(relocateStore().kind).toBe("refused");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("refused");
     expect(existsSync(stage)).toBe(false);
   });
 });
@@ -185,9 +187,9 @@ describe("a line an older process is still writing when the move runs", () => {
     const old = ownEventsShard(a.externalStore);
     const late = lateLine(old, "01KZZZZZZZZZZZZZZZZZZZZZZX");
     appendFileSync(old, late.slice(0, 40));
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     appendFileSync(old, late.slice(40));
-    expect(carryLateWrites().carried).toBe(1);
+    expect(carryLateWrites(migrationSite()).carried).toBe(1);
     const lines = readFileSync(ownEventsShard(a.vaultStore), "utf8").trimEnd().split("\n");
     expect(lines.filter((l) => l.includes("01KZZZZZZZZZZZZZZZZZZZZZZX"))).toEqual([late.trimEnd()]);
     for (const line of lines) expect(() => JSON.parse(line) as unknown).not.toThrow();
@@ -205,7 +207,7 @@ describe("the vault binding of the old root", () => {
     expect(readVaultBindings().find((b) => b.root === a.externalStore)?.vault).toBe(
       realpathSync(other),
     );
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     expect(readVaultBindings().some((b) => b.root === a.vaultStore)).toBe(false);
   });
 
@@ -213,7 +215,7 @@ describe("the vault binding of the old root", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     expect(readVaultBindings().some((b) => b.root === a.externalStore)).toBe(true);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     expect(readVaultBindings().some((b) => b.root === a.vaultStore)).toBe(true);
   });
 });
@@ -226,6 +228,7 @@ describe("a destination a sync changes while the move runs", () => {
     // A move cut short after the copy: the vault folder holds the shard as it was.
     expect(() =>
       relocateStore({
+        place: migrationSite(),
         atStep: (at) => {
           if (at === RELOCATION_STEP.copied) throw new Error("crash");
         },
@@ -247,7 +250,7 @@ describe("a destination a sync changes while the move runs", () => {
     });
     let outcome;
     try {
-      outcome = relocateStore();
+      outcome = relocateStore({ place: migrationSite() });
     } finally {
       spy.mockRestore();
     }
@@ -263,6 +266,7 @@ describe("a destination a sync changes while the move runs", () => {
     staleHandle(a);
     expect(() =>
       relocateStore({
+        place: migrationSite(),
         atStep: (at) => {
           // The sync puts back an earlier, shorter copy after it was verified.
           if (at === RELOCATION_STEP.bound) truncateSync(ownEventsShard(a.vaultStore), 10);
@@ -288,7 +292,7 @@ describe("a destination a sync changes while the move runs", () => {
       mkdirSync(locks, { recursive: true });
       chmodSync(locks, 0o000);
       try {
-        expect(() => relocateStore()).toThrow();
+        expect(() => relocateStore({ place: migrationSite() })).toThrow();
       } finally {
         chmodSync(locks, 0o700);
       }
@@ -307,15 +311,15 @@ describe("a store missing a partition this machine has held", () => {
     const identity = join(a.externalStore, "private", "store.json");
     const aside = join(a.home, "private-store.json");
     renameSync(identity, aside);
-    const refused = relocateStore();
+    const refused = relocateStore({ place: migrationSite() });
     expect(refused.kind).toBe("refused");
     expect(refused.kind === "refused" ? refused.reason : "").toContain("private");
-    expect(planMoveIntoVault().kind).toBe("refused");
+    expect(planMoveIntoVault({ at: migrationSite() }).kind).toBe("refused");
     expect(existsSync(a.vaultStore)).toBe(false);
     expect(existsSync(join(a.externalStore, STORE_RELOCATED_FILE))).toBe(false);
     // The partition is restored: the move takes both.
     renameSync(aside, identity);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     expect(inspectStore(a.vaultStore)?.partitions).toEqual(new Set(["shared", "private"]));
   });
 });

@@ -14,7 +14,8 @@
  * Both operations carry no vault note content - ids, timestamps, device
  * ids, shard names, hashes and verdicts only - so they answer at every
  * reach; the withheld-row and local-only refusals of the content tools
- * have nothing to refuse here.
+ * have nothing to refuse here. Below local reach the records are read from
+ * the `shared` partition alone, so damage to the `private` one has no row.
  */
 
 import {
@@ -30,6 +31,7 @@ import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { toolPath } from "./device-path.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { contextReach } from "../tool-contract.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
 async function toolBrainAttestations(
@@ -46,6 +48,7 @@ async function toolBrainAttestations(
     );
   }
 
+  const reach = { withholdPrivate: contextReach(ctx) !== TRANSPORT_REACH.local };
   try {
     if (operation === "list") {
       // Name order is time order (the id is the compact UTC instant);
@@ -56,7 +59,7 @@ async function toolBrainAttestations(
       // list, so one corrupted file hides nothing but itself.
       const attestations: Record<string, unknown>[] = [];
       const unreadable: Record<string, string>[] = [];
-      for (const entry of listAttestationRecordFiles(ctx.vault).toReversed()) {
+      for (const entry of listAttestationRecordFiles(ctx.vault, reach).toReversed()) {
         try {
           const record = readAttestationEntry(entry);
           attestations.push({
@@ -83,7 +86,7 @@ async function toolBrainAttestations(
       };
     }
 
-    const newest = listAttestationRecordFiles(ctx.vault).at(-1);
+    const newest = listAttestationRecordFiles(ctx.vault, reach).at(-1);
     if (newest === undefined) return { verified: null };
     const { attestationIndexStampReader } = await (
       await import("../../core/search/index.ts")

@@ -36,9 +36,8 @@
 
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-import { processDirsEnv, stateRootDir } from "../runtime/platform-dirs.ts";
 import { privateWithheld } from "./caller-reach.ts";
 import { STORE_PARTITIONS, type Authority, type StorePartition } from "./constants.ts";
 import type { StoreRecord } from "./envelope.ts";
@@ -55,7 +54,13 @@ import { quarantineStamp } from "./shard-quarantine.ts";
 import { protectionStore, StoreUnavailableError } from "./read/protection-store.ts";
 import { listShards } from "./shard-list.ts";
 import type { StoreInspection } from "./store-open.ts";
-import { partitionDir, blobStamp, pendingBlobStampLines } from "./store-paths.ts";
+import {
+  partitionDir,
+  blobStamp,
+  pendingBlobStampLines,
+  storesStateDir,
+  type StateDirs,
+} from "./store-paths.ts";
 
 export interface LaneFolded {
   readonly fingerprint: string;
@@ -75,6 +80,12 @@ export interface LaneFolded {
    * names no `private` gap ({@link laneStoreFold}).
    */
   readonly partitionUnknown?: true;
+  /**
+   * With {@link LaneFolded.partitionUnknown}: the keys `shared` holds an
+   * entry for, which this view leaves out. Any other key has no entry for
+   * the caller whatever the fold of every partition misses.
+   */
+  readonly withheldKeys?: ReadonlySet<string>;
   /**
    * The authority of the winning record of every key the fold holds a
    * record for, a live entry or a removal: a rewrite that only adds to an
@@ -252,7 +263,7 @@ function sharedView(narrow: LaneFolded, whole: LaneFolded): LaneFolded {
     pendingBlobs: narrow.pendingBlobs,
     // What a content repair holds in quarantine stays held for this caller.
     ...(narrow.quarantined !== undefined ? { quarantined: narrow.quarantined } : {}),
-    ...(unknown ? { partitionUnknown: true as const } : {}),
+    ...(unknown ? { partitionUnknown: true as const, withheldKeys: gone } : {}),
   };
   return remember(view);
 }
@@ -445,11 +456,12 @@ function incompleteFingerprint(
 /**
  * The device-local lock target of the lane file at `path` (`salt` keeps a
  * create lock apart from the page lock). The path is resolved, and case
- * folded on Windows, so two spellings of one file take one lock.
+ * folded on Windows, so two spellings of one file take one lock. It lies in
+ * the state folder `dirs` names (default: this process's).
  */
-export function laneLockTarget(path: string, salt = ""): string {
+export function laneLockTarget(path: string, salt = "", dirs?: StateDirs): string {
   const resolved = resolve(path);
   const spelled = process.platform === "win32" ? resolved.toLowerCase() : resolved;
   const key = createHash("sha256").update(`${salt}${spelled}`).digest("hex").slice(0, 32);
-  return join(stateRootDir(processDirsEnv()), "lane-locks", key);
+  return join(dirname(storesStateDir(dirs)), "lane-locks", key);
 }

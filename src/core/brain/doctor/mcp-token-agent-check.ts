@@ -18,11 +18,7 @@
  */
 
 import { withholdsPrivate } from "./store-check.ts";
-import {
-  isPlaceholderAgentName,
-  listAgentTokensAt,
-  tokenMapReadPath,
-} from "../secrets/token-store.ts";
+import { isPlaceholderAgentName, listAgentTokensAt, tokenMapReadPath } from "../secrets/index.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";

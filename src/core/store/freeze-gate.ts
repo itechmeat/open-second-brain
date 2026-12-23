@@ -279,10 +279,15 @@ const BROKEN_LINK_REASON = `${FREEZE_MARKER_UNREADABLE_REASON} (broken link, `;
 
 const codeOf = (err: unknown): string => (err as NodeJS.ErrnoException | null)?.code ?? "unknown";
 
+/** Whether a look that failed with `err` proves that no marker is there. */
+export function provesNoMarker(err: unknown): boolean {
+  return ABSENT_CODES.has(codeOf(err));
+}
+
 /** The marker a failed look stands for: none when the failure proves absence, else a freeze. */
 function markerOfFailedLook(err: unknown): FreezeMarker | null {
+  if (provesNoMarker(err)) return null;
   const code = codeOf(err);
-  if (ABSENT_CODES.has(code)) return null;
   return Object.freeze({
     ...UNREADABLE_MARKER,
     reason: `${FREEZE_MARKER_UNREADABLE_REASON} (${code})`,

@@ -43,6 +43,9 @@ import { REMOTE_DENY_VISIBILITY_TOKEN, normToken, pageVisibility } from "../../g
 
 export const BRAIN_EXPORT_SCHEMA_VERSION = 1 as const;
 
+/** The schema version of the bank bundle, one for its export and its import. */
+export const BANK_BUNDLE_SCHEMA_VERSION = "1";
+
 /** The rules operations the walk over the preferences reads from its caller. */
 export type PreferenceRowPort = Pick<RulesPagesGroup, "legacyMemoryPage" | "storeMemoryPages"> &
   Pick<RulesPreferencesGroup, "parsePreferenceMeta">;

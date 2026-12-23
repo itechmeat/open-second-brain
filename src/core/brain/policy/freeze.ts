@@ -53,6 +53,7 @@ import {
 } from "../freeze-marker.ts";
 import { appendLogEvent, type BrainLogEntry } from "../log.ts";
 import { isoSecondAt } from "../../paths/index.ts";
+import { isMachineStateRelocated } from "../../state/machine-state.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 
@@ -152,7 +153,9 @@ export function freezeVault(vault: string, opts: FreezeVaultOptions): FreezeVaul
     device_id: deviceId,
     reason: opts.reason ?? "",
   });
-  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`);
+  // The vault's marker is for everyone the vault is for, a switched machine's for its owner.
+  const closed = isMachineStateRelocated(vault) ? { mode: 0o600 } : {};
+  atomicWriteFileSync(path, `${JSON.stringify(marker, null, 2)}\n`, closed);
 
   const entry: BrainLogEntry = {
     timestamp: marker.frozen_at,

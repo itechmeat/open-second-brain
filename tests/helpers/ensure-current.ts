@@ -2,7 +2,6 @@
 import * as real from "../../src/core/maintenance/ensure-current.ts";
 import { storeMigrationHost } from "../../src/cli/store-migration-host.ts";
 import type { EnsureCurrentOptions } from "../../src/core/maintenance/ensure-current.ts";
-import { VIEW_WRITER_ROLE } from "./view-writer.ts";
 
 export const {
   AUTO_MIGRATION_SPAWN,
@@ -27,6 +26,6 @@ export function ensureVaultCurrent(
 ): ReturnType<typeof real.ensureVaultCurrent> {
   return real.ensureVaultCurrent(vault, {
     ...options,
-    storeMigrationHost: options.storeMigrationHost ?? storeMigrationHost(VIEW_WRITER_ROLE),
+    storeMigrationHost: options.storeMigrationHost ?? storeMigrationHost,
   });
 }

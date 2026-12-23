@@ -5,9 +5,18 @@
  * groups a notes tool hands over load here the same way.
  */
 
+import type {
+  EntityAliasVerdictPort,
+  DoctorReadsPort,
+  DoctorRepairPort,
+  DoctorDreamPort,
+  DoctorMigrationPort,
+  DoctorBoardPort,
+  DoctorTopicsPort,
+  DoctorViewPort,
+  DoctorUpkeepPort,
+} from "../core/brain/doctor/index.ts";
 import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
-import type { BoardNamesGroup } from "../core/board/index.ts";
-import type { TopicsViewWriterGroup } from "../core/topics/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../core/brain/policy/index.ts";
 import type {
   BasenameReadPolicy,
@@ -36,6 +45,7 @@ import type {
   StoreMemoryPort,
   LaneTaskBuildOptions,
   PageLintPolicy,
+  DreamPassMigration,
 } from "../core/upkeep/index.ts";
 import type { SnapshotHygieneScan } from "../core/brain/temporal/operator-snapshot.ts";
 import {
@@ -86,6 +96,27 @@ export async function policyGroups<K extends PolicyGroupName>(
 ): Promise<PolicyGroupsOf<K>> {
   const { openPolicy } = await import("../core/brain/policy/index.ts");
   return openPolicy({ vault: null, configPath: "unused" }).groups(...names);
+}
+
+/**
+ * What a live dream pass takes of the store migration, loaded before the pass
+ * begins: the import of late legacy writes its view step runs, with the
+ * preference bodies it takes, and the repair of misfiled lane ids.
+ */
+export async function loadTransitionImport(): Promise<DreamPassMigration> {
+  const { openRules } = await import("../core/rules/index.ts");
+  const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
+  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { repairLaneEntryIds, runAutoTransition } = await openStoreMigration().groups(
+    "laneRepair",
+    "transition",
+  );
+  const { importLateWrites } = viewPassSteps({
+    preferenceText: { preferencePageBody, withPreferenceProse },
+    runAutoTransition,
+  });
+  return { importLateWrites, repairLaneEntryIds };
 }
 
 /** The schema pack read and the write binding check the submit of a write session reads. */
@@ -199,6 +230,35 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
+/** What a pass and a repair of the doctor read of the store migration. */
+async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
+  const migration = await (
+    await import("../core/store-migration/index.ts")
+  )
+    .openStoreMigration()
+    .groups("diagnostics", "report", "sizes");
+  return {
+    AUTO_MIGRATION_STATE: migration.AUTO_MIGRATION_STATE,
+    autoMigrationReport: migration.autoMigrationReport,
+    cohortStatusHere: migration.cohortStatusHere,
+    describeBytes: migration.describeBytes,
+    interruptedSwitch: migration.interruptedSwitch,
+    legacyDeviceEvidence: migration.legacyDeviceEvidence,
+    legacyTreeRemovedRecords: migration.legacyTreeRemovedRecords,
+    migrationDir: migration.migrationDir,
+    migrationStoreHere: migration.migrationStoreHere,
+    misfiledLaneIds: migration.misfiledLaneIds,
+    ownMigrationRunRead: migration.ownMigrationRunRead,
+    readSelfHealUpgradeLock: migration.readSelfHealUpgradeLock,
+    readSyncCopiesArchive: migration.readSyncCopiesArchive,
+    relocationSurface: migration.relocationSurface,
+    selfHealUpgradeLockPath: migration.selfHealUpgradeLockPath,
+    standingDoneRecords: migration.standingDoneRecords,
+    syncCopiesListPath: migration.syncCopiesListPath,
+    treeBytes: migration.treeBytes,
+  };
+}
+
 /** The review of topics a digest shows, with the queue operations its read and its check take. */
 export async function digestTopicReview(): Promise<DigestTopicReview> {
   const { openTopics } = await import("../core/topics/index.ts");
@@ -215,11 +275,17 @@ export async function digestTopicReview(): Promise<DigestTopicReview> {
 }
 
 /**
- * The record views, the notes operations and the link graph operations the
- * doctor pass reads, with the operations of the work queue registered.
+ * What the doctor pass reads from other modules: the diagnostic groups of
+ * the settings, the rules, the claims and the search index, three groups of
+ * upkeep, the reads of the store migration, the record views, the notes
+ * operations and the link graph operations, with the operations of the work
+ * queue registered.
  */
 export async function doctorReadOperations(): Promise<
-  BasenameReadPolicy &
+  DoctorReadsPort &
+    DoctorUpkeepPort &
+    DoctorMigrationPort &
+    BasenameReadPolicy &
     RetiredReadPolicy &
     NotesRecordReadsGroup &
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
@@ -229,26 +295,33 @@ export async function doctorReadOperations(): Promise<
     StoreMemoryPort &
     PayloadReferencesPort &
     RulesDreamScanGroup &
+    DoctorDreamPort &
+    DoctorTopicsPort &
     DreamStatusOperations["decisions"] &
     DreamStatusOperations["settings"] &
-    Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter"> &
-    Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking">
+    DoctorViewPort &
+    DoctorBoardPort
 > {
   // The doctor reads the work queue, and reads from the registry who answers
-  // each item: the topics register first and the board after them.
+  // each item: the rollups of the dream register first, with its reads, then
+  // the topics and the board after them.
+  const dreamReads = await openDream().diagnostics();
   const { openTopics } = await import("../core/topics/index.ts");
-  await (await openTopics().work()).registerTopicWork();
-  const role = await openTopics().viewWriter();
+  const topics = openTopics();
+  await (await topics.work()).registerTopicWork();
+  const titles = await topics.titles();
+  const role = await topics.viewWriter();
   const { openBoard } = await import("../core/board/index.ts");
-  const boardNames = await openBoard().names();
+  const board = await openBoard().groups("names", "health");
+  const view = await (await import("../core/view/index.ts")).openView().writerFacts();
   await import("../core/maintenance/board-dream-work.ts");
   const { loadDreamStatusOperations } = await openDream().operations();
-  const { decisions, settings } = await loadDreamStatusOperations();
+  const { decisions } = await loadDreamStatusOperations();
   const rules = await (
     await import("../core/rules/index.ts")
   )
     .openRules()
-    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
+    .groups("diagnosticReads", "dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../core/brain/link-graph/index.ts")
   )
@@ -259,12 +332,160 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
-  const payloads = await (await import("../core/upkeep/index.ts")).openUpkeep().payloads();
+  const claims = await (await import("../core/claims/index.ts")).openClaims().diagnosticReads();
+  const search = await (await import("../core/search/index.ts")).openSearch().diagnostics();
+  const settings = await (
+    await import("../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSettings();
+  const upkeep = await (
+    await import("../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .groups("payloads", "staleDependencies", "storageSizes");
+  const storeReads = await doctorMigrationReads();
   return {
+    topicKey: dreamReads.topicKey,
+    requireDreamScanOperations: dreamReads.requireDreamScanOperations,
+    scanInboxForArchive: dreamReads.scanInboxForArchive,
+    WORKRUN_PHASE: dreamReads.WORKRUN_PHASE,
+    scanDanglingWorkruns: dreamReads.scanDanglingWorkruns,
+    DREAM_OWNER_COMMAND: dreamReads.DREAM_OWNER_COMMAND,
+    DREAM_OWNER_HERE_COMMAND: dreamReads.DREAM_OWNER_HERE_COMMAND,
+    configuredAgentName: dreamReads.configuredAgentName,
+    dreamOwnerStatus: dreamReads.dreamOwnerStatus,
+    resolveDreamAgentConfig: dreamReads.resolveDreamAgentConfig,
+    dreamAgentStateDir: dreamReads.dreamAgentStateDir,
+    dreamAgentVerification: dreamReads.dreamAgentVerification,
+    readDreamAgentLastRun: dreamReads.readDreamAgentLastRun,
+    DREAM_QUEUE_COMMAND: dreamReads.DREAM_QUEUE_COMMAND,
+    DREAM_WORK_BACKLOG_MS: dreamReads.DREAM_WORK_BACKLOG_MS,
+    describeWaitingGroup: dreamReads.describeWaitingGroup,
+    queueStatus: dreamReads.queueStatus,
+    requireDecisionReads: dreamReads.requireDecisionReads,
+    waitingByOperation: dreamReads.waitingByOperation,
+    DREAM_REPLAY_COMMAND: dreamReads.DREAM_REPLAY_COMMAND,
+    daysBehind: dreamReads.daysBehind,
+    readConfiguredReplay: dreamReads.readConfiguredReplay,
+    DreamReplayUnreadableError: dreamReads.DreamReplayUnreadableError,
+    policyDigest: dreamReads.policyDigest,
+    windowBounds: dreamReads.windowBounds,
+    replayWaitsForSync: dreamReads.replayWaitsForSync,
+    DREAM_AUTO_ENV: dreamReads.DREAM_AUTO_ENV,
+    dreamDayStatus: dreamReads.dreamDayStatus,
+    isDecisionPageInput: titles.isDecisionPageInput,
+    pageReadComplete: titles.pageReadComplete,
+    privateDecisionTitlesOf: titles.privateDecisionTitlesOf,
+    ...storeReads,
+    BRAIN_SESSION_PAYLOAD_DEFAULTS: settings.BRAIN_SESSION_PAYLOAD_DEFAULTS,
+    brainConfigExists: settings.brainConfigExists,
+    denyRulesOutside: settings.denyRulesOutside,
+    INJECT_BUDGET_CHARS_DEFAULT: settings.INJECT_BUDGET_CHARS_DEFAULT,
+    loadBrainConfig: settings.loadBrainConfig,
+    loadBrainConfigDetailedAt: settings.loadBrainConfigDetailedAt,
+    loadPermissionsDocument: settings.loadPermissionsDocument,
+    loadPermissionsDocumentForAt: settings.loadPermissionsDocumentForAt,
+    PERMISSIONS_DOCUMENT_REL: settings.PERMISSIONS_DOCUMENT_REL,
+    PERMISSIONS_SETTING_LABEL: settings.PERMISSIONS_SETTING_LABEL,
+    PermissionsDocumentError: settings.PermissionsDocumentError,
+    readSettingsInStore: settings.readSettingsInStore,
+    resolveEmbeddingSunsetDeclaration: settings.resolveEmbeddingSunsetDeclaration,
+    resolveHealth: settings.resolveHealth,
+    resolveLessonsPromotionScopes: settings.resolveLessonsPromotionScopes,
+    resolveSessionPayloadPolicy: settings.resolveSessionPayloadPolicy,
+    resolveStorage: settings.resolveStorage,
+    resolveVaultScopeAt: settings.resolveVaultScopeAt,
+    STORE_SETTINGS_SOURCE: settings.STORE_SETTINGS_SOURCE,
+    storedPermissionsText: settings.storedPermissionsText,
+    walkVaultScopeAt: settings.walkVaultScopeAt,
+    archiveEnabled: rules.archiveEnabled,
+    BrainStatusFolderMismatchError: rules.BrainStatusFolderMismatchError,
+    buildCaptureBoundary: rules.buildCaptureBoundary,
+    checkInstructionFileCeiling: rules.checkInstructionFileCeiling,
+    compiledDigestPath: rules.compiledDigestPath,
+    computeActiveBudgetPressure: rules.computeActiveBudgetPressure,
+    computeTrustVerdict: rules.computeTrustVerdict,
+    computeVerificationDelta: rules.computeVerificationDelta,
+    INBOX_FOLDER_STATES: rules.INBOX_FOLDER_STATES,
+    lessonIdsInBlockBody: rules.lessonIdsInBlockBody,
+    LESSONS_APPROVALS_FILE: rules.LESSONS_APPROVALS_FILE,
+    lessonsApprovalsPath: rules.lessonsApprovalsPath,
+    parsePreference: rules.parsePreference,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseRetiredMeta: rules.parseRetiredMeta,
+    parseStoreSignal: rules.parseStoreSignal,
+    planLessonsBlock: rules.planLessonsBlock,
+    readCommitmentTier: rules.readCommitmentTier,
+    readLessonApprovals: rules.readLessonApprovals,
+    readRemovalMarker: rules.readRemovalMarker,
+    readRuleSubjects: rules.readRuleSubjects,
+    ruleSummaryOf: rules.ruleSummaryOf,
+    selectArchivableSignals: rules.selectArchivableSignals,
+    signalPageRaw: rules.signalPageRaw,
+    storeMemoryPage: rules.storeMemoryPage,
+    storePreferenceRecords: rules.storePreferenceRecords,
+    storeSignalRecords: rules.storeSignalRecords,
+    validateCommitmentTier: rules.validateCommitmentTier,
+    anyDiffersOnlyByQuoteVariant: claims.anyDiffersOnlyByQuoteVariant,
+    BRAIN_CONFIG_TARGET: claims.BRAIN_CONFIG_TARGET,
+    buildEntityIndex: claims.buildEntityIndex,
+    conflictClaimants: claims.conflictClaimants,
+    entityIndexOver: claims.entityIndexOver,
+    ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
+    ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
+    ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+    entityLexicalAliasCandidates: claims.entityLexicalAliasCandidates,
+    entityStatusInScope: claims.entityStatusInScope,
+    findMalformedEntityLabels: claims.findMalformedEntityLabels,
+    isPersonCategory: claims.isPersonCategory,
+    listDeadEnds: claims.listDeadEnds,
+    normalizeEntityName: claims.normalizeEntityName,
+    PERSON_NICKNAMES_ARTIFACT_REL: claims.PERSON_NICKNAMES_ARTIFACT_REL,
+    resolveEntitySemanticDedupConfig: claims.resolveEntitySemanticDedupConfig,
+    resolvePersonDerivedIndex: claims.resolvePersonDerivedIndex,
+    schemaMutationAuditDir: claims.schemaMutationAuditDir,
+    assertHttpEgressEndpoint: search.assertHttpEgressEndpoint,
+    chunkHoldExclusion: search.chunkHoldExclusion,
+    classifyEmbeddingSunset: search.classifyEmbeddingSunset,
+    classifyRerankSunset: search.classifyRerankSunset,
+    EMBEDDING_SUNSET: search.EMBEDDING_SUNSET,
+    EMBEDDING_SUNSET_SOURCE: search.EMBEDDING_SUNSET_SOURCE,
+    EMBEDDING_SUNSET_SURVEY: search.EMBEDDING_SUNSET_SURVEY,
+    EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS: search.EMBEDDING_SUNSET_SURVEY_HORIZON_DAYS,
+    EMBEDDING_SUNSET_UNDETERMINED_REASON: search.EMBEDDING_SUNSET_UNDETERMINED_REASON,
+    extractEntities: search.extractEntities,
+    heldChunkDocCensus: search.heldChunkDocCensus,
+    LAST_INDEXED_AT_STATE_KEY: search.LAST_INDEXED_AT_STATE_KEY,
+    loadRerankRegistry: search.loadRerankRegistry,
+    LOCAL_EMBEDDING_MODEL: search.LOCAL_EMBEDDING_MODEL,
+    readFreshenState: search.readFreshenState,
+    readPendingVectorCensus: search.readPendingVectorCensus,
+    RERANK_SUNSET_SURVEY: search.RERANK_SUNSET_SURVEY,
+    resolveSearchConfig: search.resolveSearchConfig,
+    staleBaseline: search.staleBaseline,
+    staleEmbeddings: search.staleEmbeddings,
+    summarizeRecallTelemetry: search.summarizeRecallTelemetry,
+    withReadonlyIndex: search.withReadonlyIndex,
+    auditStaleDependencies: upkeep.auditStaleDependencies,
+    buildPayloadInventory: upkeep.buildPayloadInventory,
+    findOversizedContinuityRows: upkeep.findOversizedContinuityRows,
+    isNameablePlace: upkeep.isNameablePlace,
+    outsideReferences: upkeep.outsideReferences,
+    forecastStorageUsage: upkeep.forecastStorageUsage,
+    measureStorageUsage: upkeep.measureStorageUsage,
+    StaleDependencyReadError: upkeep.StaleDependencyReadError,
+    STORAGE_FORECAST_TIER: upkeep.STORAGE_FORECAST_TIER,
     VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
     foldViewWriter: role.foldViewWriter,
-    chooseBoardFamilyNames: boardNames.chooseBoardFamilyNames,
-    entryTaking: boardNames.entryTaking,
+    chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+    entryTaking: board.entryTaking,
+    captureHealth: board.captureHealth,
+    VIEW_PASS_KIND: view.VIEW_PASS_KIND,
+    VIEW_RENDER_KIND: view.VIEW_RENDER_KIND,
+    VIEW_WRITER_HERE_COMMAND: view.VIEW_WRITER_HERE_COMMAND,
+    VIEW_WRITER_SILENCE_DAYS: view.VIEW_WRITER_SILENCE_DAYS,
+    VIEW_WRITER_SILENCE_MS: view.VIEW_WRITER_SILENCE_MS,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
@@ -272,12 +493,10 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     memoryFromStore: rules.memoryFromStore,
     resolveVault,
-    outsideReferences: payloads.outsideReferences,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
     buildChainLookup: rules.buildChainLookup,
     legacyMemoryPage: rules.legacyMemoryPage,
-    parsePreferenceMeta: rules.parsePreferenceMeta,
     parseSignalPage: rules.parseSignalPage,
     storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
@@ -294,7 +513,31 @@ export async function doctorReadOperations(): Promise<
     decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
     mayShareRecord: decisions.mayShareRecord,
     resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
-    loadBrainConfig: settings.loadBrainConfig,
+  };
+}
+
+/** What a repair and a remediation take beyond the pass: the rule writers and the repair codes. */
+export async function doctorRepairOperations(): Promise<DoctorRepairPort> {
+  const work = await (await import("../core/rules/index.ts")).openRules().diagnosticWork();
+  const signals = await (
+    await import("../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .diagnosticSignals();
+  return {
+    storePreferenceRecords: work.storePreferenceRecords,
+    memoryFromStore: work.memoryFromStore,
+    storeMemoryPageAt: work.storeMemoryPageAt,
+    routePreferencePage: work.routePreferencePage,
+    preferenceLockTarget: work.preferenceLockTarget,
+    preferencesStoreOnly: work.preferencesStoreOnly,
+    loadPreference: work.loadPreference,
+    parsePreference: work.parsePreference,
+    preferencePrivacy: work.preferencePrivacy,
+    preferenceStoreRecords: work.preferenceStoreRecords,
+    storeFieldsOf: work.storeFieldsOf,
+    REPAIR_CODE: signals.REPAIR_CODE,
+    resolveSignal: signals.resolveSignal,
   };
 }
 
@@ -515,6 +758,30 @@ export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
   };
 }
 
+/** The operations of the decision model a verdict on duplicates calls. */
+const decisionOperations: DedupVerdictPort["decisionOperations"] = async () => {
+  const {
+    advisoryDecisionConfig,
+    advisoryUseActive,
+    pageEgressFacts,
+    DEDUP_QUESTIONS,
+    orderByVerdicts,
+    runPairVerdicts,
+  } = await (
+    await import("../core/decision-model/index.ts")
+  )
+    .openDecisionModel()
+    .groups("advisory", "questions", "verdicts");
+  return {
+    advisoryDecisionConfig,
+    advisoryUseActive,
+    pageEgressFacts,
+    DEDUP_QUESTIONS,
+    orderByVerdicts,
+    runPairVerdicts,
+  };
+};
+
 /** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
 export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
   return {
@@ -522,28 +789,21 @@ export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort 
     parsePreference: scan.parsePreference,
     parsePreferenceMeta: scan.parsePreferenceMeta,
     storePagesIn: scan.storePagesIn,
-    decisionOperations: async () => {
-      const {
-        advisoryDecisionConfig,
-        advisoryUseActive,
-        pageEgressFacts,
-        DEDUP_QUESTIONS,
-        orderByVerdicts,
-        runPairVerdicts,
-      } = await (
-        await import("../core/decision-model/index.ts")
-      )
-        .openDecisionModel()
-        .groups("advisory", "questions", "verdicts");
-      return {
-        advisoryDecisionConfig,
-        advisoryUseActive,
-        pageEgressFacts,
-        DEDUP_QUESTIONS,
-        orderByVerdicts,
-        runPairVerdicts,
-      };
-    },
+    decisionOperations,
+  };
+}
+
+/** What the verdicts on alias candidates read; the decision operations load only for a candidate. */
+export function entityAliasVerdictOperations(
+  reads: Omit<EntityAliasVerdictPort, "decisionOperations">,
+): EntityAliasVerdictPort {
+  return {
+    ENTITY_STATUS_SCOPE: reads.ENTITY_STATUS_SCOPE,
+    buildEntityIndex: reads.buildEntityIndex,
+    decisionOperations,
+    entityLexicalAliasCandidates: reads.entityLexicalAliasCandidates,
+    entityStatusInScope: reads.entityStatusInScope,
+    resolveEntitySemanticDedupConfig: reads.resolveEntitySemanticDedupConfig,
   };
 }
 

@@ -268,10 +268,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/store-migration/auto-transition.ts",
-      "until": "core/store-migration claims this file and the import uses its door"
-    },
-    {
       "imports": "core/store/caller-reach.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

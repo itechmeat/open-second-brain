@@ -6,28 +6,23 @@
  * the store-only mode reads it. A backup-class surface (secrets, signing
  * keys, checkpoints, lockfiles) lives there after the switch as well as in
  * the verified backup. A rebuildable surface (the search index and the
- * caches) is not copied: the switched machine rebuilds it in its own place. The originals stay in the legacy tree, which
- * leaves the vault only through the removal step (task 2.5) and is
- * archived then, never deleted.
+ * caches) is not copied: the switched machine rebuilds it in its own place.
+ * The freeze marker is carried by the switch itself (`freeze-carry.ts`).
+ * The originals stay in the legacy tree, which leaves the vault only
+ * through the removal step (task 2.5) and is archived then, never deleted.
  */
 
 import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { requireOwnerProtection } from "../paths/index.ts";
-import type { OwnerProtection } from "../paths/index.ts";
+import { requireOwnerCopies, type OwnerCopies } from "./destinations.ts";
 import type { CatalogueEntry } from "./catalogue.ts";
 import { DESTINATION_KIND } from "./destinations.ts";
 import { MIGRATION_LOCAL_DIR as LOCAL_DIR } from "../state/layout.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-  secretFolderOf,
-} from "../brain/secrets/owner-only-copy.ts";
 import { atomicCopyFileSync } from "../fs-atomic.ts";
 import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { SWITCHED_SKILLS_DIR } from "../surface/skills-dir.ts";
+import { secretFolderOf, SWITCHED_SKILLS_DIR } from "../brain/path-constants.ts";
 
 function filesBelow(path: string): string[] {
   let stat;
@@ -67,16 +62,16 @@ export function moveDeviceLocalState(
   vault: string,
   catalogue: ReadonlyArray<CatalogueEntry>,
   migrationDir: string,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
 ): string[] {
-  requireOwnerProtection(protectToOwner);
+  requireOwnerCopies(owner);
   const copied: string[] = [];
   const root = join(migrationDir, LOCAL_DIR);
   let rootReady = false;
   for (const entry of catalogue) {
     const to = entry.mapping.destination.to;
     if (to !== DESTINATION_KIND.deviceLocal && to !== DESTINATION_KIND.backup) continue;
-    if (entry.mapping.rebuildable === true) continue;
+    if (entry.mapping.rebuildable === true || entry.mapping.atSwitch === true) continue;
     for (const locator of entry.locators) {
       if (locator.shape !== "tree") continue;
       // A device-local locator with a grammar names rows, not files to copy;
@@ -86,10 +81,10 @@ export function moveDeviceLocalState(
         const rel = relative(vault, file).split(sep).join("/");
         const target = join(root, ...rel.split("/"));
         // Secrets and signing keys among them: owner-only whatever mode
-        // the source had (`owner-only-copy.ts`).
-        if (!rootReady) ensureOwnerOnlyRoot(root, protectToOwner);
+        // the source had (`OwnerCopies`).
+        if (!rootReady) owner.ensureOwnerOnlyRoot(root, owner.protectToOwner);
         rootReady = true;
-        copyOwnerOnly(file, target, root, protectToOwner);
+        owner.copyOwnerOnly(file, target, root, owner.protectToOwner);
         if (sha256HexOfFile(target) !== sha256HexOfFile(file)) {
           throw new LocalStateMoveError(`the device-local copy of ${rel} does not match it`);
         }
@@ -110,7 +105,7 @@ export function copyStateFile(
   from: string,
   root: string,
   rel: string,
-  protectToOwner: OwnerProtection,
+  owner: OwnerCopies,
   prepared: Set<string>,
 ): void {
   const to = join(root, ...rel.split("/"));
@@ -126,10 +121,10 @@ export function copyStateFile(
   const folder = join(root, ...secret.split("/"));
   if (!prepared.has(folder)) {
     mkdirSync(dirname(folder), { recursive: true });
-    ensureOwnerOnlyRoot(folder, protectToOwner);
+    owner.ensureOwnerOnlyRoot(folder, owner.protectToOwner);
     prepared.add(folder);
   }
-  copyOwnerOnly(from, to, folder, protectToOwner, { expectBefore: null });
+  owner.copyOwnerOnly(from, to, folder, owner.protectToOwner, { expectBefore: null });
 }
 
 /** What {@link placeVaultFiles} did with each legacy file. */

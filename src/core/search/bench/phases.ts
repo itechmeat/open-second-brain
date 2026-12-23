@@ -51,7 +51,7 @@ import {
   type RecallFailure,
 } from "./failure-modes.ts";
 import { fixtureHash, materializeBenchVault } from "./fixture.ts";
-import { runJudge } from "./judge.ts";
+import { type JudgeCommand, runJudge } from "./judge.ts";
 import { LONGMEMEVAL_SUITE_NAME, RECALL_INJECT_MAX_NOTES } from "../vocabulary.ts";
 import { scoreLongMemEvalRecall } from "./longmemeval.ts";
 import {
@@ -69,7 +69,11 @@ import {
   type BenchSuiteCapabilities,
   type BenchSuiteReceipt,
 } from "./types.ts";
-import type { PlatformDirsEnv, OwnerProtection } from "../../paths/index.ts";
+import {
+  requirePolicyOperations,
+  type OwnerProtection,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 
 /**
  * The reach the benchmark harness runs its queries at.
@@ -87,8 +91,9 @@ const BENCH_REACH = TRANSPORT_REACH.local;
 const STANDING_INSTRUCTION_CATEGORY = "standing_instruction";
 
 /**
- * The delivery operations the benchmark drives, supplied by host or entry
- * code so the bench phases import no later domain module.
+ * The delivery operations the benchmark drives and the call of its judge
+ * command, supplied by host or entry code so the bench phases import no
+ * later domain module and start no process.
  */
 export interface BenchHost {
   readonly listAttentionFlows: (
@@ -130,6 +135,8 @@ export interface BenchHost {
     retriever: (query: string) => Promise<RecallResultSet>,
     options: { readonly confidenceFloor?: number },
   ) => Promise<RecallInjectDecision>;
+  /** Runs the configured judge command and returns its answer. */
+  readonly runJudgeCommand: JudgeCommand;
 }
 
 export interface BenchRunOptions {
@@ -291,6 +298,8 @@ export function benchMachineConfigPath(vault: string): string {
 const JUDGE_EVIDENCE_EXCERPT_CHARS = 800;
 
 export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport> {
+  // The judge runs last, so a missing call is refused before the run begins.
+  requirePolicyOperations(opts.host, ["runJudgeCommand"], "runMemoryBench");
   // Refused BEFORE any run state exists (pr-250 review, L9): the floor
   // routes into the shared surfacing calculator, whose own contract
   // refuses out-of-range values per question - so an out-of-range floor
@@ -522,7 +531,7 @@ export async function runMemoryBench(opts: BenchRunOptions): Promise<BenchReport
       return [[question.id, input] as const];
     }),
   );
-  const judge = runJudge(opts.judgeCmd, results, judgeInputs);
+  const judge = runJudge(opts.host.runJudgeCommand, opts.judgeCmd, results, judgeInputs);
   const report = buildReport(run, opts.fixture, results, judge, embeddings, longmemeval);
   // The trace guard, SECOND pass: the assembled report must agree with
   // the trace it was built from (same aggregation, including the

@@ -81,6 +81,7 @@ import type { BrainConfig } from "../../src/core/brain/types.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import type { SearchGroupsOf } from "../../src/core/search/index.ts";
+import { processFacts } from "../../src/core/runtime/process-identity.ts";
 
 /** Sub-body identifiers recorded per injection. Structural, not content-derived. */
 export const SOURCE_SCOPED_RULES = RECEIPT_ITEM_SCOPED_RULES;
@@ -405,8 +406,9 @@ export function assembleActiveContext(
   // the session consumes exactly that one below.
   // A session that died while it consumed the notice gave nothing back:
   // what it claimed is put back first, so this start shows it.
-  if (startsSession) recoverClaimedAutoMigrationNotices(vault);
-  const pending = startsSession ? readAutoMigrationNotice(vault) : null;
+  const here = { dirs: processDirsEnv(), ...processFacts() };
+  if (startsSession) recoverClaimedAutoMigrationNotices(vault, here);
+  const pending = startsSession ? readAutoMigrationNotice(vault, here) : null;
   const notices = collectRuntimeNotices(
     vault,
     {
@@ -452,7 +454,7 @@ export function assembleActiveContext(
   // drops it from its text, so it is shown once.
   let shown = notices;
   if (startsSession && notices.some((n) => n.code === STORE_MIGRATION_DONE_NOTICE)) {
-    const consumed = pending !== null && consumeAutoMigrationNotice(vault, pending.at);
+    const consumed = pending !== null && consumeAutoMigrationNotice(vault, here, pending.at);
     if (!consumed) shown = notices.filter((n) => n.code !== STORE_MIGRATION_DONE_NOTICE);
   }
   const noticesBlock = renderRuntimeNotices(shown);

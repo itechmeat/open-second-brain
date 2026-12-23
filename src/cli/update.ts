@@ -78,13 +78,13 @@ import "../core/install/adapters/opencode.ts";
 import "../core/install/adapters/pi.ts";
 
 import { runUpdate, type UpdateResult, type UpdateTargetResult } from "../core/install/update.ts";
-import { storeMigrationHost, viewWriterRole } from "./store-migration-host.ts";
+import { storeMigrationHost, storeMigrationSite } from "./store-migration-host.ts";
 import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import {
-  describeUpdateStoreMigration,
-  updateStoreMigration,
+  openStoreMigration,
+  type StoreMigrationGroupsOf,
   type UpdateStoreMigration,
-} from "../core/store-migration/update-step.ts";
+} from "../core/store-migration/index.ts";
 import type { InstallEnv, VerifyResult } from "../core/install/types.ts";
 import {
   describePulseWatchRestart,
@@ -96,6 +96,7 @@ import {
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   describeSharedUpdate,
+  loadSharedUpdateStep,
   sharedUpdateStep,
   type SharedUpdateReport,
 } from "./shared-update.ts";
@@ -206,6 +207,9 @@ function statusIcon(status: UpdateTargetResult["status"]): string {
 function renderResult(
   result: UpdateResult,
   storeMigration: UpdateStoreMigration,
+  {
+    describeUpdateStoreMigration,
+  }: Pick<StoreMigrationGroupsOf<"update">, "describeUpdateStoreMigration">,
   watchUnit: PulseWatchUnitResult,
   watchRestart: PulseWatchRestart,
   cliLinks: CliLinksReport | null,
@@ -325,15 +329,20 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     return 2;
   }
 
+  // Loaded before the update writes: afterwards the files on disk may be another release's.
+  const migrationStep = await openStoreMigration().update();
+  const migrationHost = await storeMigrationHost();
+  const sharedModule = await import("./mcp-shared.ts");
+  await loadSharedUpdateStep(process.env);
   const result = runUpdate(defaultRegistry, env, {
     dryRun: args.dryRun,
     force: args.force,
     target: args.target,
   });
 
-  const storeMigration = updateStoreMigration(env.vault, {
-    host: storeMigrationHost(await viewWriterRole()),
-    configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
+  const storeMigration = migrationStep.updateStoreMigration(env.vault, {
+    host: migrationHost,
+    at: storeMigrationSite(env.env["OPEN_SECOND_BRAIN_CONFIG"]!),
     skip: args.skipStoreMigration,
     dryRun: args.dryRun,
     progress: (line) => process.stderr.write(`store migration: ${line}\n`),
@@ -349,7 +358,6 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   // serves its sessions until they end; the watch service starts again for
   // this version when one of them ran it (`./shared-update.ts`).
   const configPath = env.env["OPEN_SECOND_BRAIN_CONFIG"]!;
-  const sharedModule = await import("./mcp-shared.ts");
   const sharedMcp = await sharedUpdateStep(
     {
       configPath,
@@ -386,6 +394,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   renderResult(
     result,
     storeMigration,
+    migrationStep,
     watchUnit,
     watchRestart,
     cliLinks,

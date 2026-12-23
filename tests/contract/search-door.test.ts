@@ -370,7 +370,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   },
   "./store.ts": { values: ["Store"], types: ["Store"] },
   "./store/brain-records.ts": { values: ["getRecord", "headSeq", "ownRecordsTail"], types: [] },
-  "./store/chunks.ts": { values: [], types: ["ChunkHoldExclusion"] },
+  "./embeddings/sunset.ts": {
+    values: [],
+    types: ["EmbeddingSunsetSurvey", "EmbeddingSunsetVerdict"],
+  },
+  "./store/chunks.ts": { values: [], types: ["ChunkHoldExclusion", "HeldChunkDocRow"] },
   "./store/documents.ts": { values: [], types: ["DocumentInput"] },
   "./store/embedding-abi.ts": {
     values: [
@@ -467,54 +471,14 @@ const LOAD_TIME_VALUES: Readonly<Record<string, ReadonlyArray<string>>> = {
 
 /** The shipped files that reach an inner file of the module, by the reason of the edge. */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
-  synchronous: {
-    "src/core/brain/doctor/chunk-holds-check.ts": [
-      "embedding-spend.ts",
-      "search-config.ts",
-      "store/chunks.ts",
-      "store/state.ts",
-    ],
-    "src/core/brain/doctor/embedding-sunset-check.ts": [
-      "embeddings/signature.ts",
-      "embeddings/sunset.ts",
-      "search-config.ts",
-    ],
-    "src/core/brain/doctor/embeddings-health-check.ts": [
-      "embedding-spend.ts",
-      "indexer.ts",
-      "search-config.ts",
-      "store/counts.ts",
-      "store/state.ts",
-      "store/vectors.ts",
-    ],
-    "src/core/brain/doctor/health/concept-gap.ts": ["entities.ts"],
-    "src/core/brain/doctor/recall-channel-coverage.ts": ["recall-telemetry.ts"],
-    "src/core/brain/doctor/rerank-health-check.ts": [
-      "embeddings/http-util.ts",
-      "embeddings/sunset.ts",
-      "rerank/registry.ts",
-      "rerank/sunset.ts",
-      "search-config.ts",
-    ],
-    "src/core/brain/doctor/store-integrity.ts": ["freshen.ts"],
-  },
+  synchronous: {},
   table: { "src/mcp/search-tools.ts": ["search-options-descriptor.ts"] },
   forwarder: {
     "src/core/brain/temporal/render/activity-line.ts": ["activity-line.ts"],
   },
   "start path": {
     "hooks/gap-agenda.ts": ["gaps/gap-loop.ts"],
-    "src/core/snapshots/snapshot.ts": [
-      "store-family.ts",
-      "store/lifecycle.ts",
-      "store/writer-lock.ts",
-    ],
-    "src/core/store-migration/dry-run.ts": ["brain-store/constants.ts", "index-estimate.ts"],
-    "src/core/store-migration/legacy-claims.ts": ["store-family.ts"],
-    "src/core/store-migration/legacy-scan.ts": ["store-family.ts"],
-    "src/core/store-migration/migration-records.ts": ["brain-store/record-text.ts"],
-    "src/core/store-migration/state-migrate.ts": ["store/writer-lock.ts"],
-    "src/core/store-migration/surface-map.ts": ["freshen.ts"],
+    "src/core/snapshots/snapshot.ts": ["store/lifecycle.ts", "store/writer-lock.ts"],
   },
 };
 
@@ -530,7 +494,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
 ];
 
 const MEMBER_COUNT = 233;
-const TYPE_COUNT = 86;
+const TYPE_COUNT = 89;
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every member of the groups. */
 const memberValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
@@ -670,23 +634,23 @@ describe("the door of core/search", () => {
     expect(merged).toEqual({ ...focus, ...lines });
   });
 
-  test("the group for the checks of a brain holds its pinned members, each the value its file declares", async () => {
+  test("each read group of a caller holds its pinned members, each the value its file declares", async () => {
     const handle = openSearch() as unknown as Record<string, () => Promise<object>>;
-    const [members] = await Promise.all(
-      Object.keys(SEARCH_READ_GROUPS).map((group) => handle[group]!()),
-    );
-    const byFile = Object.values(SEARCH_READ_GROUPS)[0]!;
-    expect(sorted(Object.keys(members!))).toEqual(sorted(Object.values(byFile).flat()));
-    const modules = (await Promise.all(
-      Object.keys(byFile).map((file) => import(join(REPO, "src", "core", "search", file))),
-    )) as ReadonlyArray<Record<string, unknown>>;
-    for (const [index, names] of Object.values(byFile).entries()) {
-      for (const name of names) {
-        expect(modules[index]![name]).toBeDefined();
-        expect([
-          name,
-          (members as Record<string, unknown>)[name] === modules[index]![name],
-        ]).toEqual([name, true]);
+    for (const [group, byFile] of Object.entries(SEARCH_READ_GROUPS)) {
+      const members = (await handle[group]!()) as Record<string, unknown>;
+      expect([group, sorted(Object.keys(members))]).toEqual([
+        group,
+        sorted(Object.values(byFile).flat()),
+      ]);
+      for (const [file, names] of Object.entries(byFile)) {
+        const module = (await import(join(REPO, "src", "core", "search", file))) as Record<
+          string,
+          unknown
+        >;
+        for (const name of names) {
+          expect(module[name]).toBeDefined();
+          expect([name, members[name] === module[name]]).toEqual([name, true]);
+        }
       }
     }
   });

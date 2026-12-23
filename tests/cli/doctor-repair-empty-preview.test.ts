@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { cmdBrainDoctor } from "../../src/cli/brain/verbs/doctor.ts";
-import * as repair from "../../src/core/brain/doctor/repair.ts";
+import * as door from "../../src/core/brain/doctor/index.ts";
 
 let base: string;
 
@@ -31,13 +31,24 @@ test("a finding that appears after an empty preview is not repaired without appr
     JSON.stringify({ phase: "started", at: "2026-07-18T00:00:00.000Z", run_id: "run-late" }) + "\n";
 
   // The concurrent writer: its unfinished run lands once the preview is drawn.
-  const original = repair.applyRepair;
+  const open = door.openDoctor;
   const passes: Array<{ dryRun: boolean; applied: number }> = [];
-  const spy = spyOn(repair, "applyRepair").mockImplementation((...args) => {
-    const outcome = original(...args);
-    passes.push({ dryRun: outcome.dryRun, applied: outcome.applied.length });
-    if (outcome.dryRun) writeFileSync(record, started, "utf8");
-    return outcome;
+  const spy = spyOn(door, "openDoctor").mockImplementation(() => {
+    const handle = open();
+    return {
+      ...handle,
+      async repair() {
+        const { applyRepair } = await handle.repair();
+        return {
+          applyRepair: (...args: Parameters<typeof applyRepair>) => {
+            const outcome = applyRepair(...args);
+            passes.push({ dryRun: outcome.dryRun, applied: outcome.applied.length });
+            if (outcome.dryRun) writeFileSync(record, started, "utf8");
+            return outcome;
+          },
+        };
+      },
+    };
   });
   const stdin = process.stdin as unknown as { isTTY?: boolean };
   const saved = stdin.isTTY;

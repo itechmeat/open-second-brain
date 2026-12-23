@@ -32,6 +32,13 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     claimViewWriter: "./writer.ts",
     requestViewWriter: "./writer.ts",
   },
+  writerFacts: {
+    VIEW_PASS_KIND: "./constants.ts",
+    VIEW_RENDER_KIND: "./constants.ts",
+    VIEW_WRITER_HERE_COMMAND: "./constants.ts",
+    VIEW_WRITER_SILENCE_DAYS: "./constants.ts",
+    VIEW_WRITER_SILENCE_MS: "./constants.ts",
+  },
   recover: { VIEW_RECOVER_DAYS: "./constants.ts", listReplacedVersions: "./recover.ts" },
   accept: {
     applyLargeEdit: "./accept.ts",
@@ -61,6 +68,7 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ViewPulsePageGroup",
     "ViewRecoverGroup",
     "ViewTopicPageGroup",
+    "ViewWriterFactsGroup",
     "ViewWriterGroup",
   ],
   "./auto-render.ts": ["AutoViewResult"],
@@ -85,12 +93,8 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
  * ends it. A new one fails here and at the gate.
  */
 const RECORDED_EDGES: Readonly<Record<string, string>> = {
-  "src/cli/store-migration-host.ts -> src/core/view/writer.ts":
-    "the store migration module is declared and its host takes operations asynchronously",
   "src/cli/store.ts -> src/core/view/writer.ts":
     "open since 2026-12: `o2b store init` has room for one file and the door needs two",
-  "src/core/brain/doctor/view-writer-check.ts -> src/core/view/constants.ts":
-    "the doctor module is declared",
   "src/mcp/resources-topic-readers.ts -> src/core/view/topic-show.ts":
     "open since 2026-12: a reader of resources is synchronous",
 };

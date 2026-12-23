@@ -79,6 +79,12 @@ export interface BoardNamesGroup extends Pick<
   | "projectPageName"
 > {}
 
+/** Whether sessions ran on this device while nothing was captured, for the doctor. */
+export interface BoardHealthGroup extends Pick<
+  typeof import("./capture-health.ts"),
+  "captureHealth"
+> {}
+
 /** What the board pages of the human view are made with: the vault projection, the columns and the marks. */
 export interface BoardViewGroup
   extends
@@ -107,6 +113,7 @@ export interface BoardGroups {
   readonly quotes: BoardQuotesGroup;
   readonly settings: BoardSettingsGroup;
   readonly names: BoardNamesGroup;
+  readonly health: BoardHealthGroup;
   readonly view: BoardViewGroup;
 }
 
@@ -132,6 +139,7 @@ export interface BoardHandle {
   quotes(): Promise<BoardQuotesGroup>;
   settings(): Promise<BoardSettingsGroup>;
   names(): Promise<BoardNamesGroup>;
+  health(): Promise<BoardHealthGroup>;
   view(): Promise<BoardViewGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>>;
@@ -219,6 +227,12 @@ export function openBoard(): BoardHandle {
         isBoardNoteName: boardNames.isBoardNoteName,
         isProjectPageFileName: boardNames.isProjectPageFileName,
         projectPageName: boardNames.projectPageName,
+      };
+    },
+    async health(): Promise<BoardHealthGroup> {
+      const captureHealth = await import("./capture-health.ts");
+      return {
+        captureHealth: captureHealth.captureHealth,
       };
     },
     async view(): Promise<BoardViewGroup> {

@@ -45,6 +45,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../helpers/diagnostic-host.ts";
 import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
@@ -175,6 +176,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStamp,
+              host: diagnosticHost,
               configPath: defaultConfigPath(),
               env: process.env,
               ...options,

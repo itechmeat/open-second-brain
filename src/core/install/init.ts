@@ -61,8 +61,8 @@ import { renderBrainManual } from "../brain/manifest.ts";
 import {
   ensureBrainStore,
   requireNewBrainClaims,
-  type DreamOwnerClaim,
   type EnsureBrainStoreResult,
+  type DreamOwnerClaim,
   type ViewWriterClaim,
   type ViewWriterRoleOperations,
 } from "./init-store.ts";

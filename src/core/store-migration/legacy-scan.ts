@@ -14,7 +14,7 @@
 import { lstatSync, readdirSync, readFileSync, type Dirent } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
-import { isStoreFamilyEntry } from "../search/store-family.ts";
+import { isStoreFamilyEntry } from "../sqlite-file-set.ts";
 import { checksum, fileStamp, stampInode, type IncrementalReads } from "./incremental-reads.ts";
 
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
@@ -29,6 +29,7 @@ import {
   ROOT_LANE,
 } from "../store/lane-paths.ts";
 import type { LegacyItem, Locator } from "./destinations.ts";
+import { rawLines } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 
 /** One item the scan could not read as its surface writes it. */
@@ -152,22 +153,6 @@ function visit(tally: ScanTally, path: string, line: number | null, fn: () => vo
     tally.problems.push({ path, line, reason });
     return false;
   }
-}
-
-/**
- * The lines of a file's raw bytes, split on `\n` without decoding, so a
- * line keeps its exact bytes (a torn or non-UTF-8 line included). Line
- * `n` is element `n - 1`, as in `text.split("\n")`.
- */
-export function rawLines(bytes: Buffer): Buffer[] {
-  const out: Buffer[] = [];
-  let start = 0;
-  for (let at = bytes.indexOf(0x0a); at !== -1; at = bytes.indexOf(0x0a, start)) {
-    out.push(bytes.subarray(start, at));
-    start = at + 1;
-  }
-  out.push(bytes.subarray(start));
-  return out;
 }
 
 /**
@@ -491,7 +476,7 @@ function scanTreeMatching(locator: Extract<Locator, { shape: "tree" }>, tally: S
 
 /**
  * Count a search index store file and the files its store layer keeps
- * beside it (`search/store-family.ts`) as files and bytes: sized with
+ * beside it (`sqlite-file-set.ts`) as files and bytes: sized with
  * `lstat` only, never read.
  */
 function scanStoreFamily(path: string, tally: ScanTally): void {

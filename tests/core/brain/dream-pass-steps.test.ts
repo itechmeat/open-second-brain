@@ -28,12 +28,12 @@ import {
 } from "../../../src/core/dream/dream-types.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import * as queuePass from "../../../src/core/dream/queue/pass.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { dreamEnv, onDay, ownDream } from "../board/fixtures/dream.ts";
+import { TRANSITION_IMPORT } from "../../helpers/store-migration-operations.ts";
 import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
@@ -66,6 +66,7 @@ describe("the dream pass step list", () => {
         DREAM_GROUPS,
         testTopicStep,
         collectBetweenSteps,
+        TRANSITION_IMPORT,
       ).passSteps.map((step) => step.name),
     ).toEqual(["topics", "board", "view"]);
   });

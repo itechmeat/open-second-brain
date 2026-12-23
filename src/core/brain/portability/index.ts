@@ -10,6 +10,7 @@ export type {
   PortabilityGroupsOf,
   PortabilityHandle,
   PortabilityBankGroup,
+  PortabilityBankImportGroup,
   PortabilityGraphGroup,
   PortabilityKnowledgePackGroup,
   PortabilityOkfGroup,
@@ -20,7 +21,8 @@ export type {
   PortabilityRecallSourcesGroup,
   PortabilitySourcesGroup,
 } from "./open.ts";
-export type { BankExportPolicy, BankImportPolicy } from "./bundle.ts";
+export type { BankExportPolicy } from "./bundle.ts";
+export type { BankImportPolicy, BankImportResult } from "./bundle-import.ts";
 export type {
   ExportFormat,
   ExportedPreferencesJson,
@@ -34,6 +36,7 @@ export type {
   KnowledgePackPreview,
   PackInstallPolicy,
   PackReadPort,
+  PackUninstallPolicy,
 } from "./knowledge-pack.ts";
 export type { OkfBundle, OkfBundleFile } from "./okf.ts";
 export type { LinkedProjectStatus } from "./pointer.ts";

@@ -7,7 +7,7 @@
 import { join } from "node:path";
 
 import { DEVICE_HOOK_AUDIT_DIR } from "../../src/core/paths/index.ts";
-import { inspectStore } from "../../src/core/store/store-open.ts";
+import { inspectStore } from "../../src/core/store/store-inspect.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 
 /**

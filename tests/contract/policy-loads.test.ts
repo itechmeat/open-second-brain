@@ -30,10 +30,12 @@ const GROUPS = [
   "scope",
   "binding",
   "settingReads",
+  "settingsImport",
   "checkpoint",
   "dreamSettings",
   "upkeepSettings",
   "diagnosticSettings",
+  "diagnosticSignals",
 ] as const;
 
 const STATIC_POLICY_FILES = [
@@ -116,6 +118,13 @@ describe("the load shape of the policy door", () => {
   test("the read groups load no settings writer, ledger, freeze or protection", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
+    expect(importsByMethod.get("settingsImport")).toEqual([
+      "./defaults.ts",
+      "./settings-keys.ts",
+      "./permissions/document.ts",
+      "./permissions/legacy-conflict.ts",
+      "./permissions/document-source.ts",
+    ]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
     expect(importsByMethod.get("dreamSettings")).toEqual(["./load.ts", "./blocks/guardrails.ts"]);
     const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
@@ -127,7 +136,12 @@ describe("the load shape of the policy door", () => {
       "safeguard.ts",
       "settings-source.ts",
     ]);
-    for (const group of ["dreamSettings", "upkeepSettings", "diagnosticSettings"]) {
+    for (const group of [
+      "dreamSettings",
+      "upkeepSettings",
+      "settingsImport",
+      "diagnosticSettings",
+    ]) {
       const reached = new Set<string>();
       const queue = importsByMethod
         .get(group)!

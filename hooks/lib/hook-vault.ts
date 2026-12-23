@@ -9,7 +9,7 @@
  * A hook whose work needs vault pages returns quietly on `null`, exactly
  * as before, and its output does not change. A hook that audits without a
  * vault uses the store's device-local hook audit (`deviceHookAuditDir` in
- * `src/core/view/auto-render.ts`, as `view-render` does).
+ * `hooks/lib/device-audit-dir.ts`, as `view-render` does).
  *
  * {@link resolveHookVault} needs only the config reader. With no vault,
  * {@link resolveHookTarget} also asks whether this machine has a brain

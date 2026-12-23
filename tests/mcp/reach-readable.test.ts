@@ -18,8 +18,14 @@ import {
 import { basename, join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { readableAtContextReach, recordedRefShown } from "../../src/mcp/brain/reach-readable.ts";
+import {
+  readableAtContextReach,
+  recordedRefShown,
+  recordedSources,
+  sourceReach,
+} from "../../src/mcp/brain/reach-readable.ts";
 import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
@@ -119,7 +125,12 @@ describe("readableAtContextReach", () => {
 describe("recordedRefShown", () => {
   const shownAt = (reach: ServerContext["reach"]): ((ref: string) => boolean) => {
     const context = ctx(reach);
-    return recordedRefShown(vault, readableAtContextReach(context), requestRefView(context));
+    return recordedRefShown(
+      vault,
+      readableAtContextReach(context),
+      requestRefView(context),
+      sourceReach(context),
+    );
   };
 
   test("a source outside the vault is looked at once, however often it is named", () => {
@@ -169,6 +180,75 @@ describe("recordedRefShown", () => {
       expect(shown(join(dir, "dangling", "page.md"))).toBe(true);
     },
   );
+
+  test("a source that is gone is withheld below local reach alone", () => {
+    for (const source of ["Notes/gone.md", "[[gone]]", "pref-gone"]) {
+      expect([source, shownAt(TRANSPORT_REACH.remote)(source)]).toEqual([source, false]);
+      expect([source, shownAt(TRANSPORT_REACH.local)(source)]).toEqual([source, true]);
+    }
+    expect(shownAt(undefined)("Notes/gone.md")).toBe(false);
+  });
+
+  test("a source longer than a path is not looked up at any reach that withholds", () => {
+    const words = "word ".repeat(1000);
+    const named = `Notes/open.md ${words}`;
+    // A reader of everything has nothing withheld from it.
+    expect(shownAt(TRANSPORT_REACH.local)(named)).toBe(true);
+    expect(shownAt(TRANSPORT_REACH.remote)(named)).toBe(false);
+    setOwnerGate("fail");
+    expect(shownAt(TRANSPORT_REACH.local)(named)).toBe(false);
+    const context = ctx(TRANSPORT_REACH.remote);
+    const { spelledShown } = recordedSources(
+      vault,
+      readableAtContextReach(context),
+      requestRefView(context),
+      sourceReach(context),
+    );
+    expect(spelledShown(named)).toBe(false);
+    for (const nothing of [words, `https://example.com/?q=${"a".repeat(5000)}`]) {
+      expect(shownAt(TRANSPORT_REACH.local)(nothing)).toBe(true);
+      expect(spelledShown(nothing)).toBe(true);
+    }
+  });
+
+  test("the links of the sources of one request are bounded, a source with one link is not", () => {
+    setOwnerGate("fail");
+    const shown = shownAt(TRANSPORT_REACH.local);
+    const full = Array.from({ length: 200 }, (_, n) => `${n} ${"[[open]]".repeat(500)}`);
+    const answers = full.map(shown);
+    const kept = answers.indexOf(false);
+    expect(kept).toBeGreaterThan(10);
+    expect(answers.slice(kept)).toEqual(answers.slice(kept).map(() => false));
+    // Asked again, each has the answer it had.
+    expect(full.map(shown)).toEqual(answers);
+    for (const source of ["Notes/open.md", "[[open]]", "see [[open]]"]) {
+      expect([source, shown(source)]).toEqual([source, true]);
+    }
+    expect(shown("Notes/theirs.md")).toBe(false);
+  });
+
+  test("a signal that moved is another owner's at local reach too", () => {
+    const moved = join(vault, "Brain", "inbox", "processed");
+    mkdirSync(moved, { recursive: true });
+    writeFileSync(join(moved, "sig-theirs.md"), "---\nowner: other-agent\n---\nText.\n");
+    expect(shownAt(TRANSPORT_REACH.local)("Brain/inbox/sig-theirs.md")).toBe(true);
+    setOwnerGate("fail");
+    expect(shownAt(TRANSPORT_REACH.local)("Brain/inbox/sig-theirs.md")).toBe(false);
+  });
+
+  test("an operation that is missing is refused by name, not taken for a withheld page", () => {
+    mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
+    writeFileSync(join(vault, "Brain", "retired", "ret-tabs.md"), "Text.\n");
+    const refs = {
+      visible: (ref: unknown): boolean => {
+        if (String(ref).startsWith("Brain/")) throw new MissingOperationError("visible");
+        return true;
+      },
+    };
+    const reach = { belowLocal: true, vaultless: false };
+    const shown = recordedRefShown(vault, () => true, refs, reach);
+    expect(() => shown("[[pref-tabs]]")).toThrow(MissingOperationError);
+  });
 
   test("a log page is withheld through another name of the vault when its folder is a link", () => {
     const { dir } = outside();

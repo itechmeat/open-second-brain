@@ -8,19 +8,24 @@
  * refused or the gate's holder is still running.
  */
 
-import { removeLegacy, rollback } from "../../../core/store-migration/outcome.ts";
-import { forceReleaseGate, MigrationGateBusyError } from "../../../core/store-migration/quiesce.ts";
-import type { SilenceReport } from "../../../core/store-migration/removal.ts";
-import { describeBytes } from "../../../core/store-migration/sizes.ts";
-import { RollbackRefusedError } from "../../../core/store-migration/rollback.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
+import {
+  openStoreMigration,
+  type SilenceReport,
+  type StoreMigrationGroupsOf,
+} from "../../../core/store-migration/index.ts";
+import {
+  removalOperations,
+  rollbackOperations,
+  storeMigrationSite,
+} from "../../store-migration-host.ts";
 import { failWith, writeJson } from "../helpers.ts";
 
 /** Release a migration gate a run that is gone left on this machine. */
-export function runForceReleaseGate(json: boolean): number {
+export async function runForceReleaseGate(json: boolean): Promise<number> {
+  const { forceReleaseGate, MigrationGateBusyError } = await openStoreMigration().gate();
   let result;
   try {
-    result = forceReleaseGate();
+    result = forceReleaseGate(storeMigrationSite());
   } catch (exc) {
     if (exc instanceof MigrationGateBusyError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -47,15 +52,20 @@ export function runForceReleaseGate(json: boolean): number {
   return 0;
 }
 
-export function runRemoveLegacy(
+export async function runRemoveLegacy(
   vault: string,
   configPath: string,
   force: boolean,
   json: boolean,
-): number {
+): Promise<number> {
+  const { removeLegacy, describeBytes } = await openStoreMigration().groups("removal", "sizes");
   let result;
   try {
-    result = removeLegacy(vault, { configPath, force, protectToOwner: restrictToOwner });
+    result = removeLegacy(vault, {
+      at: storeMigrationSite(configPath),
+      force,
+      ...(await removalOperations()),
+    });
   } catch (exc) {
     return failWith("remove the legacy tree", exc);
   }
@@ -82,7 +92,7 @@ export function runRemoveLegacy(
     );
     return 1;
   }
-  process.stdout.write(`${removedLines(result).join("\n")}\n`);
+  process.stdout.write(`${removedLines(result, { describeBytes }).join("\n")}\n`);
   return 0;
 }
 
@@ -145,7 +155,8 @@ export function onlyInStoreWarning(
   ];
 }
 
-type KeptResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: false }>;
+type Removal = StoreMigrationGroupsOf<"removal" | "sizes">;
+type KeptResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: false }>;
 
 /** Why the legacy tree stayed, one sentence per reason; a new reason fails the type check. */
 function keptBecause(result: KeptResult): string {
@@ -183,10 +194,18 @@ function keptBecause(result: KeptResult): string {
   }
 }
 
-export function runRollback(vault: string, configPath: string, json: boolean): number {
+export async function runRollback(
+  vault: string,
+  configPath: string,
+  json: boolean,
+): Promise<number> {
+  const { rollback, RollbackRefusedError } = await openStoreMigration().rollback();
   let result;
   try {
-    result = rollback(vault, { configPath, protectToOwner: restrictToOwner });
+    result = rollback(vault, {
+      at: storeMigrationSite(configPath),
+      ...(await rollbackOperations()),
+    });
   } catch (exc) {
     if (exc instanceof RollbackRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -240,10 +259,13 @@ export function summariseList(items: ReadonlyArray<string>, shown: number = LIST
   return `${items.slice(0, shown).join(", ")} and ${items.length - shown} more`;
 }
 
-type RemovedResult = Extract<ReturnType<typeof removeLegacy>, { readonly removed: true }>;
+type RemovedResult = Extract<ReturnType<Removal["removeLegacy"]>, { readonly removed: true }>;
 
 /** The text report of a removal that moved the tree, one line per fact. */
-export function removedLines(result: RemovedResult): string[] {
+export function removedLines(
+  result: RemovedResult,
+  { describeBytes }: Pick<Removal, "describeBytes">,
+): string[] {
   const dropped = result.skipped_sizes;
   const lines = [
     result.tree_already_left

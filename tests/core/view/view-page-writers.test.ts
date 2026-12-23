@@ -21,8 +21,8 @@ import { join, relative } from "node:path";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../../src/core/brain/notes/index.ts";
-import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
+import { DECLARED_SKILL_PROPOSALS } from "../../../src/core/surface/skill-proposals.ts";
 import {
   atomicWriteFileSync,
   atomicWriteText,
@@ -53,6 +53,13 @@ import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const { isInViewFolder } = await openRules().gates();
 
+const { collectOkfPages, importOkfBundle, importVaultGraph } = await openPortability().groups(
+  "graph",
+  "okf",
+);
+const { noteRefreshOperations } = await openSearch().freshness();
+type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
+
 const {
   applyMarkerWritebacks,
   applyPendingLane,
@@ -63,12 +70,6 @@ const {
   scanInline,
   stageForReview,
 } = await openNotes().groups("create", "lifecycle", "markerScan", "markerWriteback", "pending");
-const { collectOkfPages, importOkfBundle, importVaultGraph } = await openPortability().groups(
-  "graph",
-  "okf",
-);
-type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
-const { noteRefreshOperations } = await openSearch().freshness();
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const START = Date.UTC(2026, 10, 2, 9, 0, 0);

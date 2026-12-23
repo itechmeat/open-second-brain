@@ -66,6 +66,7 @@ import { mergePage } from "../../../src/core/upkeep/page-dedup.ts";
 import { collectPayloadGarbage } from "../../../src/core/upkeep/payload-inventory.ts";
 import { runBrainWatchdog } from "../../../src/core/upkeep/watchdog.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
@@ -454,6 +455,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: false,
@@ -511,6 +513,7 @@ describe("the content writers of upkeep and the doctor", () => {
       );
       expect(plan.steps.map((step) => step.target)).toContain("Brain/wide.md");
       return applyRemediation(vault, plan, {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: false,
       });

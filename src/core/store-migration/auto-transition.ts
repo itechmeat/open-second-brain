@@ -29,13 +29,14 @@
  *  - **Fail open.** Every failure is returned, never thrown.
  */
 
+import { requirePreferenceBodies, type PreferenceBodies } from "./destinations.ts";
 import { readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 import { isSyncConflictName, parseShardedName } from "../brain/ledger-shards.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { migrationCatalogue, recordDestination } from "./catalogue.ts";
-import { migrationDir } from "./journal.ts";
+import { closeRunRecords, migrationDir } from "./journal.ts";
 import { deviceSwitchedHere } from "../store/store-only.ts";
 import { legacyDevices } from "./migration-records.ts";
 import { importLateLegacyWrites, type TransitionResult } from "./transition.ts";
@@ -47,6 +48,8 @@ import {
   vaultFile,
   writeJson,
 } from "./transition-watermark.ts";
+import type { ImportPlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 /** How often the session-start trigger may run the import. */
 export const AUTO_TRANSITION_INTERVAL_MS = 60 * 60 * 1000;
@@ -104,13 +107,22 @@ export interface AutoTransitionOptions {
   readonly store: StoreHandle;
   readonly vault: string | null;
   readonly agent: string;
+  readonly at: ImportPlace;
   readonly vaultId: string | null;
   readonly trigger: AutoTransitionTrigger;
+  /** For the preference pages it imports. */
+  readonly preferenceText: PreferenceBodies;
   readonly now?: () => number;
 }
 
 /** One automatic transition import; see the module header for when it runs. */
 export function runAutoTransition(options: AutoTransitionOptions): AutoTransitionResult {
+  requirePreferenceBodies(options.preferenceText, "the automatic import of late legacy writes");
+  requireMembers(
+    options.at,
+    ["dirs", "pid", "processAlive"],
+    "the automatic import of late legacy writes",
+  );
   try {
     const { store, vault } = options;
     if (vault === null || !deviceSwitchedHere(store, store.device))
@@ -134,6 +146,8 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
       }
       writeJson(dir, vaultFile(THROTTLE_FILE, vault), { at: nowMs });
     }
+    // A tree that never changes again has no later import to close them.
+    closeRunRecords(dir);
     // Stats only: no legacy file is opened unless one changed.
     const stamps = legacyFileStamps(vault);
     const partitionsSame =
@@ -146,9 +160,17 @@ export function runAutoTransition(options: AutoTransitionOptions): AutoTransitio
     if (unchanged) return { status: legacyLeft ? "idle" : "no-legacy-devices" };
     // The import records the watermark itself, from the stamps taken
     // before its final pass (`transition-watermark.ts`).
-    const result = importLateLegacyWrites(vault, store, options.agent, options.vaultId, {
-      recordWatermark: true,
-    });
+    const result = importLateLegacyWrites(
+      vault,
+      options.at,
+      store,
+      options.agent,
+      options.vaultId,
+      {
+        preferenceText: options.preferenceText,
+        recordWatermark: true,
+      },
+    );
     return { status: "imported", ...result };
   } catch (err) {
     return { status: "error", error: err instanceof Error ? err.message : String(err) };

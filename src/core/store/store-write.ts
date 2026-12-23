@@ -30,8 +30,10 @@ import { dirname, join } from "node:path";
 import { resolveDeviceId } from "../config.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { spendingLockWait, withLockWaitReserve } from "../lock-wait-allowance.ts";
+import type { PlatformDirsEnv } from "../paths/index.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { PartitionUnavailableError, type AppendResult } from "./appender.ts";
+import { privateWithheld } from "./caller-reach.ts";
 import {
   appendStoreRecords,
   builtRecords,
@@ -48,7 +50,6 @@ import { assertStoreIdentityForWrite, StoreIdentityMismatchError } from "./store
 import { storeOnlyMode, type StoreOnlyOptions } from "./store-only.ts";
 import { NoStoreError } from "./store-open.ts";
 import { StoreRootInsideVaultError, storesStateDir } from "./store-paths.ts";
-import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { foreignVaultProblem } from "./vault-of-store.ts";
 
 /** Why a store-only write failed. */
@@ -81,6 +82,19 @@ const REMEDIES: Readonly<Record<StoreWriteFailure, string>> = Object.freeze({
   "store-error": "Run `o2b brain doctor` for the store's state, then retry.",
 });
 
+/** A path that lies in the `private` partition of the store. */
+const PRIVATE_PATH_RE = /[\\/]private[\\/]/;
+
+/**
+ * What went wrong, as the caller may read it: below local reach a failure
+ * on a file of the `private` partition is told without its detail, which
+ * names the partition, the ledger, the device and the month.
+ */
+function tellable(reason: StoreWriteFailure, detail: string): string {
+  const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
+  return hidden ? "" : `: ${detail.replace(/\.+$/, "")}`;
+}
+
 /** A store-only write that did not land, with its reason and remedy. */
 export class StoreWriteError extends Error {
   readonly reason: StoreWriteFailure;
@@ -88,7 +102,7 @@ export class StoreWriteError extends Error {
 
   constructor(reason: StoreWriteFailure, detail: string, options?: { cause?: unknown }) {
     const remedy = REMEDIES[reason];
-    super(`the brain store write failed: ${detail.replace(/\.+$/, "")}. ${remedy}`, options);
+    super(`the brain store write failed${tellable(reason, detail)}. ${remedy}`, options);
     this.name = "StoreWriteError";
     this.reason = reason;
     this.remedy = remedy;
@@ -138,9 +152,15 @@ function writerDevice(configPath: string | undefined): string {
 /**
  * Append the records `build` describes to the store, with no legacy write
  * and no flag. Returns what was appended (empty when the builder built
- * nothing). Throws {@link StoreWriteError} on any failure.
+ * nothing). Throws {@link StoreWriteError} on any failure. The binding of
+ * this machine to the store is the one kept in the platform folders `dirs`
+ * (default: this process's).
  */
-export function storeWrite(build: DualWriteBuild, context: DualWriteContext = {}): AppendResult[] {
+export function storeWrite(
+  build: DualWriteBuild,
+  context: DualWriteContext = {},
+  dirs?: PlatformDirsEnv,
+): AppendResult[] {
   try {
     const device = context.store?.device ?? writerDevice(context.configPath);
     const records = builtRecords(build);
@@ -159,7 +179,7 @@ export function storeWrite(build: DualWriteBuild, context: DualWriteContext = {}
     }
     // The store identity check replaces the vault identity guard for a
     // store-only write (design D14 item 13).
-    assertStoreIdentityForWrite(store.root, store.storeId, device);
+    assertStoreIdentityForWrite(store.root, store.storeId, device, dirs);
     // A write made for another vault than the one bound to this store (a
     // throwaway vault a test or a tool was handed) never lands here.
     if (context.store === undefined) assertVaultOfStore(context.vault, context.configPath);
@@ -280,8 +300,8 @@ const EMPTY_STATUS: StoreWriteStatus = Object.freeze({
 });
 
 /** Path of the fail-open status file: beside the per-store state directories. */
-export function storeWriteStatusPath(): string {
-  return join(storesStateDir(processDirsEnv()), STORE_WRITE_STATUS_FILE);
+export function storeWriteStatusPath(dirs: PlatformDirsEnv = processDirsEnv()): string {
+  return join(storesStateDir(dirs), STORE_WRITE_STATUS_FILE);
 }
 
 /** Read the fail-open counters; an absent or unreadable file reads as none. */

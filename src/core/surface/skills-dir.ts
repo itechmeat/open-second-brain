@@ -12,13 +12,13 @@
 
 import { join } from "node:path";
 
-import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { BRAIN_ROOT_REL, SWITCHED_SKILLS_DIR } from "../brain/path-constants.ts";
 import { machineStateLocation } from "../state/machine-state.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 
 /** The vault-relative folder of a switched machine's skills. */
-export const SWITCHED_SKILLS_DIR = "skills";
+export { SWITCHED_SKILLS_DIR };
 
 /**
  * The default skills directory of `vault` (`null`, an empty string, or

@@ -32,6 +32,16 @@ export interface ViewWriterGroup extends Pick<
   "claimViewWriter" | "requestViewWriter"
 > {}
 
+/** The records the writer leaves of its passes, and how long it may leave none, for the doctor. */
+export interface ViewWriterFactsGroup extends Pick<
+  typeof import("./constants.ts"),
+  | "VIEW_PASS_KIND"
+  | "VIEW_RENDER_KIND"
+  | "VIEW_WRITER_HERE_COMMAND"
+  | "VIEW_WRITER_SILENCE_DAYS"
+  | "VIEW_WRITER_SILENCE_MS"
+> {}
+
 /** The replaced versions of a page. */
 export interface ViewRecoverGroup
   extends
@@ -62,6 +72,7 @@ export interface ViewGroups {
   readonly auto: ViewAutoGroup;
   readonly dreamStep: ViewDreamStepGroup;
   readonly writer: ViewWriterGroup;
+  readonly writerFacts: ViewWriterFactsGroup;
   readonly recover: ViewRecoverGroup;
   readonly accept: ViewAcceptGroup;
   readonly topicPage: ViewTopicPageGroup;
@@ -118,6 +129,16 @@ export function openView(): ViewHandle {
       return {
         claimViewWriter: writer.claimViewWriter,
         requestViewWriter: writer.requestViewWriter,
+      };
+    },
+    async writerFacts(): Promise<ViewWriterFactsGroup> {
+      const constants = await import("./constants.ts");
+      return {
+        VIEW_PASS_KIND: constants.VIEW_PASS_KIND,
+        VIEW_RENDER_KIND: constants.VIEW_RENDER_KIND,
+        VIEW_WRITER_HERE_COMMAND: constants.VIEW_WRITER_HERE_COMMAND,
+        VIEW_WRITER_SILENCE_DAYS: constants.VIEW_WRITER_SILENCE_DAYS,
+        VIEW_WRITER_SILENCE_MS: constants.VIEW_WRITER_SILENCE_MS,
       };
     },
     async recover(): Promise<ViewRecoverGroup> {

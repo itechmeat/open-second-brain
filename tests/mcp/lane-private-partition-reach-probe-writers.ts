@@ -11,6 +11,7 @@
  */
 
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openDecision } from "../../src/core/commitments/decisions/open-store.ts";
@@ -39,6 +40,24 @@ const TRIGGER_AT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 /** The vault page every source-citing writer cites. */
 export const PROBE_SOURCE = "Notes/source.md";
 export const PROBE_SOURCE_TEXT = "# Source\n\nWe will ship the report.\n";
+
+/** The two notes the seeded tension of a kind names. */
+const tensionNote = (kind: Kind, side: "a" | "b"): string => `Notes/tension-${kind}-${side}.md`;
+
+/**
+ * Write the pages the seeded entries name, readable by every caller and the
+ * same in every store, so that an entry is withheld for itself alone and
+ * never because its source cannot be found.
+ */
+export function writeProbeNotes(vault: string): void {
+  mkdirSync(join(vault, "Notes"), { recursive: true });
+  writeFileSync(join(vault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");
+  for (const kind of ["hid", "shr"] as const) {
+    for (const side of ["a", "b"] as const) {
+      writeFileSync(join(vault, tensionNote(kind, side)), "# Note\n\nA note.\n", "utf8");
+    }
+  }
+}
 
 /** One seeded entry: where it is, the marks only it carries, and the values that name it. */
 export interface SeededEntry {
@@ -305,8 +324,8 @@ export const WRITERS: ReadonlyArray<WriterRow> = [
       const { record } = persistTension(
         e.vault,
         {
-          aId: `zqwten${k}a`,
-          bId: `zqwten${k}b`,
+          aId: tensionNote(k, "a"),
+          bId: tensionNote(k, "b"),
           subject: `zqwten${k}subject`,
           jaccard: 0.5,
           aSign: "positive",
@@ -318,7 +337,7 @@ export const WRITERS: ReadonlyArray<WriterRow> = [
         { resolveAgentName, now: NOW },
       );
       const marks = [
-        { field: "ids", mark: `zqwten${k}a` },
+        { field: "slug", mark: record.slug },
         { field: "subject", mark: `zqwten${k}subject` },
         { field: "quote", mark: `zqwten${k}quote` },
       ];

@@ -71,7 +71,6 @@ import {
   writeFileSync,
   type Stats,
 } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { errorMessage } from "../strings.ts";
 
@@ -85,20 +84,17 @@ import {
   SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
   selfHealUpgradeCooldownMs,
 } from "./upgrade-state.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requireMembers } from "../paths/index.ts";
 import { vaultKey } from "../state/layout.ts";
 import { isLockContention, withLocalLock } from "../store/local-lock.ts";
 import { storesStateDir } from "../store/store-paths.ts";
-import { processAlive } from "../runtime/process-alive.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
-import { holderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
+import { holderLiveness } from "../store/holder-liveness.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
+import type { ClaimPlace, ProcessFacts, StatePlace } from "./place.ts";
 
-/** The two looks at a running process the liveness rule of storage judges a holder with. */
-const HOLDER_PROBES: HolderProbes = {
-  alive: (pid) => processAlive(pid),
-  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-};
+/** What the refusal of a claim without its looks at a process names. */
+const CLAIM_CONSUMER = "the claim of the automatic store migration";
+const HOLDER_LOOKS = ["processAlive", "processStartIdentity"];
 
 /**
  * Suffix of the device-local file beside a vault's state folder that the
@@ -209,27 +205,25 @@ export { selfHealUpgradeCooldownMs as selfHealMigrationCooldownMs };
  * by), so every spelling of one vault shares one worker lock. No release
  * kept these folders under another spelling, so none is carried over.
  */
-export function autoMigrationStateDir(vault: string): string {
-  return join(
-    storesStateDir(processDirsEnv()),
-    AUTO_MIGRATION_STATE_DIR,
-    vaultKey(canonicalVault(vault)),
-  );
+export function autoMigrationStateDir(vault: string, at: StatePlace): string {
+  requireMembers(at, ["dirs"], "the state of the automatic store migration");
+  return join(storesStateDir(at.dirs), AUTO_MIGRATION_STATE_DIR, vaultKey(canonicalVault(vault)));
 }
 
 /** The worker's error output log for `vault` ({@link AUTO_MIGRATION_WORKER_LOG_SUFFIX}). */
-export function autoMigrationWorkerLogPath(vault: string): string {
-  return `${autoMigrationStateDir(vault)}${AUTO_MIGRATION_WORKER_LOG_SUFFIX}`;
+export function autoMigrationWorkerLogPath(vault: string, at: StatePlace): string {
+  return `${autoMigrationStateDir(vault, at)}${AUTO_MIGRATION_WORKER_LOG_SUFFIX}`;
 }
 
 /**
  * The last part of the worker's error output, reduced for the surfaces it
  * reaches, or null when there is none (or it cannot be read).
  */
-export function readAutoMigrationWorkerLogTail(vault: string): string | null {
+export function readAutoMigrationWorkerLogTail(vault: string, at: StatePlace): string | null {
+  const path = autoMigrationWorkerLogPath(vault, at);
   let text: string;
   try {
-    text = readFileSync(autoMigrationWorkerLogPath(vault), "utf8");
+    text = readFileSync(path, "utf8");
   } catch {
     return null;
   }
@@ -244,16 +238,16 @@ export function readAutoMigrationWorkerLogTail(vault: string): string | null {
   return printable(tail).replace(/\s+/g, " ");
 }
 
-export function autoMigrationLockPath(vault: string): string {
-  return join(autoMigrationStateDir(vault), AUTO_MIGRATION_LOCK_FILE);
+export function autoMigrationLockPath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), AUTO_MIGRATION_LOCK_FILE);
 }
 
-export function autoMigrationStatePath(vault: string): string {
-  return join(autoMigrationStateDir(vault), AUTO_MIGRATION_STATE_FILE);
+export function autoMigrationStatePath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), AUTO_MIGRATION_STATE_FILE);
 }
 
-export function autoMigrationNoticePath(vault: string): string {
-  return join(autoMigrationStateDir(vault), AUTO_MIGRATION_NOTICE_FILE);
+export function autoMigrationNoticePath(vault: string, at: StatePlace): string {
+  return join(autoMigrationStateDir(vault, at), AUTO_MIGRATION_NOTICE_FILE);
 }
 
 /**
@@ -261,9 +255,10 @@ export function autoMigrationNoticePath(vault: string): string {
  * (the lock, the state record, the notice) was just dropped. A folder that
  * still holds anything stays. Never throws.
  */
-function pruneAutoMigrationStateDir(vault: string): void {
+function pruneAutoMigrationStateDir(vault: string, at: StatePlace): void {
+  const dir = autoMigrationStateDir(vault, at);
   try {
-    rmdirSync(autoMigrationStateDir(vault));
+    rmdirSync(dir);
   } catch {
     // not empty, already gone, or held open for a moment: left as it is
   }
@@ -598,12 +593,19 @@ function claimFileAt(path: string, now: Date): ClaimFile {
  * asks only whether the pid is alive, the exact one its start identity
  * too (an external query on some platforms).
  */
-function claimHolderSeen(file: ClaimFile, judge: AutoMigrationLockJudge): ClaimHolderSeen {
+function claimHolderSeen(
+  file: ClaimFile,
+  judge: AutoMigrationLockJudge,
+  at: Partial<ClaimPlace>,
+): ClaimHolderSeen {
   if (file.kind !== "valid") return "unknown";
   if (judge === AUTO_MIGRATION_LOCK_JUDGE.cheap) {
-    return processAlive(file.pid) ? "unknown" : "dead";
+    return at.processAlive!(file.pid) ? "unknown" : "dead";
   }
-  return holderLiveness(file.pid, file.started, HOLDER_PROBES);
+  return holderLiveness(file.pid, file.started, {
+    alive: at.processAlive!,
+    identity: at.processStartIdentity!,
+  });
 }
 
 /** The decision of `asker` on the claim at `path`, under the mutex when `mutex` is free. */
@@ -612,6 +614,7 @@ function claimStateAt(
   now: Date,
   asker: ClaimAsker,
   mutex: "free" | "busy",
+  at: Partial<ClaimPlace>,
 ): ClaimState {
   const file = claimFileAt(path, now);
   const judge =
@@ -627,7 +630,7 @@ function claimStateAt(
     asker.who !== "hand-over" &&
     asker.who !== "release" &&
     asker.who !== "exited";
-  return { file, holder: judged ? claimHolderSeen(file, judge) : "unknown", mutex, asker };
+  return { file, holder: judged ? claimHolderSeen(file, judge, at) : "unknown", mutex, asker };
 }
 
 function judgeOf(opts: AutoMigrationLockOptions): AutoMigrationLockJudge {
@@ -660,16 +663,18 @@ function underMutex<T>(
  */
 export function claimAutoMigrationLock(
   vault: string,
+  at: ClaimPlace & Pick<ProcessFacts, "pid">,
   now: Date,
   opts: AutoMigrationLockOptions = {},
 ): string | null {
+  requireMembers(at, ["pid", ...HOLDER_LOOKS], CLAIM_CONSUMER);
   const judge = judgeOf(opts);
-  const path = autoMigrationLockPath(vault);
+  const path = autoMigrationLockPath(vault, at);
   mkdirSync(dirname(path), { recursive: true });
   // The cheap claim records no identity: reading even this process's own
   // can be an external query. A worker stamps its own when it starts.
   const started =
-    judge === AUTO_MIGRATION_LOCK_JUDGE.exact ? processStartIdentity(process.pid) : null;
+    judge === AUTO_MIGRATION_LOCK_JUDGE.exact ? at.processStartIdentity(at.pid) : null;
   const asker: ClaimAsker =
     judge === AUTO_MIGRATION_LOCK_JUDGE.cheap ? { who: "start" } : { who: "claim" };
   let lost: LostAutoMigrationWorker | null = null;
@@ -677,7 +682,7 @@ export function claimAutoMigrationLock(
     underMutex(
       path,
       (): string | null => {
-        const decision = decideClaim(claimStateAt(path, now, asker, "free"));
+        const decision = decideClaim(claimStateAt(path, now, asker, "free", at));
         if (decision.act !== "claim") return null;
         lost = decision.lost;
         if (decision.replace) {
@@ -690,7 +695,7 @@ export function claimAutoMigrationLock(
         const token = randomBytes(16).toString("hex");
         const record: LockRecord = {
           token,
-          pid: process.pid,
+          pid: at.pid,
           started,
           since: now.toISOString(),
           worker: null,
@@ -731,9 +736,10 @@ export function claimAutoMigrationLock(
  */
 export function autoMigrationClaimOwnership(
   vault: string,
+  at: StatePlace,
   token: string,
 ): "owned" | "lost" | "unreadable" {
-  const file = claimFileAt(autoMigrationLockPath(vault), new Date());
+  const file = claimFileAt(autoMigrationLockPath(vault, at), new Date());
   if (file.kind === "unreadable") return "unreadable";
   return file.kind === "valid" && file.token === token ? "owned" : "lost";
 }
@@ -761,18 +767,19 @@ export class AutoMigrationClaimLostError extends Error {
  */
 export function underOwnAutoMigrationClaim<T>(
   vault: string,
+  at: StatePlace,
   token: string,
   write: () => T,
   budgetMs: number = LOCK_MUTEX_BUDGET_MS,
 ): T {
-  const path = autoMigrationLockPath(vault);
+  const path = autoMigrationLockPath(vault, at);
   let refused: "lost" | "unreadable" | "busy" = "busy";
   let done = false;
   let result: T | undefined;
   underMutex(
     path,
     (): boolean => {
-      const ownership = autoMigrationClaimOwnership(vault, token);
+      const ownership = autoMigrationClaimOwnership(vault, at, token);
       if (ownership !== "owned") {
         refused = ownership;
         return false;
@@ -789,8 +796,8 @@ export function underOwnAutoMigrationClaim<T>(
 }
 
 /** Whether `token` is the claim on the worker lock right now ({@link autoMigrationClaimOwnership}). */
-export function ownsAutoMigrationLock(vault: string, token: string): boolean {
-  return autoMigrationClaimOwnership(vault, token) === "owned";
+export function ownsAutoMigrationLock(vault: string, at: StatePlace, token: string): boolean {
+  return autoMigrationClaimOwnership(vault, at, token) === "owned";
 }
 
 /**
@@ -804,12 +811,13 @@ export function ownsAutoMigrationLock(vault: string, token: string): boolean {
  */
 export function handAutoMigrationLock(
   vault: string,
+  at: StatePlace,
   token: string,
   pid: number,
   started: string | null,
   confirms = false,
 ): boolean {
-  const path = autoMigrationLockPath(vault);
+  const path = autoMigrationLockPath(vault, at);
   return underMutex(
     path,
     (): boolean => {
@@ -818,6 +826,7 @@ export function handAutoMigrationLock(
         new Date(),
         { who: "hand-over", token, pid, started, confirms },
         "free",
+        at,
       );
       const decision = decideClaim(state);
       if (decision.act === "lost") return false;
@@ -848,21 +857,22 @@ export function handAutoMigrationLock(
  */
 export function settleExitedAutoMigrationWorker(
   vault: string,
+  at: StatePlace,
   token: string,
   pid: number,
   exit: string,
   now: Date = new Date(),
 ): boolean {
-  const path = autoMigrationLockPath(vault);
+  const path = autoMigrationLockPath(vault, at);
   try {
     return underMutex(
       path,
       (): boolean => {
         const decision = decideClaim(
-          claimStateAt(path, now, { who: "exited", token, pid }, "free"),
+          claimStateAt(path, now, { who: "exited", token, pid }, "free", at),
         );
         if (decision.act !== "worker-lost") return false;
-        recordLostAutoMigrationWorker(vault, decision, now, exit);
+        recordLostAutoMigrationWorker(vault, at, decision, now, exit);
         try {
           unlinkSync(path);
         } catch {
@@ -881,12 +891,14 @@ export function settleExitedAutoMigrationWorker(
 /** The lost worker a reader sees on the claim, or null ({@link decideClaim}'s `worker-lost`). */
 export function readLostAutoMigrationWorker(
   vault: string,
+  at: ClaimPlace,
   now: Date = new Date(),
   opts: AutoMigrationLockOptions = {},
 ): LostAutoMigrationWorker | null {
-  const path = autoMigrationLockPath(vault);
+  requireMembers(at, HOLDER_LOOKS, CLAIM_CONSUMER);
+  const path = autoMigrationLockPath(vault, at);
   const decision = decideClaim(
-    claimStateAt(path, now, { who: "read", judge: judgeOf(opts) }, "free"),
+    claimStateAt(path, now, { who: "read", judge: judgeOf(opts) }, "free", at),
   );
   return decision.act === "worker-lost" ? { pid: decision.pid, since: decision.since } : null;
 }
@@ -898,15 +910,16 @@ export function readLostAutoMigrationWorker(
  */
 export function describeLostAutoMigrationWorker(
   vault: string,
+  at: StatePlace,
   worker: LostAutoMigrationWorker,
   exit: string | null,
 ): string {
-  const tail = readAutoMigrationWorkerLogTail(vault);
+  const tail = readAutoMigrationWorkerLogTail(vault, at);
   return (
     `the automatic migration worker (process ${worker.pid}, started at ${worker.since}) ` +
     `exited before it started${exit !== null ? ` (${exit})` : ""}` +
     (tail !== null ? `; its error output: ${tail}` : "; it wrote no error output") +
-    ` (log: ${autoMigrationWorkerLogPath(vault)})`
+    ` (log: ${autoMigrationWorkerLogPath(vault, at)})`
   );
 }
 
@@ -926,11 +939,13 @@ export function describeLostAutoMigrationWorker(
  * release that runs after the machine's state folder was removed would
  * otherwise leave that empty chain behind.
  */
-export function releaseAutoMigrationLock(vault: string, token: string): void {
-  const path = autoMigrationLockPath(vault);
+export function releaseAutoMigrationLock(vault: string, at: StatePlace, token: string): void {
+  const path = autoMigrationLockPath(vault, at);
   if (!existsSync(path)) return;
   const release = (): void => {
-    const decision = decideClaim(claimStateAt(path, new Date(), { who: "release", token }, "free"));
+    const decision = decideClaim(
+      claimStateAt(path, new Date(), { who: "release", token }, "free", at),
+    );
     if (decision.act !== "remove") return;
     try {
       unlinkSync(path);
@@ -943,7 +958,7 @@ export function releaseAutoMigrationLock(vault: string, token: string): void {
   } catch {
     // Nothing left to do: a claim left behind is stale once this process ends.
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
 }
 
 /**
@@ -960,9 +975,14 @@ export const AUTO_MIGRATION_SELF_CLAIM = "self";
  * cannot tell them apart, so it starts a worker that claims with the exact
  * judge, which takes the claim over only from a holder that is gone.
  */
-export function autoMigrationClaimUndecided(vault: string, now: Date): boolean {
-  const path = autoMigrationLockPath(vault);
-  return decideClaim(claimStateAt(path, now, { who: "start" }, "free")).act === "undecided";
+export function autoMigrationClaimUndecided(
+  vault: string,
+  at: StatePlace & Pick<ProcessFacts, "processAlive">,
+  now: Date,
+): boolean {
+  requireMembers(at, ["processAlive"], CLAIM_CONSUMER);
+  const path = autoMigrationLockPath(vault, at);
+  return decideClaim(claimStateAt(path, now, { who: "start" }, "free", at)).act === "undecided";
 }
 
 /** "process <pid>, since <time>", or what a claim that cannot be read leaves to say. */
@@ -975,12 +995,14 @@ export function describeAutoMigrationRunning(running: AutoMigrationRunning): str
 /** What a live (not stale) claim says, for the reporting surfaces. */
 export function readAutoMigrationRunning(
   vault: string,
+  at: ClaimPlace,
   now: Date = new Date(),
   opts: AutoMigrationLockOptions = {},
 ): AutoMigrationRunning | null {
-  const path = autoMigrationLockPath(vault);
+  requireMembers(at, HOLDER_LOOKS, CLAIM_CONSUMER);
+  const path = autoMigrationLockPath(vault, at);
   const decision = decideClaim(
-    claimStateAt(path, now, { who: "read", judge: judgeOf(opts) }, "free"),
+    claimStateAt(path, now, { who: "read", judge: judgeOf(opts) }, "free", at),
   );
   return decision.act === "running" ? { pid: decision.pid, since: decision.since } : null;
 }
@@ -1085,8 +1107,8 @@ export function autoMigrationWaitStillFresh(waiting: AutoMigrationWaiting, now: 
 
 export type AutoMigrationState = AutoMigrationFailure | AutoMigrationWaiting;
 
-function readStateRecord(vault: string): AutoMigrationState | null {
-  const path = autoMigrationStatePath(vault);
+function readStateRecord(vault: string, at: StatePlace): AutoMigrationState | null {
+  const path = autoMigrationStatePath(vault, at);
   try {
     let text: string;
     try {
@@ -1157,14 +1179,20 @@ function readStateRecord(vault: string): AutoMigrationState | null {
 }
 
 /** The recorded failure, or null when none (or a waiting state) is recorded. */
-export function readAutoMigrationFailure(vault: string): AutoMigrationFailure | null {
-  const state = readStateRecord(vault);
+export function readAutoMigrationFailure(
+  vault: string,
+  at: StatePlace,
+): AutoMigrationFailure | null {
+  const state = readStateRecord(vault, at);
   return state?.state === "failed" ? state : null;
 }
 
 /** The recorded waiting state, or null when none (or a failure) is recorded. */
-export function readAutoMigrationWaiting(vault: string): AutoMigrationWaiting | null {
-  const state = readStateRecord(vault);
+export function readAutoMigrationWaiting(
+  vault: string,
+  at: StatePlace,
+): AutoMigrationWaiting | null {
+  const state = readStateRecord(vault, at);
   return state?.state === "waiting" ? state : null;
 }
 
@@ -1189,6 +1217,7 @@ export function autoMigrationBackoffActive(
 
 function writeFailure(
   vault: string,
+  at: StatePlace,
   error: string,
   opts: {
     manualCommand: string;
@@ -1204,7 +1233,7 @@ function writeFailure(
   const retryAfter = new Date(
     opts.now.getTime() + selfHealUpgradeCooldownMs(opts.consecutiveFailures),
   );
-  const text = reportableText(error);
+  const text = reportableText(error, at);
   const record = {
     state: "failed",
     failed_at: opts.now.toISOString(),
@@ -1216,7 +1245,7 @@ function writeFailure(
     ...(opts.gateOwed !== undefined ? { gate_owed: opts.gateOwed } : {}),
     ...(anyWritten ? { written } : {}),
   };
-  const path = autoMigrationStatePath(vault);
+  const path = autoMigrationStatePath(vault, at);
   writeStateFile(path, JSON.stringify(record, null, 2) + "\n");
   return {
     state: "failed",
@@ -1239,9 +1268,14 @@ function writeFailure(
  * attempt's, the gate it owes, the success outputs it wrote), so what
  * the next start finishes is unchanged.
  */
-function recordStartSeenFailure(vault: string, reason: string, now: Date): AutoMigrationFailure {
-  const previous = readAutoMigrationFailure(vault);
-  return writeFailure(vault, reason, {
+function recordStartSeenFailure(
+  vault: string,
+  at: StatePlace,
+  reason: string,
+  now: Date,
+): AutoMigrationFailure {
+  const previous = readAutoMigrationFailure(vault, at);
+  return writeFailure(vault, at, reason, {
     manualCommand: AUTO_MIGRATION_MANUAL_COMMAND,
     now,
     attempt: previous?.attempt === true,
@@ -1258,21 +1292,29 @@ function recordStartSeenFailure(vault: string, reason: string, now: Date): AutoM
  */
 export function recordLostAutoMigrationWorker(
   vault: string,
+  at: StatePlace,
   worker: LostAutoMigrationWorker,
   now: Date,
   exit: string | null = null,
 ): AutoMigrationFailure {
-  return recordStartSeenFailure(vault, describeLostAutoMigrationWorker(vault, worker, exit), now);
+  return recordStartSeenFailure(
+    vault,
+    at,
+    describeLostAutoMigrationWorker(vault, at, worker, exit),
+    now,
+  );
 }
 
 /** Record that a start could not start the worker at all. The caller holds the claim. */
 export function recordAutoMigrationSpawnFailure(
   vault: string,
+  at: StatePlace,
   error: string,
   now: Date,
 ): AutoMigrationFailure {
   return recordStartSeenFailure(
     vault,
+    at,
     `the automatic migration worker could not be started: ${error}`,
     now,
   );
@@ -1283,8 +1325,8 @@ export function recordAutoMigrationSpawnFailure(
  * count, including the one an unfinished attempt left (it counted itself
  * when it started), never an attempt's own record twice.
  */
-function previousFailures(vault: string, replacingAttempt: boolean): number {
-  const previous = readAutoMigrationFailure(vault);
+function previousFailures(vault: string, at: StatePlace, replacingAttempt: boolean): number {
+  const previous = readAutoMigrationFailure(vault, at);
   if (previous === null) return 0;
   // The record this attempt wrote when it started already counts it.
   if (replacingAttempt && previous.attempt) return previous.consecutiveFailures - 1;
@@ -1298,13 +1340,14 @@ function previousFailures(vault: string, replacingAttempt: boolean): number {
  */
 export function recordAutoMigrationFailure(
   vault: string,
+  at: StatePlace,
   error: string,
   opts: { manualCommand: string; now: Date },
 ): AutoMigrationFailure {
-  return writeFailure(vault, error, {
+  return writeFailure(vault, at, error, {
     ...opts,
     attempt: false,
-    consecutiveFailures: previousFailures(vault, true) + 1,
+    consecutiveFailures: previousFailures(vault, at, true) + 1,
   });
 }
 
@@ -1318,16 +1361,21 @@ export function recordAutoMigrationFailure(
  * doctor names an attempt that did not finish. Throws when it cannot be
  * written; the caller then starts nothing.
  */
-export function recordAutoMigrationAttempt(vault: string, now: Date): AutoMigrationFailure {
+export function recordAutoMigrationAttempt(
+  vault: string,
+  at: StatePlace,
+  now: Date,
+): AutoMigrationFailure {
   return writeFailure(
     vault,
+    at,
     `the automatic attempt that started at ${now.toISOString()} did not report how it ended ` +
       "(the worker stopped, or could not write its outcome)",
     {
       manualCommand: AUTO_MIGRATION_MANUAL_COMMAND,
       now,
       attempt: true,
-      consecutiveFailures: previousFailures(vault, false) + 1,
+      consecutiveFailures: previousFailures(vault, at, false) + 1,
     },
   );
 }
@@ -1340,14 +1388,15 @@ export function recordAutoMigrationAttempt(vault: string, now: Date): AutoMigrat
  */
 export function recordAutoMigrationUnfinishedSwitch(
   vault: string,
+  at: StatePlace,
   reason: string,
   now: Date,
 ): AutoMigrationFailure {
-  return writeFailure(vault, `the switch to the brain store did not finish: ${reason}`, {
+  return writeFailure(vault, at, `the switch to the brain store did not finish: ${reason}`, {
     manualCommand: AUTO_MIGRATION_MANUAL_COMMAND,
     now,
     attempt: true,
-    consecutiveFailures: previousFailures(vault, true) + 1,
+    consecutiveFailures: previousFailures(vault, at, true) + 1,
   });
 }
 
@@ -1361,19 +1410,21 @@ export function recordAutoMigrationUnfinishedSwitch(
  */
 export function recordAutoMigrationGateOwed(
   vault: string,
+  at: StatePlace,
   runId: string,
   reason: string,
   now: Date,
 ): AutoMigrationFailure {
   return writeFailure(
     vault,
+    at,
     `the migration gate run ${runId} left on this vault could not be opened yet (${reason}); ` +
       "the next start opens it",
     {
       manualCommand: AUTO_MIGRATION_MANUAL_COMMAND,
       now,
       attempt: true,
-      consecutiveFailures: Math.max(1, previousFailures(vault, false)),
+      consecutiveFailures: Math.max(1, previousFailures(vault, at, false)),
       gateOwed: runId,
     },
   );
@@ -1384,8 +1435,8 @@ export function recordAutoMigrationGateOwed(
  * failure it stands for, its cooldown kept, no longer an attempt that owes
  * a gate. Any other record is left as it is.
  */
-export function settleAutoMigrationGateOwed(vault: string, runId: string): void {
-  const path = autoMigrationStatePath(vault);
+export function settleAutoMigrationGateOwed(vault: string, at: StatePlace, runId: string): void {
+  const path = autoMigrationStatePath(vault, at);
   const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return;
   const record = { ...(raw as Record<string, unknown>) };
@@ -1398,6 +1449,7 @@ export function settleAutoMigrationGateOwed(vault: string, runId: string): void 
 /** Record (or refresh) the waiting state of a later machine. No cooldown. */
 export function recordAutoMigrationWaiting(
   vault: string,
+  at: StatePlace,
   wait: {
     missing: ReadonlyArray<string>;
     firstMachines: ReadonlyArray<string>;
@@ -1412,10 +1464,10 @@ export function recordAutoMigrationWaiting(
     since: now.toISOString(),
     missing: [...wait.missing],
     first_machines: [...wait.firstMachines],
-    ...(reason !== null ? { reason: reportableText(reason) } : {}),
+    ...(reason !== null ? { reason: reportableText(reason, at) } : {}),
     ...(wait.awaitsStore === true ? { awaits_store: true } : {}),
   };
-  const path = autoMigrationStatePath(vault);
+  const path = autoMigrationStatePath(vault, at);
   writeStateFile(path, JSON.stringify(record, null, 2) + "\n");
   return {
     state: "waiting",
@@ -1434,9 +1486,10 @@ export function recordAutoMigrationWaiting(
  */
 export function markAutoMigrationSuccessWritten(
   vault: string,
+  at: StatePlace,
   output: AutoMigrationSuccessOutput,
 ): void {
-  const path = autoMigrationStatePath(vault);
+  const path = autoMigrationStatePath(vault, at);
   const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new Error("not a JSON object");
@@ -1447,21 +1500,21 @@ export function markAutoMigrationSuccessWritten(
 }
 
 /** Drop the state record once nothing of it is left (success, or moot). */
-export function clearAutoMigrationState(vault: string): void {
+export function clearAutoMigrationState(vault: string, at: StatePlace): void {
   try {
-    unlinkSync(autoMigrationStatePath(vault));
+    unlinkSync(autoMigrationStatePath(vault, at));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
 }
 
-export function clearAutoMigrationFailure(vault: string): void {
-  if (readAutoMigrationFailure(vault) !== null) clearAutoMigrationState(vault);
+export function clearAutoMigrationFailure(vault: string, at: StatePlace): void {
+  if (readAutoMigrationFailure(vault, at) !== null) clearAutoMigrationState(vault, at);
 }
 
-export function clearAutoMigrationWaiting(vault: string): void {
-  if (readAutoMigrationWaiting(vault) !== null) clearAutoMigrationState(vault);
+export function clearAutoMigrationWaiting(vault: string, at: StatePlace): void {
+  if (readAutoMigrationWaiting(vault, at) !== null) clearAutoMigrationState(vault, at);
 }
 
 /**
@@ -1470,6 +1523,7 @@ export function clearAutoMigrationWaiting(vault: string): void {
  */
 export function describeAutoMigrationFailure(
   failure: AutoMigrationFailure,
+  at: StatePlace,
   opts: { readonly retries?: boolean } = {},
 ): string {
   // With the automatic migration off no start retries it: the schedule is
@@ -1478,7 +1532,7 @@ export function describeAutoMigrationFailure(
     opts.retries === false ? "" : `, next automatic attempt after ${printable(failure.retryAfter)}`;
   return (
     `the automatic store migration failed at ${printable(failure.failedAt)}: ` +
-    `${reportableText(failure.error)}; ${failure.consecutiveFailures} consecutive failure(s)` +
+    `${reportableText(failure.error, at)}; ${failure.consecutiveFailures} consecutive failure(s)` +
     `${retry}; run \`${failure.manualCommand}\` to run it yourself`
   );
 }
@@ -1492,19 +1546,14 @@ export function printable(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ");
 }
 
-/** Home directories as this process sees them, longest first. */
-function homeDirs(): string[] {
-  const dirs = new Set<string>();
-  for (const value of [process.env["HOME"], process.env["USERPROFILE"]]) {
-    if (value !== undefined && value.trim().length > 1) dirs.add(value.replace(/[\\/]+$/, ""));
+/** The home directories the environment and the platform name, longest first. */
+function homeDirs({ dirs }: StatePlace): string[] {
+  const homes = new Set<string>();
+  for (const value of [dirs.env["HOME"], dirs.env["USERPROFILE"]]) {
+    if (value !== undefined && value.trim().length > 1) homes.add(value.replace(/[\\/]+$/, ""));
   }
-  try {
-    const home = homedir();
-    if (home.length > 1) dirs.add(home.replace(/[\\/]+$/, ""));
-  } catch {
-    // no home directory known
-  }
-  return [...dirs].toSorted((a, b) => b.length - a.length);
+  if (dirs.home.length > 1) homes.add(dirs.home.replace(/[\\/]+$/, ""));
+  return [...homes].toSorted((a, b) => b.length - a.length);
 }
 
 /** `/home/<name>`, `/Users/<name>` and the like, wherever they appear. */
@@ -1540,8 +1589,9 @@ function withoutHome(text: string, home: string, platform: NodeJS.Platform): str
  * session digest. Nothing that leaves the machine carries it: the brain
  * log line names no path and the metrics rows carry no text.
  */
-export function reportableText(text: string): string {
-  return reportableTextFor(text, process.platform, homeDirs());
+export function reportableText(text: string, at: StatePlace): string {
+  requireMembers(at, ["dirs"], "the text of the automatic store migration");
+  return reportableTextFor(text, at.dirs.platform as NodeJS.Platform, homeDirs(at));
 }
 
 /**
@@ -1588,11 +1638,12 @@ export interface AutoMigrationNotice {
  */
 export function recordAutoMigrationNotice(
   vault: string,
+  at: StatePlace,
   notice: { snapshot: string | null; runId?: string | null },
   now: Date,
 ): void {
   const run = notice.runId ?? "";
-  if (noticeConsumedFor(vault) === run) return;
+  if (noticeConsumedFor(vault, at) === run) return;
   const snapshot =
     notice.snapshot === null || notice.snapshot.trim() === "" ? null : notice.snapshot;
   const written = {
@@ -1601,11 +1652,11 @@ export function recordAutoMigrationNotice(
     snapshot,
     rollback_command: AUTO_MIGRATION_ROLLBACK_COMMAND,
   };
-  writeStateFile(autoMigrationNoticePath(vault), JSON.stringify(written, null, 2) + "\n");
+  writeStateFile(autoMigrationNoticePath(vault, at), JSON.stringify(written, null, 2) + "\n");
 }
 
-function readNoticeRecord(vault: string): Record<string, unknown> | null {
-  const path = autoMigrationNoticePath(vault);
+function readNoticeRecord(vault: string, at: StatePlace): Record<string, unknown> | null {
+  const path = autoMigrationNoticePath(vault, at);
   if (!existsSync(path)) return null;
   try {
     const raw: unknown = JSON.parse(readFileSync(path, "utf8"));
@@ -1617,8 +1668,8 @@ function readNoticeRecord(vault: string): Record<string, unknown> | null {
 }
 
 /** The run whose notice a session showed while its attempt was unfinished, or null. */
-function noticeConsumedFor(vault: string): string | null {
-  const r = readNoticeRecord(vault);
+function noticeConsumedFor(vault: string, at: StatePlace): string | null {
+  const r = readNoticeRecord(vault, at);
   return r !== null && typeof r["consumed_run"] === "string" ? r["consumed_run"] : null;
 }
 
@@ -1628,8 +1679,8 @@ function noticeConsumedFor(vault: string): string | null {
  * of a notice already shown. `snapshot: null` is a notice (a run without
  * a snapshot).
  */
-export function readAutoMigrationNotice(vault: string): AutoMigrationNotice | null {
-  const r = readNoticeRecord(vault);
+export function readAutoMigrationNotice(vault: string, at: StatePlace): AutoMigrationNotice | null {
+  const r = readNoticeRecord(vault, at);
   if (r === null || typeof r["at"] !== "string" || !Number.isFinite(Date.parse(r["at"]))) {
     return null;
   }
@@ -1652,30 +1703,30 @@ export function readAutoMigrationNotice(vault: string): AutoMigrationNotice | nu
  * does not write the same notice again; the pass drops the mark when it
  * clears the attempt ({@link dropShownAutoMigrationNotice}).
  */
-export function clearAutoMigrationNotice(vault: string): void {
-  const record = readNoticeRecord(vault);
-  const attempt = readAutoMigrationFailure(vault)?.attempt === true;
+export function clearAutoMigrationNotice(vault: string, at: StatePlace): void {
+  const record = readNoticeRecord(vault, at);
+  const attempt = readAutoMigrationFailure(vault, at)?.attempt === true;
   // Already cleared by another session while the attempt is unfinished:
   // the mark stays, so the notice is not published again.
   if (attempt && record !== null && typeof record["consumed_run"] === "string") return;
   if (attempt && record !== null && typeof record["run_id"] === "string") {
     writeStateFile(
-      autoMigrationNoticePath(vault),
+      autoMigrationNoticePath(vault, at),
       JSON.stringify({ consumed_run: record["run_id"] }, null, 2) + "\n",
     );
     return;
   }
   try {
-    unlinkSync(autoMigrationNoticePath(vault));
+    unlinkSync(autoMigrationNoticePath(vault, at));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
 }
 
 /**
  * Consume the one-time success notice a session start rendered (the one
- * whose `at` is `at`), after the session's text is assembled: the session
+ * whose time is `shownAt`), after the session's text is assembled: the session
  * whose consumption succeeds shows it, and no other, so two sessions that
  * start at once never both show it. The notice file is renamed to a name
  * of this process's own, and only one rename wins. A file that is not
@@ -1688,11 +1739,13 @@ export function clearAutoMigrationNotice(vault: string): void {
  */
 export function consumeAutoMigrationNotice(
   vault: string,
-  at: string,
+  at: StatePlace & Pick<ProcessFacts, "pid">,
+  shownAt: string,
   hooks: { readonly afterRename?: () => void } = {},
 ): boolean {
-  const path = autoMigrationNoticePath(vault);
-  const claimed = `${path}${CLAIMED_NOTICE_INFIX}${process.pid}-${randomBytes(4).toString("hex")}`;
+  requireMembers(at, ["pid"], "the notice of the automatic store migration");
+  const path = autoMigrationNoticePath(vault, at);
+  const claimed = `${path}${CLAIMED_NOTICE_INFIX}${at.pid}-${randomBytes(4).toString("hex")}`;
   try {
     renameSync(path, claimed);
   } catch {
@@ -1701,12 +1754,15 @@ export function consumeAutoMigrationNotice(
   }
   hooks.afterRename?.();
   const record = readJsonRecord(claimed);
-  if (record === null || record["at"] !== at) {
+  if (record === null || record["at"] !== shownAt) {
     putBack(claimed, path);
     return false;
   }
   try {
-    if (readAutoMigrationFailure(vault)?.attempt === true && typeof record["run_id"] === "string") {
+    if (
+      readAutoMigrationFailure(vault, at)?.attempt === true &&
+      typeof record["run_id"] === "string"
+    ) {
       // Never over a notice a worker wrote since the rename: that one is
       // newer and still to be shown.
       placeIfAbsent(
@@ -1724,7 +1780,7 @@ export function consumeAutoMigrationNotice(
   } catch {
     // left for the next session start ({@link recoverClaimedAutoMigrationNotices})
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
   return true;
 }
 
@@ -1779,8 +1835,12 @@ function placeIfAbsent(path: string, temp: string, text: string): boolean {
  * one small file in the device-local folder until its pid is gone. Never
  * throws.
  */
-export function recoverClaimedAutoMigrationNotices(vault: string): void {
-  const path = autoMigrationNoticePath(vault);
+export function recoverClaimedAutoMigrationNotices(
+  vault: string,
+  at: StatePlace & Pick<ProcessFacts, "pid" | "processAlive">,
+): void {
+  requireMembers(at, ["pid", "processAlive"], "the notice of the automatic store migration");
+  const path = autoMigrationNoticePath(vault, at);
   const prefix = `${AUTO_MIGRATION_NOTICE_FILE}${CLAIMED_NOTICE_INFIX}`;
   let names: string[];
   try {
@@ -1790,7 +1850,7 @@ export function recoverClaimedAutoMigrationNotices(vault: string): void {
   }
   for (const name of names) {
     const pid = Number.parseInt(name.slice(prefix.length), 10);
-    if (processAlive(pid)) continue;
+    if (at.processAlive(pid)) continue;
     const leftover = join(dirname(path), name);
     try {
       if (name.endsWith(".mark") || name.endsWith(".aside")) {
@@ -1799,14 +1859,14 @@ export function recoverClaimedAutoMigrationNotices(vault: string): void {
       }
       // Claimed again under this process's own name, by one rename: two
       // starts that recover at once never both work on it.
-      const claimed = `${path}${CLAIMED_NOTICE_INFIX}${process.pid}-${randomBytes(4).toString("hex")}`;
+      const claimed = `${path}${CLAIMED_NOTICE_INFIX}${at.pid}-${randomBytes(4).toString("hex")}`;
       renameSync(leftover, claimed);
       recoverClaimed(claimed, path);
     } catch {
       // left for the next session start
     }
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
 }
 
 function recoverClaimed(claimed: string, path: string): void {
@@ -1857,12 +1917,12 @@ function putBack(claimed: string, path: string): void {
 }
 
 /** Drop the mark of a notice already shown, once its attempt is finished. Never throws. */
-export function dropShownAutoMigrationNotice(vault: string): void {
-  if (noticeConsumedFor(vault) === null) return;
+export function dropShownAutoMigrationNotice(vault: string, at: StatePlace): void {
+  if (noticeConsumedFor(vault, at) === null) return;
   try {
-    unlinkSync(autoMigrationNoticePath(vault));
+    unlinkSync(autoMigrationNoticePath(vault, at));
   } catch {
     // already gone
   }
-  pruneAutoMigrationStateDir(vault);
+  pruneAutoMigrationStateDir(vault, at);
 }

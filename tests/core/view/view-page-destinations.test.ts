@@ -44,15 +44,17 @@ import {
 import { admitIngest } from "../../helpers/upkeep-ports.ts";
 
 const {
-  installKnowledgePack,
   OKF_PAGE_DIRS,
+  installKnowledgePack,
   previewKnowledgePack,
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
   writeOkfBundle,
 } = await openPortability().groups("knowledgePack", "okf");
+/** The folder the module stages imported pages under, as its contract names it. */
 const OKF_REVIEW_REL = "OKF Review";
+
 const { createIdeaHubStager } = await openLinkGraph().hubs();
 
 const PAGE = "<!-- open-second-brain-view store=S page=rules.md -->\n\n# Rules\n\n- A rule.\n";

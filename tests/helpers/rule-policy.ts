@@ -12,13 +12,15 @@
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { loadDreamStatusOperations } from "../../src/core/dream/pass-operations.ts";
-import type { DoctorBoardNames, DoctorDreamReads } from "../../src/core/brain/doctor/check.ts";
+import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../src/core/dream/index.ts";
+import type { DoctorBoardPort, DoctorViewPort } from "../../src/core/brain/doctor/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { openBoard } from "../../src/core/board/index.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import type {
   BacklinkIndexPort,
@@ -137,7 +139,8 @@ export const testMarkerGrammar: MarkerGrammarPort = {
 const dreamStatus = await loadDreamStatusOperations();
 
 const viewWriterRole = await openTopics().viewWriter();
-const boardNames = await openBoard().names();
+const board = await openBoard().groups("names", "health");
+const viewFacts = await openView().writerFacts();
 
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
 
@@ -168,8 +171,10 @@ export const testRulePolicy: RuleCallerPort &
   MarkerGrammarPort &
   LinkGraphCallerOperations &
   RulesDreamScanGroup &
-  DoctorDreamReads &
-  DoctorBoardNames &
+  DreamDecisionReads &
+  DreamOwnerStatusReads &
+  DoctorBoardPort &
+  DoctorViewPort &
   HygieneMembersPort &
   RulesUpkeepWorkGroup &
   DeadLetterPort &
@@ -274,8 +279,14 @@ export const testRulePolicy: RuleCallerPort &
   loadBrainConfig: dreamStatus.settings.loadBrainConfig,
   VIEW_WRITER_KINDS: viewWriterRole.VIEW_WRITER_KINDS,
   foldViewWriter: viewWriterRole.foldViewWriter,
-  chooseBoardFamilyNames: boardNames.chooseBoardFamilyNames,
-  entryTaking: boardNames.entryTaking,
+  chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+  entryTaking: board.entryTaking,
+  captureHealth: board.captureHealth,
+  VIEW_PASS_KIND: viewFacts.VIEW_PASS_KIND,
+  VIEW_RENDER_KIND: viewFacts.VIEW_RENDER_KIND,
+  VIEW_WRITER_HERE_COMMAND: viewFacts.VIEW_WRITER_HERE_COMMAND,
+  VIEW_WRITER_SILENCE_DAYS: viewFacts.VIEW_WRITER_SILENCE_DAYS,
+  VIEW_WRITER_SILENCE_MS: viewFacts.VIEW_WRITER_SILENCE_MS,
 };
 
 /** What an applied note of the review queue asks its caller for. */

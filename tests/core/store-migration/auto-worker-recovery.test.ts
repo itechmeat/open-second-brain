@@ -52,6 +52,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -90,7 +91,7 @@ function stopAfterSwitch(): void {
         if (step === MIGRATION_STEP.deviceSwitched) throw new Error("fault injection");
       },
     },
-    configPath: defaultConfigPath(),
+    at: migrationSite(defaultConfigPath()),
   });
   expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
   expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(true);
@@ -112,13 +113,13 @@ describe("a pass that finds the switch already finished", () => {
           if (step !== AUTO_MIGRATION_STEP.lockClaimed) return;
           // Another pass finished the switch and its records meanwhile.
           migrateStore(bench.vault, { configPath: defaultConfigPath() });
-          clearAutoMigrationState(bench.vault);
+          clearAutoMigrationState(bench.vault, migrationSite());
         },
       },
-      configPath: defaultConfigPath(),
+      at: migrationSite(defaultConfigPath()),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.notNeeded);
-    expect(readAutoMigrationNotice(bench.vault)).toBeNull();
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).toBeNull();
   });
 });
 
@@ -170,12 +171,12 @@ describe("the success outputs", () => {
     expect(appliedRows()).toHaveLength(1);
     expect(doneLines()).toHaveLength(0);
     // The attempt is kept until every output is written.
-    expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(true);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(true);
 
     autoRun();
     expect(appliedRows()).toHaveLength(1);
     expect(doneLines()).toHaveLength(1);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
     autoRun();
     expect(appliedRows()).toHaveLength(1);
     expect(doneLines()).toHaveLength(1);
@@ -187,32 +188,32 @@ describe("the success outputs", () => {
         atStep: (step) => {
           if (step !== AUTO_MIGRATION_STEP.noticeWritten) return;
           // A session shows the notice, then the worker stops.
-          expect(readAutoMigrationNotice(bench.vault)).not.toBeNull();
-          clearAutoMigrationNotice(bench.vault);
+          expect(readAutoMigrationNotice(bench.vault, migrationSite())).not.toBeNull();
+          clearAutoMigrationNotice(bench.vault, migrationSite());
           throw new Error("fault injection: stopped after the notice");
         },
       },
-      configPath: defaultConfigPath(),
+      at: migrationSite(defaultConfigPath()),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.failed);
     expect(autoRun().outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
-    expect(readAutoMigrationNotice(bench.vault)).toBeNull();
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
     expect(appliedRows()).toHaveLength(1);
     expect(doneLines()).toHaveLength(1);
     // Nothing of it is left behind once the attempt is finished.
-    expect(existsSync(autoMigrationNoticePath(bench.vault))).toBe(false);
+    expect(existsSync(autoMigrationNoticePath(bench.vault, migrationSite()))).toBe(false);
   });
 
   test("a notice record that is not a plain object with a time is no notice", () => {
-    const path = autoMigrationNoticePath(bench.vault);
+    const path = autoMigrationNoticePath(bench.vault, migrationSite());
     mkdirSync(dirname(path), { recursive: true });
     for (const text of ["[]", "{}", '{"at":"not a time","snapshot":null}', "null"]) {
       writeFileSync(path, text);
-      expect([text, readAutoMigrationNotice(bench.vault)]).toEqual([text, null]);
+      expect([text, readAutoMigrationNotice(bench.vault, migrationSite())]).toEqual([text, null]);
     }
     writeFileSync(path, '{"at":"2026-11-18T12:00:00.000Z","snapshot":null}');
-    expect(readAutoMigrationNotice(bench.vault)?.snapshot).toBeNull();
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())?.snapshot).toBeNull();
   });
 });
 
@@ -233,8 +234,10 @@ describe("a store that turns unreadable between two reads", () => {
       flaky.mockRestore();
     }
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
-    expect(readAutoMigrationWaiting(bench.vault)?.reason).toContain("cannot be read");
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())?.reason).toContain(
+      "cannot be read",
+    );
   });
 });
 
@@ -247,7 +250,7 @@ describe("an unparseable item that conversion meets", () => {
           writeFileSync(join(bench.vault, "Brain", "log", "2026-11-02.dev-c.jsonl"), "{torn\n");
         },
       },
-      configPath: defaultConfigPath(),
+      at: migrationSite(defaultConfigPath()),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
     expect(run.error).toContain("cannot be parsed");
@@ -264,12 +267,12 @@ describe("a worker whose claim was taken over", () => {
           if (step !== AUTO_MIGRATION_STEP.dryRun) return;
           // Another process took the worker lock over meanwhile.
           writeFileSync(
-            autoMigrationLockPath(bench.vault),
+            autoMigrationLockPath(bench.vault, migrationSite()),
             JSON.stringify({ token: "another", pid: process.pid, started: null, since: "x" }),
           );
         },
       },
-      configPath: defaultConfigPath(),
+      at: migrationSite(defaultConfigPath()),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.running);
     expect(deviceSwitchedHere(bench.store(), BENCH_DEVICE)).toBe(false);
@@ -282,7 +285,7 @@ describe("a switched machine whose run state shows no switch", () => {
     stopAfterSwitch();
     // The run state is gone: nothing will ever read it back as done.
     rmSync(join(migrationDir(bench.store()), MIGRATION_STATE_FILE), { force: true });
-    expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(true);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(true);
     for (let start = 0; start < 2; start++) {
       forgetMachineStateCache();
       expect(planAutoMigrationStart(bench.vault, undefined, new Date(), true)).toBe(
@@ -291,8 +294,8 @@ describe("a switched machine whose run state shows no switch", () => {
     }
     // A worker run anyway changes nothing and answers the same.
     expect(autoRun().outcome).toBe(AUTO_MIGRATION_OUTCOME.refused);
-    expect(readAutoMigrationFailure(bench.vault)?.attempt).toBe(true);
-    const report = autoMigrationReport({ vault: bench.vault });
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.attempt).toBe(true);
+    const report = autoMigrationReport({ at: migrationSite(), vault: bench.vault });
     expect(report.state).not.toBe("done");
     expect(report.manualCommand).toBe("o2b brain migrate-store");
   });

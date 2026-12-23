@@ -205,7 +205,7 @@ export interface ClaimsEntityScopeGroup
 /** The entityIndex operation group. */
 export interface ClaimsEntityIndexGroup extends Pick<
   typeof import("./entities/index-builder.ts"),
-  "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants"
+  "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
 > {}
 
 /** The entityLexicon operation group. */
@@ -320,13 +320,14 @@ export interface ClaimsUpkeepReadsGroup
 /** The diagnosticReads read group: what the checks of a brain read of the claims. */
 export interface ClaimsDiagnosticReadsGroup
   extends
+    Pick<typeof import("./dead-ends.ts"), "listDeadEnds">,
     Pick<
       typeof import("./entities/canonical.ts"),
       "ENTITY_QUOTE_VARIANT_CAUSE" | "anyDiffersOnlyByQuoteVariant" | "normalizeEntityName"
     >,
     Pick<
       typeof import("./entities/index-builder.ts"),
-      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants"
+      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
     >,
     Pick<typeof import("./entities/label-hygiene.ts"), "findMalformedEntityLabels">,
     Pick<typeof import("./entities/person-nicknames.ts"), "PERSON_NICKNAMES_ARTIFACT_REL">,
@@ -647,6 +648,7 @@ export function openClaims(): ClaimsHandle {
         ENTITY_CONFLICT_KIND: entitiesIndexBuilder.ENTITY_CONFLICT_KIND,
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
+        entityIndexOver: entitiesIndexBuilder.entityIndexOver,
       };
     },
     async entityLexicon(): Promise<ClaimsEntityLexiconGroup> {
@@ -779,6 +781,7 @@ export function openClaims(): ClaimsHandle {
     },
     async diagnosticReads(): Promise<ClaimsDiagnosticReadsGroup> {
       const [
+        deadEnds,
         entitiesCanonical,
         entitiesIndexBuilder,
         entitiesLabelHygiene,
@@ -790,6 +793,7 @@ export function openClaims(): ClaimsHandle {
         schemaIntegrity,
         schemaMutate,
       ] = await Promise.all([
+        import("./dead-ends.ts"),
         import("./entities/canonical.ts"),
         import("./entities/index-builder.ts"),
         import("./entities/label-hygiene.ts"),
@@ -802,12 +806,14 @@ export function openClaims(): ClaimsHandle {
         import("./schema-mutate.ts"),
       ]);
       return {
+        listDeadEnds: deadEnds.listDeadEnds,
         ENTITY_QUOTE_VARIANT_CAUSE: entitiesCanonical.ENTITY_QUOTE_VARIANT_CAUSE,
         anyDiffersOnlyByQuoteVariant: entitiesCanonical.anyDiffersOnlyByQuoteVariant,
         normalizeEntityName: entitiesCanonical.normalizeEntityName,
         ENTITY_CONFLICT_KIND: entitiesIndexBuilder.ENTITY_CONFLICT_KIND,
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
+        entityIndexOver: entitiesIndexBuilder.entityIndexOver,
         findMalformedEntityLabels: entitiesLabelHygiene.findMalformedEntityLabels,
         PERSON_NICKNAMES_ARTIFACT_REL: entitiesPersonNicknames.PERSON_NICKNAMES_ARTIFACT_REL,
         isPersonCategory: entitiesPersonVariants.isPersonCategory,

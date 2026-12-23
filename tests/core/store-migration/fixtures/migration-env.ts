@@ -21,6 +21,7 @@ import {
   UNMAPPED_LEGACY_ENTRIES as UNMAPPED,
   type LegacyVaultFixture,
 } from "./legacy-vault.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../../helpers/store-migration-operations.ts";
 
 export const BENCH_DEVICE = "dev-a";
 
@@ -162,7 +163,10 @@ export function makeMigrationBench(
  * exercise an automatic run that succeeds start without it.
  */
 export function dropUnparseable(vault: string): void {
-  const plan = planMigrationDryRun(vault);
+  const plan = planMigrationDryRun(vault, {
+    preferenceText: MIGRATION_HOST.preferenceText,
+    search: SEARCH_READS,
+  });
   const byPath = new Map<string, Set<number>>();
   for (const problem of plan.unparseable) {
     if (problem.line === null) {

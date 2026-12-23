@@ -19,6 +19,7 @@ export type {
   TopicsStepGroup,
   TopicsViewWriterGroup,
   TopicsWorkGroup,
+  TopicsTitlesGroup,
   TopicsPagesGroup,
   TopicsShowGroup,
   TopicsWritesGroup,

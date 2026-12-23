@@ -16,6 +16,9 @@ import type {
   SearchConfigOperations,
   SearchGroupsOf,
 } from "../core/search/index.ts";
+import type { OwnerCopies } from "../core/store-migration/index.ts";
+import type { DreamPassMigration } from "../core/upkeep/index.ts";
+import type { ViewPassSteps } from "../core/view/index.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -252,6 +255,41 @@ export async function searchConfigOperations(configPath: string): Promise<Search
     };
   }
   return operations;
+}
+
+/**
+ * The owner-only copies a state move, a migration, a rollback and a removal
+ * take from their caller: those of the custody capability, with the
+ * restriction of this platform.
+ */
+export async function ownerCopies(): Promise<OwnerCopies> {
+  const [{ restrictToOwner }, { copyOwnerOnly, ensureOwnerOnlyRoot }] = await Promise.all([
+    import("../core/runtime/owner-acl.ts"),
+    import("../core/brain/secrets/index.ts"),
+  ]);
+  return { protectToOwner: restrictToOwner, copyOwnerOnly, ensureOwnerOnlyRoot };
+}
+
+/**
+ * The steps a view pass runs before it renders: the import of late legacy
+ * writes with what it takes of the rules module, and the collection after
+ * it, loaded before the pass begins.
+ */
+export async function viewSteps(): Promise<ViewPassSteps> {
+  const { openRules } = await import("../core/rules/index.ts");
+  const preferenceText = await openRules().preferenceText();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { runAutoTransition } = await openStoreMigration().transition();
+  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
+  return viewPassSteps({ preferenceText, runAutoTransition });
+}
+
+/** What a live dream pass takes of the store migration: the import of late legacy writes and the repair of misfiled lane ids. */
+export async function dreamTransitionImport(): Promise<DreamPassMigration> {
+  const { importLateWrites } = await viewSteps();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { repairLaneEntryIds } = await openStoreMigration().laneRepair();
+  return { importLateWrites, repairLaneEntryIds };
 }
 
 /** The stderr line naming the notes an export left out as pages of the human view. */

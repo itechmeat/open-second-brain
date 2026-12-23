@@ -91,6 +91,7 @@ import {
   preferencePath,
   retiredPath,
 } from "../paths.ts";
+import type { ViewFolderGuardPort } from "./graph.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -109,7 +110,6 @@ import {
   type OkfManifest,
   type OkfPage,
   type ParsedOkfBundle,
-  type ViewGuardPort,
 } from "./okf.ts";
 import {
   formatKnowledgePackStamp,
@@ -143,12 +143,21 @@ const INSTALLED_PACK_MEMBERS: ReadonlyArray<keyof InstalledPackPort> = Object.fr
 ]);
 
 /** The operations an install reads from its caller. */
-export type PackInstallPolicy = PackReadPort & PreferenceRestorePolicy & ViewGuardPort;
+export type PackInstallPolicy = PackReadPort & PreferenceRestorePolicy & ViewFolderGuardPort;
 
 /** Every member of {@link PackInstallPolicy}, checked before the first read or write. */
 const PACK_INSTALL_MEMBERS: ReadonlyArray<keyof PackInstallPolicy> = Object.freeze([
   "memoryPageNamed",
   ...PREFERENCE_RESTORE_MEMBERS,
+  "viewFolderRefusalWith",
+]);
+
+/** The operations an uninstall reads from its caller. */
+export type PackUninstallPolicy = InstalledPackPort & ViewFolderGuardPort;
+
+/** Every member of {@link PackUninstallPolicy}, checked before the first read or write. */
+const PACK_UNINSTALL_MEMBERS: ReadonlyArray<keyof PackUninstallPolicy> = Object.freeze([
+  ...INSTALLED_PACK_MEMBERS,
   "viewFolderRefusalWith",
 ]);
 
@@ -1087,7 +1096,7 @@ export interface KnowledgePackInstallResult {
 }
 
 export interface InstallKnowledgePackOptions {
-  /** The operations the install and its restore read from their caller. */
+  /** The operations the restore and the staging of the pages read from their caller. */
   readonly policy: PackInstallPolicy;
   /** Platform directories of the host, forwarded to preference restore. */
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -1425,8 +1434,8 @@ export interface KnowledgePackUninstallPlan {
 }
 
 export interface UninstallKnowledgePackOptions {
-  /** The folder reader, and the view folder guard asked for each staged page before it is removed. */
-  readonly policy: InstalledPackPort & ViewGuardPort;
+  /** The folder reader and the view folder guard, asked for each staged page before it is removed. */
+  readonly policy: PackUninstallPolicy;
   /** Platform directories of the host, for the guard. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The machine config that names the view folder. */
@@ -1463,11 +1472,7 @@ export function uninstallKnowledgePack(
   requirePlatformDirsEnv(opts?.platformDirsEnv, "uninstallKnowledgePack");
   // Before the fail-soft folder read of the scan: a plan of the staged
   // pages alone would leave the pack's rules behind.
-  requirePolicyOperations(
-    opts.policy,
-    [...INSTALLED_PACK_MEMBERS, "viewFolderRefusalWith"],
-    "uninstallKnowledgePack",
-  );
+  requirePolicyOperations(opts.policy, PACK_UNINSTALL_MEMBERS, "uninstallKnowledgePack");
   if (!isKnowledgePackName(name)) {
     throw new KnowledgePackError(`invalid pack name ${JSON.stringify(name)}`);
   }

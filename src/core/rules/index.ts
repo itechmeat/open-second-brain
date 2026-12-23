@@ -33,6 +33,7 @@ export type {
   RulesRetrievalGroup,
   RulesPersonRulesGroup,
   RulesPinnedReadGroup,
+  RulesPreferenceTextGroup,
   RulesDreamPassGroup,
   RulesDreamScanGroup,
   RulesRecordReadsGroup,

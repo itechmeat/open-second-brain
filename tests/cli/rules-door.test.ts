@@ -45,7 +45,7 @@ const HEAD_PINS: Readonly<Record<string, number>> = {
   lifecycle: 424,
   expire: 417,
   rules: 297,
-  "standing-rules": 371,
+  "standing-rules": 370,
   "extract-signals": 420,
   signal: 355,
   lessons: 417,

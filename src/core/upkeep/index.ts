@@ -24,6 +24,7 @@ export type {
   UpkeepPayloadsGroup,
   UpkeepPayloadReachGroup,
   UpkeepStorageGroup,
+  UpkeepStorageSizesGroup,
   UpkeepAdmissionGroup,
   UpkeepStaleDependenciesGroup,
   UpkeepSourceRemovalGroup,
@@ -36,6 +37,7 @@ export type { HygieneFinding, HygieneScanReport, HygieneSeverity } from "./hygie
 export type { StaleDependencyRow } from "./hygiene/stale-dependency-join.ts";
 export type { ActionInputs } from "./maintenance/action-scorer.ts";
 export type { MaintenanceCollectPolicy } from "./maintenance/collect.ts";
+export type { DreamPassMigration } from "./maintenance/dream-pass-steps.ts";
 export type { LaneTaskBuildOptions } from "./maintenance/lane-tasks.ts";
 export type { DailyWindow, LaneTaskId, MaintenanceTaskResult } from "./maintenance/lane.ts";
 export type { RelinkAnchorsReport } from "./maintenance/relink-anchors-task.ts";

@@ -1,3 +1,5 @@
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
@@ -258,7 +260,10 @@ describe("dream replay: an owner transfer", () => {
         "the settings stream is incomplete here (shared/settings/dev-a/",
       );
       const out: DoctorFindings = { issues: [], uncertain: [] };
-      dreamReplayCheck.run({ vault: f.vault, now: end(7) } as never, out);
+      dreamReplayCheck.run(
+        { policy: doctorRulePolicy, host: diagnosticHost, vault: f.vault, now: end(7) } as never,
+        out,
+      );
       expect(out.issues.map((i) => i.message).join("\n")).toContain("waits for sync is unknown");
     });
   });

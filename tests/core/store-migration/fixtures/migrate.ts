@@ -9,16 +9,14 @@ import type {
   MigrationResult,
   MigrationStep,
 } from "../../../../src/core/store-migration/migrate.ts";
-import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
-import { VIEW_WRITER_ROLE } from "../../../helpers/view-writer.ts";
+import { MIGRATION_HOST } from "../../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../../helpers/store-migration-site.ts";
 
 export const {
   MIGRATION_STEP,
   MigrationRefusedError,
   MigrationSwitchedError,
   openMigrationStore,
-  safeAgent,
   checkDisk,
   recordOwnSwitchCut,
   MIGRATION_MAX_PASSES,
@@ -26,19 +24,19 @@ export const {
 export type { MigrationHooks, MigrationOptions, MigrationResult, MigrationStep };
 export function runMigration(
   vault: string,
-  options: Partial<Omit<MigrationOptions, "host">> & { host?: MigrationOptions["host"] } = {},
+  { configPath, ...options }: Partial<MigrationOptions> & { configPath?: string } = {},
 ): MigrationResult {
   return real.runMigration(vault, {
+    at: migrationSite(configPath),
     ...options,
-    configPath: options.configPath ?? defaultConfigPath(),
-    host: options.host ?? storeMigrationHost(VIEW_WRITER_ROLE),
-  } as MigrationOptions);
+    host: options.host ?? MIGRATION_HOST,
+  });
 }
 export function finishInterruptedSwitch(
   vault: string,
-  store: Parameters<typeof real.finishInterruptedSwitch>[1],
+  store: Parameters<typeof real.finishInterruptedSwitch>[2],
   agent: string,
-  host = storeMigrationHost(VIEW_WRITER_ROLE),
+  host = MIGRATION_HOST,
 ): boolean {
-  return real.finishInterruptedSwitch(vault, store, agent, host);
+  return real.finishInterruptedSwitch(vault, migrationSite(), store, agent, host);
 }

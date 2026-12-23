@@ -70,6 +70,7 @@ import {
   requireBrainVaultFor,
   openRulePolicy,
 } from "../helpers.ts";
+import { dreamTransitionImport } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -444,6 +445,7 @@ async function brainDream(argv: string[]): Promise<number> {
             action === "apply",
             topicOperations,
             collectBetweenSteps,
+            dreamTransitionImport,
           ),
           now: now ?? new Date(),
           platformDirsEnv: processDirsEnv(),
@@ -640,6 +642,7 @@ async function brainDream(argv: string[]): Promise<number> {
           false,
           topicOperations,
           collectBetweenSteps,
+          dreamTransitionImport,
         ),
       );
       const matchList = [
@@ -726,6 +729,7 @@ async function brainDream(argv: string[]): Promise<number> {
           false,
           topicOperations,
           collectBetweenSteps,
+          dreamTransitionImport,
         ),
       },
       "brain dream",
@@ -784,6 +788,7 @@ async function brainDream(argv: string[]): Promise<number> {
           !dryRun,
           topicOperations,
           collectBetweenSteps,
+          dreamTransitionImport,
         ),
       );
     } catch (exc) {

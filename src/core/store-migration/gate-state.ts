@@ -6,7 +6,7 @@
  * not decide; the worker, `o2b update` and the reports judge exactly.
  */
 
-import { autoStoreMigrationSetting } from "../config.ts";
+import { requireMembers } from "../paths/index.ts";
 import { type MigrationGateState, readMigrationGateState } from "../migration-gate.ts";
 import {
   migrationAvailability,
@@ -31,21 +31,10 @@ import {
   type RollbackSeen,
   type RunSeen,
 } from "./gate-decision.ts";
-import { processAlive } from "../runtime/process-alive.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
-import {
-  gateHolderLiveness,
-  type HolderJudge,
-  type HolderProbes,
-} from "../store/holder-liveness.ts";
+import { gateHolderLiveness, type HolderJudge } from "../store/holder-liveness.ts";
 import { MIGRATION_RUN_PREFIX } from "./quiesce.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
-
-/** The two looks at a running process the liveness rule of storage judges a holder with. */
-const HOLDER_PROBES: HolderProbes = {
-  alive: (pid) => processAlive(pid),
-  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-};
+import { sameVaultPath } from "../state/layout.ts";
+import type { GatherPlace, HolderLooks, StatePlace } from "./place.ts";
 
 /** The prefix of a rollback's gate run id. */
 export const ROLLBACK_RUN_PREFIX = "rollback-";
@@ -62,6 +51,7 @@ export function judgeOf(asker: GateAsker): GateJudge {
 export function gateSeen(
   state: MigrationGateState,
   vault: string,
+  at: HolderLooks,
   judge: GateJudge,
   now: Date,
 ): GateSeen {
@@ -72,7 +62,10 @@ export function gateSeen(
     : gate.run_id.startsWith(ROLLBACK_RUN_PREFIX)
       ? "rollback"
       : "removal";
-  const holder = gateHolderLiveness(gate, judge, HOLDER_PROBES);
+  const holder = gateHolderLiveness(gate, judge, {
+    alive: at.processAlive,
+    identity: at.processStartIdentity,
+  });
   const since = Date.parse(gate.since);
   const aged =
     !Number.isFinite(since) || now.getTime() - since > AUTO_MIGRATION_LIVE_PID_CEILING_MS;
@@ -91,8 +84,13 @@ export function gateSeen(
  * The attempt record as read. A waiting state counts only while it is
  * fresh and the store it waits for has not arrived (`storeAbsent`).
  */
-export function attemptSeen(vault: string, now: Date, storeAbsent: boolean): AttemptSeen {
-  const failure = readAutoMigrationFailure(vault);
+export function attemptSeen(
+  vault: string,
+  at: StatePlace,
+  now: Date,
+  storeAbsent: boolean,
+): AttemptSeen {
+  const failure = readAutoMigrationFailure(vault, at);
   if (failure !== null) {
     return {
       kind: failure.attempt ? "attempt" : "failure",
@@ -100,7 +98,7 @@ export function attemptSeen(vault: string, now: Date, storeAbsent: boolean): Att
       owed: failure.gateOwed !== null,
     };
   }
-  const waiting = readAutoMigrationWaiting(vault);
+  const waiting = readAutoMigrationWaiting(vault, at);
   const fresh = waiting !== null && storeAbsent && autoMigrationWaitStillFresh(waiting, now);
   return { kind: fresh ? "waiting" : "none", cooling: false, owed: false };
 }
@@ -166,7 +164,7 @@ export interface GatheredGate {
 
 export interface GatherGateOptions {
   readonly vault: string;
-  readonly configPath?: string | undefined;
+  readonly at: GatherPlace;
   readonly asker: GateAsker;
   readonly now: Date;
   /**
@@ -180,6 +178,16 @@ export interface GatherGateOptions {
   readonly availability?: MigrationAvailability;
 }
 
+const GATHER_MEMBERS = [
+  "dirs",
+  "configPath",
+  "storeLocation",
+  "recordedDevice",
+  "autoMigration",
+  "processAlive",
+  "processStartIdentity",
+] as const satisfies ReadonlyArray<keyof GatherPlace>;
+
 /**
  * Read the state for `opts.asker`, cheap reads first, and decide. The
  * legacy tree walk and the run state are read only when the cheap reads do
@@ -187,15 +195,15 @@ export interface GatherGateOptions {
  * them to act).
  */
 export function gatherGate(opts: GatherGateOptions): GatheredGate {
-  const { vault, configPath, asker, now } = opts;
-  const cfg = configPath !== undefined ? { configPath } : {};
-  const setting = autoStoreMigrationSetting(configPath).enabled;
-  const gateState = readMigrationGateState();
-  const gate = gateSeen(gateState, vault, opts.judge ?? judgeOf(asker), now);
+  const { vault, at, asker, now } = opts;
+  requireMembers(at, GATHER_MEMBERS, "the state of the migration gate");
+  const setting = at.autoMigration().enabled;
+  const gateState = readMigrationGateState(at.dirs);
+  const gate = gateSeen(gateState, vault, at, opts.judge ?? judgeOf(asker), now);
   const cheapOnly = asker === "start" && opts.switched !== undefined;
   if (cheapOnly) {
     const own: OwnMigrationRunRead =
-      opts.switched === true ? ownMigrationRunRead(configPath) : { kind: "absent" };
+      opts.switched === true ? ownMigrationRunRead(at) : { kind: "absent" };
     const state: GateState = {
       asker,
       setting,
@@ -204,7 +212,7 @@ export function gatherGate(opts: GatherGateOptions): GatheredGate {
       // A switched machine's store is there, so a wait for a store to
       // arrive is moot to it, as to the full reads; an unswitched one's
       // wait is told apart once the store side is read.
-      record: attemptSeen(vault, now, opts.switched !== true),
+      record: attemptSeen(vault, at, now, opts.switched !== true),
       run: opts.switched === true ? runSeen(own) : null,
       rollback: opts.switched === true ? rollbackSeen(own) : null,
       payload: null,
@@ -214,7 +222,14 @@ export function gatherGate(opts: GatherGateOptions): GatheredGate {
       return { state, decision, context: { gate: gateState, availability: null, own } };
     }
   }
-  const availability = opts.availability ?? migrationAvailability({ vault, ...cfg });
+  const availability =
+    opts.availability ??
+    migrationAvailability({
+      vault,
+      configPath: at.configPath,
+      device: at.recordedDevice(),
+      dirs: at.dirs,
+    });
   // The run is read unless the store is known to be absent: when the
   // store side could not be answered, the run read itself tells a store
   // that cannot be read (an unreadable run, never no run: it could be one
@@ -222,7 +237,7 @@ export function gatherGate(opts: GatherGateOptions): GatheredGate {
   const own: OwnMigrationRunRead =
     availability.storeExists === false && !availability.switched
       ? { kind: "absent" }
-      : ownMigrationRunRead(configPath);
+      : ownMigrationRunRead(at);
   const switched =
     opts.switched ?? (availability.switched || (own.kind === "run" && own.run.switched));
   const state: GateState = {
@@ -230,7 +245,7 @@ export function gatherGate(opts: GatherGateOptions): GatheredGate {
     setting,
     switched,
     gate,
-    record: attemptSeen(vault, now, availability.storeExists === false),
+    record: attemptSeen(vault, at, now, availability.storeExists === false),
     run: runSeen(own),
     rollback: rollbackSeen(own),
     payload: availability.available,

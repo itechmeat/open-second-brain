@@ -35,8 +35,6 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/audit/attestation/signing.ts": 1,
   "src/core/brain/checkpoint-store.ts": 1,
   "src/core/brain/dedup-index-cache.ts": 1,
-  "src/core/brain/doctor/dream-queue-check.ts": 1,
-  "src/core/brain/doctor/rerank-health-check.ts": 1,
   "src/core/project-history/git/reader.ts": 1,
   "src/core/audit/lineage/identity.ts": 1,
   "src/core/brain/report-snapshot.ts": 1,
@@ -71,7 +69,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   // is given: both read it at the call, which the shared process routes.
   "src/core/maintenance/detached-launcher.ts": 1,
   "src/core/maintenance/pulse-operations.ts": 1,
-  "src/core/maintenance/ensure-current.ts": 2,
+  "src/core/maintenance/ensure-current.ts": 1,
   "src/core/maintenance/o2b-command.ts": 3,
   "src/core/project-history/partner/codegraph.ts": 1,
   "src/core/runtime/platform-dirs.ts": 1,
@@ -88,12 +86,8 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/search/store/writer-lock.ts": 1,
   "src/core/brain/secrets/secret-ref.ts": 3,
   "src/core/brain/secrets/secret-resolver.ts": 4,
-  "src/core/store-migration/auto-removal.ts": 1,
-  "src/core/store-migration/auto-state.ts": 2,
   "src/core/runtime/process-identity.ts": 2,
   "src/core/store/store-location.ts": 1,
-  "src/core/store/store-paths.ts": 1,
-  "src/core/store/store-relocation.ts": 1,
   // Process-wide by nature: whether this process is a test runner without
   // the suite's preload (its entry file, NODE_ENV and the preload's mark).
   "src/core/store/test-isolation.ts": 2,

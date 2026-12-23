@@ -39,10 +39,8 @@ import { readDeviceId } from "../config.ts";
 import { compareVersions } from "../text/index.ts";
 import { migrationGateRefuses } from "../migration-gate.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
-import {
-  requireDetachedLauncher,
-  type DetachedCommandLauncher,
-} from "../store-migration/detached-launcher.ts";
+import type { DetachedCommandLauncher } from "../store-migration/index.ts";
+import { requireDetachedLauncher } from "../store-migration/detached-launcher.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { acquireProcessLock, processLockHeld } from "../store/process-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";

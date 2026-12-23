@@ -25,6 +25,10 @@ import { sortedReplacer } from "./helpers.ts";
 
 export const STORE_PATH_USAGE = "usage: o2b store path [--config <file>] [--json]";
 
+/** Usage of `o2b store move-into-vault`, kept here so `o2b store` prints it without loading the move. */
+export const STORE_MOVE_USAGE =
+  "usage: o2b store move-into-vault [--dry-run] [--carry] [--config <file>] [--json]";
+
 const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 
 function existence(exists: boolean): string {

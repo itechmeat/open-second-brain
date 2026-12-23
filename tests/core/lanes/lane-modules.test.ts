@@ -27,7 +27,7 @@ import {
   recordThesis,
   recordThesisSupport,
   showThesis,
-} from "../../../src/core/brain/doctor/health/thesis.ts";
+} from "../../helpers/theses.ts";
 import {
   confirmTension,
   listTensions,

@@ -2,7 +2,7 @@
  * `o2b brain vitals` — print the aggregate governance health
  * scorecard (domain diversity, connectivity index, orphan
  * preferences, gap pressure) and record one `vault_vitals` metric.
- * Read-only over `Brain/preferences/`; reuses `runDoctor`'s
+ * Read-only over `Brain/preferences/`; reuses the doctor's
  * concept-gap count for `gap_pressure` rather than recomputing it.
  *
  * Exit codes: 0 on success, 1 on an operational failure, 2 on usage
@@ -11,8 +11,7 @@
 
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
-import { computeSemanticHealth } from "../../../core/brain/doctor/run.ts";
+import { brainVerbContext, fail, ok, okJson, parse, semanticHealthOperations } from "../helpers.ts";
 
 const USAGE = "usage: o2b brain vitals [--orphan-threshold N] [--vault <path>] [--json]";
 
@@ -43,9 +42,15 @@ export async function cmdBrainVitals(argv: string[]): Promise<number> {
     )
       .openUpkeep()
       .vitals();
+    const { computeSemanticHealth } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .semantic();
+    const policy = await semanticHealthOperations();
     const report = computeVaultVitals(vault, {
       operations: await openRules().groups("upkeepRecords"),
-      semanticHealth: (target) => computeSemanticHealth(target, config),
+      semanticHealth: (target) => computeSemanticHealth(target, config, { policy }),
       ...(orphanThreshold !== undefined ? { orphanThreshold } : {}),
     });
 

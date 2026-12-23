@@ -13,7 +13,11 @@ import { join } from "node:path";
 import { repairsCheck } from "../../../src/core/brain/doctor/repairs-check.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { REPAIRS_OFF_ENV } from "../../../src/core/repairs/kill-switch.ts";
-import { REQUIREMENTS_FILE, repairsPath } from "../../../src/core/repairs/local-state.ts";
+import {
+  REQUIREMENTS_FILE,
+  repairsPath,
+  writeBackoffs,
+} from "../../../src/core/repairs/local-state.ts";
 import {
   PRODUCT_AUTHORITY,
   REPAIR_AGENT,
@@ -214,6 +218,69 @@ test("the doctor reports an ignored requirement until the owner withdraws its ru
   expect(before[0]).toContain("o2b brain repair withdraw r-agent");
   withdrawRequirement(store, "r-agent", { agent: "owner" });
   expect(doctor()).toHaveLength(0);
+});
+
+test("a failing content repair is told at local reach alone", () => {
+  const now = new Date("2026-06-02T00:00:00Z");
+  writeBackoffs(
+    store.deviceStateDir,
+    new Map([
+      [
+        "some-rule",
+        {
+          failures: 2,
+          until: now.getTime() + 60_000,
+          error: "EACCES: private/events/dev-a/2026-06.jsonl",
+        },
+      ],
+    ]),
+  );
+  const told = (withholdsPrivate: boolean): string => {
+    const out: DoctorFindings = { issues: [], uncertain: [] };
+    repairsCheck.run({ now, withholdsPrivate } as never, out);
+    return out.issues.find((i) => i.code === "content-repairs-failing")?.message ?? "";
+  };
+  expect(told(false)).toContain("in a row (EACCES: private/events/dev-a/2026-06.jsonl)");
+  expect(told(true)).toBe("");
+});
+
+test("the targets a repair changed are counted at local reach alone", () => {
+  const partitions = ["shared", "private"] as const;
+  const rule: RepairRule = {
+    id: "both-parts",
+    since: OPEN_SECOND_BRAIN_VERSION,
+    scope: "shared-store",
+    kind: "mechanical-safe",
+    cost: "background",
+    writes: { kinds: ["content-quarantine"], local: [] },
+    after: [],
+    reads: [{ stream: "events", kinds: ["preference-set"] }],
+    olderReaders: "a kind an older release does not know",
+    summary: "a rule of the tests",
+    detect: () =>
+      partitions.map((partition) => ({ target: `record:${partition}`, partition, detail: {} })),
+    plan: (found) => ({
+      records: found.map(({ target, partition }) => ({
+        target,
+        partition: partition!,
+        stream: "events" as const,
+        kind: "content-quarantine",
+        body: { authority: PRODUCT_AUTHORITY, target, quarantined: true, reason: "t" },
+      })),
+      moves: [],
+      work: [],
+    }),
+  };
+  runRepairWorker({ rules: [rule], render: () => {} });
+  const told = (withholdsPrivate: boolean): string => {
+    const out: DoctorFindings = { issues: [], uncertain: [] };
+    repairsCheck.run({ now: new Date(), withholdsPrivate } as never, out);
+    return out.uncertain.find((i) => i.code === "content-repairs")?.message ?? "";
+  };
+  expect(told(false)).toContain("; 2 target(s) changed by this release here;");
+  // The summary does not say which part of the store a target is in.
+  expect(told(true)).toContain("content repairs last ran ");
+  expect(told(true)).not.toContain("target(s)");
 });
 
 describe("withdrawal and convergence", () => {

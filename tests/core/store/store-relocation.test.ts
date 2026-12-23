@@ -45,11 +45,11 @@ import {
 import { readStoreBindings } from "../../../src/core/store/store-identity.ts";
 import * as config from "../../../src/core/config.ts";
 import { runAutoStoreMigration } from "../store-migration/fixtures/auto-worker.ts";
+import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import {
-  moveStoreIntoVault,
   readRelocationState,
   relocationSurface,
-} from "../../../src/core/store-migration/move-into-vault.ts";
+} from "../../../src/core/store-migration/relocation-surface.ts";
 import { migrateStore } from "../store-migration/fixtures/outcome.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
@@ -57,6 +57,7 @@ import {
   type VaultFleet,
   type VaultMachine,
 } from "../store-migration/fixtures/vault-fleet.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -110,6 +111,7 @@ describe("a crash at each boundary", () => {
       const storeId = inspectStore(a.externalStore)!.storeId;
       expect(() =>
         relocateStore({
+          place: migrationSite(),
           atStep: (at) => {
             if (at === step) throw new Error(`crash at ${at}`);
           },
@@ -126,10 +128,12 @@ describe("a crash at each boundary", () => {
       a.use();
       expect(a.root()).toBe(committed ? a.vaultStore : a.externalStore);
       // The next run of the command finishes it.
-      expect(moveStoreIntoVault().kind).toBe(committed ? "nothing" : "moved");
+      expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe(
+        committed ? "nothing" : "moved",
+      );
       a.use();
       expect(a.root()).toBe(a.vaultStore);
-      expect(pendingRelocation()).toBeNull();
+      expect(pendingRelocation(migrationSite())).toBeNull();
       expect(inspectStore(a.vaultStore)!.storeId).toBe(storeId);
       const after = ids(a.vaultStore);
       for (const id of [...before, between]) expect(after).toContain(id);
@@ -151,7 +155,7 @@ describe("a crash at each boundary", () => {
     );
     // Writers do not wait for a dead holder.
     note(a, "while-dead-holder");
-    const outcome = relocateStore();
+    const outcome = relocateStore({ place: migrationSite() });
     expect(outcome.kind).toBe("relocated");
   });
 });
@@ -162,7 +166,7 @@ describe("a process that opened the store before the move", () => {
     a.use();
     const stale = openStore({ root: a.externalStore, device: "dev-a" });
     const oldIds = ids(a.externalStore);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const id = appendRecord(stale, {
       partition: "shared",
       stream: "events",
@@ -190,7 +194,7 @@ describe("an older-release process that appends to the old root after the move",
       kind: "log-event",
       body: { event_type: "note", text: "before" },
     });
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     // An older release knows no marker: it appends to the old shard by hand.
     const marker = JSON.parse(readFileSync(join(a.externalStore, STORE_RELOCATED_FILE), "utf8"));
     const own = Object.keys(marker.files).find((p: string) => p.includes("/events/dev-a/"))!;
@@ -199,12 +203,12 @@ describe("an older-release process that appends to the old root after the move",
     const record = JSON.parse(lastLine);
     const late = { ...record, id: "01KZZZZZZZZZZZZZZZZZZZZZZZ" };
     appendFileSync(oldShard, `${JSON.stringify(late)}\n`);
-    expect(lateWritesPending()).toBe(true);
-    expect(relocationSurface()?.code).toBe("store_late_writes");
-    expect(carryLateWrites()).toEqual({ carried: 1, waiting: 0 });
-    expect(lateWritesPending()).toBe(false);
-    expect(relocationSurface()).toBeNull();
-    expect(carryLateWrites()).toEqual({ carried: 0, waiting: 0 });
+    expect(lateWritesPending(migrationSite())).toBe(true);
+    expect(relocationSurface(migrationSite())?.code).toBe("store_late_writes");
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 1, waiting: 0 });
+    expect(lateWritesPending(migrationSite())).toBe(false);
+    expect(relocationSurface(migrationSite())).toBeNull();
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 0, waiting: 0 });
     const newShard = join(a.vaultStore, ...own.split("/"));
     const lines = readFileSync(newShard, "utf8").trimEnd().split("\n");
     expect(lines.filter((l) => l.includes(late.id))).toHaveLength(1);
@@ -217,16 +221,16 @@ describe("a store with another id already in the vault folder", () => {
     a.use();
     initStore({ root: a.vaultStore });
     const before = ids(a.externalStore);
-    const result = moveStoreIntoVault();
+    const result = moveStoreIntoVault({ at: migrationSite() });
     expect(result.kind).toBe("refused");
     a.use();
     expect(a.root()).toBe(a.externalStore);
     expect(existsSync(join(a.externalStore, STORE_RELOCATED_FILE))).toBe(false);
-    const state = readRelocationState();
+    const state = readRelocationState(migrationSite());
     expect(state?.kind).toBe("refused");
     expect(state?.reason).toContain("another brain store");
     // The surfaces name the refusal beside the store outside the vault.
-    expect(relocationSurface()?.text).toContain("another brain store");
+    expect(relocationSurface(migrationSite())?.text).toContain("another brain store");
     expect(ids(a.vaultStore)).toEqual([]);
     expect(ids(a.externalStore)).toEqual(before);
   });
@@ -246,7 +250,7 @@ describe("a moved store whose destination does not hold it now", () => {
     a.use();
     const stale = openStore({ root: a.externalStore, device: "dev-a" });
     appendRecord(stale, event);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const oldIds = ids(a.externalStore);
     // Sync, or a hand, puts another store in the vault folder.
     rmSync(a.vaultStore, { recursive: true, force: true });
@@ -260,8 +264,8 @@ describe("a moved store whose destination does not hold it now", () => {
     const oldShard = join(a.externalStore, ...own.split("/"));
     const last = JSON.parse(readFileSync(oldShard, "utf8").trimEnd().split("\n").at(-1)!);
     appendFileSync(oldShard, `${JSON.stringify({ ...last, id: "01KZZZZZZZZZZZZZZZZZZZZZZZ" })}\n`);
-    expect(lateWritesPending()).toBe(false);
-    expect(carryLateWrites()).toEqual({ carried: 0, waiting: 0 });
+    expect(lateWritesPending(migrationSite())).toBe(false);
+    expect(carryLateWrites(migrationSite())).toEqual({ carried: 0, waiting: 0 });
     expect(ids(a.vaultStore)).toEqual([]);
   });
 
@@ -269,7 +273,7 @@ describe("a moved store whose destination does not hold it now", () => {
     const a = onOldDefault();
     a.use();
     const stale = openStore({ root: a.externalStore, device: "dev-a" });
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     for (const p of ["shared", "private"]) rmSync(join(a.vaultStore, p, "store.json"));
     expect(() => inspectStore(a.externalStore)).toThrow(RelocatedStoreUnavailableError);
     expect(() => openStore({ root: a.externalStore, device: "dev-a" })).toThrow(
@@ -314,7 +318,7 @@ describe("what a sync left at the name of a copy's temp file", () => {
       writeFileSync(victim, "keep\n");
       const dest = partlyThere(a);
       symlinkSync(victim, tempOf(dest));
-      expect(relocateStore().kind).toBe("relocated");
+      expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
       expect(readFileSync(victim, "utf8")).toBe("keep\n");
       expect(existsSync(tempOf(dest))).toBe(false);
       expect(inspectStore(a.vaultStore)).not.toBeNull();
@@ -326,7 +330,7 @@ describe("what a sync left at the name of a copy's temp file", () => {
     a.use();
     const dest = partlyThere(a);
     writeFileSync(tempOf(dest), "stale");
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     expect(existsSync(tempOf(dest))).toBe(false);
   });
 });
@@ -336,7 +340,7 @@ describe("the bindings keyed by the root", () => {
     const a = onOldDefault();
     a.use();
     const storeId = inspectStore(a.externalStore)!.storeId;
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const bound = readStoreBindings().find((b) => b.root === a.vaultStore);
     expect(bound?.store_id).toBe(storeId);
     expect(bound?.device).toBe("dev-a");
@@ -362,7 +366,7 @@ describe("the vault a move is judged against", () => {
       return calls === 1 ? real(...args) : other;
     }) as typeof real);
     try {
-      const pending = pendingRelocation();
+      const pending = pendingRelocation(migrationSite());
       expect(pending?.vault).toBe(a.vault);
       expect(pending?.to).toBe(a.vaultStore);
     } finally {

@@ -33,7 +33,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../../store-migration/worker-log.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { processLockHeld } from "../../store/process-lock.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
@@ -57,7 +56,10 @@ import {
 } from "./constants.ts";
 import { dreamAgentUnset, noOwnerLine, silentOwnerLineFor } from "./line.ts";
 import { retryDelayMs } from "./outcome.ts";
-import type { DetachedCommandLauncher } from "../../store-migration/detached-launcher.ts";
+import type {
+  DetachedCommandLauncher,
+  StoreMigrationWorkerLogGroup,
+} from "../../store-migration/index.ts";
 import {
   dreamDayRecordWaits,
   dreamTriggerClaimPath,
@@ -194,13 +196,21 @@ export function judgeClaim(
  * operation the caller left out, which is refused by name before the store
  * is opened.
  */
-export function runDueDreamDay(input: DueCheckInput): DreamDayCheckResult {
+export function runDueDreamDay(
+  input: DueCheckInput,
+  workerLog: StoreMigrationWorkerLogGroup,
+): DreamDayCheckResult {
   requireTriggerPlace(input?.place, "runDueDreamDay");
   requirePolicyOperations(input.place, ["writeWarning"], "runDueDreamDay");
   requireDreamProcess(input.process, "runDueDreamDay");
   requirePolicyOperations(input.launcher, ["command", "spawn"], "runDueDreamDay");
+  requirePolicyOperations(
+    workerLog,
+    ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
+    "runDueDreamDay",
+  );
   try {
-    return startDueDay(input);
+    return startDueDay(input, workerLog);
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     try {
@@ -214,7 +224,10 @@ export function runDueDreamDay(input: DueCheckInput): DreamDayCheckResult {
 }
 
 /** The due path itself; never waits for a lock holder. */
-function startDueDay(input: DueCheckInput): DreamDayCheckResult {
+function startDueDay(
+  input: DueCheckInput,
+  workerLog: StoreMigrationWorkerLogGroup,
+): DreamDayCheckResult {
   const { launcher, config, place, storeRoot, recordPath } = input;
   const nowMs = input.now();
   const today = isoDateAt({ nowMs: nowMs });
@@ -360,9 +373,9 @@ function startDueDay(input: DueCheckInput): DreamDayCheckResult {
         by: "worker",
       },
     }));
-    beginWorkerLogAttempt(
+    workerLog.beginWorkerLogAttempt(
       log,
-      workerLogAttemptHeader(new Date(nowMs), `started by process ${input.process.pid}`),
+      workerLog.workerLogAttemptHeader(new Date(nowMs), `started by process ${input.process.pid}`),
     );
     // The worker runs on the vault the check served, not the one its own
     // config would resolve to; a check that served none starts a worker

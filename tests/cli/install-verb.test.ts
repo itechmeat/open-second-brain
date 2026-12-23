@@ -410,8 +410,9 @@ describe("o2b uninstall --target X", () => {
 /**
  * The traced load of the routes that serve the hosts of this machine. Each
  * limit is the figure measured before the host modules took their doors, as
- * `openspec/changes/host-group-doors/evidence.md` records it, and is never
- * raised: a route may load fewer files and not one more.
+ * `openspec/changes/host-group-doors/evidence.md` records it, or a lower one
+ * measured since, and is never raised: a route may load fewer files and not
+ * one more.
  */
 describe("a host route loads at most the files it loaded before the doors", () => {
   // The fixture config is group-readable; the permission check runs on POSIX only.
@@ -419,17 +420,17 @@ describe("a host route loads at most the files it loaded before the doors", () =
   const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
     { args: ["--version"], exitCode: 0, limit: 9 },
     { args: ["doctor"], exitCode: DOCTOR_EXIT_CODE, limit: 234 },
-    { args: ["doctor", "--readiness"], exitCode: DOCTOR_EXIT_CODE, limit: 476 },
+    { args: ["doctor", "--readiness"], exitCode: DOCTOR_EXIT_CODE, limit: 475 },
     { args: ["install"], exitCode: 0, limit: 428 },
     { args: ["install", "--check"], exitCode: 0, limit: 428 },
     { args: ["install", "--target", "cursor"], exitCode: 0, limit: 428 },
     { args: ["install", "--target", "cursor", "--apply", "--yes"], exitCode: 0, limit: 453 },
     { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 429 },
     { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 436 },
-    { args: ["update"], exitCode: 0, limit: 659 },
-    { args: ["init"], exitCode: 0, limit: 607 },
-    { args: ["onboarding"], exitCode: 0, limit: 550 },
-    { args: ["status"], exitCode: 0, limit: 548 },
+    { args: ["update"], exitCode: 0, limit: 654 },
+    { args: ["init"], exitCode: 0, limit: 508 },
+    { args: ["onboarding"], exitCode: 0, limit: 440 },
+    { args: ["status"], exitCode: 0, limit: 459 },
     { args: ["aider", "--help"], exitCode: 0, limit: 273 },
     { args: ["brain", "settings", "list"], exitCode: 0, limit: 333 },
     { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 375 },

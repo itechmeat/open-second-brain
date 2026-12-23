@@ -129,6 +129,7 @@ export {
   isWindows,
   noVaultRootFrom,
   MissingOperationError,
+  requireMembers,
   requireOperationFacts,
   requireOwnerProtection,
   requirePlatformDirsEnv,

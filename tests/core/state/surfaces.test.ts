@@ -146,6 +146,7 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -337,7 +338,7 @@ const RESOLVER_BINDINGS: ReadonlyArray<readonly [StateSurfaceId, (vault: string)
     ["hook_audit", (v) => hookAuditDir(v)],
     ["hook_session_state", (v) => dirname(hookStateFilePath(v, null))],
     ["self_heal_upgrade_marker", (v) => selfHealUpgradeMarkerPath(v)],
-    ["self_heal_upgrade_lock", (v) => selfHealUpgradeLockPath(v)],
+    ["self_heal_upgrade_lock", (v) => selfHealUpgradeLockPath(v, migrationSite())],
     // `freshen.ts` takes the directory its caller hands it, always
     // `dirname(config.dbPath)`, so the row is bound to the index resolver.
     ["freshen_state", (v) => join(dirname(resolveIndexPath(v, null)), FRESHEN_STATE_FILE)],

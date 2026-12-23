@@ -23,6 +23,8 @@
  */
 
 import { resolveOpenAiCompatEndpoint } from "../embeddings/provider-resolve.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../graph/visibility.ts";
+import { carriesPrivateText, stripPrivateRegions } from "../../redactor.ts";
 import type { BrainSearchResult, ResolvedRerankConfig } from "../types.ts";
 import { makeRerankProvider } from "./provider.ts";
 import type { RerankProvider } from "./contract.ts";
@@ -83,15 +85,15 @@ export interface ApplyCrossEncoderRerankOptions {
    */
   readonly onTelemetry?: (event: RerankTelemetryEvent) => void;
   /**
-   * Visibility tokens for a result path, or null when unresolvable. Used
-   * only by the `decision-model` kind, which never sends a candidate whose
-   * page is private or whose visibility cannot be resolved.
+   * Visibility tokens for a result path, or null when unresolvable. The
+   * kinds that call an endpoint never send a candidate whose page is private
+   * or whose visibility cannot be resolved; without this rule they send none.
    */
   readonly resolveVisibility?: (path: string) => ReadonlyArray<string> | null;
   /**
    * The `<private>` regions of a result's page, or null when the page
-   * cannot be read. `decision-model` kind only: a chunk that carries part
-   * of a region is never sent.
+   * cannot be read. The kinds that call an endpoint send no region and no
+   * chunk that carries part of one; without this rule they send nothing.
    */
   readonly resolvePrivateRegions?: (path: string) => ReadonlyArray<string> | null;
   /**
@@ -178,6 +180,22 @@ function reorderTopK(
       reasons: Object.freeze([...s.result.reasons, `cross_encoder: ${fmtScore(s.score)}`]),
     }),
   );
+}
+
+/**
+ * The text of a candidate as it may be sent to an endpoint, or null when it
+ * may not: the rules of the decision model's state (`decision-model/state.ts`).
+ */
+export function sendableText(
+  result: BrainSearchResult,
+  opts: Pick<ApplyCrossEncoderRerankOptions, "resolveVisibility" | "resolvePrivateRegions">,
+): string | null {
+  const visibility = opts.resolveVisibility?.(result.path) ?? null;
+  if (visibility === null || visibility.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return null;
+  const regions = opts.resolvePrivateRegions?.(result.path) ?? null;
+  if (regions === null) return null;
+  const text = stripPrivateRegions(result.content);
+  return carriesPrivateText(text, regions) ? null : text;
 }
 
 /**
@@ -273,7 +291,10 @@ export async function applyCrossEncoderRerank(
   const topK = Math.min(Math.max(1, config.topK), results.length);
   const head = results.slice(0, topK);
   const tail = results.slice(topK);
-  const documents = head.map((r) => r.content);
+  // The bundled reranker sends nothing, so it judges every candidate.
+  const texts = head.map((r) => (config.kind === "local" ? r.content : sendableText(r, opts)));
+  const documents = texts.filter((text) => text !== null);
+  if (documents.length === 0) return results;
 
   let scores: number[];
   try {
@@ -297,12 +318,14 @@ export async function applyCrossEncoderRerank(
       status: "error",
       category: rerankCategoryForError(e),
       reason: e instanceof Error ? e.message : String(e),
-      candidateCount: topK,
+      candidateCount: documents.length,
     });
     return results;
   }
 
-  const reordered = reorderTopK(head, scores, config.minScore);
-  opts.onTelemetry?.({ status: "applied", candidateCount: topK });
-  return [...reordered, ...tail];
+  const sent = head.filter((_, i) => texts[i] !== null);
+  const reordered = reorderTopK(sent, scores, config.minScore).values();
+  opts.onTelemetry?.({ status: "applied", candidateCount: documents.length });
+  // What was not sent has no score and keeps its place.
+  return [...head.map((r, i) => (texts[i] === null ? r : reordered.next().value!)), ...tail];
 }

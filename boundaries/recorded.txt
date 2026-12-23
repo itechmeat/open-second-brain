@@ -1,6 +1,7 @@
 callers flat-roots
 cuts
 module core/board
+module core/brain/doctor
 module core/brain/link-graph
 module core/brain/notes
 module core/brain/policy
@@ -19,6 +20,7 @@ module core/rules
 module core/search
 module core/serving
 module core/store-engine
+module core/store-migration
 module core/text
 module core/topics
 module core/upkeep

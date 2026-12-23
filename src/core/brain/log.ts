@@ -591,6 +591,14 @@ function requireLegacyVault(vault: string | null): string {
   return vault;
 }
 
+/** Marks the error of an append whose JSONL row stands: only the day page lacks the event. */
+const ENTRY_LOGGED = "entryLogged";
+
+/** Whether the append that threw `error` had written its entry, all but the Markdown day page. */
+export function isEntryLogged(error: unknown): boolean {
+  return error instanceof Error && ENTRY_LOGGED in error;
+}
+
 /**
  * The legacy append (unswitched machines): one JSONL row with its hash
  * chain link and one Markdown block, under the log directory lock.
@@ -650,7 +658,12 @@ function appendLegacyLogEvent(
     // same bytes the former whole-file rewrite produced; the block always
     // ends in a newline, so the file always does too.
     const block = renderEventBlock(diskEvent, ts.hms);
-    appendSeparated(path, block, "\n\n", renderFileHeader(ts.date) + "\n" + block);
+    try {
+      appendSeparated(path, block, "\n\n", renderFileHeader(ts.date) + "\n" + block);
+    } catch (error) {
+      if (error instanceof Error) Object.assign(error, { [ENTRY_LOGGED]: true });
+      throw error;
+    }
   } finally {
     release();
   }

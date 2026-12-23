@@ -110,6 +110,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./expiration.ts",
   ],
   pinnedRead: ["./preference.ts"],
+  preferenceText: ["./preference-body.ts"],
   personRules: ["./rule-subject.ts"],
   dreamPass: [
     "./active.ts",

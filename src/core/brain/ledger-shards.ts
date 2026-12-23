@@ -97,6 +97,21 @@ export function jsonlLedgerGrammar(stem: string): LedgerShardGrammar {
   });
 }
 
+/**
+ * The layouts of three ledgers whose owners sit above the readers that
+ * place their files: the truth claims, the decision-change receipts beside
+ * them, and the permission decisions, one file per UTC month. Each owner
+ * writes by the name here and keeps exporting it.
+ */
+export const CLAIMS_STEM = "claims";
+export const CLAIMS_GRAMMAR: LedgerShardGrammar = jsonlLedgerGrammar(CLAIMS_STEM);
+export const RECEIPT_STEM = "decision-change";
+export const RECEIPT_GRAMMAR: LedgerShardGrammar = jsonlLedgerGrammar(RECEIPT_STEM);
+export const DECISIONS_GRAMMAR: LedgerShardGrammar = Object.freeze({
+  base: "\\d{4}-\\d{2}",
+  extensions: Object.freeze([JSONL_LEDGER_EXT]),
+});
+
 /** The shape of one recognised ledger file name. */
 export interface ParsedShardedName {
   readonly base: string;

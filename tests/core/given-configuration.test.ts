@@ -15,11 +15,7 @@ import {
   recordLineageObservation,
   sessionLineageGapsPath,
 } from "../../src/core/audit/lineage/ledger.ts";
-import {
-  applyRemediation,
-  collectDriftedSlugs,
-  planRemediation,
-} from "../../src/core/brain/doctor/health/remediation.ts";
+import { openDoctor } from "../../src/core/brain/doctor/index.ts";
 import { computeContentHash } from "../../src/core/integrity/index.ts";
 import { lookupKey, rememberKey } from "../../src/core/brain/idempotency-ledger.ts";
 import { saveSessionCheckpoint } from "../../src/core/brain/session-checkpoint.ts";
@@ -28,20 +24,17 @@ import {
   listSessionSummaries,
 } from "../../src/core/brain/session-summary.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
+import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { operationConfigPath, withConfigFile } from "../../src/core/paths/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { appendRecord } from "../../src/core/store/appender.ts";
-import { openStore } from "../../src/core/store/store-open.ts";
-import { repairLaneEntryIds } from "../../src/core/store-migration/lane-id-repair.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
 import { applyDreamPlan, emptyPlan } from "./brain/fixtures/memory-twins.ts";
 import { testDreamHost } from "../helpers/dream-host.ts";
 import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
-import { dream } from "../helpers/dream.ts";
 import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import {
   anyFileHolding,
   brainEntries,
@@ -52,6 +45,7 @@ import {
 
 const rules = await openRules().groups("digests", "evidence", "preferences");
 const checkpointPolicy = { ...testRulePolicy, ...(await logNoteOperation()) };
+const { applyRemediation, collectDriftedSlugs, planRemediation } = await openDoctor().remediation();
 
 const NOW = new Date("2026-05-15T10:00:00Z");
 const AT = "2026-05-15T10:00:00Z";
@@ -195,6 +189,24 @@ describe("the compiled digests", () => {
   });
 });
 
+describe("the protection of the brain", () => {
+  test("whether the vault is set up is asked of the given brain", async () => {
+    // The given brain is its store and keeps no folder in the vault; a brain
+    // of the other kind in the environment would be missing that folder.
+    process.env["OPEN_SECOND_BRAIN_CONFIG"] = plainBrain().configPath;
+    const { vault, configPath } = b.given;
+    expect(existsSync(join(vault, "Brain"))).toBe(false);
+    const policy = openPolicy({ vault, configPath, home: vault, warn: () => {} });
+    try {
+      const { applyProtect, computeProtect } = await policy.protection();
+      const approved = computeProtect({ target: "claudecode" });
+      expect(() => applyProtect({ target: "claudecode", approved })).not.toThrow();
+    } finally {
+      policy.close();
+    }
+  });
+});
+
 describe("receipts, summary and lineage", () => {
   test("a receipt is remembered and found in the given brain", () => {
     const at = { configPath: b.given.configPath };
@@ -289,40 +301,6 @@ describe("a session checkpoint", () => {
 });
 
 describe("the repairs", () => {
-  /** A page an earlier release filed under the id of the file beside it. */
-  function misfile(brain: Brain): void {
-    appendRecord(openStore({ root: brain.store, device: "dev-b" }), {
-      partition: "shared",
-      stream: "events",
-      kind: "lane-entry",
-      agent: "o2b",
-      body: {
-        authority: "agent",
-        lane: "entities",
-        entry: "x.json",
-        fields: { kind: "note" },
-        text: "The page.\n",
-        migrated: { key: "Brain/entities/x.json.md", sum: "sum" },
-      },
-    });
-  }
-
-  test("lane ids are repaired in the given brain, and the other keeps its own and no marker", () => {
-    misfile(b.given);
-    misfile(b.other);
-    const repairs = writesGivenOnly(() => repairLaneEntryIds(b.given.vault, b.given.configPath));
-    expect(repairs.map((r) => r.to)).toEqual(["entities/x.json.md"]);
-  });
-
-  test("a daily pass given a brain repairs the lane ids there and leaves the other one alone", () => {
-    misfile(b.given);
-    misfile(b.other);
-    writesGivenOnly(() => dream(b.given.vault, { now: NOW, configPath: b.given.configPath }));
-    const left = withConfigFile(b.given.configPath, () => repairLaneEntryIds(b.given.vault));
-    expect(left).toEqual([]);
-    expect(repairLaneEntryIds(b.other.vault).map((r) => r.to)).toEqual(["entities/x.json.md"]);
-  });
-
   test("a plan is applied to the given brain, called with no scope open", () => {
     confirmRule(b.given, "old-rule");
     confirmRule(b.other, "old-rule");
@@ -378,20 +356,21 @@ describe("the repairs", () => {
     confirmRule(b.given, "drift", "0".repeat(64));
     confirmRule(b.other, "drift", "0".repeat(64));
     const at = { configPath: b.given.configPath };
-    expect(collectDriftedSlugs(b.given.vault, at)).toEqual(["drift"]);
+    expect(collectDriftedSlugs(b.given.vault, testRulePolicy, at)).toEqual(["drift"]);
     const plan = planRemediation(
       { driftedSlugs: ["drift"], contradictions: [], staleClaims: [], conceptGaps: [] },
       { stepCap: 5 },
     );
     const outcome = writesGivenOnly(() =>
       applyRemediation(b.given.vault, plan, {
+        policy: testRulePolicy,
         dryRun: false,
         platformDirsEnv: processDirsEnv(),
         ...at,
       }),
     );
     expect(outcome.applied.map((s) => s.target)).toEqual(["drift"]);
-    expect(collectDriftedSlugs(b.given.vault, at)).toEqual([]);
-    expect(collectDriftedSlugs(b.other.vault)).toEqual(["drift"]);
+    expect(collectDriftedSlugs(b.given.vault, testRulePolicy, at)).toEqual([]);
+    expect(collectDriftedSlugs(b.other.vault, testRulePolicy)).toEqual(["drift"]);
   });
 });

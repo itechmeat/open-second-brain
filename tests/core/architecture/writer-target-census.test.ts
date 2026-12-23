@@ -16,7 +16,8 @@
  * `<vault>/.open-second-brain/`, every module its `sources` names, and
  * every file-name constant such a module declares
  * (`const NAME = "<name>.<ext>"`, a known file extension, not a bare
- * suffix such as `.tar.zst`), the file is planted where the module keeps
+ * suffix such as `.tar.zst`) or forwards from the file that declares it
+ * (`export { NAME } from "<file>"`), the file is planted where the module keeps
  * its files (beside the row's file, or inside the row's folder) in an
  * otherwise empty legacy tree, and the migration's walk must claim it.
  * A name that can never be on disk there while a migration scans is
@@ -69,6 +70,23 @@ const FILE_EXTENSIONS = new Set([
 const FILE_CONSTANT_RE =
   /\bconst\s+[A-Z][A-Z0-9_]*\s*(?::[^=]+)?=\s*["'`]([A-Za-z0-9_][\w.-]*)["'`]/g;
 
+/** The file names `module` declares, and those it forwards by name from the file that declares them. */
+function fileNames(module: string): string[] {
+  const abs = join(REPO_ROOT, module);
+  const text = readFileSync(abs, "utf8");
+  const own = [...text.matchAll(FILE_CONSTANT_RE)].map((match) => match[1]!);
+  const forwarded = [...text.matchAll(/^export \{([^}]*)\} from "(\.[^"]+)";/gm)].flatMap(
+    ([, names, from]) => {
+      const wanted = new Set(names!.split(",").map((name) => name.trim()));
+      const source = readFileSync(join(dirname(abs), from!), "utf8");
+      return [...source.matchAll(FILE_CONSTANT_RE)]
+        .filter((match) => wanted.has(/const\s+(\w+)/.exec(match[0])![1]!))
+        .map((match) => match[1]!);
+    },
+  );
+  return [...own, ...forwarded];
+}
+
 /** Planted targets (vault-relative) that are never in the legacy tree when a migration scans. */
 const NOT_IN_THE_TREE: Readonly<Record<string, string>> = {};
 
@@ -99,9 +117,7 @@ function targets(vault: string): Target[] {
     // A row that is a folder keeps its files inside it; a file row, beside it.
     const dir = extname(rel) === "" ? rel : dirname(rel);
     for (const module of modulesOf(row.sources)) {
-      const text = readFileSync(join(REPO_ROOT, module), "utf8");
-      for (const match of text.matchAll(FILE_CONSTANT_RE)) {
-        const name = match[1]!;
+      for (const name of fileNames(module)) {
         if (!FILE_EXTENSIONS.has(extname(name))) continue;
         const target = `${dir}/${name}`;
         if (!out.has(target)) out.set(target, { rel: target, row: row.id, module });

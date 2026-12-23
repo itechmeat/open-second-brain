@@ -11,7 +11,6 @@
 {"rule":"D1","file":"src/core/delivery/agent-context/head-select.ts","target":"src/core/decision-model/use-thresholds.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/rules/scoped-rules.ts"}
-{"rule":"D1","file":"src/core/delivery/agent-context/heads.ts","target":"src/core/topics/constants.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/config-types.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/config.ts"}
 {"rule":"D1","file":"src/core/delivery/agent-context/neighbour-relevant.ts","target":"src/core/decision-model/contract.ts"}
@@ -90,6 +89,9 @@
 {"rule":"D1","file":"src/core/delivery/status.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/delivery/status.ts","target":"src/core/rules/signal.ts"}
 {"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/store-migration/auto-report.ts"}
+{"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/store-migration/cohort-here.ts"}
+{"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/store-migration/relocation-surface.ts"}
 {"rule":"D1","file":"src/core/delivery/store-status.ts","target":"src/core/topics/plan-outcome.ts"}
 {"rule":"R4","file":"src/core/delivery/context-pack.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/delivery/handoff.ts","target":"src/core/brain/time.ts"}

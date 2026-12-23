@@ -13,16 +13,20 @@ import {
   type BoardStoreSource,
 } from "../../board/index.ts";
 import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
-import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type BoardHost,
+} from "../../paths/index.ts";
 import type { BoardPageStep } from "../../pulse/index.ts";
 import { openRules } from "../../rules/index.ts";
-import { runAutoTransition } from "../../store-migration/auto-transition.ts";
 import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
 import type {
   ViewBoardOperations,
   ViewDreamPorts,
   ViewDreamStepGroup,
   ViewPassHost,
+  ViewPassSteps,
   ViewPulseOperations,
 } from "../../view/index.ts";
 import { openDream, type DreamHost, type DreamPassStep } from "../../dream/index.ts";
@@ -122,6 +126,21 @@ export async function openDreamPassGroups(): Promise<DreamPassGroups> {
   };
 }
 
+/** What a pass that writes takes of the store migration: the import before the render and the lane id repair. */
+export interface DreamPassMigration
+  extends Pick<ViewPassSteps, "importLateWrites">, Pick<DreamHost, "repairLaneEntryIds"> {}
+
+/** A member of a record made before its pass: refused by name when a pass calls it, never left out. */
+const withoutMigration = (member: keyof DreamPassMigration) => (): never => {
+  throw new MissingOperationError(`a live dream pass requires ${member} from the caller`);
+};
+
+/** The migration members of a record no pass writes with. */
+const NO_MIGRATION: DreamPassMigration = {
+  importLateWrites: withoutMigration("importLateWrites"),
+  repairLaneEntryIds: withoutMigration("repairLaneEntryIds"),
+};
+
 /**
  * The host record of a live dream pass: topic, board and view steps, heal
  * enrichment, the receipts, the collection between steps and the warnings.
@@ -132,8 +151,10 @@ export async function openDreamPassGroups(): Promise<DreamPassGroups> {
  * the task board and the view the steps run, opened by the entry
  * ({@link openDreamPassGroups}), because a pass is synchronous. `topicStep` is
  * the topic step (`topicDreamPassStep` of the topics door), and
- * `collectBetweenSteps` the collection of the host between two steps. A member
- * the view step lacks is refused by name here.
+ * `collectBetweenSteps` the collection of the host between two steps.
+ * `transition` is the import of late legacy writes before the render and the
+ * repair of misfiled lane ids before the scan, or `null` for a record no pass
+ * writes with. A member the view step lacks is refused by name here.
  */
 export function dreamPassHost(
   board: BoardDreamInputs,
@@ -144,12 +165,19 @@ export function dreamPassHost(
   opened: DreamPassGroups,
   topicStep: DreamPassStep,
   collectBetweenSteps: DreamHost["collectBetweenSteps"],
+  transition: DreamPassMigration | null,
 ): DreamHost {
+  requirePolicyOperations(
+    transition ?? NO_MIGRATION,
+    ["importLateWrites", "repairLaneEntryIds"],
+    "the host record of a dream pass",
+  );
+  const { importLateWrites, repairLaneEntryIds } = transition ?? NO_MIGRATION;
   const view: ViewDreamPorts = {
     pulse,
     board: viewBoard,
     host: viewHost,
-    steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
+    steps: { importLateWrites, collectGarbage: collectBetweenSteps },
     rules: opened.rules,
     topics: opened.topics,
   };
@@ -164,6 +192,7 @@ export function dreamPassHost(
     boardTopics: board.topics,
     openReceiptBatch,
     collectBetweenSteps,
+    repairLaneEntryIds,
     writeWarning: (line) => void process.stderr.write(line),
   };
 }
@@ -177,7 +206,8 @@ export interface DreamHostAtStart {
 }
 
 /**
- * The host of one pass: a pass that writes takes the step of the board page of `configPath` too.
+ * The host of one pass: a pass that writes takes the step of the board page of `configPath` and
+ * the import of late legacy writes too, both loaded before it starts.
  * `topics` is what the topic step plans with (`loadTopicPassOperations`).
  */
 export async function dreamPassHostFor(
@@ -189,7 +219,9 @@ export async function dreamPassHostFor(
   writes: boolean,
   topics: TopicPlanningOperations,
   collectBetweenSteps: DreamHost["collectBetweenSteps"],
+  transition: () => Promise<DreamPassMigration>,
 ): Promise<DreamHost> {
+  requirePolicyOperations({ transition }, ["transition"], "the host record of a dream pass");
   const { topicDreamPassStep } = await openTopics().step();
   return dreamPassHost(
     board,
@@ -200,6 +232,7 @@ export async function dreamPassHostFor(
     await openDreamPassGroups(),
     topicDreamPassStep(topics),
     collectBetweenSteps,
+    writes ? await transition() : null,
   );
 }
 
@@ -218,6 +251,7 @@ export function dreamPassHostAtStart(
   viewHost: ViewPassHost,
   configPath: string,
   collectBetweenSteps: DreamHost["collectBetweenSteps"],
+  transition: () => Promise<DreamPassMigration>,
 ): DreamHostAtStart {
   const host = async (writes: boolean, topics: TopicPlanningOperations): Promise<DreamHost> =>
     dreamPassHostFor(
@@ -229,6 +263,7 @@ export function dreamPassHostAtStart(
       writes,
       topics,
       collectBetweenSteps,
+      transition,
     );
   return {
     checked: (topics) => host(false, topics),

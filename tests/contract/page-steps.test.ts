@@ -204,8 +204,15 @@ describe("the board page refresh after a dream pass and never at a session start
     expect(await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath)).toBeNull();
     const common = { ...VIEW_PORTS, configPath: env.configPath } as const;
     const results = [
-      runAutoViewPass({ ...common, trigger: "session-start" }),
-      runAutoViewPass({ ...common, trigger: "dream", boardPage: null }),
+      runAutoViewPass({
+        ...common,
+        trigger: "session-start",
+      }),
+      runAutoViewPass({
+        ...common,
+        trigger: "dream",
+        boardPage: null,
+      }),
     ];
     for (const result of results) {
       // A pass that found no store would return null and never reach the page decision.

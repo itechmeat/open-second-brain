@@ -16,6 +16,7 @@ export type {
   ViewPulsePageGroup,
   ViewRecoverGroup,
   ViewTopicPageGroup,
+  ViewWriterFactsGroup,
   ViewWriterGroup,
 } from "./open.ts";
 export type { AutoViewResult } from "./auto-render.ts";

@@ -82,6 +82,7 @@ export const UPKEEP_GROUPS: Readonly<
       "buildPayloadInventory",
       "collectPayloadGarbage",
       "findOversizedContinuityRows",
+      "isNameablePlace",
     ],
     "./payload-store-references.ts": ["outsideReferences"],
   },
@@ -90,6 +91,8 @@ export const UPKEEP_GROUPS: Readonly<
   },
   storage: {
     "./storage/report.ts": ["buildStorageReport"],
+  },
+  storageSizes: {
     "./storage/forecast.ts": ["STORAGE_FORECAST_TIER", "forecastStorageUsage"],
     "./storage/usage.ts": ["measureStorageUsage"],
   },
@@ -127,6 +130,7 @@ export const UPKEEP_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./maintenance/action-scorer.ts": ["ActionInputs"],
   "./maintenance/collect.ts": ["MaintenanceCollectPolicy"],
   "./maintenance/lane-tasks.ts": ["LaneTaskBuildOptions"],
+  "./maintenance/dream-pass-steps.ts": ["DreamPassMigration"],
   "./maintenance/lane.ts": ["DailyWindow", "LaneTaskId", "MaintenanceTaskResult"],
   "./maintenance/relink-anchors-task.ts": ["RelinkAnchorsReport"],
   "./dead-letter-recovery.ts": ["DeadLetterRecoveryItemVerdict", "StagedSignalsPort"],

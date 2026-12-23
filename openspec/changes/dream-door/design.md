@@ -412,6 +412,13 @@ That unit stands before this one in the catalogue and is not declared yet. Nothi
 
 Loads are measured again then: the files of that door arrive at the routes that run a pass.
 
+**Carried out** when the two declarations were joined, with these differences:
+
+- The group `laneRepair` is taken by the caller of a pass and not by `loadDreamOperations`: a dry pass repairs nothing and does not load it. A pass that writes without it is refused by name before its first write.
+- `runDueDreamDay` takes the group `workerLog` as its second argument. The hook and the server load it on a due day only.
+- The checks of the doctor read the dream through the new group `diagnostics` and the topics through their group `titles`, handed over by the command or the tool. The creation of a store takes `claimDreamOwnerOnCreate` from the group `creation` through its caller.
+- Edit 5 is not made. `storeMigrationHost()` hands over one function of `owner/owner.ts`, and the group `owner` would load the gate and the status with it. The edge stays recorded until that function has a group of its own.
+
 ## Risks
 
 - **The base moves.** Search and store migration change `dream-scan.ts`, `dream-rollup.ts`, `rollup-ladder.ts`, `freshness-trend.ts`, `lane-tasks.ts` and `dream-pass-steps.ts`. Task 0.2 measures again before any load is decided.

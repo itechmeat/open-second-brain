@@ -57,6 +57,17 @@ export function normalizeDerivedKeys(meta: Record<string, unknown>): Record<stri
 }
 
 /**
+ * The fold field that carries a preference page's body (FORMAT.md,
+ * "Preferences"): the Markdown below the frontmatter, as the writer wrote
+ * it, when it holds prose the fields do not render (an imported memory's
+ * text, a human's notes under the page's headings, a writer's "How to
+ * apply" guidance). The page view renders it as the body. It is no
+ * frontmatter key: a page rebuilt from the fold carries it below the
+ * frontmatter.
+ */
+export const PREFERENCE_TEXT_FIELD = "text";
+
+/**
  * A preference's frontmatter under the field names the brain store folds
  * (dual writes, task 1.11): derived keys lose their on-disk `_` prefix and
  * the textual `"null"` sentinel becomes `null`, so the store holds what

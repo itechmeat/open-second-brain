@@ -74,6 +74,8 @@ async function runAgainst(
   const events: RerankTelemetryEvent[] = [];
   const out = await applyCrossEncoderRerank(RESULTS, "q", enabledConfig(baseUrl), {
     protectToOwner: restrictToOwner,
+    resolveVisibility: () => [],
+    resolvePrivateRegions: () => [],
     onTelemetry: (e) => events.push(e),
     ...(timeoutMs !== undefined ? { timeoutMs } : {}),
     env: process.env,
@@ -400,6 +402,8 @@ describe("failures outside the cross-encoder", () => {
     const events: RerankTelemetryEvent[] = [];
     const out = await applyCrossEncoderRerank(RESULTS, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider,
       onTelemetry: (e) => events.push(e),
       env: process.env,
@@ -444,6 +448,8 @@ describe("failures outside the cross-encoder", () => {
     const events: RerankTelemetryEvent[] = [];
     await applyCrossEncoderRerank(RESULTS, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider: { name: "ok", model: "ok-1", rerank: async (_q, docs) => docs.map(() => 1) },
       onTelemetry: (e) => events.push(e),
       env: process.env,

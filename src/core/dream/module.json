@@ -8,6 +8,7 @@
     "core/paths",
     "core/rules",
     "core/store-engine",
+    "core/store-migration",
     "core/text"
   ],
   "exceptions": [
@@ -118,18 +119,6 @@
     {
       "imports": "core/state/machine-state.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store-migration/detached-launcher.ts",
-      "until": "core/store-migration claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store-migration/lane-id-repair.ts",
-      "until": "core/store-migration claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store-migration/worker-log.ts",
-      "until": "core/store-migration claims this file and the import uses its door"
     },
     {
       "imports": "core/store/appender.ts",

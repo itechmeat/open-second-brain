@@ -34,6 +34,7 @@ import type {
 } from "../../src/core/dream/place.ts";
 import { replayStatus } from "../../src/core/dream/replay/status-view.ts";
 import { dreamDayLook } from "../../src/core/dream/trigger/check.ts";
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import { runDueDreamDay } from "../../src/core/dream/trigger/due.ts";
 import { DREAM_TRIGGER_CLAIM_GRACE_MS } from "../../src/core/dream/trigger/constants.ts";
 import { forgetDreamOwnerCheck } from "../../src/core/dream/trigger/forget.ts";
@@ -238,21 +239,28 @@ describe("an absent part of the machine record is refused by name before the fir
       process: h.process,
       launcher: hostDetachedLauncher(),
     });
-    const due = (h: Handed, over: object = {}) =>
-      runDueDreamDay({
-        ...input(h),
-        config,
-        storeRoot: brains.given.store,
-        recordPath: `${brains.given.store}/none.json`,
-        now: Date.now,
-        env: process.env,
-        notes: false,
-        ...over,
-      });
+    const workerLog = await openStoreMigration().workerLog();
+    const due = (h: Handed, over: object = {}, log = workerLog) =>
+      runDueDreamDay(
+        {
+          ...input(h),
+          config,
+          storeRoot: brains.given.store,
+          recordPath: `${brains.given.store}/none.json`,
+          now: Date.now,
+          env: process.env,
+          notes: false,
+          ...over,
+        },
+        log,
+      );
     for (const member of ["command", "spawn"] as const) {
       const launcher = without(hostDetachedLauncher(), member);
       await expectRefused((h) => dreamDayLook(null, { ...input(h), launcher }), complete(), member);
       await expectRefused((h) => due(h, { launcher }), complete(), member);
+    }
+    for (const member of ["beginWorkerLogAttempt", "workerLogAttemptHeader"] as const) {
+      await expectRefused((h) => due(h, {}, without(workerLog, member)), complete(), member);
     }
     for (const member of ["writeWarning", "dirs", "vault", "machineVault"] as const) {
       const handed = complete();

@@ -4838,7 +4838,13 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - Since v1.70.0 `brain_doctor` with `repair` runs the checks behind its
   plan over the pages and records the caller can read, so below local
   reach the `unfixable` counts (the removed-tool cap, the concept gaps)
-  are the counts a vault without the withheld pages gives.
+  are the counts a vault without the withheld pages gives. With `apply`, a
+  planned fix whose page is in use or whose records cannot be read whole is
+  listed in `repair.leftForLater` with its reason; the next run makes it.
+  A fix whose write fails is listed there with `failed: true`, and the
+  other fixes are made and listed in `repair.applied`. An entry there with
+  `logError` was made and not logged whole: the text says whether the log has
+  no entry of it, or has it and only the Markdown page of the day has not.
 - Since v1.70.0 `brain_tension`, `brain_lifecycle` and `brain_expire`
   answer at the caller's reach; a local caller and the CLI see no
   change. Below local reach `brain_tension` `detect` reads only the notes

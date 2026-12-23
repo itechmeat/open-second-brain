@@ -1467,17 +1467,15 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
  */
 export const STATE_SURFACE_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
-    "src/core/brain/secrets/owner-only-copy.ts",
-    "it only NAMES the two folders whose files are secrets and signing keys, so that a move or " +
-      "a restore of the state tree copies them owner-only; the surfaces of those folders are " +
-      "the rows above",
+    "src/core/store-migration/auto-probe.ts",
+    "it only STATS the directory: whether a legacy root is still in the vault, which a " +
+      "switched machine's start reads before it asks for the automatic removal of the legacy " +
+      "tree; the surfaces of that folder are the rows above",
   ],
   [
     "src/core/store-migration/removal.ts",
-    "it only STATS the directory: whether a legacy root is still in the vault, which a " +
-      "switched machine's start reads before it asks for the automatic removal of the legacy " +
-      "tree. The removal moves the roots the migration catalogue names; the surfaces of that " +
-      "folder are the rows above",
+    "it only MOVES the directory out of the vault with the legacy tree, and removes one that " +
+      "holds no file; the surfaces of that folder are the rows above",
   ],
   [
     "src/core/brain/doctor/migration-check.ts",

@@ -22,9 +22,12 @@
  *     fails the run: the legacy tree stays as it was and the report names
  *     each missing item.
  *  7. Record `migration-done` with the cut of each held partition, then
- *     this device's `device-switched`, and lift the freeze.
+ *     this device's `device-switched`, and open the gate. An operator's
+ *     freeze is not the gate: it is carried to this machine's own state
+ *     right before the switch and stands until it is lifted
+ *     (`freeze-carry.ts`).
  *
- * The legacy tree is never modified beyond what the freeze, its log
+ * The legacy tree is never modified beyond what the gate, its log
  * events and the snapshot write, and the migration does not move this
  * machine's writers to the store: the store-only write path reads
  * `device-switched` (`deviceSwitchedHere`, which also reads the sticky
@@ -38,8 +41,6 @@
 import { existsSync, statfsSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { defaultConfigPath, resolveAgentName, UNCONFIGURED_AGENT_NAME } from "../config.ts";
-import { resolveAppendShardId } from "../brain/ledger-shards.ts";
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
 import { readMigrationGate, recordMigrationGateProgress } from "../migration-gate.ts";
@@ -47,13 +48,8 @@ import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
 import { deviceSwitchedHere, recordSwitchMarker } from "../store/store-only.ts";
-import { openStore, type StoreHandle } from "../store/store-open.ts";
-import {
-  storeRootForbiddenInVault,
-  partitionDir,
-  resolveConfiguredStoreRoot,
-  StoreRootInsideVaultError,
-} from "../store/store-paths.ts";
+import type { StoreHandle } from "../store/store-open.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import type { StorePartition } from "../store/constants.ts";
 import {
   archiveSyncCopies,
@@ -72,13 +68,13 @@ import {
   type BrainSettingsImport,
 } from "./brain-settings.ts";
 import { migrationCatalogue } from "./catalogue.ts";
-import {
-  placeDeviceTokens,
-  writeDeviceSettings,
-  type DeviceConfigWrite,
-  type DeviceTokenPlacement,
-} from "../runtime/device-config.ts";
 import { waitForCut, type CutWait } from "./later.ts";
+import {
+  carryFreezeToDevice,
+  dropDeviceFreeze,
+  FREEZE_MARKER_REL,
+  openFreezeMarker,
+} from "./freeze-carry.ts";
 import { moveDeviceLocalState, placeVaultFiles } from "./local-state.ts";
 import {
   convertPass,
@@ -87,7 +83,7 @@ import {
   type ConvertHooks,
   type VerificationGap,
 } from "./convert.ts";
-import { planMigrationDryRun } from "./dry-run.ts";
+import { checkMigrationPlan } from "./dry-run.ts";
 import { retainedSyncCopies, type SyncCopyReport } from "./sync-leftovers.ts";
 import { IncrementalReads, saveIncrementalReads } from "./incremental-reads.ts";
 import {
@@ -97,6 +93,7 @@ import {
   readFinalStoreView,
   type UnseenShards,
   type Journal,
+  closeRunRecords,
   migrationDir,
   readMigrationState,
   unseenHeldShards,
@@ -129,10 +126,22 @@ import {
   releaseGateAfter,
   releaseStoppedRunGate,
 } from "./quiesce.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import { MigrationScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
-import { requireMigrationHost, type StoreMigrationHost } from "./migration-host.ts";
+import {
+  requireMigrationHost,
+  requireMigrationSite,
+  type DeviceConfigWrite,
+  type DeviceTokenPlacement,
+  type StoreMigrationHost,
+} from "./migration-host.ts";
+import { MissingOperationError, requireMembers, UNCONFIGURED_AGENT_NAME } from "../paths/index.ts";
+import { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
+import type { GatePlace, MigrationSite, StatePlace } from "./place.ts";
+import { FALLBACK_AGENT_NAME } from "../store/constants.ts";
+
+export { MigrationRefusedError, openMigrationStore } from "./open-store.ts";
 
 /** The most passes the final delta pass may take before the run gives up. */
 export const MIGRATION_MAX_PASSES = 20;
@@ -148,11 +157,6 @@ function markedElsewhere(store: StoreHandle, vault: string): string[] {
     .filter((r) => r.device !== store.device && typeof r.body["vault_id"] === "string")
     .map((r) => r.device);
   return [...new Set(devices)].toSorted();
-}
-
-/** A migration that cannot start, with the reason and the remedy. */
-export class MigrationRefusedError extends Error {
-  override readonly name = "MigrationRefusedError";
 }
 
 /**
@@ -217,6 +221,11 @@ export const MIGRATION_STEP = Object.freeze({
   gateTaken: "gate-taken",
   /** The gate is closed and the run is on record. */
   gateClosed: "gate-closed",
+  /**
+   * The snapshot is taken and nothing says so yet: a run stopped here takes
+   * a new one, since no record vouches for this one.
+   */
+  snapshotTaken: "snapshot-taken",
   /** The snapshot and the backups are taken and verified. */
   backedUp: "backed-up",
   /**
@@ -242,7 +251,8 @@ export interface MigrationOptions {
   /** The host operations of the switch and the automatic worker; required. */
   readonly host?: StoreMigrationHost;
   readonly resume?: boolean;
-  readonly configPath: string;
+  /** This machine and this process. */
+  readonly at: MigrationSite;
   readonly agent?: string;
   /**
    * The settle wait after the gate closes, in ms (default
@@ -338,27 +348,13 @@ function journaledItems(journal: Journal): number {
 }
 
 /** Items the dry run found on the surfaces that become records. */
-function plannedRecordItems(plan: ReturnType<typeof planMigrationDryRun>): number {
+function plannedRecordItems(plan: ReturnType<typeof checkMigrationPlan>): number {
   let n = 0;
   for (const s of plan.surfaces) {
     if (s.partitions !== null)
       n += s.partitions.shared + s.partitions.private + s.partitions["private-when-held"];
   }
   return n;
-}
-
-export function openMigrationStore(vault: string, configPath?: string): StoreHandle {
-  const { root, origin } = resolveConfiguredStoreRoot(configPath);
-  if (storeRootForbiddenInVault(root, vault, process.platform)) {
-    throw new StoreRootInsideVaultError(root, vault, origin);
-  }
-  const device = resolveAppendShardId();
-  if (device === "") {
-    throw new MigrationRefusedError(
-      "this machine has no device id; set device_id in the machine config or O2B_DEVICE_ID",
-    );
-  }
-  return openStore({ root, device });
 }
 
 /** `dir`, or its nearest ancestor that exists (a first run has no device state yet). */
@@ -401,7 +397,7 @@ function partitionCuts(store: StoreHandle): Partial<Record<StorePartition, Parti
   const cuts: Partial<Record<StorePartition, PartitionCut>> = {};
   for (const partition of store.partitions) {
     // Record by record: only each shard's count, last id and pending count.
-    const cut = readPartitionCut(partitionDir(store.root, partition));
+    const cut = readPartitionCut(partitionDir(store.root, partition), { dirs: stateDirsOf(store) });
     cuts[partition] = { cut, cut_hash: cutHash(cut) };
   }
   return cuts;
@@ -470,6 +466,7 @@ function preflight(store: StoreHandle, options: MigrationOptions): MigrationStat
  */
 function finishSwitch(
   vault: string | null,
+  at: StatePlace,
   store: StoreHandle,
   agent: string,
   first: boolean,
@@ -478,11 +475,11 @@ function finishSwitch(
 ): string | null {
   // The switch is sticky on this machine from here on (`store-only.ts`):
   // an absent or unreadable `settings` shard never takes it back.
-  recordSwitchMarker(store.root, store.device);
+  recordSwitchMarker(store.root, store.device, at.dirs);
   hooks?.atStep?.(MIGRATION_STEP.switchMarker);
   // The switched vault is bound to the store in device-local state, so
   // the note tools' guard knows it once no marker file guards it (D14.13).
-  if (vault !== null) bindVaultToStore(vault, { store });
+  if (vault !== null) bindVaultToStore(vault, { store, dirs: at.dirs });
   hooks?.atStep?.(MIGRATION_STEP.vaultBound);
   // The first machine to migrate renders the human view (design D7),
   // unless a writer was already named.
@@ -504,11 +501,32 @@ function claimDreamOwnerAfterSwitch(
   agent: string,
   host: StoreMigrationHost,
 ): void {
-  if (agent === UNCONFIGURED_AGENT_NAME || agent === FALLBACK_MIGRATION_AGENT) return;
+  if (!namedAgent(agent)) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // best-effort: `o2b dream owner --here` binds it later
+  }
+}
+
+/** Whether `agent` is a name a person gave, which can own dream. */
+function namedAgent(agent: string): boolean {
+  return agent !== UNCONFIGURED_AGENT_NAME && agent !== FALLBACK_AGENT_NAME;
+}
+
+/**
+ * Refuse by name a dream owner claim that misses an operation of its own,
+ * before the run it belongs to begins: met after the switch, it would leave
+ * a switched machine with a run no resume can finish. Any other failure of
+ * the claim is passed over there, so it is here.
+ */
+function requireDreamOwnerClaim(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
+  if (!namedAgent(agent)) return;
+  try {
+    host.claimDreamOwner(store, agent, { writer: agent, authority: "human", check: true });
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
   }
 }
 
@@ -529,6 +547,7 @@ function ownDoneRecord(store: StoreHandle): string | null {
  */
 function interruptedVault(
   dir: string,
+  at: StatePlace,
   vault: string,
   runId: string,
 ): { readonly same: boolean; readonly original: string | null } {
@@ -536,7 +555,7 @@ function interruptedVault(
   if (backup !== null && backup.vault !== null) {
     return { same: backupVaultMismatch(backup, vault) === null, original: backup.vault.path };
   }
-  const gate = readMigrationGate();
+  const gate = readMigrationGate(at.dirs);
   const original = gate !== null && gate.run_id === runId ? gate.vault : null;
   return { same: original !== null && sameVaultPath(original, vault), original };
 }
@@ -554,7 +573,11 @@ interface InterruptedSwitch {
  * cannot be read refuses: it could be a run whose switch did not finish,
  * never read as one that did.
  */
-function readInterruptedSwitch(vault: string, store: StoreHandle): InterruptedSwitch | null {
+function readInterruptedSwitch(
+  vault: string,
+  at: StatePlace,
+  store: StoreHandle,
+): InterruptedSwitch | null {
   const dir = migrationDir(store);
   if (!deviceSwitchedHere(store, store.device)) return null;
   const read = readMigrationState(dir);
@@ -565,7 +588,7 @@ function readInterruptedSwitch(vault: string, store: StoreHandle): InterruptedSw
     );
   }
   if (read.kind !== "state" || read.state.phase !== "in-progress") return null;
-  return { state: read.state, ...interruptedVault(dir, vault, read.state.run_id) };
+  return { state: read.state, ...interruptedVault(dir, at, vault, read.state.run_id) };
 }
 
 /**
@@ -589,26 +612,33 @@ function readInterruptedSwitch(vault: string, store: StoreHandle): InterruptedSw
  */
 export function finishInterruptedSwitch(
   vault: string,
+  at: GatePlace,
   store: StoreHandle,
   agent: string,
   hostInput?: StoreMigrationHost,
 ): boolean {
   const host = requireMigrationHost(hostInput);
-  const seen = readInterruptedSwitch(vault, store);
+  requireMembers(
+    at,
+    ["dirs", "pid", "processAlive", "processStartIdentity"],
+    "the store migration",
+  );
+  const seen = readInterruptedSwitch(vault, at, store);
   if (seen === null) return false;
+  requireDreamOwnerClaim(store, agent, host);
   const runId = seen.state.run_id;
   const gateVault = seen.same ? vault : (seen.original ?? vault);
-  holdGateFor(gateVault, runId, { takeOver: (held) => held.startsWith(MIGRATION_RUN_PREFIX) });
+  holdGateFor(gateVault, at, runId, { takeOver: (held) => held.startsWith(MIGRATION_RUN_PREFIX) });
   let failure: { readonly error: unknown } | null = null;
   try {
-    const now = readInterruptedSwitch(vault, store);
+    const now = readInterruptedSwitch(vault, at, store);
     if (now === null || now.state.run_id !== runId) return false;
     // The backup manifest is read again; the gate now names this finish's
     // own choice, so without a manifest the first read's vault stands.
     const manifest = readMigrationBackup(migrationDir(store))?.vault ?? null;
     const { same, original } = manifest !== null ? now : seen;
     const toBind = same ? vault : original !== null && existsSync(original) ? original : null;
-    finishSwitch(toBind, store, agent, ownDoneRecord(store) !== null, host);
+    finishSwitch(toBind, at, store, agent, ownDoneRecord(store) !== null, host);
     writeMigrationState(migrationDir(store), {
       ...now.state,
       phase: "done",
@@ -619,14 +649,14 @@ export function finishInterruptedSwitch(
     failure = { error };
     throw error;
   } finally {
-    releaseGateAfter(gateVault, runId, failure);
+    releaseGateAfter(gateVault, at, runId, failure);
   }
 }
 
 /** What {@link runMigration} checks before it takes the gate. */
 interface BeforeGate {
   readonly previous: MigrationState | null;
-  readonly plan: ReturnType<typeof planMigrationDryRun>;
+  readonly plan: ReturnType<typeof checkMigrationPlan>;
   readonly later: boolean;
   readonly ownDone: string | null;
   readonly wait: ReturnType<typeof waitForCut> | null;
@@ -634,7 +664,8 @@ interface BeforeGate {
 
 function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions): BeforeGate {
   const previous = preflight(store, options);
-  const plan = planMigrationDryRun(vault);
+  const { preferenceText } = requireMigrationHost(options.host);
+  const plan = checkMigrationPlan(vault, { preferenceText });
   if (!plan.ok) {
     if (plan.unreadable_folders.length > 0) {
       throw new MigrationRefusedError(
@@ -681,9 +712,13 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
  * before it put itself on record, which no state names. The release
  * itself leaves a live holder alone.
  */
-export function stoppedUnswitchedRun(vault: string, store: StoreHandle): string | null {
+export function stoppedUnswitchedRun(
+  vault: string,
+  at: StatePlace,
+  store: StoreHandle,
+): string | null {
   if (deviceSwitchedHere(store, store.device)) return null;
-  return migrationGateOn(vault);
+  return migrationGateOn(vault, at);
 }
 
 /**
@@ -704,7 +739,7 @@ function underGate(
   options: MigrationOptions,
   checked: BeforeGate,
 ): { readonly store: StoreHandle; readonly checked: BeforeGate } {
-  const store = openMigrationStore(vault, options.configPath);
+  const store = openMigrationStore(vault, options.at);
   if (store.root !== before.root || store.device !== before.device) {
     throw new MigrationGateBusyError(
       "this machine's brain store changed while the migration waited for its gate; nothing " +
@@ -737,7 +772,11 @@ function sameRunState(a: MigrationState | null, b: MigrationState | null): boole
 /** Run (or resume) the migration of `vault` on this machine. */
 export function runMigration(vault: string, options: MigrationOptions): MigrationResult {
   const host = requireMigrationHost(options.host);
-  let store = openMigrationStore(vault, options.configPath);
+  const { at } = options;
+  requireMigrationSite(at, "the store migration");
+  let store = openMigrationStore(vault, options.at);
+  const agent = options.agent ?? at.agent();
+  requireDreamOwnerClaim(store, agent, host);
   let checked: BeforeGate;
   try {
     checked = beforeGate(vault, store, options);
@@ -747,10 +786,10 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // cleanup that fails (the gate lock busy) never replaces the reason
     // the run stopped: it is added to it, and the caller's error keeps
     // its kind (a wait stays a wait).
-    const stopped = stoppedUnswitchedRun(vault, store);
+    const stopped = stoppedUnswitchedRun(vault, at, store);
     if (stopped !== null) {
       try {
-        releaseStoppedRunGate(vault, stopped);
+        releaseStoppedRunGate(vault, at, stopped);
       } catch (cleanup) {
         if (error instanceof Error) {
           error.message +=
@@ -764,7 +803,6 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   const previous = checked.previous;
   let dir = migrationDir(store);
 
-  const agent = options.agent ?? safeAgent(options.configPath);
   const now = new Date().toISOString();
   const resuming = options.resume === true && previous?.phase === "in-progress";
   let state: MigrationState = {
@@ -773,6 +811,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     started_at: resuming ? previous!.started_at : now,
     updated_at: now,
     backed_up: resuming ? previous!.backed_up : false,
+    ...(resuming && previous!.freeze !== undefined ? { freeze: previous!.freeze } : {}),
   };
   const save = (next: Partial<MigrationState>): void => {
     state = { ...state, ...next, updated_at: new Date().toISOString() };
@@ -791,6 +830,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   // it to its holder.
   let held = false;
   let failure: { readonly error: unknown } | null = null;
+  let freezePlaced = false;
   // How far the run is, its step and, once its import began, its counts:
   // the one progress file (`migration-gate.ts`), read by the writers it
   // refuses, the status block and the doctor. Written from the moment this
@@ -800,7 +840,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   let counts: { journaled: number; planned: number } | undefined;
   const progress = (text: string = step): void => {
     step = text;
-    recordMigrationGateProgress(state.run_id, step, counts);
+    recordMigrationGateProgress(state.run_id, step, counts, at.dirs);
     try {
       options.onProgress?.(step, counts);
     } catch {
@@ -812,7 +852,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   try {
     // Only once the gate is this run's: the progress file is one per
     // machine, and a run refused at the gate must not replace the holder's.
-    quiesceLegacyWriters(vault, state.run_id, options.settleMs ?? MIGRATION_SETTLE_MS, () =>
+    quiesceLegacyWriters(vault, at, state.run_id, options.settleMs ?? MIGRATION_SETTLE_MS, () =>
       progress("the gate is closed; waiting for writers in flight to settle"),
     );
     held = true;
@@ -822,6 +862,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // run, or brought a done record in the meantime.
     ({ store, checked } = underGate(vault, store, options, checked));
     dir = migrationDir(store);
+    closeRunRecords(dir);
     const { plan, later, ownDone, wait } = checked;
     const cohort = plan.devices.cohort.map((d) => d.device);
     // A resumed run that already backed up reports the backup it took.
@@ -856,19 +897,15 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.gateClosed);
     const catalogue = migrationCatalogue(vault);
     if (!state.backed_up) {
-      const snapshot = backupStep(() =>
-        takeMigrationSnapshot(vault, options.configPath, dir, host.protectToOwner),
-      );
-      backup = backupStep(() =>
-        takeMigrationBackups(vault, catalogue, dir, snapshot, host.protectToOwner),
-      );
+      openFreezeMarker(vault, store.device);
+      const snapshot = backupStep(() => takeMigrationSnapshot(vault, at.configPath, dir, host));
+      options.hooks?.atStep?.(MIGRATION_STEP.snapshotTaken);
+      backup = backupStep(() => takeMigrationBackups(vault, catalogue, dir, snapshot, host));
       save({ backed_up: true });
     }
     options.hooks?.atStep?.(MIGRATION_STEP.backedUp);
     progress("backed up, importing the legacy tree");
-    const local = backupStep(() =>
-      moveDeviceLocalState(vault, catalogue, dir, host.protectToOwner),
-    );
+    const local = backupStep(() => moveDeviceLocalState(vault, catalogue, dir, host));
     // Accepted skills are files agents read: they move to the vault's own
     // skills/ folder, never into the store (design D14, task 2.10).
     const skills = backupStep(() => placeVaultFiles(vault, catalogue));
@@ -884,6 +921,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // grow with the vault (`spill-map.ts`).
     scratch = new MigrationScratch(
       dir,
+      at,
       options.spillAt !== undefined ? { spillAt: options.spillAt } : {},
     );
     // One pass over the store, shard by shard, for the journal and the
@@ -902,6 +940,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       journal,
       scope,
       pool: dualWritePool(store, journal, scope, unmarked),
+      preferenceText: host.preferenceText,
       ...(options.hooks ? { hooks: options.hooks } : {}),
       ...(options.importBatchItems !== undefined ? { batchItems: options.importBatchItems } : {}),
       // Recorded, never used to skip: the first import after the switch
@@ -1008,7 +1047,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     options.hooks?.atStep?.(MIGRATION_STEP.verified);
     let settings: ReturnType<typeof importBrainSettings>;
     try {
-      settings = importBrainSettings(vault, store, agent);
+      settings = importBrainSettings(vault, store, agent, host.settings);
     } catch (error) {
       if (!(error instanceof BrainSettingsUnreadableError)) throw error;
       // As an unreadable held shard before the switch: the run fails and
@@ -1022,8 +1061,11 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // Device keys go to this machine's config and the token map beside it,
     // so neither falls back to a default once the vault's files stop
     // counting (D14 items 3 and 15).
-    const deviceConfig = writeDeviceSettings(settings.device, options.configPath);
-    const deviceTokens = placeDeviceTokens(vault, options.configPath ?? defaultConfigPath(), dir);
+    const deviceConfig = host.writeDeviceSettings(settings.device, at.configPath);
+    const deviceTokens = host.placeDeviceTokens(vault, at.configPath, dir);
+    freezePlaced = carryFreezeToDevice(vault, dir, store.device, state.freeze, (freeze) =>
+      save({ freeze }),
+    );
     // Only the first machine records the completion and its cut, once: a
     // resumed run that recorded it keeps that record.
     const done = later
@@ -1070,11 +1112,12 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
       converged: true,
       heldBack: 0,
     });
-    const viewWriter = finishSwitch(vault, store, agent, !later, host, options.hooks);
+    const viewWriter = finishSwitch(vault, at, store, agent, !later, host, options.hooks);
     save({ phase: "done" });
     return {
       ok: true,
       ...base,
+      device_local: freezePlaced ? [...base.device_local, FREEZE_MARKER_REL] : base.device_local,
       migration_done: done,
       device_switched: switched,
       view_writer: viewWriter,
@@ -1084,10 +1127,13 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     };
   } catch (error) {
     failure = { error };
+    // Not switched: the vault still holds the freeze, and one lifted there
+    // must not wait for this machine's next switch.
+    if (freezePlaced && !deviceSwitchedHere(store, store.device)) dropDeviceFreeze(vault, dir);
     throw error;
   } finally {
     scratch?.close();
-    if (held) releaseGateAfter(vault, state.run_id, failure);
+    if (held) releaseGateAfter(vault, at, state.run_id, failure);
   }
 }
 
@@ -1112,15 +1158,4 @@ export function recordOwnSwitchCut(store: StoreHandle, agent: string): boolean {
     ),
   );
   return true;
-}
-
-/** The writer a migration names when no agent name resolves. */
-const FALLBACK_MIGRATION_AGENT = "o2b-migrate-store";
-
-export function safeAgent(configPath?: string): string {
-  try {
-    return resolveAgentName(configPath);
-  } catch {
-    return FALLBACK_MIGRATION_AGENT;
-  }
 }

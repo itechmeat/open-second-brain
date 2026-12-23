@@ -29,8 +29,10 @@
 
 import { spawnSync } from "node:child_process";
 import { closeSync, openSync, readFileSync, readlinkSync, readSync, statSync } from "node:fs";
-import { userInfo } from "node:os";
+import { hostname, userInfo } from "node:os";
 import { basename } from "node:path";
+
+import { processAlive } from "./process-alive.ts";
 
 /** How long one external query (PowerShell, ps) may take. */
 const QUERY_TIMEOUT_MS = 15_000;
@@ -121,6 +123,28 @@ export function processStartIdentity(
   }
   if (pid === process.pid) own = identity;
   return identity;
+}
+
+/** The name of this machine, or `""` when it cannot be read. */
+function hostName(): string {
+  try {
+    return hostname();
+  } catch {
+    return "";
+  }
+}
+
+/** This process, and its looks at other ones, as an operation takes them from its caller. */
+export function processFacts() {
+  return {
+    pid: process.pid,
+    hostName,
+    processAlive,
+    processStartIdentity,
+    releaseAtExit: (release: () => void): void => {
+      process.once("exit", release);
+    },
+  };
 }
 
 /** The start of this process, an ISO instant. */

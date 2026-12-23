@@ -65,6 +65,12 @@
 {"rule":"D1","file":"src/core/brain/review-candidates.ts","target":"src/core/upkeep/page-lint.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-report.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/auto-state.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/gate-state.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/relocation-surface.ts"}
+{"rule":"D1","file":"src/core/brain/runtime-notices.ts","target":"src/core/store-migration/store-wait.ts"}
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/bundle.ts"}
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/export.ts"}
 {"rule":"D1","file":"src/core/brain/sdk.ts","target":"src/core/brain/portability/graph.ts"}

@@ -60,6 +60,7 @@ import {
   releaseAutoMigrationLock,
   selfHealMigrationCooldownMs,
 } from "../../../src/core/store-migration/auto-state.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let root: string;
 let vault: string;
@@ -78,9 +79,9 @@ function deadPid(): number {
 
 /** Plant a claim as another process would have written it. */
 function plantClaim(holder: { pid: number; started: string | null }): void {
-  mkdirSync(dirname(autoMigrationLockPath(vault)), { recursive: true });
+  mkdirSync(dirname(autoMigrationLockPath(vault, migrationSite())), { recursive: true });
   writeFileSync(
-    autoMigrationLockPath(vault),
+    autoMigrationLockPath(vault, migrationSite()),
     JSON.stringify({ token: "planted", since: new Date().toISOString(), ...holder }),
   );
 }
@@ -98,7 +99,7 @@ let identity: ReturnType<typeof spyOn<typeof processIdentity, "processStartIdent
 
 /** Set the claim's file time to `at`. */
 function touchClaim(at: Date): void {
-  utimesSync(autoMigrationLockPath(vault), at, at);
+  utimesSync(autoMigrationLockPath(vault, migrationSite()), at, at);
 }
 
 beforeEach(() => {
@@ -120,29 +121,29 @@ afterEach(() => {
 describe("the worker lock", () => {
   test("the first claim wins and carries the process and the start time", () => {
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now, EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), now, EXACT);
     expect(token).not.toBeNull();
-    expect(ownsAutoMigrationLock(vault, token!)).toBe(true);
-    const running = readAutoMigrationRunning(vault, now, EXACT);
+    expect(ownsAutoMigrationLock(vault, migrationSite(), token!)).toBe(true);
+    const running = readAutoMigrationRunning(vault, migrationSite(), now, EXACT);
     expect(running?.pid).toBe(process.pid);
     expect(running?.since).toBe(now.toISOString());
   });
 
   test("a release whose mutex stays busy leaves the claim instead of deleting it unlocked", () => {
-    const token = claimAutoMigrationLock(vault, new Date(), EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), new Date(), EXACT);
     expect(token).not.toBeNull();
-    const path = autoMigrationLockPath(vault);
+    const path = autoMigrationLockPath(vault, migrationSite());
     // Another process holds the lock's mutex (a takeover in flight): the
     // claim cannot be checked and removed as one step, so it stays, and
     // turns stale once its process ends.
     const releaseMutex = lockfile.lockSync(path, { realpath: false });
     try {
-      releaseAutoMigrationLock(vault, token!);
+      releaseAutoMigrationLock(vault, migrationSite(), token!);
       expect(existsSync(path)).toBe(true);
     } finally {
       releaseMutex();
     }
-    releaseAutoMigrationLock(vault, token!);
+    releaseAutoMigrationLock(vault, migrationSite(), token!);
     expect(existsSync(path)).toBe(false);
   });
 
@@ -153,13 +154,13 @@ describe("the worker lock", () => {
     process.env["XDG_STATE_HOME"] = state;
     forgetMachineStateCache();
     try {
-      const token = claimAutoMigrationLock(vault, new Date(), EXACT);
+      const token = claimAutoMigrationLock(vault, migrationSite(), new Date(), EXACT);
       expect(token).not.toBeNull();
-      expect(autoMigrationLockPath(vault).startsWith(state)).toBe(true);
+      expect(autoMigrationLockPath(vault, migrationSite()).startsWith(state)).toBe(true);
       // The machine's state was removed under a worker that still holds
       // the claim: its exit-time release finds nothing and leaves nothing.
       rmSync(state, { recursive: true, force: true });
-      releaseAutoMigrationLock(vault, token!);
+      releaseAutoMigrationLock(vault, migrationSite(), token!);
       expect(existsSync(state)).toBe(false);
     } finally {
       process.env["XDG_STATE_HOME"] = saved;
@@ -169,36 +170,36 @@ describe("the worker lock", () => {
 
   test("a second claim while one is live is refused", () => {
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now, EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), now, EXACT);
     expect(token).not.toBeNull();
-    expect(claimAutoMigrationLock(vault, now, EXACT)).toBeNull();
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).toBeNull();
-    releaseAutoMigrationLock(vault, token!);
-    expect(existsSync(autoMigrationLockPath(vault))).toBe(false);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).toBeNull();
+    releaseAutoMigrationLock(vault, migrationSite(), token!);
+    expect(existsSync(autoMigrationLockPath(vault, migrationSite()))).toBe(false);
   });
 
   test("a claim whose process is gone is stale at once, however fresh", () => {
     plantClaim({ pid: deadPid(), started: null });
     const now = new Date();
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).not.toBeNull();
-    expect(readAutoMigrationRunning(vault, now, EXACT)?.pid).toBe(process.pid);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).not.toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)?.pid).toBe(process.pid);
   });
 
   test("a claim whose pid now names another process is stale at once", () => {
     // This process is alive, but it is not the process that claimed.
     plantClaim({ pid: process.pid, started: "test:another-process" });
     const now = new Date();
-    expect(readAutoMigrationRunning(vault, now, EXACT)).toBeNull();
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)).toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
   });
 
   test("a live holder keeps its claim however long the run takes", () => {
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now, EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), now, EXACT);
     expect(token).not.toBeNull();
     touchClaim(new Date(now.getTime() - 5 * HOUR));
-    expect(claimAutoMigrationLock(vault, now, EXACT)).toBeNull();
-    expect(readAutoMigrationRunning(vault, now, EXACT)?.pid).toBe(process.pid);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)?.pid).toBe(process.pid);
   });
 
   test("a live pid that cannot be told apart holds by the age rule", () => {
@@ -206,35 +207,39 @@ describe("the worker lock", () => {
     plantClaim({ pid: process.pid, started: null });
     const now = new Date();
     touchClaim(now);
-    expect(claimAutoMigrationLock(vault, now, EXACT)).toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).toBeNull();
     touchClaim(new Date(now.getTime() - 2 * HOUR));
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
   });
 
   test("an mtime in the future is stale when the holder cannot be told apart", () => {
     plantClaim({ pid: process.pid, started: null });
     const now = new Date();
     touchClaim(new Date(now.getTime() + 3 * HOUR));
-    expect(readAutoMigrationRunning(vault, now, EXACT)).toBeNull();
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)).toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
   });
 
   test("the worker's hand-over puts the claim in its name and keeps its own identity", () => {
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now, EXACT)!;
+    const token = claimAutoMigrationLock(vault, migrationSite(), now, EXACT)!;
     // The worker stamped its own identity first; the parent's late
     // hand-over, which knows none, keeps it.
-    expect(handAutoMigrationLock(vault, token, process.pid, SELF)).toBe(true);
-    expect(handAutoMigrationLock(vault, token, process.pid, null)).toBe(true);
-    const record = JSON.parse(readFileSync(autoMigrationLockPath(vault), "utf8")) as {
+    expect(handAutoMigrationLock(vault, migrationSite(), token, process.pid, SELF)).toBe(true);
+    expect(handAutoMigrationLock(vault, migrationSite(), token, process.pid, null)).toBe(true);
+    const record = JSON.parse(
+      readFileSync(autoMigrationLockPath(vault, migrationSite()), "utf8"),
+    ) as {
       started: unknown;
     };
     expect(record.started).toBe(SELF);
     const child = deadPid();
-    expect(handAutoMigrationLock(vault, token, child, null)).toBe(true);
+    expect(handAutoMigrationLock(vault, migrationSite(), token, child, null)).toBe(true);
     // Handed to a process that is gone: stale.
-    expect(readAutoMigrationRunning(vault, now, EXACT)).toBeNull();
-    expect(handAutoMigrationLock(vault, "not-the-token", process.pid, null)).toBe(false);
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)).toBeNull();
+    expect(handAutoMigrationLock(vault, migrationSite(), "not-the-token", process.pid, null)).toBe(
+      false,
+    );
   });
 
   test("every spelling of one vault shares one claim", () => {
@@ -242,44 +247,49 @@ describe("the worker lock", () => {
     mkdirSync(vault, { recursive: true });
     const link = join(root, "vault-link");
     symlinkSync(vault, link);
-    expect(autoMigrationStateDir(link)).toBe(autoMigrationStateDir(vault));
+    expect(autoMigrationStateDir(link, migrationSite())).toBe(
+      autoMigrationStateDir(vault, migrationSite()),
+    );
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now, EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), now, EXACT);
     expect(token).not.toBeNull();
-    expect(claimAutoMigrationLock(link, now, EXACT)).toBeNull();
-    releaseAutoMigrationLock(link, token!);
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(claimAutoMigrationLock(link, migrationSite(), now, EXACT)).toBeNull();
+    releaseAutoMigrationLock(link, migrationSite(), token!);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
   });
 
   test("a claim of another process is not released by this one", () => {
-    const token = claimAutoMigrationLock(vault, new Date(), EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), new Date(), EXACT);
     atomicWriteFileSync(
-      autoMigrationLockPath(vault),
+      autoMigrationLockPath(vault, migrationSite()),
       JSON.stringify({ token: "other", pid: 1, since: "x" }),
     );
-    releaseAutoMigrationLock(vault, token!);
-    expect(existsSync(autoMigrationLockPath(vault))).toBe(true);
+    releaseAutoMigrationLock(vault, migrationSite(), token!);
+    expect(existsSync(autoMigrationLockPath(vault, migrationSite()))).toBe(true);
   });
 
   test("a damaged lock file reads as running, names no process, and holds only for a short grace", () => {
-    mkdirSync(dirname(autoMigrationLockPath(vault)), { recursive: true });
-    writeFileSync(autoMigrationLockPath(vault), "not json");
+    mkdirSync(dirname(autoMigrationLockPath(vault, migrationSite())), { recursive: true });
+    writeFileSync(autoMigrationLockPath(vault, migrationSite()), "not json");
     const now = new Date();
     touchClaim(now);
     // A claim being written reads like this for an instant: the reader
     // says a worker runs, as the claimer leaves it, without a pid to name.
-    expect(readAutoMigrationRunning(vault, now, EXACT)).toEqual({ pid: null, since: null });
-    expect(claimAutoMigrationLock(vault, now, EXACT)).toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, EXACT)).toEqual({
+      pid: null,
+      since: null,
+    });
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).toBeNull();
     // Past the grace it is damaged: not running, and taken over.
     const later = new Date(now.getTime() + AUTO_MIGRATION_UNREADABLE_LOCK_GRACE_MS + 1000);
-    expect(readAutoMigrationRunning(vault, later, EXACT)).toBeNull();
-    expect(claimAutoMigrationLock(vault, later, EXACT)).not.toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), later, EXACT)).toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), later, EXACT)).not.toBeNull();
   });
 
   test("a lock file that cannot be read is never taken over, however old", () => {
-    const token = claimAutoMigrationLock(vault, new Date(), EXACT);
+    const token = claimAutoMigrationLock(vault, migrationSite(), new Date(), EXACT);
     expect(token).not.toBeNull();
-    const path = autoMigrationLockPath(vault);
+    const path = autoMigrationLockPath(vault, migrationSite());
     const real = fs.readFileSync;
     const refused = spyOn(fs, "readFileSync").mockImplementation(((
       file: fs.PathOrFileDescriptor,
@@ -292,18 +302,21 @@ describe("the worker lock", () => {
     }) as typeof fs.readFileSync);
     const later = new Date(Date.now() + 2 * 24 * 60 * 60_000);
     try {
-      expect(claimAutoMigrationLock(vault, later, EXACT)).toBeNull();
-      expect(claimAutoMigrationLock(vault, later)).toBeNull();
-      expect(readAutoMigrationRunning(vault, later, EXACT)).toEqual({ pid: null, since: null });
+      expect(claimAutoMigrationLock(vault, migrationSite(), later, EXACT)).toBeNull();
+      expect(claimAutoMigrationLock(vault, migrationSite(), later)).toBeNull();
+      expect(readAutoMigrationRunning(vault, migrationSite(), later, EXACT)).toEqual({
+        pid: null,
+        since: null,
+      });
     } finally {
       refused.mockRestore();
     }
-    expect(ownsAutoMigrationLock(vault, token!)).toBe(true);
+    expect(ownsAutoMigrationLock(vault, migrationSite(), token!)).toBe(true);
   });
 
   test("a claim create refused while the dead worker's removed claim is delete-pending is retried", () => {
     plantClaim({ pid: deadPid(), started: null, worker: "awaited" } as never);
-    const path = autoMigrationLockPath(vault);
+    const path = autoMigrationLockPath(vault, migrationSite());
     const real = fs.openSync;
     let refusals = 0;
     const refused = spyOn(fs, "openSync").mockImplementation(((
@@ -324,7 +337,7 @@ describe("the worker lock", () => {
     const lost: unknown[] = [];
     let token: string | null;
     try {
-      token = claimAutoMigrationLock(vault, new Date(), {
+      token = claimAutoMigrationLock(vault, migrationSite(), new Date(), {
         ...EXACT,
         onLostWorker: (worker) => lost.push(worker),
       });
@@ -333,15 +346,15 @@ describe("the worker lock", () => {
     }
     expect(refusals).toBe(2);
     expect(token).not.toBeNull();
-    expect(ownsAutoMigrationLock(vault, token!)).toBe(true);
+    expect(ownsAutoMigrationLock(vault, migrationSite(), token!)).toBe(true);
     expect(lost).toHaveLength(1);
   });
 
   test("the state lives outside the vault, in the device-local folder of all stores", () => {
     for (const path of [
-      autoMigrationLockPath(vault),
-      autoMigrationStatePath(vault),
-      autoMigrationNoticePath(vault),
+      autoMigrationLockPath(vault, migrationSite()),
+      autoMigrationStatePath(vault, migrationSite()),
+      autoMigrationNoticePath(vault, migrationSite()),
     ]) {
       expect(path.startsWith(vault)).toBe(false);
       expect(path.startsWith(storesStateDir())).toBe(true);
@@ -357,24 +370,24 @@ describe("when no start identity can be read (macOS without ps, a failed PowerSh
   for (const judge of [EXACT, CHEAP]) {
     test(`a fresh claim of a live process is refused to a second claimer (${judge.judge})`, () => {
       const now = new Date();
-      const token = claimAutoMigrationLock(vault, now, judge);
+      const token = claimAutoMigrationLock(vault, migrationSite(), now, judge);
       expect(token).not.toBeNull();
       // The claim's file time is the instant of the claim.
       touchClaim(now);
-      expect(claimAutoMigrationLock(vault, now, judge)).toBeNull();
-      expect(readAutoMigrationRunning(vault, now, judge)?.pid).toBe(process.pid);
-      expect(ownsAutoMigrationLock(vault, token!)).toBe(true);
+      expect(claimAutoMigrationLock(vault, migrationSite(), now, judge)).toBeNull();
+      expect(readAutoMigrationRunning(vault, migrationSite(), now, judge)?.pid).toBe(process.pid);
+      expect(ownsAutoMigrationLock(vault, migrationSite(), token!)).toBe(true);
     });
   }
 
   test("a claim older than the age rule is taken over by the exact judge only", () => {
     const now = new Date();
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
     touchClaim(new Date(now.getTime() - 2 * HOUR));
     // The start leaves a live pid's claim to a worker that judges exactly.
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).toBeNull();
-    expect(autoMigrationClaimUndecided(vault, now)).toBe(true);
-    expect(claimAutoMigrationLock(vault, now, EXACT)).not.toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).toBeNull();
+    expect(autoMigrationClaimUndecided(vault, migrationSite(), now)).toBe(true);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, EXACT)).not.toBeNull();
   });
 });
 
@@ -384,8 +397,8 @@ describe("the start's judgement: no identity query", () => {
     const now = new Date();
     touchClaim(new Date(now.getTime() - 5 * HOUR));
     identity.mockClear();
-    expect(readAutoMigrationRunning(vault, now, CHEAP)?.pid).toBe(process.pid);
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).toBeNull();
+    expect(readAutoMigrationRunning(vault, migrationSite(), now, CHEAP)?.pid).toBe(process.pid);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).toBeNull();
     expect(identity).not.toHaveBeenCalled();
   });
 
@@ -396,19 +409,23 @@ describe("the start's judgement: no identity query", () => {
     // The start cannot tell a hung holder from a reused pid without an
     // identity query: it leaves the claim as it is and says so, and the
     // worker it starts judges exactly.
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).toBeNull();
-    expect(readFileSync(autoMigrationLockPath(vault), "utf8")).toContain('"planted"');
-    expect(autoMigrationClaimUndecided(vault, now)).toBe(true);
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).toBeNull();
+    expect(readFileSync(autoMigrationLockPath(vault, migrationSite()), "utf8")).toContain(
+      '"planted"',
+    );
+    expect(autoMigrationClaimUndecided(vault, migrationSite(), now)).toBe(true);
     touchClaim(now);
-    expect(autoMigrationClaimUndecided(vault, now)).toBe(false);
+    expect(autoMigrationClaimUndecided(vault, migrationSite(), now)).toBe(false);
   });
 
   test("the start's claim records no identity and reads none, not even its own", () => {
     identity.mockClear();
     const now = new Date();
-    expect(claimAutoMigrationLock(vault, now, CHEAP)).not.toBeNull();
+    expect(claimAutoMigrationLock(vault, migrationSite(), now, CHEAP)).not.toBeNull();
     expect(identity).not.toHaveBeenCalled();
-    const record = JSON.parse(readFileSync(autoMigrationLockPath(vault), "utf8")) as {
+    const record = JSON.parse(
+      readFileSync(autoMigrationLockPath(vault, migrationSite()), "utf8"),
+    ) as {
       started: unknown;
     };
     expect(record.started).toBeNull();
@@ -448,45 +465,48 @@ describe("two claimers of a stale lock at once", () => {
 
 describe("the failure state", () => {
   test("a recorded failure carries the reason, the command and the retry time", () => {
-    recordAutoMigrationFailure(vault, "2 entr(ies) have no destination", {
+    recordAutoMigrationFailure(vault, migrationSite(), "2 entr(ies) have no destination", {
       manualCommand: "o2b brain migrate-store --dry-run",
       now: T0,
     });
-    const failure = readAutoMigrationFailure(vault);
+    const failure = readAutoMigrationFailure(vault, migrationSite());
     expect(failure?.state).toBe("failed");
     expect(failure?.error).toContain("no destination");
     expect(failure?.manualCommand).toBe("o2b brain migrate-store --dry-run");
     expect(failure?.consecutiveFailures).toBe(1);
     expect(failure?.retryAfter).toBe(new Date(T0.getTime() + HOUR).toISOString());
-    expect(existsSync(autoMigrationStatePath(vault))).toBe(true);
+    expect(existsSync(autoMigrationStatePath(vault, migrationSite()))).toBe(true);
   });
 
   test("a repeat failure doubles the cooldown", () => {
-    recordAutoMigrationFailure(vault, "first", { manualCommand: "c", now: T0 });
-    recordAutoMigrationFailure(vault, "second", {
+    recordAutoMigrationFailure(vault, migrationSite(), "first", { manualCommand: "c", now: T0 });
+    recordAutoMigrationFailure(vault, migrationSite(), "second", {
       manualCommand: "c",
       now: new Date(T0.getTime() + HOUR + 1),
     });
-    const failure = readAutoMigrationFailure(vault)!;
+    const failure = readAutoMigrationFailure(vault, migrationSite())!;
     expect(failure.consecutiveFailures).toBe(2);
     expect(failure.retryAfter).toBe(new Date(T0.getTime() + 3 * HOUR + 1).toISOString());
   });
 
   test("the description names the command the operator should run", () => {
-    recordAutoMigrationFailure(vault, "disk full", {
+    recordAutoMigrationFailure(vault, migrationSite(), "disk full", {
       manualCommand: "o2b brain migrate-store",
       now: T0,
     });
-    const line = describeAutoMigrationFailure(readAutoMigrationFailure(vault)!);
+    const line = describeAutoMigrationFailure(
+      readAutoMigrationFailure(vault, migrationSite())!,
+      migrationSite(),
+    );
     expect(line).toContain("disk full");
     expect(line).toContain("o2b brain migrate-store");
     expect(line).toContain("next automatic attempt");
   });
 
   test("a success clears the failure", () => {
-    recordAutoMigrationFailure(vault, "x", { manualCommand: "c", now: T0 });
-    clearAutoMigrationFailure(vault);
-    expect(readAutoMigrationFailure(vault)).toBeNull();
+    recordAutoMigrationFailure(vault, migrationSite(), "x", { manualCommand: "c", now: T0 });
+    clearAutoMigrationFailure(vault, migrationSite());
+    expect(readAutoMigrationFailure(vault, migrationSite())).toBeNull();
   });
 
   test("the cooldown never exceeds one day", () => {
@@ -501,8 +521,8 @@ describe("the waiting state", () => {
       missing: ["shared/events/dev-a/2026-11.jsonl"],
       firstMachines: ["dev-a"],
     };
-    recordAutoMigrationWaiting(vault, wait, T0);
-    const waiting = readAutoMigrationWaiting(vault);
+    recordAutoMigrationWaiting(vault, migrationSite(), wait, T0);
+    const waiting = readAutoMigrationWaiting(vault, migrationSite());
     expect(waiting?.state).toBe("waiting");
     expect(waiting?.since).toBe(T0.toISOString());
     expect(waiting?.missing).toEqual(wait.missing);
@@ -511,39 +531,52 @@ describe("the waiting state", () => {
   });
 
   test("the waiting state is no failure and is cleared when the cut arrives", () => {
-    recordAutoMigrationWaiting(vault, { missing: ["s/x"], firstMachines: ["dev-a"] }, T0);
-    expect(readAutoMigrationFailure(vault)).toBeNull();
-    clearAutoMigrationWaiting(vault);
-    expect(readAutoMigrationWaiting(vault)).toBeNull();
+    recordAutoMigrationWaiting(
+      vault,
+      migrationSite(),
+      { missing: ["s/x"], firstMachines: ["dev-a"] },
+      T0,
+    );
+    expect(readAutoMigrationFailure(vault, migrationSite())).toBeNull();
+    clearAutoMigrationWaiting(vault, migrationSite());
+    expect(readAutoMigrationWaiting(vault, migrationSite())).toBeNull();
   });
 });
 
 describe("the one-time notice", () => {
   test("the notice carries the snapshot and the rollback command, and is cleared once taken", () => {
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-20261117" }, T0);
-    const notice = readAutoMigrationNotice(vault);
+    recordAutoMigrationNotice(vault, migrationSite(), { snapshot: "store-migration-20261117" }, T0);
+    const notice = readAutoMigrationNotice(vault, migrationSite());
     expect(notice?.snapshot).toBe("store-migration-20261117");
     expect(notice?.at).toBe(T0.toISOString());
     expect(notice?.rollbackCommand).toBe("o2b brain migrate-store --rollback");
-    clearAutoMigrationNotice(vault);
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    clearAutoMigrationNotice(vault, migrationSite());
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
 
   test("once the attempt is released, its record cleared and the notice shown, no folder is left", () => {
     const now = new Date();
-    const token = claimAutoMigrationLock(vault, now)!;
-    recordAutoMigrationFailure(vault, "an earlier failure", { manualCommand: "c", now });
-    recordAutoMigrationNotice(vault, { snapshot: "store-migration-20261117" }, now);
-    clearAutoMigrationFailure(vault);
-    releaseAutoMigrationLock(vault, token);
-    expect(existsSync(autoMigrationStateDir(vault))).toBe(true);
-    clearAutoMigrationNotice(vault);
-    expect(existsSync(autoMigrationStateDir(vault))).toBe(false);
+    const token = claimAutoMigrationLock(vault, migrationSite(), now)!;
+    recordAutoMigrationFailure(vault, migrationSite(), "an earlier failure", {
+      manualCommand: "c",
+      now,
+    });
+    recordAutoMigrationNotice(
+      vault,
+      migrationSite(),
+      { snapshot: "store-migration-20261117" },
+      now,
+    );
+    clearAutoMigrationFailure(vault, migrationSite());
+    releaseAutoMigrationLock(vault, migrationSite(), token);
+    expect(existsSync(autoMigrationStateDir(vault, migrationSite()))).toBe(true);
+    clearAutoMigrationNotice(vault, migrationSite());
+    expect(existsSync(autoMigrationStateDir(vault, migrationSite()))).toBe(false);
   });
 
   test("an unreadable notice is not shown and does not throw", () => {
-    mkdirSync(dirname(autoMigrationNoticePath(vault)), { recursive: true });
-    writeFileSync(autoMigrationNoticePath(vault), "{broken");
-    expect(readAutoMigrationNotice(vault)).toBeNull();
+    mkdirSync(dirname(autoMigrationNoticePath(vault, migrationSite())), { recursive: true });
+    writeFileSync(autoMigrationNoticePath(vault, migrationSite()), "{broken");
+    expect(readAutoMigrationNotice(vault, migrationSite())).toBeNull();
   });
 });

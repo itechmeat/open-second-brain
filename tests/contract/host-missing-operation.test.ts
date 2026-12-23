@@ -32,6 +32,7 @@ const dream = { ...(await import("../../src/core/dream/index.ts")) };
 const view = { ...(await import("../../src/core/view/index.ts")) };
 const topics = { ...(await import("../../src/core/topics/index.ts")) };
 const fixture = await import("../helpers/host-install-fixture.ts");
+const { VIEW_WRITER_ON_CREATE, VIEW_WRITER_ROLE } = await import("../helpers/view-writer.ts");
 
 /** The policy door whose `settingReads` lack the read of the install settings. */
 function withholdInstallRead(): void {
@@ -273,6 +274,23 @@ describe("the creation of a store without the claim of the view writer", () => {
       () => bootstrapBrain(null, { configPath: bare }),
     ]) {
       expectMissing(await refusalOf(call), "claimViewWriter");
+    }
+    // The claim of the dream owner is held the same way, before the store is made.
+    const { claimViewWriter } = await view.openView().writer();
+    for (const call of [
+      () =>
+        ensureBrainStore({
+          configPath: bare,
+          claimViewWriter,
+          viewWriterRole: VIEW_WRITER_ROLE,
+          dreamOwnerFor: { vault: null },
+        } as never),
+      () => bootstrapBrain(null, { configPath: bare, ...VIEW_WRITER_ON_CREATE }),
+      // Asked before the configuration is looked for.
+      () =>
+        bootstrapBrain(null, { configPath: join(root, "absent.yaml"), ...VIEW_WRITER_ON_CREATE }),
+    ]) {
+      expectMissing(await refusalOf(call), "claimDreamOwnerOnCreate");
     }
     mock.module("../../src/core/view/index.ts", () => ({
       ...view,

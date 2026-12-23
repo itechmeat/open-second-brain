@@ -333,13 +333,18 @@ export function listContinuityRecords(
   return Object.freeze(readAllRecords(vault, filter).filter((record) => matches(record, filter)));
 }
 
-/** Whether every page or record `record` names as a source is shown to the caller. */
+/**
+ * Whether every page or record `record` names as a source is shown to the
+ * caller. The kind the record stores for a source tells what its id names;
+ * a path always names a page.
+ */
 export function recordRefsShown(
   record: ContinuityRecord,
-  refShown: (ref: string) => boolean,
+  refShown: (ref: string, kind?: string) => boolean,
 ): boolean {
   return record.sourceRefs.every(
-    (ref) => refShown(ref.id) && (ref.path === undefined || refShown(ref.path)),
+    (ref) =>
+      refShown(ref.id, ref.kind ?? ref.type) && (ref.path === undefined || refShown(ref.path)),
   );
 }
 

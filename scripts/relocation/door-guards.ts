@@ -16,7 +16,12 @@ import { moduleOfPath } from "../boundaries/doors.ts";
 import { collectImports, isDynamicImport } from "../boundaries/imports.ts";
 import { doorOf } from "../boundaries/source-facts.ts";
 import type { ShimTargets } from "../boundaries/shims.ts";
-import { compareCodeUnits, type ImportEdge, type ModuleGraph } from "../boundaries/types.ts";
+import {
+  compareCodeUnits,
+  type ImportEdge,
+  type ModuleGraph,
+  type RawImport,
+} from "../boundaries/types.ts";
 import { SOURCE_PREFIX, unitOf } from "../boundaries/units.ts";
 import { isTestSource } from "./references.ts";
 import { doorFacts } from "./steps.ts";
@@ -75,6 +80,23 @@ export interface GuardContext {
   readonly valueReachCache: Map<string, Reach>;
   readonly moduleReachCache: Map<string, Reach>;
   readonly doorForwardsCache: Map<string, ReadonlyMap<string, boolean>>;
+  /** The imports of each source file, as the graph read them. */
+  readonly importsOf: ReadonlyMap<string, ReadonlyArray<RawImport>>;
+  /** Answers that depend on a file, a target or a module alone, each found once per run. */
+  readonly targetForwardsCache: Map<string, ReadonlyMap<string, boolean>>;
+  readonly unrecordedCache: Map<string, boolean>;
+  readonly effectCache: Map<string, boolean>;
+  readonly loadCache: Map<string, boolean>;
+  readonly unitReachCache: Map<string, ReadonlySet<string>>;
+}
+
+/** The answer kept under `key`, computed when it is asked for the first time. */
+function once<T>(cache: Map<string, T>, key: string, compute: () => T): T {
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  const value = compute();
+  cache.set(key, value);
+  return value;
 }
 
 const ALLOWED_ADDED_EXTERNALS: ReadonlySet<string> = new Set([
@@ -151,6 +173,12 @@ export function createGuardContext(args: {
     valueReachCache: new Map(),
     moduleReachCache: new Map(),
     doorForwardsCache: new Map(),
+    importsOf: new Map(args.graph.files.map((file) => [file.path, file.imports])),
+    targetForwardsCache: new Map(),
+    unrecordedCache: new Map(),
+    effectCache: new Map(),
+    loadCache: new Map(),
+    unitReachCache: new Map(),
   };
 }
 
@@ -446,7 +474,11 @@ function withheldNames(
   const isForwarder = candidate.kind === "forwarder" || candidate.kind === "mixed forwarder";
   const forwards = isForwarder
     ? doorForwardsTotal(ctx, candidate.doorUnit)
-    : doorFacts(ctx.workspace, candidate.targetFile, ctx.fileSet).forwards;
+    : once(
+        ctx.targetForwardsCache,
+        candidate.targetFile,
+        () => doorFacts(ctx.workspace, candidate.targetFile, ctx.fileSet).forwards,
+      );
   const missing: string[] = [];
   for (const { name, type } of requested) {
     if (isForwarder) {
@@ -559,7 +591,8 @@ function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
   if (text === null) return true;
   const recorded = ctx.edgesByFrom.get(path) ?? [];
   const isSource = ctx.fileSet.has(path);
-  return collectImports(parseSource(path, text)).imports.some((raw) => {
+  const imports = ctx.importsOf.get(path) ?? collectImports(parseSource(path, text)).imports;
+  return imports.some((raw) => {
     if (raw.kind === "type" || raw.specifier.startsWith("node:")) return false;
     const target = resolvedPath(path, raw.specifier, ctx.fileSet);
     if (target !== null && ctx.fileSet.has(target)) {
@@ -578,6 +611,10 @@ function hasUnrecordedImport(ctx: GuardContext, path: string): boolean {
 
 /** Whether retargeting to the door changes what loads only inside the door module. */
 function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
+  return once(ctx.loadCache, candidate.path, () => computeLoadOk(ctx, candidate));
+}
+
+function computeLoadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
   const doorReach = valueReach(ctx, [candidate.door]);
   const oldReach = valueReach(ctx, [candidate.path]);
   for (const file of doorReach.files) {
@@ -587,8 +624,13 @@ function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
     if (!oldReach.externals.has(target) && !ALLOWED_ADDED_EXTERNALS.has(target)) return false;
   }
   for (const file of oldReach.files) {
-    if (hasUnrecordedImport(ctx, file)) return false;
-    if (!doorReach.files.has(file) && hasTopLevelEffect(ctx.workspace, file)) return false;
+    if (once(ctx.unrecordedCache, file, () => hasUnrecordedImport(ctx, file))) return false;
+    if (
+      !doorReach.files.has(file) &&
+      once(ctx.effectCache, file, () => hasTopLevelEffect(ctx.workspace, file))
+    ) {
+      return false;
+    }
   }
   for (const target of oldReach.externals) {
     if (!doorReach.externals.has(target) && !target.startsWith("node:")) return false;
@@ -598,10 +640,14 @@ function loadOk(ctx: GuardContext, candidate: GuardCandidate): boolean {
 
 /** Whether retargeting to the door would close a file or planned-module cycle. */
 function cycleNeeded(ctx: GuardContext, candidate: GuardCandidate, importer: string): boolean {
-  const starts = ctx.graph.files
-    .filter((file) => file.unit === candidate.doorUnit)
-    .map((file) => file.path);
-  if (reachOverAll(ctx, starts).has(importer)) return true;
+  const reach = once(ctx.unitReachCache, candidate.doorUnit, () => {
+    const files = ctx.graph.files.filter((file) => file.unit === candidate.doorUnit);
+    return reachOverAll(
+      ctx,
+      files.map((file) => file.path),
+    );
+  });
+  if (reach.has(importer)) return true;
   const doorPlanned = ctx.plannedOf.get(candidate.door);
   const importerPlanned = ctx.plannedOf.get(importer);
   if (doorPlanned === undefined || importerPlanned === undefined) return false;

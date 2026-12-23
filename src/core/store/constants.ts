@@ -177,6 +177,9 @@ export const AUTHORITY_FIELD = "authority";
  */
 export const VAULT_ID_FIELD = "vault_id";
 
+/** The body field an imported record names its legacy item in. */
+export const MIGRATED_FIELD = "migrated";
+
 /**
  * The field of a preference or signal record carrying the caller-supplied
  * expiration (`../brain/expiration.ts` reads and judges it). A persisted
@@ -467,3 +470,6 @@ export const STORE_TMP_DIR = "tmp";
  * names that start with a dot.
  */
 export const BLOB_TEMP_PREFIX = ".tmp-";
+
+/** The agent a store operation of a person names when no agent name resolves. */
+export const FALLBACK_AGENT_NAME = "o2b-migrate-store";

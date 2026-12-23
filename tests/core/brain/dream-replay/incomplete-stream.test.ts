@@ -4,6 +4,8 @@
  * design, so the pass and the surfaces that fold the stream must treat it
  * as unknown, not as absent.
  */
+import { doctorRulePolicy } from "../../../helpers/doctor-policy.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync } from "node:fs";
@@ -108,7 +110,16 @@ describe("dream replay: an incomplete read of the stream", () => {
     expect(status.available ? "" : status.message).toContain("unknown");
     const out: DoctorFindings = { issues: [], uncertain: [] };
     const now = new Date(`${dateOf(3)}T12:00:00.000Z`);
-    dreamReplayCheck.run({ vault: f.vault, now, configPath: f.configPath } as never, out);
+    dreamReplayCheck.run(
+      {
+        policy: doctorRulePolicy,
+        host: diagnosticHost,
+        vault: f.vault,
+        now,
+        configPath: f.configPath,
+      } as never,
+      out,
+    );
     expect(out.issues.map((issue) => issue.code)).toContain("dream-replay-gap");
     expect(out.uncertain.map((issue) => issue.code)).not.toContain("dream-replay-behind");
   });

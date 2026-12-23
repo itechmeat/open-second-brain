@@ -11,7 +11,7 @@
  */
 
 import { BRAIN_PREFERENCE_STATUS, type BrainPreferenceStatus } from "../../types.ts";
-import { parseIsoUtc } from "./iso-time.ts";
+import { parseIsoUtc } from "../../../text/index.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -9,9 +9,10 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * the parent cannot land on a chosen item, because the fixture migrates in
  * milliseconds.
  *
- * argv: <migrate|migrate-spilled|migrate-shard|rollback> <vault> <killAt>
+ * argv: <migrate|migrate-spilled|migrate-shard|migrate-step|rollback> <vault> <killAt>
  * (`migrate-shard` kills after the killAt-th shard of an import batch is
- * written, so the batch's other shards and its journal rows are not.)
+ * written, so the batch's other shards and its journal rows are not;
+ * `migrate-step` kills at the step killAt names.)
  * The environment (store root, state, device id, config) is the parent's.
  */
 import { runMigration } from "./migrate.ts";
@@ -47,6 +48,16 @@ if (mode === "migrate") {
   runMigration(vault, {
     settleMs: 0,
     hooks: { afterShardAppended: atShard },
+    configPath: defaultConfigPath(),
+  });
+} else if (mode === "migrate-step") {
+  runMigration(vault, {
+    settleMs: 0,
+    hooks: {
+      atStep: (step) => {
+        if (step === killAtText) process.kill(process.pid, "SIGKILL");
+      },
+    },
     configPath: defaultConfigPath(),
   });
 } else if (mode === "rollback") {

@@ -434,6 +434,32 @@ describe("recall_inject enforce", () => {
     expect(record["withheld_count"]).toBe(1);
   });
 
+  test("a tension page is withheld once one of its notes is reserved", async () => {
+    const vault = tempVault();
+    const one = join(vault, "notes", "one.md");
+    writeFileSync(one, "Text.\n");
+    writeFileSync(join(vault, "notes", "two.md"), "Text.\n");
+    writeFileSync(
+      join(vault, "notes", "a.md"),
+      "---\ntype: tension\nsubject_a: notes/one.md\nsubject_b: notes/two.md\n---\nText.\n",
+    );
+    const sent = async (): Promise<boolean> => {
+      const provider = new FakeDecisionProvider({ answer: answerBy({}) });
+      const filter = filterFor({
+        config: config(vault, "enforce"),
+        vault,
+        provider,
+        env: process.env,
+        resolveSecret: resolveNamedSecret,
+      });
+      await decide([note("a", 0.9), note("b", 0.8)], filter);
+      return allText(provider.requests).includes(NOTE_TEXT.a);
+    };
+    expect(await sent()).toBe(true);
+    writeFileSync(one, "---\nvisibility: [private]\n---\nText.\n");
+    expect(await sent()).toBe(false);
+  });
+
   test("notes from another origin and every note private: nothing sent, today's brief", async () => {
     const vault = tempVault();
     const provider = new FakeDecisionProvider();

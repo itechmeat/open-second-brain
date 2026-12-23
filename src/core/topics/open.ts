@@ -51,6 +51,12 @@ export interface TopicsWorkGroup extends Pick<
   "registerTopicWork"
 > {}
 
+/** The group `titles`: the titles of the private decision pages, as the doctor reads them. */
+export interface TopicsTitlesGroup extends Pick<
+  typeof import("./decision-titles.ts"),
+  "isDecisionPageInput" | "pageReadComplete" | "privateDecisionTitlesOf"
+> {}
+
 /** The group `fold`: the fold of topic records, for a synchronous caller that reads them itself. */
 export interface TopicsFoldGroup extends Pick<typeof import("./fold.ts"), "foldTopics"> {}
 
@@ -105,6 +111,7 @@ export interface TopicsGroups {
   readonly questions: TopicsQuestionsGroup;
   readonly step: TopicsStepGroup;
   readonly work: TopicsWorkGroup;
+  readonly titles: TopicsTitlesGroup;
   readonly fold: TopicsFoldGroup;
   readonly pages: TopicsPagesGroup;
   readonly show: TopicsShowGroup;
@@ -131,6 +138,7 @@ export interface TopicsHandle {
   questions(): Promise<TopicsQuestionsGroup>;
   step(): Promise<TopicsStepGroup>;
   work(): Promise<TopicsWorkGroup>;
+  titles(): Promise<TopicsTitlesGroup>;
   fold(): Promise<TopicsFoldGroup>;
   pages(): Promise<TopicsPagesGroup>;
   show(): Promise<TopicsShowGroup>;
@@ -194,6 +202,14 @@ export function openTopics(): TopicsHandle {
       const decideOperations = await import("./decide-operations.ts");
       return {
         registerTopicWork: decideOperations.registerTopicWork,
+      };
+    },
+    async titles(): Promise<TopicsTitlesGroup> {
+      const decisionTitles = await import("./decision-titles.ts");
+      return {
+        isDecisionPageInput: decisionTitles.isDecisionPageInput,
+        pageReadComplete: decisionTitles.pageReadComplete,
+        privateDecisionTitlesOf: decisionTitles.privateDecisionTitlesOf,
       };
     },
     async fold(): Promise<TopicsFoldGroup> {

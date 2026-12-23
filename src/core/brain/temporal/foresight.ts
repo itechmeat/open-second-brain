@@ -63,7 +63,7 @@ export interface BuildForesightOptions {
    * item one of whose sources is refused is left out: its text was taken
    * from there. Absent, every item is folded.
    */
-  readonly refShown?: (ref: string) => boolean;
+  readonly refShown?: (ref: string, kind?: string) => boolean;
 }
 
 function recurringItems(

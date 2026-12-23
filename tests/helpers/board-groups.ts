@@ -34,6 +34,7 @@ export const BOARD_GROUP_MEMBERS: Readonly<
       "projectPageName",
     ],
   },
+  health: { "./capture-health.ts": ["captureHealth"] },
   view: {
     "./constants.ts": [
       "BOARD_COLUMNS",

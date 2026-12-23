@@ -24,6 +24,7 @@ import type { RetireSibling, RulesDreamPassGroup } from "../rules/index.ts";
 import { DREAM_SCAN_MEMBERS, type DreamScanOperations } from "./dream-scan.ts";
 import type { BoardDreamReads, DreamBoardTopics } from "./queue/operations.ts";
 import type { DreamQueue } from "./queue/queue.ts";
+import type { StoreMigrationLaneRepairGroup } from "../store-migration/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
@@ -409,6 +410,8 @@ export interface DreamHost {
   readonly openReceiptBatch: (vault: string) => DreamReceiptBatch;
   /** Collects the garbage one step of the pass left before the next one reads. */
   readonly collectBetweenSteps: () => void;
+  /** Moves lane entries an earlier release misfiled to their own id, before the pass scans. */
+  readonly repairLaneEntryIds: StoreMigrationLaneRepairGroup["repairLaneEntryIds"];
   /** Writes one warning line where the entry reports its warnings. */
   readonly writeWarning: (line: string) => void;
 }
@@ -433,6 +436,7 @@ const HOST_OPERATIONS: ReadonlyArray<keyof DreamHost> = [
   "healEnrichment",
   "openReceiptBatch",
   "collectBetweenSteps",
+  "repairLaneEntryIds",
   "writeWarning",
 ];
 

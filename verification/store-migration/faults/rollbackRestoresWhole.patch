@@ -1,11 +1,11 @@
 --- a/src/core/store-migration/rollback.ts
 +++ b/src/core/store-migration/rollback.ts
-@@ -1178,7 +1178,7 @@
+@@ -1207,7 +1207,7 @@
          .filter((p) => !p.startsWith(`${BRAIN_ROOT_REL}/`) || p.split(/[\\/]/).includes("..")),
      ]);
      const journal = replayJournal(dir);
 -    if (state === null || !state.restored) {
 +    if (true) {
+       openFreezeMarker(vault, store.device);
        // Late legacy writes first, as the removal does (design D11a): what a
        // machine on the old release wrote into this tree since the last
-       // transition import is in neither the snapshot nor the store yet, so

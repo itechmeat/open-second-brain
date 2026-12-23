@@ -23,6 +23,7 @@ import {
   type LegacyVaultFixture,
 } from "../core/store-migration/fixtures/legacy-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { migrationSite } from "../helpers/store-migration-site.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -72,7 +73,7 @@ const migrate = (...args: string[]) =>
 
 describe("a manual run while the automatic worker holds the vault", () => {
   test("refuses, names the worker, and starts no migration", async () => {
-    const token = claimAutoMigrationLock(fx.vault, new Date());
+    const token = claimAutoMigrationLock(fx.vault, migrationSite(), new Date());
     expect(token).not.toBeNull();
     try {
       const res = await migrate();
@@ -82,44 +83,44 @@ describe("a manual run while the automatic worker holds the vault", () => {
       // No second migration started: not even a store was created.
       expect(existsSync(storeRoot)).toBe(false);
     } finally {
-      releaseAutoMigrationLock(fx.vault, token!);
+      releaseAutoMigrationLock(fx.vault, migrationSite(), token!);
     }
   });
 
   test("a claim whose worker is gone refuses nothing", async () => {
-    const token = claimAutoMigrationLock(fx.vault, new Date());
+    const token = claimAutoMigrationLock(fx.vault, migrationSite(), new Date());
     // The worker the claim was handed to has ended without releasing it
     // (a kill): its pid is gone.
     const gone = Bun.spawnSync([process.execPath, "-e", "0"], { stdin: "ignore" }).pid;
-    expect(handAutoMigrationLock(fx.vault, token!, gone, null)).toBe(true);
+    expect(handAutoMigrationLock(fx.vault, migrationSite(), token!, gone, null)).toBe(true);
     const res = await migrate();
     expect(res.stderr).not.toContain("the automatic store migration is running");
   });
 
   test("the dry run stays available", async () => {
-    const token = claimAutoMigrationLock(fx.vault, new Date());
+    const token = claimAutoMigrationLock(fx.vault, migrationSite(), new Date());
     try {
       const res = await migrate("--dry-run", "--json");
       // The fixture holds unmapped entries, so the plan fails; it is printed.
       expect(res.returncode).toBe(1);
       expect((JSON.parse(res.stdout) as { dry_run: boolean }).dry_run).toBe(true);
     } finally {
-      releaseAutoMigrationLock(fx.vault, token!);
+      releaseAutoMigrationLock(fx.vault, migrationSite(), token!);
     }
   });
 });
 
 describe("the --auto worker entry point", () => {
   test("a claim it does not hold runs nothing and leaves the claim alone", async () => {
-    const token = claimAutoMigrationLock(fx.vault, new Date());
+    const token = claimAutoMigrationLock(fx.vault, migrationSite(), new Date());
     try {
       const res = await migrate("--auto", FOREIGN_CLAIM);
       expect(res.returncode).toBe(0);
       expect(res.stdout).toBe("");
       expect(existsSync(storeRoot)).toBe(false);
-      expect(existsSync(autoMigrationLockPath(fx.vault))).toBe(true);
+      expect(existsSync(autoMigrationLockPath(fx.vault, migrationSite()))).toBe(true);
     } finally {
-      releaseAutoMigrationLock(fx.vault, token!);
+      releaseAutoMigrationLock(fx.vault, migrationSite(), token!);
     }
   });
 

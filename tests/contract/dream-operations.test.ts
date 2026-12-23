@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
-import { runDoctor } from "../../src/core/brain/doctor/run.ts";
+import { openDoctor } from "../../src/core/brain/doctor/index.ts";
 import {
   DREAM_SCAN_MEMBERS,
   scanBrain,
@@ -41,8 +41,11 @@ import { dream } from "../helpers/dream.ts";
 import { testDreamHost } from "../helpers/dream-host.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { testDreamOperations } from "../helpers/dream-operations.ts";
+import { doctorRulePolicy } from "../helpers/doctor-policy.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
+
+const { runDoctor } = await openDoctor().pass();
 
 const { bootstrapBrain } = await openInstall().brain();
 
@@ -152,7 +155,7 @@ describe("an absent member is refused by name before the first read or write", (
       (o) =>
         runDoctor(
           vault,
-          { policy: { ...testRulePolicy, ...absentOver(o) } } as unknown as Parameters<
+          { policy: { ...doctorRulePolicy, ...absentOver(o) } } as unknown as Parameters<
             typeof runDoctor
           >[1],
           configPath,
@@ -201,6 +204,7 @@ describe("the host record of a live pass", () => {
     "boardHost",
     "openReceiptBatch",
     "collectBetweenSteps",
+    "repairLaneEntryIds",
     "writeWarning",
   ] as const;
 

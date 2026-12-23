@@ -75,6 +75,18 @@ function repairEventBodies(vault: string): Array<Record<string, string>> {
 }
 
 describe("brain_doctor repair consent provenance", () => {
+  test("strict, which only reads, is refused together with apply and repairs nothing", async () => {
+    const { server, vault } = fixtureWithWalGap();
+    const res = (await server.handleRequest({
+      jsonrpc: JSONRPC_VERSION,
+      id: 6,
+      method: "tools/call",
+      params: { name: "brain_doctor", arguments: { strict: true, repair: true, apply: true } },
+    })) as RpcResponse;
+    expect(JSON.stringify(res)).toContain("cannot combine strict");
+    expect(repairEventBodies(vault)).toEqual([]);
+  });
+
   test("apply: true records caller-apply in the doctor-repair event body", async () => {
     const { server, vault } = fixtureWithWalGap();
     const res = (await server.handleRequest({

@@ -32,9 +32,9 @@ import {
   snapshotHygieneScan,
 } from "../helpers.ts";
 import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /** How many unreadable files the refusal names before it stops listing. */
 const MAX_NAMED_PARSE_FAILURES = 10;
@@ -76,6 +76,12 @@ function collectOrRefuse(vault: string, policy: BacklinkIndexPort): ExplorerGrap
   return graph;
 }
 
+/** What collecting the graph reads from the rules and the link graph. */
+async function graphReads(): Promise<BacklinkIndexPort> {
+  const { storePagesIn } = await (await import("../../../core/rules/index.ts")).openRules().pages();
+  return { ...(await backlinkIndexOperation()), storePagesIn };
+}
+
 export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
     vault: { type: "string" },
@@ -91,15 +97,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     await assertDestinationOutsideView(exportPath);
     if (existsSync(exportPath) && !force)
       return fail(`${exportPath} exists; pass --force to overwrite`);
-    const { storePagesIn } = await (
-      await import("../../../core/rules/index.ts")
-    )
-      .openRules()
-      .pages();
-    const collected = collectOrRefuse(vault, {
-      ...(await backlinkIndexOperation()),
-      storePagesIn,
-    });
+    const collected = collectOrRefuse(vault, await graphReads());
     if (typeof collected === "number") return collected;
     // The shared lanes' denial judgment, applied to the explorer's own
     // node kinds: a preference or retired file the privacy deny markers
@@ -150,8 +148,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   // The live server re-reads the vault on every request, so the same
   // refusal is applied once at boot rather than per request: a browser
   // showing a silently smaller graph is the same lie as a written file.
-  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
-  const preflight = collectOrRefuse(vault, policy);
+  const preflight = collectOrRefuse(vault, await graphReads());
   if (typeof preflight === "number") return preflight;
 
   const portRaw = (flags["port"] as string | undefined) ?? "7777";
@@ -160,11 +157,18 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
     return fail(`invalid --port value: ${portRaw}`);
 
   let server: LiveServerHandle;
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+  const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )
     .openSearch()
     .stamp();
+  const { runDoctor } = await (
+    await import("../../../core/brain/doctor/index.ts")
+  )
+    .openDoctor()
+    .pass();
   try {
     server = buildLiveServer(vault, port, {
       policy,
@@ -186,6 +190,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
           },
           defaultConfigPath(),
         ),

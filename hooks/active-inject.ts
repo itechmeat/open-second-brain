@@ -64,7 +64,6 @@ import { defaultConfigPath } from "../src/core/config.ts";
  */
 
 import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
-import { storeMigrationHost, viewWriterRole } from "../src/cli/store-migration-host.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
@@ -252,8 +251,9 @@ async function sessionDayCheck(
   if (!("due" in look)) return look.result;
   try {
     const { openDream } = await import("../src/core/dream/index.ts");
+    const { openStoreMigration } = await import("../src/core/store-migration/index.ts");
     const { runDueDreamDay } = await openDream().dayDue();
-    return runDueDreamDay(look.due);
+    return runDueDreamDay(look.due, await openStoreMigration().workerLog());
   } catch (err) {
     return reportDayCheckFailure(err);
   }
@@ -355,7 +355,8 @@ async function main(): Promise<void> {
       // Fire-and-forget: never put maintenance on the hook's critical path.
       // background:true spawns the reindex detached; we do not await the result.
       void ensureVaultCurrent(vault, {
-        storeMigrationHost: storeMigrationHost(await viewWriterRole()),
+        storeMigrationHost: async () =>
+          (await import("../src/cli/store-migration-host.ts")).storeMigrationHost(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,

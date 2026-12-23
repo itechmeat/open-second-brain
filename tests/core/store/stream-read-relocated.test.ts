@@ -20,6 +20,7 @@ import {
   staleHandle,
   type OldDefaultMachine,
 } from "./fixtures/old-default-store.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -43,7 +44,7 @@ describe("a stream read at a relocated root", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(relocateStore().kind).toBe("relocated");
+    expect(relocateStore({ place: migrationSite() }).kind).toBe("relocated");
     const after = appendRecord(openStore({ root: a.vaultStore, device: "dev-a" }), {
       ...EVENT,
       body: { event_type: "note", text: "after the move" },

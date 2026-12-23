@@ -20,23 +20,16 @@ import { resolve } from "node:path";
 
 import { defaultConfigPath, discoverConfig } from "../core/config.ts";
 import {
-  applyStateMigration,
-  applyStateRollback,
-  planStateMigration,
-  planStateRollback,
-  renderMigrationPlan,
-  renderRefusals,
-  renderRollbackPlan,
-  stateRollbackCommand,
-  StateMigrationError,
+  openStoreMigration,
   type MigrationPlan,
   type RollbackPlan,
-} from "../core/store-migration/state-migrate.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+  type StoreMigrationGroupsOf,
+} from "../core/store-migration/index.ts";
 import { inventoryStateSurfaces, renderStateInventory } from "../core/state/surfaces.ts";
 import { parseFlags } from "./argparse.ts";
 import { readSingleLine } from "./brain/rollback-prompt.ts";
-import { requireVault, sortedReplacer } from "./helpers.ts";
+import { ownerCopies, requireVault, sortedReplacer } from "./helpers.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 
 const USAGE = [
   "usage: o2b state status [--vault <dir>] [--config <file>] [--json]",
@@ -143,13 +136,22 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   const vault = requireVault(flags["vault"] as string | undefined, configPath);
   const namedConfig = flags["config"] === undefined ? null : resolve(configPath);
 
+  const moves = await openStoreMigration().state();
+  const { applyStateMigration, renderMigrationPlan, stateRollbackCommand } = moves;
   let plan: MigrationPlan;
   try {
-    plan = planStateMigration({
+    const { isWriterLockHeld } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .writerLock();
+    plan = moves.planStateMigration({
       vault,
       destination,
       env: process.env,
       config: discoverConfig(configPath).data,
+      dirs: processDirsEnv(),
+      writerLockHeldAt: isWriterLockHeld,
     });
   } catch (exc) {
     process.stderr.write(`error: state migrate could not plan: ${(exc as Error).message}\n`);
@@ -157,15 +159,15 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   if (!flags["apply"]) {
-    writePlan(plan, asJson);
+    writePlan(plan, asJson, renderMigrationPlan);
     return plan.refusals.length > 0 ? STATE_EXIT.refused : STATE_EXIT.ok;
   }
   if (plan.refusals.length > 0) {
-    writePlan(plan, asJson);
+    writePlan(plan, asJson, renderMigrationPlan);
     return STATE_EXIT.refused;
   }
   if (plan.manifest.entries.length === 0) {
-    writePlan(plan, asJson);
+    writePlan(plan, asJson, renderMigrationPlan);
     if (!asJson) process.stdout.write("state migrate: nothing to move.\n");
     return STATE_EXIT.ok;
   }
@@ -191,7 +193,12 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const result = applyStateMigration(plan, restrictToOwner, namedConfig);
+    const result = applyStateMigration(
+      plan,
+      await ownerCopies(),
+      { dirs: processDirsEnv() },
+      namedConfig,
+    );
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
@@ -210,7 +217,7 @@ async function cmdStateMigrate(argv: ReadonlyArray<string>): Promise<number> {
     }
     return result.kept.length > 0 ? STATE_EXIT.refused : STATE_EXIT.ok;
   } catch (exc) {
-    if (exc instanceof StateMigrationError) {
+    if (exc instanceof moves.StateMigrationError) {
       process.stderr.write(`error: ${exc.message}\n`);
       return STATE_EXIT.refused;
     }
@@ -255,9 +262,11 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
     return STATE_EXIT.usage;
   }
 
+  const moves = await openStoreMigration().state();
+  const { applyStateRollback, renderRefusals, renderRollbackPlan } = moves;
   let plan: RollbackPlan;
   try {
-    plan = planStateRollback({
+    plan = moves.planStateRollback({
       destination: from,
       env: process.env,
       config: discoverConfig((flags["config"] as string | undefined) ?? defaultConfigPath()).data,
@@ -294,7 +303,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
   }
 
   try {
-    const result = applyStateRollback(plan, restrictToOwner);
+    const result = applyStateRollback(plan, await ownerCopies(), { dirs: processDirsEnv() });
     if (asJson) {
       process.stdout.write(`${JSON.stringify({ plan, result }, sortedReplacer, 2)}\n`);
     } else {
@@ -310,7 +319,7 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
     }
     return result.refused.length > 0 ? STATE_EXIT.refused : STATE_EXIT.ok;
   } catch (exc) {
-    if (exc instanceof StateMigrationError) {
+    if (exc instanceof moves.StateMigrationError) {
       process.stderr.write(`error: ${exc.message}\n`);
       return STATE_EXIT.refused;
     }
@@ -319,7 +328,11 @@ async function cmdStateRollback(argv: ReadonlyArray<string>): Promise<number> {
 }
 
 /** One plan, one place it reaches a stream. */
-function writePlan(plan: MigrationPlan, asJson: boolean): void {
+function writePlan(
+  plan: MigrationPlan,
+  asJson: boolean,
+  renderMigrationPlan: StoreMigrationGroupsOf<"state">["renderMigrationPlan"],
+): void {
   const stream = plan.refusals.length > 0 ? process.stderr : process.stdout;
   if (asJson) process.stdout.write(`${JSON.stringify(plan, sortedReplacer, 2)}\n`);
   else stream.write(renderMigrationPlan(plan));

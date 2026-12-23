@@ -5,6 +5,7 @@
 export const PORTABILITY_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   preferences: ["./export.ts"],
   bank: ["./bundle.ts"],
+  bankImport: ["./bundle-import.ts"],
   graph: ["./graph.ts"],
   knowledgePack: ["./knowledge-pack.ts"],
   okf: ["./okf.ts"],

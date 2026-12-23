@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { applyCrossEncoderRerank } from "../../../src/core/search/rerank/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
@@ -243,13 +244,8 @@ describe("through search", () => {
     cleanup();
   });
 
-  test("the page's status and updated reach the state; its frontmatter chunk does not", async () => {
-    writeMd(
-      vault,
-      "old.md",
-      "---\nstatus: archived\nupdated: 2023-05-01\nsummary: heron notes kept by someone\n---\n# Deploy runbook (old)\n\nDeploy the heron service by hand.",
-    );
-    writeMd(vault, "new.md", "# Deploy runbook\n\nDeploy the heron service with the pipeline.");
+  /** The search configuration with the decision model of the fake server as its reranker. */
+  const searchConfig = () => {
     const configPath = join(vault, ".o2b-test-config.yaml");
     writeFileSync(
       configPath,
@@ -265,7 +261,7 @@ describe("through search", () => {
         'decision_model_uses: "rerank:shadow"',
       ].join("\n") + "\n",
     );
-    const cfg = resolveSearchConfig({
+    return resolveSearchConfig({
       searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -273,6 +269,16 @@ describe("through search", () => {
       configPath,
       overrides: { dbPath },
     });
+  };
+
+  test("the page's status and updated reach the state; its frontmatter chunk does not", async () => {
+    writeMd(
+      vault,
+      "old.md",
+      "---\nstatus: archived\nupdated: 2023-05-01\nsummary: heron notes kept by someone\n---\n# Deploy runbook (old)\n\nDeploy the heron service by hand.",
+    );
+    writeMd(vault, "new.md", "# Deploy runbook\n\nDeploy the heron service with the pipeline.");
+    const cfg = searchConfig();
     await indexVault(cfg);
     server.setReply((req) => ({ json: answerAll(req, () => 0.5) }));
     const out = await search(cfg, {
@@ -291,5 +297,35 @@ describe("through search", () => {
     // ...but it is never sent, and no other frontmatter field leaves.
     expect(server.requests[0]!.bodyText).not.toContain("kept by someone");
     expect(passages.some((p) => p["text"]!.startsWith("---"))).toBe(false);
+  });
+
+  test("a tension page is not sent once one of its notes is reserved or gone", async () => {
+    writeMd(vault, "Notes/one.md", "Heron files take tabs.");
+    writeMd(vault, "Notes/two.md", "Heron files never take tabs.");
+    writeMd(
+      vault,
+      "Brain/tensions/tension-a.md",
+      "---\ntype: tension\nsubject_a: Notes/one.md\nsubject_b: Notes/two.md\n---\n# Heron\n\nQuoted: heron files take tabs.",
+    );
+    const cfg = searchConfig();
+    await indexVault(cfg);
+    server.setReply((req) => ({ json: answerAll(req, () => 0.5) }));
+    const sent = async (): Promise<boolean> => {
+      server.requests.length = 0;
+      const { results } = await search(cfg, {
+        query: "heron",
+        limit: 10,
+        transportReach: TRANSPORT_REACH.local,
+        backgroundBuild: hostReindexStartInput(),
+      });
+      // The local reader still finds the page: only the model is not told of it.
+      expect(results.some((r) => r.content.includes("Quoted:"))).toBe(true);
+      return server.requests[0]!.bodyText.includes("Quoted:");
+    };
+    expect(await sent()).toBe(true);
+    writeMd(vault, "Notes/one.md", "---\nvisibility: [private]\n---\nHeron files take tabs.");
+    expect(await sent()).toBe(false);
+    rmSync(join(vault, "Notes/one.md"));
+    expect(await sent()).toBe(false);
   });
 });
