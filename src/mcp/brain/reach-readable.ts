@@ -226,11 +226,12 @@ export function recordedSources(
     if (places === undefined) return readable(name);
     return places.every(shownAt);
   };
-  const nameShown = remembered((name) => withReferenceFold(() => judge(name)));
-  const spelledShown = remembered((source) => namesOf(source).every(nameShown));
-  const findsPage = remembered((name) =>
-    withReferenceFold(() => placesOf(name)?.some((rel) => lookAt(rel).page) === true),
+  const nameShown = remembered(judge);
+  // The names of one source are judged over one fold of the store.
+  const spelledShown = remembered((source) =>
+    withReferenceFold(() => namesOf(source).every(nameShown)),
   );
+  const findsPage = remembered((name) => placesOf(name)?.some((rel) => lookAt(rel).page) === true);
   const unfound = (source: string): "page" | "none" | "gone" | "withheld" => {
     const spelled = spelledSource(source);
     for (const target of spelled.targets) {
@@ -248,23 +249,24 @@ export function recordedSources(
     });
     return pageLike ? "gone" : "none";
   };
-  const verdicts = new Map<string, "page" | "none" | "gone" | "withheld">();
+  const judged = (source: string): "page" | "none" | "gone" | "withheld" => {
+    if (!spelledShown(source)) return "withheld";
+    if (namesOf(source).some(findsPage)) return "page";
+    try {
+      return unfound(source);
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
+      // A lookup that fails says nothing of a reservation.
+      return "withheld";
+    }
+  };
+  const verdicts = new Map<string, ReturnType<typeof judged>>();
   return {
     spelledShown,
     verdict: (source) => {
       let verdict = verdicts.get(source);
       if (verdict === undefined) {
-        if (!spelledShown(source)) verdict = "withheld";
-        else if (namesOf(source).some(findsPage)) verdict = "page";
-        else {
-          try {
-            verdict = withReferenceFold(() => unfound(source));
-          } catch (error) {
-            if (error instanceof MissingOperationError) throw error;
-            // A lookup that fails says nothing of a reservation.
-            verdict = "withheld";
-          }
-        }
+        verdict = withReferenceFold(() => judged(source));
         verdicts.set(source, verdict);
       }
       return verdict;
