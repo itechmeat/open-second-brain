@@ -166,8 +166,35 @@ describe("removeTreeSync", () => {
     const remove = (): void => {
       throw refusal;
     };
-    expect(() => removeTreeSync(folder, { ...time, remove })).toThrow(refusal);
+    expect(() => removeTreeSync(folder, { ...time, remove, platform: "linux" })).toThrow(refusal);
     expect(time.now()).toBe(0);
+  });
+
+  test("on Windows repeats a removal while another process holds an entry, and then passes the refusal on", () => {
+    for (const code of ["EPERM", "EACCES", "EBUSY"]) {
+      const folder = filled(join(dir, "folder"));
+      const refusal = Object.assign(new Error("held"), { code });
+      let attempts = 0;
+      removeTreeSync(folder, {
+        ...clock(),
+        platform: "win32",
+        remove: (path) => {
+          attempts += 1;
+          if (attempts < 3) throw refusal;
+          fs.rmSync(path, { recursive: true });
+        },
+      });
+      expect({ attempts, there: fs.existsSync(folder) }).toEqual({ attempts: 3, there: false });
+
+      filled(folder);
+      const time = clock();
+      const remove = (): void => {
+        throw refusal;
+      };
+      expect(() => removeTreeSync(folder, { ...time, platform: "win32", remove })).toThrow(refusal);
+      expect(time.now()).toBeGreaterThan(1_000);
+      expect(time.now()).toBeLessThanOrEqual(2_000);
+    }
   });
 
   test("removes a link and leaves what it names", () => {
