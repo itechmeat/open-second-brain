@@ -64,7 +64,7 @@ const DAY_MS = 86_400_000;
 const START_MS = Date.UTC(2026, 4, 11, 12);
 const STEP_MS = 1_000;
 /** How far from the others a clock runs that writes an early or a late record. */
-const SKEW_MS = 60_000;
+const SKEW_MS = 3_600_000;
 const LOCK_WAIT_MS = "20";
 const OWNER_KIND = "dream-owner-";
 const RELEASED_KIND = "dream-owner-released";

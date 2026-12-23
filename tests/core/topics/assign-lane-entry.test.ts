@@ -4,7 +4,6 @@
  * private partition, and the refusal quotes none of its text.
  */
 import { afterEach, expect, test } from "bun:test";
-import { join } from "node:path";
 
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -40,7 +39,7 @@ for (const partition of ["shared", "private"] as const) {
         { now: f.now },
       ).record.id;
       const root = f.m.root("dev-a");
-      const before = fileContents(join(root));
+      const before = fileContents(root);
       let message = "";
       try {
         withPrivateWithheld(remote, () =>
@@ -52,7 +51,12 @@ for (const partition of ["shared", "private"] as const) {
       } catch (error) {
         message = (error as Error).message;
       }
-      expect(message).toContain(entry);
+      // Below local reach a private entry is answered as one that does not exist.
+      expect(message).toContain(
+        remote && partition === "private"
+          ? `no note, signal or decision event with id ${entry}`
+          : `${entry} is a lane-entry record`,
+      );
       expect(message).not.toContain("zqlanewords");
       expect(fileContents(root)).toEqual(before);
     });

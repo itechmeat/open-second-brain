@@ -36,6 +36,8 @@ const PASS = "src/core/dream/dream.ts";
 interface Route {
   readonly args: ReadonlyArray<string>;
   readonly exitCode: number;
+  /** False for a command that takes no `--vault`: its brain is the one of the environment. */
+  readonly vault?: false;
   /** False for a command that takes no operation of the dream from its door. */
   readonly opens?: false;
   /** True for a command that runs a pass, or may run one. */
@@ -55,14 +57,14 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["dream", "run"], exitCode: 0, pass: true, pin: 804, base: 824 },
   { args: ["dream", "status"], exitCode: 0, pin: 705, base: 804 },
   { args: ["dream", "owner"], exitCode: 0, pin: 704, base: 804 },
-  { args: ["dream", "owner", "--take"], exitCode: 2, pin: 672, base: 804 },
+  { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 691, base: 795 },
   { args: ["dream", "queue"], exitCode: 0, pin: 697, base: 804 },
-  { args: ["dream", "agent"], exitCode: 2, pin: 672, base: 804 },
+  { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 681, base: 795 },
   {
-    args: ["brain", "reject", CONCISE_PREFERENCE_ID, "--reason", "x"],
-    exitCode: 1,
-    pin: 384,
-    base: 399,
+    args: ["brain", "reject", "--id", CONCISE_PREFERENCE_ID, "--reason", "x"],
+    exitCode: 0,
+    pin: 451,
+    base: 452,
   },
   { args: ["brain", "set-primary", "x"], exitCode: 0, pin: 364, base: 407 },
   { args: ["brain", "settings", "list"], exitCode: 0, opens: false, pin: 347, base: 360 },
@@ -72,7 +74,8 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "maintenance", "status"], exitCode: 0, pin: 738, base: 860 },
   { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 373, base: 409 },
   { args: ["brain", "health"], exitCode: 0, pin: 940, base: 958 },
-  { args: ["store", "status"], exitCode: 2, pin: 513, base: 538 },
+  // The store exists already: refused after the group of a creation is loaded.
+  { args: ["store", "init"], exitCode: 1, vault: false, pin: 524, base: 529 },
   {
     args: ["brain", "migrate-store", "--dry-run"],
     exitCode: 0,
@@ -104,7 +107,7 @@ describe("the commands around the daily pass", () => {
       const f = copyFixture(template);
       fresh.push(f);
       const trace = traceCliRoute(
-        [...route.args, "--vault", f.vault],
+        [...route.args, ...(route.vault === false ? [] : ["--vault", f.vault])],
         envFor(f),
         f.root,
         ROUTE_NOW_ISO,

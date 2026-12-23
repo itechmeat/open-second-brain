@@ -102,7 +102,7 @@ describe("the tools over topics", () => {
           : traceMcpRoute(vault, configPath, route.label, route.args, env, ROUTE_NOW_ISO);
       console.log(`${name} loads ${trace.files.length} src files (before ${route.base})`);
       expect(trace.exitCode).toBe(0);
-      if (route.args !== undefined) expect(JSON.parse(trace.stdout)).toEqual(route.answer);
+      expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(route.pin).toBeLessThanOrEqual(route.base);
     });

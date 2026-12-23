@@ -30,6 +30,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { currentLease } from "../../src/core/upkeep/maintenance/lease.ts";
 import { runMaintenance } from "../../src/core/upkeep/maintenance/lane.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
@@ -317,7 +318,9 @@ describe("on a brain with a vault", () => {
     leaveOutDecisionRead();
     await expect(lane()).rejects.toThrow(MISSING_READ);
     for (const back of restore.splice(1)) back();
-    // The lease is free, and an ordinary failure is still a row of the lane.
+    // Asked of the lease itself: the same holder may take one that was never given back.
+    expect(currentLease(vault, { now })).toBeNull();
+    // An ordinary failure is still a row of the lane.
     const spy = spyOn(dreamModule, "dream").mockImplementation(() => {
       throw new Error("the pass broke");
     });
@@ -332,6 +335,7 @@ describe("on a brain with a vault", () => {
     const spy = spyOn(operations, "loadDreamOperations").mockResolvedValue(
       without(testDreamOperations, member),
     );
+    restore.push(() => spy.mockRestore());
     const { out } = silence();
     await expect(cmdBrainSummary(["--json"])).rejects.toThrow(member);
     expect(out()).toBe("");
