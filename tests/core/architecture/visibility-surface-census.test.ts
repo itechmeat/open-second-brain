@@ -1555,8 +1555,11 @@ const DIRECT_VAULT_READERS = directVaultReadFiles(SURFACE_SOURCE_TREE);
  * lane page store (task 2.10 WP6), asking the store-aware reach rule.
  * 3 -> 2: the clusters verb's staleness check lists its pages through the
  * lane page store in both modes too.
+ * 2 -> 3: the judge of recorded sources (`src/mcp/brain/reach-readable.ts`)
+ * lists the links in `Brain/` and asks whether a folder is there; it opens
+ * no page.
  */
-const DIRECT_VAULT_READ_POPULATION_SIZE = 2;
+const DIRECT_VAULT_READ_POPULATION_SIZE = 3;
 
 /**
  * ## What this sweep cannot see, stated rather than implied

@@ -1654,4 +1654,14 @@ export const DIRECT_VAULT_READ_REGISTRY: ReadonlyArray<DirectVaultReadEntry> = O
       "every page: a repair that stopped reading reserved pages would rewrite the links around " +
       "them and leave the graph pointing at nothing.",
   },
+  {
+    file: "src/mcp/brain/reach-readable.ts",
+    category: D.discloses_nothing,
+    reason:
+      "the judge of a recorded source readdirSyncs Brain/ for the names of the links in it, so a " +
+      "page reached through one is judged as the Brain/ page it is, and asks whether a folder a " +
+      "source names is there, which tells a page of this vault from a file of a repository. No " +
+      "page is opened and no name leaves the module: each look can only decide whether the " +
+      "reading rules asked beside it withhold an entry.",
+  },
 ]);
