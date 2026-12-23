@@ -10,11 +10,8 @@
  * field semantics.
  */
 
-import type {
-  InstallTargetId,
-  ResolvedSessionRoot,
-  SessionRuntimeId,
-} from "../runtime/host-facts.ts";
+import type { ResolvedSessionRoot, SessionRuntimeId } from "../runtime/index.ts";
+import type { InstallTargetId } from "../paths/index.ts";
 import type { BrainInstallConfig } from "../brain/types.ts";
 import type { InstallOrigin } from "./origin.ts";
 

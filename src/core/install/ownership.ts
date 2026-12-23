@@ -64,7 +64,7 @@
  */
 
 import { probeVaultBacking, VAULT_BACKING, type VaultBackingVerdict } from "../vault-backing.ts";
-import { describeBaseDir } from "../runtime/platform-dirs.ts";
+import { describeBaseDir } from "../runtime/index.ts";
 
 /** Locations below are printed for the platform that reads them. */
 const WINDOWS = process.platform === "win32";

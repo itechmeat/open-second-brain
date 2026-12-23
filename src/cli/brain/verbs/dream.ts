@@ -54,7 +54,7 @@ import { openTopics, type PrepareClosedQuestionsOptions } from "../../../core/to
 import { openBoard } from "../../../core/board/index.ts";
 import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../../core/runtime/process-alive.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";

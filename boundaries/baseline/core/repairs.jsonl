@@ -2,6 +2,7 @@
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject-place.ts"}
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject-store.ts"}
 {"rule":"D1","file":"src/core/repairs/batches.ts","target":"src/core/rules/rule-subject.ts"}
+{"rule":"D1","file":"src/core/repairs/kill-switch.ts","target":"src/core/runtime/connection-context.ts"}
 {"rule":"D1","file":"src/core/repairs/records.ts","target":"src/core/rules/gates/repair-key.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rule-states-follow-rules.ts","target":"src/core/rules/rule-state-place.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rule-subjects-follow-rules.ts","target":"src/core/rules/rule-subject-place.ts"}

@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { planUpgrade } from "../../helpers/upgrade.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
@@ -242,6 +242,25 @@ describe("ensureVaultCurrent", () => {
     // Brain upgrade is skipped (plan has errors), but the call still succeeds.
     expect(r.skipped).toBe("");
     expect(Array.isArray(r.errors)).toBe(true);
+  });
+
+  test("a step that fails is reported, and the steps around it are done", async () => {
+    bootstrapBrain(vault, { configPath });
+    atomicWriteFileSync(brainConfigPath(vault), "schema_version: 1\n");
+    const r = await ensureVaultCurrent(vault, {
+      searchOperations: {
+        ...searchOperations,
+        resolveVaultScope: () => {
+          throw new Error("no scope today");
+        },
+      },
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      background: false,
+      configPath,
+    });
+    expect(r.errors).toEqual(["search-reindex: no scope today"]);
+    expect(r.brainUpgraded).toContain("Brain/_brain.yaml");
   });
 });
 

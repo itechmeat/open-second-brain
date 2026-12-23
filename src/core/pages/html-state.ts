@@ -101,6 +101,7 @@ import {
   type StoreHandle,
 } from "../store/store-open.ts";
 import {
+  BOARD_HTML_REL,
   BOARD_HTML_LOCK_REL,
   BOARD_HTML_STAGE_REL,
   BOARD_HTML_STAMP_REL,
@@ -116,14 +117,31 @@ import type {
   BoardShowRequest,
   BoardTopicFold,
 } from "../board/index.ts";
-import { BOARD_SLICES, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "../board/index.ts";
-import { NEVER_OPENED, REFUSAL_HTML_REFUSED } from "../board/board-pages.ts";
+import {
+  BOARD_SLICES,
+  NEVER_OPENED,
+  REFUSAL_HTML_REFUSED,
+  REFUSAL_LOCAL_ONLY,
+  REFUSAL_NEEDS_PRIVATE,
+  openBoard,
+} from "../board/index.ts";
 import { noDesktopReason } from "./desktop.ts";
-import { boardHtmlPath } from "./html-paths.ts";
 import { openerProgram, openTarget } from "./opener.ts";
-import { boardHeld, boardTopicFoldOf } from "../board/read.ts";
 import { renderBoardHtml } from "./render-html.ts";
-import { levelSelector, parseBoardLevel, showBoardAnswer } from "../board/show-answer.ts";
+
+// The publisher is synchronous, so its reads of the board are loaded with
+// this file, through the door of the board.
+const { boardHeld, boardTopicFoldOf, levelSelector, parseBoardLevel, showBoardAnswer } =
+  await openBoard().page();
+
+/**
+ * The page of a store's device state, as the door gives it to the callers
+ * that look for the page alone; the file of the opener loads this one, so
+ * nothing here imports it.
+ */
+function boardHtmlPath(store: { readonly deviceStateDir: string }): string {
+  return join(store.deviceStateDir, BOARD_HTML_REL);
+}
 
 export { NEVER_OPENED, REFUSAL_HTML_REFUSED };
 export type { BoardHtmlPublication, BoardHtmlPublish, BoardHtmlPublishOptions, HtmlStamp };

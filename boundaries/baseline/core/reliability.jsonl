@@ -1,2 +1,3 @@
 {"rule":"C2","file":"src/core/reliability/command-bridge.ts","count":1}
 {"rule":"C3","file":"src/core/reliability/command-bridge.ts","external":"node:child_process"}
+{"rule":"D1","file":"src/core/reliability/command-bridge.ts","target":"src/core/runtime/connection-context.ts"}

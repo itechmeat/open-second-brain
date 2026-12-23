@@ -1527,8 +1527,12 @@ async function cmdMcp(argv: string[]): Promise<number> {
           }),
         )
         .then(() => undefined)
-        .catch(() => {
-          // best-effort; the server must come up regardless
+        .catch((error: unknown) => {
+          // best-effort; the server must come up regardless. A fault of this
+          // command's own composition is named, for no later start repairs it.
+          if (error instanceof MissingOperationError) {
+            process.stderr.write(`open-second-brain: vault refresh: ${error.message}\n`);
+          }
         });
     };
 

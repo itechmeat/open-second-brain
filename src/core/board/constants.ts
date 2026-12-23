@@ -319,9 +319,17 @@ export const REFUSAL_FOREIGN_DEVICE = "foreign-device";
 export const REFUSAL_NOT_PRIVATE = "not-private";
 export const REFUSAL_NO_DEVICE = "no-device";
 
+/** The stamp of a page that no `open` has stamped yet: older than every reuse window. */
+export const NEVER_OPENED = "1970-01-01T00:00:00.000Z";
+
+/** The placeholder of `board_open_command` the target replaces. */
+export const BOARD_OPEN_TARGET = "{target}";
+
 /** Refusals of the board writer and reader (design L2, L3, D26 `writeBoardRecords`). */
 export const REFUSAL_NEEDS_PRIVATE = "needs-private";
 export const REFUSAL_LOCAL_ONLY = "local-only";
+/** The refusal of a page folder in the vault, the store or the view folder. */
+export const REFUSAL_HTML_REFUSED = "html-refused";
 export const REFUSAL_AUTHORITY_MISMATCH = "authority-mismatch";
 
 /**

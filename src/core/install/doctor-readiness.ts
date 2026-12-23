@@ -91,7 +91,7 @@ import { delimiter, join } from "node:path";
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
 import { homedir } from "node:os";
 import { openDecisionModel } from "../decision-model/index.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { processDirsEnv } from "../runtime/index.ts";
 import {
   COMMAND_PROBE_VERDICT,
   CommandProbeError,

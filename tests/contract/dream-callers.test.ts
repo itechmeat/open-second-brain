@@ -36,7 +36,7 @@ import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";

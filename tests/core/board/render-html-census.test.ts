@@ -6,9 +6,10 @@
  */
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import { BOARD_HTML_SCRIPT, renderBoardHtml } from "../../../src/core/pages/render-html.ts";
+import { BOARD_DOOR_CONSTANTS, BOARD_GROUP_MEMBERS } from "../../helpers/board-groups.ts";
 import { attr, byTag, pageAnswer, parsePage } from "./fixtures/html.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
@@ -55,16 +56,23 @@ function codeOf(path: string): string {
 }
 
 /**
- * The renderer's source and that of every helper of the board it imports
- * (`./<module>.ts`: the labels and the text renderer's facts; review of
- * WP17, ruling 7): an attribute or a loading word built in a helper is the
- * renderer's too.
+ * The renderer's source and that of every helper of the board it takes a
+ * value from (the labels and the text renderer's facts; review of WP17,
+ * ruling 7): an attribute or a loading word built in a helper is the
+ * renderer's too. The values come through the door of the board, so each
+ * name is followed to the file that declares it.
  */
 function rendererModules(): string[] {
-  const helpers = [
-    ...readFileSync(RENDERER, "utf8").matchAll(/^import [^;]*? from "\.\.\/board\/([^"/]+)";/gmsu),
-  ];
-  return [RENDERER, ...helpers.map((match) => join(dirname(RENDERER), "..", "board", match[1]!))];
+  const text = readFileSync(RENDERER, "utf8");
+  const names = (pattern: RegExp): string[] =>
+    (pattern.exec(text)?.[1] ?? "").split(",").map((name) => name.trim());
+  const values = names(/^import \{([^}]*)\} from "\.\.\/board\/index\.ts";/mu);
+  const members = names(/^const \{([^}]*)\} = await openBoard\(\)\.page\(\);/mu);
+  const files = Object.entries(BOARD_GROUP_MEMBERS["page"]!)
+    .filter(([, declared]) => declared.some((name) => members.includes(name)))
+    .map(([file]) => file);
+  if (values.some((name) => BOARD_DOOR_CONSTANTS.includes(name))) files.push("./constants.ts");
+  return [RENDERER, ...files.map((file) => join(REPO, "src", "core", "board", file))];
 }
 
 const rendererCode = (): string => rendererModules().map(codeOf).join("\n");
@@ -105,9 +113,11 @@ describe("the census of the page and its renderer", () => {
   test("the renderer's code and its helpers': none of the loading, storage or address words, no attribute built from a value, and one script element, built around the reload constant", () => {
     // The census follows the renderer's imports: the text renderer's facts are among them.
     // Repository-relative with `/`: `join` gives `\` on Windows.
-    expect(rendererModules().map((path) => relative(REPO, path).split(sep).join("/"))).toContain(
+    expect(rendererModules().map((path) => relative(REPO, path).split(sep).join("/"))).toEqual([
+      "src/core/pages/render-html.ts",
       "src/core/board/render-text.ts",
-    );
+      "src/core/board/constants.ts",
+    ]);
     const code = rendererCode();
     for (const word of FORBIDDEN_CODE) expect(code).not.toContain(word);
     expect(code.match(/<script/gu)).toEqual(["<script"]);

@@ -28,6 +28,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
+import { resolveViewTarget } from "../../src/core/config.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { sha256Hex } from "../../src/core/integrity/index.ts";
 import { vaultFile } from "../../src/core/store-migration/transition-watermark.ts";
@@ -530,6 +531,7 @@ describe("a configured folder inside the store", () => {
       configPath: config,
       vault: null,
       now: new Date(AUTO_NOW),
+      host: { resolveViewTarget },
     } as never;
     expect(() => boardNameTaken(ctx)).toThrow(/is inside the brain store/);
     const out = { issues: [], uncertain: [] };

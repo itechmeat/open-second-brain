@@ -58,7 +58,7 @@ import { isStoreOnly } from "../store/store-only.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
-import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   requirePolicyOperations,
   MissingOperationError,

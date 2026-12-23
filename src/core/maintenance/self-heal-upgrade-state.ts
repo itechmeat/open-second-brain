@@ -45,52 +45,41 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertNoMigrationInProgress } from "../migration-gate.ts";
 import type { CheckResult } from "../types.ts";
 import { machineStatePath, machineStateRoot } from "../state/machine-state.ts";
-import { processFacts } from "../runtime/process-identity.ts";
+import { processFacts } from "../runtime/index.ts";
 import { tryCreateLockFile } from "../fs-lock.ts";
 import {
-  describeSelfHealUpgradeFailure,
-  describeSelfHealUpgradeLock,
-  lockRecordText,
-  parseLockRecord,
-  readSelfHealUpgradeFailure,
-  readSelfHealUpgradeLock,
-  SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
-  SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
-  SELF_HEAL_UPGRADE_LOCK_FILE,
-  SELF_HEAL_UPGRADE_LOCK_STALE_MS,
-  SELF_HEAL_UPGRADE_MARKER_FILE,
-  SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
-  SELF_HEAL_UPGRADE_NEXT_COMMAND,
-  SELF_HEAL_UPGRADE_OUTCOME,
-  selfHealUpgradeCooldownMs,
-  selfHealUpgradeLockPath,
-} from "../store-migration/upgrade-state.ts";
-import type {
-  SelfHealUpgradeFailure,
-  SelfHealUpgradeLockHolder,
-  SelfHealUpgradeLockRecord,
-  SelfHealUpgradeOutcome,
-} from "../store-migration/index.ts";
-
-export {
-  describeSelfHealUpgradeFailure,
-  describeSelfHealUpgradeLock,
-  readSelfHealUpgradeFailure,
-  readSelfHealUpgradeLock,
-  SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
-  SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
-  SELF_HEAL_UPGRADE_LOCK_FILE,
-  SELF_HEAL_UPGRADE_LOCK_STALE_MS,
-  SELF_HEAL_UPGRADE_MARKER_FILE,
-  SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
-  SELF_HEAL_UPGRADE_NEXT_COMMAND,
-  SELF_HEAL_UPGRADE_OUTCOME,
-  selfHealUpgradeCooldownMs,
-  selfHealUpgradeLockPath,
+  openStoreMigration,
   type SelfHealUpgradeFailure,
   type SelfHealUpgradeLockHolder,
   type SelfHealUpgradeLockRecord,
   type SelfHealUpgradeOutcome,
+} from "../store-migration/index.ts";
+
+/** The record both keep, loaded with this file: every read and claim of it is synchronous. */
+const record = await openStoreMigration().upgradeRecord();
+const { lockRecordText, parseLockRecord } = record;
+
+export const {
+  SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS,
+  SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS,
+  SELF_HEAL_UPGRADE_LOCK_FILE,
+  SELF_HEAL_UPGRADE_LOCK_STALE_MS,
+  SELF_HEAL_UPGRADE_MARKER_FILE,
+  SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS,
+  SELF_HEAL_UPGRADE_NEXT_COMMAND,
+  SELF_HEAL_UPGRADE_OUTCOME,
+  describeSelfHealUpgradeFailure,
+  describeSelfHealUpgradeLock,
+  readSelfHealUpgradeFailure,
+  readSelfHealUpgradeLock,
+  selfHealUpgradeCooldownMs,
+  selfHealUpgradeLockPath,
+} = record;
+export type {
+  SelfHealUpgradeFailure,
+  SelfHealUpgradeLockHolder,
+  SelfHealUpgradeLockRecord,
+  SelfHealUpgradeOutcome,
 };
 
 /** This process and the state folders of this machine, as the readers of the lock and the record take them. */

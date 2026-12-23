@@ -82,11 +82,20 @@ function callerCwd() {
   const connection = storage.getStore();
   return connection === undefined ? realCwd() : connection.cwd;
 }
-var storage, realEnv, realCwd;
+var storage, realEnv, realCwd, SHARED_SESSION_ONLY_ENV;
 var init_connection_context = __esm(() => {
   storage = new AsyncLocalStorage;
   realEnv = process.env;
   realCwd = process.cwd.bind(process);
+  SHARED_SESSION_ONLY_ENV = Object.freeze([
+    "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
+    "OPEN_SECOND_BRAIN_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "OPEN_SECOND_BRAIN_SESSION_ROLE",
+    "OPEN_SECOND_BRAIN_LANE_ID",
+    "OPEN_SECOND_BRAIN_WORK_ID",
+    "VAULT_AGENT_NAME"
+  ]);
 });
 
 // src/core/fs-atomic.ts
@@ -1681,14 +1690,9 @@ var init_normalize = __esm(() => {
 // src/core/text/iso-time.ts
 var init_iso_time = () => {};
 
-// src/core/text/scoped-key.ts
-var init_scoped_key = () => {};
-
 // src/core/text/slug.ts
 var SLUG_FALLBACK_PREFIX = "unnamed", SLUG_FALLBACK_HASH_LEN = 8;
-var init_slug = __esm(() => {
-  init_scoped_key();
-});
+var init_slug = () => {};
 
 // src/core/text/plain-text.ts
 var WIKI_LINK_FORMATS, PLACEHOLDER_SEGMENTS, CODEC_ESC = "", CODEC_ESC_LITERAL, MARKER_RE;
@@ -1729,9 +1733,6 @@ var init_plain_text = __esm(() => {
 // src/core/text/session-stamp.ts
 var init_session_stamp = () => {};
 
-// src/core/text/session-scope.ts
-var init_session_scope = () => {};
-
 // src/core/text/tags.ts
 var TAG_VALUE_CLASS = "\\p{L}\\p{N}_\\-/", TAG_VALUE_SOURCE, TAG_VALUE_GUARDS, TAG_RE, TAG_VALUE_RE;
 var init_tags = __esm(() => {
@@ -1739,11 +1740,6 @@ var init_tags = __esm(() => {
   TAG_VALUE_GUARDS = `(?!/)(?!\\p{Nd}+(?![${TAG_VALUE_CLASS}]))`;
   TAG_RE = new RegExp(`(^|[^\\w/])#${TAG_VALUE_GUARDS}(${TAG_VALUE_SOURCE})`, "gu");
   TAG_VALUE_RE = new RegExp(`^${TAG_VALUE_GUARDS}${TAG_VALUE_SOURCE}$`, "u");
-});
-
-// src/core/text/tag-value.ts
-var init_tag_value = __esm(() => {
-  init_tags();
 });
 
 // src/core/text/chunk-tokens.ts
@@ -1860,6 +1856,7 @@ var TOKEN_STOPWORDS;
 var init_similarity = __esm(() => {
   TOKEN_STOPWORDS = new Set;
 });
+
 // src/core/text/index.ts
 var init_text = __esm(() => {
   init_citation_markers();
@@ -1867,13 +1864,10 @@ var init_text = __esm(() => {
   init_nearest_name();
   init_normalize();
   init_iso_time();
-  init_scoped_key();
   init_slug();
   init_plain_text();
   init_session_stamp();
-  init_session_scope();
   init_tags();
-  init_tag_value();
   init_chunk_tokens();
   init_semver();
   init_untrusted_source();
@@ -11977,9 +11971,10 @@ function processAlive(pid) {
     return error.code === "EPERM";
   }
 }
-var RUNNING_PROCESS;
+var RUNNING_PROCESS, STEP_COLLECT_MIN_RSS_BYTES;
 var init_process_alive = __esm(() => {
   RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });
+  STEP_COLLECT_MIN_RSS_BYTES = 256 * 1024 * 1024;
 });
 
 // src/core/runtime/process-identity.ts
@@ -17902,7 +17897,7 @@ function machineEntry(record) {
 init_paths();
 
 // src/core/install/launcher-layout.ts
-init_platform_dirs2();
+init_paths();
 init_fs();
 import { existsSync as existsSync15, lstatSync as lstatSync15, realpathSync as realpathSync11 } from "node:fs";
 import { join as join51, relative as relative16, resolve as resolve31 } from "node:path";
@@ -17933,14 +17928,14 @@ function holdsCachePair(path) {
   return underPluginCache(path);
 }
 function launcherDir(dirs) {
-  const dir = join51(dataBaseDir2(dirs), APP_DIR_NAME, LAUNCHER_DIR_NAME);
+  const dir = join51(dataBaseDir(dirs), APP_DIR_NAME, LAUNCHER_DIR_NAME);
   return holdsCachePair(dir) ? null : dir;
 }
 function scriptOf(root, name, platform) {
   return join51(root, "scripts", launcherFileName(name, platform));
 }
 function launcherFileName(name, platform) {
-  return isWindows2({ platform }) ? `${name}.cmd` : name;
+  return isWindows({ platform }) ? `${name}.cmd` : name;
 }
 var POSIX_LINE = "Open Second Brain: the version this launcher names is not installed (%s); " + "start a session of the installed version or run its scripts/o2b install-cli";
 var WINDOWS_LINE = "Open Second Brain: the version this launcher names is not installed; " + "start a session of the installed version or run its scripts\\o2b.cmd install-cli";
@@ -17948,7 +17943,7 @@ var POSIX_UNSAFE_LINE = "Open Second Brain: this launcher's folder or pointer co
 function pointerProblem(text, platform) {
   if (Buffer.byteLength(text) > POINTER_MAX_BYTES)
     return `is longer than ${POINTER_MAX_BYTES} bytes`;
-  const windows = isWindows2({ platform });
+  const windows = isWindows({ platform });
   let line;
   if (windows) {
     const end = /\r\n|\n/.exec(text);
@@ -17978,7 +17973,7 @@ function pointerPath(text, platform) {
   return pointerProblem(text, platform) === null ? text.replace(/\r?\n$/, "") : null;
 }
 function header(platform) {
-  const lead = isWindows2({ platform }) ? "rem" : "#";
+  const lead = isWindows({ platform }) ? "rem" : "#";
   return `${lead} open-second-brain launcher format ${LAUNCHER_FORMAT}. Written by o2b install-cli and the session start; edits are overwritten.`;
 }
 var POSIX_SAY = `say() { printf '%s\\n' "$1" >&2; }`;
@@ -18087,7 +18082,7 @@ function windowsBody(name) {
 `);
 }
 function launcherScriptBody(name, platform) {
-  return isWindows2({ platform }) ? windowsBody(name) : posixBody(name);
+  return isWindows({ platform }) ? windowsBody(name) : posixBody(name);
 }
 function readLauncherFormat(dir, platform) {
   const text = readOwnRegularFile(join51(dir, launcherFileName("o2b", platform)), LAUNCHER_FILE_MAX_BYTES, { whole: true });
@@ -18116,7 +18111,7 @@ function pointerWorks(root, platform) {
 
 // src/core/install/launcher-entry-state.ts
 init_fs();
-init_platform_dirs2();
+init_paths();
 import { existsSync as existsSync16, lstatSync as lstatSync16, readlinkSync as readlinkSync6, realpathSync as realpathSync12 } from "node:fs";
 import { dirname as dirname38, join as join52, resolve as resolve32, sep as sep12 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
@@ -18184,7 +18179,7 @@ function windowsEntryState(file, name, launcherDir) {
   return state(o2b && underPluginCache(target) ? "cache-script" : "other");
 }
 function entryState(bindir, name, launcherDir, platform) {
-  return isWindows2({ platform }) ? windowsEntryState(join52(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join52(bindir, name), name, launcherDir);
+  return isWindows({ platform }) ? windowsEntryState(join52(bindir, launcherFileName(name, "win32")), name, launcherDir) : posixEntryState(join52(bindir, name), name, launcherDir);
 }
 
 // src/core/install/launcher-check.ts

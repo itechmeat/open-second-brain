@@ -102,29 +102,23 @@ import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { processStartIdentity } from "../../runtime/process-identity.ts";
-import { processDirsEnv } from "../../runtime/platform-dirs.ts";
+import {
+  SHARED_SESSION_ONLY_ENV,
+  processDirsEnv,
+  processStartIdentity,
+} from "../../runtime/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../version.ts";
 import {
-  PULSE_STREAM,
-  PULSE_WATCH_ERRORS_FILE,
-  PULSE_WATCH_LOG_LINES,
-  pulseOneLine,
-} from "../../pulse/constants.ts";
-import { pulseRenumberDisplaced } from "../../pulse/handler.ts";
-import { countOutdatedServers, type OutdatedServerCount } from "../../pulse/outdated-marks.ts";
-import {
-  pulseViewWriterRole,
-  readPulseSnapshot,
-  refreshPulse,
+  openPulse,
+  type OutdatedServerCount,
+  type PulseLaunchOperations,
+  type PulseSnapshot,
+  type PulseViewOperations,
   type RefreshResult,
-} from "../../pulse/snapshot.ts";
-import type { PulseSnapshot } from "../../pulse/index.ts";
+} from "../../pulse/index.ts";
 import { boardForBrowser } from "./web-board.ts";
 import type { PulseWebBoardBody } from "./web-page.ts";
 import { startPulseWeb, type PulseWebStart } from "./web-port.ts";
-import { writePulseProjectOrder } from "../../pulse/project-order.ts";
-import { pulseMarkSeen } from "../../pulse/seen.ts";
 import {
   PulseWebRevision,
   type PulseWebListener,
@@ -151,14 +145,30 @@ import {
   type PulseWatchWebState,
 } from "./watch-state.ts";
 import { pulseWatchUnitInstalled } from "./watch-unit.ts";
-import {
+
+/**
+ * The board the service watches, loaded with this file: a check of the
+ * board, a start and a status are synchronous.
+ */
+const {
+  countOutdatedServers,
+  PULSE_STREAM,
+  pulseMarkSeen,
+  pulseOneLine,
+  pulseRenumberDisplaced,
+  pulseViewWriterRole,
+  readPulseSnapshot,
+  refreshPulse,
   requireMembers,
   requirePulseLaunchOperations,
   requirePulseViewOperations,
-  type PulseLaunchOperations,
-  type PulseViewOperations,
-} from "../../pulse/view-operations.ts";
-import { SHARED_SESSION_ONLY_ENV } from "../../runtime/session-only-env.ts";
+  writePulseProjectOrder,
+} = await openPulse().groups("board", "call", "order", "outdated", "seen");
+
+/** The error output of a watch service `o2b brain pulse open` started, in the board's device-local folder. */
+export const PULSE_WATCH_ERRORS_FILE = "watch-run.log";
+/** The watch service's log keeps this many lines. */
+const PULSE_WATCH_LOG_LINES = 200;
 
 /**
  * The longest one wait of the loop lasts before it compares the two

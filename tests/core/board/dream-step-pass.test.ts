@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Cards stay out of topic planning", "The dream's board work is
  * private"). The parts one by one: `dream-step.test.ts`.
  */
-import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/process-alive.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";

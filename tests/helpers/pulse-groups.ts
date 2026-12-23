@@ -35,6 +35,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
     "./session-block.ts": ["pulseSessionBlock"],
   },
   board: {
+    "./constants.ts": ["PULSE_STREAM", "pulseOneLine"],
     "./snapshot.ts": [
       "PulseBoardBusyError",
       "pulseTurnReminderOn",
@@ -43,7 +44,11 @@ export const PULSE_GROUP_MEMBERS: Readonly<
       "readSettingsRecords",
       "refreshPulse",
     ],
-    "./view-operations.ts": ["requirePulseViewOperations"],
+    "./view-operations.ts": [
+      "requireMembers",
+      "requirePulseLaunchOperations",
+      "requirePulseViewOperations",
+    ],
   },
   listing: {
     "./constants.ts": [
@@ -73,8 +78,10 @@ export const PULSE_GROUP_MEMBERS: Readonly<
     "./name-rule.ts": ["pulseNameRefusal"],
     "./project-name-read.ts": ["pulseProjectNamesOf"],
     "./project-names.ts": ["clearPulseProjectName", "pulseTrimName", "writePulseProjectName"],
-    "./project-order.ts": ["clearPulseProjectOrder", "writePulseProjectOrder"],
     "./resolver.ts": ["listSpellingItems"],
+  },
+  order: {
+    "./project-order.ts": ["clearPulseProjectOrder", "writePulseProjectOrder"],
   },
   quote: {
     "./rename.ts": ["ownerQuoteProblem", "readCallerTranscript"],
@@ -107,7 +114,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
     "./resolver.ts": ["TOKEN_PATTERN"],
   },
   wake: {
-    "./wake-signal.ts": ["pokePulseWake", "pulseWakeHeld", "pulseWakePath"],
+    "./wake-signal.ts": ["pokePulseWake", "pulseStateFolder", "pulseWakeHeld", "pulseWakePath"],
   },
   fold: {
     "./fold.ts": ["foldPulse", "readPulseRecords"],

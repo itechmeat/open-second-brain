@@ -542,7 +542,6 @@
         "core/brain/notes",
         "core/brain/policy",
         "core/brain/portability",
-        "core/brain/secrets",
         "core/commitments",
         "core/fs",
         "core/graph",
@@ -635,14 +634,8 @@
       "units": ["core/runtime"],
       "groups": ["core/config.ts"],
       "hypothesis": true,
-      "allow": [
-        "core/brain/policy",
-        "core/brain/secrets",
-        "core/fs",
-        "core/paths",
-        "core/store-engine",
-        "core/text"
-      ]
+      "allow": ["core/brain/policy", "core/brain/secrets", "core/fs", "core/paths"],
+      "intended": ["core/store-engine", "core/text"]
     },
     {
       "name": "core/brain/sessions",
@@ -663,8 +656,10 @@
         "core/brain/notes",
         "core/brain/policy",
         "core/claims",
+        "core/fs",
         "core/paths",
-        "core/rules"
+        "core/rules",
+        "core/runtime"
       ],
       "intended": [
         "core/audit",
@@ -672,9 +667,7 @@
         "core/delivery",
         "core/dream",
         "core/egress",
-        "core/fs",
         "core/integrity",
-        "core/runtime",
         "core/search",
         "core/snapshots",
         "core/sources",
@@ -684,6 +677,24 @@
       ]
     },
     {
+      "name": "core/pages",
+      "layer": "host",
+      "tier": 1,
+      "units": ["core/pages"],
+      "groups": [],
+      "hypothesis": true,
+      "allow": [
+        "core/board",
+        "core/brain/policy",
+        "core/fs",
+        "core/paths",
+        "core/pulse",
+        "core/runtime",
+        "core/text"
+      ],
+      "intended": ["core/integrity", "core/store-engine", "core/store-migration", "core/view"]
+    },
+    {
       "name": "core/maintenance",
       "layer": "host",
       "tier": 1,
@@ -691,24 +702,27 @@
       "units": ["core/maintenance"],
       "groups": [],
       "allow": [
-        "core/audit",
         "core/board",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/dream",
         "core/fs",
         "core/integrity",
+        "core/pages",
         "core/paths",
         "core/pulse",
-        "core/repairs",
         "core/runtime",
         "core/search",
-        "core/snapshots",
-        "core/store-engine",
         "core/store-migration",
-        "core/text",
         "core/topics",
         "core/view"
+      ],
+      "intended": [
+        "core/audit",
+        "core/brain/secrets",
+        "core/repairs",
+        "core/snapshots",
+        "core/store-engine",
+        "core/text"
       ]
     },
     {
@@ -718,13 +732,12 @@
       "units": ["core/project-history"],
       "groups": [],
       "hypothesis": true,
-      "allow": [
+      "allow": ["core/brain/policy", "core/runtime"],
+      "intended": [
         "core/audit",
-        "core/brain/policy",
         "core/fs",
         "core/graph",
         "core/paths",
-        "core/runtime",
         "core/sources",
         "core/store-engine"
       ]
@@ -745,6 +758,8 @@
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/project-history",
+        "core/runtime",
         "core/search",
         "core/text",
         "core/topics"
@@ -753,31 +768,10 @@
         "core/board",
         "core/delivery",
         "core/egress",
-        "core/project-history",
-        "core/runtime",
         "core/sources",
         "core/store-engine",
         "core/view"
       ]
-    },
-    {
-      "name": "core/pages",
-      "layer": "host",
-      "tier": 1,
-      "units": ["core/pages"],
-      "groups": [],
-      "hypothesis": true,
-      "allow": [
-        "core/board",
-        "core/brain/policy",
-        "core/fs",
-        "core/paths",
-        "core/pulse",
-        "core/runtime",
-        "core/store-engine",
-        "core/text"
-      ],
-      "intended": ["core/integrity", "core/maintenance", "core/store-migration", "core/view"]
     },
     {
       "name": "core/serving",
@@ -789,21 +783,16 @@
       "allow": [
         "core/brain/secrets",
         "core/install",
-        "core/paths",
-        "core/pulse",
-        "core/rules",
-        "core/text"
-      ],
-      "intended": [
-        "core/brain/sessions",
-        "core/delivery",
-        "core/graph",
         "core/maintenance",
         "core/pages",
+        "core/paths",
         "core/project-history",
+        "core/pulse",
+        "core/rules",
         "core/runtime",
-        "core/store-engine"
-      ]
+        "core/text"
+      ],
+      "intended": ["core/brain/sessions", "core/delivery", "core/graph", "core/store-engine"]
     },
     {
       "name": "cli",

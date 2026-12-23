@@ -437,7 +437,6 @@
 {"rule":"D1","file":"tests/hooks/pulse-reply.test.ts","target":"src/core/pulse/notice-rule.ts"}
 {"rule":"D1","file":"tests/hooks/pulse-session-end.test.ts","target":"src/core/pulse/constants.ts"}
 {"rule":"D1","file":"tests/hooks/pulse-session-end.test.ts","target":"src/core/pulse/fold.ts"}
-{"rule":"D1","file":"tests/hooks/pulse-watch-start.test.ts","target":"src/core/pulse/constants.ts"}
 {"rule":"D1","file":"tests/hooks/stop-log-guardrail.test.ts","target":"src/core/pulse/handler.ts"}
 {"rule":"D1","file":"tests/hooks/stop-log-guardrail.test.ts","target":"src/core/pulse/snapshot.ts"}
 {"rule":"D1","file":"tests/mcp/brain-context-pulse.test.ts","target":"src/core/pulse/handler.ts"}

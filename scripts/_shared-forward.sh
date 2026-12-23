@@ -22,7 +22,7 @@ o2b_shared_forward() {
     [[ "${1:-}" == "mcp" && "${2:-}" == "shared" && "${3:-}" == "serve" ]]; then
     export BUN_GC_TIMER_DISABLE=1
     # Never the identity or secret of the session whose shell started it
-    # (SHARED_SESSION_ONLY_ENV in src/core/runtime/session-only-env.ts).
+    # (SHARED_SESSION_ONLY_ENV in src/core/runtime/connection-context.ts).
     unset OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE OPEN_SECOND_BRAIN_SESSION_ID CLAUDE_CODE_SESSION_ID \
       OPEN_SECOND_BRAIN_SESSION_ROLE OPEN_SECOND_BRAIN_LANE_ID OPEN_SECOND_BRAIN_WORK_ID \
       VAULT_AGENT_NAME

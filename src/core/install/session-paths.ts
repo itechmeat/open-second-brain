@@ -14,7 +14,8 @@
  * caller assembling a {@link HostContext} of its own.
  */
 
-import { resolveSessionRoots, RUNTIME_FACTS, type InstallTargetId } from "../runtime/host-facts.ts";
+import { RUNTIME_FACTS, resolveSessionRoots } from "../runtime/index.ts";
+import type { InstallTargetId } from "../paths/index.ts";
 import type { InstallEnv, SessionPathsResult } from "./types.ts";
 
 /**

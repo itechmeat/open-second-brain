@@ -62,7 +62,11 @@ export interface PulseBoardGroup
       | "readSettingsRecords"
       | "refreshPulse"
     >,
-    Pick<typeof import("./view-operations.ts"), "requirePulseViewOperations"> {}
+    Pick<typeof import("./constants.ts"), "PULSE_STREAM" | "pulseOneLine">,
+    Pick<
+      typeof import("./view-operations.ts"),
+      "requireMembers" | "requirePulseLaunchOperations" | "requirePulseViewOperations"
+    > {}
 
 /** How a snapshot is shown: sections, tally, deadlines, order, names, marks and strings. */
 export interface PulseListingGroup
@@ -100,8 +104,13 @@ export interface PulseOwnerGroup
       typeof import("./project-names.ts"),
       "clearPulseProjectName" | "pulseTrimName" | "writePulseProjectName"
     >,
-    Pick<typeof import("./project-order.ts"), "clearPulseProjectOrder" | "writePulseProjectOrder">,
     Pick<typeof import("./resolver.ts"), "listSpellingItems"> {}
+
+/** The owner's order of the projects, written from the board's page or a command. */
+export interface PulseOrderGroup extends Pick<
+  typeof import("./project-order.ts"),
+  "clearPulseProjectOrder" | "writePulseProjectOrder"
+> {}
 
 /** The owner's words in the transcript of the calling session. */
 export interface PulseQuoteGroup extends Pick<
@@ -153,10 +162,10 @@ export interface PulseAskGroup
     >,
     Pick<typeof import("./resolver.ts"), "TOKEN_PATTERN"> {}
 
-/** The wake signal of a listening watch service. */
+/** The wake signal of a listening watch service, and the folder of the board's device-local files. */
 export interface PulseWakeGroup extends Pick<
   typeof import("./wake-signal.ts"),
-  "pokePulseWake" | "pulseWakeHeld" | "pulseWakePath"
+  "pokePulseWake" | "pulseStateFolder" | "pulseWakeHeld" | "pulseWakePath"
 > {}
 
 /** The merge of the board's records. */
@@ -173,6 +182,7 @@ export interface PulseGroups {
   readonly board: PulseBoardGroup;
   readonly listing: PulseListingGroup;
   readonly owner: PulseOwnerGroup;
+  readonly order: PulseOrderGroup;
   readonly quote: PulseQuoteGroup;
   readonly seen: PulseSeenGroup;
   readonly dispatch: PulseDispatchGroup;
@@ -200,6 +210,7 @@ export interface PulseHandle {
   board(): Promise<PulseBoardGroup>;
   listing(): Promise<PulseListingGroup>;
   owner(): Promise<PulseOwnerGroup>;
+  order(): Promise<PulseOrderGroup>;
   quote(): Promise<PulseQuoteGroup>;
   seen(): Promise<PulseSeenGroup>;
   dispatch(): Promise<PulseDispatchGroup>;
@@ -261,17 +272,22 @@ export function openPulse(): PulseHandle {
       };
     },
     async board(): Promise<PulseBoardGroup> {
-      const [snapshot, viewOperations] = await Promise.all([
+      const [constants, snapshot, viewOperations] = await Promise.all([
+        import("./constants.ts"),
         import("./snapshot.ts"),
         import("./view-operations.ts"),
       ]);
       return {
+        PULSE_STREAM: constants.PULSE_STREAM,
+        pulseOneLine: constants.pulseOneLine,
         PulseBoardBusyError: snapshot.PulseBoardBusyError,
         pulseTurnReminderOn: snapshot.pulseTurnReminderOn,
         pulseViewWriterRole: snapshot.pulseViewWriterRole,
         readPulseSnapshot: snapshot.readPulseSnapshot,
         readSettingsRecords: snapshot.readSettingsRecords,
         refreshPulse: snapshot.refreshPulse,
+        requireMembers: viewOperations.requireMembers,
+        requirePulseLaunchOperations: viewOperations.requirePulseLaunchOperations,
         requirePulseViewOperations: viewOperations.requirePulseViewOperations,
       };
     },
@@ -308,16 +324,14 @@ export function openPulse(): PulseHandle {
       };
     },
     async owner(): Promise<PulseOwnerGroup> {
-      const [adopt, move, nameRule, projectNameRead, projectNames, projectOrder, resolver] =
-        await Promise.all([
-          import("./adopt.ts"),
-          import("./move.ts"),
-          import("./name-rule.ts"),
-          import("./project-name-read.ts"),
-          import("./project-names.ts"),
-          import("./project-order.ts"),
-          import("./resolver.ts"),
-        ]);
+      const [adopt, move, nameRule, projectNameRead, projectNames, resolver] = await Promise.all([
+        import("./adopt.ts"),
+        import("./move.ts"),
+        import("./name-rule.ts"),
+        import("./project-name-read.ts"),
+        import("./project-names.ts"),
+        import("./resolver.ts"),
+      ]);
       return {
         adoptPulseGroup: adopt.adoptPulseGroup,
         movePulseItem: move.movePulseItem,
@@ -326,9 +340,14 @@ export function openPulse(): PulseHandle {
         clearPulseProjectName: projectNames.clearPulseProjectName,
         pulseTrimName: projectNames.pulseTrimName,
         writePulseProjectName: projectNames.writePulseProjectName,
+        listSpellingItems: resolver.listSpellingItems,
+      };
+    },
+    async order(): Promise<PulseOrderGroup> {
+      const projectOrder = await import("./project-order.ts");
+      return {
         clearPulseProjectOrder: projectOrder.clearPulseProjectOrder,
         writePulseProjectOrder: projectOrder.writePulseProjectOrder,
-        listSpellingItems: resolver.listSpellingItems,
       };
     },
     async quote(): Promise<PulseQuoteGroup> {
@@ -391,6 +410,7 @@ export function openPulse(): PulseHandle {
       const wakeSignal = await import("./wake-signal.ts");
       return {
         pokePulseWake: wakeSignal.pokePulseWake,
+        pulseStateFolder: wakeSignal.pulseStateFolder,
         pulseWakeHeld: wakeSignal.pulseWakeHeld,
         pulseWakePath: wakeSignal.pulseWakePath,
       };

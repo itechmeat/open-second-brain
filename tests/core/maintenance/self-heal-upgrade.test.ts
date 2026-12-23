@@ -18,7 +18,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { brainDirs, brainManualPath } from "../../../src/core/brain/paths.ts";
 import * as upgradeModule from "../../../src/core/maintenance/upgrade.ts";
-import { planUpgrade } from "../../../src/core/maintenance/upgrade.ts";
+import { planUpgrade, runSelfHealUpgrade } from "../../helpers/upgrade.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   holdMigrationGate,
@@ -29,7 +29,6 @@ import * as gateModule from "../../../src/core/migration-gate.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { ensureVaultCurrent, SELF_HEAL_UPGRADE_SPAWN } from "../../helpers/ensure-current.ts";
 import {
-  runSelfHealUpgrade,
   SELF_HEAL_UPGRADE_OUTCOME,
   SELF_HEAL_UPGRADE_SURFACE,
 } from "../../../src/core/maintenance/self-heal-upgrade.ts";
@@ -480,8 +479,8 @@ describe("a vault removed while the worker runs", () => {
 
   test("between the plan and the rewrite: nothing is written, no directory recreated", () => {
     makeManualStale();
-    const spy = spyOn(upgradeModule, "planUpgrade").mockImplementationOnce((v) => {
-      const plan = realPlan(v);
+    const spy = spyOn(upgradeModule, "planUpgrade").mockImplementationOnce((...args) => {
+      const plan = realPlan(...args);
       rmSync(vault, { recursive: true, force: true });
       return plan;
     });
@@ -562,8 +561,8 @@ describe("the worker applies the plan it computed", () => {
     makeManualStale();
     const realPlan = upgradeModule.planUpgrade;
     const plans: upgradeModule.UpgradePlan[] = [];
-    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((v) => {
-      const plan = realPlan(v);
+    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((...args) => {
+      const plan = realPlan(...args);
       plans.push(plan);
       return plan;
     });
@@ -584,8 +583,8 @@ describe("the worker applies the plan it computed", () => {
   test("a drift between its plan and its apply is recorded as a failure, the edit kept", () => {
     makeManualStale();
     const realPlan = upgradeModule.planUpgrade;
-    const spy = spyOn(upgradeModule, "planUpgrade").mockImplementationOnce((v) => {
-      const plan = realPlan(v);
+    const spy = spyOn(upgradeModule, "planUpgrade").mockImplementationOnce((...args) => {
+      const plan = realPlan(...args);
       writeFileSync(brainManualPath(vault), "hand edit after the plan\n");
       return plan;
     });

@@ -77,7 +77,7 @@ extern char **environ;
 
 /*
  * Variables that name one session, its agent or its secret, never the shared
- * process (SHARED_SESSION_ONLY_ENV in src/core/runtime/session-only-env.ts; a test holds
+ * process (SHARED_SESSION_ONLY_ENV in src/core/runtime/connection-context.ts; a test holds
  * the two lists equal): removed from the environment the shared process starts
  * with, so the first session's identity is not the process's own.
  */

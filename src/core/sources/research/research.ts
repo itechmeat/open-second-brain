@@ -69,7 +69,7 @@ import { privateWithheld } from "../../store/caller-reach.ts";
 import { assertCreateMatchAtReach } from "../../store/lane-reach-guard.ts";
 import { laneLockTarget } from "../../store/lane-fold-cache.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 
 export { BRAVE_API_KEY_ENV, BRAVE_PROVIDER_NAME, TAVILY_API_KEY_ENV, TAVILY_PROVIDER_NAME };
 export type { ProviderSearchResult, ResearchProvider };

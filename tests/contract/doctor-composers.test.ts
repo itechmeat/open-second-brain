@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as commands from "../../src/cli/brain/helpers.ts";
+import { openBoard } from "../../src/core/board/index.ts";
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
@@ -21,6 +22,7 @@ import { openSearch } from "../../src/core/search/index.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import { openTopics } from "../../src/core/topics/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
+import { openView } from "../../src/core/view/index.ts";
 import * as tools from "../../src/mcp/rule-claims-operations.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -45,7 +47,9 @@ const OWNERS: Readonly<Record<string, Members>> = {
   upkeep: await openUpkeep().groups("payloads", "staleDependencies", "storageSizes"),
   storeMigration: await openStoreMigration().groups("diagnostics", "report", "sizes"),
   dream: await openDream().diagnostics(),
-  topics: await openTopics().titles(),
+  topics: await openTopics().groups("titles", "viewWriter"),
+  board: await openBoard().groups("names", "health"),
+  view: await openView().writerFacts(),
   decisionModel: await openDecisionModel().groups("config", "egress"),
   links: await openLinkGraph().groups("backlinks", "sessionRefs"),
   notes: { ...notes, markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR },

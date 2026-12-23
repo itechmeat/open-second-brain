@@ -56,8 +56,8 @@
 
 import { hostProbeCommand, NO_HANDSHAKE_NOTE } from "./host-probe.ts";
 import { writtenToolProfile } from "./payload-host.ts";
-import { RUNTIME_FACTS, TOOL_CEILING_KIND, type InstallTargetId } from "../runtime/host-facts.ts";
-import { BrainConfigError } from "../paths/index.ts";
+import { RUNTIME_FACTS, TOOL_CEILING_KIND } from "../runtime/index.ts";
+import { BrainConfigError, type InstallTargetId } from "../paths/index.ts";
 import type { InstallAdapter, InstallEnv, McpPayload } from "./types.ts";
 
 /**

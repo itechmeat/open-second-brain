@@ -41,11 +41,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { deviceTokenStorePath } from "../brain/secrets/device-token-path.ts";
-import type { OwnerProtection } from "../paths/index.ts";
+import type { deviceTokenStorePath, tokenStorePath } from "../brain/secrets/index.ts";
+import { requireMembers, type OwnerProtection } from "../paths/index.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { restrictToOwner } from "./owner-acl.ts";
-import { tokenStorePath } from "../brain/secrets/store.ts";
 import { discoverConfig, privateConfigMode } from "../config.ts";
 import {
   atomicCopyFileSync,
@@ -58,6 +57,12 @@ const TOKEN_COPY_NOTE = "device-tokens.json";
 
 const sha256 = (path: string): string =>
   createHash("sha256").update(readFileSync(path)).digest("hex");
+
+/** Where the token map of a vault and its copy on this device lie, from the door of the secrets. */
+export interface TokenMapPaths {
+  readonly tokenStorePath: typeof tokenStorePath;
+  readonly deviceTokenStorePath: typeof deviceTokenStorePath;
+}
 
 /** What became of the vault's MCP token map. */
 export type DeviceTokenPlacement =
@@ -183,10 +188,16 @@ export function placeDeviceTokens(
   vault: string,
   configPath: string,
   migrationDir: string,
+  paths: TokenMapPaths,
 ): DeviceTokenPlacement {
-  const source = tokenStorePath(vault, restrictToOwner);
+  requireMembers(
+    paths,
+    ["tokenStorePath", "deviceTokenStorePath"],
+    "the placing of the MCP token map",
+  );
+  const source = paths.tokenStorePath(vault, restrictToOwner);
   if (!existsSync(source)) return { status: "none" };
-  const target = deviceTokenStorePath(configPath);
+  const target = paths.deviceTokenStorePath(configPath);
   const noted = readTokenNote(migrationDir);
   let aside: string | null = null;
   if (existsSync(target)) {

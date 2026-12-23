@@ -59,7 +59,7 @@ import { readGitWorkspaceIdentity } from "../project-history/git/reader.ts";
 import { type DegradationNotice, formatDegradationNotice } from "../integrity/index.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
-import type { OwnerProtection } from "./secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import {
   requirePolicyOperations,
   type PlatformDirsEnv,

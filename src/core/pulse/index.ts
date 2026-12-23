@@ -19,6 +19,7 @@ export type {
   PulseQuoteGroup,
   PulseSeenGroup,
   PulseDispatchGroup,
+  PulseOrderGroup,
   PulseOutdatedGroup,
   PulseAskGroup,
   PulseWakeGroup,

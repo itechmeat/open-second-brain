@@ -48,13 +48,24 @@ export const BOARD_GROUP_MEMBERS: Readonly<
     "./projection-rows.ts": ["MARK_CONFLICT", "MARK_LOOKS_DONE"],
     "./projection.ts": ["buildBoard"],
   },
+  dreamWork: {
+    "./board-candidates-operation.ts": ["boardCandidatesOperation"],
+    "./board-questions-operations.ts": ["boardRouteOperation", "boardSameOperation"],
+  },
+  page: {
+    "./read.ts": ["boardHeld", "boardTopicFoldOf"],
+    "./render-text.ts": ["CAPTURE_HEALTH_PLACEHOLDER", "facts"],
+    "./show-answer.ts": ["levelSelector", "parseBoardLevel", "showBoardAnswer"],
+  },
 };
 
 /** The constants the door forwards from `constants.ts`. */
 export const BOARD_DOOR_CONSTANTS: ReadonlyArray<string> = [
   "BOARD_ACTIONS",
+  "BOARD_COLUMNS",
   "BOARD_FENCE_ORIGIN",
   "BOARD_NEEDS_PRIVATE",
+  "BOARD_OPEN_TARGET",
   "BOARD_READY_HEADING",
   "BOARD_READY_ORIGIN",
   "BOARD_SLICES",
@@ -62,12 +73,15 @@ export const BOARD_DOOR_CONSTANTS: ReadonlyArray<string> = [
   "COLUMN_DOING",
   "COLUMN_TODO",
   "COLUMN_WAITING",
+  "NEVER_OPENED",
   "ORIGIN_KINDS",
+  "REFUSAL_HTML_REFUSED",
   "REFUSAL_LOCAL_ONLY",
   "REFUSAL_NEEDS_PRIVATE",
   "SESSION_BLOCK_MAX_CHARS",
   "VIEW_RENDER_KIND",
   "WAITING_ON",
+  "columnLabel",
 ];
 
 /** The types the door forwards, by the file that declares each. */

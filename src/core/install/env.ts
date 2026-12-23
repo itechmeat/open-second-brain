@@ -12,7 +12,7 @@
  * layer they share; nothing here writes to stdout or exits.
  */
 
-import { callerCwd } from "../runtime/connection-context.ts";
+import { callerCwd } from "../runtime/index.ts";
 import { homedir } from "node:os";
 
 import { discoverConfig } from "../config.ts";

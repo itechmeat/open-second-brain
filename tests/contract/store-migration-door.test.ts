@@ -1,8 +1,9 @@
 /**
  * The public surface of the door of `core/store-migration`: the door exports
  * the opener `openStoreMigration` and type names only, each type forwarded
- * from the file that declares it. Every operation is a member of exactly one
- * group, the identical binding its file declares. A shipped file outside the
+ * from the file that declares it. Every operation is a member of a group, the
+ * identical binding its file declares; the members a second group holds as well
+ * are listed. A shipped file outside the
  * module reaches it through the door, or keeps an edge pinned here with the
  * reason it stays and what ends it.
  */
@@ -22,7 +23,20 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/store-migration/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 53;
+const MEMBER_COUNT = 79;
+
+/**
+ * The members two groups hold: what a start of a worker takes with its own,
+ * and the two reads of the upgrade lock the diagnostics take without the rest.
+ */
+const SHARED = [
+  "AUTO_MIGRATION_LOCK_JUDGE",
+  "autoMigrationWorkerLogPath",
+  "beginWorkerLogAttempt",
+  "readSelfHealUpgradeLock",
+  "selfHealUpgradeLockPath",
+  "workerLogAttemptHeader",
+];
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(STORE_MIGRATION_GROUPS).flatMap((files) =>
   Object.values(files).flat(),
@@ -55,12 +69,6 @@ const RECORDED: Readonly<Record<string, string>> = {
   "src/core/delivery/store-status.ts -> auto-report.ts": READER,
   "src/core/delivery/store-status.ts -> cohort-here.ts": READER,
   "src/core/delivery/store-status.ts -> relocation-surface.ts": READER,
-  "src/core/maintenance/ensure-current.ts -> auto-removal-notice.ts": START,
-  "src/core/maintenance/ensure-current.ts -> auto-state.ts": START,
-  "src/core/maintenance/ensure-current.ts -> gate-state.ts": START,
-  "src/core/maintenance/ensure-current.ts -> worker-log.ts": START,
-  "src/core/maintenance/self-heal-upgrade-state.ts -> upgrade-state.ts": AT_LOAD,
-  "src/core/maintenance/self-heal-upgrade.ts -> upgrade-state.ts": AT_LOAD,
   "src/core/repairs/start.ts -> detached-launcher.ts": AT_LOAD,
 };
 
@@ -118,7 +126,9 @@ describe("the door of core/store-migration", () => {
   });
 
   test("each group holds exactly its members, each the binding its file declares", async () => {
-    expect([members.length, new Set(members).size]).toEqual([MEMBER_COUNT, MEMBER_COUNT]);
+    expect(new Set(members).size).toBe(MEMBER_COUNT);
+    const twice = members.filter((name, at) => members.indexOf(name) !== at);
+    expect(sorted(twice)).toEqual(SHARED);
     const handle = openStoreMigration() as unknown as Record<
       string,
       () => Promise<Readonly<Record<string, unknown>>>

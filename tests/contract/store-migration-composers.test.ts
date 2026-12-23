@@ -115,7 +115,6 @@ describe("each composer hands over the operation its owner exports", () => {
     const composed = await storeMigrationHost();
     same(composed, {
       ...COPIES,
-      placeDeviceTokens: deviceConfig.placeDeviceTokens,
       writeDeviceSettings: deviceConfig.writeDeviceSettings,
       permissionWarningSink: permissionWarningSinkFor,
     });
@@ -290,7 +289,7 @@ describe("the policy operations of the migration answer as their owner does", ()
 const OWNERS: Readonly<Record<string, ReadonlyArray<string>>> = {
   copyOwnerOnly: ["brain/secrets/owner-copy.ts", "brain/secrets/index.ts"],
   ensureOwnerOnlyRoot: ["brain/secrets/owner-copy.ts", "brain/secrets/index.ts"],
-  restrictToOwner: ["runtime/owner-acl.ts"],
+  restrictToOwner: ["runtime/owner-acl.ts", "runtime/index.ts"],
   placeDeviceTokens: ["runtime/device-config.ts"],
   handBackDeviceTokens: ["runtime/device-config.ts"],
   removeDeviceTokens: ["runtime/device-config.ts"],

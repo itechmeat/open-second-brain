@@ -48,21 +48,29 @@ import {
   brainManualPath,
   vaultRelative,
 } from "../brain/paths.ts";
-import {
-  BrainConfigError,
-  DEFAULT_BRAIN_CONFIG,
-  loadBrainConfig,
-} from "../brain/policy/config-exports.ts";
+import type { PolicySettingReadsGroup } from "../brain/policy/index.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
 import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
 import { manualRevisionAhead, renderBrainManualFor } from "../brain/manifest.ts";
-import { isoSecond } from "../brain/time.ts";
+import {
+  BRAIN_CONFIG_SCHEMA_VERSION,
+  BrainConfigError,
+  isoSecondAt,
+  MissingOperationError,
+  requirePolicyOperations,
+} from "../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 
 // ----- Public types --------------------------------------------------------
+
+/** The strict read of the settings file, from the group `settingReads` of the policy door. */
+export type UpgradeReads = Pick<PolicySettingReadsGroup, "loadBrainConfig">;
+
+/** What the manual page reads of a configuration. */
+const MANUAL_CONFIG = { schema_version: BRAIN_CONFIG_SCHEMA_VERSION };
 
 export type UpgradeFileStatus = "noop" | "update" | "error";
 
@@ -114,10 +122,11 @@ export interface UpgradeApplyResult {
   readonly files_updated: ReadonlyArray<string>;
 }
 
-export interface ApplyUpgradeOptions {
+export interface ApplyUpgradeOptions extends Partial<UpgradeReads> {
   /**
    * The plan to apply - the one the operator was shown, or the one the
-   * self-heal worker computed. Absent, `applyUpgrade` plans itself.
+   * self-heal worker computed. Absent, `applyUpgrade` plans itself and
+   * needs `loadBrainConfig` for it.
    */
   readonly plan?: UpgradePlan;
   readonly agent?: string;
@@ -158,14 +167,20 @@ export class BrainUpgradeError extends Error {
  * `_BRAIN.md`. This is the order the CLI renders the per-file diff
  * so the operator's eye lands at the same spot on every run.
  */
-export function planUpgrade(vault: string, configPath: string = defaultConfigPath()): UpgradePlan {
+export function planUpgrade(
+  vault: string,
+  configPath: string | undefined,
+  reads: UpgradeReads,
+): UpgradePlan {
+  requirePolicyOperations(reads, ["loadBrainConfig"], "the plan of a Brain upgrade");
+  configPath ??= defaultConfigPath();
   const files: UpgradeFilePlan[] = [
-    planBrainYaml(vault, configPath),
+    planBrainYaml(vault, configPath, reads),
     planManagedPath(
       vault,
       brainManualPath(vault),
       vaultRelative(brainManualPath(vault), vault),
-      (existing) => renderBrainManualFor(vault, existing, DEFAULT_BRAIN_CONFIG),
+      (existing) => renderBrainManualFor(vault, existing, MANUAL_CONFIG),
       manualRevisionAhead,
     ),
     ...planCorruptedPreferences(vault),
@@ -246,10 +261,13 @@ export function upgradeBlockedByStore(vault: string, configPath?: string): boole
 }
 
 export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeApplyResult {
+  if (opts.plan === undefined) {
+    requirePolicyOperations(opts, ["loadBrainConfig"], "a Brain upgrade without a plan");
+  }
   if (upgradeBlockedByStore(vault, opts.configPath)) throw new BrainUpgradeStoreOnlyError();
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertVaultIdentityForWrite(vault);
-  const plan = opts.plan ?? planUpgrade(vault, opts.configPath);
+  const plan = opts.plan ?? planUpgrade(vault, opts.configPath, opts as UpgradeReads);
   // The seal is checked FIRST - before the error rows, the no-op
   // return, the byte-drift check and the snapshot. A plan object that
   // fails its own digest is a plan somebody edited after it was shown;
@@ -347,7 +365,7 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   const agent = opts.agent ?? resolveAgentName(defaultConfigPathOrEmpty());
   try {
     appendLogEvent(vault, {
-      timestamp: isoSecond(now),
+      timestamp: isoSecondAt({ nowMs: now.getTime() }),
       eventType: BRAIN_LOG_EVENT_KIND.upgrade,
       body: {
         run_id: runId,
@@ -456,7 +474,11 @@ function snapshotRefusesLink(vault: string, path: string): boolean {
   return false;
 }
 
-function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
+function planBrainYaml(
+  vault: string,
+  configPath: string,
+  { loadBrainConfig }: UpgradeReads,
+): UpgradeFilePlan {
   const path = brainConfigPath(vault);
   const rel = vaultRelative(path, vault);
   let before: string;
@@ -480,6 +502,7 @@ function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
   try {
     loadBrainConfig(vault, configPath);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     if (err instanceof BrainConfigError) {
       return makeError(rel, err.message);
     }

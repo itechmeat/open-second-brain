@@ -54,6 +54,7 @@ import {
   AGENT_INSTRUCTION_FILES,
   CANONICAL_WRITEBACK_BLOCK_BODY,
   HOST_INSTRUCTION_PRECEDENCE,
+  type InstallTargetId,
 } from "../paths/index.ts";
 import { renderUnifiedDiff } from "../diff.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -68,7 +69,6 @@ import {
   writeRulesBlock,
 } from "./rules-block.ts";
 import type { InstallEnv } from "./types.ts";
-import type { InstallTargetId } from "../runtime/host-facts.ts";
 import { machineStatePath } from "../state/machine-state.ts";
 
 // ----- Target mapping -------------------------------------------------------

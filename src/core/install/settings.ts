@@ -59,13 +59,14 @@
 
 import { discoverConfig, resolveDefaultConfigPath } from "../config.ts";
 import {
-  requirePolicyOperations,
   BRAIN_INSTALL_DEFAULTS,
   INSTALL_HOOK_TIMEOUT_SECONDS_MAX,
   INSTALL_HOOK_TIMEOUT_SECONDS_MIN,
   INSTALL_TOOL_PROFILE_NAMES,
+  type InstallTargetId,
+  requirePolicyOperations,
 } from "../paths/index.ts";
-import { RUNTIME_FACTS, type InstallTargetId } from "../runtime/host-facts.ts";
+import { RUNTIME_FACTS } from "../runtime/index.ts";
 import { CONFIG_ORIGIN, parseInteger, type ConfigOrigin } from "../validate.ts";
 import type { BrainInstallConfig } from "../brain/types.ts";
 import type { InstallBlockReader, InstallEnv } from "./types.ts";

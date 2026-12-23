@@ -45,9 +45,12 @@
 import { createHash } from "node:crypto";
 
 import { privateWithheld } from "../store/caller-reach.ts";
-import { BOARD_COLUMNS, columnLabel } from "../board/constants.ts";
+import { BOARD_COLUMNS, columnLabel, openBoard } from "../board/index.ts";
 import type { TextItem } from "../board/index.ts";
-import { CAPTURE_HEALTH_PLACEHOLDER, facts } from "../board/render-text.ts";
+
+// The renderer is synchronous, so what it shares with the text of the board is
+// loaded with this file, through the door of the board.
+const { CAPTURE_HEALTH_PLACEHOLDER, facts } = await openBoard().page();
 
 /**
  * The page's one script (design D20.3): it reloads the page from its file

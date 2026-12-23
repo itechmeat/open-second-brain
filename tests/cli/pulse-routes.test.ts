@@ -48,11 +48,11 @@ const ROUTES: ReadonlyArray<{
   /** The figure before the door. */
   readonly base: number;
 }> = [
-  { args: ["list", "--json"], exitCode: 0, pin: 375, base: 471 },
-  { args: ["show", "zz1"], exitCode: 1, pin: 375, base: 471 },
-  { args: ["watch", "status", "--json"], exitCode: 0, pin: 375, base: 471 },
-  { args: ["trigger", "run"], exitCode: 0, dispatcher: true, pin: 365, base: 471 },
-  { args: ["trigger", "test"], exitCode: 1, dispatcher: true, pin: 365, base: 471 },
+  { args: ["list", "--json"], exitCode: 0, pin: 372, base: 471 },
+  { args: ["show", "zz1"], exitCode: 1, pin: 372, base: 471 },
+  { args: ["watch", "status", "--json"], exitCode: 0, pin: 372, base: 471 },
+  { args: ["trigger", "run"], exitCode: 0, dispatcher: true, pin: 363, base: 471 },
+  { args: ["trigger", "test"], exitCode: 1, dispatcher: true, pin: 363, base: 471 },
 ];
 
 let template: Fixture;

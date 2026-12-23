@@ -35,7 +35,7 @@ import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join, resolve, win32 } from "node:path";
 
 import type { BoardOpenCommand, OpenerProgram, OpenResult } from "../board/index.ts";
-import { BOARD_OPEN_TARGET } from "../board/machine-settings.ts";
+import { BOARD_OPEN_TARGET } from "../board/index.ts";
 
 export type { OpenerProgram, OpenResult };
 

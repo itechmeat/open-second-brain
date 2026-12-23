@@ -46,7 +46,7 @@ import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { plantAgentToken } from "../../../helpers/mcp-tokens.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import type { OwnerProtection } from "../../../../src/core/brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../../../../src/core/paths/index.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 
 let tempRoot: string;

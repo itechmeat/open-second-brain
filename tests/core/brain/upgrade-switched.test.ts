@@ -9,15 +9,14 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 
 import {
-  applyUpgrade,
   BrainUpgradeError,
   BrainUpgradeStoreOnlyError,
   upgradeBlockedByStore,
 } from "../../../src/core/maintenance/upgrade.ts";
+import { applyUpgrade, runSelfHealUpgrade } from "../../helpers/upgrade.ts";
 import { brainConfigPath, brainManualPath } from "../../../src/core/brain/paths.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { ensureVaultCurrent } from "../../helpers/ensure-current.ts";
-import { runSelfHealUpgrade } from "../../../src/core/maintenance/self-heal-upgrade.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";

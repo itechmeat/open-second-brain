@@ -8,15 +8,13 @@
 import type { ViewTargetHost } from "../paths/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { BoardTopicFold } from "./fold-types.ts";
-import type { REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
+import type {
+  REFUSAL_HTML_REFUSED,
+  REFUSAL_LOCAL_ONLY,
+  REFUSAL_NEEDS_PRIVATE,
+} from "./constants.ts";
 import type { BoardOpenCommand } from "./machine-settings.ts";
 import type { BoardReadContext, BoardShowRequest, BoardShown } from "./show-answer.ts";
-
-/** The refusal of a page folder in the vault, the store or the view folder. */
-export const REFUSAL_HTML_REFUSED = "html-refused";
-
-/** The stamp of a page that no `open` has stamped yet: older than every reuse window. */
-export const NEVER_OPENED = "1970-01-01T00:00:00.000Z";
 
 /**
  * The open stamp: when the page was last opened, with

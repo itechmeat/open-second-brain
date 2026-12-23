@@ -81,6 +81,18 @@ export interface DreamOwnerGroup
       "configuredAgentName" | "describeDreamOwnerStatus" | "dreamOwnerStatus"
     > {}
 
+/** The owner step of a session start: the hand-over of a pending transfer, and nothing else of the role. */
+export interface DreamOwnerStepGroup extends Pick<
+  typeof import("./owner/gate.ts"),
+  "maintainDreamOwner"
+> {}
+
+/** The registry of the shared queue alone, for the host file that registers the operations of the board. */
+export interface DreamRegistryGroup extends Pick<
+  typeof import("./queue/operations.ts"),
+  "registerDreamWorkOperation"
+> {}
+
 /** The creation group: the claim made with a new store. */
 export interface DreamCreationGroup extends Pick<
   typeof import("./owner/create.ts"),
@@ -274,6 +286,8 @@ export interface DreamGroups {
   readonly step: DreamStepGroup;
   readonly staged: DreamStagedGroup;
   readonly owner: DreamOwnerGroup;
+  readonly ownerStep: DreamOwnerStepGroup;
+  readonly registry: DreamRegistryGroup;
   readonly creation: DreamCreationGroup;
   readonly run: DreamRunGroup;
   readonly dayLook: DreamDayLookGroup;
@@ -383,6 +397,18 @@ export function openDream(): DreamHandle {
         configuredAgentName: ownerStatus.configuredAgentName,
         describeDreamOwnerStatus: ownerStatus.describeDreamOwnerStatus,
         dreamOwnerStatus: ownerStatus.dreamOwnerStatus,
+      };
+    },
+    async ownerStep(): Promise<DreamOwnerStepGroup> {
+      const ownerGate = await import("./owner/gate.ts");
+      return {
+        maintainDreamOwner: ownerGate.maintainDreamOwner,
+      };
+    },
+    async registry(): Promise<DreamRegistryGroup> {
+      const queueOperations = await import("./queue/operations.ts");
+      return {
+        registerDreamWorkOperation: queueOperations.registerDreamWorkOperation,
       };
     },
     async creation(): Promise<DreamCreationGroup> {

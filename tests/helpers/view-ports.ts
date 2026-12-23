@@ -4,7 +4,7 @@
  */
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 

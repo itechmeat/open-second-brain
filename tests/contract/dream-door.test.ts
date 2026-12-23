@@ -47,11 +47,13 @@ const SHARED: Record<string, string[]> = {
   dreamDayStatus: ["dayStatus", "diagnostics"],
   dreamOwnerStatus: ["owner", "diagnostics"],
   dreamQueueOn: ["queue", "executor"],
+  maintainDreamOwner: ["owner", "ownerStep"],
   openDreamOwnerStore: ["owner", "executor"],
   queueStatus: ["queueStatus", "diagnostics"],
   readDreamAgentLastRun: ["agent", "diagnostics"],
   readDreamOwner: ["owner", "queue", "executor"],
   readDreamWork: ["queue", "executor"],
+  registerDreamWorkOperation: ["registry", "queue"],
   requireDreamScanOperations: ["scan", "diagnostics"],
   resolveDreamAgentConfig: ["agent", "diagnostics"],
   waitingByOperation: ["queueStatus", "diagnostics"],
@@ -65,9 +67,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "one file of a larger group": {
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
-  "registration of the board": {
-    "src/core/maintenance/board-dream-work.ts": ["queue/operations.ts"],
-  },
   "read at load": {
     "src/core/brain/index.ts": ["dream-gates.ts", "dream-step.ts"],
     "src/core/delivery/digest-brief.ts": ["dream-workrun.ts"],
@@ -76,7 +75,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   },
   "start path": {
     "hooks/active-inject.ts": ["trigger/check.ts", "trigger/constants.ts"],
-    "src/core/maintenance/ensure-current.ts": ["owner/gate.ts"],
   },
   "error table": {
     "src/mcp/tool-error-codes.ts": ["owner/gate.ts", "replay/behind.ts"],

@@ -586,7 +586,6 @@ const PLACES: ReadonlyArray<Place> = [
       ensureVaultCurrent(env.vault, {
         ...host,
         searchOperations: failingPort(error),
-        storeMigrationHost: () => ({}) as never,
         background: false,
         configPath,
       } as never),
@@ -710,6 +709,7 @@ describe("the open after a repair that failed", () => {
 
 /** The catches that let a missing operation through, by file: a lost one lets a refusal read as an answer. */
 const RETHROWS: Readonly<Record<string, number>> = {
+  "hooks/active-inject.ts": 1,
   "hooks/hygiene-digest.ts": 1,
   "hooks/nav-inject.ts": 1,
   "src/cli/brain/verbs/digest.ts": 1,
@@ -767,7 +767,10 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-selftest.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
   "src/core/install/update.ts": 1,
-  "src/core/maintenance/ensure-current.ts": 2,
+  "src/core/maintenance/ensure-current.ts": 6,
+  "src/core/maintenance/pulse-operations.ts": 1,
+  "src/core/maintenance/self-heal-upgrade.ts": 1,
+  "src/core/maintenance/upgrade.ts": 1,
   "src/core/pages/pulse/watch-state.ts": 2,
   "src/core/pulse/outdated-facts.ts": 1,
   "src/core/rules/trust/operator-summary.ts": 1,

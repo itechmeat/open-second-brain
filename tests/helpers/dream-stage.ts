@@ -5,7 +5,7 @@ import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream-stage.ts";
 import { testBoard } from "./board-dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import { testDreamOperations } from "./dream-operations.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { TRANSITION_IMPORT } from "./store-migration-operations.ts";

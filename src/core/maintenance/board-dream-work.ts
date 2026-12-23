@@ -4,7 +4,7 @@
  * operation: the launched agent reads a range of a session's turns and
  * names candidates), `board-same` and `board-route` (closed questions with
  * an `ask` and no `use`: only the launched agent answers them). They are
- * registered when this module loads, as `src/core/topics/decide-operations.ts`
+ * registered when this module loads (an importer waits for it), as `src/core/topics/decide-operations.ts`
  * registers the topic operations. The fold of the shared queue reads an
  * item's traits from the registry and folds an operation this process never
  * registered with the default `cancel` predecessor instead of its own
@@ -23,9 +23,13 @@
  * again (design D8 "One terminal path").
  */
 
-import { registerDreamWorkOperation } from "../dream/queue/operations.ts";
-import { boardCandidatesOperation } from "../board/board-candidates-operation.ts";
-import { boardRouteOperation, boardSameOperation } from "../board/board-questions-operations.ts";
+import { openBoard } from "../board/index.ts";
+import { openDream } from "../dream/index.ts";
+
+const [
+  { registerDreamWorkOperation },
+  { boardCandidatesOperation, boardRouteOperation, boardSameOperation },
+] = await Promise.all([openDream().registry(), openBoard().dreamWork()]);
 
 /** The prefix of the terminal effect of a board item whose answer cannot be applied. */
 export const BOARD_APPLY_REJECTED = "rejected:";

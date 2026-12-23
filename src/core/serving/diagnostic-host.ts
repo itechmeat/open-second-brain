@@ -18,16 +18,25 @@ import {
 import { findLegacyDisciplineJobs } from "../discipline/legacy-jobs.ts";
 import { runDisciplineReport } from "../discipline/report.ts";
 import { yesterdayWindow } from "../discipline/window.ts";
-import { selfHealUpgradeLockAdvice } from "../maintenance/self-heal-upgrade-state.ts";
-import { derivedStoreGitState } from "../project-history/git/reader.ts";
-import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
-import { processFacts } from "../runtime/process-identity.ts";
+import { openMaintenance } from "../maintenance/index.ts";
+import { openProjectHistory } from "../project-history/index.ts";
+import { loadPermissionWarnings, processFacts } from "../runtime/index.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 
 /** The record, with the managed block of the host files read through the door of its module. */
 export async function composeDiagnosticHost() {
-  const { openInstall } = await import("../install/index.ts");
+  const [
+    { openInstall },
+    { permissionWarningSinkFor },
+    { derivedStoreGitState },
+    { selfHealUpgradeLockAdvice },
+  ] = await Promise.all([
+    import("../install/index.ts"),
+    loadPermissionWarnings(),
+    openProjectHistory().repository(),
+    openMaintenance().upgradeState(),
+  ]);
   const { readRulesBlock, RulesBlockError } = await openInstall().rulesBlock();
   return Object.freeze({
     discoverConfig,

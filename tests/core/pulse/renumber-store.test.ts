@@ -38,7 +38,10 @@ import {
   releaseMigrationGate,
 } from "../../../src/core/migration-gate.ts";
 import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { heldCommandSettings } from "../../../src/core/pages/pulse/watch-state.ts";
+import {
+  heldCommandSettings,
+  PULSE_WATCH_LOG_FILE,
+} from "../../../src/core/pages/pulse/watch-state.ts";
 import { openPulse } from "../../../src/core/pulse/index.ts";
 import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
@@ -52,7 +55,6 @@ import {
   PULSE_RENUMBER_KIND,
   PULSE_STATE_DIR,
   PULSE_STREAM,
-  PULSE_WATCH_LOG_FILE,
 } from "../../../src/core/pulse/constants.ts";
 import { pulseSessionEnd, pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
 import { movePulseItem } from "../../../src/core/pulse/move.ts";

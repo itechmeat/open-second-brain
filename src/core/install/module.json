@@ -10,6 +10,8 @@
     "core/fs",
     "core/integrity",
     "core/paths",
+    "core/project-history",
+    "core/runtime",
     "core/search",
     "core/text",
     "core/topics"
@@ -80,28 +82,12 @@
       "until": "core/fs claims this file and the import uses its door"
     },
     {
-      "imports": "core/project-history/git/reader.ts",
-      "until": "core/project-history claims this file and the import uses its door"
-    },
-    {
       "imports": "core/redactor.ts",
       "until": "core/egress claims this file and the import uses its door"
     },
     {
       "imports": "core/reliability/audit.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/connection-context.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/host-facts.ts",
-      "until": "core/runtime claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/runtime/platform-dirs.ts",
-      "until": "core/runtime claims this file and the import uses its door"
     },
     {
       "imports": "core/short-name.ts",

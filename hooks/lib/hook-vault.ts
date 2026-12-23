@@ -19,6 +19,7 @@
 import { discoverConfig, resolveVault } from "../../src/core/config.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
+import type { AnswerQuoteCheckReads } from "../../src/core/runtime/quote-check-modes.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
 import { lookAtDirectory } from "../../src/core/vault-unexaminable.ts";
@@ -226,6 +227,12 @@ export async function packStampOperations(): Promise<PackStampReads> {
     .openRules()
     .groups("recordReads");
   return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/** The two reads of the settings in a store that the modes of the quote check take. */
+export async function quoteCheckReads(): Promise<AnswerQuoteCheckReads> {
+  const { openPolicy } = await import("../../src/core/brain/policy/index.ts");
+  return openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
 }
 
 /**

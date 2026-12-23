@@ -1,8 +1,9 @@
 /**
  * An operation the caller owes and left out is refused by its name at every
- * entry of the install module, before a host file or a store is written, and
- * no catch on the way turns the refusal into another answer
- * (`docs/modules/core/install.md`).
+ * entry of the install module and of maintenance, before a host file, a vault
+ * or a store is written, and no catch on the way turns the refusal into
+ * another answer (`docs/modules/core/install.md`,
+ * `docs/modules/core/maintenance.md`).
  *
  * The entries open the policy door, the dream door and the view themselves,
  * so the doors are stood in for here with the one member missing. The
@@ -15,6 +16,7 @@ import * as os from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 
+import { openMaintenance } from "../../src/core/maintenance/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { sourcesBelow } from "../helpers/shipped-sources.ts";
 
@@ -467,6 +469,81 @@ function handedTo(callee: string): Array<{ path: string; members: Map<string, st
   }
   return calls;
 }
+
+/** The policy door whose `settingReads` lack `member`. */
+function withholdSettingRead(member: string): void {
+  mock.module("../../src/core/brain/policy/index.ts", () => ({
+    ...policy,
+    openPolicy: (context: Parameters<typeof policy.openPolicy>[0]) => {
+      const handle = policy.openPolicy(context);
+      return {
+        ...handle,
+        settingReads: async () => ({ ...(await handle.settingReads()), [member]: undefined }),
+      };
+    },
+  }));
+}
+
+/** The entries of maintenance, each without one operation of its caller. */
+const OWED_ENTRIES: ReadonlyArray<{ name: string; member: string; call: () => Promise<unknown> }> =
+  [
+    {
+      name: "the plan of an upgrade",
+      member: "loadBrainConfig",
+      call: async () =>
+        (await openMaintenance().upgrade()).planUpgrade(vault, configPath, {} as never),
+    },
+    {
+      name: "an upgrade without a plan",
+      member: "loadBrainConfig",
+      call: async () => (await openMaintenance().upgrade()).applyUpgrade(vault, { configPath }),
+    },
+    {
+      name: "the automatic upgrade, which records no failure for it",
+      member: "loadBrainConfig",
+      call: async () =>
+        (await openMaintenance().upgrade()).runSelfHealUpgrade(vault, { configPath } as never),
+    },
+    {
+      name: "the refresh of a vault without the search operations",
+      member: "readDeviceId",
+      call: async () =>
+        (await openMaintenance().current()).ensureVaultCurrent(vault, {
+          storeMigrationHost: neverCalled,
+          searchOperations: {},
+          configPath,
+        } as never),
+    },
+    {
+      name: "the refresh of a vault without the host of the migration",
+      member: "store migration host",
+      call: async () =>
+        (await openMaintenance().current()).ensureVaultCurrent(vault, {
+          configPath,
+        } as never),
+    },
+  ];
+
+describe("an entry of maintenance without an operation of its caller", () => {
+  for (const { name, member, call } of OWED_ENTRIES) {
+    test(`${name} is refused by name and writes nothing`, async () => {
+      expectMissing(await refusalOf(call), member);
+    });
+  }
+
+  test("the worker of the automatic upgrade is refused by name and leaves no failure record", async () => {
+    const { cmdBrainUpgrade } = await import("../../src/cli/brain/verbs/upgrade.ts");
+    withholdSettingRead("loadBrainConfig");
+    try {
+      const outcome = await refusalOf(() =>
+        cmdBrainUpgrade(["--vault", vault, "--self-heal", "token"]),
+      );
+      expectMissing(outcome, "loadBrainConfig");
+    } finally {
+      withholdInstallRead();
+    }
+  });
+});
 
 describe("every caller", () => {
   test("of the install environment passes the read, or says that its run asks for no setting", () => {

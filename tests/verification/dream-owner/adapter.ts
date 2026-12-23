@@ -29,7 +29,7 @@ import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { machinePlace } from "../../../src/core/config.ts";
 import { openDream, type DreamOptions } from "../../../src/core/dream/index.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
-import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/process-alive.ts";
 import {
   DREAM_OWNER_STATE_DIR,
   DREAM_PASS_LOCK,

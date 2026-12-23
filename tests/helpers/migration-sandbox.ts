@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../src/core/state/surfaces.ts";
 import { claimAutoMigrationLock } from "../../src/core/store-migration/auto-state.ts";
-import { boardHtmlPath } from "../../src/core/pages/html-paths.ts";
+import { boardHtmlPath } from "../../src/core/pages/load-pages.ts";
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

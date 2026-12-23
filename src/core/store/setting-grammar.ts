@@ -15,7 +15,7 @@
  *    `../pulse/name-rule.ts` takes it from here).
  *
  * The key rule itself is a fact of the kernel text module
- * (`../text/scoped-key.ts`), re-exported here by name, so a kernel path
+ * (`../text/slug.ts`), re-exported here by name, so a kernel path
  * builder keys a value without importing storage; the rest is a leaf.
  */
 

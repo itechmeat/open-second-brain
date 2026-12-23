@@ -270,7 +270,6 @@
 {"rule":"D1","file":"tests/core/board/show.test.ts","target":"src/core/board/obsidian.ts"}
 {"rule":"D1","file":"tests/core/board/state-modes.test.ts","target":"src/core/board/quiet-notice-day.ts"}
 {"rule":"D1","file":"tests/core/board/state-modes.test.ts","target":"src/core/board/scan-ledger.ts"}
-{"rule":"D1","file":"tests/core/board/state-modes.test.ts","target":"src/core/board/show-answer.ts"}
 {"rule":"D1","file":"tests/core/board/store-incomplete.test.ts","target":"src/core/board/actions.ts"}
 {"rule":"D1","file":"tests/core/board/store-incomplete.test.ts","target":"src/core/board/read.ts"}
 {"rule":"D1","file":"tests/core/board/store-incomplete.test.ts","target":"src/core/board/records.ts"}

@@ -13,7 +13,7 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { PULSE_WATCH_ERRORS_FILE } from "../../src/core/pulse/constants.ts";
+import { PULSE_WATCH_ERRORS_FILE } from "../../src/core/pages/pulse/watch.ts";
 import {
   PULSE_WATCH_STATE_SCHEMA,
   pulseWatchFiles,

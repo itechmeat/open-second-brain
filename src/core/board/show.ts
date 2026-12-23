@@ -58,14 +58,8 @@ import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { boardConfigPath, configPathOption } from "./read.ts";
-import {
-  NEVER_OPENED,
-  REFUSAL_HTML_REFUSED,
-  type BoardPages,
-  type HtmlStamp,
-  type OpenResult,
-} from "./board-pages.ts";
-import { BOARD_NEEDS_PRIVATE } from "./constants.ts";
+import type { BoardPages, HtmlStamp, OpenResult } from "./board-pages.ts";
+import { BOARD_NEEDS_PRIVATE, NEVER_OPENED, REFUSAL_HTML_REFUSED } from "./constants.ts";
 import {
   boardMachineSettings,
   REUSE_MINUTES_DEFAULT,

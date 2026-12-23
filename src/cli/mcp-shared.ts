@@ -28,6 +28,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { defaultConfigPath, resolveMcpSharedIdleExitS } from "../core/config.ts";
+import { MissingOperationError } from "../core/paths/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import { parseFlags } from "./argparse.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
@@ -226,8 +227,12 @@ export async function runSharedProcess(
                   configPath,
                 }),
               )
-              .catch(() => {
-                // best-effort, as on a process of its own
+              .catch((error: unknown) => {
+                // best-effort, as on a process of its own; a missing
+                // operation is named the same way.
+                if (error instanceof MissingOperationError) {
+                  log(`server: vault refresh: ${error.message}`);
+                }
               });
           },
         });

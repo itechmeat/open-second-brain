@@ -31,32 +31,33 @@ import { resolveAgentName, resolveVault } from "../../config.ts";
 import { ConfigReadError, MissingOperationError } from "../../paths/index.ts";
 import { inspectStore, readStoreId, type StoreHandle } from "../../store/store-open.ts";
 import { partitionDir, resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { processDirsEnv } from "../../runtime/platform-dirs.ts";
-import { processAlive } from "../../runtime/process-alive.ts";
 import {
   ownAccount,
+  processAlive,
+  processDirsEnv,
   processStartIdentity,
   readProcessFacts,
-} from "../../runtime/process-identity.ts";
+} from "../../runtime/index.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
-import type {
-  PulseCommandSettings,
-  PulsePlaceHost,
-  PulseViewOperations,
-} from "../../pulse/index.ts";
-import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
-  countOutdatedServers,
+  openPulse,
   type OutdatedCountOptions,
   type OutdatedServerCount,
-} from "../../pulse/outdated-marks.ts";
-import { pulseWakeHeld } from "./web-wake.ts";
-import {
-  PULSE_STATE_DIR,
-  PULSE_WATCH_LOCK,
-  PULSE_WATCH_LOG_FILE,
-  PULSE_WATCH_STATE_FILE,
-} from "../../pulse/constants.ts";
+  type PulseCommandSettings,
+  type PulsePlaceHost,
+  type PulseViewOperations,
+} from "../../pulse/index.ts";
+import { pulseStateFolder, pulseWakeHeld } from "./web-wake.ts";
+
+/** The marks of outdated servers, loaded with this file: the port reads them synchronously. */
+const { countOutdatedServers, namedServerFacts } = await openPulse().outdated();
+
+/** Which watch service runs and what it last found, in the board's device-local folder (design D10). */
+export const PULSE_WATCH_STATE_FILE = "watch-state.json";
+/** The watch service's log, in the board's device-local folder (design D10.4). */
+export const PULSE_WATCH_LOG_FILE = "watch.log";
+/** The lock of the watch service's start: one service per store and machine. */
+export const PULSE_WATCH_LOCK = "watch";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
 const HOLDER_PROBES: HolderProbes = {
@@ -77,7 +78,7 @@ export interface PulseWatchFiles {
 
 /** The watch service's files of `store`. */
 export function pulseWatchFiles(store: Pick<StoreHandle, "deviceStateDir">): PulseWatchFiles {
-  const dir = join(store.deviceStateDir, PULSE_STATE_DIR);
+  const dir = pulseStateFolder(store.deviceStateDir);
   return {
     dir,
     state: join(dir, PULSE_WATCH_STATE_FILE),

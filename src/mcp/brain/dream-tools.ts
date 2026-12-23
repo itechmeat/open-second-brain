@@ -27,7 +27,7 @@ import {
   type RecordDreamOutcomeOptions,
 } from "../../core/dream/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
-import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../core/runtime/process-alive.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { openTopics, type PrepareClosedQuestionsOptions } from "../../core/topics/index.ts";
 import { openBoard } from "../../core/board/index.ts";

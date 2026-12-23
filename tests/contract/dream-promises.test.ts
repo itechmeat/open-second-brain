@@ -17,7 +17,7 @@ import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
-import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/process-alive.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { openStore } from "../../src/core/store/store-open.ts";

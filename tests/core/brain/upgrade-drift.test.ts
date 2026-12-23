@@ -25,11 +25,10 @@ import * as snapshotModule from "../../../src/core/snapshots/snapshot.ts";
 import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import {
   BrainUpgradeError,
-  applyUpgrade,
-  planUpgrade,
   type UpgradeFilePlan,
   type UpgradePlan,
 } from "../../../src/core/maintenance/upgrade.ts";
+import { applyUpgrade, planUpgrade } from "../../helpers/upgrade.ts";
 import { sealWithDigest } from "../../../src/core/integrity/digest.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";

@@ -44,19 +44,19 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
-  { args: ["topic", "list"], exitCode: 0, pin: 327, base: 382 },
-  { args: ["topic", "review"], exitCode: 0, pin: 346, base: 385 },
-  { args: ["topic", "show", ABSENT], exitCode: 1, pin: 336, base: 382 },
+  { args: ["topic", "list"], exitCode: 0, pin: 325, base: 382 },
+  { args: ["topic", "review"], exitCode: 0, pin: 342, base: 385 },
+  { args: ["topic", "show", ABSENT], exitCode: 1, pin: 334, base: 382 },
   {
     args: ["topic", "create", "Route pin", "--scope", "personal"],
     exitCode: 0,
-    pin: 327,
+    pin: 325,
     base: 382,
   },
-  { args: ["topic", "archive", ABSENT], exitCode: 1, pin: 327, base: 382 },
-  { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 333, base: 382 },
-  { args: ["brain", "note", "x", "--topic", "route-pin"], exitCode: 2, pin: 346, base: 395 },
-  { args: ["brain", "digest"], exitCode: 0, pin: 507, base: 540 },
+  { args: ["topic", "archive", ABSENT], exitCode: 1, pin: 325, base: 382 },
+  { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 331, base: 382 },
+  { args: ["brain", "note", "x", "--topic", "route-pin"], exitCode: 2, pin: 344, base: 395 },
+  { args: ["brain", "digest"], exitCode: 0, pin: 503, base: 540 },
 ];
 
 let template: Fixture;

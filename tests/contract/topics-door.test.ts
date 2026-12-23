@@ -42,7 +42,6 @@ const VALUES = [
  * The edge ends with the declaration of their own module.
  */
 const RECORDED: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "src/core/delivery/agent-context/heads.ts": ["constants.ts"],
   "src/core/delivery/agent-context/topic-tail.ts": ["constants.ts"],
   "src/core/delivery/store-status.ts": ["plan-outcome.ts"],
   "src/core/repairs/rules/topics-by-project.ts": ["constants.ts", "fold.ts", "records.ts"],

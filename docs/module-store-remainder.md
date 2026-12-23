@@ -28,14 +28,14 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/brain/paths.ts | portable | * | core/store-engine | file-gone | Path builders and slug allocation of the Brain layer; guarded by the vault write identity |
 | src/core/brain/payload-json.ts | portable | * | core/text | file-gone | Strip and note JSON parsing of model answers, a text utility with no storage subject |
 | src/core/brain/payload-registry.ts | portable | * | core/store-engine | file-gone | Generic externalized payload store and its lock that storage retains |
-| src/core/brain/sync-lockfile.ts | host | * | core/runtime | unit-declared:core/runtime | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
+| src/core/brain/sync-lockfile.ts | host | * | core/runtime | file-gone | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
 | src/core/brain/vault-identity.ts | portable | * | core/store-engine | file-gone | Vault identity marker and write guard; reads the freeze, migration and identity facts below it |
 | src/core/brain/vault-seed.ts | portable | * | core/paths | file-gone | The legacy log datum a vault identity is minted from; joins vault identity |
 | src/core/derived-store-guard.ts | portable | * | core/store-engine | file-gone | No-follow reads of derived state inside a vault, safe layout that storage retains |
 | src/core/migration-gate.ts | portable | * | core/store-engine | file-gone | Device-local migration gate that every writer of storage reads; the migration takes and releases it; caches the gate file and probes its holder |
 | src/core/reconciliation-report.ts | portable | * | core/store-engine | file-gone | Generic accounting of attempted and written items that storage retains |
 | src/core/reliability/audit.ts | domain | * | core/audit | unit-declared:core/audit | Weekly audit rows; reads the configured device |
-| src/core/reliability/command-bridge.ts | host | * | core/runtime | unit-declared:core/runtime | Runs external commands and reads the environment; its move is a separate relocation |
+| src/core/reliability/command-bridge.ts | host | * | core/runtime | file-gone | Runs external commands and reads the environment; its move is a separate relocation |
 | src/core/reliability/lock.ts | portable | * | core/store-engine | file-gone | Generic directory file lock that storage retains with locking |
 | src/core/state/layout-names.ts | portable | * | core/store-engine | file-gone | Directory and journal names of the state layout that storage owns |
 | src/core/state/layout.ts | portable | * | core/store-engine | file-gone | State layout decided without settling; reads configuration and the state base and keeps a layout cache |
@@ -85,9 +85,9 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/format-doc.ts | compatibility | * | core/store-engine | file-gone | Re-exports the format text leaf beside writeFormatDoc, which writes through the kernel file helper |
 | src/core/store/freeze-gate.ts | portable | * | core/store-engine | file-gone | Freeze marker lookup of the mandatory write checks; caches the marker |
 | src/core/store/fresh-switch.ts | portable | * | core/store-engine | file-gone | Switch record of a fresh install; reads configuration |
-| src/core/store/gc-hint.ts | host | * | core/runtime | unit-declared:core/runtime | Runtime collector detection and its module-level row counter |
+| src/core/store/gc-hint.ts | host | * | core/runtime | file-gone | Runtime collector detection and its module-level row counter |
 | src/core/store/held-ledger.ts | compatibility | * | core/store-engine | file-gone | Legacy held partition ledger |
-| src/core/store/holder-liveness.ts | host | * | core/runtime | unit-declared:core/runtime | Holder liveness by process probes |
+| src/core/store/holder-liveness.ts | host | * | core/runtime | file-gone | Holder liveness by process probes |
 | src/core/store/index-location.ts | portable | * | core/store-engine | file-gone | Where the search index of a vault lies beside the device-local state of a store; remembers the store root it last read |
 | src/core/store/lane-authority.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/lane-dual-moves.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
@@ -114,7 +114,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/preference-fields.ts | domain | * | core/store-engine | file-gone | Record representation of a preference that storage readers use today; storage folds the file itself for its digests and entity reads |
 | src/core/store/private-page.ts | domain | * | core/store-engine | file-gone | Private page rule |
 | src/core/store/private-region.ts | domain | * | core/store-engine | file-gone | Private region test of dual writes |
-| src/core/store/process-lock.ts | host | * | core/runtime | unit-declared:core/runtime | Process locks with holder metadata and process probes |
+| src/core/store/process-lock.ts | host | * | core/runtime | file-gone | Process locks with holder metadata and process probes |
 | src/core/store/read/events-mark.ts | domain | * | core/store-engine | file-gone | Time-window mark of events |
 | src/core/store/read/ledger-rows.ts | domain | * | core/audit | unit-declared:core/audit | Ledger row projection |
 | src/core/store/read/log-events.ts | domain | * | core/audit | unit-declared:core/audit | Log event projection |

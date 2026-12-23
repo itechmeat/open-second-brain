@@ -38,7 +38,6 @@ const OPENER_TYPES: ReadonlyArray<string> = [
  */
 const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
   "src/cli/store-partition.ts": ["departure.ts"],
-  "src/core/brain/doctor/board-check.ts": ["capture-health.ts"],
   "src/core/brain/session-lifecycle.ts": ["read.ts", "session-paths.ts"],
   "src/core/brain/temporal/morning-brief.ts": ["dream-step.ts", "read.ts"],
   "src/core/brain/temporal/today-dashboard.ts": [
@@ -55,13 +54,6 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
     "session-block.ts",
   ],
   "src/core/delivery/digest.ts": ["dream-step.ts"],
-  "src/core/pages/html-state.ts": ["board-pages.ts", "read.ts", "show-answer.ts"],
-  "src/core/pages/opener.ts": ["machine-settings.ts"],
-  "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
-  "src/core/maintenance/board-dream-work.ts": [
-    "board-candidates-operation.ts",
-    "board-questions-operations.ts",
-  ],
 };
 
 /** Each import or re-export of a file that keeps a value, as the file it names. */

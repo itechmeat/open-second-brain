@@ -14,6 +14,7 @@ import { join } from "node:path";
 
 import { cmdBrainUpgrade } from "../../src/cli/brain/verbs/upgrade.ts";
 import * as upgradeModule from "../../src/core/maintenance/upgrade.ts";
+import { planUpgrade } from "../helpers/upgrade.ts";
 import type { UpgradePlan } from "../../src/core/maintenance/upgrade.ts";
 import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
@@ -91,7 +92,7 @@ describe("brain upgrade", () => {
     // Non-interactive apply carries the approval digest (t_18fda844):
     // the plan is deterministic for the drifted state, so the digest
     // here is what a prior --dry-run would have printed.
-    const digest = upgradeModule.planUpgrade(vault).digest;
+    const digest = planUpgrade(vault).digest;
     const r = await runCli(
       ["brain", "upgrade", "--vault", vault, "--apply", "--yes", "--approval-digest", digest],
       { env: { OPEN_SECOND_BRAIN_CONFIG: config } },
@@ -121,7 +122,7 @@ describe("brain upgrade", () => {
       join(vault, "Brain", "preferences", "pref-broken.md"),
       '---\nkind: brain-preference\nid: pref-broken\nprinciple: "Wait.</principle>" # mine\n---\n',
     );
-    const digest = upgradeModule.planUpgrade(vault).digest;
+    const digest = planUpgrade(vault).digest;
     const apply = ["brain", "upgrade", "--vault", vault, "--apply", "--yes", "--json"];
     const r = await runCli([...apply, "--approval-digest", digest], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
@@ -341,10 +342,10 @@ describe("brain upgrade --apply applies the plan it printed", () => {
     const realPlan = upgradeModule.planUpgrade;
     // The approval digest of the plan the CLI is about to compute itself:
     // same drifted state, same deterministic seal.
-    const digest = realPlan(vault).digest;
+    const digest = planUpgrade(vault).digest;
     const shown: UpgradePlan[] = [];
-    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((v) => {
-      const plan = realPlan(v);
+    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((...args) => {
+      const plan = realPlan(...args);
       shown.push(plan);
       return plan;
     });
@@ -380,10 +381,10 @@ describe("brain upgrade --apply applies the plan it printed", () => {
     const realPlan = upgradeModule.planUpgrade;
     // The digest of the plan the mocked planning is about to return (the
     // file is still "stale\n" at that moment; the hand edit lands after).
-    const digest = realPlan(vault).digest;
+    const digest = planUpgrade(vault).digest;
     // The hand edit lands between the plan and the apply.
-    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((v) => {
-      const plan = realPlan(v);
+    const planSpy = spyOn(upgradeModule, "planUpgrade").mockImplementation((...args) => {
+      const plan = realPlan(...args);
       writeFileSync(manual, "hand edit\n");
       return plan;
     });

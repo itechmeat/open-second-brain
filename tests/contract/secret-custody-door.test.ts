@@ -99,8 +99,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: [],
   },
-  "./owner-protection.ts": { values: [], types: ["OwnerProtection"] },
-  "./context.ts": { values: [], types: ["SecretContext", "SecretInvocation"] },
+  "./context.ts": { values: [], types: ["OwnerProtection", "SecretContext", "SecretInvocation"] },
 };
 
 const VALUE_COUNT = 48;

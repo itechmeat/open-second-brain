@@ -1,0 +1,2 @@
+{"rule":"D1","file":"src/core/state/layout.ts","target":"src/core/runtime/platform-dirs.ts"}
+{"rule":"D1","file":"src/core/state/state-moves.ts","target":"src/core/runtime/owner-acl.ts"}

@@ -33,25 +33,11 @@
 
 import { scopedRuleKey } from "../../text/index.ts";
 import {
-  PULSE_OUTSIDE_GROUP,
-  PULSE_OUTSIDE_ID,
-  PULSE_OUTSIDE_LETTERS,
-} from "../../pulse/constants.ts";
-import { orderPulseGroups } from "../../pulse/group-order.ts";
-import { PULSE_FIXED_LANGUAGE } from "../../pulse/i18n.ts";
-import {
-  pulseReplaces,
-  pulseSections,
-  pulseShownDeadline,
-  pulseShownStale,
-  pulseTally,
-} from "../../pulse/listing.ts";
-import { pulseShownName } from "../../pulse/name-rule.ts";
-import type {
-  PulseSnapshot,
-  SnapshotGroup,
-  SnapshotItem,
-  SnapshotSession,
+  openPulse,
+  type PulseSnapshot,
+  type SnapshotGroup,
+  type SnapshotItem,
+  type SnapshotSession,
 } from "../../pulse/index.ts";
 import { PULSE_WEB_OUTSIDE_NAME } from "./web-notify.ts";
 import {
@@ -64,6 +50,21 @@ import {
   type PulseWebSection,
   type PulseWebSession,
 } from "./web-page.ts";
+
+/** How the board shows a snapshot, loaded with this file: the page is built synchronously. */
+const {
+  orderPulseGroups,
+  PULSE_FIXED_LANGUAGE,
+  PULSE_OUTSIDE_GROUP,
+  PULSE_OUTSIDE_ID,
+  PULSE_OUTSIDE_LETTERS,
+  pulseReplaces,
+  pulseSections,
+  pulseShownDeadline,
+  pulseShownName,
+  pulseShownStale,
+  pulseTally,
+} = await openPulse().listing();
 
 /** The most closed items a group shows, as on the Markdown page (design D7.3). */
 export const PULSE_WEB_CLOSED_SHOWN = 3;

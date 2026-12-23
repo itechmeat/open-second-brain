@@ -1,7 +1,7 @@
 /**
  * The door of `core/store-migration`: the opener of the store migration
- * handle, the types of its groups and the type inventory. Every operation is
- * a member of a group the handle loads on demand.
+ * handle, the types of its groups and the type inventory. Every operation is a
+ * member of a group the handle loads on demand.
  */
 export { openStoreMigration } from "./open.ts";
 export type {
@@ -15,6 +15,7 @@ export type {
   StoreMigrationRemovalGroup,
   StoreMigrationGateGroup,
   StoreMigrationWorkerGroup,
+  StoreMigrationStartGroup,
   StoreMigrationWorkerLogGroup,
   StoreMigrationRemovalWorkerGroup,
   StoreMigrationUpdateGroup,
@@ -25,6 +26,7 @@ export type {
   StoreMigrationReportGroup,
   StoreMigrationDiagnosticsGroup,
   StoreMigrationSizesGroup,
+  StoreMigrationUpgradeRecordGroup,
 } from "./open.ts";
 export type { AutoMigrationReport } from "./auto-report.ts";
 export type { AutoMigrationFailure, LostAutoMigrationWorker } from "./auto-state.ts";

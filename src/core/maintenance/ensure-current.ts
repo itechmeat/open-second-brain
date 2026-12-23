@@ -16,12 +16,10 @@
  * holds. State checks are cheap reads and also handle interrupted
  * migrations and downgrades correctly.
  */
-import { maintainDreamOwner } from "../dream/owner/gate.ts";
 import type { FreshenDecision, SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
 import { repairsAtStart } from "../repairs/start.ts";
 import { isPathInsideResolved } from "../store/store-paths.ts";
 import { existsSync, mkdirSync } from "node:fs";
-import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../store-migration/worker-log.ts";
 import { dirname } from "node:path";
 import {
   MigrationInProgressError,
@@ -43,7 +41,7 @@ import {
   spawnSelfDetachedChild,
 } from "./o2b-command.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { callerEnv } from "../runtime/connection-context.ts";
+import { callerEnv, processFacts } from "../runtime/index.ts";
 import {
   mintSelfHealRunId,
   recordSelfHealSpawn,
@@ -51,52 +49,34 @@ import {
   type SelfHealSpawnDecision,
 } from "./self-heal-reindex.ts";
 import { closeDatabase } from "../sqlite-close.ts";
-import {
-  runSelfHealUpgrade,
-  SELF_HEAL_UPGRADE_OUTCOME,
-  type SelfHealUpgradeOutcome,
-} from "./self-heal-upgrade.ts";
+import type { SelfHealUpgradeOutcome, SelfHealUpgradeRun } from "./self-heal-upgrade.ts";
 import {
   claimSelfHealUpgradeLock,
   readSelfHealUpgradeFailure,
   releaseSelfHealUpgradeLock,
   upgradePlace,
   selfHealUpgradeBackoffActive,
+  SELF_HEAL_UPGRADE_OUTCOME,
 } from "./self-heal-upgrade-state.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
-import {
-  AUTO_MIGRATION_SELF_CLAIM,
-  autoMigrationClaimUndecided,
-  AUTO_MIGRATION_LOCK_JUDGE,
-  autoMigrationWorkerLogPath,
-  claimAutoMigrationLock,
-  claimMutexBudgetMs,
-  handAutoMigrationLock,
-  recordAutoMigrationSpawnFailure,
-  recordLostAutoMigrationWorker,
-  releaseAutoMigrationLock,
-  settleExitedAutoMigrationWorker,
-  underOwnAutoMigrationClaim,
-} from "../store-migration/auto-state.ts";
-import { gatherGate } from "../store-migration/gate-state.ts";
 import { hostDetachedLauncher } from "./detached-launcher.ts";
-import { startAutoLegacyRemoval } from "../store-migration/auto-removal-notice.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import {
   requirePolicyOperations,
   MissingOperationError,
+  type OwnerProtection,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
-import type {
-  GateNone,
-  LostAutoMigrationWorker,
-  MigrationSite,
-  StatePlace,
-  StoreMigrationHost,
+import {
+  openStoreMigration,
+  type GateNone,
+  type LostAutoMigrationWorker,
+  type MigrationSite,
+  type StatePlace,
+  type StoreMigrationHost,
+  type StoreMigrationStartGroup,
 } from "../store-migration/index.ts";
 
 /**
@@ -402,9 +382,12 @@ function startAutoMigration(
   vault: string,
   configPath: string | undefined,
   now: Date,
+  start: StoreMigrationStartGroup,
 ): AutoMigrationSpawnDecision {
-  const plan = planLegacyStart(vault, configPath, now);
-  return plan === AUTO_MIGRATION_START ? spawnAutoMigrationWorker(vault, configPath, now) : plan;
+  const plan = planLegacyStart(vault, configPath, now, start);
+  return plan === AUTO_MIGRATION_START
+    ? spawnAutoMigrationWorker(vault, configPath, now, start)
+    : plan;
 }
 
 /** What {@link planAutoMigrationStart} answers when a worker is to be started. */
@@ -427,6 +410,7 @@ export function planAutoMigrationStart(
   configPath: string | undefined,
   now: Date,
   switched: boolean,
+  { gatherGate }: Pick<StoreMigrationStartGroup, "gatherGate">,
 ): AutoMigrationSpawnDecision | typeof AUTO_MIGRATION_START | null {
   const { decision } = gatherGate({
     vault,
@@ -495,8 +479,12 @@ function planLegacyStart(
   vault: string,
   configPath: string | undefined,
   now: Date,
+  start: StoreMigrationStartGroup,
 ): AutoMigrationSpawnDecision | typeof AUTO_MIGRATION_START {
-  return planAutoMigrationStart(vault, configPath, now, false) ?? AUTO_MIGRATION_SPAWN.notAvailable;
+  return (
+    planAutoMigrationStart(vault, configPath, now, false, start) ??
+    AUTO_MIGRATION_SPAWN.notAvailable
+  );
 }
 
 /**
@@ -512,16 +500,32 @@ function startSwitchFinish(
   vault: string,
   configPath: string | undefined,
   now: Date,
+  start: StoreMigrationStartGroup,
 ): AutoMigrationSpawnDecision | null {
-  const plan = planAutoMigrationStart(vault, configPath, now, true);
-  return plan === AUTO_MIGRATION_START ? spawnAutoMigrationWorker(vault, configPath, now) : plan;
+  const plan = planAutoMigrationStart(vault, configPath, now, true, start);
+  return plan === AUTO_MIGRATION_START
+    ? spawnAutoMigrationWorker(vault, configPath, now, start)
+    : plan;
 }
 
 function spawnAutoMigrationWorker(
   vault: string,
   configPath: string | undefined,
   now: Date,
+  start: StoreMigrationStartGroup,
 ): AutoMigrationSpawnDecision {
+  const {
+    AUTO_MIGRATION_LOCK_JUDGE,
+    AUTO_MIGRATION_SELF_CLAIM,
+    autoMigrationClaimUndecided,
+    claimAutoMigrationLock,
+    claimMutexBudgetMs,
+    handAutoMigrationLock,
+    recordAutoMigrationSpawnFailure,
+    recordLostAutoMigrationWorker,
+    releaseAutoMigrationLock,
+    underOwnAutoMigrationClaim,
+  } = start;
   const at = migrationSiteOf(configPath);
   // Judged without an identity query: a start never waits on a subprocess.
   let lost: LostAutoMigrationWorker | null = null;
@@ -538,7 +542,7 @@ function spawnAutoMigrationWorker(
     // exact judge decides (and answers that it is not its turn when the
     // holder still runs).
     if (!autoMigrationClaimUndecided(vault, at, now)) return AUTO_MIGRATION_SPAWN.skippedRunning;
-    spawnWorker(vault, at, configPath, AUTO_MIGRATION_SELF_CLAIM);
+    spawnWorker(vault, at, configPath, AUTO_MIGRATION_SELF_CLAIM, start);
     return AUTO_MIGRATION_SPAWN.spawned;
   }
   const lostWorker: LostAutoMigrationWorker | null = lost;
@@ -561,8 +565,8 @@ function spawnAutoMigrationWorker(
   }
   startOnClaim({
     start: () => {
-      const proc = spawnWorker(vault, at, configPath, token);
-      watchWorker(vault, at, token, proc);
+      const proc = spawnWorker(vault, at, configPath, token, start);
+      watchWorker(vault, at, token, proc, start);
       return proc.pid;
     },
     // The claim now names the worker, so it stays live after this start's
@@ -595,6 +599,7 @@ function watchWorker(
   at: StatePlace,
   token: string,
   proc: ReturnType<typeof Bun.spawn>,
+  { settleExitedAutoMigrationWorker }: StoreMigrationStartGroup,
 ): void {
   const pid = proc.pid;
   void proc.exited.then(
@@ -651,6 +656,11 @@ function spawnWorker(
   at: StatePlace,
   configPath: string | undefined,
   token: string,
+  {
+    autoMigrationWorkerLogPath,
+    beginWorkerLogAttempt,
+    workerLogAttemptHeader,
+  }: StoreMigrationStartGroup,
 ): ReturnType<typeof Bun.spawn> {
   // The live environment (`selfSpawnEnv`); the config path travels
   // the way every brain verb reads it. The worker's error output goes to a
@@ -798,6 +808,15 @@ async function ensureVaultCurrentJudged(
       "ensureVaultCurrent requires the function that builds the store migration host operations",
     );
   }
+  // The operations of the neighbours come from their doors before anything is
+  // decided or written, so a missing one is the refusal of the whole call.
+  const [search, migrationStart, { maintainDreamOwner }] = await Promise.all([
+    import("../search/index.ts").then(({ openSearch }) =>
+      openSearch().groups("config", "maintenance", "storeRecords"),
+    ),
+    openStoreMigration().start(),
+    import("../dream/index.ts").then(({ openDream }) => openDream().ownerStep()),
+  ]);
   const {
     SEARCH_CONFIG_MEMBERS,
     resolveSearchConfig,
@@ -807,11 +826,7 @@ async function ensureVaultCurrentJudged(
     healIndex,
     LAST_INDEXED_AT_STATE_KEY,
     isWriterLockHeld,
-  } = await (
-    await import("../search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "maintenance", "storeRecords");
+  } = search;
   requirePolicyOperations(
     opts.searchOperations,
     SEARCH_CONFIG_MEMBERS.always,
@@ -869,12 +884,21 @@ async function ensureVaultCurrentJudged(
   // The migration this process runs itself, with its operations, is loaded
   // before anything is changed. A start loads neither: the worker does.
   let migrateHere: (() => void) | null = null;
+  let upgradeHere: (() => SelfHealUpgradeRun) | null = null;
   if (!background) {
-    const { runAutoStoreMigration } = await (
-      await import("../store-migration/index.ts")
-    )
-      .openStoreMigration()
-      .worker();
+    const [{ runAutoStoreMigration }, { runSelfHealUpgrade }, { loadBrainConfig }] =
+      await Promise.all([
+        openStoreMigration().worker(),
+        import("./self-heal-upgrade.ts"),
+        import("../brain/policy/index.ts").then(({ openPolicy }) =>
+          openPolicy({ vault, configPath: opts.configPath }).settingReads(),
+        ),
+      ]);
+    // The same machine config this run judged store-only mode by.
+    upgradeHere = () =>
+      asMachineOf(opts.configPath, () =>
+        runSelfHealUpgrade(vault, { configPath: opts.configPath, loadBrainConfig }),
+      );
     const host = await opts.storeMigrationHost();
     migrateHere = () => {
       asMachineOf(opts.configPath, () =>
@@ -903,8 +927,9 @@ async function ensureVaultCurrentJudged(
     //     logic runs in this process, after the upgrade.
     if (background) {
       try {
-        migrationSpawn = startAutoMigration(vault, opts.configPath, new Date());
+        migrationSpawn = startAutoMigration(vault, opts.configPath, new Date(), migrationStart);
       } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         errors.push(`store-migration: ${message(e)}`);
       }
     }
@@ -912,15 +937,12 @@ async function ensureVaultCurrentJudged(
     //     was just started) leaves it to that worker: a second worker would
     //     race it into the migration gate, which refuses its writes.
     try {
-      if (background) {
+      if (upgradeHere === null) {
         if (!migrationOwnsUpgrade(migrationSpawn)) {
           brainUpgradeSpawn = startSelfHealUpgrade(vault, opts.configPath, new Date());
         }
       } else {
-        // The same machine config this run judged store-only mode by.
-        const upgrade = asMachineOf(opts.configPath, () =>
-          runSelfHealUpgrade(vault, { configPath: opts.configPath }),
-        );
+        const upgrade = upgradeHere();
         brainUpgradeOutcome = upgrade.outcome;
         brainUpgraded = upgrade.filesUpdated;
         if (upgrade.outcome === SELF_HEAL_UPGRADE_OUTCOME.failed) {
@@ -928,6 +950,7 @@ async function ensureVaultCurrentJudged(
         }
       }
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       errors.push(`brain-upgrade: ${message(e)}`);
     }
     if (migrateHere !== null) {
@@ -935,6 +958,7 @@ async function ensureVaultCurrentJudged(
         migrateHere();
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         errors.push(`store-migration: ${message(e)}`);
       }
     }
@@ -946,11 +970,11 @@ async function ensureVaultCurrentJudged(
   if (switched && mode.reason === "device-switched") {
     try {
       if (migrateHere === null) {
-        migrationSpawn = startSwitchFinish(vault, opts.configPath, new Date());
+        migrationSpawn = startSwitchFinish(vault, opts.configPath, new Date(), migrationStart);
         // 1d. Nothing left to finish: the legacy tree leaves the vault once
         //     the cohort allows (`auto-removal.ts`), in its own worker.
         if (migrationSpawn === null) {
-          startAutoLegacyRemoval(vault, migrationSiteOf(opts.configPath), {
+          migrationStart.startAutoLegacyRemoval(vault, migrationSiteOf(opts.configPath), {
             enabled: resolveAutoLegacyRemoval(opts.configPath),
             configPath: opts.configPath,
             now: new Date(),
@@ -963,6 +987,7 @@ async function ensureVaultCurrentJudged(
         migrationSpawn = AUTO_MIGRATION_SPAWN.foreground;
       }
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       errors.push(`store-migration: ${message(e)}`);
     }
   }

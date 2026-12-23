@@ -14,7 +14,7 @@ import {
   CLI_COMMAND_MANIFEST,
   type CliCommandManifest,
 } from "../../../src/cli/command-manifest.ts";
-import { runSelfHealUpgrade } from "../../../src/core/maintenance/self-heal-upgrade.ts";
+import { runSelfHealUpgrade } from "../../helpers/upgrade.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { lexSource } from "../../helpers/source-lexer.ts";

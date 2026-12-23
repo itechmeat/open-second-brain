@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { repositoryRootName } from "../../../../src/core/project-history/git/repo-root.ts";
+import { repositoryRootName } from "../../../../src/core/fs/index.ts";
 import { tempDirs } from "../../../helpers/temp-dir.ts";
 
 const mkTemp = tempDirs();

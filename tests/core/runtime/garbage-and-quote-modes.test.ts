@@ -14,7 +14,7 @@ import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import {
   collectBetweenSteps,
   STEP_COLLECT_MIN_RSS_BYTES,
-} from "../../../src/core/runtime/collect-garbage.ts";
+} from "../../../src/core/runtime/process-alive.ts";
 import { resolveAnswerQuoteCheckModes } from "../../../src/core/runtime/quote-check-modes.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -43,10 +43,21 @@ test("garbage is collected from the threshold up and not below it", () => {
 
 const DEFAULTS = { recall: "shadow", active: "shadow", subagent: "shadow" } as const;
 
+const reads = await openPolicy({ vault: null, configPath: "unused" }).settingReads();
+
+test("a missing read of the settings is refused by name, before any default", () => {
+  for (const member of ["readSettingsInStore", "readBrainSettingsFromStore"]) {
+    const partial = { ...reads, [member]: undefined };
+    expect(() => resolveAnswerQuoteCheckModes("/nowhere", "/nowhere", partial as never)).toThrow(
+      new RegExp(`requires the policy operation ${member} from the caller`),
+    );
+  }
+});
+
 test("a vault that has not switched answers from its settings file", () => {
   env = makeStoreEnv("o2b-quote-modes-file-");
   const { vault, configPath } = env;
-  const modes = () => resolveAnswerQuoteCheckModes(vault, configPath);
+  const modes = () => resolveAnswerQuoteCheckModes(vault, configPath, reads);
   writeFileSync(brainConfigPath(vault), "schema_version: 1\n");
   expect(modes()).toEqual(DEFAULTS);
   writeFileSync(
@@ -62,7 +73,7 @@ test("a switched vault answers from its settings records and not from the file",
   env = makeStoreEnv("o2b-quote-modes-store-");
   const { vault, configPath, storeRoot } = env;
   switchDevice(storeRoot);
-  const modes = () => resolveAnswerQuoteCheckModes(vault, configPath);
+  const modes = () => resolveAnswerQuoteCheckModes(vault, configPath, reads);
   writeFileSync(
     brainConfigPath(vault),
     "schema_version: 1\nquote_check:\n  active: enforce\n  subagent: off\n",

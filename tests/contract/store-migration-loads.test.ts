@@ -43,6 +43,8 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   sizes: 1,
   laneRepair: 2,
   workerLog: 1,
+  start: 13,
+  upgradeRecord: 1,
 };
 
 function parse(path: string): ts.SourceFile {

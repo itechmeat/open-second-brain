@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../config.ts";
-import type { InstallTargetId } from "../../runtime/host-facts.ts";
+import type { InstallTargetId } from "../../paths/index.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
 import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";

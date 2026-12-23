@@ -46,6 +46,25 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   laneRepair: {
     "./lane-id-repair.ts": ["repairLaneEntryIds"],
   },
+  start: {
+    "./auto-removal-notice.ts": ["startAutoLegacyRemoval"],
+    "./auto-state.ts": [
+      "AUTO_MIGRATION_LOCK_JUDGE",
+      "AUTO_MIGRATION_SELF_CLAIM",
+      "autoMigrationClaimUndecided",
+      "autoMigrationWorkerLogPath",
+      "claimAutoMigrationLock",
+      "claimMutexBudgetMs",
+      "handAutoMigrationLock",
+      "recordAutoMigrationSpawnFailure",
+      "recordLostAutoMigrationWorker",
+      "releaseAutoMigrationLock",
+      "settleExitedAutoMigrationWorker",
+      "underOwnAutoMigrationClaim",
+    ],
+    "./gate-state.ts": ["gatherGate"],
+    "./worker-log.ts": ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
+  },
   workerLog: {
     "./worker-log.ts": ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
   },
@@ -81,6 +100,26 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   },
   sizes: {
     "./sizes.ts": ["describeBytes", "treeBytes"],
+  },
+  upgradeRecord: {
+    "./upgrade-state.ts": [
+      "SELF_HEAL_UPGRADE_BASE_COOLDOWN_MS",
+      "SELF_HEAL_UPGRADE_HANDOVER_GRACE_MS",
+      "SELF_HEAL_UPGRADE_LOCK_FILE",
+      "SELF_HEAL_UPGRADE_LOCK_STALE_MS",
+      "SELF_HEAL_UPGRADE_MARKER_FILE",
+      "SELF_HEAL_UPGRADE_MAX_COOLDOWN_MS",
+      "SELF_HEAL_UPGRADE_NEXT_COMMAND",
+      "SELF_HEAL_UPGRADE_OUTCOME",
+      "describeSelfHealUpgradeFailure",
+      "describeSelfHealUpgradeLock",
+      "lockRecordText",
+      "parseLockRecord",
+      "readSelfHealUpgradeFailure",
+      "readSelfHealUpgradeLock",
+      "selfHealUpgradeCooldownMs",
+      "selfHealUpgradeLockPath",
+    ],
   },
 };
 

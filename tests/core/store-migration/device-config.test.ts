@@ -12,6 +12,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -19,6 +20,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import * as custody from "../../../src/core/brain/secrets/index.ts";
 import {
   mintAgentToken,
   revokeAgentToken,
@@ -32,6 +34,7 @@ import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   handBackDeviceTokens,
   placeDeviceTokens,
@@ -444,7 +447,8 @@ describe("a map of this device that is not the migration's copy", () => {
     atPlacing(
       device,
       () => copyFileSync(own, device),
-      () => expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir).status).toBe("same"),
+      () =>
+        expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir, custody).status).toBe("same"),
     );
     expect(JSON.parse(readFileSync(join(dir, "device-tokens.json"), "utf8"))).toMatchObject({
       path: device,
@@ -461,12 +465,25 @@ describe("a map of this device that is not the migration's copy", () => {
       device,
       () => writeFileSync(device, OTHER),
       () =>
-        expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir)).toEqual({
+        expect(placeDeviceTokens(a.vault, defaultConfigPath(), dir, custody)).toEqual({
           status: "kept",
           path: device,
           set_aside: `${device}.unreadable`,
         }),
     );
     expect(readFileSync(device, "utf8")).toBe(OTHER);
+  });
+
+  test("without the place of the token map is refused by its name and writes nothing", () => {
+    const { a, device } = minted();
+    const dir = join(dirname(a.vault), "migration");
+    mkdirSync(dir);
+    const partial = { ...custody, tokenStorePath: undefined };
+    const held = existsSync(device);
+    const place = () => placeDeviceTokens(a.vault, defaultConfigPath(), dir, partial as never);
+    expect(place).toThrow(MissingOperationError);
+    expect(place).toThrow(/tokenStorePath/);
+    expect(readdirSync(dir)).toEqual([]);
+    expect(existsSync(device)).toBe(held);
   });
 });

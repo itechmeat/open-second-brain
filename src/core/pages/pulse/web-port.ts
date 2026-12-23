@@ -37,7 +37,6 @@ import { isIP } from "node:net";
 import { join } from "node:path";
 
 import { atomicWriteText } from "../../fs-atomic.ts";
-import { PULSE_STATE_DIR } from "../../pulse/constants.ts";
 import { loadPulseWebApp, PULSE_WEB_ICONS_FOLDER, type PulseWebApp } from "./web-app.ts";
 import {
   loadPulseWebShell,
@@ -59,6 +58,7 @@ import {
   type PulseWebSeenWriter,
   type PulseWebRevision,
 } from "./web-server.ts";
+import { pulseStateFolder } from "./web-wake.ts";
 import { PULSE_WEB_PORT, webAuthority, type PulseWebSettings } from "./web-settings.ts";
 
 /** How many ports after the default the service moves to before the system chooses. */
@@ -328,7 +328,7 @@ export async function startPulseWeb(options: PulseWebStartOptions): Promise<Puls
   const { settings } = options;
   if (!settings.enabled) return { kind: "off" };
   if (settings.refusal !== null) return { kind: "listener-failed", message: settings.refusal };
-  const stateDir = join(options.store.deviceStateDir, PULSE_STATE_DIR);
+  const stateDir = pulseStateFolder(options.store.deviceStateDir);
   // Each packaged file is read only when the file itself is a regular
   // file of a bounded size, not a link, with no wait: a file that is itself
   // a link, a FIFO or oversized ends the start here with the reason, never

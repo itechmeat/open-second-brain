@@ -36,10 +36,11 @@ import {
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 
-import { PULSE_STATE_DIR } from "../../pulse/constants.ts";
-import { pokePulseWake, pulseWakeHeld, pulseWakePath } from "../../pulse/wake-signal.ts";
+import { openPulse } from "../../pulse/index.ts";
 
-export { pokePulseWake, pulseWakeHeld, pulseWakePath };
+/** The wake signal, loaded with this file: the listener and its callers are synchronous. */
+export const { pokePulseWake, pulseStateFolder, pulseWakeHeld, pulseWakePath } =
+  await openPulse().wake();
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -88,7 +89,7 @@ function makePipe(path: string): boolean {
 function listenPipe(deviceStateDir: string, onWake: () => void): PulseWakeChannel | null {
   const path = pulseWakePath(deviceStateDir);
   try {
-    mkdirSync(join(deviceStateDir, PULSE_STATE_DIR), { recursive: true });
+    mkdirSync(pulseStateFolder(deviceStateDir), { recursive: true });
   } catch {
     return null;
   }

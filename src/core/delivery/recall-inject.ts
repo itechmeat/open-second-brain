@@ -50,7 +50,7 @@ import { budgetCutLine } from "./agent-context/budget-line.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "../decision-model/questions.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { requirePolicyOperations, LOCAL_ORIGIN, type PlatformDirsEnv } from "../paths/index.ts";
 
 import {

@@ -1,2 +1,4 @@
 {"rule":"D1","file":"src/openclaw/index.ts","target":"src/core/brain/secrets/secret-resolver.ts"}
 {"rule":"D1","file":"src/openclaw/index.ts","target":"src/core/claims/entities/page-scope.ts"}
+{"rule":"D1","file":"src/openclaw/index.ts","target":"src/core/runtime/owner-acl.ts"}
+{"rule":"D1","file":"src/openclaw/index.ts","target":"src/core/runtime/vault-path-field.ts"}

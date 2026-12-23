@@ -49,6 +49,8 @@ export const DREAM_GROUPS: Readonly<
     ],
     "./owner/status.ts": ["configuredAgentName", "describeDreamOwnerStatus", "dreamOwnerStatus"],
   },
+  ownerStep: { "./owner/gate.ts": ["maintainDreamOwner"] },
+  registry: { "./queue/operations.ts": ["registerDreamWorkOperation"] },
   creation: { "./owner/create.ts": ["claimDreamOwnerOnCreate"] },
   run: {
     "./trigger/claim.ts": ["adoptClaim", "releaseClaim"],
