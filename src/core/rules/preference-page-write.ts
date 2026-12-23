@@ -44,10 +44,12 @@ import {
 import {
   PREFERENCE_TEXT_FIELD,
   preferencesStoreOnly,
+  storePreferenceEntries,
   storePreferenceEntry,
-  storePreferenceSlugs,
+  textOfFields,
   typedPreferenceFields,
 } from "./preference-store.ts";
+import { storeEntryMeta } from "./preference-page-meta.ts";
 
 export interface PreferencePageWrite<T> {
   readonly vault: string;
@@ -183,9 +185,8 @@ export interface StorePreferencePage {
 /** Every preference the store's fold holds, page-shaped (the store side of a page walk). */
 export function storePreferencePages(vault: string, configPath?: string): StorePreferencePage[] {
   const out: StorePreferencePage[] = [];
-  for (const slug of storePreferenceSlugs(configPath)) {
-    const page = storePreferenceMeta(slug, configPath);
-    if (page === null) continue;
+  for (const [slug, entry] of storePreferenceEntries(configPath)) {
+    const page = { ...storeEntryMeta(entry, slug), text: textOfFields(entry.state.fields) };
     const rel = page.retired
       ? posix.join(BRAIN_RETIRED_REL, `ret-${slug}.md`)
       : posix.join(BRAIN_PREFERENCES_REL, `pref-${slug}.md`);

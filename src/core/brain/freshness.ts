@@ -24,7 +24,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { EXCLUDED_FILES, listVaultPages } from "../vault.ts";
+import { EXCLUDED_FILES, listVaultPages, parseFrontmatter } from "../vault.ts";
 import { insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
@@ -178,9 +178,9 @@ function freshnessOf(vault: string, pagePath: string, contract: SourceStamp): Pa
  * store no longer reads), plus every lane page the store holds, under
  * the walk's own skip-file rule. An unswitched machine walks the vault.
  */
-function freshnessPagePaths(vault: string): string[] {
+function freshnessPagePaths(vault: string, inStore: boolean): string[] {
   const walked = listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH }).map((p) => p.path);
-  if (!lanePagesInStore(vault)) return walked;
+  if (!inStore) return walked;
   const brainRoot = join(vault, BRAIN_ROOT_REL);
   const skip = new Set(EXCLUDED_FILES.map((name) => name.toLowerCase()));
   const lanes = listLaneTree(vault, brainRoot, ".md").filter(
@@ -194,14 +194,18 @@ function freshnessPagePaths(vault: string): string[] {
  * the contract. On-demand and read-only.
  */
 export function scanFreshness(vault: string): FreshnessReport {
-  const pages = freshnessPagePaths(vault);
+  // Asked once: the answer chose where the pages were listed, and a scan
+  // that writes nothing reads each of them where it was listed.
+  const inStore = lanePagesInStore(vault);
+  const pages = freshnessPagePaths(vault, inStore);
   let withContract = 0;
   let fresh = 0;
   const stale: PageFreshness[] = [];
   const orphaned: string[] = [];
   const invalid: string[] = [];
   for (const path of pages) {
-    const [meta] = parseLanePage(vault, path);
+    const [meta] =
+      inStore && insideBrain(vault, path) ? parseLanePage(vault, path) : parseFrontmatter(path);
     const contract = readContract(meta);
     if (contract === "absent") continue;
     if (contract === "invalid") {

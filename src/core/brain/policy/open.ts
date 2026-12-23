@@ -363,20 +363,36 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               return writeOps.unsetBrainSetting(prepared, name);
             }),
             BrainSettingError: names.BrainSettingError,
-            loadBrainConfig: guard(loadOps.loadBrainConfig),
-            loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+            // The explicit-context reads reuse the handle's settings fold too: its
+            // slot names the store and config path it was read from and is
+            // compared with their stamps on every call, so a read for another
+            // context, or after a change, folds again.
+            loadBrainConfig: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfig(vault, configPath, own),
+            ),
+            loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+            ),
             writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
             DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
-            loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
-            loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
-            loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+            loadBrainConfigDetailedAt: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfigDetailed(vault, configPath, own),
+            ),
+            loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+            ),
+            loadIntegrityConfigForWrite: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigForWrite(vault, configPath, own),
+            ),
             getBrainSettingAt: guard((vault, configPath, name) =>
               writeOps.getBrainSetting({ vault, configPath }, name),
             ),
             carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
             resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
             resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
-            loadNotesConfigSafe: guard(loadOps.loadNotesConfigSafe),
+            loadNotesConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadNotesConfigSafe(vault, configPath, own),
+            ),
             BRAIN_HEALTH_DEFAULTS: health.BRAIN_HEALTH_DEFAULTS,
             BrainConfigError: errors.BrainConfigError,
             REVIEW_LANE: writeGate.REVIEW_LANE,

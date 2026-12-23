@@ -80,6 +80,7 @@ import {
   isRetiredEntry,
   PREFERENCE_TEXT_FIELD,
   preferencesStoreOnly,
+  storePreferenceEntries,
   storePreferenceEntry,
   textOfFields,
   typedPreferenceFields,
@@ -1173,6 +1174,19 @@ function recordPreferenceKey(
 }
 
 /**
+ * What one planning walk over the preferences has read so far, owned by
+ * the walk and dropped with it (a new `{}` per walk, one vault and one
+ * config path). A walk that writes nothing judges every preference by the
+ * same state of the store and the settings. A writer passes none: it
+ * looks again at each preference it writes.
+ */
+export interface PreferencePlanReads {
+  storeOnly?: boolean;
+  entries?: ReadonlyMap<string, StorePreference>;
+  integrity?: ReturnType<PreferencePolicy["loadIntegrityConfigForWrite"]>;
+}
+
+/**
  * Predicate twin of {@link writePreference}'s content-equality
  * short-circuit. Returns `true` iff calling `writePreference(vault,
  * input, { overwrite: true })` would change the on-disk bytes
@@ -1192,14 +1206,15 @@ export function wouldRewritePreference(
   configPath: string,
   policy: PreferencePolicy,
   warn?: ((path: string, field: string, message: string) => void) | undefined,
+  reads: PreferencePlanReads = {},
 ): boolean {
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
-  if (vault === null || preferencesStoreOnly(vault)) {
+  if (vault === null || (reads.storeOnly ??= preferencesStoreOnly(vault))) {
     // Store-only: the write changes something when a field the fold holds
     // would take a new value (the store twin of the byte comparison).
     try {
-      const found = storePreferenceEntry(slug);
+      const found = (reads.entries ??= storePreferenceEntries()).get(slug);
       if (found === undefined || isRetiredEntry(found)) return true;
       const owned = withResolvedOwner(
         vault,
@@ -1207,7 +1222,11 @@ export function wouldRewritePreference(
         input,
         configPath,
         platformDirsEnv,
-        policy,
+        {
+          ...policy,
+          loadIntegrityConfigForWrite: (...args) =>
+            (reads.integrity ??= policy.loadIntegrityConfigForWrite(...args)),
+        },
         undefined,
         warn,
       );
