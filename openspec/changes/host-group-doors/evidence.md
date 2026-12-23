@@ -140,6 +140,48 @@ The claim of the dream now comes from the door of the dream. `o2b brain init` op
 
 The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged.
 
+## Loads after the second pull request
+
+Traced on the base that holds both boards, the view, the installers, the serving unit, the migration and the diagnosis, and on the head of the second pull request. Each route ran in a fresh process on its own copy of one scratch vault. Of the 408 traced runs of commands, hooks and tools that exist on both sides, none loads more files than on the base. The limits of the load tests were lowered to the figures of the head in 367 places, and none was raised.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version` | 9 | 9 |
+| `o2b doctor` | 234 | 232 |
+| `o2b doctor --readiness` | 475 | 473 |
+| `o2b install`, its check, one target | 428 | 424 |
+| `o2b install --target cursor --apply --yes` | 453 | 449 |
+| `o2b uninstall --target cursor` without an installation | 429 | 425 |
+| `o2b setup` of one target, plan | 436 | 432 |
+| `o2b update` | 654 | 650 |
+| `o2b init` | 508 | 504 |
+| `o2b onboarding` | 440 | 436 |
+| `o2b status` | 459 | 453 |
+| `o2b aider --help` | 273 | 269 |
+| `o2b brain settings list` | 333 | 327 |
+| `o2b brain pulse --json` | 375 | 372 |
+| `o2b brain note-history` of an absent note | 287 | 281 |
+| hook session capture, plain, marked, a replayed call, a handoff note | 481, 481, 494, 477 | 478, 478, 491, 474 |
+| hook recall inject, off and on | 295, 530 | 288, 523 |
+| hook navigation inject, off and on | 217, 315 | 210, 308 |
+| hook neighbour updates | 347 | 340 |
+| hook pulse reply | 292 | 288 |
+| hook sub-agent inject, both forms | 361, 394 | 354, 387 |
+| hook active inject | 750 | 692 |
+| hook log catch-up | 221 | 215 |
+| hook view render | 456 | 454 |
+| hook answer quote check | 263 | 259 |
+| hook hygiene digest, off and on | 80, 490 | 74, 484 |
+| hook pulse session end | 281 | 280 |
+| hook gap promotion, off and on | 281, 454 | 275, 448 |
+| hooks host backup, after a write, pulse gate | 0, 14, 12 | 0, 14, 12 |
+
+The comparison of the load points against that base reports four more declared modules, 29 in all, and nothing beyond `accepted-loads.json`: 198 files at 60 load points, each of them one of the seven light files of the runtime, `short-name.ts`, the opener of a door, a file of the policy door or `board/constants.ts`. Decision 6 names each group with its reason. No `inner`, `later` or `shim` line is left for the four modules.
+
+Traced later: `o2b doctor`, `o2b brain status` and the other 15 routes of the diagnosis load exactly the figure of the base or fewer after `brain/doctor/review-obligation-exit.ts` got its file back. It had been folded into its check for room; the comparison showed that the exit table then gained 140 files at its own load point, most of them of the store.
+
+Not traced: the shared server and its clients, the installed watch service, the migration workers on a second machine.
+
 ## Promises and the tests that hold them
 
 | Promise | Test |
@@ -156,6 +198,16 @@ The comparison of the load points against that base reports nothing beyond `acce
 | Serving: an unknown profile is refused | `tests/cli/mcp-scope-arg.test.ts`; `tests/mcp/profiles.test.ts` holds that the name is reported |
 | Serving: a foreign host on a loopback bind and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
 | Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
+| Runtime: arguments, deadline, a program that cannot start | `tests/core/process/run-program.test.ts` |
+| Runtime: the folder and the environment of a connection; an unpublished limit | `tests/contract/runtime-promises.test.ts` |
+| Maintenance: a failed step is reported and stops nothing | `tests/core/maintenance/ensure-current.test.ts` |
+| Maintenance: a start waits for no worker | `tests/core/maintenance/ensure-current-auto-migrate.test.ts` |
+| Maintenance: one worker, the cooldown and its end | `tests/core/maintenance/self-heal-upgrade.test.ts` |
+| Maintenance: values, order and comments; a malformed file; a held gate; two vaults | `tests/contract/maintenance-promises.test.ts` |
+| Maintenance and project history: a frozen vault | `tests/core/install/write-guards.test.ts` |
+| Project history: a commit id; no history and an empty one; the text of the operator | `tests/core/brain/git/reader.test.ts`, `tests/core/brain/git/ingest.test.ts`, `tests/core/brain/architect.test.ts` |
+| Pages: local reach, the private partition, the configuration given | `tests/contract/pages-promises.test.ts` |
+| Pages: owner only; one publisher; the token | `tests/core/board/state-modes.test.ts`, `tests/core/board/html-publish-fence.test.ts` and `html-publish-review.test.ts`, `tests/core/pulse/web-server.test.ts` |
 
 The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. A malformed configuration is refused by the adapters of JSON hosts only. The files of grok and aider are not judged, because the built-in parsers refuse files these hosts load; the change `index-dates-and-host-config` holds the comparison.
 
@@ -178,6 +230,24 @@ The record of installs in the vault takes the time of a second run for aider, ge
 | `tests/cli/install-verb.test.ts`, the host routes | the installer of the watch service imports `web-port.ts` again | the limits of seven routes |
 | `tests/core/runtime/garbage-and-quote-modes.test.ts` | the memory threshold; the settings records of a switched vault | no collection below the threshold; the modes of the switched vault |
 | `tests/contract/project-history-promises.test.ts` | the stored commits are forgotten before an append; the folder of the first vault serves every vault | a commit is stored once; the second vault starts its own reading |
+| `tests/contract/runtime-promises.test.ts` | the folder of the process instead of that of the connection; a published limit of none for a host that publishes nothing | the folders of two connections; the list of limits |
+| `tests/contract/runtime-door.test.ts` | the door imports the install door; it exports a name of another file | the load of the door; the listed names |
+| `tests/core/process/run-program.test.ts` | a shell is used; the signal goes to the leader alone; a missing program reads as ended | the arguments; the child of the program; the status |
+| `tests/core/runtime/garbage-and-quote-modes.test.ts`, `tests/core/store-migration/device-config.test.ts` | the check of the reads; the check of the token paths | the refusal by name |
+| `tests/contract/pages-door.test.ts` | the opener imports the publication statically | the load of the door; the imports of a group |
+| `tests/contract/pages-promises.test.ts` | the check of local reach; all checks of the private partition; the configuration of the page server | the refusal and the unchanged page; the refusal; the settings of the given file |
+| `tests/core/board/state-modes.test.ts`, `html-publish.test.ts`, `html-publish-review.test.ts` | mode 0600 of the page; mode 0700 of its folder; the check of the lock before the rename | the modes; nothing renamed by the publisher that lost its lock |
+| `tests/core/pulse/web-server.test.ts` | no request is asked for the token | the refusal with 401 |
+| `tests/contract/maintenance-door.test.ts` | the opener imports the upgrade statically | the load of the door; the imports of a group |
+| `tests/contract/maintenance-promises.test.ts` | the settings are replaced and not merged; the plan accepts a file that does not parse; the migration gate; one folder of failures for all vaults | the lines of the user; the error of the plan; the refusal; the record of the other vault |
+| `tests/core/maintenance/self-heal-upgrade.test.ts` | failures are not counted; an upgrade clears nothing; a second worker goes on | the doubled cooldown; the cleared record; the worker lock |
+| `tests/core/maintenance/ensure-current.test.ts`, `ensure-current-auto-migrate.test.ts` | a failed step is thrown; the first step waits 200 ms | the reported error; the started worker one turn later |
+| `tests/contract/host-missing-operation.test.ts`, second pull request | the check of the plan; the check of the migration host | the refusal by name |
+| `tests/cli/mcp-stdio-vault-refresh.test.ts`, `tests/hooks/active-inject-dream-day.test.ts` | the line on standard error for a refused refresh | the name of the member |
+| `tests/contract/search-refusals.test.ts` | the rethrow in the loader of the board page | the census of the catches |
+| `tests/core/install/write-guards.test.ts`, second pull request | the guard of the upgrade; the guard of the ingest | no snapshot; no read of the history |
+| `tests/core/brain/git/reader.test.ts`, `ingest.test.ts`, `tests/core/brain/architect.test.ts` | a short commit id is accepted; no history reads as an empty one; the old note is not read | the refusal; the error; the text of the operator |
+| `tests/contract/store-door/inventory.test.ts` | a row left with the predicate of the runtime | the expired row |
 
 The rethrow in `src/cli/setup.ts` can be removed without a failure of the table test, because the command refuses earlier, where it opens the reader. The census in `tests/contract/search-refusals.test.ts` holds that line.
 

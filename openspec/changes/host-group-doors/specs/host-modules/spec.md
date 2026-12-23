@@ -8,7 +8,7 @@ The host modules of Open Second Brain, which exist only on the user's machine: h
 
 ### Requirement: The host group is declared in place
 
-The modules `core/runtime`, `core/project-history`, `core/install`, `core/pages` and `core/serving` SHALL be declared with layer `host` and tier 1, and `core/maintenance` when its measured hooks load no more files than before. No file SHALL move and no shim SHALL appear. No file of a declared host module SHALL import an inner file of another declared module.
+The modules `core/runtime`, `core/project-history`, `core/install`, `core/pages`, `core/maintenance` and `core/serving` SHALL be declared with layer `host` and tier 1. No file SHALL move and no shim SHALL appear. No file of a declared host module SHALL import an inner file of another declared module.
 
 #### Scenario: The gate accepts the declarations
 
@@ -27,7 +27,7 @@ The modules `core/runtime`, `core/project-history`, `core/install`, `core/pages`
 
 ### Requirement: Each door is as light as its callers need
 
-The runtime SHALL have a static door over the six files its contract test names. The doors of install, maintenance and project history SHALL export types and one opener, which loads a group of operations when it is asked for. The pages door SHALL export the values a synchronous caller needs and an opener for the rest. The serving door SHALL keep its names and load no transport.
+The runtime SHALL have a static door over the seven files its contract test names. The doors of install, maintenance and project history SHALL export types and one opener, which loads a group of operations when it is asked for. The pages door SHALL export the values a synchronous caller needs and an opener for the rest. The serving door SHALL keep its names and load no transport.
 
 #### Scenario: The door of install is imported
 
@@ -167,6 +167,11 @@ Bringing a vault current SHALL not wait for its steps when asked to run in the b
 
 - **WHEN** an explicit upgrade is applied to a frozen vault
 - **THEN** it is refused, no file changes and no snapshot is taken
+
+#### Scenario: A refresh without an operation
+
+- **WHEN** a server or a hook refreshes a vault in the background and an operation of the refresh is missing
+- **THEN** the server answers, the hook goes on, and standard error names the operation
 
 #### Scenario: Two starts at once
 

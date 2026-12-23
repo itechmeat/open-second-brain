@@ -34,12 +34,3 @@ The `core/paths` door SHALL export the pure functions that recognise a secret re
 
 - **WHEN** a value that refers to a stored secret is parsed
 - **THEN** the name is returned and no file is read
-
-### Requirement: The paths door names the state folder of the pulse board
-
-The `core/paths` door SHALL export the name of the folder that holds the device-local state of the pulse board. The board and the pages SHALL use that one binding.
-
-#### Scenario: One folder
-
-- **WHEN** the board writes its snapshot and the page server its port
-- **THEN** both files lie in the folder of that name

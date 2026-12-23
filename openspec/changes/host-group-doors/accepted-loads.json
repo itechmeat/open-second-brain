@@ -1,19 +1,282 @@
 {
-  "src/core/install/doctor-readiness.ts": ["src/core/decision-model/open.ts"],
-  "src/core/serving/http.ts": [
-    "src/core/brain/secrets/attestation-paths.ts",
-    "src/core/brain/secrets/bundle.ts",
-    "src/core/brain/secrets/exec.ts",
-    "src/core/brain/secrets/secret-resolver.ts",
-    "src/core/brain/secrets/sync-exposure.ts",
-    "src/core/strings.ts"
+  "hooks/active-inject.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/store-migration/open.ts",
+    "src/core/topics/open.ts"
   ],
-  "src/core/serving/token-source.ts": [
-    "src/core/brain/secrets/attestation-paths.ts",
-    "src/core/brain/secrets/bundle.ts",
-    "src/core/brain/secrets/exec.ts",
-    "src/core/brain/secrets/secret-resolver.ts",
-    "src/core/brain/secrets/sync-exposure.ts",
-    "src/core/strings.ts"
+  "hooks/pulse-reply.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "hooks/pulse-session-end.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "hooks/session-capture.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "hooks/view-render.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/aider.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/bootstrap/run.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/bootstrap/token-cli.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/brain/verbs/board.ts": [
+    "src/core/project-history/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/digest.ts": ["src/core/board/open.ts", "src/core/dream/open.ts"],
+  "src/cli/brain/verbs/dream.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/project-history/open.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/git.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/brain/verbs/import-session.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/brain/verbs/maintenance.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/cli/brain/verbs/migrate-store.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/brain/verbs/note.ts": ["src/core/board/open.ts", "src/core/dream/open.ts"],
+  "src/cli/brain/verbs/pulse.ts": [
+    "src/core/board/constants.ts",
+    "src/core/board/open.ts",
+    "src/core/pages/load-pages.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/brain/verbs/repair.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/brain/verbs/upgrade.ts": [
+    "src/core/brain/policy/open.ts",
+    "src/core/brain/policy/protect-targets.ts",
+    "src/core/brain/policy/safeguard.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/dream/owner.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/project-history/open.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/cli/install/init-interactive.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/install/install.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/install/pulse-watch-unit.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/cli/install/uninstall-target.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/onboarding.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/setup.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/store-migration-host.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts",
+    "src/core/store-migration/open.ts"
+  ],
+  "src/cli/topic.ts": ["src/core/board/open.ts", "src/core/dream/open.ts"],
+  "src/cli/update.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/cli/view.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/board/machine-settings.ts": ["src/core/board/constants.ts"],
+  "src/core/brain/sessions/mining-census.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/core/install/adapters/all.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/core/install/board-host.ts": [
+    "src/core/project-history/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/core/install/doctor-readiness.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/core/install/env.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/install/friction.ts": [
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts"
+  ],
+  "src/core/install/grok-asset.ts": [
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts"
+  ],
+  "src/core/install/ownership-measure.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/install/ownership.ts": [
+    "src/core/runtime/connection-context.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/install/payload-host.ts": [
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts"
+  ],
+  "src/core/install/update.ts": ["src/core/runtime/load-permission-warnings.ts"],
+  "src/core/maintenance/board-dream-work.ts": ["src/core/board/open.ts", "src/core/dream/open.ts"],
+  "src/core/maintenance/detached-launcher.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/platform-dirs.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/maintenance/ensure-current.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts",
+    "src/core/store-migration/open.ts"
+  ],
+  "src/core/maintenance/o2b-command.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/platform-dirs.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/maintenance/pulse-operations.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/maintenance/self-heal-upgrade-state.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts",
+    "src/core/store-migration/open.ts"
+  ],
+  "src/core/maintenance/view-pass-steps.ts": [
+    "src/core/runtime/connection-context.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/pages/pulse/watch.ts": [
+    "src/core/pulse/open.ts",
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/project-history/git/decisions.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/project-history/git/ingest.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/project-history/git/store.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/serving/diagnostic-host.ts": [
+    "src/core/maintenance/open.ts",
+    "src/core/project-history/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/core/serving/http.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/core/serving/shared/server.ts": [
+    "src/core/runtime/host-facts.ts",
+    "src/core/runtime/load-permission-warnings.ts",
+    "src/core/runtime/owner-acl.ts",
+    "src/core/runtime/platform-dirs.ts",
+    "src/core/runtime/process-alive.ts",
+    "src/core/runtime/process-identity.ts",
+    "src/core/short-name.ts"
+  ],
+  "src/mcp/dream-executor.ts": [
+    "src/core/project-history/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/mcp/index.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/project-history/open.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/mcp/server.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/project-history/open.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
+  ],
+  "src/mcp/tools.ts": [
+    "src/core/pages/load-pages.ts",
+    "src/core/project-history/open.ts",
+    "src/core/pulse/open.ts",
+    "src/core/runtime/load-permission-warnings.ts"
   ]
 }
