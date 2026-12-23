@@ -13,7 +13,7 @@ import type {
   BrainHygieneConfig,
   BrainRecallConfig,
 } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import { describe, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 

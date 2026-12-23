@@ -18,6 +18,7 @@ import { measureStorageUsage } from "../../../src/core/upkeep/storage/usage.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
+import { machinePlaces } from "../../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
 
@@ -29,7 +30,7 @@ beforeEach(() => {
 afterEach(() => env.cleanup());
 
 const treeBytes = (): number =>
-  measureStorageUsage(env.vault, { configPath: env.configPath }).surfaces.find(
+  measureStorageUsage(env.vault, { ...machinePlaces(), configPath: env.configPath }).surfaces.find(
     (s) => s.surface === "brain_tree",
   )?.bytes ?? 0;
 

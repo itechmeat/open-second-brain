@@ -15,6 +15,7 @@ import { searchConfigOperations as hookOperations } from "../../hooks/lib/hook-v
 import { searchConfigOperations as commandOperations } from "../../src/cli/helpers.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { resolveMergedValue, resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../../src/core/search/search-config.ts";
@@ -24,6 +25,9 @@ import { searchConfigOperations as toolOperations } from "../../src/mcp/rule-cla
 import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { walkScope } from "../helpers/search-ports.ts";
+
+/** A setting that names a stored value; no value stands in a test. */
+const NAMED_REFERENCE = "$secret:example-name";
 
 const COMPOSERS = {
   commands: commandOperations,
@@ -73,12 +77,12 @@ const CASES: ReadonlyArray<{
   { name: "a built-in provider", config: "embedding_provider: local\n", needs: ["always"] },
   {
     name: "a reference in the configuration",
-    config: 'embedding_api_key: "$secret:example-name"\n',
+    config: `embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`,
     needs: ["always", "custody"],
   },
   {
     name: "a reference in the environment",
-    variables: { OPEN_SECOND_BRAIN_EMBEDDING_API_KEY: "$secret:example-name" },
+    variables: { OPEN_SECOND_BRAIN_EMBEDDING_API_KEY: NAMED_REFERENCE },
     needs: ["always", "custody"],
   },
   {
@@ -98,8 +102,8 @@ const CASES: ReadonlyArray<{
     needs: ["always", "custody"],
   },
   {
-    name: "the rerank kind of a cross encoder",
-    config: "search_rerank_kind: cross-encoder\n",
+    name: "the rerank kind of an HTTP endpoint",
+    config: "search_rerank_kind: openai-compat\n",
     needs: ["always"],
   },
   {
@@ -141,10 +145,19 @@ for (const [consumer, compose] of Object.entries(COMPOSERS)) {
     });
 
     test("the custody operations are the bindings of the secrets door", async () => {
-      writeFileSync(configPath, 'embedding_api_key: "$secret:example-name"\n');
+      writeFileSync(configPath, `embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`);
       const operations = await compose(configPath);
       expect(operations.resolveNamedSecret).toBe(resolveNamedSecret);
       expect(operations.resolveMergedValue).toBe(resolveMergedValue);
+    });
+
+    test("the decision operations are the bindings of the decision model door", async () => {
+      writeFileSync(configPath, "search_rerank_kind: decision-model\n");
+      const operations = await compose(configPath);
+      const door = await openDecisionModel().groups("config");
+      for (const member of SEARCH_CONFIG_MEMBERS.decision) {
+        expect<unknown>(operations[member]).toBe(Reflect.get(door, member));
+      }
     });
 
     test("the vault scope is the one the policy door resolves", async () => {
@@ -202,11 +215,14 @@ test("no shipped file outside the composers writes the search configuration port
   expect(writers.toSorted()).toEqual(COMPOSER_FILES);
 });
 
+/** Where the module that keeps named values declares its functions. */
+const CUSTODY_FILES = "src/core/brain/secrets/";
+
 /** The names of the port and of the walk decision, each with the files that may declare it. */
 const OWNERS: Readonly<Record<string, string>> = {
   readDeviceId: "src/core/config.ts",
-  resolveMergedValue: "src/core/brain/secrets/",
-  resolveNamedSecret: "src/core/brain/secrets/",
+  resolveMergedValue: CUSTODY_FILES,
+  resolveNamedSecret: CUSTODY_FILES,
   resolveVaultScope: "src/core/brain/policy/",
   resolveVaultScopeAt: "src/core/brain/policy/",
   admitToIndex: "src/core/brain/policy/",

@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 
-import type { HygieneDetectorId } from "../types.ts";
+import type { HygieneDetectorId } from "../../../paths/index.ts";
 
 export function hygieneFindingId(
   detector: HygieneDetectorId,

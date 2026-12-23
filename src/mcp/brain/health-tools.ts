@@ -12,11 +12,7 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import {
-  closedCollectError,
-  collectMaintenanceActions,
-  type MaintenanceCollectError,
-} from "../../core/upkeep/maintenance/collect.ts";
+import type { MaintenanceCollectError } from "../../core/rules/index.ts";
 import { runDoctor } from "../../core/brain/doctor/run.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { annotateEntityAliasIssues } from "../../core/brain/doctor/entity-alias-verdicts.ts";
@@ -105,6 +101,9 @@ async function toolBrainDoctor(
   if (apply && !repair) {
     throw new Error("brain_doctor: apply requires repair");
   }
+  if (strict && apply) {
+    throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
+  }
   // The counts the checks take before any finding is filtered - the
   // removed-tool warning cap, the stale-dependency note, the concept
   // gaps - are taken over the pages this caller may read, in the repair
@@ -115,10 +114,9 @@ async function toolBrainDoctor(
   )
     .openSearch()
     .groups("config", "stamp");
+  // One value for the whole call: the index path and the pass.
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   if (repair) {
-    if (strict && apply) {
-      throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
-    }
     const outcome = applyRepair(ctx.vault, {
       policy,
       platformDirsEnv: processDirsEnv(),
@@ -146,7 +144,7 @@ async function toolBrainDoctor(
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        searchOperations,
       }).dbPath,
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
@@ -163,7 +161,7 @@ async function toolBrainDoctor(
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
       ...(readable !== undefined ? { readable } : {}),
-      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      searchOperations,
     });
     return { format, repair: outcome };
   }
@@ -183,7 +181,7 @@ async function toolBrainDoctor(
         platformDirsEnv: processDirsEnv(),
         vault: vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        searchOperations,
       }).dbPath,
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
@@ -195,7 +193,7 @@ async function toolBrainDoctor(
       // Resolved fail-closed: a context that proved nothing is remote.
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      searchOperations,
     },
     defaultConfigPath(),
   );
@@ -273,6 +271,11 @@ async function toolBrainDoctor(
   // healthy rather than indistinguishable from a scan that refused.
   const collectErrors: MaintenanceCollectError[] = [];
 
+  const { collectMaintenanceActions, closedCollectError } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   return {
     format,
     ok,
@@ -483,10 +486,9 @@ async function toolBrainStatus(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const policy = {
-    ...(await openRulePolicy()),
-    ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-  };
+  const { doctorReadOperations, snapshotHygieneScan } =
+    await import("../rule-claims-operations.ts");
+  const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
   const format = coerceFormat(args);
   // The hygiene count keeps the findings `brain_hygiene` would list for
   // this caller - the owner and reach views, ANDed over each finding's
@@ -507,6 +509,7 @@ async function toolBrainStatus(
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
+    hygieneScan: await snapshotHygieneScan(),
     doctorPass: (target, options) =>
       runDoctor(
         target,

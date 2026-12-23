@@ -53,6 +53,7 @@ export interface PortabilityOkfGroup extends Pick<
   typeof import("./okf.ts"),
   | "OKF_INDEX_FILENAME"
   | "OKF_MANIFEST_FILENAME"
+  | "OKF_PAGE_DIRS"
   | "buildLog"
   | "buildOkfBundleFromPages"
   | "collectOkfPages"
@@ -187,6 +188,7 @@ export function openPortability(): PortabilityHandle {
       return {
         OKF_INDEX_FILENAME: okf.OKF_INDEX_FILENAME,
         OKF_MANIFEST_FILENAME: okf.OKF_MANIFEST_FILENAME,
+        OKF_PAGE_DIRS: okf.OKF_PAGE_DIRS,
         buildLog: okf.buildLog,
         buildOkfBundleFromPages: okf.buildOkfBundleFromPages,
         collectOkfPages: okf.collectOkfPages,

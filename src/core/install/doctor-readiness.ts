@@ -365,7 +365,10 @@ export interface ReadinessOptions {
   readonly configPath: string;
   readonly vault: string;
   readonly protectToOwner: OwnerProtection;
-  /** What a resolution of the search configuration takes from its caller. */
+  /**
+   * What a resolution of the search configuration takes from its caller,
+   * composed for the file the probes resolve: `config`, else the default.
+   */
   readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly config?: string | null;

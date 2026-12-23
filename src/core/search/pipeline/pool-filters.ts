@@ -144,8 +144,12 @@ export function resolvePoolFilters(opts: SearchOptionsBase): PoolFilters {
 }
 
 export interface FilterContext {
-  /** The graph snapshot reads, required once a degree predicate is among the filters. */
-  readonly snapshot?: Partial<LinkGraphSnapshotGroup>;
+  /**
+   * The graph snapshot reads, required once a degree predicate is among the
+   * filters. Always stated, so that a caller whose filters come from a
+   * request cannot leave it out; `undefined` where no predicate can arrive.
+   */
+  readonly snapshot: Partial<LinkGraphSnapshotGroup> | undefined;
   readonly vault: string | null;
   readonly store: Store;
   readonly frontmatterCache: FrontmatterCache;

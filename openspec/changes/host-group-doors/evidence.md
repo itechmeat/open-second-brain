@@ -4,7 +4,7 @@ Runs on scratch homes and vaults only. A disabled-behaviour run changes the name
 
 ## Loads of the base
 
-Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows are the limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised.
+Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows were the first limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised. The limits are now the lower figures of the head in "Loads beside the upkeep door".
 
 | Route | Files | Exit |
 | --- | --- | --- |
@@ -73,6 +73,42 @@ Every command, tool and transport of Decision 6, on the base that holds the merg
 The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the twelve that the load comparison asks for.
 
 The comparison of what the installer writes ran for all ten adapters in this order: plan, apply, second apply, check of one target, check of all, update, plan of the removal, removal. Printed text, bytes, modes and links are the same on both sides.
+
+## Loads beside the upkeep door
+
+Traced again after the search module and the upkeep door were joined. The base is the tree with both and without this change. Each route ran in a fresh process on its own copy of one scratch vault. No route grew. The limits of the host routes, the commands, the tools and the hooks are set to the figures of the head.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version`, `setup --help` | 122 | 122 |
+| `o2b doctor` | 244 | 238 |
+| `o2b doctor --readiness` | 485 | 480 |
+| `o2b doctor selftest` | 376 | 371 |
+| `o2b install`, its check, one target | 489 | 474 |
+| `o2b install --target cursor --apply --yes` | 519 | 499 |
+| `o2b uninstall --target cursor` without an installation | 490 | 475 |
+| `o2b setup` of one target, plan | 497 | 482 |
+| `o2b setup --apply` of one target | 1484 | 1472 |
+| `o2b update` | 719 | 708 |
+| `o2b onboarding` | 564 | 555 |
+| `o2b status` | 561 | 553 |
+| `o2b aider --help` | 281 | 276 |
+| `o2b brain settings list` | 347 | 341 |
+| `o2b brain pulse --json` | 459 | 453 |
+| `o2b brain note-history` of an absent note | 296 | 290 |
+| `o2b brain init` of an existing store | 505 | 496 |
+| `o2b brain upgrade`, plan | 504 | 494 |
+| `o2b brain board` | 473 | 465 |
+| `o2b mcp token list` | 355 | 277 |
+| MCP over standard input | 1496 | 1488 |
+| the same, writer scope | 1471 | 1463 |
+| the tool `brain_note_history` | 1414 | 1409 |
+| the tool `brain_codegraph_report` | 1413 | 1411 |
+| the tool `brain_status` | 1461 | 1456 |
+
+The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged. The routes over HTTP and the watch were not traced again.
+
+The ownership statement has one point where both changes meet. The correction opens what the statement needs before the first write, and the statement itself now opens the secrets door for a key that is a reference. That late load cannot lose the receipt of an install: a failure is reported as a check that could not run.
 
 ## Promises and the tests that hold them
 

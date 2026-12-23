@@ -28,7 +28,7 @@ import {
   parseContextBlock,
   parseCrossTopicBlock,
 } from "../../../../src/core/brain/policy/config-exports.ts";
-import { BrainConfigError } from "../../../../src/core/brain/policy/errors.ts";
+import { BrainConfigError } from "../../../../src/core/paths/index.ts";
 import {
   validateBrainConfig,
   validateBrainConfigDetailed,

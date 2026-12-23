@@ -10,15 +10,17 @@
  * resolver bridge or stays `review` for the operator.
  */
 
-import { computeTruthStateWithConflicts } from "../../../claims/truth/conflicts.ts";
-import { readClaimEvents } from "../../../claims/truth/store.ts";
 import { hygieneFindingId } from "./id.ts";
+import type { HygieneScanPort } from "../../ports.ts";
 import type { HygieneFinding } from "../types.ts";
 
-export function detectConflicts(vault: string): ReadonlyArray<HygieneFinding> {
-  const events = readClaimEvents(vault).events;
+export function detectConflicts(
+  vault: string,
+  operations: Pick<HygieneScanPort, "computeTruthStateWithConflicts" | "readClaimEvents">,
+): ReadonlyArray<HygieneFinding> {
+  const events = operations.readClaimEvents(vault).events;
   if (events.length === 0) return Object.freeze([]);
-  const state = computeTruthStateWithConflicts(events);
+  const state = operations.computeTruthStateWithConflicts(events);
   return Object.freeze(
     state.conflicts.map((conflict) => {
       const slot = `${conflict.entity}#${conflict.aspect}`;

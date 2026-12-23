@@ -8,7 +8,7 @@
  * state we cannot persist.
  */
 
-import { BrainConfigError } from "./errors.ts";
+import { BrainConfigError } from "../../paths/index.ts";
 import { assertNoYamlUnsafeChars, describe } from "./field-checks.ts";
 import { hasBlock, type BlockParseContext } from "./key-index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";

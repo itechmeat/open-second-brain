@@ -104,11 +104,6 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
   const wantsJson = flags["json"] === true;
 
-  const { listDanglingTargets, DANGLING_SCAN } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .links();
   try {
     if (action === "list") {
       const limitRaw = normalizeFlagString(flags["limit"]);
@@ -116,6 +111,11 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
       if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
         return usageError("brain scaffold-stub --limit must be a non-negative integer");
       }
+      const { listDanglingTargets, DANGLING_SCAN } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .links();
       const scan = await listDanglingTargets(
         vault,
         {

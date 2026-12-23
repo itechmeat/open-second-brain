@@ -20,10 +20,7 @@ import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/defaults.ts";
 import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
-import {
-  BrainConfigError,
-  BrainSettingsUnreadableError,
-} from "../../../src/core/brain/policy/errors.ts";
+import { BrainConfigError, BrainSettingsUnreadableError } from "../../../src/core/paths/index.ts";
 import {
   brainConfigUnreadableReport,
   loadBrainConfig,

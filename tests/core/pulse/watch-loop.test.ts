@@ -13,7 +13,7 @@
  * records of the store and the service's log.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { WINDOWS_RENAME_RETRY_BUDGET_MS } from "../../../src/core/fs-atomic.ts";
@@ -425,6 +425,36 @@ describe("a collision that arrives by sync (D2.2, A4)", () => {
     expect(line).toContain("=snb2");
     expect(line).toContain(PULSE_STRINGS.was("snb1"));
     expect(a.log().some((l) => l.includes("renumbered 1 item(s)"))).toBe(true);
+  });
+});
+
+describe("a check of a frozen brain that keeps its pages", () => {
+  test("keeps the page current and leaves the displaced item its number until the freeze ends", () => {
+    const a = writerMachine();
+    const b = other();
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("snb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("snb1");
+    deliver(b, a.machine);
+    leave.push(enterMachine(a));
+    const vault = mkTemp("o2b-pulse-watch-frozen-");
+    const marker = join(vault, "Brain", ".state", "frozen.json");
+    mkdirSync(join(vault, "Brain", ".state"), { recursive: true });
+    writeFileSync(
+      marker,
+      JSON.stringify({ schema: 1, frozen_at: "2026-06-19T10:00:00Z", by: "a" }),
+    );
+    appendFileSync(a.config, `\nvault: ${vault}\n`);
+    const options = { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config };
+    const before = recordsOn(a.machine).length;
+    const frozen = runWatchTick(a.store, options);
+    expect([frozen.renumbered, frozen.incomplete, recordsOn(a.machine).length]).toEqual([
+      0,
+      [],
+      before,
+    ]);
+    expect(a.page()).toContain("Raised on b");
+    rmSync(marker);
+    expect(runWatchTick(a.store, options).renumbered).toBe(1);
   });
 });
 

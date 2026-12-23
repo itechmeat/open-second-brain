@@ -107,7 +107,7 @@ function countMarkdown(dir: string): number {
  * One predicate, one answer.
  */
 export async function searchIndexExists(vault: string, configPath?: string): Promise<boolean> {
-  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+  const { resolveSearchConfig } = await (
     await import("../core/search/index.ts")
   )
     .openSearch()

@@ -1,8 +1,8 @@
 /**
  * The load shape of the search door: its static closure is the door, the
  * opener and the two files of the load-time values; the opener has no static value import; every import of the
- * opener is a literal relative import of a module file inside a group
- * method, and each group method imports exactly the files pinned for it,
+ * opener is a literal relative import of a module file, or of the storage
+ * file that says where the index lies, inside a group method, and each group method imports exactly the files pinned for it,
  * so calling `openSearch()` resolves no file and a group loads only its
  * own files.
  */
@@ -11,14 +11,25 @@ import { join, resolve } from "node:path";
 
 import { openSearch } from "../../src/core/search/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
-import { SEARCH_GROUP_FILES as GROUP_FILES } from "../helpers/search-groups.ts";
+import { SEARCH_GROUP_FILES, SEARCH_READ_GROUPS } from "../helpers/search-groups.ts";
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
+
+/** Every group with its files, the read group for the checks of a brain included. */
+const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  ...SEARCH_GROUP_FILES,
+  ...Object.fromEntries(
+    Object.entries(SEARCH_READ_GROUPS).map(([group, byFile]) => [group, Object.keys(byFile)]),
+  ),
+};
 
 setDefaultTimeout(60_000);
 
 const REPO = resolve(import.meta.dir, "..", "..");
 const DOOR = "src/core/search/index.ts";
 const OPEN = join(REPO, "src", "core", "search", "open.ts");
+
+/** The one file of a group outside the module: where the index lies is a fact of storage. */
+const STORAGE_FACTS = "../store/index-location.ts";
 
 describe("the load shape of the search door", () => {
   test("the static closure of the door is the door, the opener and the load-time values", () => {
@@ -49,10 +60,9 @@ describe("the load shape of the search door", () => {
         [...(GROUP_FILES[method] ?? [])].toSorted(),
       ]);
       for (const specifier of specifiers) {
-        expect([specifier, specifier.startsWith("./") && !specifier.includes("..")]).toEqual([
-          specifier,
-          true,
-        ]);
+        const inside = specifier.startsWith("./") && !specifier.includes("..");
+        const storage = method === "storeRecords" && specifier === STORAGE_FACTS;
+        expect([specifier, inside || storage]).toEqual([specifier, true]);
         expect(specifier).not.toBe("./index.ts");
         expect(specifier).not.toBe("./open.ts");
       }

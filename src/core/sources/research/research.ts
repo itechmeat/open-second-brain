@@ -23,7 +23,7 @@ import { relative } from "node:path";
 import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { SLUG_MAX_LEN, slugify } from "../../vault.ts";
-import { isoDate, isoSecond } from "../../brain/time.ts";
+import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
 import { reportPagePath } from "../../brain/paths.ts";
 import {
   RESEARCH_REPORT_SHAPE,
@@ -305,8 +305,8 @@ export function writeResearchReport(
   assertLaneWrite(vault);
   validate(input);
 
-  const date = isoDate(opts.now);
-  const stamp = isoSecond(opts.now);
+  const date = isoDateAt({ nowMs: opts.now.getTime() });
+  const stamp = isoSecondAt({ nowMs: opts.now.getTime() });
   const title = input.title.trim();
 
   const findingLines = input.findings.map((f) => {

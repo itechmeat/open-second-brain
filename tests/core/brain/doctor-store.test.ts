@@ -3,7 +3,7 @@
  * not in use, and when it is, the dual-write counters, state-digest
  * findings and same-id conflicts.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
@@ -66,7 +66,7 @@ import {
 import {
   STORE_SHARD_CORRUPT_LINE_CODE,
   STORE_MISSING_CODE,
-} from "../../../src/core/brain/policy/signals/check-codes.ts";
+} from "../../../src/core/paths/index.ts";
 import type { DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts";
 import {

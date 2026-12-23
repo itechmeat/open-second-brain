@@ -128,7 +128,13 @@ export function planReadShortlist(
   // is asked per page the plan touches (a title match, a neighbour), not
   // over the whole index: the filters read each page's frontmatter.
   const filters = resolvePoolFilters({ query, ...opts.filters });
-  const filterCtx = { vault: opts.vault ?? null, store, frontmatterCache: new Map() };
+  // `PlanReadFilters` holds no degree predicate, so no filter reads the graph.
+  const filterCtx = {
+    vault: opts.vault ?? null,
+    store,
+    frontmatterCache: new Map(),
+    snapshot: undefined,
+  };
   const verdicts = new Map<number, boolean>();
   const admitted = (id: number): boolean => {
     const known = verdicts.get(id);

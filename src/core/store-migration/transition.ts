@@ -196,7 +196,7 @@ function importUnderLock(
   if (incremental !== undefined && converged) saveIncrementalReads(dir, vault, incremental);
   const legacy = legacyDevices(store, [...seen]);
   if (options.recordWatermark === true) {
-    recordImportWatermark(store, { stamps, devices: legacy, converged, heldBack });
+    recordImportWatermark(store, vault, { stamps, devices: legacy, converged, heldBack });
   }
   return {
     imported,

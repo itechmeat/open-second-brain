@@ -15,11 +15,14 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,7 +49,10 @@ afterEach(() => {
   rmSync(vault, { recursive: true, force: true });
 });
 
-function writeDriftedPref(slug: string): void {
+function writeDriftedPref(
+  slug: string,
+  status: "confirmed" | "unconfirmed" = BRAIN_PREFERENCE_STATUS.confirmed,
+): void {
   writePreference(
     vault,
     {
@@ -55,8 +61,8 @@ function writeDriftedPref(slug: string): void {
       principle: "always write tests first in production code",
       created_at: "2026-05-01T00:00:00Z",
       unconfirmed_until: "2026-05-08T00:00:00Z",
-      confirmed_at: "2026-05-08T00:00:00Z",
-      status: BRAIN_PREFERENCE_STATUS.confirmed,
+      ...(status === "confirmed" ? { confirmed_at: "2026-05-08T00:00:00Z" } : {}),
+      status,
       evidenced_by: [],
       content_hash: "0000000000000000000000000000000000000000000000000000000000000000",
     },
@@ -132,6 +138,30 @@ describe("applyRemediation", () => {
     const pref = parsePreference(brainDirs(vault).preferences + "/pref-a-drift.md");
     expect(pref.content_hash).toBe(computeContentHash(pref.principle, pref.scope));
     expect(pref.principle).toBe("always write tests first in production code");
+  });
+
+  test("a rule that is not confirmed keeps its stamp, also when a step names it", () => {
+    writeDriftedPref("settled");
+    writeDriftedPref("tentative", BRAIN_PREFERENCE_STATUS.unconfirmed);
+    const path = join(brainDirs(vault).preferences, "pref-tentative.md");
+    const before = readFileSync(path, "utf8");
+    expect(before).toContain("_content_hash");
+    const plan = planRemediation(
+      {
+        driftedSlugs: ["settled", "tentative"],
+        contradictions: [],
+        staleClaims: [],
+        conceptGaps: [],
+      },
+      { stepCap: 10 },
+    );
+    const out = applyRemediation(vault, plan, {
+      platformDirsEnv: processDirsEnv(),
+      dryRun: false,
+    });
+    expect(out.applied.map((s) => s.target)).toEqual(["settled"]);
+    expect(out.skipped.map((s) => s.target)).toEqual(["tentative"]);
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 
   test("the step cap bounds how many auto-safe steps are applied", () => {
@@ -235,6 +265,95 @@ describe("harden-permissions (D2)", () => {
     expect(outcome.applied.some((s) => s.action === "harden-permissions")).toBe(true);
     // File is untouched under dry-run.
     expect(statSync(wideFile).mode & 0o777).toBe(0o644);
+  });
+
+  for (const [place, inside] of [
+    ["outside the vault", false],
+    ["in the vault beside Brain", true],
+  ] as const) {
+    test.skipIf(process.platform === "win32")(
+      `a link put in place of a planned entry is not followed: target ${place}`,
+      () => {
+        const elsewhere = inside
+          ? join(vault, "notes")
+          : mkdtempSync(join(tmpdir(), "o2b-remediation-out-"));
+        const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+        try {
+          const folder = join(brainDirs(vault).brain, "shared-folder");
+          const file = join(brainDirs(vault).brain, "shared.md");
+          const page = join(elsewhere, "page.md");
+          for (const path of [folder, elsewhere]) {
+            mkdirSync(path, { recursive: true });
+            chmodSync(path, 0o755);
+          }
+          for (const path of [file, page, join(folder, "page.md")]) {
+            writeFileSync(path, "text\n");
+            chmodSync(path, 0o644);
+          }
+          const plan = planRemediation(
+            {
+              driftedSlugs: [],
+              contradictions: [],
+              staleClaims: [],
+              conceptGaps: [],
+              widePermissions: collectWidePermissions(vault),
+            },
+            { stepCap: 100 },
+          );
+          const targets = ["Brain/shared-folder", "Brain/shared.md", "Brain/shared-folder/page.md"];
+          expect(plan.steps.map((s) => s.target)).toEqual(expect.arrayContaining(targets));
+
+          rmSync(folder, { recursive: true });
+          rmSync(file);
+          symlinkSync(elsewhere, folder);
+          symlinkSync(page, file);
+          const out = applyRemediation(vault, plan, {
+            platformDirsEnv: processDirsEnv(),
+            dryRun: false,
+          });
+          expect([mode(elsewhere), mode(page)]).toEqual(["755", "644"]);
+          expect(out.applied.map((s) => s.target).filter((t) => targets.includes(t))).toEqual([]);
+        } finally {
+          if (existsSync(elsewhere)) chmodSync(elsewhere, 0o755);
+          if (!inside) rmSync(elsewhere, { recursive: true, force: true });
+        }
+      },
+    );
+  }
+
+  test("a folder replaced by a link after the plan: its target keeps its mode", () => {
+    if (!posix) return;
+    const { preferences } = brainDirs(vault);
+    const outside = mkdtempSync(join(tmpdir(), "o2b-remediation-outside-"));
+    try {
+      writeFileSync(join(preferences, "wide.md"), "x", "utf8");
+      chmodSync(join(preferences, "wide.md"), 0o644);
+      const plan = planRemediation(
+        {
+          ...allFindings,
+          driftedSlugs: [],
+          widePermissions: collectWidePermissions(vault, { platform: "linux" }),
+        },
+        { stepCap: 10 },
+      );
+      renameSync(preferences, `${preferences}.moved`);
+      for (const folder of [outside, join(vault, "own-notes")]) {
+        mkdirSync(folder, { recursive: true });
+        const file = join(folder, "wide.md");
+        writeFileSync(file, "x", "utf8");
+        chmodSync(file, 0o644);
+        symlinkSync(folder, preferences);
+        const outcome = applyRemediation(vault, plan, {
+          platformDirsEnv: processDirsEnv(),
+          dryRun: false,
+        });
+        expect(statSync(file).mode & 0o777).toBe(0o644);
+        expect(outcome.skipped.map((s) => s.target)).toContain("Brain/preferences/wide.md");
+        rmSync(preferences);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 
   test("re-running after a chmod is idempotent (no new findings)", () => {

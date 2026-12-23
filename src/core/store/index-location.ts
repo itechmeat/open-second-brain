@@ -3,7 +3,7 @@
  * (design D5, task 1.8).
  *
  * A store is "in use" when the resolved store root (environment, machine
- * config, then the per-user default; see `store/store-paths.ts`) holds at
+ * config, then the per-user default; see `store-paths.ts`) holds at
  * least one partition carrying the store identity file. Nothing here
  * creates a store or writes into one: the probe only reads `store.json`.
  *
@@ -15,32 +15,57 @@
  * characters and a store id a 26-character ULID, so the two never meet. When no store is in use
  * (every install before migration) the legacy vault location stays, and an
  * explicit `search_db_path` / `OPEN_SECOND_BRAIN_SEARCH_DB` override wins
- * in both cases (see `../paths.ts`).
+ * in both cases.
+ *
+ * This file is the only resolver of the index path: a caller that needs the
+ * path asks it and never joins the parts itself. The name components come
+ * from `brain/path-constants.ts`, because the snapshot family names the same
+ * file, and a second copy of the literal is how an archiver and an indexer
+ * end up disagreeing about which file is the store.
  */
 
 import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-import { DERIVED_STORE_FILE } from "../../brain/path-constants.ts";
-import { sha256Hex } from "../../integrity/index.ts";
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { resolveDefaultConfigPath, type PlatformDirsEnv } from "../../paths/index.ts";
-import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
-import { lostHeldPartitions } from "../../store/held-ledger.ts";
-import { readStoreId } from "../../store/store-open.ts";
-import { isUlid } from "../../store/ulid.ts";
+import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "../brain/path-constants.ts";
+import { sha256Hex } from "../integrity/index.ts";
+import { atomicWriteFileSync } from "../fs-atomic.ts";
+import {
+  discoverConfigAt,
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import { lostHeldPartitions } from "./held-ledger.ts";
+import { readStoreId } from "./store-open.ts";
+import { isUlid } from "./ulid.ts";
 import {
   deviceStateDirFor,
   partitionDir,
   resolveStoreRoot,
   storesStateDir,
   StoreRootInsideVaultError,
-} from "../../store/store-paths.ts";
-import {
-  STORE_INDEX_DIR,
-  STORE_INDEX_ROOT_FILE,
-  STORE_INDEX_VAULT_KEY_LENGTH,
-} from "./constants.ts";
+} from "./store-paths.ts";
+import { envOrConfig } from "../validate.ts";
+
+/**
+ * Subdirectory of a store's device-local state directory that holds one
+ * index per vault: `<device state>/index/<vault key>/brain.sqlite`. The
+ * vault key keeps two vaults on one machine from sharing (and sweeping)
+ * one index.
+ */
+export const STORE_INDEX_DIR = "index";
+
+/**
+ * File in a store's {@link STORE_INDEX_DIR} naming the store root the
+ * store was last read at on this machine. A probe that answers `unknown`
+ * keeps only an index whose store was last seen at the root it probed, so
+ * a retired or moved store's index is never picked up.
+ */
+export const STORE_INDEX_ROOT_FILE = "store-root";
+
+/** Hex characters of the vault path hash that name a vault's index directory. */
+export const STORE_INDEX_VAULT_KEY_LENGTH = 16;
 
 /** A store the index reads, as this machine holds it. */
 export interface IndexedStore {
@@ -240,4 +265,95 @@ export function lastStoreIndexPath(
     if (best === null || mtimeMs > best.mtimeMs) best = { path, mtimeMs };
   }
   return best?.path ?? null;
+}
+
+/** Environment variable that overrides the store location. */
+export const SEARCH_DB_ENV = "OPEN_SECOND_BRAIN_SEARCH_DB";
+
+/** Machine-config key that overrides the store location. */
+export const SEARCH_DB_CONFIG_KEY = "search_db_path";
+
+/**
+ * No vault, no store and no override: there is nowhere an index can live
+ * (design D14 item 14). The remedy names both ways out.
+ */
+export class NoIndexLocationError extends Error {
+  constructor() {
+    super(
+      "the search index has no location: no vault is configured and no brain store is in use; " +
+        "run `o2b store init` to create the store, or configure a vault",
+    );
+    this.name = "NoIndexLocationError";
+  }
+}
+
+export function resolveIndexPath(
+  vault: string | null,
+  override: string | null,
+  store: IndexedStore | null = null,
+): string {
+  if (override !== null) {
+    const trimmed = override.trim();
+    if (trimmed !== "") return trimmed;
+  }
+  if (store !== null) return storeIndexPath(store, vault);
+  if (vault === null) throw new NoIndexLocationError();
+  return join(vault, DERIVED_STORE_DIR, DERIVED_STORE_FILE);
+}
+
+/**
+ * {@link resolveIndexPath} for a store probe. A probe that could not tell
+ * whether a store is in use keeps the store index this machine last wrote
+ * for the vault under a store last read at the same root
+ * (`lastStoreIndexPath`; a `store` probe records that root), so a passing failure to read
+ * store.json neither reads a stale legacy index nor rebuilds an empty one;
+ * the legacy location is used only when no such index exists. An explicit
+ * override wins as always.
+ */
+export function resolveIndexPathForProbe(
+  vault: string | null,
+  override: string | null,
+  probe: StoreProbe,
+  dirs: PlatformDirsEnv,
+): string {
+  const overridden = override !== null && override.trim() !== "";
+  if (probe.kind === "store") rememberStoreRoot(probe.store);
+  if (probe.kind === "unknown" && !overridden) {
+    const last = lastStoreIndexPath(vault, probe.root, dirs);
+    if (last !== null) return last;
+  }
+  return resolveIndexPath(vault, override, probe.kind === "store" ? probe.store : null);
+}
+
+/**
+ * The store location a caller holding no resolved search config should
+ * use: the default, unless the environment in `dirs` or the machine config
+ * moves it.
+ *
+ * It exists because {@link resolveIndexPath} answers only the default when
+ * handed `null`, and a caller that does not know about the override reads
+ * that as the truth. The snapshot family did: on a vault carrying a
+ * `search_db_path` override it would have archived, or refused to find, a
+ * file the search layer never reads - and if a stale database happened to
+ * sit at the default location it would have archived that and reported
+ * success. The pack stamp shipped the same bug against the same key.
+ *
+ * The config read is the discovering form, so a vault that was never
+ * registered resolves to the default rather than throwing. An
+ * unconfigured store is a real state, and refusing it by name belongs to
+ * the caller that tries to use it, not here.
+ */
+export function resolveConfiguredIndexPath(
+  vault: string | null,
+  dirs: PlatformDirsEnv,
+  configPath?: string,
+): string {
+  const path = configPath ?? resolveDefaultConfigPath(dirs);
+  const config = discoverConfigAt(path).data;
+  return resolveIndexPathForProbe(
+    vault,
+    envOrConfig(dirs.env, config, SEARCH_DB_ENV, SEARCH_DB_CONFIG_KEY),
+    resolveIndexedStoreProbe({ vault, config, configPath: path, dirs }),
+    dirs,
+  );
 }

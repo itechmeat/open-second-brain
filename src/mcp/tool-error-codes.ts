@@ -36,6 +36,8 @@ import {
   ScaffoldStubError,
   WriteBatchError,
   PENDING_STAGE_CONFLICT_CODE,
+  StorageCapacityError,
+  BrainConfigError,
 } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
@@ -60,6 +62,7 @@ import type {
   NoteTitleResolutionErrorCode,
   ScaffoldStubErrorCode,
   WriteBatchErrorCode,
+  StorageErrorCode,
 } from "../core/paths/index.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
 import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
@@ -67,7 +70,6 @@ import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
 import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
 import { PinnedBatchError } from "../core/delivery/pinned.ts";
-import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import {
   BrainSettingError,
   type BrainSettingErrorCode,
@@ -75,8 +77,6 @@ import {
 import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/brain/response-checks.ts";
 import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/response-shape.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
-import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
-import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
@@ -331,9 +331,9 @@ const TOPIC_REFUSAL_CODES = exhaustiveMembers<TopicRefusalCode>()([
 /**
  * The leaf vocabulary, re-exported under the one name consumers of the
  * wire vocabulary already import from here. The canonical home stays in
- * the leaf; this only spares callers a second import path.
+ * the paths door; this only spares callers a second import path.
  */
-export { STORAGE_ERROR_CODES } from "../core/upkeep/storage/capacity-error.ts";
+export { STORAGE_ERROR_CODES } from "../core/paths/index.ts";
 
 /**
  * The token a count-guard refusal is reported under on the wire. The core

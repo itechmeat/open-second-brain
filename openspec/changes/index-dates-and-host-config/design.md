@@ -6,7 +6,7 @@ Both readers rely on the promise that the extractor never throws. It is kept the
 
 - The end of a duration counts only when it can be written in the stored form, with a year of four digits. A valid day beside an impossible duration remains a lone day.
 - A day counts only when the calendar has it. The parser turns 31 February into a day of March; the extractor compares the result with the text.
-- An impossible day ends the search for a window. A later day in the text is not taken in its place, and a duration beside it is not counted from the clock: either would state a window the text does not state.
+- An interval anywhere in the text is read first, and an impossible day at either of its ends ends the search for a window. Without an interval, an impossible first day ends it: a later day in the text is not taken in its place, and a duration beside it is not counted from the clock, since either would state a window the text does not state.
 
 A rule promoted earlier with such a start or end is not rewritten. A bound with no such month cannot be read as an instant and limits nothing; a 31 February is read as a day of March.
 

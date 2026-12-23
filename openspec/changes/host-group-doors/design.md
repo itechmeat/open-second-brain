@@ -268,7 +268,7 @@ Total files at each route. The last two columns are projections. They leave out 
 - **An ownership statement with a key kept in the store** loads the secrets door. On the base an apply that makes it loaded 539 files with such a key and 532 without, and the onboarding checklist 581 and 575 (M). The statement may load no more than then.
 - **Not traced:** serving over HTTP, the shared server and its clients, the watch service, the upgrade and migration workers, a bootstrap that mints a token, an uninstall that removes something. Tasks 0.2 and 8.1 trace them on scratch homes.
 
-If a trace exceeds its base, an importer outside the declared modules keeps its recorded edge, or room is found first. The limits of the load test are the traced figures of the base, which `evidence.md` keeps; the acceptance compares the two, so a raised limit is seen.
+If a trace exceeds its base, an importer outside the declared modules keeps its recorded edge, or room is found first. The limits of the load test were the traced figures of the base and are lowered to those of the head once traced; `evidence.md` keeps both, and the acceptance compares them, so a raised limit is seen.
 
 ## Decision 7. Doors
 

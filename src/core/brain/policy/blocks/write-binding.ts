@@ -22,7 +22,7 @@
  */
 
 import type { BrainWriteBindingConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
 import { assertNoYamlUnsafeChars, describe, requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { normaliseWriteBindingPrefix } from "../write-binding/prefix.ts";

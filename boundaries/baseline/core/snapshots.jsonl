@@ -3,7 +3,6 @@
 {"rule":"D1","file":"src/core/snapshots/snapshot-diff.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot-gate.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/paths.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/store-family.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/store/lifecycle.ts"}
 {"rule":"D1","file":"src/core/snapshots/snapshot.ts","target":"src/core/search/store/writer-lock.ts"}

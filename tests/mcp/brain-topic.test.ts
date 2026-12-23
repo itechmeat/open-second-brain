@@ -348,6 +348,22 @@ describe("brain_topic authority and item checks", () => {
     expect(remoteErr.message).not.toContain("private");
     const localErr = await refusal(local({ action: "rename", topic: shared, title: "Renamed" }));
     expect(localErr.message).toContain("private/topics/dev-a/");
+    // The resource says it too, and an id it did not find is not absent.
+    const uri = (id: string) => `o2b://topic/${id}`;
+    const read = async (id: string) =>
+      (
+        await readResource(
+          {
+            policy: testRulePolicy,
+            vault: env.vault,
+            configPath: env.configPath,
+            reach: TRANSPORT_REACH.local,
+          },
+          uri(id),
+        )
+      ).text;
+    expect(await read(shared)).toContain("could not be read in full");
+    await expect(read("01KA0000000000000000000009")).rejects.toThrow("cannot be read in full");
   });
 
   test("below local reach a shared topic record that carries a private region is withheld", async () => {

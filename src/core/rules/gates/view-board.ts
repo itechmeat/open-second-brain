@@ -82,6 +82,24 @@ function comparable(path: string): string {
   return trimmed === "." ? "" : trimmed;
 }
 
+/**
+ * The spellings of `path` under which a file system may open one file,
+ * each in one comparable form: canonical composition, no character a file
+ * system ignores, one case (upper then lower, letter by letter, so a
+ * letter with two lower forms has one wherever it stands in the name), and
+ * every component as written and as Windows opens it.
+ * The guard of the view folder compares with it on every platform, since
+ * a vault syncs to machines that read names by other rules.
+ */
+export function openedSpellings(path: string): ReadonlySet<string> {
+  const plain = comparable(path.replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
+  // Composed again last: a letter with no upper form of its own comes back in parts.
+  const folded = Array.from(plain.toUpperCase(), (letter) => letter.toLowerCase())
+    .join("")
+    .normalize("NFC");
+  return new Set([folded, folded.split("/").map(openedName).join("/")]);
+}
+
 /** Whether a top-level `name` (case-folded) is a family file, one of its conflict copies, or a view temp file. */
 function isFamilyFileName(name: string): boolean {
   if (FAMILY_FILES.has(name) || name.startsWith(VIEW_TEMP_PREFIX)) return true;

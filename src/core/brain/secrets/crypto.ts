@@ -30,7 +30,8 @@ import {
 import { dirname, join } from "node:path";
 
 import { heldKeyOrRefusal, isEnvelopeBytes } from "./envelope.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 
 /**
  * The per-value cipher is re-exported from the leaf `value-cipher.ts` so

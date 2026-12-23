@@ -1,6 +1,6 @@
 --- a/src/core/brain/secrets/exec.ts
 +++ b/src/core/brain/secrets/exec.ts
-@@ -130,7 +130,7 @@
+@@ -131,7 +131,7 @@
      maxInput: Number.POSITIVE_INFINITY,
    });
    const resolved = resolveSecretForExec(vault, name, ctx, protectToOwner);

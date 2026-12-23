@@ -97,6 +97,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 /**
  * HOME is pinned for THIS file, and nothing pins it globally.
@@ -871,6 +872,7 @@ test("brain_hygiene apply cannot execute a finding the same caller's scan withhe
   setGate(GATE_MODE.fail);
 
   const hidden = runHygieneScan(vault, {
+    operations: hygieneScanPort,
     now: new Date(),
     configPath: defaultConfigPath(),
   }).findings.filter((f) => f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)));
@@ -906,6 +908,7 @@ test("a withheld hygiene finding id answers exactly as an id nobody issued", asy
   setGate(GATE_MODE.fail);
 
   const hiddenId = runHygieneScan(vault, {
+    operations: hygieneScanPort,
     now: new Date(),
     configPath: defaultConfigPath(),
   }).findings.find((f) => f.targets.some((t) => t.includes(CROSS_OWNER_MARKER)))!.id;

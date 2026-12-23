@@ -19,9 +19,7 @@
  * the store does not take is lost.
  */
 
-import { createHash } from "node:crypto";
 import {
-  chmodSync,
   copyFileSync,
   lstatSync,
   mkdirSync,
@@ -35,9 +33,13 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
+import { atomicCopyFileSync, atomicWriteFileSync } from "../fs-atomic.ts";
+import { compareFiles } from "../fs/index.ts";
+import { sha256HexOfFile } from "../integrity/index.ts";
+import { linkBelow, pathIsInside, realpathInsideVault } from "../path-safety.ts";
 
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection } from "../paths/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";
@@ -55,7 +57,11 @@ import {
 } from "../state/layout.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
-import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../brain/secrets/owner-only-copy.ts";
+import {
+  copyOwnerOnly,
+  ensureOwnerOnlyRoot,
+  secretFolderOf,
+} from "../brain/secrets/owner-only-copy.ts";
 
 /** A backup that could not be taken or did not verify. */
 export class MigrationBackupError extends Error {
@@ -83,13 +89,14 @@ export interface MigrationBackup {
   readonly dir: string;
   /** The snapshot run id, or null when the vault holds no `Brain/` tree. */
   readonly snapshot: string | null;
+  /** The hash of the kept copy of the snapshot's archive; absent in a manifest of 2.6.4 or earlier. */
+  readonly snapshot_sha256?: string;
   readonly files: ReadonlyArray<BackupManifestRow>;
   /** The vault the backup is of; null in a manifest that does not say. */
   readonly vault: BackupVault | null;
 }
 
 const SNAPSHOT_DIR = "snapshot";
-const RESTORE_TEMP_PREFIX = ".restore.";
 const VERIFY_DIR = ".verify";
 const MANIFEST_FILE = "manifest.json";
 const UNPARSEABLE_FILE = "unparseable.jsonl";
@@ -150,10 +157,6 @@ export function backupVaultMismatch(backup: MigrationBackup, vault: string): str
     : "the backup on this machine was taken of another vault";
 }
 
-function sha256File(path: string): string {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
-}
-
 /** Every regular file at or below `path`; links and special files are skipped. */
 function filesBelow(path: string): string[] {
   let stat;
@@ -205,7 +208,7 @@ function verifyRestore(
       copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
       // Against the manifest only: the copy was checked against the source
       // when it was taken, and a synced source may have changed since.
-      if (sha256File(restored) !== row.sha256) {
+      if (sha256HexOfFile(restored) !== row.sha256) {
         throw new MigrationBackupError(`the backup of ${row.path} did not restore intact`);
       }
     }
@@ -254,7 +257,7 @@ export function takeMigrationSnapshot(
       const copy = join(root, SNAPSHOT_DIR, basename(taken.path));
       ensureOwnerOnlyRoot(root, protectToOwner);
       copyOwnerOnly(taken.path, copy, root, protectToOwner);
-      if (sha256File(copy) !== sha256File(taken.path)) {
+      if (sha256HexOfFile(copy) !== sha256HexOfFile(taken.path)) {
         throw new MigrationBackupError(`the copy of snapshot ${taken.runId} does not match it`);
       }
       return taken.runId;
@@ -280,9 +283,9 @@ function copyVerified(
 ): BackupManifestRow {
   for (let attempt = 0; attempt < SNAPSHOT_ATTEMPTS; attempt++) {
     pauseBeforeRetry(attempt);
-    const before = sha256File(file);
+    const before = sha256HexOfFile(file);
     copyOwnerOnly(file, target, root, protectToOwner);
-    const copied = sha256File(target);
+    const copied = sha256HexOfFile(target);
     if (copied === before) return { path, sha256: copied, bytes: lstatSync(target).size };
   }
   throw new MigrationBackupError(`${path} kept changing while it was backed up`);
@@ -321,14 +324,20 @@ export function takeMigrationBackups(
       );
     }
     const of = backupVaultOf(vault);
-    writeFileSync(
-      join(root, MANIFEST_FILE),
-      `${JSON.stringify({ snapshot, files: rows, vault: of }, null, 2)}\n`,
-    );
+    const archive = snapshotCopyIn({ dir: root, snapshot });
+    const taken = {
+      snapshot,
+      ...(archive === null ? {} : { snapshot_sha256: sha256HexOfFile(archive) }),
+      files: rows,
+      vault: of,
+    };
+    // Flushed and renamed: the run state that says "backed up" is, too, and
+    // must never outlive the manifest it speaks of.
+    atomicWriteFileSync(join(root, MANIFEST_FILE), `${JSON.stringify(taken, null, 2)}\n`);
     hooks.afterManifest?.();
     verifyRestore(root, rows, protectToOwner);
     dropEarlierSnapshotCopies(root, snapshot);
-    return { dir: root, snapshot, files: rows, vault: of };
+    return { dir: root, ...taken };
   } catch (error) {
     throw asBackupError(error);
   }
@@ -413,22 +422,61 @@ export function archiveUnparseable(
   return path;
 }
 
-/** What a migration's backup holds, as its manifest says; null without a backup. */
+/** Whether a parsed manifest holds what every release writes; `vault` may be missing. */
+function isManifest(parsed: unknown): parsed is {
+  readonly snapshot: string | null;
+  readonly snapshot_sha256?: unknown;
+  readonly files: BackupManifestRow[];
+  readonly vault?: { readonly vault_id?: unknown; readonly path?: unknown } | null;
+} {
+  const { snapshot, files } = (parsed ?? {}) as { snapshot?: unknown; files?: unknown };
+  return (
+    (snapshot === null || typeof snapshot === "string") &&
+    Array.isArray(files) &&
+    files.every(
+      (row: Partial<BackupManifestRow> | null) =>
+        typeof row?.path === "string" && typeof row.sha256 === "string",
+    )
+  );
+}
+
+/**
+ * Whether `backup` can still be rolled back to: it names `vault`, and the
+ * copy of its snapshot and every file it lists are there and intact. A
+ * manifest that holds no hash of the snapshot cannot show that, so it is not.
+ */
+export function backupUsable(backup: MigrationBackup, vault: string): boolean {
+  const archive = snapshotCopyIn(backup);
+  if (backupVaultMismatch(backup, vault) !== null || archive === null) return false;
+  try {
+    if (sha256HexOfFile(archive) !== backup.snapshot_sha256) return false;
+    return backup.files.every(
+      (row) => sha256HexOfFile(join(backup.dir, FILES_DIR, ...row.path.split("/"))) === row.sha256,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What a migration's backup holds, as its manifest says; null without a
+ * backup, or with a manifest that is none.
+ */
 export function readMigrationBackup(migrationDir: string): MigrationBackup | null {
   const root = join(migrationDir, BACKUP_DIR);
   try {
-    const parsed = JSON.parse(readFileSync(join(root, MANIFEST_FILE), "utf8")) as {
-      snapshot?: unknown;
-      files?: unknown;
-      vault?: { vault_id?: unknown; path?: unknown } | null;
-    };
+    const parsed = JSON.parse(readFileSync(join(root, MANIFEST_FILE), "utf8")) as unknown;
+    if (!isManifest(parsed)) return null;
     const of = parsed.vault;
     return {
       dir: root,
-      snapshot: typeof parsed.snapshot === "string" ? parsed.snapshot : null,
-      files: Array.isArray(parsed.files) ? (parsed.files as BackupManifestRow[]) : [],
+      snapshot: parsed.snapshot,
+      ...(typeof parsed.snapshot_sha256 === "string"
+        ? { snapshot_sha256: parsed.snapshot_sha256 }
+        : {}),
+      files: parsed.files,
       vault:
-        of !== null && typeof of === "object" && typeof of.path === "string"
+        of !== null && of !== undefined && typeof of.path === "string"
           ? { vault_id: typeof of.vault_id === "string" ? of.vault_id : null, path: of.path }
           : null,
     };
@@ -438,7 +486,7 @@ export function readMigrationBackup(migrationDir: string): MigrationBackup | nul
 }
 
 /** The copy of the migration snapshot's archive kept in the backup, or null. */
-export function snapshotCopyIn(backup: MigrationBackup): string | null {
+export function snapshotCopyIn(backup: Pick<MigrationBackup, "dir" | "snapshot">): string | null {
   if (backup.snapshot === null) return null;
   const dir = join(backup.dir, SNAPSHOT_DIR);
   try {
@@ -450,28 +498,76 @@ export function snapshotCopyIn(backup: MigrationBackup): string | null {
 }
 
 /**
- * Put every backed-up file back at its vault path, verified by hash. Each is
- * copied beside its place, under the name of an atomic write in flight, and
- * renamed: a stop leaves the file whole, as the restored tree holds it.
+ * Refuse a place in the vault that leads out of it, by a link in the tree
+ * or a manifest that names it: secrets and signing keys go there. `done` says
+ * in the refusal what was put back until then.
  */
-export function restoreMigrationBackups(vault: string, backup: MigrationBackup): number {
+export function refuseLinkedPlaces(
+  vault: string,
+  places: ReadonlyArray<string>,
+  done = "no backed-up file was put back",
+): void {
+  for (const place of places) {
+    const target = join(vault, ...place.split("/"));
+    if (!pathIsInside(target, vault)) {
+      throw new MigrationBackupError(
+        `the backup manifest names ${place}, a path outside the vault, which no migration ` +
+          `writes, so ${done}; put the manifest back as the migration wrote it, then roll back again`,
+      );
+    }
+    if (linkBelow(target, vault) || !realpathInsideVault(target, vault)) {
+      throw new MigrationBackupError(
+        `the vault place of ${place} leads out of the vault by a link, so ${done}; ` +
+          "replace the link with a plain folder or file, then roll back again",
+      );
+    }
+  }
+}
+
+/**
+ * Put every backed-up file back at its vault path, verified by hash before
+ * it replaces anything; a linked place refuses before the first file, one that
+ * became a link since before its own file, and a stop leaves each file whole, as the restored tree holds it. The secret
+ * folders are restricted to their owner before a secret lands; any other
+ * file keeps the mode it has, since the backup is readable by its owner only.
+ * `beforeReplace` is called with each file that differs from its backup.
+ */
+export function restoreMigrationBackups(
+  vault: string,
+  backup: MigrationBackup,
+  protectToOwner: OwnerProtection,
+  beforeReplace?: (path: string) => void,
+): number {
+  requireOwnerProtection(protectToOwner);
+  refuseLinkedPlaces(
+    vault,
+    backup.files.map((row) => row.path),
+  );
+  const secrets = new Set(backup.files.map((row) => secretFolderOf(row.path)));
+  for (const folder of secrets) {
+    if (folder !== null) ensureOwnerOnlyRoot(join(vault, ...folder.split("/")), protectToOwner);
+  }
   for (const row of backup.files) {
     const parts = row.path.split("/");
     const target = join(vault, ...parts);
-    const temp = join(dirname(target), `${RESTORE_TEMP_PREFIX}${process.pid}.${Date.now()}.0.tmp`);
-    try {
-      copyInto(join(backup.dir, FILES_DIR, ...parts), temp);
-      if (sha256File(temp) !== row.sha256) {
-        throw new MigrationBackupError(`the restored ${row.path} does not match its backup`);
-      }
-      // The backup is readable by its owner only; the file keeps the mode it has.
-      const there = lstatSync(target, { throwIfNoEntry: false });
-      if (there?.isFile() === true) chmodSync(temp, there.mode & 0o777);
-      renameWithRetry(temp, target);
-    } catch (error) {
-      rmSync(temp, { force: true });
-      throw error;
+    const source = join(backup.dir, FILES_DIR, ...parts);
+    if (sha256HexOfFile(source) !== row.sha256) {
+      throw new MigrationBackupError(`the backup of ${row.path} does not match its manifest`);
     }
+    const secret = secretFolderOf(row.path) !== null;
+    const present = lstatSync(target, { throwIfNoEntry: false })?.isFile() === true;
+    if (present && beforeReplace !== undefined && sha256HexOfFile(target) !== row.sha256) {
+      beforeReplace(target);
+    }
+    // Again: hashing and copying aside may have taken minutes since the first look.
+    refuseLinkedPlaces(vault, [row.path], "it was not put back");
+    // The file may have come or gone in that time too: its mode is that of now.
+    const now = lstatSync(target, { throwIfNoEntry: false });
+    if (secret) mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    atomicCopyFileSync(source, target, {
+      mode: now?.isFile() === true && !secret ? now.mode & 0o777 : 0o600,
+      exactMode: true,
+    });
   }
   return backup.files.length;
 }
@@ -516,10 +612,10 @@ export function archiveSyncCopies(
         `the sync conflict copy ${copy.path} could not be kept: ${String(error)}`,
       );
     }
-    const sha256 = sha256File(target);
+    const sha256 = sha256HexOfFile(target);
     let sourceSum: string;
     try {
-      sourceSum = sha256File(source);
+      sourceSum = sha256HexOfFile(source);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       // Sync removed it after the copy: left out, and its copy with it.
@@ -559,12 +655,35 @@ export function readSyncCopiesArchive(migrationDir: string): SyncCopiesArchive |
   }
 }
 
-/** Every entry of the tree at `root`, itself first, a folder before what it holds. */
+export { SECRET_FOLDERS, secretFolderOf } from "../brain/secrets/owner-only-copy.ts";
+
+/** Make the folder of copies `dir`, open to its owner alone as every copy on this machine. */
+export function prepareCopiesFolder(dir: string, protectToOwner: OwnerProtection): void {
+  ensureOwnerOnlyRoot(dir, protectToOwner);
+}
+
+/**
+ * Every entry of the tree at `root`, itself first, a folder before what it
+ * holds. An entry gone since its folder was listed (a sync client) is named
+ * and holds nothing.
+ */
 export function* entriesOf(root: string, rel = ""): IterableIterator<string> {
   yield rel;
   const path = join(root, rel);
-  if (!lstatSync(path).isDirectory()) return;
-  for (const name of readdirSync(path).toSorted()) yield* entriesOf(root, join(rel, name));
+  let names: string[];
+  try {
+    if (!lstatSync(path).isDirectory()) return;
+    names = readdirSync(path).toSorted();
+  } catch (error) {
+    if (rel !== "" && isGone(error, path)) return;
+    throw error;
+  }
+  for (const name of names) yield* entriesOf(root, join(rel, name));
+}
+
+/** Whether `error` was met because nothing stands at `path` any more. */
+export function isGone(error: unknown, path: string): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT" && entryAt(path) === undefined;
 }
 
 /** What stands at `path`, or undefined: nothing, or a file where a folder of the path would be. */
@@ -583,9 +702,8 @@ export function sameEntry(a: string, b: string): boolean {
   if (two === undefined) return false;
   if (one.isDirectory()) return two.isDirectory();
   if (one.isSymbolicLink()) return two.isSymbolicLink() && readlinkSync(a) === readlinkSync(b);
-  return (
-    one.isFile() && two.isFile() && one.size === two.size && readFileSync(a).equals(readFileSync(b))
-  );
+  if (!one.isFile() || !two.isFile() || one.size !== two.size) return false;
+  return compareFiles(a, b) === "same";
 }
 
 /** Whether every entry of the tree at `a` is in the tree at `b` as it is in `a`. */
@@ -608,12 +726,14 @@ export function filesCutShort(
   const cut: string[] = [];
   for (const rel of entriesOf(root)) {
     const [found, full] = [join(root, rel), join(whole, rel)];
-    const [one, two] = [lstatSync(found), entryAt(full)];
-    if (!one.isFile() || two?.isFile() !== true || one.size > two.size || skip(rel)) continue;
-    const [bytes, wanted] = [readFileSync(found), readFileSync(full)];
-    if (bytes.equals(wanted)) continue;
-    const differs = bytes.findIndex((byte, i) => byte !== wanted[i]);
-    if (differs === -1 || bytes.subarray(differs).every((byte) => byte === 0)) cut.push(rel);
+    const [one, two] = [entryAt(found), entryAt(full)];
+    if (one?.isFile() !== true || two?.isFile() !== true) continue;
+    if (one.size > two.size || skip(rel)) continue;
+    try {
+      if (compareFiles(found, full) === "cut") cut.push(rel);
+    } catch (error) {
+      if (!isGone(error, found)) throw error;
+    }
   }
   return cut;
 }

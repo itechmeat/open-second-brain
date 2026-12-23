@@ -34,34 +34,25 @@ import {
   OPERATION,
   resolveSafeguardTimeoutMs,
 } from "../../../core/brain/policy/index.ts";
-import { currentLease, MAINTENANCE_LEASE_NAME } from "../../../core/upkeep/maintenance/lease.ts";
+import type {
+  DailyWindow,
+  LaneTaskId,
+  MaintenanceTaskResult,
+  RelinkAnchorsReport,
+  UpkeepLaneGroup,
+  UpkeepLaneStateGroup,
+} from "../../../core/upkeep/index.ts";
+import type { MaintenanceSpendReceipt } from "../../../core/search/index.ts";
 import {
   MAINTENANCE_BUSY_MINUTES,
   MAINTENANCE_BUSY_MINUTES_MAX,
   MAINTENANCE_BUSY_THRESHOLD,
   MAINTENANCE_BUSY_THRESHOLD_MAX,
-  runMaintenance,
-  type DailyWindow,
-  type LaneTask,
-  type LaneTaskId,
-  type MaintenanceTaskResult,
-} from "../../../core/upkeep/maintenance/lane.ts";
-import {
-  listJournal,
   MAINTENANCE_JOURNAL_CAP,
-  recordedPriceSource,
-  type MaintenanceSpendReceipt,
-} from "../../../core/upkeep/maintenance/journal.ts";
-import {
-  customTasksOffNotice,
-  resolveCustomTasks,
-} from "../../../core/upkeep/maintenance/custom-tasks.ts";
-import { isCustomLaneTask } from "../../../core/upkeep/maintenance/custom-task-id.ts";
-import { buildLaneTasks } from "../../../core/upkeep/maintenance/lane-tasks.ts";
+} from "../../../core/paths/index.ts";
+import type { LaneTask } from "../../../core/paths/index.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
-import { dreamPassHostAtStart } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
-import type { RelinkAnchorsReport } from "../../../core/upkeep/maintenance/relink-anchors-task.ts";
 import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
 import { CronTemplateError, parseRecipeFormat } from "../../cron-recipe.ts";
 import {
@@ -80,7 +71,10 @@ import {
   ok,
   okJson,
   parse,
+  customTaskSettings,
+  laneTaskOperations,
   openRulePolicy,
+  policyGroups,
 } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -146,8 +140,11 @@ const RUN_ONLY_FLAGS = [
   "json",
 ] as const;
 
+/** How a task the operator declared is told from a built-in one. */
+type LaneIdentities = Pick<UpkeepLaneStateGroup, "isCustomLaneTask">;
+
 /** A built-in task's safeguard timeout: the one row whose outcome is unmeasured. */
-function builtInTimeout(t: MaintenanceTaskResult): boolean {
+function builtInTimeout(t: MaintenanceTaskResult, { isCustomLaneTask }: LaneIdentities): boolean {
   return t.timed_out === true && !isCustomLaneTask(t.name);
 }
 
@@ -159,11 +156,14 @@ function builtInTimeout(t: MaintenanceTaskResult): boolean {
  * so the timeout check must come off `timed_out` - reading `ok` here
  * would make the exit 6 impossible to reach.
  */
-export function maintenanceExitCode(tasks: ReadonlyArray<MaintenanceTaskResult>): MaintenanceExit {
-  if (tasks.some((t) => !t.ok && t.refused !== true && !builtInTimeout(t))) {
+export function maintenanceExitCode(
+  tasks: ReadonlyArray<MaintenanceTaskResult>,
+  identities: LaneIdentities,
+): MaintenanceExit {
+  if (tasks.some((t) => !t.ok && t.refused !== true && !builtInTimeout(t, identities))) {
     return MAINTENANCE_EXIT.failed;
   }
-  if (tasks.some(builtInTimeout)) return MAINTENANCE_EXIT.probeIncomplete;
+  if (tasks.some((t) => builtInTimeout(t, identities))) return MAINTENANCE_EXIT.probeIncomplete;
   return tasks.some((t) => t.refused === true) ? MAINTENANCE_EXIT.refused : MAINTENANCE_EXIT.ok;
 }
 
@@ -235,23 +235,17 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const now = new Date();
 
-  const { resolveSearchConfig, formatEstimatedUsd, PRICE_UNKNOWN_LABEL, USD_DECIMALS } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "providers");
-  const { isEmbeddingPriceSource } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .providers();
-  const { semanticCapabilityIsBlocked, resolveSemanticCapability } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .capability();
   try {
+    const upkeep = (await import("../../../core/upkeep/index.ts")).openUpkeep();
+    const laneState = await upkeep.laneState();
     if (op === "status") {
+      const {
+        currentLease,
+        customTasksOffNotice,
+        listJournal,
+        MAINTENANCE_LEASE_NAME,
+        resolveCustomTasks,
+      } = laneState;
       // Bounded on the journal's own ring size, which is also the bound
       // `brain_maintenance` enforces. Unbounded here, `--limit 100000`
       // was accepted on this surface and refused on the other for the
@@ -269,9 +263,16 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const journal = listJournal(vault, limit);
       // Declared and switched off is said once, here, rather than left to
       // look like a lane that forgot the operator's tasks.
-      const customOff = customTasksOffNotice(resolveCustomTasks(config ?? undefined));
+      const customOff = customTasksOffNotice(
+        resolveCustomTasks(config ?? defaultConfigPath(), customTaskSettings),
+      );
       if (asJson) okJson({ lease, journal, ...(customOff !== null ? { notice: customOff } : {}) });
       else {
+        const { PRICE_UNKNOWN_LABEL, USD_DECIMALS, isEmbeddingPriceSource } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .providers();
         if (customOff !== null) ok(customOff);
         ok(lease === null ? "lease: free" : `lease: ${lease.holder} until ${lease.expiresAt}`);
         ok(`journal (${journal.length} recent):`);
@@ -281,7 +282,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           // attempt that did not happen.
           const outcome = e.ok === undefined ? "" : ` ${e.ok ? "ok" : "FAILED"}`;
           ok(
-            `  ${e.ts}  ${e.verdict}${e.task ? `  ${e.task}${outcome}` : ""}${journalReceiptSuffix(e.receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL, isEmbeddingPriceSource })}`,
+            `  ${e.ts}  ${e.verdict}${e.task ? `  ${e.task}${outcome}` : ""}${journalReceiptSuffix(e.receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL, isEmbeddingPriceSource, recordedPriceSource: laneState.recordedPriceSource })}`,
           );
         }
       }
@@ -361,6 +362,18 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
     // process-global listeners and settles a signal nobody acted on - and
     // a throw between `onInterrupt()` and the `try` would skip it. This
     // was the one verb of the six that had the ordering wrong.
+    const {
+      resolveSearchConfig,
+      formatEstimatedUsd,
+      PRICE_UNKNOWN_LABEL,
+      USD_DECIMALS,
+      semanticCapabilityIsBlocked,
+      resolveSemanticCapability,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "providers", "capability");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -386,7 +399,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         timeoutMs: resolveSafeguardTimeoutMs(operation, config ?? defaultConfigPath(), process.env),
         signal: interrupt.signal,
       });
-    let result: Awaited<ReturnType<typeof runMaintenance>>;
+    let result: Awaited<ReturnType<UpkeepLaneGroup["runMaintenance"]>>;
     try {
       // Built once and read twice - the lane runs these, and `--retry` is
       // checked against their names. The task bodies live in one shared
@@ -404,8 +417,13 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // inside the task and receipts what the phase priced. `--force-cost`
       // bypasses a positive gate for this run and is recorded on the
       // receipt when it did override one.
+      const { buildLaneTasks, dreamPassHostAtStart, runMaintenance } = await upkeep.groups(
+        "dreamSteps",
+        "lane",
+      );
       const lane = buildLaneTasks(
         {
+          ...(await laneTaskOperations(config)),
           policy: await openRulePolicy(),
           env: process.env,
           o2bCommand,
@@ -467,6 +485,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           busy: { minutes: busyMinutes, threshold: busyThreshold },
           ...(retryTasks.length > 0 ? { retryTasks } : {}),
           tasks: lane.tasks,
+          settings: await policyGroups("upkeepSettings"),
+          platformDirsEnv: searchConfig.platformDirsEnv,
         },
         config,
       );
@@ -517,7 +537,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       // An attempted failure outranks a refusal, and a pass the safeguard
       // killed mid-run is reported as unmeasured, not broken: the table and
       // its reasoning live on {@link MAINTENANCE_EXIT}.
-      return maintenanceExitCode(result.tasks);
+      return maintenanceExitCode(result.tasks, laneState);
     } finally {
       interrupt.release();
     }
@@ -624,10 +644,12 @@ function journalReceiptSuffix(
     USD_DECIMALS,
     PRICE_UNKNOWN_LABEL,
     isEmbeddingPriceSource,
+    recordedPriceSource,
   }: Pick<
     SearchGroupsOf<"providers">,
     "USD_DECIMALS" | "PRICE_UNKNOWN_LABEL" | "isEmbeddingPriceSource"
-  >,
+  > &
+    Pick<UpkeepLaneStateGroup, "recordedPriceSource">,
 ): string {
   if (receipt === undefined) return "";
   return `  (${receiptFields(receipt, { USD_DECIMALS, PRICE_UNKNOWN_LABEL })}, price_source=${recordedPriceSource(receipt, { isEmbeddingPriceSource })})`;

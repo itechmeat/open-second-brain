@@ -15,8 +15,15 @@ import "../core/board/dream-operations.ts";
 import { resolvedTransportReach, TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { TopicActionError } from "../core/topics/actions.ts";
+import { topicRefusalCode, TopicWriteError } from "../core/topics/write.ts";
 import { runTopicShowWithPage } from "../core/view/topic-show.ts";
+import { INVALID_PARAMS } from "../core/serving/index.ts";
+import { MCPError } from "./protocol.ts";
 import { MIME_MARKDOWN, type ResourceContent, type ResourceContext } from "./resources-shared.ts";
+
+/** The closing line of a page over topics that could not be read in full. */
+const PARTIAL_READ_LINE =
+  "The topics stream could not be read in full, so entries may be missing; run `o2b brain doctor`.";
 
 /**
  * The topic page for `id`, or `null` when the caller sees no topic with
@@ -37,9 +44,14 @@ export function readTopicById(
         configPath !== undefined ? { configPath } : {},
       ),
     );
-    return { uri, mimeType: MIME_MARKDOWN, text: String(shown["page"]) };
+    const partial = shown["incomplete"] === true ? `\n${PARTIAL_READ_LINE}\n` : "";
+    return { uri, mimeType: MIME_MARKDOWN, text: `${String(shown["page"])}${partial}` };
   } catch (err) {
     if (err instanceof TopicActionError) return null;
+    // Topics read only in part: the id is not known to name none.
+    if (err instanceof TopicWriteError) {
+      throw new MCPError(INVALID_PARAMS, err.message, { code: topicRefusalCode(err.reason) });
+    }
     throw err;
   }
 }

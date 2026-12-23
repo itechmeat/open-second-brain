@@ -30,9 +30,13 @@ import {
   resolveAgentName,
   resolveTimezone,
   resolveVault,
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  resolveMaintenanceCustomTasksSwitch,
+  resolveMaintenanceEmbeddings,
 } from "../../core/config.ts";
 import { formatLocalTimestamp } from "../../core/brain/present-time.ts";
-import { isoSecond } from "../../core/brain/time.ts";
+import { isoSecondAt } from "../../core/paths/index.ts";
 import { noVaultRoot } from "../../core/runtime/platform-dirs.ts";
 import { servedVault, configuredVaultMissing } from "../../core/store/store-only.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -43,6 +47,7 @@ import type {
   NoteAttributePolicy,
   NoteRootsPolicy,
   NoteTargetPolicy,
+  NoteViewGuardPolicy,
   PendingPageResolutionPolicy,
   PendingResolutionPolicy,
   PendingSignalReads,
@@ -56,10 +61,21 @@ import type {
 } from "../../core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../core/brain/text/neutralize-markdown.ts";
 import type { IntakeReviewPort } from "../../core/sources/intake/intake-reach.ts";
-import type { PageLintPolicy } from "../../core/upkeep/page-lint.ts";
-import type { StagedSignalsPort } from "../../core/upkeep/dead-letter-recovery.ts";
-import type { MergedLinkPolicy } from "../../core/upkeep/lint-consolidate.ts";
-import type { PageMergePolicy } from "../../core/upkeep/page-dedup.ts";
+import type {
+  PageLintPolicy,
+  StagedSignalsPort,
+  MaintenanceCollectPolicy,
+  CustomTaskSettingsPort,
+  DeadLetterPort,
+  DedupVerdictPort,
+  HygieneApplyPort,
+  HygieneScanPort,
+  PayloadReferencesPort,
+  StoreMemoryPort,
+  LaneTaskBuildOptions,
+  PageMergePolicy,
+} from "../../core/upkeep/index.ts";
+import type { SnapshotHygieneScan } from "../../core/brain/temporal/operator-snapshot.ts";
 import type {
   BankExportPolicy,
   BankImportPolicy,
@@ -260,7 +276,12 @@ export function usageError(message: string): number {
   return 2;
 }
 export { ISO_8601_RE, parseOptionalIsoDate } from "../coerce.ts";
-export { NO_VAULT_ERROR, normalizeFlagString, resolveOptionalVault } from "../helpers.ts";
+export {
+  assertDestinationOutsideView,
+  NO_VAULT_ERROR,
+  normalizeFlagString,
+  resolveOptionalVault,
+} from "../helpers.ts";
 
 export { BRAIN_HELP, MAINTENANCE_USAGE, VERB_HELP } from "./help-text.ts";
 
@@ -280,7 +301,7 @@ export function upgradeRenderers(): Promise<typeof import("./upgrade-render.ts")
 export function localTimeFields(configPath: string | null): Record<string, string> {
   const tz = resolveTimezone(configPath ?? undefined);
   if (tz === null) return {};
-  return { timezone: tz, local_time: formatLocalTimestamp(isoSecond(new Date()), tz) };
+  return { timezone: tz, local_time: formatLocalTimestamp(isoSecondAt({ nowMs: Date.now() }), tz) };
 }
 
 /**
@@ -304,6 +325,12 @@ export async function sessionSubmitOperations(): Promise<SessionSubmitPolicy> {
     .openClaims()
     .groups("schemaPack");
   return { checkWriteBinding, loadSchemaPack: claims.loadSchemaPack };
+}
+
+/** The view folder guard of a command that writes a path its input names. */
+export async function viewGuardOperations(): Promise<NoteViewGuardPolicy> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("gates");
+  return { viewFolderRefusalWith: rules.viewFolderRefusalWith };
 }
 
 /** The view folder guard, the owner gate and the review disposition of a note write. */
@@ -370,16 +397,25 @@ export async function openLoopOperations(): Promise<
   };
 }
 
-/** The merge chain walk and its failure class the merged link pass reads. */
-export async function mergedLinkOperations(): Promise<MergedLinkPolicy> {
+/** The merge chain, the preference pages and the folder pages the duplicate and lint scans read. */
+export async function mergedLinkOperations(): Promise<MaintenanceCollectPolicy> {
   const notes = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .groups("pageIds");
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("preferencePages", "pages");
   return {
     MergeChainError: notes.MergeChainError,
     resolveCanonicalId: notes.resolveCanonicalId,
+    memoryFolderPages: rules.memoryFolderPages,
+    preferencesStoreOnly: rules.preferencesStoreOnly,
+    rewriteStorePreference: rules.rewriteStorePreference,
+    storePreferencePages: rules.storePreferencePages,
   };
 }
 
@@ -449,7 +485,9 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    StoreMemoryPort &
+    PayloadReferencesPort
 > {
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -466,12 +504,16 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
+  const payloads = await (await import("../../core/upkeep/index.ts")).openUpkeep().payloads();
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
     parseRetired: rules.parseRetired,
     storePagesIn: rules.storePagesIn,
+    memoryFromStore: rules.memoryFromStore,
+    resolveVault,
+    outsideReferences: payloads.outsideReferences,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
     buildBacklinkIndex: links.buildBacklinkIndex,
@@ -507,7 +549,13 @@ export async function pageLintOperations(): Promise<PageLintPolicy> {
   )
     .openNotes()
     .groups("artifacts", "pageIds", "recordReads");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("schemaPack");
   return {
+    loadSchemaPack: claims.loadSchemaPack,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     collectAllBasenames: notes.collectAllBasenames,
@@ -541,13 +589,18 @@ export async function pendingSignalReads(): Promise<PendingSignalReads> {
 }
 
 /** The listing of the staged signals and the signal readers it takes, for the dead letters. */
-export async function stagedSignalOperations(): Promise<StagedSignalsPort> {
+export async function stagedSignalOperations(): Promise<StagedSignalsPort & DeadLetterPort> {
+  const rules = await (
+    await import("../../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("upkeepRecovery");
   const { listPendingLane } = await (
     await import("../../core/brain/notes/index.ts")
   )
     .openNotes()
     .pending();
-  return { ...(await pendingSignalReads()), listPendingLane };
+  return { ...rules, ...(await pendingSignalReads()), listPendingLane };
 }
 
 /** The ledger append an applied or rejected page of the queue reads. */
@@ -687,6 +740,7 @@ export async function graphImportOperations(): Promise<GraphImportPolicy> {
     ...(await vaultMapOperations()),
     getBrainSettingAt: settings.getBrainSettingAt,
     carryOverBrainSetting: settings.carryOverBrainSetting,
+    ...(await viewGuardOperations()),
   };
 }
 
@@ -696,6 +750,7 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
   return {
     ...(await openRulePolicy()),
     ...(await packReadOperations()),
+    ...(await viewGuardOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
     writePreferenceTxn: rules.writePreferenceTxn,
@@ -742,4 +797,96 @@ export async function packStampOperations(): Promise<PackStampReads> {
   const policy = await policyGroups("settingReads");
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("recordReads");
   return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/** What a hygiene scan reads of the rules and the claims. */
+export async function hygieneScanOperations(): Promise<HygieneScanPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepScan");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepScan");
+  return { ...rules, ...claims };
+}
+
+/** The hygiene scan of an operator snapshot, bound to its operations. */
+export async function snapshotHygieneScan(): Promise<SnapshotHygieneScan> {
+  const operations = await hygieneScanOperations();
+  const { runHygieneScan } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .hygieneScan();
+  return (vault, options) => runHygieneScan(vault, { ...options, operations });
+}
+
+/** What the application of a hygiene plan calls beside the policy of its writes. */
+export async function hygieneApplyOperations(): Promise<HygieneApplyPort> {
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("upkeepWork");
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("ledger", "upkeepReads");
+  return {
+    ...rules,
+    appendClaimEvent: claims.appendClaimEvent,
+    buildEntityIndex: claims.buildEntityIndex,
+    normalizeEntityName: claims.normalizeEntityName,
+  };
+}
+
+/** What the verdicts on duplicates read; the decision operations load only for a pair to judge. */
+export function dedupVerdictOperations(scan: HygieneScanPort): DedupVerdictPort {
+  return {
+    memoryFromStore: scan.memoryFromStore,
+    parsePreference: scan.parsePreference,
+    parsePreferenceMeta: scan.parsePreferenceMeta,
+    storePagesIn: scan.storePagesIn,
+    decisionOperations: async () => {
+      const decisions = await import("../../core/decision-model/index.ts");
+      return decisions.openDecisionModel().groups("advisory", "questions", "verdicts");
+    },
+  };
+}
+
+/** The switch of the custom maintenance tasks, read from the configuration. */
+export const customTaskSettings: CustomTaskSettingsPort = {
+  MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
+  MAINTENANCE_CUSTOM_TASKS_ENV,
+  resolveMaintenanceCustomTasksSwitch,
+};
+
+/** What the tasks of the maintenance lane take from their caller, bound to `configPath`. */
+export async function laneTaskOperations(
+  configPath: string,
+): Promise<
+  Pick<
+    LaneTaskBuildOptions,
+    | "customTaskRunner"
+    | "customTaskSettings"
+    | "maintenanceEmbeddings"
+    | "relinkOperations"
+    | "newSnapshotGate"
+  >
+> {
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("upkeepReads", "extraction");
+  const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  const { createCustomTaskRunner } = await import("../../core/runtime/custom-task-host.ts");
+  const { oneRecoveryPointGate } = await import("../../core/snapshots/snapshot-gate.ts");
+  return {
+    customTaskRunner: createCustomTaskRunner,
+    customTaskSettings,
+    maintenanceEmbeddings: resolveMaintenanceEmbeddings,
+    relinkOperations: {
+      ...claims,
+      parseSignal: rules.parseSignal,
+    },
+    newSnapshotGate: () => oneRecoveryPointGate(() => ({ configPath })),
+  };
 }

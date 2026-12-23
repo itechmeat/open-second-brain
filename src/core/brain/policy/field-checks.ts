@@ -8,7 +8,7 @@
  * from the operator never having set it.
  */
 
-import { BrainConfigError } from "./errors.ts";
+import { BrainConfigError } from "../../paths/index.ts";
 
 export function describe(value: unknown): string {
   if (value === null) return "null";

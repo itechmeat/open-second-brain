@@ -69,7 +69,7 @@
  */
 
 import { lstatSync, readdirSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   BRAIN_ARCHIVES_REL,
@@ -439,7 +439,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The SQLite store holding a copy of every indexed chunk, plus the query cache table. " +
       "Rebuildable with `o2b search index`, so nothing is lost by deleting it - but the " +
       "override can put that copy of your vault text anywhere on the machine.",
-    sources: ["src/core/search/paths.ts"],
+    sources: ["src/core/store/index-location.ts"],
   },
   {
     id: STATE_SURFACE_ID.searchWriterLock,
@@ -1467,6 +1467,12 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
  */
 export const STATE_SURFACE_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Map([
   [
+    "src/core/brain/secrets/owner-only-copy.ts",
+    "it only NAMES the two folders whose files are secrets and signing keys, so that a move or " +
+      "a restore of the state tree copies them owner-only; the surfaces of those folders are " +
+      "the rows above",
+  ],
+  [
     "src/core/store-migration/removal.ts",
     "it only STATS the directory: whether a legacy root is still in the vault, which a " +
       "switched machine's start reads before it asks for the automatic removal of the legacy " +
@@ -1643,8 +1649,8 @@ function statOrAbsent(path: string): StatLike | undefined {
 const ABSENT_REASON = "nothing has created it in this vault yet";
 
 /**
- * The first shard of the sharded ledger whose legacy (empty-shard) file is
- * `legacyPath`, or `undefined` when its directory holds none.
+ * Every shard of the sharded ledger whose legacy (empty-shard) file is
+ * `legacyPath`, that file included when it is there.
  *
  * The grammar is the one every writer names its files through, so the probe
  * and the writers cannot disagree on what a shard is, and a
@@ -1652,7 +1658,21 @@ const ABSENT_REASON = "nothing has created it in this vault yet";
  * `absent` a missing file is; any other listing failure throws, and the
  * probe reports it as `unchecked` by its code.
  */
-function firstLedgerShard(legacyPath: string): string | undefined {
+export function ledgerShards(legacyPath: string): string[] {
+  const isShard = shardNameCheck(legacyPath);
+  const dir = dirname(legacyPath);
+  let names: string[];
+  try {
+    names = readdirSync(dir).toSorted();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  return names.filter(isShard).map((shard) => join(dir, shard));
+}
+
+/** Whether a file name is a shard of the ledger whose legacy file is `legacyPath`. */
+function shardNameCheck(legacyPath: string): (name: string) => boolean {
   const name = basename(legacyPath);
   const suffix = `.${JSONL_LEDGER_EXT}`;
   if (!name.endsWith(suffix)) {
@@ -1661,16 +1681,39 @@ function firstLedgerShard(legacyPath: string): string | undefined {
     );
   }
   const grammar = jsonlLedgerGrammar(name.slice(0, -suffix.length));
-  const dir = dirname(legacyPath);
-  let names: string[];
-  try {
-    names = readdirSync(dir).toSorted();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-    throw error;
+  return (entry) => parseShardedName(entry, grammar) !== null;
+}
+
+/**
+ * Whether a path below `vault` belongs to a state surface: at or below one
+ * at its default place or where `settings` put it, or a shard of one. The
+ * rule a state move and its rollback share.
+ */
+export function statePathCheck(
+  vault: string,
+  settings: Pick<StateInventoryInput, "env" | "config">,
+): (path: string) => boolean {
+  const places = new Set<string>();
+  const shardChecks: { readonly dir: string; readonly isShard: (name: string) => boolean }[] = [];
+  for (const surface of STATE_SURFACES) {
+    const { override_env: env, override_config_key: key } = surface;
+    const value =
+      env === null || key === null || !movesPath(surface)
+        ? null
+        : resolveWithOrigin(settings.env, settings.config, env, key).value;
+    for (const override of [null, value]) places.add(resolve(surface.derive(vault, override)));
+    if (surface.sharded_ledger === true) {
+      const legacy = resolve(surface.derive(vault, null));
+      shardChecks.push({ dir: dirname(legacy), isShard: shardNameCheck(legacy) });
+    }
   }
-  const shard = names.find((entry) => parseShardedName(entry, grammar) !== null);
-  return shard === undefined ? undefined : join(dir, shard);
+  return (path) => {
+    const at = resolve(path);
+    return (
+      [...places].some((place) => at === place || at.startsWith(`${place}${sep}`)) ||
+      shardChecks.some(({ dir, isShard }) => dirname(at) === dir && isShard(basename(at)))
+    );
+  };
 }
 
 function probe(
@@ -1684,7 +1727,7 @@ function probe(
     }
     // A sharded ledger on a device with an id never writes the legacy
     // name at all; one of its shards is the surface just as well.
-    const shard = sharded ? firstLedgerShard(path) : undefined;
+    const shard = sharded ? ledgerShards(path)[0] : undefined;
     if (shard !== undefined) {
       return { state: STATE_REACHABILITY.present, path: shard, reason: null };
     }

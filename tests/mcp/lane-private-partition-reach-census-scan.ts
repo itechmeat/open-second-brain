@@ -122,6 +122,7 @@ export const WRITE_PRIMITIVES = [
   "appendStoreRecords",
   "appendRecord",
   "atomicWriteFileSync",
+  "atomicCopyFileSync",
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFileSync",
@@ -231,16 +232,21 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search, projectHistory } = lightDoorsOf(
-    roots.src,
-  );
+  const { notes, portability, linkGraph, decisionModel, search, upkeep, projectHistory } =
+    lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
-  const byGroup = [notes, portability, linkGraph, decisionModel, search, projectHistory].map(
-    (door) => ({
-      door,
-      loaded: new Set<string>(),
-    }),
-  );
+  const byGroup = [
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    upkeep,
+    projectHistory,
+  ].map((door) => ({
+    door,
+    loaded: new Set<string>(),
+  }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
@@ -1115,6 +1121,7 @@ interface LightDoors {
   readonly linkGraph: LightDoor;
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
+  readonly upkeep: LightDoor;
   readonly projectHistory: LightDoor;
 }
 
@@ -1141,6 +1148,7 @@ function lightDoorsOf(src: string): LightDoors {
     linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
+    upkeep: doorOf("upkeep", "openUpkeep"),
     projectHistory: doorOf("project-history", "openProjectHistory"),
   };
 }
@@ -1267,8 +1275,17 @@ function callGraph(
   const nodes = new Map<string, Node>();
   const byFile = new Map<string, Map<string, Node[]>>();
   const links = new Map<string, ModuleLinks>();
-  const { rules, claims, notes, portability, linkGraph, decisionModel, search, projectHistory } =
-    lightDoors;
+  const {
+    rules,
+    claims,
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    upkeep,
+    projectHistory,
+  } = lightDoors;
   const doors = [
     rules,
     claims,
@@ -1277,6 +1294,7 @@ function callGraph(
     linkGraph,
     decisionModel,
     search,
+    upkeep,
     projectHistory,
   ];
   const linkOf = (file: string): ModuleLinks => {

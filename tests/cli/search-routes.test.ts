@@ -45,8 +45,6 @@ interface Route {
   readonly atLaunch?: true;
   /** False for a command that reads no vault. */
   readonly takesVault?: false;
-  /** False for a verb that reads no search operation. */
-  readonly opens?: false;
   readonly pin: number;
   readonly base: number;
 }
@@ -56,18 +54,18 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["search", "query", "beta", "--json"],
     verb: "query.ts",
     exitCode: 0,
-    pin: 578,
+    pin: 547,
     base: 669,
   },
-  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 578, base: 669 },
+  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 547, base: 669 },
   {
     args: ["search", "expand", "--chunk", "1", "--json"],
     verb: "expand.ts",
     exitCode: 0,
-    pin: 458,
+    pin: 437,
     base: 669,
   },
-  { args: ["search", "index", "--json"], verb: "indexing.ts", exitCode: 0, pin: 498, base: 669 },
+  { args: ["search", "index", "--json"], verb: "indexing.ts", exitCode: 0, pin: 474, base: 669 },
   {
     // A rebuild compares the age of its writer lock with the clock: under the
     // fixed instant of the other routes the lock can look stale while it is held.
@@ -76,22 +74,22 @@ const ROUTES: ReadonlyArray<Route> = [
     exitCode: 0,
     indexed: false,
     atLaunch: true,
-    pin: 502,
+    pin: 478,
     base: 669,
   },
-  { args: ["search", "status", "--json"], verb: "status.ts", exitCode: 0, pin: 469, base: 669 },
+  { args: ["search", "status", "--json"], verb: "status.ts", exitCode: 0, pin: 445, base: 669 },
   {
     args: ["search", "check", "--no-probe", "--json"],
     verb: "check.ts",
     exitCode: 0,
-    pin: 464,
+    pin: 440,
     base: 669,
   },
   {
     args: ["search", "focus", "status", "--json"],
     verb: "focus.ts",
     exitCode: 0,
-    pin: 332,
+    pin: 311,
     base: 669,
   },
   {
@@ -108,51 +106,51 @@ const ROUTES: ReadonlyArray<Route> = [
     ],
     verb: "learned-weights.ts",
     exitCode: 0,
-    pin: 549,
+    pin: 528,
     base: 669,
   },
   {
     args: ["search", "weights", "--json"],
     verb: "learned-weights.ts",
     exitCode: 0,
-    pin: 362,
+    pin: 341,
     base: 669,
   },
   {
     args: ["search", "provider", "list", "--json"],
     verb: "provider-registry.ts",
     exitCode: 0,
-    pin: 330,
+    pin: 309,
     base: 669,
   },
   {
     args: ["search", "rerank-provider", "list", "--json"],
     verb: "provider-registry.ts",
     exitCode: 0,
-    pin: 330,
+    pin: 309,
     base: 669,
   },
   {
     args: ["search", "rerank-fit", "--json"],
     verb: "rerank-fit.ts",
     exitCode: 0,
-    pin: 518,
+    pin: 497,
     base: 669,
   },
   {
     args: ["search", "rerank-eval", "--dataset", "<inputs>/dataset.json", "--json"],
     verb: "rerank-eval.ts",
     exitCode: 0,
-    pin: 610,
+    pin: 588,
     base: 669,
   },
-  { args: ["search", "plan", "beta", "--json"], verb: "plan.ts", exitCode: 0, pin: 427, base: 669 },
-  { args: ["search", "restamp", "--json"], verb: "restamp.ts", exitCode: 1, pin: 330, base: 669 },
+  { args: ["search", "plan", "beta", "--json"], verb: "plan.ts", exitCode: 0, pin: 405, base: 669 },
+  { args: ["search", "restamp", "--json"], verb: "restamp.ts", exitCode: 1, pin: 309, base: 669 },
   {
     args: ["search", "set-aside", "bak", "--json"],
     verb: "set-aside.ts",
     exitCode: 2,
-    pin: 346,
+    pin: 325,
     base: 669,
   },
   {
@@ -160,30 +158,30 @@ const ROUTES: ReadonlyArray<Route> = [
     verb: "schema-export.ts",
     exitCode: 0,
     takesVault: false,
-    pin: 267,
+    pin: 245,
     base: 669,
   },
   {
     args: ["search", "vector-backfill", "--json"],
     verb: "vector-backfill.ts",
     exitCode: 0,
-    pin: 480,
+    pin: 457,
     base: 669,
   },
   {
     args: ["search", "event-anchor-backfill", "--json"],
     verb: "event-anchor-backfill.ts",
     exitCode: 0,
-    pin: 409,
+    pin: 385,
     base: 669,
   },
-  { args: ["brain", "sgrep", "beta", "--json"], exitCode: 0, pin: 557, base: 608 },
-  { args: ["brain", "file-context", "alpha.md", "--json"], exitCode: 0, pin: 586, base: 627 },
-  { args: ["brain", "changes", "--json"], exitCode: 0, pin: 431, base: 610 },
+  { args: ["brain", "sgrep", "beta", "--json"], exitCode: 0, pin: 535, base: 608 },
+  { args: ["brain", "file-context", "alpha.md", "--json"], exitCode: 0, pin: 564, base: 627 },
+  { args: ["brain", "changes", "--json"], exitCode: 0, pin: 408, base: 610 },
   {
     args: ["brain", "benchmark", "run", "--dataset", "<inputs>/dataset.json", "--json"],
     exitCode: 0,
-    pin: 564,
+    pin: 543,
     base: 608,
   },
   {
@@ -199,12 +197,12 @@ const ROUTES: ReadonlyArray<Route> = [
     ],
     exitCode: 0,
     takesVault: false,
-    pin: 843,
+    pin: 817,
     base: 857,
   },
-  { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 539, base: 619 },
-  { args: ["brain", "activation", "status", "--json"], exitCode: 0, pin: 315, base: 317 },
-  { args: ["brain", "recall-telemetry", "summary", "--json"], exitCode: 0, pin: 360, base: 361 },
+  { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 515, base: 619 },
+  { args: ["brain", "activation", "status", "--json"], exitCode: 0, pin: 295, base: 317 },
+  { args: ["brain", "recall-telemetry", "summary", "--json"], exitCode: 0, pin: 301, base: 361 },
 ];
 
 /** The time of the machine, which the fixed test clock does not change. */
@@ -241,7 +239,7 @@ describe("the commands of the search module", () => {
       const now = route.atLaunch === true ? realNowIso() : ROUTE_NOW_ISO;
       const trace = traceCliRoute([...args, ...vault], env, f.root, now);
       expect(trace.exitCode).toBe(route.exitCode);
-      expect(trace.files.includes(OPENER)).toBe(route.opens ?? true);
+      expect(trace.files.includes(OPENER)).toBe(true);
       if (route.verb !== undefined) {
         expect(trace.files.filter((file) => file.startsWith(VERBS))).toEqual([
           `${VERBS}${route.verb}`,

@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { join } from "node:path";
 
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 
 test("default points under <vault>/.open-second-brain", () => {
   expect(resolveIndexPath("/v", null)).toBe(join("/v", ".open-second-brain", "brain.sqlite"));

@@ -60,7 +60,13 @@ import {
   type CatchUpTails,
   type ViewCatchUp,
 } from "../store/catch-up.ts";
-import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
+import {
+  isTopicPlanningInput,
+  signalStanding,
+  topicCandidates,
+  type SignalStanding,
+  type TopicCandidate,
+} from "./candidates.ts";
 import { TOPIC_ROUTE_LIFE } from "./constants.ts";
 import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
@@ -215,6 +221,8 @@ export interface TopicQuestionState {
   readonly fold: TopicFold;
   readonly candidates: ReadonlyArray<TopicCandidate>;
   readonly byId: ReadonlyMap<string, TopicCandidate>;
+  /** How the signal captures of the read stand: an item derived from one follows it. */
+  readonly signals: SignalStanding;
   readonly settings: PlanSettings;
   /** Shared `note` log events no stored history verdict judges yet. */
   readonly notes: ReadonlyArray<{
@@ -401,7 +409,7 @@ function historyNotes(
 /** What a question state holds that depends only on the planning read. */
 type TopicQuestionBase = Pick<
   TopicQuestionState,
-  "fold" | "candidates" | "byId" | "settings" | "notes"
+  "fold" | "candidates" | "byId" | "signals" | "settings" | "notes"
 >;
 
 function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
@@ -413,7 +421,8 @@ function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
   const fold = foldTopics(records, { privateIds });
   const shared = partitionRecords(read, "shared");
   const settingsFold = foldSettings(shared);
-  const candidates = topicCandidates(records, privateIds, decisionTitlesOfCatchUp(read));
+  const signals = signalStanding(records, privateIds);
+  const candidates = topicCandidates(records, privateIds, decisionTitlesOfCatchUp(read), signals);
   const settings: PlanSettings = {
     minRecords: settingValue(settingsFold, SETTING_TOPIC_MIN_RECORDS) as number,
     minSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_SESSIONS) as number,
@@ -426,6 +435,7 @@ function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
     fold,
     candidates,
     byId: new Map(candidates.map((c) => [c.id, c])),
+    signals,
     settings,
     notes: historyNotes(shared),
   };
@@ -456,6 +466,7 @@ function topicQuestionStateFrom(
         base.settings,
         nowMs,
         standingAsVerdicts(standingNow()),
+        base.signals.captures,
       );
       return kept.plan;
     },
@@ -764,8 +775,8 @@ function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
   const out: ClosedQuestion[] = [];
   // An open question a model derived from a rule (its id is a signal
   // capture's) is a rule re-labelled: the page never shows it, and no
-  // record is asked to resolve it.
-  const rules = new Set(state.candidates.filter((c) => c.kind === "signal").map((c) => c.id));
+  // record is asked to resolve it. A capture the owner rejected counts too.
+  const rules = state.signals.captures;
   for (const candidate of state.candidates) {
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
@@ -815,9 +826,13 @@ function milestoneQuestions(state: TopicQuestionState): ClosedQuestion[] {
   for (const topicId of [...state.fold.topics.keys()].toSorted()) {
     const topic = state.fold.topics.get(topicId)!;
     if (topic.mergedInto !== null) continue;
+    // A milestone derived from a signal the owner took back holds its text.
     const milestones = topic.items.filter(
       (item) =>
-        item.kind === "milestone" && item.done === undefined && item.doneProposed === undefined,
+        item.kind === "milestone" &&
+        item.done === undefined &&
+        item.doneProposed === undefined &&
+        !state.signals.forgotten.has(item.id),
     );
     if (milestones.length === 0) continue;
     // Newest first, records dated after the read behind every present one.
@@ -842,6 +857,7 @@ function milestoneQuestions(state: TopicQuestionState): ClosedQuestion[] {
         private:
           topic.private ||
           milestone.private ||
+          state.signals.private.has(milestone.id) ||
           textCarriesPrivateRegion(milestone.text) ||
           shown.some((c) => c.private),
         resources: [],
@@ -971,7 +987,7 @@ registerDreamWorkOperation({
   validate: (answer) => wordingRejection(answer.value),
   currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
     const state = readTopicQuestionState(context.store, context.now, context.reads);
-    if (state === null) return { input_hash: item.body.input_hash, partition: "private" };
+    if (state === null) return { unavailable: true, input_hash: item.body.input_hash };
     const entry = wordingGroups(state).find((g) => g.group.key === item.body.subject);
     if (entry === undefined) return null;
     return {

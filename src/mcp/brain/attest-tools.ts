@@ -46,11 +46,6 @@ async function toolBrainAttestations(
     );
   }
 
-  const { attestationIndexStampReader } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
     if (operation === "list") {
       // Name order is time order (the id is the compact UTC instant);
@@ -90,6 +85,11 @@ async function toolBrainAttestations(
 
     const newest = listAttestationRecordFiles(ctx.vault).at(-1);
     if (newest === undefined) return { verified: null };
+    const { attestationIndexStampReader } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     // The K4 AttestationVerification shape, returned as-is: the CLI's
     // `--json` emits the same object, and the two faces must not disagree
     // about what a verification result contains. Spread rather than cast:

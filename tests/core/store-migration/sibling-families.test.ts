@@ -13,9 +13,9 @@ import { join } from "node:path";
 
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { removeLegacyTree } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { removeLegacyTree } from "./fixtures/outcome.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

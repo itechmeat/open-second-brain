@@ -86,7 +86,7 @@ No importer SHALL import a shim of a notes file, tests and files of declared mod
 
 ### Requirement: The door exports the opener and the types
 
-`src/core/brain/notes/index.ts` SHALL export the value `openNotes` and type names only: `NotesHandle`, `NotesGroups`, `NotesGroupName`, `NotesGroupsOf`, the 19 group interfaces and the 55 type names of the pinned inventory, each forwarded by a whole `export type` statement from the file that declares it. Loading the door SHALL load the door and `src/core/brain/notes/open.ts` and no other source file.
+`src/core/brain/notes/index.ts` SHALL export the value `openNotes` and type names only: `NotesHandle`, `NotesGroups`, `NotesGroupName`, `NotesGroupsOf`, the 19 group interfaces and the 57 type names of the pinned inventory, each forwarded by a whole `export type` statement from the file that declares it. Loading the door SHALL load the door and `src/core/brain/notes/open.ts` and no other source file.
 
 #### Scenario: Public inventory
 

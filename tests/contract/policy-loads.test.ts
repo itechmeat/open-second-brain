@@ -31,6 +31,8 @@ const GROUPS = [
   "binding",
   "settingReads",
   "checkpoint",
+  "upkeepSettings",
+  "diagnosticSettings",
 ] as const;
 
 const STATIC_POLICY_FILES = [
@@ -115,7 +117,16 @@ describe("the load shape of the policy door", () => {
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
     const reached = new Set<string>();
-    const queue = ["src/core/brain/policy/load.ts", "src/core/brain/policy/settings-source.ts"];
+    const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
+    expect(upkeep.toSorted()).toEqual([
+      "blocks/health.ts",
+      "blocks/storage.ts",
+      "key-index.ts",
+      "load.ts",
+      "safeguard.ts",
+      "settings-source.ts",
+    ]);
+    const queue = upkeep.map((file) => `src/core/brain/policy/${file}`);
     for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
       if (reached.has(file)) continue;
       reached.add(file);
@@ -124,7 +135,13 @@ describe("the load shape of the policy door", () => {
           queue.push(edge.to);
       }
     }
-    for (const name of ["settings-write", "permissions/ledger", "freeze", "protect"]) {
+    for (const name of [
+      "settings-write",
+      "permissions/ledger",
+      "freeze",
+      "protect",
+      "write-binding/index",
+    ]) {
       expect([name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([name, false]);
     }
   });
