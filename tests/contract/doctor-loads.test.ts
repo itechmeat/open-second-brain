@@ -27,11 +27,11 @@ const HOME = join(REPO, "src", "core", "brain", "doctor");
 
 /** How many files of this module each group holds in its static closure. */
 const CLOSURE_SIZES: Readonly<Record<string, number>> = {
-  aliasVerdicts: 2,
+  aliasVerdicts: 6,
   exits: 2,
-  pass: 67,
+  pass: 66,
   remediation: 1,
-  repair: 68,
+  repair: 67,
   semantic: 7,
 };
 

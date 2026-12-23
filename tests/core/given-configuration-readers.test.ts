@@ -119,6 +119,8 @@ describe("a digest written with the given configuration", () => {
   });
 
   test("is the one the doctor check measures", () => {
+    // A brain folder that holds no record is no archive, so the whole pass runs.
+    mkdirSync(join(b.given.vault, "Brain"), { recursive: true });
     const { warnings } = pass(b.given, {
       policy: { ...testRulePolicy, INJECT_BUDGET_CHARS_DEFAULT: 100 as never },
     });

@@ -205,7 +205,7 @@ export interface ClaimsEntityScopeGroup
 /** The entityIndex operation group. */
 export interface ClaimsEntityIndexGroup extends Pick<
   typeof import("./entities/index-builder.ts"),
-  "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants"
+  "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
 > {}
 
 /** The entityLexicon operation group. */
@@ -648,6 +648,7 @@ export function openClaims(): ClaimsHandle {
         ENTITY_CONFLICT_KIND: entitiesIndexBuilder.ENTITY_CONFLICT_KIND,
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
+        entityIndexOver: entitiesIndexBuilder.entityIndexOver,
       };
     },
     async entityLexicon(): Promise<ClaimsEntityLexiconGroup> {

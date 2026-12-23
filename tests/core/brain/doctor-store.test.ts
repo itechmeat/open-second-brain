@@ -38,6 +38,7 @@ import {
   STORE_SHARD_UNREADABLE_CODE,
   STORE_REMOVED_AWAITING_COMPACTION_CODE,
   STORE_WRITE_FAIL_OPEN_CODE,
+  STORE_DEVICE_RETIRED_RETURNED_CODE,
 } from "../../../src/core/brain/doctor/store-check.ts";
 import {
   reservedDeviceDirIssues,
@@ -45,7 +46,6 @@ import {
   STORE_MODE_LOOSE_CODE,
   STORE_RECORD_ID_CROSS_PARTITION_CODE,
 } from "../../../src/core/brain/doctor/store-trust-check.ts";
-import { STORE_DEVICE_RETIRED_RETURNED_CODE } from "../../../src/core/brain/doctor/device-retire-check.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";

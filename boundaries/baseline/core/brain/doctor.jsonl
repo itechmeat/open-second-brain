@@ -69,7 +69,6 @@
 {"rule":"D1","file":"tests/core/brain/doctor-store-migration.test.ts","target":"src/core/brain/doctor/migration-check.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor-store-migration.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor-store.test.ts","target":"src/core/brain/doctor/check.ts"}
-{"rule":"D1","file":"tests/core/brain/doctor-store.test.ts","target":"src/core/brain/doctor/device-retire-check.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor-store.test.ts","target":"src/core/brain/doctor/permissions-check.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor-store.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/doctor-store.test.ts","target":"src/core/brain/doctor/store-check.ts"}

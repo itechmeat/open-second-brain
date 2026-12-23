@@ -75,6 +75,7 @@ export const UPKEEP_GROUPS: Readonly<
       "buildPayloadInventory",
       "collectPayloadGarbage",
       "findOversizedContinuityRows",
+      "isNameablePlace",
     ],
     "./payload-store-references.ts": ["outsideReferences"],
   },
