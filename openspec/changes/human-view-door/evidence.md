@@ -117,3 +117,19 @@ The census of the writes a tool reaches stopped before its first test: `pulse-op
 With the check of the registration switched off, `board-work-registration.test.ts` fails: the inputs of the board are answered although no work is registered.
 
 A search on a machine without an index starts the build of the index in a process of its own and answers once the index is usable. That process still records its outcome. `policy-read-counts.test.ts` removed the store before that in some runs; the process then counted a skipped write in `store-write.json` and left the folder behind. The command is correct, the test is repaired. With the process delayed by three seconds before its record, the old test leaves two folders behind in each run and the new one none; without the delay, 48 runs of the new test left none.
+
+## On top of the installers and the serving unit (tasks 12.1 to 12.5)
+
+Each was switched off once:
+
+| Switched off | Failing test |
+| --- | --- |
+| the refusal of a missing member of the view writer role at the creation of a store | `host-missing-operation.test.ts` |
+| the refusal of a missing claim of the view writer | `host-missing-operation.test.ts` |
+| the refusal of `renderDigest` | `digest-board-registration.test.ts` |
+| the refusal of `serveDreamExecutor` | `dream-executor-registration.test.ts` |
+| the refusal of `boardDreamInputs` | `board-work-registration.test.ts` |
+
+Ten protections that the sections above and the changes of the two boards record were switched off again on the joined code, and each still fails its test.
+
+The load limits of the host commands in `install-verb.test.ts` hold the figures of this change, and `o2b init` has one of its own.

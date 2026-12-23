@@ -263,7 +263,7 @@ The door test pins the members and the files of each group. Names that only test
 
 | Importer | Edge to | Disposition |
 | --- | --- | --- |
-| `src/cli/store.ts`, `src/core/install/init-store.ts` | `writer.ts` | 5: synchronous, and no room for two files |
+| `src/cli/store.ts` | `writer.ts` | 5: synchronous, and no room for two files |
 | `src/cli/store-migration-host.ts` | `writer.ts` | 3: the functions of this host are synchronous; ends with `store-migration-door` |
 | `src/mcp/resources-topic-readers.ts` | `topic-show.ts` | 5: a synchronous reader of resources |
 | `src/core/brain/doctor/view-writer-check.ts` | `constants.ts` | 3: when the doctor is declared |
@@ -403,3 +403,57 @@ Loads, traced on `origin/main` with the upkeep module and on this change, with t
 | tool `brain_topic`, list and show | 1415, 1415 | 1330, 1333 |
 
 The tables of Decisions 6 and 11 hold the figures of their own bases.
+
+## Decision 14. On top of the installers and the serving unit
+
+`core/install` and `core/serving` are declared on the base, as `host-group-doors` designs them, so neither they nor the boards and the view import an inner file of the other.
+
+- **The creation of a store takes both claims from the caller.** `ensureBrainStore` holds no import of the view, the topics or the dream. The caller passes the claim of the view writer, the operations of that role from the topics door, and, for a new brain, the claim of the dream owner. A claim or a member of the role that is missing is refused by name before the configuration is read and before anything is written. An init without a vault is refused the same way before it creates a store.
+- **The commands open the doors** of the view, the topics and the dream only where a store can be created. `o2b brain init` with a vault opens none of them. The switch from files to a store binds no dream owner, as before.
+- **The digest and the dream executor** refuse to start while the work of the task board is not registered, each by its own name: `renderDigest` before it reads the store, `serveDreamExecutor` before it takes a request. Without it the queue has no operation for the work of a card, so a forgotten import would leave cards out without a word.
+- **Recorded edges that end.** `install/init-store.ts` no longer reaches `writer.ts`. The installer takes a regular file from `core/fs`, and the watch of the serving unit takes the pulse board from its door.
+- **What stays.** The entries take the host value of a board from `install/board-host.ts` in synchronous code. The pages of a browser, the doctor, the readers of resources and three small command files read inner files of the view and the boards the same way. A door would add its two files to each of these routes. The edges are recorded and end when the reader is declared or takes its input as a port. No declared module among the installers, the serving unit, the view and the boards holds an inner edge to another.
+- **Room for the doors.** `o2b init` opens four doors and `o2b doctor` one. Three files that every command loaded are loaded by the commands that use them: the fault guard of the tool server, the reach of the caller and the path hint of the launcher.
+
+Loads, traced on `origin/main`, on the view and the boards alone, on the installers and the serving unit alone, and on this change, with the same fixture:
+
+| Route | `origin/main` | View and boards | Installers and serving | This change |
+| --- | --- | --- | --- | --- |
+| `o2b install` | 489 | 442 | 469 | 428 |
+| `o2b install --target cursor --apply --yes` | 519 | 472 | 494 | 453 |
+| `o2b uninstall --target cursor` | 490 | 443 | 470 | 429 |
+| `o2b setup --target grok --timezone UTC` | 497 | 450 | 477 | 436 |
+| `o2b update` | 719 | 675 | 693 | 659 |
+| `o2b doctor` | 244 | 235 | 238 | 234 |
+| `o2b status` | 561 | 553 | 552 | 548 |
+| `o2b onboarding` | 564 | 558 | 554 | 550 |
+| `o2b init` | 618 | 609 | 607 | 607 |
+| `o2b brain init` | 505 | 494 | 478 | 470 |
+| `o2b store init` | 524 | 513 | 511 | 508 |
+| `o2b store path` | 524 | 501 | 500 | 496 |
+| `o2b mcp token list` | 355 | 351 | 277 | 274 |
+| `o2b view writer` | 422 | 258 | 413 | 255 |
+| `o2b view recover about-me.md` | 422 | 287 | 413 | 284 |
+| `o2b view render` | 422 | 413 | 413 | 408 |
+| `o2b topic list` | 411 | 333 | 364 | 330 |
+| `o2b brain board show` | 473 | 462 | 463 | 457 |
+| `o2b brain pulse --json` | 459 | 378 | 448 | 375 |
+| `o2b brain digest` | 539 | 514 | 521 | 510 |
+| `o2b brain today` | 435 | 429 | 426 | 424 |
+| `o2b brain morning-brief` | 505 | 467 | 491 | 462 |
+| `o2b brain maintenance status --json` | 447 | 329 | 440 | 326 |
+| `o2b brain migrate-store --status` | 707 | 598 | 688 | 586 |
+| `o2b brain upgrade` | 504 | 496 | 492 | 489 |
+| hook `active-inject` | 835 | 815 | 823 | 811 |
+| hook `session-capture` | 492 | 485 | 487 | 482 |
+| hook `view-render` | 484 | 483 | 481 | 481 |
+| hook `pulse-reply` | 530 | 292 | 524 | 292 |
+| hook `pulse-session-end` | 522 | 281 | 516 | 281 |
+| hook `stop-log-guardrail` | 508 | 235 | 505 | 234 |
+| hook `subagent-inject` | 467 | 465 | 464 | 463 |
+| tool `brain_topic`, list | 1415 | 1330 | 1356 | 1325 |
+| tool `brain_board`, show | 1415 | 1320 | 1356 | 1315 |
+| tool `brain_pulse`, read | 1415 | 1330 | 1356 | 1325 |
+| tool `brain_dream`, dry run | 1453 | 1427 | 1440 | 1422 |
+
+The routes of the load tests and a common list of 56 commands and tools were compared: none loads more than on any of the other three trees that has the route.

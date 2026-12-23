@@ -134,6 +134,14 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 11.3 Trace the routes again, compare with `origin/main` and lower the pins. Correct the lists of accepted loads.
 - [x] 11.4 `policy-read-counts.test.ts` waits for the background index build a search starts before it removes the machine of the test.
 
+## 12. On top of the installers and the serving unit (Decision 14)
+
+- [x] 12.1 Merge the branch that declares `core/install` and `core/serving`. Keep both sides of every conflict.
+- [x] 12.2 The creation of a store takes the claim of the view writer, the operations of its role and the claim of the dream owner from the caller, and refuses a missing one by name before anything is written (`host-missing-operation.test.ts`).
+- [x] 12.3 Refuse a digest and a dream executor without the registered work of the task board (`digest-board-registration.test.ts`, `dream-executor-registration.test.ts`).
+- [x] 12.4 Turn the edges between the installers, the serving unit, the view and the boards to the doors where that loads nothing more.
+- [x] 12.5 Trace the routes again, compare with `origin/main` and with both sides, and lower the pins. Correct the lists of accepted loads.
+
 ## What waits for another module
 
 - The edges to store migration, store creation and the doctor end with the declarations of those modules (design Decision 7).

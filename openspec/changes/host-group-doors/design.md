@@ -167,7 +167,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 | Operation | Consumer | Filled from | Reason |
 | --- | --- | --- | --- |
 | `loadInstallBlockSafe`, a member of `InstallEnv` | `install/settings.ts` | the policy group `settingReads` | the reader is synchronous and opening a door is not |
-| `claimViewWriter`; `claimDreamOwnerOnCreate`, for a new brain | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous. The claim of the dream is a member of `dreamOwnerFor`, which only the creation of a new brain sets, so the type and the refusal ask for it exactly there |
+| `claimViewWriter` and `viewWriterRole`, the operations of that role from the topics door; `claimDreamOwnerOnCreate`, for a new brain | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous. The claim of the dream is a member of `dreamOwnerFor`, which only the creation of a new brain sets, so the type and the refusal ask for it exactly there |
 | `loadBrainConfig` | `maintenance/upgrade.ts` | `settingReads` | the plan is synchronous |
 | `readSettingsInStore`, `readBrainSettingsFromStore` | `runtime/quote-check-modes.ts` | `settingReads` | the same |
 | the two paths of the token map | `runtime/device-config.ts` | the secrets door | the runtime needs two paths and no custody |
