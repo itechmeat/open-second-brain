@@ -29,8 +29,9 @@ import { dirname, join } from "node:path";
 
 import { resolveAgentName, resolveVault } from "../../config.ts";
 import { ConfigReadError, MissingOperationError } from "../../paths/index.ts";
-import { inspectStore, readStoreId, type StoreHandle } from "../../store/store-open.ts";
-import { partitionDir, resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
+import { inspectStore, readStoreId } from "../../store/store-open.ts";
+import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
+import { partitionDir, type StoreDescriptor } from "../../store-engine/index.ts";
 import {
   ownAccount,
   processAlive,
@@ -77,7 +78,7 @@ export interface PulseWatchFiles {
 }
 
 /** The watch service's files of `store`. */
-export function pulseWatchFiles(store: Pick<StoreHandle, "deviceStateDir">): PulseWatchFiles {
+export function pulseWatchFiles(store: Pick<StoreDescriptor, "deviceStateDir">): PulseWatchFiles {
   const dir = pulseStateFolder(store.deviceStateDir);
   return {
     dir,
@@ -232,8 +233,8 @@ export function pulseWatchServiceRuns(
  * runtime probes of the process table.
  */
 export function pulsePageHost(host: PulsePlaceHost): {
-  readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
-  readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
+  readonly servedAddress: (store: Pick<StoreDescriptor, "deviceStateDir">) => string | null;
+  readonly outdatedServers: (store: Pick<StoreDescriptor, "deviceStateDir">) => OutdatedServerCount;
 } {
   return {
     servedAddress: (store) => servedPulseWebAddress(store),
@@ -290,7 +291,7 @@ export function runningPulseWatchAt(
 
 /** The state of the service that runs for `store` on this machine, `null` when none runs. Never throws. */
 export function runningPulseWatch(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   now: number = Date.now(),
 ): PulseWatchState | null {
   return runningPulseWatchAt(pulseWatchFiles(store).state, now, store.deviceStateDir);
@@ -303,7 +304,7 @@ export function runningPulseWatch(
  * failed or has not started yet. Never throws.
  */
 export function servedPulseWebAddress(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   now: number = Date.now(),
 ): string | null {
   const state = runningPulseWatch(store, now);
@@ -312,13 +313,13 @@ export function servedPulseWebAddress(
 
 /** The brain a long-lived process of the board holds: its store and the vault configured at its start. */
 export interface HeldBrain {
-  readonly store: StoreHandle;
+  readonly store: StoreDescriptor;
   /** `null` when the machine config named no vault then: no vault is another one. */
   readonly vault: string | null;
 }
 
 /** The brain of `store`, held from now on with the vault the machine config at `configPath` names. */
-export function heldBrain(store: StoreHandle, configPath: string | undefined): HeldBrain {
+export function heldBrain(store: StoreDescriptor, configPath: string | undefined): HeldBrain {
   try {
     return { store, vault: resolveVault(configPath) };
   } catch {
@@ -337,7 +338,7 @@ function sameFolder(a: string, b: string): boolean {
 }
 
 /** Whether the store found at `root` is `store`: the same identity at the same place. */
-function isHeldStore(root: string, store: StoreHandle): boolean {
+function isHeldStore(root: string, store: StoreDescriptor): boolean {
   if (sameFolder(root, store.root)) {
     try {
       const id = readStoreId(partitionDir(root, "shared"));
@@ -505,7 +506,7 @@ function signalConfirmed(pid: number, started: string | null, signal: NodeJS.Sig
  * signalled. Never throws.
  */
 export function stopPulseWatchService(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   waits: { readonly termMs?: number; readonly killMs?: number } = {},
 ): PulseWatchStop {
   const state = runningPulseWatch(store);

@@ -101,7 +101,7 @@ import { isContentStop } from "../../store/content-write-gates.ts";
 import { VaultFrozenError } from "../../store/freeze-gate.ts";
 import { LockBusyError, withLocalLock, withLockWaitCap } from "../../store/local-lock.ts";
 import { StoreWriteError } from "../../store/store-write.ts";
-import type { StoreHandle } from "../../store/store-open.ts";
+import type { StoreDescriptor } from "../../store-engine/index.ts";
 import {
   SHARED_SESSION_ONLY_ENV,
   processDirsEnv,
@@ -350,7 +350,7 @@ function refusalKey(err: Error): string {
  * past its wait (the board's or the append's) and a refusal of the store ({@link isStoreRefusal})
  * leave the renumbers to the next check.
  */
-export function runWatchTick(store: StoreHandle, options: WatchTickOptions): WatchTick {
+export function runWatchTick(store: StoreDescriptor, options: WatchTickOptions): WatchTick {
   const view = requirePulseViewOperations(options.view, "runWatchTick", {
     view: ["pageFile"],
     host: ["agentName", "deviceId"],
@@ -465,7 +465,7 @@ export {
  * Append one line to the watch log, keeping its last 200 lines by
  * rewriting it atomically. Never throws.
  */
-export function appendPulseWatchLog(store: StoreHandle, message: string, now: number): void {
+export function appendPulseWatchLog(store: StoreDescriptor, message: string, now: number): void {
   const files = pulseWatchFiles(store);
   try {
     let lines: string[] = [];
@@ -516,7 +516,7 @@ export interface PulseWatchStatus {
 
 /** The state of the watch service of `store` on this machine. Throws only for a missing operation, by its name. */
 export function pulseWatchStatus(
-  store: StoreHandle,
+  store: StoreDescriptor,
   configPath: string | undefined,
   view: Pick<PulseViewOperations, "viewWriterOf">,
 ): PulseWatchStatus {
@@ -645,7 +645,7 @@ function boundPulseWatchRunLog(path: string): void {
  * cannot be started.
  */
 export function spawnPulseWatch(
-  store: StoreHandle,
+  store: StoreDescriptor,
   configPath: string | undefined,
   launch: PulseLaunchOperations,
   options: { readonly shared?: boolean } = {},
@@ -813,7 +813,7 @@ const sameHosts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean 
  * since no other start could see the service.
  */
 export async function startPulseWatch(
-  store: StoreHandle,
+  store: StoreDescriptor,
   options: PulseWatchOptions,
 ): Promise<PulseWatchStart> {
   const given = requirePulseViewOperations(options.view, "startPulseWatch", {

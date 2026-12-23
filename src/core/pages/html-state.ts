@@ -95,11 +95,8 @@ import {
   removeBoardHtml,
   takeBoardHtmlLock,
 } from "../store/partition-leave.ts";
-import {
-  heldPartitionsChecked,
-  HeldPartitionLostError,
-  type StoreHandle,
-} from "../store/store-open.ts";
+import { heldPartitionsChecked, HeldPartitionLostError } from "../store/store-open.ts";
+import type { StoreDescriptor } from "../store-engine/index.ts";
 import {
   BOARD_HTML_REL,
   BOARD_HTML_LOCK_REL,
@@ -146,7 +143,7 @@ function boardHtmlPath(store: { readonly deviceStateDir: string }): string {
 export { NEVER_OPENED, REFUSAL_HTML_REFUSED };
 export type { BoardHtmlPublication, BoardHtmlPublish, BoardHtmlPublishOptions, HtmlStamp };
 
-function stampPath(store: StoreHandle): string {
+function stampPath(store: StoreDescriptor): string {
   return join(store.deviceStateDir, BOARD_HTML_STAMP_REL);
 }
 
@@ -172,7 +169,7 @@ function parseStamp(text: string): HtmlStamp | null {
 }
 
 /** The stamp the publisher last wrote on `store`; `null` when there is none or it cannot be read. */
-export function readHtmlStamp(store: StoreHandle): HtmlStamp | null {
+export function readHtmlStamp(store: StoreDescriptor): HtmlStamp | null {
   try {
     return parseStamp(readFileSync(stampPath(store), "utf8"));
   } catch {
@@ -186,7 +183,7 @@ export function readHtmlStamp(store: StoreHandle): HtmlStamp | null {
  * the page nor the stamp is then written (closure review of WP18, finding 5).
  */
 export function boardStateRefused(
-  store: StoreHandle,
+  store: StoreDescriptor,
   vault: string | null,
   configPath: string | undefined,
   viewTargets: ViewTargetHost,
@@ -208,7 +205,7 @@ export function boardStateRefused(
  */
 function destinationRefused(
   dir: string,
-  store: StoreHandle,
+  store: StoreDescriptor,
   vault: string | null,
   configPath: string | undefined,
   viewTargets: ViewTargetHost,
@@ -360,7 +357,7 @@ function freshStage(stageRoot: string): void {
  * bounds the whole publication on the caller's clock.
  */
 export function publishBoardHtml(
-  store: StoreHandle,
+  store: StoreDescriptor,
   vault: string | null,
   publish: BoardHtmlPublish,
   options: BoardHtmlPublishOptions = {},
@@ -468,7 +465,7 @@ export function publishBoardHtml(
  * review of WP18, finding 5); the folder is made with the publisher's mode.
  */
 export function updateHtmlStamp(
-  store: StoreHandle,
+  store: StoreDescriptor,
   vault: string | null,
   change: (stamp: HtmlStamp | null) => HtmlStamp | null,
   options: {
@@ -557,7 +554,7 @@ function stampedRequest(stamp: HtmlStamp | null): BoardShowRequest {
  * before anything is read.
  */
 export function refreshBoardHtml(
-  store: StoreHandle,
+  store: StoreDescriptor,
   vault: string | null,
   nowMs: number,
   options: BoardHtmlPublishOptions &
@@ -611,7 +608,7 @@ export function refreshBoardHtml(
  */
 export function showWithPage(
   vault: string | null,
-  store: StoreHandle,
+  store: StoreDescriptor,
   request: BoardShowRequest,
   context: BoardReadContext,
   configPath: string | undefined,
