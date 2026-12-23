@@ -200,6 +200,12 @@ export function buildLaneTasks(
     ["agentHost", "boardHost", "dreamHost", "dreamProcess", "env", "place", "platformDirsEnv"],
     "buildLaneTasks",
   );
+  // Asked here, or the dream task would refuse it after its first write.
+  requirePolicyOperations(
+    opts.agentHost,
+    ["findProgram", "programVersion", "runProgram"] satisfies (keyof DreamAgentHost)[],
+    "buildLaneTasks",
+  );
   requirePolicyOperations(opts.dreamHost, ["checked", "load"], "buildLaneTasks");
   requirePolicyOperations(opts.policy, DREAM_POLICY_MEMBERS, "buildLaneTasks");
   requirePolicyOperations(

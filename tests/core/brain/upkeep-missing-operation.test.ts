@@ -116,6 +116,8 @@ const LANE_FACTS = [
 ];
 /** The two host records of the dream task: the one checked early and the one the pass runs with. */
 const DREAM_HOST = ["checked", "load"];
+/** How the dream task finds and starts the program of its agent. */
+const AGENT_HOST = ["findProgram", "programVersion", "runProgram"];
 /** What the dream task hands on to the rule writers. */
 const DREAM_POLICY = [
   "ClaimWindowRefusal",
@@ -169,6 +171,7 @@ const laneOptions = (over: Port): never =>
     policy: testRulePolicy,
     searchConfig: {},
     ...portOf(LANE, LANE_FACTS),
+    agentHost: portOf(AGENT_HOST),
     dreamHost: portOf(DREAM_HOST),
     relinkOperations: portOf(RELINK, RELINK_FACTS),
     customTaskSettings: portOf(SWITCH, SWITCH_FACTS),
@@ -246,6 +249,11 @@ const ENTRIES: ReadonlyArray<Entry> = [
     entry: "buildLaneTasks",
     operations: DREAM_HOST,
     call: (dreamHost) => upkeep.buildLaneTasks(laneOptions({ dreamHost }), capability),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: AGENT_HOST,
+    call: (agentHost) => upkeep.buildLaneTasks(laneOptions({ agentHost }), capability),
   },
   {
     entry: "buildLaneTasks",
