@@ -22,7 +22,7 @@ import { DREAM_WINDOW_PLAN_KIND } from "../../../../src/core/dream/replay/record
 import * as healRun from "../../../../src/core/upkeep/heal-run.ts";
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import type { DreamRunSummary } from "../../../../src/core/dream/dream-types.ts";
-import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
+import type { ProgressEvent } from "../../../../src/core/answers/progress.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
 import type { Safeguard } from "../../../../src/core/integrity/index.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";

@@ -5,7 +5,7 @@
  */
 
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
-import { discoverIdeas, ideaCandidates } from "../../../core/brain/idea-discovery.ts";
+import { discoverIdeas, ideaCandidates } from "../../../core/brain/temporal/idea-discovery.ts";
 import { createTriggers } from "../../../core/commitments/triggers/store.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { parse, resolveBrainVault, openRulePolicy } from "../helpers.ts";

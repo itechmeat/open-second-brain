@@ -160,7 +160,7 @@ import { dirname, join, posix } from "node:path";
 import { isFileAlreadyExists, renameWithRetry } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
-import { assertExpectedCount } from "../count-guard.ts";
+import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
   DERIVATION_SCAN_SCOPE,
   type NoteLifecycleEffects,

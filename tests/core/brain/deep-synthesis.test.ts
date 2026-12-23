@@ -14,7 +14,7 @@ import {
   deepSynthesis,
   hasEvidenceIdentity,
   synthesisCandidates,
-} from "../../../src/core/brain/deep-synthesis.ts";
+} from "../../../src/core/brain/temporal/deep-synthesis.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { TRANSPORT_REACH } from "../../../src/core/paths/index.ts";

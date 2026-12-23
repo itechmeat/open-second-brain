@@ -9,9 +9,9 @@ import { defaultConfigPath } from "../core/config.ts";
 
 import { isUlid } from "../core/store-engine/index.ts";
 import { readFileSync } from "node:fs";
-import { gatedOwnerScopeView } from "../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifact-ref-view.ts";
-import { reachView } from "../core/brain/reach-view.ts";
+import { reachView } from "../core/sources/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import { deliveryView } from "./brain/reach-events.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";

@@ -28,7 +28,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { newCardId } from "../../../src/core/board/records.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { BOARD_CONTRACT_SEGMENT } from "../../../src/mcp/instruction-segments.ts";
-import { buildReminder, KNOWN_RUNTIME_TARGETS } from "../../../src/core/identity-reminder.ts";
+import { buildReminder, KNOWN_RUNTIME_TARGETS } from "../../../src/openclaw/identity-reminder.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { DAY, humanContext, ok } from "./fixtures/actions.ts";

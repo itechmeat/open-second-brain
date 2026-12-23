@@ -13,6 +13,18 @@
   ],
   "exceptions": [
     {
+      "imports": "core/answers/llm-step.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/response-checks.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/response-shape.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
       "imports": "core/audit/attestation/store-facts.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
@@ -61,10 +73,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/llm-step.ts",
-      "until": "core/answers claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/log.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -75,14 +83,6 @@
     {
       "imports": "core/brain/paths.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/response-checks.ts",
-      "until": "core/answers claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/response-shape.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/types.ts",

@@ -26,7 +26,7 @@ import {
   summarizeMcpRouteLatency,
   type McpRouteLatencyFilter,
   type McpRouteStatus,
-} from "../../core/brain/mcp-route-metrics.ts";
+} from "../../core/audit/mcp-route-metrics.ts";
 import {
   emitTokenImpact,
   normalizeTokenCountMethod,

@@ -27,7 +27,7 @@ import {
   computeSourceStamp,
   formatSourceStampFrontmatter,
   scanFreshness,
-} from "../../../src/core/brain/freshness.ts";
+} from "../../../src/core/sources/freshness.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 

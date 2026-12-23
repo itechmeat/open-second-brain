@@ -8,7 +8,7 @@ import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { parseBrainYaml } from "../../src/core/brain/yaml-parse.ts";
 import { BrainConfigError } from "../../src/core/paths/index.ts";
 import { validateBrainConfig } from "../../src/core/brain/policy/config-exports.ts";
-import { setPrimaryAgent } from "../../src/core/brain/set-primary.ts";
+import { setPrimaryAgent } from "../../src/core/repairs/set-primary.ts";
 
 let vault: string;
 let configHome: string;

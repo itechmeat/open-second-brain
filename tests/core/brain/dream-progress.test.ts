@@ -28,7 +28,7 @@ import {
   PROGRESS_KIND,
   PROGRESS_REASON,
   type ProgressEvent,
-} from "../../../src/core/brain/progress.ts";
+} from "../../../src/core/answers/progress.ts";
 import {
   createSafeguard,
   OPERATION,

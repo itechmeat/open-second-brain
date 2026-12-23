@@ -67,7 +67,7 @@ import type { PlatformDirsEnv } from "../../paths/index.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { atomicWriteFileSync, isFileDrift } from "../../fs-atomic.ts";
 import { appendContinuityRecord } from "../continuity/store.ts";
-import { assertExpectedCount } from "../../brain/count-guard.ts";
+import { assertExpectedCount } from "../../answers/count-guard.ts";
 import type { RecoverabilityVerdict } from "../../paths/index.ts";
 import { acquireLockSync } from "../../brain/sync-lockfile.ts";
 import { BRAIN_SNAPSHOT_REASON, type BrainSnapshotReason } from "../../brain/types.ts";

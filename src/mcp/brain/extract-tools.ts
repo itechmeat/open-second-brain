@@ -12,10 +12,10 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
 
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { loadDedupIndex } from "../../core/brain/dedup-index-cache.ts";
+import { loadDedupIndex } from "../../core/audit/dedup-index-cache.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { ResponseCheckError } from "../../core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../core/brain/response-shape.ts";
+import { ResponseCheckError } from "../../core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import {
   defaultConfigPath,
   readDeviceId,

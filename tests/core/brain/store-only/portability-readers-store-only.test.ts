@@ -31,7 +31,7 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../../src/core/rules/preference.ts";
-import { planSemanticsBackfill } from "../../../../src/core/brain/semantics-backfill.ts";
+import { planSemanticsBackfill } from "../../../../src/core/repairs/semantics-backfill.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";
 import { BRAIN_RETIRED_REASON } from "../../../../src/core/brain/types.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";

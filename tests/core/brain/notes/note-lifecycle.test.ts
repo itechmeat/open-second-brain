@@ -48,7 +48,7 @@ import {
   NoteLifecycleError,
 } from "../../../../src/core/paths/index.ts";
 import { RECOVERABILITY_STATE } from "../../../../src/core/paths/index.ts";
-import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../../../src/core/answers/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { FRESHEN_PENDING_FILE } from "../../../../src/core/brain/path-constants.ts";
 import { readFreshenPending, settleFreshenPending } from "../../../../src/core/search/freshen.ts";

@@ -4,6 +4,10 @@
   "allow": ["core/brain/policy", "core/paths", "core/runtime", "core/text"],
   "exceptions": [
     {
+      "imports": "core/answers/progress.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
       "imports": "core/audit/attestation/store-facts.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
@@ -14,10 +18,6 @@
     {
       "imports": "core/brain/ledger-shards.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/progress.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/regions.ts",

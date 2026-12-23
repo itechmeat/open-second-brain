@@ -50,7 +50,7 @@ CI SHALL admit added or modified tracked regular runtime TypeScript under `src/`
 
 #### Scenario: Real checkout
 
-- **WHEN** separate synthetic modifications target `tests/core/math.test.ts`, `src/core/identity-reminder.ts` and `src/cli/store-shard.ts` on the actual tree
+- **WHEN** separate synthetic modifications target `tests/core/math.test.ts`, `src/openclaw/identity-reminder.ts` and `src/cli/store-shard.ts` on the actual tree
 - **THEN** all three plans are affected, include the specified consumers and select respectively less than ten percent, less than sixty percent and less than the entire inventory
 
 #### Scenario: Uneven costs

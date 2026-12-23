@@ -39,8 +39,8 @@ import {
   readDeviceId,
   resolveTokenImpactLedgerEnabled,
 } from "../../../core/config.ts";
-import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
+import { ResponseCheckError } from "../../../core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,

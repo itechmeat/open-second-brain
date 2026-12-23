@@ -27,10 +27,10 @@ import {
   planDesignNote,
 } from "../../../src/core/claims/design-note.ts";
 import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
-import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
+import { NEEDS_LLM_STEP } from "../../../src/core/answers/llm-step.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
-import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+import { ResponseCheckError } from "../../../src/core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import { appendClaimEvent } from "../../../src/core/claims/truth/store.ts";
 import { persistTension } from "../../../src/core/claims/tensions.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";

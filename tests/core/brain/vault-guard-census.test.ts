@@ -129,7 +129,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "never writes. Its one `openSync` reuses the read-only SOURCE_OPEN_FLAGS " +
     "for the from-offset delta read; the watermark it feeds is written by " +
     "the content manifest's guarded writer, not here.",
-  "src/core/brain/dedup-index-cache.ts":
+  "src/core/audit/dedup-index-cache.ts":
     "machine-local derived cache OUTSIDE the vault (the user cache dir). It " +
     "writes nothing under Brain/, and a refusal would only cost the next " +
     "capture a full walk, so there is no vault identity to assert.",
@@ -479,7 +479,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
     "writes only outside the vault (the device-local automatic-migration state)",
   "src/core/rules/rule-subject-summary.ts":
     "writes only outside the vault (the store's device-local state)",
-  "src/core/brain/dedup-index-cache.ts": "writes only outside the vault (the user cache dir)",
+  "src/core/audit/dedup-index-cache.ts": "writes only outside the vault (the user cache dir)",
   "src/core/dream/owner/owner.ts":
     "writes only outside the vault (the store and its device-local state)",
   "src/core/delivery/digest-brief.ts":

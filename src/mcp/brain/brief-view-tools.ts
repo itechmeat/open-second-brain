@@ -53,10 +53,10 @@ import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/index.ts";
 import type { ActionItem } from "../../core/rules/index.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { isoDate } from "../../core/paths/index.ts";
-import { captureReportDelta } from "../../core/brain/report-snapshot.ts";
+import { captureReportDelta } from "../../core/brain/temporal/report-snapshot.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -74,7 +74,7 @@ import {
   coercePositiveInteger,
   toolSafeguard,
 } from "./shared.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
 

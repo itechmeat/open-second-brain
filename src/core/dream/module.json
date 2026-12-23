@@ -13,6 +13,18 @@
   ],
   "exceptions": [
     {
+      "imports": "core/answers/llm-step.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/progress.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/log-days.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
       "imports": "core/audit/metrics.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
@@ -29,14 +41,6 @@
       "until": "core/rules claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/llm-step.ts",
-      "until": "core/answers claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/log-days.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/log.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -49,20 +53,12 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/owner-scope-view.ts",
-      "until": "core/sources claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/path-constants.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/paths.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/progress.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/temporal-extract.ts",
@@ -103,6 +99,10 @@
     {
       "imports": "core/snapshots/snapshot-gate.ts",
       "until": "core/snapshots claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sources/owner-scope-view.ts",
+      "until": "core/sources claims this file and the import uses its door"
     },
     {
       "imports": "core/state/machine-state-paths.ts",

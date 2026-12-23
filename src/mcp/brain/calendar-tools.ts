@@ -24,7 +24,7 @@ import {
   type AgendaEventInput,
   type AgendaSnapshot,
 } from "../../core/commitments/agenda.ts";
-import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
+import { isAlreadyRecorded } from "../../core/answers/repeat-call.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";

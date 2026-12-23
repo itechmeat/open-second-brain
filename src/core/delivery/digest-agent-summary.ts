@@ -10,7 +10,7 @@ import { memoryPageNamed, storeMemoryPages } from "../rules/memory-pages.ts";
 import type { MemoryFolder, MemoryPage } from "../rules/index.ts";
 
 import type { BrainLogEntry } from "../brain/log.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 
 export interface AgentSummaryEntry {

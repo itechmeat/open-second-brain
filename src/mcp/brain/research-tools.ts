@@ -13,7 +13,7 @@ import {
   ResearchValidationError,
   parseResearchReportInput,
 } from "../../core/sources/research/research.ts";
-import { ResponseShapeError } from "../../core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceStr } from "../coerce.ts";

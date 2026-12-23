@@ -34,11 +34,7 @@
 
 import type { PageLintReport, UpkeepPageLintGroup } from "../../../core/upkeep/index.ts";
 import { READ_ALL_REFS } from "../../../core/brain/near-duplicate.ts";
-import {
-  VaultDirtyError,
-  listDirtyMarkdownPaths,
-  vaultRelativeOrNull,
-} from "../../../core/brain/vault-dirty.ts";
+import { VaultDirtyError, listDirtyMarkdownPaths, vaultRelativeOrNull } from "../../vault-dirty.ts";
 import { brainVerbContext, parse, usageError, pageLintOperations } from "../helpers.ts";
 import { ok, okJson } from "../../output.ts";
 

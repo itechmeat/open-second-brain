@@ -78,7 +78,7 @@ import { BRAIN_LOG_REL } from "../../brain/path-constants.ts";
 import { gitStoreRootDir } from "./store-facts.ts";
 import { brainDirs } from "../../brain/paths.ts";
 import { SafeguardAbortError, type Safeguard } from "../../brain/policy/index.ts";
-import type { ProgressSink } from "../../brain/progress.ts";
+import type { ProgressSink } from "../../answers/progress.ts";
 
 /** The state of one attested shard, as verification reports it. */
 export type AttestationShardState = "intact" | "appended" | "diverged" | "missing";

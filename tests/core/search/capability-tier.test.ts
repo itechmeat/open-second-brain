@@ -47,7 +47,7 @@ import { runSemanticPhase } from "../../../src/core/search/semantic-phase.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/types.ts";
 import { probeEmbeddingProvider } from "../../../src/core/install/doctor-readiness.ts";
-import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../../src/core/answers/next-step.ts";
 import { detectSemanticDedup } from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";

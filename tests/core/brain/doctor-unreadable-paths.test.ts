@@ -53,7 +53,7 @@ import {
   UNCERTAIN_MAX_PER_CODE,
 } from "../../../src/core/integrity/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../../src/core/answers/next-step.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { DEGRADATION_CODE } from "../../../src/core/integrity/degradation.ts";

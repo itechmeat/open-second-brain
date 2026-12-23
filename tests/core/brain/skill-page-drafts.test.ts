@@ -43,9 +43,9 @@ import { basename, join } from "node:path";
 
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
 import { writeSkillAcceptJournal } from "../../../src/core/surface/skill-accept-journal.ts";
-import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
-import { ResponseCheckError } from "../../../src/core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+import { NEEDS_LLM_STEP } from "../../../src/core/answers/llm-step.ts";
+import { ResponseCheckError } from "../../../src/core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import {
   commitSkillPageDraft,
   MATURE_PAGE_REUSE_FLOOR,

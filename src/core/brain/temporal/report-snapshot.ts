@@ -24,13 +24,13 @@
 
 import { join } from "node:path";
 
-import { discoverConfig } from "../config.ts";
+import { discoverConfig } from "../../config.ts";
 import {
   assertLaneWrite,
   listLaneFiles,
   readLaneText,
   writeLaneText,
-} from "../store/lane-pages.ts";
+} from "../../store/lane-pages.ts";
 
 export const REPORT_SNAPSHOT_SCHEMA_VERSION = "o2b.report-snapshot.v1";
 

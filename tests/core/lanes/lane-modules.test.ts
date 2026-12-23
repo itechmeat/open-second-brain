@@ -41,11 +41,11 @@ import {
   removePledge,
   showPledge,
 } from "../../../src/core/commitments/pledges.ts";
-import { isProfileStale, writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
+import { isProfileStale, writeProfileDoc } from "../../../src/core/brain/temporal/profile-doc.ts";
 import {
   loadLatestReportSnapshot,
   writeReportSnapshot,
-} from "../../../src/core/brain/report-snapshot.ts";
+} from "../../../src/core/brain/temporal/report-snapshot.ts";
 import { loadPersonas, personasDir } from "../../../src/core/brain/notes/write-session/personas.ts";
 import {
   createWriteSession,
@@ -115,7 +115,7 @@ import {
   setIntention,
   showIntention,
 } from "../../../src/core/commitments/intentions.ts";
-import { discoverIdeas } from "../../../src/core/brain/idea-discovery.ts";
+import { discoverIdeas } from "../../../src/core/brain/temporal/idea-discovery.ts";
 import { commitDesignNote } from "../../../src/core/claims/design-note.ts";
 import {
   listOpenDecisions,

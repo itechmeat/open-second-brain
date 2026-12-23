@@ -30,15 +30,15 @@
 
 import { join } from "node:path";
 
-import { listContinuityRecords } from "../audit/continuity/store.ts";
-import { deriveUsageSignals, type SourceUsage } from "../audit/continuity/usage-signal.ts";
-import { listLaneDirs } from "../store/lane-pages.ts";
-import { brainDirs } from "./paths.ts";
-import type { SearchGroupsOf } from "../search/index.ts";
+import { listContinuityRecords } from "../../audit/continuity/store.ts";
+import { deriveUsageSignals, type SourceUsage } from "../../audit/continuity/usage-signal.ts";
+import { listLaneDirs } from "../../store/lane-pages.ts";
+import { brainDirs } from "../paths.ts";
+import type { SearchGroupsOf } from "../../search/index.ts";
 import {
   listRecallTelemetry,
   type RecallTelemetrySummary,
-} from "../audit/continuity/telemetry-facts.ts";
+} from "../../audit/continuity/telemetry-facts.ts";
 import { loadLatestReportSnapshot, reportSnapshotsEnabled } from "./report-snapshot.ts";
 
 export const EXPLORER_CONSOLE_SCHEMA_VERSION = 1 as const;

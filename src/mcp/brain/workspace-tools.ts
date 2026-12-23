@@ -23,9 +23,9 @@ import {
   type TriggerAction,
 } from "../../core/commitments/triggers/store.ts";
 import { extractWikilinkRichBodies, parseWikilinkRich } from "../../core/brain/wikilink.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import {
   isTriggerStatus,
   TRIGGER_STATUSES,
@@ -41,7 +41,7 @@ import {
   setIntention,
   showIntention,
 } from "../../core/commitments/intentions.ts";
-import { isAlreadyRecorded } from "../../core/brain/repeat-call.ts";
+import { isAlreadyRecorded } from "../../core/answers/repeat-call.ts";
 import { resolveSessionScope } from "../../core/text/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";

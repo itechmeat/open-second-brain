@@ -14,7 +14,7 @@ import { callerEnv } from "../../core/runtime/index.ts";
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";

@@ -63,12 +63,12 @@ import {
   assertResponseCheck,
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
   assertResponseShape,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import { listSessionRawTurns } from "../audit/continuity/session-turns.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import {

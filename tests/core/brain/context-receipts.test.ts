@@ -20,7 +20,7 @@ import {
   lookupReceiptReplyPresence,
   summarizeContextReceipt,
 } from "../../../src/core/audit/context-receipts.ts";
-import { reachView } from "../../../src/core/brain/reach-view.ts";
+import { reachView } from "../../../src/core/sources/reach-view.ts";
 import { brainActivePath } from "../../../src/core/brain/paths.ts";
 import { buildPreCompressPack } from "../../../src/core/delivery/pre-compress-pack.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";

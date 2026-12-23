@@ -46,7 +46,7 @@ import { planSubQueryGroups, significantTerms, type CoverageReport } from "../co
 import { buildDeciderStep, commitDeciderStep, type DeciderPause } from "../decider-step.ts";
 // The stop predicate is a pure leaf, so the pipeline reads the exact
 // advisor formula without dragging the advisor's dependency graph in.
-import { marginalValueStop } from "../../brain/marginal-value-stop.ts";
+import { marginalValueStop } from "../../answers/marginal-value-stop.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";
 import { poolCoverageForRetry, runSubQueryPull } from "./second-pass.ts";
 import type { ValidityWindow } from "../validity.ts";

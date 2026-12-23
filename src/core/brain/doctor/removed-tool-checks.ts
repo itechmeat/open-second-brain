@@ -10,7 +10,7 @@ import { statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
-import { REMOVED_TOOLS } from "../../removed-surfaces.ts";
+import { REMOVED_TOOLS } from "../../repairs/removed-surfaces.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck } from "./check.ts";
 import {

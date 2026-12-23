@@ -142,7 +142,7 @@ async function cmdStatus(argv: string[]): Promise<number> {
   const { buildStoreStatusBlock } = await import("../core/delivery/store-status.ts");
   const { storeStatusLine } = await import("./store-path.ts");
   const { emitNextStep } = await import("./advisory-rail.ts");
-  const { nextCommandField } = await import("../core/brain/next-step.ts");
+  const { nextCommandField } = await import("../core/answers/next-step.ts");
   const { flags } = parseFlags(argv, {
     config: { type: "string" },
     vault: { type: "string" },

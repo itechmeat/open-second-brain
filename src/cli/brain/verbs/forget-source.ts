@@ -15,7 +15,7 @@
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { deleteBySource } from "../../../core/sources/source-cleanup.ts";
-import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
+import { CountGuardError, assertExpectedCount } from "../../../core/answers/count-guard.ts";
 import { brainVerbContext, parse, openRulePolicy } from "../helpers.ts";
 import { fail, info, ok, okJson } from "../../output.ts";
 import { defaultConfigSnapshotGate } from "../../../core/snapshots/snapshot-gate.ts";

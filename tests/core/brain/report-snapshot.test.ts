@@ -20,7 +20,7 @@ import {
   REPORT_SNAPSHOT_SCHEMA_VERSION,
   reportSnapshotsEnabled,
   writeReportSnapshot,
-} from "../../../src/core/brain/report-snapshot.ts";
+} from "../../../src/core/brain/temporal/report-snapshot.ts";
 
 let tmp: string;
 let vault: string;

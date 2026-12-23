@@ -38,7 +38,7 @@ import { join } from "node:path";
 import lockfile from "proper-lockfile";
 
 import { checkVaultWriteable } from "../doctor.ts";
-import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "./next-step.ts";
+import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "../answers/next-step.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";

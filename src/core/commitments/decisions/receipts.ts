@@ -33,7 +33,7 @@ import { parseShardedName, RECEIPT_GRAMMAR, RECEIPT_STEM } from "../../brain/led
 import { shardedFileName } from "../../paths/index.ts";
 import { BRAIN_TRUTH_REL } from "../../brain/path-constants.ts";
 import { appendLogEvent } from "../../brain/log.ts";
-import { decodeOffsetCursor, encodeOffsetCursor } from "../../brain/offset-cursor.ts";
+import { decodeOffsetCursor, encodeOffsetCursor } from "../../answers/offset-cursor.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
@@ -630,7 +630,7 @@ export interface DecisionHistoryPage {
 
 /**
  * The decisions history speaks the canonical core offset-cursor encoding
- * (src/core/brain/offset-cursor.ts); its wire form (`o:<offset>` base64url)
+ * (src/core/answers/offset-cursor.ts); its wire form (`o:<offset>` base64url)
  * is unchanged since this surface shipped it first. A malformed cursor is
  * still a `ReceiptError` on this surface's contract.
  */

@@ -31,7 +31,7 @@ import {
   writeEntityLexicon,
 } from "../../../src/core/claims/entities/lexicon.ts";
 import { buildAnchorables } from "../../../src/core/claims/fact-extract.ts";
-import { diarize } from "../../../src/core/brain/diarization.ts";
+import { diarize } from "../../../src/core/brain/temporal/diarization.ts";
 import { appendStatedClaims } from "../../../src/core/claims/truth/stated-claims.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import {

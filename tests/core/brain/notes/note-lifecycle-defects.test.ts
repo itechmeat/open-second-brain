@@ -94,7 +94,7 @@ import {
   NoteLifecycleError,
 } from "../../../../src/core/paths/index.ts";
 import { RECOVERABILITY_STATE } from "../../../../src/core/paths/index.ts";
-import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../../../src/core/answers/count-guard.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFreshenState } from "../../../../src/core/search/freshen.ts";
 import { CHMOD_CANNOT_DENY } from "../../../helpers/platform.ts";

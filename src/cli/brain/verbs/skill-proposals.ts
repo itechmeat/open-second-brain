@@ -55,8 +55,8 @@ import {
   skillBenchmarkTasksPath,
 } from "../../../core/brain/paths.ts";
 import { deriveSkillUsage } from "../../../core/surface/skill-usage.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
-import { ResponseCheckError } from "../../../core/brain/response-checks.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
+import { ResponseCheckError } from "../../../core/answers/response-checks.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,

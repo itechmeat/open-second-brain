@@ -27,7 +27,7 @@ import {
   recordSelfHealOutcome,
   SELF_HEAL_REINDEX_OUTCOME,
 } from "../../../core/maintenance/self-heal-reindex.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { OPERATION } from "../../../core/brain/policy/index.ts";
 import { emitNextSteps } from "../../advisory-rail.ts";
 import { onInterrupt, reportInterrupted } from "../../interrupt.ts";

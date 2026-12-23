@@ -14,7 +14,7 @@ import type {
   WriteSessionRequestReason,
   WriteSessionEnvelope,
 } from "../../core/brain/notes/index.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

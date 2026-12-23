@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { readAllLogEntries } from "../../../src/core/search/query.ts";
-import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../src/core/answers/next-step.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";

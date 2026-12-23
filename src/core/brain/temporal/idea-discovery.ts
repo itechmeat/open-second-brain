@@ -13,18 +13,18 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { buildMorningBrief, type MorningBriefOpenQuestion } from "./temporal/morning-brief.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
-import { fileAgeMs, msToWholeDays } from "../paths/index.ts";
-import { parseFrontmatter } from "../vault.ts";
-import type { InsightCandidate, TriggerKind } from "../commitments/triggers/types.ts";
-import { laneEntryClockMs } from "../store/lane-entry-store.ts";
-import { listLaneTree, readLaneText } from "../store/lane-pages.ts";
-import { isStoreOnly } from "../store/store-only.ts";
-import { storeRecordPages } from "../rules/memory-pages.ts";
-import { BRAIN_ROOT_REL } from "../fs/index.ts";
-import { vaultRelative } from "../path-safety.ts";
-import type { FrontmatterMap } from "../text/index.ts";
+import { buildMorningBrief, type MorningBriefOpenQuestion } from "./morning-brief.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
+import { fileAgeMs, msToWholeDays } from "../../paths/index.ts";
+import { parseFrontmatter } from "../../vault.ts";
+import type { InsightCandidate, TriggerKind } from "../../commitments/triggers/types.ts";
+import { laneEntryClockMs } from "../../store/lane-entry-store.ts";
+import { listLaneTree, readLaneText } from "../../store/lane-pages.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
+import { storeRecordPages } from "../../rules/memory-pages.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
+import { vaultRelative } from "../../path-safety.ts";
+import type { FrontmatterMap } from "../../text/index.ts";
 
 const KIND_WEIGHT: Readonly<Record<string, number>> = Object.freeze({
   open_question: 3,
@@ -42,7 +42,7 @@ export interface IdeaCandidate {
 
 export interface DiscoverIdeasOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("./policy/index.ts").RulePolicyPort;
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   readonly now: Date;
   /** Ranked candidates returned. Default 5. */
   readonly cap?: number;

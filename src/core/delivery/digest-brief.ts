@@ -5,7 +5,7 @@ import { deviceLocalStateRoot, vaultKey } from "../state/layout.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import { workrunPath, WORKRUN_PHASE } from "../dream/dream-workrun.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";

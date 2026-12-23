@@ -35,7 +35,7 @@ import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,
 } from "./continuity/telemetry-facts.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "./log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 
 /** Countable memory-write categories the meter folds against reads. */

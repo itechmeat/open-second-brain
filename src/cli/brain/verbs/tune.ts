@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { SearchError } from "../../../core/search/index.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/paths/index.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";

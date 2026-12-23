@@ -48,7 +48,7 @@ import {
   type VectorBackfillResult,
 } from "../../../core/search/index.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
-import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, resolveNextStep } from "../../../core/answers/next-step.ts";
 import {
   createSafeguard,
   OPERATION,

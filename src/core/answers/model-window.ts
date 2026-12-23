@@ -51,7 +51,7 @@
  * MCP, CLI and hook callers thread their own config channels.
  */
 
-import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "./policy/blocks/context.ts";
+import { CONTEXT_WINDOW_TOKENS_DEFAULT } from "../brain/policy/blocks/context.ts";
 
 /** One published model window. Exact ids only; see the module header. */
 export interface ModelContextWindowEntry {

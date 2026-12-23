@@ -5,7 +5,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { isProfileStale, writeProfileDoc } from "../../../core/brain/profile-doc.ts";
+import { isProfileStale, writeProfileDoc } from "../../../core/brain/temporal/profile-doc.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { parse, resolveBrainVault, openRulePolicy } from "../helpers.ts";
 

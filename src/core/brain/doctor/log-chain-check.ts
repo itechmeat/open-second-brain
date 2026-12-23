@@ -27,7 +27,7 @@
  * names the path and the line so the finding is never a dead end.
  */
 
-import { breakDetail, verifyLogChain } from "../log-chain.ts";
+import { breakDetail, verifyLogChain } from "../../audit/log-chain.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

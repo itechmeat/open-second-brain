@@ -38,7 +38,7 @@ import {
   stageDream,
 } from "../../../helpers/dream-stage.ts";
 import { LANE_TASK, runMaintenance } from "../../../../src/core/upkeep/maintenance/lane.ts";
-import { buildReviewCandidates } from "../../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../../src/core/brain/temporal/review-candidates.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";

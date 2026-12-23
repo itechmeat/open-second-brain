@@ -42,10 +42,10 @@ import {
   BrainConfigError,
 } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
-import { CountGuardError } from "../core/brain/count-guard.ts";
+import { CountGuardError } from "../core/answers/count-guard.ts";
 import { QuoteCheckError } from "../core/sources/distill/quote-verdict.ts";
-import type { ExactStateErrorCode } from "../core/brain/exact-state.ts";
-import { ExactStateError } from "../core/brain/exact-state.ts";
+import type { ExactStateErrorCode } from "../core/commitments/exact-state.ts";
+import { ExactStateError } from "../core/commitments/exact-state.ts";
 import {
   EXPIRATION_REFUSAL_CODE,
   EXPIRATION_REFUSAL_CODES,
@@ -75,8 +75,8 @@ import {
   BrainSettingError,
   type BrainSettingErrorCode,
 } from "../core/brain/policy/settings-write.ts";
-import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/brain/response-checks.ts";
-import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/brain/response-shape.ts";
+import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/answers/response-checks.ts";
+import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/answers/response-shape.ts";
 import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";

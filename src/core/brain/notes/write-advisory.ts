@@ -38,10 +38,14 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { vaultRelative } from "../../path-safety.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 
 import { appendLogEvent } from "../log.ts";
-import { nextCommandField, requireNextStep, type NextCommandField } from "../next-step.ts";
+import {
+  nextCommandField,
+  requireNextStep,
+  type NextCommandField,
+} from "../../answers/next-step.ts";
 import { brainDirsOf } from "../paths.ts";
 import type { StoreMemoryPage } from "../../rules/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";

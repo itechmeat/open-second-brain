@@ -61,13 +61,17 @@ import { cacheBaseDir } from "../runtime/platform-dirs.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { readSignals } from "../store/read/signals.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import type { DedupIndexEntry, DedupIndexOptions, LoadDedupIndexOptions } from "./dedup-hash.ts";
-import { brainDirs } from "./paths.ts";
+import type {
+  DedupIndexEntry,
+  DedupIndexOptions,
+  LoadDedupIndexOptions,
+} from "../brain/dedup-hash.ts";
+import { brainDirs } from "../brain/paths.ts";
 import {
   BRAIN_ARCHIVED_SIGNALS_REL,
   BRAIN_INBOX_REL,
   BRAIN_PROCESSED_REL,
-} from "./path-constants.ts";
+} from "../brain/path-constants.ts";
 
 /** Bumped whenever the file layout below changes; other versions are ignored. */
 const CACHE_VERSION = 1;

@@ -1,8 +1,8 @@
 import type { FrontmatterMap } from "../text/index.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
-import { normaliseWikilinkTarget } from "./wikilink.ts";
-import type { BrainPreference, BrainRetired } from "./types.ts";
+import { normaliseWikilinkTarget } from "../brain/wikilink.ts";
+import type { BrainPreference, BrainRetired } from "../brain/types.ts";
 
 export interface SemanticsBackfillProposal {
   readonly source_id: string;

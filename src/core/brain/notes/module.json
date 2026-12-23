@@ -13,11 +13,35 @@
   ],
   "exceptions": [
     {
+      "imports": "core/answers/count-guard.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/llm-step.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/next-step.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/answers/route-scope.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
       "imports": "core/audit/continuity/emit.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/audit/dedup-telemetry.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/generation-reports.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/log-days.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
     {
@@ -29,28 +53,12 @@
       "until": "core/audit claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/count-guard.ts",
-      "until": "core/answers claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/dedup-hash.ts",
       "until": "core/paths claims this file and the import uses its door"
     },
     {
-      "imports": "core/brain/generation-reports.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
       "imports": "core/brain/idempotency-ledger.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/llm-step.ts",
-      "until": "core/answers claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/log-days.ts",
-      "until": "core/audit claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/log-jsonl.ts",
@@ -63,10 +71,6 @@
     {
       "imports": "core/brain/near-duplicate.ts",
       "until": "core/text claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/brain/next-step.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/brain/path-constants.ts",
@@ -119,10 +123,6 @@
     {
       "imports": "core/redactor.ts",
       "until": "core/egress claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/route-scope.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/short-name.ts",

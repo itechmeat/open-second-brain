@@ -32,7 +32,7 @@ import {
 } from "../../../core/config.ts";
 import { buildCaptureBoundary } from "../../../core/rules/capture-boundary.ts";
 import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
-import { loadDedupIndex } from "../../../core/brain/dedup-index-cache.ts";
+import { loadDedupIndex } from "../../../core/audit/dedup-index-cache.ts";
 import {
   buildBacklogProposals,
   type BacklogCandidate,
@@ -62,7 +62,7 @@ import type {
 } from "../../../core/brain/sessions/index.ts";
 import { buildMiningStep } from "../../../core/rules/extract-signals.ts";
 import { recordMiningSurvey } from "../../../core/rules/session-mining-surveys.ts";
-import type { NeedsLlmStep } from "../../../core/brain/llm-step.ts";
+import type { NeedsLlmStep } from "../../../core/answers/llm-step.ts";
 import { minedTurnsHash } from "../../../core/rules/session-mining-ledger.ts";
 import {
   buildSessionTurnIndex,

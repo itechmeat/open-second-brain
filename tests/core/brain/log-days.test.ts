@@ -23,7 +23,7 @@ import {
   logReadStats,
   withLogReadPass,
   withWholeLogReadPass,
-} from "../../../src/core/brain/log-days.ts";
+} from "../../../src/core/audit/log-days.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/paths/index.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";

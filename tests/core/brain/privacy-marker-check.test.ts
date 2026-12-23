@@ -21,7 +21,7 @@ import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
-import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../../src/core/repairs/privacy-marker-restamp.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

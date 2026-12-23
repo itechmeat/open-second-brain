@@ -33,7 +33,7 @@ import {
   pageOriginForDelivery,
   storedTextTreatment,
 } from "../../core/sources/provenance/page-origin.ts";
-import { shapeStoredTextForDelivery } from "../../core/brain/delivery-shaping.ts";
+import { shapeStoredTextForDelivery } from "../../core/answers/delivery-shaping.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/paths/index.ts";
 import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";

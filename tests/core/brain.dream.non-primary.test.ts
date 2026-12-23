@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { dream } from "../helpers/dream.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
-import { setPrimaryAgent } from "../../src/core/brain/set-primary.ts";
+import { setPrimaryAgent } from "../../src/core/repairs/set-primary.ts";
 import { useUnshardedLegacyLog } from "../helpers/device-id.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.

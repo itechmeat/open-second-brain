@@ -25,7 +25,7 @@ import {
   listExactState,
   readExactState,
   writeExactState,
-} from "../../../src/core/brain/exact-state.ts";
+} from "../../../src/core/commitments/exact-state.ts";
 import { resetFreezeMarkerCache, VaultFrozenError } from "../../../src/core/store/freeze-gate.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { checkpointPath, recordCompleted } from "../../../src/core/sources/ingest/checkpoint.ts";

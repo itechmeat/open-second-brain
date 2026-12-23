@@ -21,7 +21,7 @@
  */
 
 import { activeStoreReadView } from "../store/read/read-view.ts";
-import { legacyVaultOf } from "./no-vault.ts";
+import { legacyVaultOf } from "../brain/no-vault.ts";
 import { statSync } from "node:fs";
 
 import { STORE_PARTITIONS } from "../store-engine/index.ts";
@@ -32,8 +32,8 @@ import { listShards } from "../store/shard-list.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
 import { partitionDir } from "../store-engine/index.ts";
 import { flushVerifiedPrefixes } from "../store/verified-prefixes.ts";
-import type { BrainLogEntry, BrainLogParseWarning } from "./log.ts";
-import { listLogDates, listLogShardFiles, readLogDay } from "./log-jsonl.ts";
+import type { BrainLogEntry, BrainLogParseWarning } from "../brain/log.ts";
+import { listLogDates, listLogShardFiles, readLogDay } from "../brain/log-jsonl.ts";
 
 /** One day of the operational log. */
 export interface LogDay {

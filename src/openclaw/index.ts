@@ -20,7 +20,7 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import { probeVaultDirectory } from "../core/vault-presence.ts";
 import { doctor } from "../core/doctor.ts";
-import { buildReminder } from "../core/identity-reminder.ts";
+import { buildReminder } from "./identity-reminder.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../core/paths/index.ts";
 import { ENTITY_STATUS_SCOPE, vaultPageInStatusScope } from "../core/claims/entities/page-scope.ts";

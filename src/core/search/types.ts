@@ -25,7 +25,7 @@ import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../store-engine/index.ts";
 import type { PolicyScopeGroup, VaultPathRule, VaultScopeRules } from "../brain/policy/index.ts";
-import type { NeedsLlmStep } from "../brain/llm-step.ts";
+import type { NeedsLlmStep } from "../answers/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
 import type { IndexedStore } from "../store/index-location.ts";

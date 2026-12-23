@@ -26,7 +26,7 @@ import {
   O2BFS_MARKER_FILE,
   PROFILE_DOC_REL,
   writeProfileDoc,
-} from "../../../src/core/brain/profile-doc.ts";
+} from "../../../src/core/brain/temporal/profile-doc.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 
 let vault: string;

@@ -41,7 +41,7 @@ import {
 } from "../../../core/maintenance/pulse-operations.ts";
 import "../../../core/maintenance/board-dream-work.ts";
 import { resolveAgentName, defaultConfigPath, machinePlace } from "../../../core/config.ts";
-import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
+import { CountGuardError, assertExpectedCount } from "../../../core/answers/count-guard.ts";
 import { DREAM_GATE_NAMES, DREAM_STEP_RUNNABLE } from "../../../core/paths/index.ts";
 import { isLockContention } from "../../../core/store/local-lock.ts";
 import {
@@ -56,7 +56,7 @@ import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { collectBetweenSteps } from "../../../core/runtime/index.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { attachProgress, attachStepProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { brainVerbContext, parse, requireBrainVaultFor, openRulePolicy } from "../helpers.ts";

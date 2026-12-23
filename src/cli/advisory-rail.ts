@@ -28,7 +28,7 @@
  * payload - which is where it belongs on that stream.
  */
 
-import { resolveNextStep, type NextStep } from "../core/brain/next-step.ts";
+import { resolveNextStep, type NextStep } from "../core/answers/next-step.ts";
 
 import { ownsInternalJson } from "./json-helpers.ts";
 import { info } from "./output.ts";

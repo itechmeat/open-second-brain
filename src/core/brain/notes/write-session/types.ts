@@ -14,7 +14,7 @@
  * record; the envelope grammar below is shared and stable.
  */
 
-import type { LlmStepFields } from "../../llm-step.ts";
+import type { LlmStepFields } from "../../../answers/llm-step.ts";
 
 /** Session kinds. `artifact` writes one note; `panel` deliberates. */
 export type WriteSessionKind = "artifact" | "panel";

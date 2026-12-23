@@ -16,7 +16,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { deepSynthesis } from "../../../src/core/brain/deep-synthesis.ts";
+import { deepSynthesis } from "../../../src/core/brain/temporal/deep-synthesis.ts";
 import { fileContextRecall } from "../../../src/core/search/file-recall.ts";
 import { expandHit } from "../../../src/core/search/cards.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";

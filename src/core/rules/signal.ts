@@ -66,7 +66,7 @@ import {
   rememberKey,
 } from "../brain/idempotency-ledger.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
-import { ROUTE_STAGE, timeStageSync } from "../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../answers/route-scope.ts";
 import {
   ORIGIN_CHANNEL_FIELD,
   isOriginChannelStamp,

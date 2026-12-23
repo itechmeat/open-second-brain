@@ -174,6 +174,6 @@ export function isBlockedCapability(
  * invented sentence - would put it back while reading as success.
  */
 export async function semanticCapabilityLabel(code: string): Promise<string> {
-  const { requireNextStep } = await import("../brain/next-step.ts");
+  const { requireNextStep } = await import("../answers/next-step.ts");
   return requireNextStep(code).issueClass;
 }

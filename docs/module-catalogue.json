@@ -150,21 +150,8 @@
       "name": "core/answers",
       "layer": "domain",
       "tier": 0,
-      "units": [],
-      "groups": [
-        "core/brain/count-guard.ts",
-        "core/brain/delivery-shaping.ts",
-        "core/brain/llm-step.ts",
-        "core/brain/marginal-value-stop.ts",
-        "core/brain/model-window.ts",
-        "core/brain/next-step.ts",
-        "core/brain/offset-cursor.ts",
-        "core/brain/progress.ts",
-        "core/brain/repeat-call.ts",
-        "core/brain/response-checks.ts",
-        "core/brain/response-shape.ts",
-        "core/route-scope.ts"
-      ],
+      "units": ["core/answers"],
+      "groups": [],
       "hypothesis": false,
       "allow": ["core/brain/policy", "core/paths"]
     },
@@ -183,14 +170,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/audit"],
-      "groups": [
-        "core/brain/applier-capability.ts",
-        "core/brain/dedup-index-cache.ts",
-        "core/brain/generation-reports.ts",
-        "core/brain/log-chain.ts",
-        "core/brain/log-days.ts",
-        "core/brain/mcp-route-metrics.ts"
-      ],
+      "groups": [],
       "hypothesis": true,
       "allow": [
         "core/answers",
@@ -274,11 +254,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/sources"],
-      "groups": [
-        "core/brain/freshness.ts",
-        "core/brain/owner-scope-view.ts",
-        "core/brain/reach-view.ts"
-      ],
+      "groups": [],
       "hypothesis": true,
       "allow": [
         "core/answers",
@@ -363,7 +339,7 @@
       "tier": 2,
       "hypothesis": true,
       "units": ["core/snapshots"],
-      "groups": ["core/brain/document-retire.ts"],
+      "groups": [],
       "allow": [
         "core/audit",
         "core/brain/notes",
@@ -439,7 +415,7 @@
       "layer": "domain",
       "tier": 1,
       "units": ["core/commitments"],
-      "groups": ["core/brain/exact-state.ts"],
+      "groups": [],
       "hypothesis": true,
       "allow": [
         "core/answers",
@@ -577,14 +553,7 @@
       "tier": 1,
       "hypothesis": false,
       "units": ["core/repairs"],
-      "groups": [
-        "core/brain/authored-at-backfill.ts",
-        "core/brain/planted-rows.ts",
-        "core/brain/privacy-marker-restamp.ts",
-        "core/brain/semantics-backfill.ts",
-        "core/brain/set-primary.ts",
-        "core/removed-surfaces.ts"
-      ],
+      "groups": [],
       "allow": [
         "core/brain/policy",
         "core/claims",
@@ -605,17 +574,7 @@
       "tier": 1,
       "hypothesis": false,
       "units": ["core/brain/temporal"],
-      "groups": [
-        "core/brain/deep-synthesis.ts",
-        "core/brain/diarization.ts",
-        "core/brain/explorer-console.ts",
-        "core/brain/explorer.ts",
-        "core/brain/idea-discovery.ts",
-        "core/brain/profile-doc.ts",
-        "core/brain/report-snapshot.ts",
-        "core/brain/review-candidates.ts",
-        "core/brain/surprisal.ts"
-      ],
+      "groups": [],
       "allow": [
         "core/answers",
         "core/audit",
@@ -889,7 +848,7 @@
       "layer": "composition",
       "tier": 0,
       "units": ["cli"],
-      "groups": ["core/brain/vault-dirty.ts"],
+      "groups": [],
       "hypothesis": false,
       "allow": [
         "core/answers",
@@ -989,7 +948,7 @@
       "layer": "composition",
       "tier": 0,
       "units": ["openclaw"],
-      "groups": ["core/identity-reminder.ts"],
+      "groups": [],
       "hypothesis": false,
       "allow": [
         "core/brain/secrets",

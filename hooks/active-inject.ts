@@ -136,7 +136,7 @@ import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
 import type { InjectContextSource } from "../src/core/delivery/inject-failopen.ts";
 import { quoteCheckReads, resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { MissingOperationError } from "../src/core/paths/index.ts";
-import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
+import { withWholeLogReadPass } from "../src/core/audit/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
 import { dreamDayLook } from "../src/core/dream/trigger/check.ts";
 import type { DreamDayCheckResult, DreamDayLook } from "../src/core/dream/index.ts";

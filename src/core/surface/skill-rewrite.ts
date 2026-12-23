@@ -45,7 +45,7 @@
 import { sha256Hex } from "../integrity/index.ts";
 import { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
 import { runJsonCommandBridge } from "../reliability/command-bridge.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import {
   SKILL_BENCH_CHECK,
   type SkillBenchExpectation,

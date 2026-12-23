@@ -26,7 +26,7 @@ import { openTopics } from "../../topics/index.ts";
 import { openBoard, type BoardStoreSource } from "../../board/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
-import type { ProgressSink } from "../../brain/progress.ts";
+import type { ProgressSink } from "../../answers/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
 import { isoSecondAt, requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";

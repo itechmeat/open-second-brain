@@ -28,7 +28,7 @@ import {
 import { lanePagesInStore } from "../store/lane-entry-store.ts";
 import { readLaneBase } from "../store/lane-standing.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
-import { alreadyRecorded } from "../brain/repeat-call.ts";
+import { alreadyRecorded } from "../answers/repeat-call.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 
 export interface IntentionChain {

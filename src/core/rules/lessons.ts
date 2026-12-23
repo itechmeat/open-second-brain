@@ -49,7 +49,7 @@ import { brainDirsForWrite, brainDirsOf, brainLessonsPath } from "../brain/paths
 import { vaultRelative } from "../path-safety.ts";
 import { compiledDigestPath, digestsRenderedOnDemand } from "./compiled-digest-path.ts";
 import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pages.ts";
-import { logDayReader, withLogReadPass } from "../brain/log-days.ts";
+import { logDayReader, withLogReadPass } from "../audit/log-days.ts";
 import { parsePreferenceMeta } from "./preference.ts";
 import {
   LESSONS_CORROBORATION_MIN_DEFAULT,

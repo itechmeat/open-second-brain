@@ -31,7 +31,7 @@ import {
 } from "../../../src/core/brain/notes/write-advisory.ts";
 import { NEAR_DUPLICATE_MIN_TOKENS } from "../../../src/core/brain/near-duplicate.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../../../src/core/paths/index.ts";
-import { createRouteScope, ROUTE_STAGE } from "../../../src/core/route-scope.ts";
+import { createRouteScope, ROUTE_STAGE } from "../../../src/core/answers/route-scope.ts";
 import { FACT_ROUTE_HOST } from "../../../src/core/rules/signal.ts";
 import { ambientGuardrails } from "../../helpers/policy-capabilities.ts";
 

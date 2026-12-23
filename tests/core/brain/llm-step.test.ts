@@ -32,7 +32,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { diarize } from "../../../src/core/brain/diarization.ts";
+import { diarize } from "../../../src/core/brain/temporal/diarization.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import {
   buildNeedsLlmStep,
@@ -41,7 +41,7 @@ import {
   NEEDS_LLM_STEP_KEYS,
   type LlmStepFields,
   type NeedsLlmStep,
-} from "../../../src/core/brain/llm-step.ts";
+} from "../../../src/core/answers/llm-step.ts";
 import type { LinkCandidateManifest } from "../../../src/core/vault.ts";
 import { planRollupLadder } from "../../../src/core/dream/rollup-ladder.ts";
 import type { WriteSessionEnvelope } from "../../../src/core/brain/notes/write-session/types.ts";

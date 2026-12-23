@@ -27,7 +27,7 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import type { StampTokens } from "../integrity/index.ts";
 import { pruneAnticipatoryCache } from "./anticipatory-prune.ts";
 import { packContext, type ContextPackItem, type ContextPackSearchReads } from "./context-pack.ts";
-import { resolveModelContextWindowTokens } from "../brain/model-window.ts";
+import { resolveModelContextWindowTokens } from "../answers/model-window.ts";
 import { readLineageLedger } from "../audit/lineage/ledger.ts";
 import { packStampRefusal, type ContextPackStamp } from "../brain/pack-stamp.ts";
 import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";

@@ -57,7 +57,10 @@ import { vaultRelative } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 
-import { UnclassifiedRepairCodeError, requireMechanicalRepair } from "../applier-capability.ts";
+import {
+  UnclassifiedRepairCodeError,
+  requireMechanicalRepair,
+} from "../../audit/applier-capability.ts";
 
 import type { RepairConsent } from "../policy/index.ts";
 import type { DoctorRepairPolicy, DoctorWorkPort } from "./check.ts";
@@ -72,8 +75,8 @@ import {
 import { appendLogEvent, isEntryLogged } from "../log.ts";
 import { LockBusyError } from "../../store-engine/index.ts";
 import { everyArtifactRefView } from "../artifact-ref-view.ts";
-import { ownerScopeView } from "../owner-scope-view.ts";
-import { reachView } from "../reach-view.ts";
+import { ownerScopeView } from "../../sources/owner-scope-view.ts";
+import { reachView } from "../../sources/reach-view.ts";
 import { acquireLockSync } from "../sync-lockfile.ts";
 import { memoryEntities, memoryFoldGap } from "../../store/read/memory-ids.ts";
 import { authorityFromOrigin } from "../../store/dual-write.ts";

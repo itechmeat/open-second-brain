@@ -54,7 +54,7 @@
  */
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
-import { withLogReadPass } from "../brain/log-days.ts";
+import { withLogReadPass } from "../audit/log-days.ts";
 import {
   compactRunStampAt,
   isoDateAt,
@@ -110,7 +110,7 @@ import {
   PROGRESS_REASON,
   progressReasonForError,
   type ProgressCounter,
-} from "../brain/progress.ts";
+} from "../answers/progress.ts";
 import { brainDirsForWrite, collisionCandidateName } from "../brain/paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { buildReconcileOutcomes } from "./reconcile-outcomes.ts";

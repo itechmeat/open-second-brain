@@ -21,7 +21,7 @@
  * remote caller must not learn how many reserved pages exist.
  */
 
-import { planPrivacyMarkerRestamp } from "../privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../repairs/privacy-marker-restamp.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 

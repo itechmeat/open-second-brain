@@ -11,7 +11,7 @@ import type {
   ParkedIndexStatus as ParkedIndexReport,
   SearchGroupsOf,
 } from "../../../core/search/index.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   flagBoolean,

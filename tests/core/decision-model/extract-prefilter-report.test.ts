@@ -26,7 +26,7 @@ import {
   planExtractSignalsPrefiltered,
   recordExtractPrefilterCommit,
 } from "../../../src/core/rules/extract-signals-prefilter.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import {
   decisionModelModeFor,

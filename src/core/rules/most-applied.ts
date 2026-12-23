@@ -7,7 +7,7 @@
  * module never re-walks the preferences directory.
  */
 
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 import { normaliseWikilinkTarget } from "../brain/wikilink.ts";

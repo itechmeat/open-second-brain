@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
-import { reachView } from "../../src/core/brain/reach-view.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import * as foldCache from "../../src/core/store/lane-fold-cache.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";

@@ -51,7 +51,7 @@ import {
   digestsRenderedOnDemand,
 } from "./compiled-digest-path.ts";
 import { legacyMemoryPage, type MemoryPage, storeMemoryPages } from "./memory-pages.ts";
-import { withLogReadPass } from "../brain/log-days.ts";
+import { withLogReadPass } from "../audit/log-days.ts";
 import { parseRetiredMeta } from "./preference.ts";
 import { collectPreferences, resolveOwnerScopeDelivery } from "./preferences-collect.ts";
 import { SUPERSEDED_BY_KEY, resolveChainTip, type ChainLookup } from "../paths/index.ts";

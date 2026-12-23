@@ -15,7 +15,7 @@ import {
   checkPageFreshness,
   computeSourceStamp,
   scanFreshness,
-} from "../../../../src/core/brain/freshness.ts";
+} from "../../../../src/core/sources/freshness.ts";
 import { planRecompile } from "../../../../src/core/brain/recompile.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

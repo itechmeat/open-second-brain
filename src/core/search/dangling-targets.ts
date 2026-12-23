@@ -22,7 +22,7 @@ import type { SearchConfigOperations } from "./types.ts";
 import { dirname } from "node:path";
 
 import { REDACTION_PLACEHOLDER } from "../redactor.ts";
-import { requireNextStep } from "../brain/next-step.ts";
+import { requireNextStep } from "../answers/next-step.ts";
 import type { DanglingLinkTarget } from "../brain/wikilink.ts";
 import {
   MissingOperationError,
@@ -247,7 +247,7 @@ async function visibleTargets(
   readable: ((rel: string) => boolean) | undefined,
 ): Promise<ReadonlyArray<DanglingLinkTarget>> {
   if (scope === null && readable === undefined) return targets;
-  const { ownerScopeView } = await import("../brain/owner-scope-view.ts");
+  const { ownerScopeView } = await import("../sources/owner-scope-view.ts");
   const view = scope === null ? null : ownerScopeView(vault, scope);
   const kept: DanglingLinkTarget[] = [];
   for (const target of targets) {

@@ -10,7 +10,7 @@ import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
-import { deepSynthesis } from "../../../../src/core/brain/deep-synthesis.ts";
+import { deepSynthesis } from "../../../../src/core/brain/temporal/deep-synthesis.ts";
 import {
   checkEntityContamination,
   type ContaminationEntityLike,

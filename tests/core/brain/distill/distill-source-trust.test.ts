@@ -55,7 +55,7 @@ import {
   type DistillSourceResult,
 } from "../../../../src/core/sources/distill/distill-source.ts";
 import { hashFile } from "../../../../src/core/sources/ingest/content-manifest.ts";
-import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { planPlantedRows } from "../../../../src/core/repairs/planted-rows.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,
   MarkdownNeutralizeModeError,

@@ -88,7 +88,7 @@ import { parseFrontmatterTextWithNotices } from "../vault.ts";
 import { appendMetric } from "../audit/metrics.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import { OPERATION } from "../brain/policy/index.ts";
-import { progressCounter, withProgressAsync, type ProgressCounter } from "../brain/progress.ts";
+import { progressCounter, withProgressAsync, type ProgressCounter } from "../answers/progress.ts";
 import { extractEntities } from "./entities.ts";
 import { compareStamps, formatStampMismatch, type StampMismatch } from "../integrity/index.ts";
 
@@ -239,7 +239,7 @@ export interface IndexVaultOptions {
    * generator, and counting first costs a second full traversal. The
    * embed phase carries one, because its pending list is an array.
    */
-  readonly onProgress?: import("../brain/progress.ts").ProgressSink;
+  readonly onProgress?: import("../answers/progress.ts").ProgressSink;
   /**
    * The index this run acts on, and the target a plain command acts on:
    * the release step a run prints names the index the run names. Carried
@@ -1188,7 +1188,7 @@ function censusChunkWindow(
 async function formatChunkWindowMeasured(
   census: Extract<ChunkWindowCensus, { verdict: "over-window" | "estimate-undecided" }>,
 ): Promise<string> {
-  const { requireNextStep } = await import("../brain/next-step.ts");
+  const { requireNextStep } = await import("../answers/next-step.ts");
   const step = requireNextStep(chunkWindowDiagnosticCode(census));
   const levers =
     `Two levers change the outcome: split the source by lowering ` +
@@ -1298,7 +1298,7 @@ export interface EmbeddingPhaseOptions {
    * borrows it. That is why `progress-census.test.ts` carries a written
    * exemption for this interface rather than a sink.
    */
-  readonly progress?: import("../brain/progress.ts").ProgressCounter;
+  readonly progress?: import("../answers/progress.ts").ProgressCounter;
 }
 
 /** One entry of the embedding phase's pending census. */

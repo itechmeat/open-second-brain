@@ -284,7 +284,7 @@ describe("the facts of the repository the proof rests on", () => {
     /^(toString|valueOf|toJSON|\[Symbol\.(iterator|asyncIterator|toPrimitive|hasInstance)\])$/;
   /** Each fills in a value it computes once, which gives every reader the same answer. */
   const REMEMBER = [
-    "src/core/brain/log-days.ts dates",
+    "src/core/audit/log-days.ts dates",
     "src/core/topics/decide-operations.ts plan",
   ];
 

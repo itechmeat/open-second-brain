@@ -104,12 +104,12 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
   "src/core/audit/dedup-telemetry.ts":
     "reads `ingest_dedup` rollups. Carries a literal NUL byte, so text tools " +
     "that classify by content type do not see it at all.",
-  "src/core/brain/explorer-console.ts":
+  "src/core/brain/temporal/explorer-console.ts":
     "reads EVERY kind inside the rendered window for the console's written-per-day " +
     "histogram - a write is a write whatever its kind, so only `createdAt` is read " +
     "and the count never depends on any record's content.",
   "src/core/audit/gate-telemetry.ts": "reads `gate_telemetry` for recall-gate summaries.",
-  "src/core/brain/generation-reports.ts": "reads `generation_report` for list, summary and show.",
+  "src/core/audit/generation-reports.ts": "reads `generation_report` for list, summary and show.",
   "src/core/upkeep/hygiene/session-recall-search.ts":
     "reads the WHOLE store for `session_turn` / `session_summary_node` to run " +
     "the session recall keyword search outside the host-owned recall module.",
@@ -133,7 +133,7 @@ const DIRECT_STORE_READERS: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/link-graph/hallways.ts":
     "reads `session_entity_mention` for the mined-mention ledger the hallways " +
     "fold turns into incidence and pairwise PMI.",
-  "src/core/brain/mcp-route-metrics.ts": "reads `mcp_route_latency` for per-route rollups.",
+  "src/core/audit/mcp-route-metrics.ts": "reads `mcp_route_latency` for per-route rollups.",
   "src/core/audit/memory-cost-meter.ts": "reads `host_memory_write` for the write-vs-read ratio.",
   "src/core/audit/observed-use.ts": "reads `recall_observed_use` for observed-use aggregation.",
   "src/core/delivery/post-compact-audit.ts":

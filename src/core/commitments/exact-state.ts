@@ -38,8 +38,8 @@ import { isStoreOnly } from "../store/store-only.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
 import { routeWrite } from "../store/store-write.ts";
 import { keepHeldFieldsInText, parseFrontmatterText, readPageToReplace } from "../vault.ts";
-import { brainStateDir, exactStatePath, validateSlug } from "./paths.ts";
-import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { brainStateDir, exactStatePath, validateSlug } from "../brain/paths.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
 /** Frontmatter `kind` marking a page as an exact-state lane artifact. */
 export const EXACT_STATE_KIND = "exact-state";

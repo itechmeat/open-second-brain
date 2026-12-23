@@ -52,7 +52,7 @@ import { refuseAgentClaim, tokenAgent } from "./agent-claim.ts";
 import { readableAtContextReach } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
 import { unknownOperationError } from "../coerce.ts";
-import { nextCommandField } from "../../core/brain/next-step.ts";
+import { nextCommandField } from "../../core/answers/next-step.ts";
 
 /** Recognised batch operation discriminators. */
 const OP_KINDS = [

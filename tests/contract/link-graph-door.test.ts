@@ -185,7 +185,7 @@ const HANDLER_FILES = [
   "src/cli/brain/helpers.ts",
   "src/core/brain/doctor/check.ts",
   "src/core/brain/doctor/run.ts",
-  "src/core/brain/explorer.ts",
+  "src/core/brain/temporal/explorer.ts",
   "src/core/brain/sessions/import.ts",
   "src/core/delivery/digest-analysis.ts",
   "src/core/delivery/digest-types.ts",

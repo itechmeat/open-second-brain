@@ -18,7 +18,7 @@ import {
 } from "../../core/brain/session-recall.ts";
 import { MINED_KEY_MAX_LENGTH } from "../../core/paths/index.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import {
   DEFAULT_PAYLOAD_PAGE_CHARS,
   PayloadNotFoundError,

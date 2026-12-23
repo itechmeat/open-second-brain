@@ -11,7 +11,7 @@ import {
   writePreference,
   type WritePreferenceInput,
 } from "../../../src/core/rules/preference.ts";
-import { planSemanticsBackfill } from "../../../src/core/brain/semantics-backfill.ts";
+import { planSemanticsBackfill } from "../../../src/core/repairs/semantics-backfill.ts";
 import {
   BRAIN_CONFIDENCE,
   BRAIN_PREFERENCE_STATUS,

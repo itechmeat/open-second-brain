@@ -1,4 +1,4 @@
-import { planAuthoredAtBackfill } from "../../../core/brain/authored-at-backfill.ts";
+import { planAuthoredAtBackfill } from "../../../core/repairs/authored-at-backfill.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../core/paths/index.ts";
 import { isoSecond } from "../../../core/paths/index.ts";

@@ -25,7 +25,7 @@ import {
 import {
   resolveModelContextWindowTokens,
   type ModelWindowSource,
-} from "../../../core/brain/model-window.ts";
+} from "../../../core/answers/model-window.ts";
 import { resolveModelContextWindowEnvTokens } from "../../../core/config.ts";
 import { packContext } from "../../../core/delivery/context-pack.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";

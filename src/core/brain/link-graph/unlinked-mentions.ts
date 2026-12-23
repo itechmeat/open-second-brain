@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock, parseFrontmatter } from "../../vault.ts";
-import { ownerScopeView } from "../owner-scope-view.ts";
+import { ownerScopeView } from "../../sources/owner-scope-view.ts";
 import { UNFILTERED_ARTIFACT_REFS, type ArtifactRefView } from "../artifact-ref-view.ts";
 import { brainDirs } from "../paths.ts";
 import { maskCodeRegions } from "../wikilink.ts";

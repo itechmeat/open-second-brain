@@ -6,7 +6,7 @@ import {
   captureReportDelta,
   renderReportDelta,
   reportSnapshotsEnabled,
-} from "../../../core/brain/report-snapshot.ts";
+} from "../../../core/brain/temporal/report-snapshot.ts";
 import { isoDate } from "../../../core/paths/index.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { renderDigest } from "../../../core/delivery/digest.ts";

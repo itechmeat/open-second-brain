@@ -45,9 +45,9 @@ import type {
   NoteReferenceReport,
   FolderLifecycleResult,
 } from "../../core/brain/notes/index.ts";
-import { CountGuardError } from "../../core/brain/count-guard.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { CountGuardError } from "../../core/answers/count-guard.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";

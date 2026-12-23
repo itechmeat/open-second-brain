@@ -25,7 +25,7 @@ import type {
   SearchGroupsOf,
 } from "../../search/index.ts";
 import { appendMetric } from "../../audit/metrics.ts";
-import type { ProgressSink } from "../../brain/progress.ts";
+import type { ProgressSink } from "../../answers/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
 import { isoSecondAt } from "../../paths/index.ts";
 import { MAINTENANCE_SPEND_METRIC } from "./journal.ts";

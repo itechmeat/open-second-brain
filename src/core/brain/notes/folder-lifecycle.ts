@@ -96,7 +96,7 @@ import {
 import { dirname, join, posix, sep, win32 } from "node:path";
 
 import { ensureInsideVault, realVaultRelative, toPosix } from "../../path-safety.ts";
-import { assertExpectedCount } from "../count-guard.ts";
+import { assertExpectedCount } from "../../answers/count-guard.ts";
 import {
   BrainConfigError,
   classifyRecoverability,
@@ -121,7 +121,7 @@ import {
 } from "./wikilink-retarget.ts";
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, isUnderBrainRoot } from "../path-constants.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { requireNextStep } from "../next-step.ts";
+import { requireNextStep } from "../../answers/next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";

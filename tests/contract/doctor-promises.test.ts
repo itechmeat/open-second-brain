@@ -20,7 +20,7 @@ import {
 import { basename, join } from "node:path";
 
 import { openDoctor } from "../../src/core/brain/doctor/index.ts";
-import { resolveNextStep } from "../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../src/core/answers/next-step.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/paths/index.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";

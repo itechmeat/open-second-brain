@@ -27,7 +27,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/answers/next-step.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";

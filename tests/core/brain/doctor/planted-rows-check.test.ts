@@ -33,7 +33,7 @@ import {
   PLANTED_STRUCTURE_ROWS_CODE,
   plantedRowsCheck,
 } from "../../../../src/core/brain/doctor/planted-rows-check.ts";
-import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { planPlantedRows } from "../../../../src/core/repairs/planted-rows.ts";
 import { writeCaptureNote } from "../../../../src/core/sources/capture/capture-note.ts";
 import { intakeExtraction } from "../../../../src/core/sources/intake/extract-intake.ts";
 import { ingestSource } from "../../../../src/core/sources/ingest/ingest.ts";

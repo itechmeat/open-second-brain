@@ -1,4 +1,4 @@
-import { planPrivacyMarkerRestamp } from "../../../core/brain/privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../../core/repairs/privacy-marker-restamp.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { info, ok, okJson } from "../../output.ts";

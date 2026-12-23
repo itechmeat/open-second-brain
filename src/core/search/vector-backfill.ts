@@ -50,7 +50,7 @@ import type { PendingVectorScope } from "./store/chunks.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import { OPERATION } from "../brain/policy/index.ts";
-import { progressCounter, withProgressAsync, type ProgressCounter } from "../brain/progress.ts";
+import { progressCounter, withProgressAsync, type ProgressCounter } from "../answers/progress.ts";
 
 export interface VectorBackfillOptions {
   /** When true, compute and store the missing vectors. Default false. */
@@ -72,7 +72,7 @@ export interface VectorBackfillOptions {
    * holds the loop - so the counter is built here and lent to the phase.
    * One run, one counter, one terminator.
    */
-  readonly onProgress?: import("../brain/progress.ts").ProgressSink;
+  readonly onProgress?: import("../answers/progress.ts").ProgressSink;
 }
 
 export interface VectorBackfillResult {

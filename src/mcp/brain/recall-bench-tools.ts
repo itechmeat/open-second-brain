@@ -18,7 +18,7 @@ import { observedReuseRates } from "../../core/audit/observed-use.ts";
 import { DEAD_WEIGHT_MAX_LIMIT } from "../../core/paths/index.ts";
 import { computeDeadWeight } from "../../core/upkeep/dead-weight.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import {
   listRecallTelemetry,
   summarizeRecallTelemetryRecords,

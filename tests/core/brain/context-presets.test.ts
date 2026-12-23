@@ -9,7 +9,7 @@ import {
   suggestContextPreset,
   unrecognisedModelBudgetRefusal,
 } from "../../../src/core/delivery/context-presets.ts";
-import { resolveModelContextWindowTokens } from "../../../src/core/brain/model-window.ts";
+import { resolveModelContextWindowTokens } from "../../../src/core/answers/model-window.ts";
 
 describe("context budget presets", () => {
   test("exposes named tight and long context presets", () => {

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
-import { logDayReader, logDaysWithDevices } from "../../../src/core/brain/log-days.ts";
+import { logDayReader, logDaysWithDevices } from "../../../src/core/audit/log-days.ts";
 import { buildLog } from "../../../src/core/brain/portability/okf.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
 

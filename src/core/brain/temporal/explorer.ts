@@ -30,32 +30,32 @@
  */
 
 import { readFileSync } from "node:fs";
-import type { SearchConfigOperations } from "../search/index.ts";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { BacklinkIndex, BacklinkIndexPort } from "./link-graph/index.ts";
-import { deniedReservationKey, PREFERENCE_DENY_REASON } from "./portability/export.ts";
-import type { PreferenceDenial } from "./portability/index.ts";
-import { memoryFolderPages } from "../rules/memory-pages.ts";
-import type { MemoryFolder } from "../rules/index.ts";
-import { parsePreferenceMeta, parseRetiredMeta } from "../rules/preference.ts";
+import type { BacklinkIndex, BacklinkIndexPort } from "../link-graph/index.ts";
+import { deniedReservationKey, PREFERENCE_DENY_REASON } from "../portability/export.ts";
+import type { PreferenceDenial } from "../portability/index.ts";
+import { memoryFolderPages } from "../../rules/memory-pages.ts";
+import type { MemoryFolder } from "../../rules/index.ts";
+import { parsePreferenceMeta, parseRetiredMeta } from "../../rules/preference.ts";
 import {
   BRAIN_PREFERENCE_STATUS,
   type BrainConfidence,
   type BrainPreference,
   type BrainRetired,
-} from "./types.ts";
+} from "../types.ts";
 import { collectExplorerConsole } from "./explorer-console.ts";
 import {
   buildOperatorSnapshot,
   type SnapshotDoctorPass,
   type SnapshotHygieneScan,
-} from "./temporal/operator-snapshot.ts";
-import { redactRawOutput } from "../redactor.ts";
-import { sortedDistinctLiterals } from "../egress/literals.ts";
-import type { OwnerProtection } from "../paths/index.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+} from "./operator-snapshot.ts";
+import { redactRawOutput } from "../../redactor.ts";
+import { sortedDistinctLiterals } from "../../egress/literals.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
 
 export const EXPLORER_SCHEMA_VERSION = 1 as const;
 
@@ -453,7 +453,7 @@ export interface LiveServerHandle {
  */
 export interface LiveServerOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
   readonly protectToOwner: OwnerProtection;
   /**
    * Composes what a resolution of the search configuration takes from its
@@ -565,7 +565,7 @@ export function buildLiveServer(
       if (url.pathname === "/counts.json") {
         try {
           const { summarizeRecallTelemetry } = await (
-            await import("../search/index.ts")
+            await import("../../search/index.ts")
           )
             .openSearch()
             .recallTelemetry();

@@ -12,7 +12,7 @@ import {
   withProgress,
   withProgressAsync,
   type ProgressEvent,
-} from "../../../src/core/brain/progress.ts";
+} from "../../../src/core/answers/progress.ts";
 import {
   isOperation,
   OPERATION,

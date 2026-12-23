@@ -1,7 +1,7 @@
 import {
   resolveModelContextWindowTokens,
   type ResolvedModelWindow,
-} from "../brain/model-window.ts";
+} from "../answers/model-window.ts";
 
 export type ContextPresetId = "tight-context" | "long-context";
 export type ContextPresetConfidence = "high" | "medium" | "low";

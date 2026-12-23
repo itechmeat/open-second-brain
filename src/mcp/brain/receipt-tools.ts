@@ -37,7 +37,7 @@ import {
   RECEIPT_MODES,
   type ReceiptShardRef,
 } from "../../core/audit/receipts/types.ts";
-import { CountGuardError } from "../../core/brain/count-guard.ts";
+import { CountGuardError } from "../../core/answers/count-guard.ts";
 import { WriteRefusedError } from "../../core/paths/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceBool } from "../coerce.ts";

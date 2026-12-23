@@ -44,7 +44,7 @@
       "code": [
         "src/core/brain/notes/write-record.ts",
         "src/core/brain/notes/revert.ts",
-        "src/core/brain/log-chain.ts"
+        "src/core/audit/log-chain.ts"
       ],
       "keywords": [
         "audit log",
@@ -423,7 +423,7 @@
       "docs": ["docs/observability.md#note-writes", "docs/architecture.md#runtime-adapters"],
       "code": [
         "src/core/paths/agent-identity.ts",
-        "src/core/identity-reminder.ts",
+        "src/openclaw/identity-reminder.ts",
         "src/core/origin-channel.ts"
       ],
       "keywords": [

@@ -34,7 +34,7 @@ import {
   CaptureExcerptError,
   type CaptureScope,
 } from "../../../core/sources/provenance/capture-scope.ts";
-import { ResponseShapeError } from "../../../core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../../core/answers/response-shape.ts";
 import {
   parsePayloadJson,
   PayloadJsonError,

@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { PERMISSIONS_UNREADABLE_CODE } from "../../../src/core/brain/doctor/permissions-check.ts";
-import { nextCommandField } from "../../../src/core/brain/next-step.ts";
+import { nextCommandField } from "../../../src/core/answers/next-step.ts";
 import {
   STORE_CLOCK_AHEAD_CODE,
   STORE_DIGEST_DIVERGENT_CODE,

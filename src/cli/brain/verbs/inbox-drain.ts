@@ -19,7 +19,7 @@ import {
   type DrainItem,
   type DrainReport,
 } from "../../../core/sources/capture/inbox-drain.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   brainVerbContext,

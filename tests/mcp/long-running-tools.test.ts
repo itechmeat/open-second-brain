@@ -48,7 +48,7 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { PROGRESS_META_KEY, PROGRESS_NOTIFICATION_METHOD } from "../../src/mcp/progress.ts";
 import type { JsonRpcNotification } from "../../src/core/serving/index.ts";
-import { PROGRESS_SCHEMA } from "../../src/core/brain/progress.ts";
+import { PROGRESS_SCHEMA } from "../../src/core/answers/progress.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 
 /**

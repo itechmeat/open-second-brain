@@ -82,7 +82,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { listVaultPages, parseFrontmatter } from "../vault.ts";
 import { vaultRelative } from "../path-safety.ts";
-import { BRAIN_PENDING_REL, isUnderBrainRoot } from "./path-constants.ts";
+import { BRAIN_PENDING_REL, isUnderBrainRoot } from "../brain/path-constants.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import { hasUntrustedSourceMarker } from "../rules/trust/untrusted-provenance.ts";
 import { BRAIN_CAPTURE_KIND } from "../sources/capture/capture-note.ts";
@@ -98,7 +98,7 @@ import {
   type MarkdownStructureMatch,
   type MarkerGrammarPort,
   requireMarkerGrammar,
-} from "./text/neutralize-markdown.ts";
+} from "../brain/text/neutralize-markdown.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import type { VaultPage } from "../types.ts";
 

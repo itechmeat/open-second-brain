@@ -9,7 +9,7 @@ import { afterEach, expect, mock, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { planPrivacyMarkerRestamp } from "../../../../src/core/brain/privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../../../src/core/repairs/privacy-marker-restamp.ts";
 import {
   readLanePage,
   readLaneText,

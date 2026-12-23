@@ -9,7 +9,7 @@ import {
   buildReminder,
   KNOWN_RUNTIME_TARGETS,
   loadReminderTemplate,
-} from "../../src/core/identity-reminder.ts";
+} from "../../src/openclaw/identity-reminder.ts";
 
 const FIXTURE_DIR = resolve(
   dirname(fileURLToPath(import.meta.url)),

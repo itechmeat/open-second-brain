@@ -43,7 +43,7 @@ import {
   DOCUMENT_RETIRE_POLICY_MEMBERS,
   retireDocumentCopies,
   type DocumentRetirePolicy,
-} from "../../brain/document-retire.ts";
+} from "../../snapshots/document-retire.ts";
 import { brainDirsForWrite } from "../../brain/paths.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import type { ResolveClaimDeviceId } from "../../claims/index.ts";

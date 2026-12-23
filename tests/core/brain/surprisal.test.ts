@@ -18,9 +18,9 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 
-import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../src/core/brain/temporal/review-candidates.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { scoreSignalNovelty } from "../../../src/core/brain/surprisal.ts";
+import { scoreSignalNovelty } from "../../../src/core/brain/temporal/surprisal.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";

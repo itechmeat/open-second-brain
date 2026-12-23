@@ -15,7 +15,7 @@ import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { AGENT_SCOPE_ARG_NAME, AGENT_SCOPE_SCHEMA } from "../coerce.ts";
 import { dispatchByView, localizeEnvelope } from "./shared.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import {
   toolBrainDailyBrief,
   toolBrainDigest,

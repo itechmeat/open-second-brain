@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Mock } from "bun:test";
 
 import { BrainPreferenceNotFoundError } from "../../src/core/rules/apply-evidence.ts";
-import { CountGuardError } from "../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../src/core/answers/count-guard.ts";
 import {
   ExpirationTargetNotFoundError,
   ExpirationValueError,
@@ -28,8 +28,8 @@ import {
 import { BrainParseError } from "../../src/core/brain/parse-error.ts";
 import { BrainStatusFolderMismatchError } from "../../src/core/rules/preference.ts";
 import { PinnedBatchError } from "../../src/core/delivery/pinned.ts";
-import { SHAPE_VIOLATION_CODES } from "../../src/core/brain/response-shape.ts";
-import { SEMANTIC_VIOLATION_CODES } from "../../src/core/brain/response-checks.ts";
+import { SHAPE_VIOLATION_CODES } from "../../src/core/answers/response-shape.ts";
+import { SEMANTIC_VIOLATION_CODES } from "../../src/core/answers/response-checks.ts";
 import {
   SafeguardAbortError,
   SafeguardTimeoutError,

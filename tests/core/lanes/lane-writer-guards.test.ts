@@ -28,7 +28,10 @@ import {
 } from "../../../src/core/store/lane-pages.ts";
 import { archivePage } from "../../../src/core/brain/recompile.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
-import { PROFILE_STORE_NAME, writeProfileDoc } from "../../../src/core/brain/profile-doc.ts";
+import {
+  PROFILE_STORE_NAME,
+  writeProfileDoc,
+} from "../../../src/core/brain/temporal/profile-doc.ts";
 import { confirmTension, persistTension } from "../../../src/core/claims/tensions.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import {

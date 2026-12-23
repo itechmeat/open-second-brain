@@ -31,7 +31,7 @@ import {
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import type { BasenameReadPolicy, RetiredReadPolicy } from "./note-walk.ts";
-import { storeLogDays } from "../log-days.ts";
+import { storeLogDays } from "../../audit/log-days.ts";
 import { listLogDates, readLogDay } from "../log-jsonl.ts";
 import { brainDirs } from "../paths.ts";
 

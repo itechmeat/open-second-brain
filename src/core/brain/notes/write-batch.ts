@@ -81,7 +81,7 @@ import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { BRAIN_APPLY_RESULT } from "../types.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../answers/route-scope.ts";
 import {
   computePayloadHash,
   IdempotencyPayloadMismatchError,

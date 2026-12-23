@@ -47,7 +47,7 @@ import { atomicWriteFileSync, FileAlreadyExistsError } from "../../../src/core/f
 import { PermissionsDocumentError } from "../../../src/core/brain/policy/permissions/document.ts";
 import { queryDecisionLedger } from "../../../src/core/brain/policy/permissions/ledger.ts";
 import { freezeVault } from "../../../src/core/brain/policy/freeze.ts";
-import { requireNextStep } from "../../../src/core/brain/next-step.ts";
+import { requireNextStep } from "../../../src/core/answers/next-step.ts";
 import { WRITE_REFUSAL_NEXT_COMMAND } from "../../../src/core/text/index.ts";
 import { createNote } from "../../../src/core/brain/notes/create-note.ts";
 import { applyWriteBatch } from "../../../src/core/brain/notes/write-batch.ts";

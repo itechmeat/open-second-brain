@@ -71,7 +71,7 @@ import { brainDirs } from "../brain/paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
 import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
-import { storeLogDays, withLogReadPass } from "../brain/log-days.ts";
+import { storeLogDays, withLogReadPass } from "../audit/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../brain/log-events-at-reach.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";

@@ -3,7 +3,7 @@ import { bootstrapBrain } from "../../../core/install/init.ts";
 import type { BootstrapBrainResult } from "../../../core/install/index.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { computeBrainStatus } from "../../../core/delivery/status.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { parse } from "../helpers.ts";
 import { fail, ok, info, okJson } from "../../output.ts";

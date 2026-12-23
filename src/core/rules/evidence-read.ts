@@ -4,7 +4,7 @@ import {
   matchEvidenceForSlug,
   type CollectEvidenceOptions,
 } from "./evidence.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 
 export interface EvidenceDay {

@@ -1,6 +1,6 @@
 /**
  * MCP-side companion of the core offset-cursor helper
- * (src/core/brain/offset-cursor.ts): the input-schema shape every adopting
+ * (src/core/answers/offset-cursor.ts): the input-schema shape every adopting
  * list tool declares, and the argument read that turns a cursor into its
  * offset with a malformed cursor refused as INVALID_PARAMS.
  *
@@ -9,7 +9,7 @@
  * so the schema constant carries its description with it.
  */
 
-import { OFFSET_CURSOR_MAX_LENGTH, decodeOffsetCursor } from "../../core/brain/offset-cursor.ts";
+import { OFFSET_CURSOR_MAX_LENGTH, decodeOffsetCursor } from "../../core/answers/offset-cursor.ts";
 import { coerceStringOptional } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

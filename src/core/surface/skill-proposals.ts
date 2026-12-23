@@ -37,7 +37,7 @@ import {
   proceduralSuccessRate,
   reconcileProceduralMemory,
 } from "./procedural-memory.ts";
-import { requireNextStep } from "../brain/next-step.ts";
+import { requireNextStep } from "../answers/next-step.ts";
 import {
   clearSkillAcceptJournal,
   judgeSkillAcceptRollback,

@@ -14,8 +14,8 @@
  * that record to what a next-step renderer needs and refuses to guess.
  */
 
-import { DIAGNOSTIC_SIGNALS } from "./policy/signals/registry.ts";
-import { type DiagnosticSignal } from "./policy/signals/signal.ts";
+import { DIAGNOSTIC_SIGNALS } from "../brain/policy/signals/registry.ts";
+import { type DiagnosticSignal } from "../brain/policy/signals/signal.ts";
 import { commandForGivenConfig } from "../paths/index.ts";
 
 /**

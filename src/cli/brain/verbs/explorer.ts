@@ -12,7 +12,7 @@ import {
   type ExplorerGraph,
   type ExplorerParseFailure,
   type LiveServerHandle,
-} from "../../../core/brain/explorer.ts";
+} from "../../../core/brain/temporal/explorer.ts";
 import type { PreferenceDenial } from "../../../core/brain/portability/index.ts";
 import {
   EGRESS_OUTCOME,

@@ -37,7 +37,7 @@ import {
   PROGRESS_KIND,
   PROGRESS_REASON,
   PROGRESS_SCHEMA,
-} from "../../src/core/brain/progress.ts";
+} from "../../src/core/answers/progress.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { MCP_ASSEMBLY } from "../../src/mcp/server.ts";
 

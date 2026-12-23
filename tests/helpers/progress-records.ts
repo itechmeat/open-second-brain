@@ -9,7 +9,7 @@
  * verb pass by emitting something that merely looks like progress.
  */
 
-import { PROGRESS_SCHEMA } from "../../src/core/brain/progress.ts";
+import { PROGRESS_SCHEMA } from "../../src/core/answers/progress.ts";
 
 /**
  * A stage is an identifier from the emitting operation's own phase

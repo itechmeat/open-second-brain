@@ -74,7 +74,7 @@ import {
   REVIEW_LANE,
 } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import {
   assertResponseCheck,
@@ -82,13 +82,13 @@ import {
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   assertResponseShape,
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
   SHAPE_ROOT_PATH,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import { listSessionRawTurns, type ExpandedRawTurn } from "../audit/continuity/session-turns.ts";
 import { minedTurnsHash, recordSessionMiningOutcome } from "./session-mining-ledger.ts";
 import {

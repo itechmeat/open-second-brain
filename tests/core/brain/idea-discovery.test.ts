@@ -11,7 +11,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { discoverIdeas, ideaCandidates } from "../../../src/core/brain/idea-discovery.ts";
+import { discoverIdeas, ideaCandidates } from "../../../src/core/brain/temporal/idea-discovery.ts";
 import { createTriggers } from "../../../src/core/commitments/triggers/store.ts";
 
 let vault: string;

@@ -27,7 +27,7 @@ import {
   DERIVED_FACT_SHAPE,
   DERIVED_FACT_SURFACE,
   assertResponseShape,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import { asProvenanceLevel, type ProvenanceLevel } from "../text/index.ts";
 import { isoSecondAt } from "../paths/index.ts";
 

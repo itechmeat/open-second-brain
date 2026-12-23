@@ -12,7 +12,7 @@ import {
   deepSynthesis,
   synthesisCandidates,
   synthesisFindingsJson,
-} from "../../../core/brain/deep-synthesis.ts";
+} from "../../../core/brain/temporal/deep-synthesis.ts";
 import { createTriggers } from "../../../core/commitments/triggers/store.ts";
 import { SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson } from "../../output.ts";

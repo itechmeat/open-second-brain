@@ -33,16 +33,16 @@ import {
   resolvedSecretLiterals,
 } from "../core/brain/secrets/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
-import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
+import { REMOVED_TOOLS } from "../core/repairs/removed-surfaces.ts";
 import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { doctor } from "../core/doctor.ts";
-import { nextCommandField } from "../core/brain/next-step.ts";
+import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
 import { resolveVaultScope, walkVaultScope } from "../core/brain/policy/vault-scope/index.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
-import { pageSlice } from "../core/brain/offset-cursor.ts";
+import { pageSlice } from "../core/answers/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/delivery/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
@@ -538,7 +538,7 @@ const CAPABILITIES_OUTPUT_SCHEMA: OutputSchema = {
  * generic METHOD_NOT_FOUND, so a stale client learns the migration
  * from the error message itself. Zero token cost: tombstones are
  * never advertised. The canonical map lives in core
- * (src/core/removed-surfaces.ts) so `brain_doctor` shares it without
+ * (src/core/repairs/removed-surfaces.ts) so `brain_doctor` shares it without
  * importing the MCP layer; re-exported here for the server and tests.
  */
 export { REMOVED_TOOLS };

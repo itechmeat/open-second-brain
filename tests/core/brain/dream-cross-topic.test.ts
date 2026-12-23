@@ -55,7 +55,7 @@ import { pageVisibility } from "../../../src/core/paths/index.ts";
 import { dream } from "../../helpers/dream.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { tombstone } from "../../../src/core/rules/lifecycle/tombstone.ts";
-import { buildReviewCandidates } from "../../../src/core/brain/review-candidates.ts";
+import { buildReviewCandidates } from "../../../src/core/brain/temporal/review-candidates.ts";
 import { stageDream, validateDreamBundle } from "../../helpers/dream-stage.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { crossTopicLedgerPath } from "../../../src/core/state/machine-state-paths.ts";

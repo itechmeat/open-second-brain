@@ -23,7 +23,7 @@ import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
 import {
   computeSourceStamp,
   formatSourceStampFrontmatter,
-} from "../../../src/core/brain/freshness.ts";
+} from "../../../src/core/sources/freshness.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";

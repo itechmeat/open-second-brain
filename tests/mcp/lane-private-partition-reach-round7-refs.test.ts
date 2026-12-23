@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { readerRefView } from "../../src/core/brain/artifact-ref-view.ts";
-import { reachView } from "../../src/core/brain/reach-view.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
 import { isPathReadableAtReach } from "../../src/core/search/result-filters.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { laneEntryInPrivate } from "../../src/core/store/lane-entry-store.ts";

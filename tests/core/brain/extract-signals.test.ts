@@ -57,7 +57,7 @@ import {
 } from "../../../src/core/rules/extract-signals.ts";
 import { listDeadLetters } from "../../../src/core/rules/dead-letter.ts";
 import { DURABILITY_DENYLIST_CONFIG_KEY } from "../../../src/core/rules/gates/durability.ts";
-import { NEEDS_LLM_STEP } from "../../../src/core/brain/llm-step.ts";
+import { NEEDS_LLM_STEP } from "../../../src/core/answers/llm-step.ts";
 import {
   EXTRACT_MINING_TOMBSTONE_SKIP_REASON,
   planExtractSignalsPrefiltered,
@@ -74,8 +74,8 @@ import { sessionMiningSurveysPath } from "../../../src/core/rules/session-mining
 import {
   ResponseCheckError,
   SEMANTIC_VIOLATION_CODES,
-} from "../../../src/core/brain/response-checks.ts";
-import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
+} from "../../../src/core/answers/response-checks.ts";
+import { ResponseShapeError } from "../../../src/core/answers/response-shape.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

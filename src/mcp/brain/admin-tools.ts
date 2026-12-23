@@ -16,9 +16,9 @@ import {
 } from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import { toolSafeguard } from "./shared.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import type { DailyWindow, LaneTaskId } from "../../core/upkeep/index.ts";
 import { boardStoreSource } from "../../core/maintenance/board-store.ts";

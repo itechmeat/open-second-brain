@@ -22,7 +22,7 @@ import {
   generateArchDocs,
 } from "../../../src/core/project-history/architect/generate.ts";
 import { ARCHITECT_STAGE, scanProject } from "../../../src/core/project-history/architect/scan.ts";
-import { PROGRESS_KIND } from "../../../src/core/brain/progress.ts";
+import { PROGRESS_KIND } from "../../../src/core/answers/progress.ts";
 import { RegionError } from "../../../src/core/brain/regions.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

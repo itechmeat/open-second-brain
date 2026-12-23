@@ -32,8 +32,8 @@ import {
   type DreamDayLookGroup,
 } from "../core/dream/index.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
-import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
-import { createRouteScope } from "../core/route-scope.ts";
+import { emitMcpRouteLatency, type McpRouteStatus } from "../core/audit/mcp-route-metrics.ts";
+import { createRouteScope } from "../core/answers/route-scope.ts";
 import { assertKnownArguments } from "./argument-guard.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import {
@@ -82,7 +82,7 @@ import {
   withProgressRefusal,
   type ProgressRefusal,
 } from "./progress.ts";
-import { PROGRESS_REASON, type ProgressSink } from "../core/brain/progress.ts";
+import { PROGRESS_REASON, type ProgressSink } from "../core/answers/progress.ts";
 import {
   listResources,
   listResourceTemplates,

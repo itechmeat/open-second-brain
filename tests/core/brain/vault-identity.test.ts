@@ -42,7 +42,7 @@ import { appendDecisionChangeReceipt } from "../../../src/core/commitments/decis
 import { distillSource } from "../../../src/core/sources/distill/distill-source.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
-import { writeExactState, clearExactState } from "../../../src/core/brain/exact-state.ts";
+import { writeExactState, clearExactState } from "../../../src/core/commitments/exact-state.ts";
 import { collectExportRows } from "../../../src/core/brain/portability/export.ts";
 import {
   autoCloseRecalledGaps,

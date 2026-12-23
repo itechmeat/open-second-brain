@@ -20,7 +20,7 @@ import { type ContextReceiptOptions } from "../../core/audit/context-receipts.ts
 import {
   resolveModelContextWindowTokens,
   type ResolvedModelWindow,
-} from "../../core/brain/model-window.ts";
+} from "../../core/answers/model-window.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { searchErrorToMcp } from "../search-tools.ts";

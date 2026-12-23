@@ -13,7 +13,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { storeLogDays } from "../brain/log-days.ts";
+import { storeLogDays } from "./log-days.ts";
 import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
 import { memoryFromStore } from "../store/read/memory-ids.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";

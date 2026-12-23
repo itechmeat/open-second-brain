@@ -96,7 +96,7 @@ import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
+import { PROGRESS_KIND } from "../../src/core/answers/progress.ts";
 import { LANE_TASKS } from "../../src/core/paths/index.ts";
 import { OPERATION, type Operation } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";

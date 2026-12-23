@@ -2,7 +2,7 @@
  * One GET against the live explorer server in a process of its own:
  * `<vault> <config path> <route>`; the answer is printed as JSON.
  */
-import { buildLiveServer } from "../../src/core/brain/explorer.ts";
+import { buildLiveServer } from "../../src/core/brain/temporal/explorer.ts";
 import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";

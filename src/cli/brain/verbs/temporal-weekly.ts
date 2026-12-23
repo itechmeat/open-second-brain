@@ -1,6 +1,9 @@
 import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
-import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
+import {
+  captureReportDelta,
+  renderReportDelta,
+} from "../../../core/brain/temporal/report-snapshot.ts";
 import { buildTimelineIndex } from "../../../core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../../core/brain/temporal/weekly-brief.ts";
 import { loadTemporalConfigSafe } from "../../../core/brain/policy/config-exports.ts";

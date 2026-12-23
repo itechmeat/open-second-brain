@@ -29,7 +29,7 @@ import {
   loadBrainConfigDetailed,
   resolveHealth,
 } from "../../../core/brain/policy/config-exports.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import type { DoctorIssue } from "../../../core/brain/types.ts";
 import { advisoryIsLegal, emitNextSteps, type AdvisoryStream } from "../../advisory-rail.ts";
 import {

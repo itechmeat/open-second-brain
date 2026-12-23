@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { readDeviceId } from "../../src/core/config.ts";
 import { writeCaptureNote } from "../../src/core/sources/capture/capture-note.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, resolveNextStep } from "../../src/core/answers/next-step.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";

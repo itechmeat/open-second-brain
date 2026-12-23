@@ -13,37 +13,37 @@
  * `brain_dream` with `dry_run: true` directly.
  */
 
-import type { PlatformDirsEnv } from "../paths/index.ts";
-import { vaultRelativeOf } from "./no-vault.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { vaultRelativeOf } from "../no-vault.ts";
 import { posix } from "node:path";
 
-import { resolveNearDuplicateRetireSiblingsEnabled, machinePlace } from "../config.ts";
+import { resolveNearDuplicateRetireSiblingsEnabled, machinePlace } from "../../config.ts";
 import {
   SearchError,
   type ResolvedSearchConfig,
   type StoredVectorSimilarity,
   type StoredVectorStatus,
-} from "../search/index.ts";
+} from "../../search/index.ts";
 import {
   openDream,
   type DreamOptions,
   type DreamPassGroup,
   type DreamRunSummary,
   type PreferenceRecord,
-} from "../dream/index.ts";
-import type { BrainIntentReviewEntry } from "./intent-review.ts";
-import { NEAR_DUPLICATE_THRESHOLDS, READ_ALL_REFS, roundScore } from "./near-duplicate.ts";
-import { memoryFolderPages } from "../rules/memory-pages.ts";
-import { brainDirsOf } from "./paths.ts";
-import { loadBrainConfig } from "./policy/config-exports.ts";
+} from "../../dream/index.ts";
+import type { BrainIntentReviewEntry } from "../intent-review.ts";
+import { NEAR_DUPLICATE_THRESHOLDS, READ_ALL_REFS, roundScore } from "../near-duplicate.ts";
+import { memoryFolderPages } from "../../rules/memory-pages.ts";
+import { brainDirsOf } from "../paths.ts";
+import { loadBrainConfig } from "../policy/config-exports.ts";
 import {
   compareRetireSiblings,
   RETIRE_SIBLING_TRIGGER_REASONS,
   retireSiblingPool,
-} from "../rules/retire-siblings.ts";
-import type { RetireSibling } from "../rules/index.ts";
+} from "../../rules/retire-siblings.ts";
+import type { RetireSibling } from "../../rules/index.ts";
 import { scoreSignalNovelty, sortByNovelty, type SignalNoveltyEntry } from "./surprisal.ts";
-import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "./types.ts";
+import { BRAIN_RETIRED_REASON, type BrainRetiredReason } from "../types.ts";
 
 /**
  * Outcome of the retire-sibling stored-vector tier: a probe status, or
@@ -125,7 +125,7 @@ export interface ReviewCandidatesReport {
 
 export interface BuildReviewCandidatesOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("../rules/index.ts").RuleCallerPort;
+  readonly policy: import("../../rules/index.ts").RuleCallerPort;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string /** Platform directories of the host, forwarded to the dream pass. */;
   readonly platformDirsEnv: PlatformDirsEnv;
@@ -347,7 +347,7 @@ async function projectRetireSiblings(
   const merged: RetireSibling[] = [...lexical];
   let results: ReadonlyArray<StoredVectorSimilarity>;
   const { storedVectorSimilarities } = await (
-    await import("../search/index.ts")
+    await import("../../search/index.ts")
   )
     .openSearch()
     .providers();
@@ -360,7 +360,7 @@ async function projectRetireSiblings(
   } catch (e) {
     if (!(e instanceof SearchError)) throw e;
     // Only this refusal names a failure, so no other scan loads the page lint.
-    const { failureCode } = await import("../upkeep/page-lint.ts");
+    const { failureCode } = await import("../../upkeep/page-lint.ts");
     return { siblings: lexical, semantic: "index_unavailable", detail: failureCode(e) };
   }
   results.forEach((result, i) => {

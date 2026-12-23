@@ -29,7 +29,7 @@ import { createHash } from "node:crypto";
 
 import { emitGatedTelemetry } from "../../audit/continuity/emit.ts";
 import { appendMetric } from "../../audit/metrics.ts";
-import { type GenerationHandoffKind } from "../generation-reports.ts";
+import { type GenerationHandoffKind } from "../../audit/generation-reports.ts";
 
 /** Metric surface name for the run-level prefix-stability record. */
 export const PROMPT_PREFIX_SURFACE = "prompt_prefix";

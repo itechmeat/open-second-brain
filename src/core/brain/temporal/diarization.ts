@@ -21,21 +21,21 @@
 
 import { posix, relative } from "node:path";
 
-import { sha256Hex } from "../integrity/index.ts";
-import { decomposeAtomicFacts } from "../claims/atomic-facts.ts";
-import type { AtomicEntityLike } from "../claims/index.ts";
+import { sha256Hex } from "../../integrity/index.ts";
+import { decomposeAtomicFacts } from "../../claims/atomic-facts.ts";
+import type { AtomicEntityLike } from "../../claims/index.ts";
 import { hasEvidenceIdentity, type EvidenceIdentity } from "./deep-synthesis.ts";
-import { resolveEntityLexicon } from "../claims/entities/lexicon.ts";
-import { getEntity } from "../claims/entities/registry.ts";
-import type { EntityRef } from "../claims/index.ts";
-import { getIngestedSource, listIngestedSources } from "../sources/ingest/sources-registry.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "./llm-step.ts";
+import { resolveEntityLexicon } from "../../claims/entities/lexicon.ts";
+import { getEntity } from "../../claims/entities/registry.ts";
+import type { EntityRef } from "../../claims/index.ts";
+import { getIngestedSource, listIngestedSources } from "../../sources/ingest/sources-registry.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../../answers/llm-step.ts";
 import {
   buildLinkCandidateManifest,
   linkCandidateSchemaHint,
   type LinkCandidateManifest,
-} from "../vault.ts";
-import { ownerScopeView } from "./owner-scope-view.ts";
+} from "../../vault.ts";
+import { ownerScopeView } from "../../sources/owner-scope-view.ts";
 
 /** Vault-relative directory a fleshed profile note lands in. */
 export const PROFILE_DIR_REL = "Brain/profiles";

@@ -63,7 +63,7 @@ import {
   writeBindingAdmits,
   writeBindingPrefixCovers,
 } from "../../src/core/brain/policy/write-binding/index.ts";
-import { resolveNextStep } from "../../src/core/brain/next-step.ts";
+import { resolveNextStep } from "../../src/core/answers/next-step.ts";
 import { CreateNoteError } from "../../src/core/paths/index.ts";
 import { createNote } from "../../src/core/brain/notes/create-note.ts";
 import { WriteBatchError } from "../../src/core/paths/index.ts";

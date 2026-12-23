@@ -31,9 +31,9 @@ import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
 import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { logEntriesAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { deliveryView } from "./reach-events.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import {

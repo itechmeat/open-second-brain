@@ -51,7 +51,7 @@ import {
   RECEIPT_FOLD_SCHEMA,
   RECEIPT_LEDGER_FAMILY,
 } from "../../../src/core/audit/receipts/types.ts";
-import { CountGuardError } from "../../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../../src/core/answers/count-guard.ts";
 import { listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";

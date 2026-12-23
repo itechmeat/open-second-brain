@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
-import { REMOVED_TOOLS } from "../../src/core/removed-surfaces.ts";
+import { REMOVED_TOOLS } from "../../src/core/repairs/removed-surfaces.ts";
 
 let tmp: string;
 const savedEnv: Record<string, string | undefined> = {};

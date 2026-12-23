@@ -25,7 +25,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { EXIT_INTERRUPTED, interruptIsObservable } from "../../src/cli/interrupt.ts";
-import { PROGRESS_KIND } from "../../src/core/brain/progress.ts";
+import { PROGRESS_KIND } from "../../src/core/answers/progress.ts";
 import { OPERATION } from "../../src/core/brain/policy/safeguard.ts";
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";

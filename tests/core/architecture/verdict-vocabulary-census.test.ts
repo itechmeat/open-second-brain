@@ -190,7 +190,7 @@ import {
   isRuntimeTarget,
   KNOWN_RUNTIME_TARGETS,
   RUNTIME_TARGET,
-} from "../../../src/core/identity-reminder.ts";
+} from "../../../src/openclaw/identity-reminder.ts";
 import {
   isTriggerStatus,
   TRIGGER_STATUS,
@@ -416,7 +416,7 @@ import {
   PROGRESS_KINDS,
   PROGRESS_REASON,
   PROGRESS_REASONS,
-} from "../../../src/core/brain/progress.ts";
+} from "../../../src/core/answers/progress.ts";
 import { isOperation, OPERATION, OPERATIONS } from "../../../src/core/brain/policy/safeguard.ts";
 import {
   isTokenCountMethod,
@@ -554,7 +554,7 @@ import {
   DELIVERY_TREATMENT,
   DELIVERY_TREATMENTS,
   isDeliveryTreatment,
-} from "../../../src/core/brain/delivery-shaping.ts";
+} from "../../../src/core/answers/delivery-shaping.ts";
 import {
   isReceiptVerifyUnavailableReason,
   isReceiptVerifyVerdict,

@@ -24,8 +24,8 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { resolveDeviceId } from "../../core/config.ts";
 import { claimGraphStorePages } from "./knowledge-claim-tools.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import {
   contextReach,

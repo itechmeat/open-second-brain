@@ -280,7 +280,7 @@
         "docs/how-it-works.md#capture-surfaces",
         "docs/cli-reference.md#retrieval-quality-and-context-delivery-since-v1370"
       ],
-      "code": ["src/core/commitments/intentions.ts", "src/core/brain/exact-state.ts"],
+      "code": ["src/core/commitments/intentions.ts", "src/core/commitments/exact-state.ts"],
       "keywords": [
         "working memory",
         "current focus",

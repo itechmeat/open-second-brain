@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
 import { resolveLogEventTraces } from "../../src/core/audit/event-trace.ts";
-import { reachView } from "../../src/core/brain/reach-view.ts";
+import { reachView } from "../../src/core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../src/core/paths/index.ts";
 import { withOperationPrivacy } from "../../src/core/store/operation-scope.ts";
 import { readResource } from "../../src/mcp/resources.ts";

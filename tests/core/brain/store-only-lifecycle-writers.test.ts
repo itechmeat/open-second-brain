@@ -17,7 +17,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { setExpiration } from "../../../src/core/rules/expiration-set.ts";
-import { planAuthoredAtBackfill } from "../../../src/core/brain/authored-at-backfill.ts";
+import { planAuthoredAtBackfill } from "../../../src/core/repairs/authored-at-backfill.ts";
 import { mergeChainDanglingCheck } from "../../../src/core/brain/doctor/merge-chain-check.ts";
 import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { lintConsolidate } from "../../../src/core/upkeep/lint-consolidate.ts";

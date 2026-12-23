@@ -71,7 +71,7 @@ import {
   type MinedTurn,
   type SignalExtractionPlan,
 } from "./extract-signals.ts";
-import type { NeedsLlmStep } from "../brain/llm-step.ts";
+import type { NeedsLlmStep } from "../answers/llm-step.ts";
 import { readMiningTombstone, type SessionMiningOutcome } from "./session-mining-ledger.ts";
 import { closedSurveyFailure, recordMiningSurvey } from "./session-mining-surveys.ts";
 import { listSessionRawTurns } from "../audit/continuity/session-turns.ts";

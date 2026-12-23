@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * surface.
  */
 
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { brainArtifactSlug, normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { diffAgentSources, type AgentSourceDiffMode } from "../../core/audit/agent-source/diff.ts";
 import {
@@ -22,9 +22,9 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceStr, coerceStrList, coerceInt } from "../coerce.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
-import { pageSlice } from "../../core/brain/offset-cursor.ts";
+import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { pageKeepAtContextReach } from "./reach-readable.ts";

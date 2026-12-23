@@ -29,7 +29,7 @@ import { join } from "node:path";
 
 import { type DedupIndexEntry } from "../../../src/core/brain/dedup-hash.ts";
 import { buildDedupIndex, loadDedupIndex } from "../../../src/core/audit/dedup-telemetry.ts";
-import { dedupIndexCachePath } from "../../../src/core/brain/dedup-index-cache.ts";
+import { dedupIndexCachePath } from "../../../src/core/audit/dedup-index-cache.ts";
 import {
   createSafeguard,
   SafeguardTimeoutError,

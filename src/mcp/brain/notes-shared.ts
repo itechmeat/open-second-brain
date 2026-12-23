@@ -13,7 +13,7 @@ import {
   PendingStageConflictError,
 } from "../../core/paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "../../core/text/index.ts";
-import { nextCommandField } from "../../core/brain/next-step.ts";
+import { nextCommandField } from "../../core/answers/next-step.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../../core/brain/policy/write-binding/index.ts";
 import { isFrontmatterKey } from "../../core/vault.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";

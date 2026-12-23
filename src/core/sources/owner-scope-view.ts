@@ -58,7 +58,7 @@
  * it is deliberately not claimed here until it exists.
  */
 
-import { isPathOwnerVisible } from "../sources/provenance/reach-read.ts";
+import { isPathOwnerVisible } from "./provenance/reach-read.ts";
 import {
   isStoreRecordOwnerVisible,
   storeRecordLookup,
@@ -69,9 +69,9 @@ import {
   artifactRefView,
   type ArtifactRef,
   type ArtifactRefView,
-} from "./artifact-ref-view.ts";
+} from "../brain/artifact-ref-view.ts";
 import { resolveOwnerScopeDelivery } from "../rules/preferences-collect.ts";
-import type { RulePolicyPort } from "./policy/index.ts";
+import type { RulePolicyPort } from "../brain/policy/index.ts";
 
 /**
  * A reference a report row carries. The reference grammar - paths, bare

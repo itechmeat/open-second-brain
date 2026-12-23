@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 
 import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
-import { collectExplorerData } from "../../../../src/core/brain/explorer.ts";
+import { collectExplorerData } from "../../../../src/core/brain/temporal/explorer.ts";
 import { UNFILTERED_ARTIFACT_REFS } from "../../../../src/core/brain/artifact-ref-view.ts";
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { collectDigestData } from "../../../../src/core/delivery/digest-collect.ts";

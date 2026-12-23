@@ -15,7 +15,7 @@ import {
   formatShapeViolation,
   type ShapeDescriptor,
   type ShapeType,
-} from "../core/brain/response-shape.ts";
+} from "../core/answers/response-shape.ts";
 
 export type OutputSchemaType = ShapeType;
 

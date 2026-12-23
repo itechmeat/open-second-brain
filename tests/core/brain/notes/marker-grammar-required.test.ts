@@ -15,7 +15,7 @@ import {
 } from "../../../../src/core/sources/capture/telegram-capture.ts";
 import { distillSource } from "../../../../src/core/sources/distill/distill-source.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
-import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { planPlantedRows } from "../../../../src/core/repairs/planted-rows.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigSnapshotGate } from "../../../../src/core/snapshots/snapshot-gate.ts";

@@ -6,7 +6,7 @@ import {
   decodeOffsetCursor,
   encodeOffsetCursor,
   pageSlice,
-} from "../../../src/core/brain/offset-cursor.ts";
+} from "../../../src/core/answers/offset-cursor.ts";
 
 describe("encodeOffsetCursor/decodeOffsetCursor", () => {
   test("encode/decode round-trip", () => {

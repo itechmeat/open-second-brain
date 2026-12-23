@@ -29,7 +29,7 @@ import {
   repairCapability,
   requireMechanicalRepair,
   requireRepairCapability,
-} from "../../../src/core/brain/applier-capability.ts";
+} from "../../../src/core/audit/applier-capability.ts";
 import { REPAIR_FIXER_KEYS, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";

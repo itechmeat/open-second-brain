@@ -16,18 +16,18 @@ import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import { createTriggersAtReach } from "../../core/commitments/triggers/create-at-reach.ts";
 import {
   deepSynthesis,
   synthesisCandidates,
   synthesisFindingsJson,
-} from "../../core/brain/deep-synthesis.ts";
-import { diarize, DiarizationError } from "../../core/brain/diarization.ts";
-import { discoverIdeas, ideaCandidates } from "../../core/brain/idea-discovery.ts";
-import { reachView } from "../../core/brain/reach-view.ts";
+} from "../../core/brain/temporal/deep-synthesis.ts";
+import { diarize, DiarizationError } from "../../core/brain/temporal/diarization.ts";
+import { discoverIdeas, ideaCandidates } from "../../core/brain/temporal/idea-discovery.ts";
+import { reachView } from "../../core/sources/reach-view.ts";
 import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
-import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { isoSecond } from "../../core/paths/index.ts";
 import { laneVault } from "./lane-vault.ts";

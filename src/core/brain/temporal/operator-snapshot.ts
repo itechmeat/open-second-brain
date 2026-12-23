@@ -38,7 +38,7 @@ import { brainDirsOf, brainManualPath } from "../paths.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
 import { brainConfigExists } from "../policy/load.ts";
-import { buildReviewCandidates } from "../review-candidates.ts";
+import { buildReviewCandidates } from "./review-candidates.ts";
 import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts";
 import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";

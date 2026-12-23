@@ -15,7 +15,7 @@
   ],
   "exceptions": [
     {
-      "imports": "core/brain/delivery-shaping.ts",
+      "imports": "core/answers/delivery-shaping.ts",
       "until": "core/answers claims this file and the import uses its door"
     },
     {

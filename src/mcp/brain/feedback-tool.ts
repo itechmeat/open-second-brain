@@ -24,7 +24,7 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
-import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
+import { ROUTE_STAGE, timeStageSync } from "../../core/answers/route-scope.ts";
 import type { CaptureRoutingHint, WriteConflictAdvisory } from "../../core/brain/notes/index.ts";
 import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
@@ -36,7 +36,7 @@ import { BRAIN_PREFERENCE_STATUS } from "../../core/brain/types.ts";
 import { appendLogEvent, mirrorReportFields } from "../../core/brain/log.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { nextCommandField, requireNextStep } from "../../core/brain/next-step.ts";
+import { nextCommandField, requireNextStep } from "../../core/answers/next-step.ts";
 import { resolvePermission } from "../../core/paths/index.ts";
 import { computeDedupHash } from "../../core/brain/dedup-hash.ts";
 import type {

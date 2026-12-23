@@ -8,7 +8,7 @@ import {
   listExactState,
   readExactState,
   writeExactState,
-} from "../../../src/core/brain/exact-state.ts";
+} from "../../../src/core/commitments/exact-state.ts";
 import { brainStateDir } from "../../../src/core/brain/paths.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
 import { makeStoreEnv } from "../store/fixtures/store-env.ts";

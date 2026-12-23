@@ -44,7 +44,7 @@ import type { ContinuityRecord, ContinuitySourceRef } from "./continuity/types.t
 // The dedup index builders live with their cache
 // (`core/brain/dedup-index-cache.ts`), re-exported here by name so the
 // session import keeps the path its module declaration already names.
-export { buildDedupIndex, loadDedupIndex } from "../brain/dedup-index-cache.ts";
+export { buildDedupIndex, loadDedupIndex } from "./dedup-index-cache.ts";
 
 /** Continuity record kind this module owns. */
 export const INGEST_DEDUP_RECORD_KIND = "ingest_dedup";

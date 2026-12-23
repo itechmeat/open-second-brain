@@ -48,7 +48,7 @@ import { parseFrontmatterText } from "../src/core/vault.ts";
 import { STORE_NATIVE_SETTINGS } from "../src/core/brain/policy/settings-names.ts";
 import { brainConfigKnownKeys } from "../src/core/brain/policy/validate.ts";
 import { HOST_KINDS } from "../src/core/install/host-kinds.ts";
-import { REMOVED_TOOLS } from "../src/core/removed-surfaces.ts";
+import { REMOVED_TOOLS } from "../src/core/repairs/removed-surfaces.ts";
 import { INSTALL_TARGET_IDS } from "../src/core/paths/index.ts";
 import { RUNTIME_FACTS, SESSION_RUNTIME_IDS } from "../src/core/runtime/index.ts";
 import { firstLine, surfaceGroup } from "../src/core/surface/descriptor.ts";
@@ -498,7 +498,7 @@ function collectResources() {
 
 function collectRemoved() {
   return {
-    source: "src/core/removed-surfaces.ts (REMOVED_TOOLS)",
+    source: "src/core/repairs/removed-surfaces.ts (REMOVED_TOOLS)",
     method: "import",
     note: "Excluded from coverage: calling one answers an INVALID_PARAMS tombstone naming the replacement. The file declares no removed CLI verbs.",
     mcp_tools: Object.entries(REMOVED_TOOLS)

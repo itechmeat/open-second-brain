@@ -55,7 +55,7 @@ import type {
   RepairReport,
 } from "../../../core/brain/link-graph/index.ts";
 import { REPAIR_HOLDOUT_UNRESOLVED_CODE } from "../../../core/brain/policy/signals/codes.ts";
-import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/brain/next-step.ts";
+import { NEXT_COMMAND_KEY, requireNextStep } from "../../../core/answers/next-step.ts";
 import {
   brainVerbContext,
   parse,

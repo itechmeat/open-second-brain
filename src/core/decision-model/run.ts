@@ -38,7 +38,7 @@ import { decisionModelModeFor } from "./config.ts";
 import { resolvedProviderEntries } from "./provider-entries.ts";
 import type { ResolvedDecisionModelConfig } from "./config-types.ts";
 import type { ResolveDecisionSecret, ResolvedDecisionProvider } from "./config-types.ts";
-import { noteDecisionLatency } from "../route-scope.ts";
+import { noteDecisionLatency } from "../answers/route-scope.ts";
 import { makeEntryDecisionProvider } from "./provider.ts";
 import { emitDecisionModelCall, todaySpendUsd } from "./record.ts";
 import { attemptTimeoutMs } from "./request-floor.ts";

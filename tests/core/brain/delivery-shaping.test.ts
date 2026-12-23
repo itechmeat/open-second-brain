@@ -22,7 +22,7 @@ import {
   DELIVERY_TREATMENTS,
   isDeliveryTreatment,
   shapeStoredTextForDelivery,
-} from "../../../src/core/brain/delivery-shaping.ts";
+} from "../../../src/core/answers/delivery-shaping.ts";
 import { UNTRUSTED_SOURCE_TAG, neutralizeUntrustedText } from "../../../src/core/text/index.ts";
 
 const BODY = [

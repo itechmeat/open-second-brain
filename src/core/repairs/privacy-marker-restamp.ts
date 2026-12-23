@@ -64,7 +64,7 @@ import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../paths/index.ts";
 import { hasPrivacyDenyMarker } from "../paths/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { heldInStore, insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, readLaneEntrySnapshot } from "../store/lane-entry-store.ts";
 import { listLaneTree, parseLanePage, withLaneLock, writeLanePage } from "../store/lane-pages.ts";

@@ -38,7 +38,7 @@ import { isoSecond } from "../../../core/paths/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { brainVerbContext, parse, resolveBrainAgent } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
 

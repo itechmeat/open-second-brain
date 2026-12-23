@@ -31,7 +31,7 @@ import { SearchError, type Store } from "../../../core/search/index.ts";
 import { listVaultPages } from "../../../core/vault.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";

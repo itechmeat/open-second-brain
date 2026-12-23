@@ -28,10 +28,10 @@
 
 import type { BrainLogEntry } from "../brain/log.ts";
 import type { MemoryFolder, RulesRecordReadsGroup } from "../rules/index.ts";
-import { logDayReader } from "../brain/log-days.ts";
-import { ownerScopeView } from "../brain/owner-scope-view.ts";
+import { logDayReader } from "../audit/log-days.ts";
+import { ownerScopeView } from "../sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
-import { reachView } from "../brain/reach-view.ts";
+import { reachView } from "../sources/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../paths/index.ts";
 import {
   chainVerdict,

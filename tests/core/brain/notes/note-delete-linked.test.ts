@@ -51,7 +51,7 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { DERIVED_SET_SCOPE, noteLifecycle } from "../../../../src/core/brain/notes/lifecycle.ts";
 import { NOTE_LIFECYCLE_ACTION, NoteLifecycleError } from "../../../../src/core/paths/index.ts";
-import { CountGuardError } from "../../../../src/core/brain/count-guard.ts";
+import { CountGuardError } from "../../../../src/core/answers/count-guard.ts";
 import { RECOVERABILITY_STATE } from "../../../../src/core/paths/index.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../../src/core/rules/signal.ts";

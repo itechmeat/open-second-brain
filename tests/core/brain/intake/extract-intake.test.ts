@@ -28,7 +28,7 @@ import {
   type ExtractionIntake,
   type IntakeOptions,
 } from "../../../../src/core/sources/intake/extract-intake.ts";
-import { planPlantedRows } from "../../../../src/core/brain/planted-rows.ts";
+import { planPlantedRows } from "../../../../src/core/repairs/planted-rows.ts";
 import { parseFrontmatter, extractWikilinks } from "../../../../src/core/vault.ts";
 import {
   MARKDOWN_NEUTRALIZE_MODE_ENV,

@@ -31,7 +31,7 @@ export function unresolvedField(err: Error): UnresolvedField {
  * How a declared `outputSchema` describes the field.
  *
  * The value is `string | { error: string }` and the output-contract
- * descriptor language (`src/core/brain/response-shape.ts`) has no union
+ * descriptor language (`src/core/answers/response-shape.ts`) has no union
  * form - no `oneOf`, no `anyOf`. Two schemas used to say `type:
  * "string"`, which was true of what they emitted (the raw host path) and
  * false of what this function returns: on an unreadable config the

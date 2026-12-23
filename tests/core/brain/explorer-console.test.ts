@@ -30,14 +30,14 @@ import {
   collectExplorerConsole,
   EXPLORER_CONSOLE_MOST_RECALLED_LIMIT,
   EXPLORER_CONSOLE_WINDOW_DAYS,
-} from "../../../src/core/brain/explorer-console.ts";
+} from "../../../src/core/brain/temporal/explorer-console.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import {
   emitRecallTelemetry,
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
 import { RECALL_CHANNEL } from "../../../src/core/audit/gate-telemetry.ts";
-import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
+import { writeReportSnapshot } from "../../../src/core/brain/temporal/report-snapshot.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 
 const NOW = new Date("2026-05-20T12:00:00.000Z");

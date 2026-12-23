@@ -71,7 +71,7 @@ import {
   type LogCatchupCursor,
 } from "./lib/log-cursor-state.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { logDaysWithDevices } from "../src/core/brain/log-days.ts";
+import { logDaysWithDevices } from "../src/core/audit/log-days.ts";
 import { isStoreOnly } from "../src/core/store/store-only.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { scanFreshness } from "../../../../src/core/brain/freshness.ts";
+import { scanFreshness } from "../../../../src/core/sources/freshness.ts";
 import { openPolicy } from "../../../../src/core/brain/policy/index.ts";
 import { boardStoreWith } from "../../../../src/core/maintenance/board-store.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";

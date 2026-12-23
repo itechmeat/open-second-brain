@@ -30,10 +30,10 @@ import {
 } from "../rules/preferences-collect.ts";
 import { isPreferenceVisible, requirePolicyOperations } from "../paths/index.ts";
 import { MERGED_LINK_POLICY_MEMBERS } from "../upkeep/lint-consolidate.ts";
-import { gatedOwnerScopeView } from "../brain/owner-scope-view.ts";
+import { gatedOwnerScopeView } from "../sources/owner-scope-view.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "../audit/log-days.ts";
 import {
   BRAIN_APPLY_RESULT,
   BRAIN_PREFERENCE_STATUS,

@@ -3,7 +3,7 @@
  * asks the view, which renders it from the material the topic read gave.
  */
 
-import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
+import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../answers/delivery-shaping.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { TOPIC_TEXT_ORIGIN } from "../topics/index.ts";
 import type { TopicActionContext, TopicActionInput, TopicShowPage } from "../topics/index.ts";

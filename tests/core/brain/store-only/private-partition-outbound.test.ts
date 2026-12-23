@@ -15,7 +15,7 @@ import {
 } from "../../../../src/core/commitments/counterparty-brief.ts";
 import { upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { collectPreferenceRows } from "../../../../src/core/brain/portability/export.ts";
-import { collectExplorerDenials } from "../../../../src/core/brain/explorer.ts";
+import { collectExplorerDenials } from "../../../../src/core/brain/temporal/explorer.ts";
 import { writePreferencePageText } from "../../../../src/core/rules/preference-page-write.ts";
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";

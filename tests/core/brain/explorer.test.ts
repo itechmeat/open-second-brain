@@ -27,7 +27,7 @@ import {
   collectExplorerData,
   EXPLORER_SCHEMA_VERSION,
   renderExportedHtml,
-} from "../../../src/core/brain/explorer.ts";
+} from "../../../src/core/brain/temporal/explorer.ts";
 import {
   moveToRetired,
   writePreference,

@@ -28,11 +28,11 @@
 import { existsSync, readFileSync } from "node:fs";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { brainConfigPath } from "./paths.ts";
-import { parseBrainYaml } from "./yaml-parse.ts";
+import { brainConfigPath } from "../brain/paths.ts";
+import { parseBrainYaml } from "../brain/yaml-parse.ts";
 import { BrainConfigError, formatPrimaryAgentYamlValue } from "../paths/index.ts";
-import { validateBrainConfig } from "./policy/config-exports.ts";
-import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { validateBrainConfig } from "../brain/policy/config-exports.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 
 /**
  * Result of {@link setPrimaryAgent}. `previous` is the value on disk

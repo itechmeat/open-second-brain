@@ -37,7 +37,7 @@ import { join, relative, sep } from "node:path";
 import { dream } from "../../helpers/dream.ts";
 import { runHealEnrichment } from "../../../src/core/upkeep/heal-run.ts";
 import { applyDreamPlan } from "../../../src/core/dream/dream-apply.ts";
-import { logDayReader } from "../../../src/core/brain/log-days.ts";
+import { logDayReader } from "../../../src/core/audit/log-days.ts";
 import type { PlanState } from "../../../src/core/dream/dream-plan.ts";
 import type { RefreshResult } from "../../../src/core/dream/dream-refresh.ts";
 import { loadBrainConfig } from "../../../src/core/brain/policy/config-exports.ts";

@@ -14,7 +14,7 @@ import { WriteRefusedError } from "../core/paths/index.ts";
 import { logEntryAtReach } from "../core/brain/log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../core/brain/log-jsonl.ts";
 import { brainDirs } from "../core/brain/paths.ts";
-import { reachView } from "../core/brain/reach-view.ts";
+import { reachView } from "../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";

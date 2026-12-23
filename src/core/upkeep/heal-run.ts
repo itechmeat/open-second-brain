@@ -37,7 +37,7 @@ import {
   withProgress,
   type ProgressCounter,
   type ProgressSink,
-} from "../brain/progress.ts";
+} from "../answers/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../paths/index.ts";
 

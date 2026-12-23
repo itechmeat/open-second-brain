@@ -8,7 +8,7 @@ import {
   type GenerationHandoffKind,
   type GenerationReportFilter,
   type GenerationUsage,
-} from "../../../core/brain/generation-reports.ts";
+} from "../../../core/audit/generation-reports.ts";
 import type { ContinuitySourceRef } from "../../../core/audit/continuity/types.ts";
 import { CliError } from "../../argparse.ts";
 import { brainVerbContext, parse } from "../helpers.ts";

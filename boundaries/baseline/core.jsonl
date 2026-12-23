@@ -1,4 +1,3 @@
-{"rule":"C2","file":"src/core/identity-reminder.ts","count":1}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/runtime/connection-context.ts"}
 {"rule":"D1","file":"src/core/config.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/core/doctor.ts","target":"src/core/install/launcher-check.ts"}
@@ -16,7 +15,6 @@
 {"rule":"L4","file":"src/core/fs-lock.ts","count":1}
 {"rule":"L4","file":"src/core/fs-stamp.ts","count":1}
 {"rule":"L4","file":"src/core/fs-utils.ts","count":1}
-{"rule":"L4","file":"src/core/identity-reminder.ts","count":1}
 {"rule":"L4","file":"src/core/lock-wait-allowance.ts","count":1}
 {"rule":"L4","file":"src/core/markdown-fence.ts","count":1}
 {"rule":"L4","file":"src/core/math.ts","count":1}
@@ -25,8 +23,6 @@
 {"rule":"L4","file":"src/core/path-safety.ts","count":1}
 {"rule":"L4","file":"src/core/record-path.ts","count":1}
 {"rule":"L4","file":"src/core/redactor.ts","count":1}
-{"rule":"L4","file":"src/core/removed-surfaces.ts","count":1}
-{"rule":"L4","file":"src/core/route-scope.ts","count":1}
 {"rule":"L4","file":"src/core/scope-key.ts","count":1}
 {"rule":"L4","file":"src/core/shell-quote.ts","count":1}
 {"rule":"L4","file":"src/core/short-name.ts","count":1}

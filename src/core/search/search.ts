@@ -56,8 +56,8 @@ import {
   runIterativeRecall,
 } from "./pipeline/iterative-recall.ts";
 import { DeciderStepError, nonceRoundToken, randomRoundNonce } from "./decider-step.ts";
-import { ResponseCheckError } from "../brain/response-checks.ts";
-import { ResponseShapeError } from "../brain/response-shape.ts";
+import { ResponseCheckError } from "../answers/response-checks.ts";
+import { ResponseShapeError } from "../answers/response-shape.ts";
 import { resolveKindFilter } from "./property-pushdown.ts";
 import { noSecondPass, runSecondPassRecall } from "./pipeline/second-pass.ts";
 import { runSemanticLane, type SemanticLaneOutcome } from "./pipeline/semantic-lane.ts";

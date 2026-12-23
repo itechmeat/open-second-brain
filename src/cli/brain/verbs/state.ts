@@ -4,7 +4,7 @@ import {
   listExactState,
   readExactState,
   writeExactState,
-} from "../../../core/brain/exact-state.ts";
+} from "../../../core/commitments/exact-state.ts";
 import { HeldPageUnreadableError } from "../../../core/vault.ts";
 import { brainVerbContext, parse, usageError } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";

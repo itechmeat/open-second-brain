@@ -14,25 +14,25 @@
  * (Kernel B) via {@link synthesisCandidates}.
  */
 
-import { requireVaultAdapter } from "../vault-adapter/index.ts";
+import { requireVaultAdapter } from "../../vault-adapter/index.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { sha256Hex } from "../integrity/index.ts";
+import { sha256Hex } from "../../integrity/index.ts";
 import type {
   BrainSearchResult,
   ReindexStartInput,
   ResolvedSearchConfig,
   WalkScope,
-} from "../search/index.ts";
-import { requirePolicyOperations } from "../paths/index.ts";
-import type { TransportReach } from "../paths/index.ts";
-import { buildEntityIndex } from "../claims/entities/index-builder.ts";
-import { extractWikilinkRichBodies, parseWikilinkRich } from "./wikilink.ts";
-import { fileAgeMs, msToWholeDays } from "../paths/index.ts";
-import type { InsightCandidate } from "../commitments/triggers/types.ts";
-import { checkEntityContamination } from "../claims/truth/contamination.ts";
-import type { ContaminationEntityLike } from "../claims/index.ts";
+} from "../../search/index.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { TransportReach } from "../../paths/index.ts";
+import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
+import { extractWikilinkRichBodies, parseWikilinkRich } from "../wikilink.ts";
+import { fileAgeMs, msToWholeDays } from "../../paths/index.ts";
+import type { InsightCandidate } from "../../commitments/triggers/types.ts";
+import { checkEntityContamination } from "../../claims/truth/contamination.ts";
+import type { ContaminationEntityLike } from "../../claims/index.ts";
 
 const POSITIVE_RELATIONS: ReadonlySet<string> = new Set(["related", "extends", "supports"]);
 
@@ -386,7 +386,7 @@ export async function deepSynthesis(
   opts: DeepSynthesisOptions,
 ): Promise<DeepSynthesisReport> {
   const { WALK_SCOPE_MEMBERS, search, walkVault } = await (
-    await import("../search/index.ts")
+    await import("../../search/index.ts")
   )
     .openSearch()
     .groups("search", "walk");

@@ -68,9 +68,9 @@ import type {
   NotesRetargetGroup,
   WikilinkRetargetPolicy,
   WikilinkRetargetReport,
-} from "./notes/index.ts";
-import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "./types.ts";
-import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
+} from "../brain/notes/index.ts";
+import { BRAIN_SNAPSHOT_REASON, type DestructiveSnapshotGate } from "../brain/types.ts";
+import { oneRecoveryPointGate } from "./snapshot-gate.ts";
 import { REVIEW_LANE } from "../paths/index.ts";
 import {
   classifyRecoverability,
@@ -78,7 +78,7 @@ import {
   type RecoverabilityVerdict,
   requirePolicyOperations,
 } from "../paths/index.ts";
-import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import {
   refuseDocumentDeny,
   WRITE_DISPOSITION_POLICY_MEMBERS,

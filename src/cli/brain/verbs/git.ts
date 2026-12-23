@@ -15,7 +15,7 @@ import {
   listGitTags,
 } from "../../../core/project-history/git/store.ts";
 import type { GitCommitFilter, GitCommitRecord } from "../../../core/project-history/index.ts";
-import { nextCommandField } from "../../../core/brain/next-step.ts";
+import { nextCommandField } from "../../../core/answers/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";

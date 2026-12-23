@@ -34,7 +34,7 @@ import {
   withProgress,
   type ProgressCounter,
   type ProgressSink,
-} from "../brain/progress.ts";
+} from "../answers/progress.ts";
 import type { Safeguard } from "../brain/policy/index.ts";
 
 const MARKDOWN_EXT = ".md";

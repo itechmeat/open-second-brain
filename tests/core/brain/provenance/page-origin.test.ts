@@ -30,7 +30,7 @@ import {
   pageOriginForDelivery,
   storedTextTreatment,
 } from "../../../../src/core/sources/provenance/page-origin.ts";
-import { DELIVERY_TREATMENT } from "../../../../src/core/brain/delivery-shaping.ts";
+import { DELIVERY_TREATMENT } from "../../../../src/core/answers/delivery-shaping.ts";
 
 let vault: string;
 let cache: FrontmatterCache;

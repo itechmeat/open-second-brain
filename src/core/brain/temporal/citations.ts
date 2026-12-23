@@ -28,7 +28,7 @@ import { readFileSync } from "node:fs";
 import { relative, sep } from "node:path";
 
 import { appendLogEvent } from "../log.ts";
-import { logDayReader, withLogReadPass } from "../log-days.ts";
+import { logDayReader, withLogReadPass } from "../../audit/log-days.ts";
 import type { NotesWalkGroup, NoteWalkPolicy } from "../notes/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { normalizeCitationName, parseCitations } from "../../text/index.ts";

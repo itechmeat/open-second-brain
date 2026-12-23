@@ -12,7 +12,7 @@ import { join, relative } from "node:path";
 
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { applyDedupCandidates } from "../../../../src/cli/brain/verbs/page-dedup.ts";
-import { retireDocumentCopies } from "../../../../src/core/brain/document-retire.ts";
+import { retireDocumentCopies } from "../../../../src/core/snapshots/document-retire.ts";
 import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import {

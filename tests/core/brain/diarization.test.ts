@@ -11,8 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { hasEvidenceIdentity } from "../../../src/core/brain/deep-synthesis.ts";
-import { diarize, DiarizationError } from "../../../src/core/brain/diarization.ts";
+import { hasEvidenceIdentity } from "../../../src/core/brain/temporal/deep-synthesis.ts";
+import { diarize, DiarizationError } from "../../../src/core/brain/temporal/diarization.ts";
 import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 
 let vault: string;

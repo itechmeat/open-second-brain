@@ -66,11 +66,11 @@ import {
   type DegradationNotice,
   emitDegradationNotice,
 } from "../integrity/index.ts";
-import { LOG_CHAIN_FIELDS, logChainHash } from "./log.ts";
-import { listLogShardFiles, scanJsonlRows, type LogShardFile } from "./log-jsonl.ts";
-import { brainDirs } from "./paths.ts";
+import { LOG_CHAIN_FIELDS, logChainHash } from "../brain/log.ts";
+import { listLogShardFiles, scanJsonlRows, type LogShardFile } from "../brain/log-jsonl.ts";
+import { brainDirs } from "../brain/paths.ts";
 
-export { LOG_CHAIN_FIELDS, logChainHash } from "./log.ts";
+export { LOG_CHAIN_FIELDS, logChainHash } from "../brain/log.ts";
 
 /** Site recorded on every notice this module emits. */
 const VERIFY_SITE = "brain.log.chain.verify";

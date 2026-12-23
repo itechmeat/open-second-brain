@@ -41,7 +41,7 @@ import { loadNormalizedContinuityRecords } from "./continuity/read-model.ts";
 import type { NormalizedContinuityRecord } from "./continuity/read-model.ts";
 import { validateIsoDate } from "../brain/paths.ts";
 import { BRAIN_LOG_EVENT_KIND_SET, type BrainLogEventKind } from "../brain/types.ts";
-import { logDayReader } from "../brain/log-days.ts";
+import { logDayReader } from "./log-days.ts";
 
 /**
  * A selector-validation failure: a bad `--date` / `--at` / `--kind`, detected

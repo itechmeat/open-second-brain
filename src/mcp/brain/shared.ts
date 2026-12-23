@@ -21,8 +21,8 @@ import {
   CountGuardError,
   assertExpectedCount,
   type CountGuardOptions,
-} from "../../core/brain/count-guard.ts";
-import type { ProgressSink } from "../../core/brain/progress.ts";
+} from "../../core/answers/count-guard.ts";
+import type { ProgressSink } from "../../core/answers/progress.ts";
 import {
   createSafeguard,
   resolveSafeguardTimeoutMs,

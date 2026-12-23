@@ -33,8 +33,8 @@
 import { accessSync, constants, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { BRAIN_INBOX_REL } from "./path-constants.ts";
-import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
+import { BRAIN_INBOX_REL } from "../brain/path-constants.ts";
+import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
 import {
   editFrontmatterText,
   FrontmatterEditError,
@@ -42,7 +42,7 @@ import {
   readPageForEdit,
   writeEditedPage,
 } from "../vault.ts";
-import { assertVaultIdentityForWrite } from "./vault-identity.ts";
+import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { readStoreEntities } from "../store/read/store-entities.ts";
 import { SIGNAL_FOLDER, signalPageRel } from "../store/read/memory-ids.ts";
 import { routeSignalState, signalsStoreOnly } from "../rules/signal-state.ts";

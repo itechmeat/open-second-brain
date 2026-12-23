@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { O2BFS_MARKER_FILE, PROFILE_DOC_REL } from "../../src/core/brain/profile-doc.ts";
+import { O2BFS_MARKER_FILE, PROFILE_DOC_REL } from "../../src/core/brain/temporal/profile-doc.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 

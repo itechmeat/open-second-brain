@@ -74,7 +74,7 @@ import {
   DISTILL_CLAIMS_SHAPE,
   DISTILL_CLAIMS_SURFACE,
   assertResponseShape,
-} from "../../brain/response-shape.ts";
+} from "../../answers/response-shape.ts";
 import {
   INTAKE_TRUST,
   SOURCE_CONTENT_HASH_FRONTMATTER_KEY,

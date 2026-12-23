@@ -93,7 +93,7 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { groupLogDays, WHOLE_LOG } from "../log-days.ts";
+import { groupLogDays, WHOLE_LOG } from "../../audit/log-days.ts";
 import { readStoreLogEventsReport } from "../../store/read/log-events.ts";
 import { protectionStore } from "../../store/read/protection-store.ts";
 import { renderLogDayHeader, renderLogEntryBlock } from "../log.ts";

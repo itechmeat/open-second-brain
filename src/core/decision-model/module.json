@@ -4,6 +4,10 @@
   "allow": ["core/brain/secrets", "core/fs", "core/integrity", "core/paths", "core/text"],
   "exceptions": [
     {
+      "imports": "core/answers/route-scope.ts",
+      "until": "core/answers claims this file and the import uses its door"
+    },
+    {
       "imports": "core/audit/context-receipts.ts",
       "until": "core/audit claims this file and the import uses its door"
     },
@@ -42,10 +46,6 @@
     {
       "imports": "core/redactor.ts",
       "until": "core/egress claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/route-scope.ts",
-      "until": "core/answers claims this file and the import uses its door"
     },
     {
       "imports": "core/validate.ts",

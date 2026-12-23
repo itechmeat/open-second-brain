@@ -11,7 +11,7 @@
  * Used by `verified-prefixes-durable.test.ts`, with
  * `verified-prefixes-build.ts` preloaded to stand for another build.
  */
-import { withWholeLogReadPass } from "../../../../src/core/brain/log-days.ts";
+import { withWholeLogReadPass } from "../../../../src/core/audit/log-days.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../../../src/core/version.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import {

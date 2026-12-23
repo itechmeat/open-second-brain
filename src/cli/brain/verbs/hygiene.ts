@@ -20,7 +20,7 @@ import type {
   UpkeepHygieneScanGroup,
 } from "../../../core/upkeep/index.ts";
 import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
-import { assertExpectedCount } from "../../../core/brain/count-guard.ts";
+import { assertExpectedCount } from "../../../core/answers/count-guard.ts";
 import { HYGIENE_DETECTOR_IDS, isHygieneDetectorId } from "../../../core/paths/index.ts";
 import type { HygieneDetectorId } from "../../../core/paths/index.ts";
 import { runJsonCommandBridge } from "../../../core/reliability/command-bridge.ts";

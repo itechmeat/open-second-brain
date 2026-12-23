@@ -16,7 +16,7 @@ import { processDirsEnv } from "../../core/runtime/index.ts";
 import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { writePreference } from "../../core/rules/preference.ts";
 import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
-import { ResponseShapeError } from "../../core/brain/response-shape.ts";
+import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";

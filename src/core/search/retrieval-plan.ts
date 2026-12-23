@@ -32,9 +32,12 @@ import { summarizeTokenImpact, type TokenImpactSummary } from "../audit/token-im
 import {
   summarizeMcpRouteLatency,
   type McpRouteLatencySummary,
-} from "../brain/mcp-route-metrics.ts";
+} from "../audit/mcp-route-metrics.ts";
 import type { ClaimsSchemaPackGroup } from "../claims/index.ts";
-import { marginalValueStop, type RetrievalPlanMarginalStop } from "../brain/marginal-value-stop.ts";
+import {
+  marginalValueStop,
+  type RetrievalPlanMarginalStop,
+} from "../answers/marginal-value-stop.ts";
 import {
   requirePolicyOperations,
   type OwnerProtection,
@@ -56,7 +59,7 @@ export {
   STOP_P95_SCALE_MS,
   marginalValueStop,
   type RetrievalPlanMarginalStop,
-} from "../brain/marginal-value-stop.ts";
+} from "../answers/marginal-value-stop.ts";
 /** Graph-expansion hop suggestions per structural intent. */
 const HOPS_BY_INTENT: Readonly<Record<QueryIntent, number>> = Object.freeze({
   broad: 2,

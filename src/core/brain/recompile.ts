@@ -17,7 +17,7 @@ import { basename, isAbsolute, join, relative, sep } from "node:path";
 
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { HYGIENE_AUDIT_DIR } from "./audit-dirs.ts";
-import { scanFreshness } from "./freshness.ts";
+import { scanFreshness } from "../sources/freshness.ts";
 import { legacyActiveIsStale, regenerateActive } from "../rules/active.ts";
 import { writeHandoffNote } from "../delivery/handoff.ts";
 import { brainActivePath, brainDirsForWrite } from "./paths.ts";

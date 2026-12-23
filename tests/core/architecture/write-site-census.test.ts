@@ -772,7 +772,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "re-confirmed, then the source unlinked.",
   },
   // --- Retention, reset and cleanup deletes ------------------------------
-  "src/core/brain/exact-state.ts": {
+  "src/core/commitments/exact-state.ts": {
     categories: [C.retentionDelete],
     calls: ["rmSync"],
     reason:
@@ -1753,7 +1753,7 @@ const DIRECT_WRITE_ROWS = 105;
  * failed-upgrade marker through `atomicWriteFileSync`; its lock and marker
  * removal are direct and carry their own exclusion.
  *
- * 105 -> 106: `src/core/brain/dedup-index-cache.ts` persists the
+ * 105 -> 106: `src/core/audit/dedup-index-cache.ts` persists the
  * machine-local dedup index cache through `atomicWriteFileSync`, outside
  * the vault (issue #195).
  *
@@ -1850,7 +1850,7 @@ const DIRECT_WRITE_ROWS = 105;
  * (`src/core/sources/provenance/content-class.ts`, commit dca029dd) rewrites
  * a just-written page through `atomicWriteFileSync` so the stamp cannot
  * lose the rest of the document, and the privacy-marker restamp verb
- * (`src/core/brain/privacy-marker-restamp.ts`, commit 571081ff) rewrites a
+ * (`src/core/repairs/privacy-marker-restamp.ts`, commit 571081ff) rewrites a
  * page's `visibility:` line through the same helper on its apply arm - a
  * dry-run-by-default repair pass over existing pages, writing no page of
  * its own.
@@ -2218,7 +2218,7 @@ const UNSTAMPED_DIRECT_ROWS = 104;
  * content-class stamp's line insert
  * (`src/core/sources/provenance/content-class.ts`, commit dca029dd) and the
  * privacy-marker restamp verb
- * (`src/core/brain/privacy-marker-restamp.ts`, commit 571081ff) both
+ * (`src/core/repairs/privacy-marker-restamp.ts`, commit 571081ff) both
  * rewrite existing pages through the shared atomic writer, and neither
  * stamps an origin channel - one writes a class the writer derives, the
  * other a visibility token the page's own informal marker declares.

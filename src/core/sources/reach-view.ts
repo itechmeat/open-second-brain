@@ -21,8 +21,8 @@ import { join } from "node:path";
 import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
 import { DEGRADATION_CODE } from "../integrity/index.ts";
 import { pathIsInside, posixRel } from "../path-safety.ts";
-import type { FrontmatterCache } from "./artifact-ref-view.ts";
-import { isPathReadableAtReach } from "../sources/provenance/reach-read.ts";
+import type { FrontmatterCache } from "../brain/artifact-ref-view.ts";
+import { isPathReadableAtReach } from "./provenance/reach-read.ts";
 import { parseFrontmatterWithNotices } from "../vault.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import {
@@ -34,7 +34,7 @@ import {
   UNFILTERED_ARTIFACT_REFS,
   artifactRefView,
   type ArtifactRefView,
-} from "./artifact-ref-view.ts";
+} from "../brain/artifact-ref-view.ts";
 
 /**
  * The page rule below local reach while the question whether the machine

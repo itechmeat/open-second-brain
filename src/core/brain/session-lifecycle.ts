@@ -34,7 +34,7 @@ import type { SessionCaptureDecision } from "../rules/index.ts";
 import { extractFacts, routeExtractedFacts } from "../claims/fact-extract.ts";
 import { emitIngestDedupReport } from "../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "./dedup-hash.ts";
-import { buildDedupIndex, loadDedupIndex } from "./dedup-index-cache.ts";
+import { buildDedupIndex, loadDedupIndex } from "../audit/dedup-index-cache.ts";
 import type { Safeguard } from "./policy/index.ts";
 import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";

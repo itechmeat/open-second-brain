@@ -19,7 +19,7 @@ import { join } from "node:path";
 
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
-import { planAuthoredAtBackfill } from "../../../src/core/brain/authored-at-backfill.ts";
+import { planAuthoredAtBackfill } from "../../../src/core/repairs/authored-at-backfill.ts";
 import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 

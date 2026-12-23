@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { assertDestinationOutsideView } from "../../../src/cli/helpers.ts";
 import { openPortability } from "../../../src/core/brain/portability/index.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
-import { planPrivacyMarkerRestamp } from "../../../src/core/brain/privacy-marker-restamp.ts";
+import { planPrivacyMarkerRestamp } from "../../../src/core/repairs/privacy-marker-restamp.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../src/core/commitments/obligations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";

@@ -1,0 +1,4 @@
+{"rule":"D1","file":"src/core/answers/delivery-shaping.ts","target":"src/core/brain/policy/untrusted-source.ts"}
+{"rule":"D1","file":"src/core/answers/model-window.ts","target":"src/core/brain/policy/blocks/context.ts"}
+{"rule":"D1","file":"src/core/answers/next-step.ts","target":"src/core/brain/policy/signals/registry.ts"}
+{"rule":"D1","file":"src/core/answers/next-step.ts","target":"src/core/brain/policy/signals/signal.ts"}

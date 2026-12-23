@@ -28,7 +28,7 @@ import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
+import type { ProgressEvent } from "../../../../src/core/answers/progress.ts";
 import { writeSignal, parseSignal } from "../../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
 import { LANE_TASKS, MissingOperationError } from "../../../../src/core/paths/index.ts";

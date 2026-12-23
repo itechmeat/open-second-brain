@@ -38,7 +38,7 @@ import {
   parseWindowBound,
   timestampInWindow,
 } from "./log-window.ts";
-import { logDaysWithDevices } from "../log-days.ts";
+import { logDaysWithDevices } from "../../audit/log-days.ts";
 
 /** Which recorded write kinds a destination's rows cover. */
 export const WRITE_DESTINATION_KIND = Object.freeze({

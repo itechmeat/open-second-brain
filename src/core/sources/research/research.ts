@@ -30,7 +30,7 @@ import {
   RESEARCH_REPORT_SHAPE,
   RESEARCH_REPORT_SURFACE,
   assertResponseShape,
-} from "../../brain/response-shape.ts";
+} from "../../answers/response-shape.ts";
 import { isSecretReferenceValue } from "../../paths/index.ts";
 import { resolveNamedSecret } from "../../brain/secrets/secret-resolver.ts";
 import { renderProvenanceSection, type Provenance } from "../provenance/provenance.ts";

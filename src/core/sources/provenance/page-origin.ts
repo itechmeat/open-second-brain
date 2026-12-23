@@ -46,7 +46,7 @@ import { readCachedFrontmatterEntry } from "./reach-read.ts";
 import { hasUntrustedSourceMarker } from "../../rules/trust/untrusted-provenance.ts";
 import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../../origin-channel.ts";
 import { readContentClass } from "./content-class.ts";
-import { DELIVERY_TREATMENT, type DeliveryTreatment } from "../../brain/delivery-shaping.ts";
+import { DELIVERY_TREATMENT, type DeliveryTreatment } from "../../answers/delivery-shaping.ts";
 
 /**
  * What the probe can prove about one page's authorship, as the raw

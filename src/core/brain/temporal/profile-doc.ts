@@ -16,16 +16,16 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { buildMorningBrief } from "./temporal/morning-brief.ts";
-import { fileAgeMs } from "../paths/index.ts";
-import { assertLaneWrite, readLanePage, rewriteLaneText } from "../store/lane-pages.ts";
-import { lanePagesInStore } from "../store/lane-entry-store.ts";
-import { storeLogDays } from "./log-days.ts";
-import { storeRecordPages } from "../rules/memory-pages.ts";
-import { brainDirs } from "./paths.ts";
-import { isStoreOnly } from "../store/store-only.ts";
-import { withOperationPrivacy } from "../store/operation-scope.ts";
+import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { buildMorningBrief } from "./morning-brief.ts";
+import { fileAgeMs } from "../../paths/index.ts";
+import { assertLaneWrite, readLanePage, rewriteLaneText } from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { storeLogDays } from "../../audit/log-days.ts";
+import { storeRecordPages } from "../../rules/memory-pages.ts";
+import { brainDirs } from "../paths.ts";
+import { isStoreOnly } from "../../store/store-only.ts";
+import { withOperationPrivacy } from "../../store/operation-scope.ts";
 
 /** Milliseconds in one second, for the `maxAgeSeconds` conversion. */
 const MS_PER_SECOND = 1000;
@@ -40,7 +40,7 @@ export interface ProfileDoc {
 
 export interface ProfileDocOptions {
   /** The policy operations the module reads from its caller. */
-  readonly policy: import("./policy/index.ts").RulePolicyPort;
+  readonly policy: import("../policy/index.ts").RulePolicyPort;
   readonly now: Date;
   /** Max preferences listed; default 10. */
   readonly topK?: number;

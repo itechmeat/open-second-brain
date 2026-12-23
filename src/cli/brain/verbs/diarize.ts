@@ -7,8 +7,8 @@ import { defaultConfigPath } from "../../../core/config.ts";
  * ever called.
  */
 
-import { diarize, DiarizationError } from "../../../core/brain/diarization.ts";
-import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
+import { diarize, DiarizationError } from "../../../core/brain/temporal/diarization.ts";
+import { gatedOwnerScopeView } from "../../../core/sources/owner-scope-view.ts";
 import {
   brainVerbContext,
   openRulePolicy,

@@ -35,7 +35,7 @@ import {
   editPageFrontmatter,
   readPageForEdit,
 } from "../../../vault.ts";
-import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
+import { REPAIR_VERDICT, requireRepairCapability } from "../../../audit/applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";

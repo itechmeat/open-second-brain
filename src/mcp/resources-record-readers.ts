@@ -7,7 +7,7 @@
  */
 
 import { storeMemoryPageAt } from "../core/rules/memory-pages.ts";
-import { logDayReader } from "../core/brain/log-days.ts";
+import { logDayReader } from "../core/audit/log-days.ts";
 import { vaultRelative } from "../core/path-safety.ts";
 import { formatFrontmatter } from "../core/vault.ts";
 import { readFileSync } from "node:fs";

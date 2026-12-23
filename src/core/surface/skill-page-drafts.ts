@@ -43,7 +43,7 @@ import { discoverSkills, skillRoots } from "./skills.ts";
 import { EXCLUDED_DIRS, listVaultPages } from "../vault.ts";
 import { matchFrontmatterBlock } from "../paths/index.ts";
 import { slugify } from "../text/index.ts";
-import { buildNeedsLlmStep, type NeedsLlmStep } from "../brain/llm-step.ts";
+import { buildNeedsLlmStep, type NeedsLlmStep } from "../answers/llm-step.ts";
 import { observedReuseRates } from "../audit/observed-use.ts";
 import {
   ageDaysFromIso,
@@ -61,13 +61,13 @@ import {
   SEMANTIC_VIOLATION_CODES,
   semanticViolation,
   type SemanticViolation,
-} from "../brain/response-checks.ts";
+} from "../answers/response-checks.ts";
 import {
   assertResponseShape,
   SHAPE_ROOT_PATH,
   SKILL_PAGE_DRAFT_SHAPE,
   SKILL_PAGE_DRAFT_SURFACE,
-} from "../brain/response-shape.ts";
+} from "../answers/response-shape.ts";
 import {
   draftMaturePageSkillProposal,
   MATURE_PAGE_PATTERN_KIND,
