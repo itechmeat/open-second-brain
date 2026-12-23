@@ -306,7 +306,11 @@ function entryAt(path: string): Stats | undefined {
  * since not every system tells such a path from one that is absent.
  */
 function isBelowFile(path: string, root: string): boolean {
-  for (let above = dirname(path); above !== root; above = dirname(above)) {
+  for (
+    let above = dirname(path);
+    above !== root && above !== dirname(above);
+    above = dirname(above)
+  ) {
     if (!pathIsInside(above, root)) return false;
     // A link counts as what it leads to.
     if (entryAt(above) !== undefined) {
