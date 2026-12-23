@@ -106,7 +106,7 @@ import {
   MIGRATION_STREAM,
 } from "./migration-records.ts";
 import type { ConvertHooks } from "./convert.ts";
-import { retireAdoptedLaneEntries } from "./retire-adopted.ts";
+import { requireProceduralReader, retireAdoptedLaneEntries } from "./retire-adopted.ts";
 import {
   cohortStatus,
   legacyEvidenceInput,
@@ -696,6 +696,8 @@ function withReplacedFolder(
   error: unknown,
 ): unknown {
   if (error instanceof RemovalStoppedError) return error;
+  // A missing operation leaves by its own name: the folder is added to its message.
+  const missing = error instanceof MissingOperationError;
   let replaced: string | undefined;
   try {
     replaced =
@@ -707,6 +709,10 @@ function withReplacedFolder(
     return error;
   }
   if (replaced === undefined) return error;
+  if (missing) {
+    error.message += replacedFolderClause(replaced);
+    return error;
+  }
   return new RemovalStoppedError(errorMessage(error), replaced, error);
 }
 
@@ -879,6 +885,7 @@ function removeUnderGate(
   },
 ): RemovalResult {
   const { catalogue, roots, resumed, progress } = plan;
+  requireProceduralReader(vault, options.readProceduralState);
   if (resumed !== null) {
     refuseLostRoots(vault, store, resumed);
     refuseCutShort(vault, resumed.archive, roots, catalogue);

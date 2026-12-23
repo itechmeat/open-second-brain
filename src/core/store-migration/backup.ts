@@ -29,7 +29,6 @@ import {
   realpathSync,
   rmSync,
   type Stats,
-  writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 
@@ -55,6 +54,7 @@ import {
   MIGRATION_BACKUP_DIR as BACKUP_DIR,
   MIGRATION_BACKUP_FILES_DIR as FILES_DIR,
 } from "../state/layout.ts";
+import { RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
 import { rawLines } from "./legacy-scan.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
 
@@ -94,7 +94,6 @@ export interface MigrationBackup {
 const SNAPSHOT_DIR = "snapshot";
 const VERIFY_DIR = ".verify";
 const MANIFEST_FILE = "manifest.json";
-const UNPARSEABLE_FILE = "unparseable.jsonl";
 const SNAPSHOT_ATTEMPTS = 3;
 
 /** Pause before a retry, growing with each attempt, so a sync client can finish its write. */
@@ -413,7 +412,9 @@ export function archiveUnparseable(
       bytes_base64: bytes.toString("base64"),
     });
   });
-  writeFileSync(path, rows.length === 0 ? "" : `${rows.join("\n")}\n`);
+  atomicWriteFileSync(path, rows.length === 0 ? "" : `${rows.join("\n")}\n`, {
+    mode: RUN_RECORD_MODE,
+  });
   return path;
 }
 

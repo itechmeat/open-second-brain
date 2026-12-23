@@ -14,6 +14,7 @@ import {
   machinePlace,
   readDeviceId,
   resolveAgentName,
+  DEVICE_ID_ENV,
   resolveDeviceId,
   resolveVault,
 } from "../../src/core/config.ts";
@@ -148,7 +149,10 @@ describe("the machine and the process a caller composes", () => {
   test("the folders are the process's, and the configuration is the one named", () => {
     const configPath = join(dir, "config.yaml");
     const store = join(dir, "store");
-    writeFileSync(configPath, `vault: ${join(dir, "vault")}\nstore_root: ${store}\n`);
+    writeFileSync(
+      configPath,
+      `vault: ${join(dir, "vault")}\nstore_root: ${store}\ndevice_id: dev-named\n`,
+    );
     const at = machinePlace(resolveConfiguredStoreRoot, configPath);
     expect(at.dirs).toEqual(processDirsEnv());
     expect(at.configPath).toBe(configPath);
@@ -156,7 +160,16 @@ describe("the machine and the process a caller composes", () => {
     expect(at.agent()).toBe(resolveAgentName(configPath));
     expect(at.storeLocation()).toEqual(resolveConfiguredStoreRoot(configPath));
     expect(at.recordedDevice()).toBe(readDeviceId(configPath));
-    expect(at.device()).toBe(resolveDeviceId());
+    // The suite pins the device of the process, which wins over every configuration.
+    const pinned = process.env[DEVICE_ID_ENV];
+    delete process.env[DEVICE_ID_ENV];
+    try {
+      expect(at.device()).toBe("dev-named");
+      expect(at.recordedDevice()).toBe("dev-named");
+    } finally {
+      if (pinned !== undefined) process.env[DEVICE_ID_ENV] = pinned;
+    }
+    expect(at.device()).toBe(resolveDeviceId(configPath));
   });
 
   // A stand-in that always answers "on" passes every presence check.

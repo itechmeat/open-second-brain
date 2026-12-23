@@ -98,6 +98,7 @@ import {
   readFinalStoreView,
   type UnseenShards,
   type Journal,
+  closeRunRecords,
   migrationDir,
   readMigrationState,
   unseenHeldShards,
@@ -522,12 +523,32 @@ function claimDreamOwnerAfterSwitch(
   agent: string,
   host: StoreMigrationHost,
 ): void {
-  if (agent === UNCONFIGURED_AGENT_NAME || agent === FALLBACK_AGENT_NAME) return;
+  if (!namedAgent(agent)) return;
   try {
     host.claimDreamOwner(store, agent, { writer: agent, authority: "human" });
   } catch (error) {
     if (error instanceof MissingOperationError) throw error;
     // best-effort: `o2b dream owner --here` binds it later
+  }
+}
+
+/** Whether `agent` is a name a person gave, which can own dream. */
+function namedAgent(agent: string): boolean {
+  return agent !== UNCONFIGURED_AGENT_NAME && agent !== FALLBACK_AGENT_NAME;
+}
+
+/**
+ * Refuse by name a dream owner claim that misses an operation of its own,
+ * before the run it belongs to begins: met after the switch, it would leave
+ * a switched machine with a run no resume can finish. Any other failure of
+ * the claim is passed over there, so it is here.
+ */
+function requireDreamOwnerClaim(store: StoreHandle, agent: string, host: StoreMigrationHost): void {
+  if (!namedAgent(agent)) return;
+  try {
+    host.claimDreamOwner(store, agent, { writer: agent, authority: "human", check: true });
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
   }
 }
 
@@ -626,6 +647,7 @@ export function finishInterruptedSwitch(
   );
   const seen = readInterruptedSwitch(vault, at, store);
   if (seen === null) return false;
+  requireDreamOwnerClaim(store, agent, host);
   const runId = seen.state.run_id;
   const gateVault = seen.same ? vault : (seen.original ?? vault);
   holdGateFor(gateVault, at, runId, { takeOver: (held) => held.startsWith(MIGRATION_RUN_PREFIX) });
@@ -775,6 +797,8 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   const { at } = options;
   requireMigrationSite(at, "the store migration");
   let store = openMigrationStore(vault, options.at);
+  const agent = options.agent ?? at.agent();
+  requireDreamOwnerClaim(store, agent, host);
   let checked: BeforeGate;
   try {
     checked = beforeGate(vault, store, options);
@@ -801,7 +825,6 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
   const previous = checked.previous;
   let dir = migrationDir(store);
 
-  const agent = options.agent ?? at.agent();
   const now = new Date().toISOString();
   const resuming = options.resume === true && previous?.phase === "in-progress";
   let state: MigrationState = {
@@ -861,6 +884,7 @@ export function runMigration(vault: string, options: MigrationOptions): Migratio
     // run, or brought a done record in the meantime.
     ({ store, checked } = underGate(vault, store, options, checked));
     dir = migrationDir(store);
+    closeRunRecords(dir);
     const { plan, later, ownDone, wait } = checked;
     const cohort = plan.devices.cohort.map((d) => d.device);
     // A resumed run that already backed up reports the backup it took.

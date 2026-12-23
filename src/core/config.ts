@@ -2553,7 +2553,7 @@ export function machinePlace<Root>(
     vault: () => resolveVault(configPath),
     device: () => {
       try {
-        return resolveDeviceId();
+        return resolveDeviceId(configPath);
       } catch {
         return "";
       }

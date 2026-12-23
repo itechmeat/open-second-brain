@@ -93,6 +93,8 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
     claimViewWriter: (store, options) => claimViewWriter(store, options),
     readViewWriter: (store) => readViewWriter(store),
-    claimDreamOwner: (store, agent, options) => claimDreamOwner(store, agent, options),
+    // The claim takes no operation from a caller, so its check has nothing to miss.
+    claimDreamOwner: (store, agent, { check, ...options }) =>
+      check === true ? null : claimDreamOwner(store, agent, options),
   };
 }

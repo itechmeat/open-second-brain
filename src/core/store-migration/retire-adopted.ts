@@ -20,6 +20,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 import { appendRecord } from "../store/appender.ts";
 import { AUTHORITY_FIELD } from "../store/constants.ts";
@@ -40,6 +41,24 @@ const PROCEDURAL_LANE = "procedural-memory";
 
 /** The entries that are machine state now, each adopted into the procedural folder of that state. */
 const ADOPTED = ["usage.jsonl", "graph.json", "hints.json"] as const;
+
+/**
+ * Refuse by name, before the first file leaves the vault, a reader of the
+ * procedural state that misses an operation of its own: after the move the
+ * removal could no longer be told. It is asked for the legacy file, which
+ * is read where it lies and never adopted. Any other failure is met again,
+ * and passed over, where the entries are retired.
+ */
+export function requireProceduralReader(
+  vault: string,
+  readProceduralState: RemovalOperations["readProceduralState"],
+): void {
+  try {
+    readProceduralState(vault, join(vault, BRAIN_PROCEDURAL_MEMORY_REL, ADOPTED[0]));
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
+  }
+}
 
 /**
  * Adopt the entries into this machine's state, then tombstone each one the

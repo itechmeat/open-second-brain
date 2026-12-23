@@ -14,6 +14,7 @@ import {
   AUTO_MIGRATION_OUTCOME,
   runAutoStoreMigration,
 } from "../../../src/core/store-migration/auto-worker.ts";
+import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
 import type { StoreMigrationHost } from "../../../src/core/store-migration/migration-host.ts";
 import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 import {
@@ -68,6 +69,19 @@ describe("an operation that misses one of its own, inside an automatic run", () 
     test(`${member}: the refusal leaves the run`, () => {
       const missing = new MissingOperationError("the caller misses the operation example");
       expect(() => runWith(member, missing, withStore)).toThrow(missing);
+    });
+
+    test(`${member}: the refusal leaves this machine unswitched, and the next whole run finishes`, () => {
+      const missing = new MissingOperationError("the caller misses the operation example");
+      expect(() => runWith(member, missing, withStore)).toThrow(missing);
+      if (withStore) expect(isDeviceSwitched(bench!.store(), "dev-a")).toBe(false);
+      const next = runAutoStoreMigration(bench!.vault, {
+        host: MIGRATION_HOST,
+        at: migrationSite(defaultConfigPath()),
+        settleMs: 0,
+        now: new Date(Date.now() + 48 * 60 * 60_000),
+      });
+      expect(next.outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
     });
 
     test(`${member}: another failure is answered as before`, () => {

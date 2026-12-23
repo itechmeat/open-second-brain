@@ -61,9 +61,9 @@ Each binding of a composer was replaced by a stand-in with the right type, one a
 
 ## Protocol evidence
 
-The migration takes its place from the caller, so the guards that ten of the seeded fault patches disable have new line numbers, and two of them (`gateHeld`, `oneRunnerPerVault`) new arguments. The patches were set again on the same guards. All 55 cases of `tests/verification/store-migration` pass, every check of `verify:models --only store-migration` has its expected word, and nothing else in the folder of the evidence changed.
+The migration takes its place from the caller, so the guards that ten of the seeded fault patches disable have new line numbers (six of them once more with the checks before the run and before the move), and two of them (`gateHeld`, `oneRunnerPerVault`) new arguments. The patches were set again on the same guards. All 55 cases of `tests/verification/store-migration` pass, every check of `verify:models --only store-migration` has its expected word, and nothing else in the folder of the evidence changed.
 
-The cases named for `retire-adopted.ts` and `auto-removal.ts` prove the check at the entry. Their rethrows have no case of their own.
+The rethrows of `retire-adopted.ts` and `auto-removal.ts` have their cases in `removal-operation-inside.test.ts`.
 
 ## Properties with their behaviour disabled
 
@@ -78,6 +78,22 @@ The cases named for `retire-adopted.ts` and `auto-removal.ts` prove the check at
 G1, G2 for a stopped migration, G4, G5, G6 for the failed write and G9 were each run the same way, and each failed.
 
 G3 states a limit. At the nine other entries a second check refuses the store as well, so taking out this one alone does not show there.
+
+**Steps that look again, and records of a run.** Each behaviour was removed alone in a copy of the tree; the test named failed on its own assertion.
+
+| Behaviour removed | Test that fails |
+| --- | --- |
+| the comparison before an original is deleted (`removal.ts`) | `late-changes.test.ts`, the edited page |
+| the second look for a linked brain folder (`rollback.ts`) | the same file, the link |
+| the store the repair hands over (`lane-id-repair.ts`) | the same file, the repair |
+| the warning of the dream pass (`dream.ts`) | the same file, the dream pass |
+| the comparison of the store under the gate (`migrate.ts`) | the same file, the waiting migration |
+| the check of the procedural reader before the move | `removal-operation-inside.test.ts`, by hand and by the worker |
+| the name of a missing operation beside replaced versions | the same file |
+| the check of the dream owner claim before the run | `operation-inside-run.test.ts` |
+| the device of the given configuration (`config.ts`) | `store-migration-composers.test.ts` |
+| the removal of the old marker before the note (`freeze-carry.ts`) | `freeze-carried.test.ts` |
+| the mode of the journal, of the kept items, and the closing of older files | `owner-only-copies.test.ts` |
 
 ## Files that left, by traced point
 

@@ -57,6 +57,15 @@ A command, a hook or a worker that runs a writing operation of the module SHALL 
 - **WHEN** a dynamic import is added to a file of the module other than `open.ts`
 - **THEN** the door test fails and names the file
 
+### Requirement: The place is that of one configuration
+
+The place a caller composes for a configuration SHALL take the device, the store, the agent, the vault and the switches from that configuration, where no variable of the environment sets them.
+
+#### Scenario: A configuration that is not the default
+
+- **WHEN** the place is composed for a configuration that names another device than the default one
+- **THEN** the device it answers is the one of the given configuration
+
 ### Requirement: Dependencies follow the catalogue order
 
 No file of the module SHALL import a host module or a module after `core/store-migration` in the catalogue order. No file of a module before it SHALL import a file of the module.
@@ -79,6 +88,11 @@ Every operation of another module, every process fact and every resolved place t
 
 - **WHEN** the automatic worker, the update step, the late import, the legacy scan or the lane repair runs without an operation
 - **THEN** the refusal reaches the caller, and no outcome, problem line or absent result stands in its place
+
+#### Scenario: An operation that misses one of its own
+
+- **WHEN** the reader of the procedural state of a removal, or the dream owner claim of a migration, is present and misses an operation of its own
+- **THEN** the removal refuses by that name before the first file leaves the vault, also when a folder of replaced versions exists, and the migration refuses by that name before the machine is switched
 
 #### Scenario: The refusals the module had before
 
@@ -333,6 +347,39 @@ The removal SHALL refuse while any cohort device has neither switched nor been r
 - **WHEN** the removal runs with `--force` and a store shard of a cohort device cannot be read
 - **THEN** the removal refuses
 
+### Requirement: A step looks again right before it writes
+
+A removal SHALL delete an original only while it equals its archived copy. A rollback SHALL look for a linked brain folder again after its late import. The repair of lane ids SHALL write only into the store it read, and a dream pass whose repair failed SHALL name the reason in its summary. A migration whose store changed while it waited for its gate SHALL stop before its first write.
+
+#### Scenario: A page is edited after its copy was made
+
+- **WHEN** a page changes between its copy into the archive and the deletion of its original
+- **THEN** the removal stops, and the edited page is in the vault
+
+#### Scenario: The brain folder becomes a link during a rollback
+
+- **WHEN** the brain folder is replaced by a link to another folder while the rollback imports late writes
+- **THEN** the rollback refuses, and the other folder is unchanged
+
+#### Scenario: Another store is configured during a repair
+
+- **WHEN** the configured store changes between the read and the write of the lane id repair
+- **THEN** no record is written into either store
+
+#### Scenario: Another store is configured while a migration waits
+
+- **WHEN** the configured store changes while a migration waits for its gate
+- **THEN** the migration stops, no record lands in either store and the gate is open
+
+### Requirement: The records of a run are their owner's alone
+
+The journal of a migration names private items, and the kept unreadable items hold their raw text. Both SHALL be readable by their owner only from their first byte, where the file system has modes. A run or an import SHALL close the files an earlier release left open.
+
+#### Scenario: Files of an earlier release
+
+- **WHEN** a migration is resumed, or late writes are imported, and those files are readable by others
+- **THEN** only their owner can read them afterwards
+
 ### Requirement: Late legacy writes are imported exactly once
 
 A switched machine SHALL import each legacy line written after its switch exactly once, whether the file grew, was edited in the middle or was delivered twice. A file whose bytes read before no longer match their checksum SHALL be read whole. An edit in place that changes neither size nor times within one tick of the volume's clock is outside this promise and stated as an assumption.
@@ -380,6 +427,11 @@ A freeze SHALL stand on both sides of a migration and of its rollback until an o
 
 - **WHEN** a machine is frozen after its switch and the migration is rolled back
 - **THEN** the vault holds that marker and refuses content writes until `o2b brain unfreeze`
+
+#### Scenario: A freeze lifted between two stopped attempts
+
+- **WHEN** an attempt that carried the freeze is stopped, the freeze is lifted, and the next attempt is stopped while it carries
+- **THEN** the attempt after it leaves the machine without a freeze
 
 #### Scenario: A freeze lifted after the switch
 

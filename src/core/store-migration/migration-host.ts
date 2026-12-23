@@ -59,11 +59,15 @@ export interface StoreMigrationHost extends OwnerCopies {
   ): MigrationViewWriterClaim;
   /** Read the view writer role of a store. */
   readViewWriter(store: StoreHandle): { readonly writer: string | null };
-  /** Claim the dream owner role on the first machine that migrates. */
+  /**
+   * Claim the dream owner role on the first machine that migrates. With
+   * `check` it claims and writes nothing: it only refuses by name when it
+   * misses an operation of its own, before a run begins.
+   */
   claimDreamOwner(
     store: StoreHandle,
     agent: string,
-    options: { readonly writer: string; readonly authority: "human" },
+    options: { readonly writer: string; readonly authority: "human"; readonly check?: true },
   ): unknown;
 }
 
@@ -127,7 +131,10 @@ export interface RollbackOperations extends OwnerCopies {
 export interface RemovalOperations extends OwnerCopies {
   /** For the pages it writes back or imports. */
   readonly preferenceText: PreferenceBodies;
-  /** Read one procedural file of this machine, adopting the store's copy on the first read. */
+  /**
+   * Read one procedural file of this machine, adopting the store's copy on
+   * the first read. The legacy file itself, below the vault, is only read.
+   */
   readonly readProceduralState: (vault: string, path: string) => string | null;
 }
 

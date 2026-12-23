@@ -28,7 +28,9 @@
 
 import {
   appendFileSync,
+  chmodSync,
   closeSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -62,10 +64,14 @@ import {
 } from "./journal-scope.ts";
 import { migratedMark, writtenWhileSwitched } from "./migration-records.ts";
 import { SpillMap, type MigrationScratch, type ReadonlySpillMap } from "./spill-map.ts";
-import { MIGRATION_STATE_DIR } from "../state/layout.ts";
+import { MIGRATION_BACKUP_DIR, MIGRATION_STATE_DIR } from "../state/layout.ts";
 import type { HeldStore } from "./place.ts";
 
 const JOURNAL_FILE = "journal.jsonl";
+/** The items no import could read, raw, in the backup folder (`backup.ts`). */
+export const UNPARSEABLE_FILE = "unparseable.jsonl";
+/** The journal names private items and the kept ones hold them: their owner's alone. */
+export const RUN_RECORD_MODE = 0o600;
 /** The run state file in the migration folder. */
 export const MIGRATION_STATE_FILE = "state.json";
 const STATE_FILE = MIGRATION_STATE_FILE;
@@ -359,6 +365,23 @@ export function readJournal(
   return out;
 }
 
+/**
+ * Close the journal and the kept unreadable items to everyone but their
+ * owner: earlier releases wrote them with the mode of any other file, and no
+ * folder above them has to be closed. Called once this machine's run or
+ * import is the only one. A file system without modes keeps what it has.
+ */
+export function closeRunRecords(dir: string): void {
+  for (const path of [join(dir, JOURNAL_FILE), join(dir, MIGRATION_BACKUP_DIR, UNPARSEABLE_FILE)]) {
+    try {
+      const stat = lstatSync(path, { throwIfNoEntry: false });
+      if (stat?.isFile() === true && (stat.mode & 0o077) !== 0) chmodSync(path, RUN_RECORD_MODE);
+    } catch {
+      // Not this account's file, or no modes here.
+    }
+  }
+}
+
 export function appendJournal(dir: string, row: JournalRow): void {
   appendJournalRows(dir, [row]);
 }
@@ -367,7 +390,9 @@ export function appendJournal(dir: string, row: JournalRow): void {
 export function appendJournalRows(dir: string, rows: ReadonlyArray<JournalRow>): void {
   if (rows.length === 0) return;
   mkdirSync(dir, { recursive: true });
-  appendFileSync(join(dir, JOURNAL_FILE), rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+  appendFileSync(join(dir, JOURNAL_FILE), rows.map((row) => `${JSON.stringify(row)}\n`).join(""), {
+    mode: RUN_RECORD_MODE,
+  });
 }
 
 /**

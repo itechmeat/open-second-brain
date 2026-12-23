@@ -9,11 +9,13 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
@@ -101,6 +103,35 @@ const noted = (a: Machine): string | null | undefined => {
   if (read.kind !== "state") throw new Error("no migration state");
   return read.state.freeze;
 };
+
+test("a freeze lifted between two attempts stays lifted when the second is stopped too", () => {
+  const base = mkdtempSync(join(tmpdir(), "o2b-freeze-twice-"));
+  try {
+    const vault = join(base, "vault");
+    const dir = join(base, "migration");
+    const inVault = join(vault, ...FREEZE_MARKER_REL.split("/"));
+    const onDevice = join(dir, "local", ...FREEZE_MARKER_REL.split("/"));
+    mkdirSync(dirname(inVault), { recursive: true });
+    writeFileSync(inVault, OF_ANOTHER);
+    let state: string | null | undefined;
+    const note = (print: string | null): void => {
+      state = print;
+    };
+    expect(carryFreezeToDevice(vault, dir, "dev-a", state, note)).toBe(true);
+    // The first attempt ends here; the person lifts the freeze.
+    rmSync(inVault);
+    expect(() =>
+      carryFreezeToDevice(vault, dir, "dev-a", state, (print) => {
+        note(print);
+        throw new Error("stopped by the test");
+      }),
+    ).toThrow("stopped by the test");
+    expect(carryFreezeToDevice(vault, dir, "dev-a", state, note)).toBe(false);
+    expect(existsSync(onDevice)).toBe(false);
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
 
 describe("the migration", () => {
   test("a frozen brain comes out frozen, by the same marker, and unfreeze lifts it", async () => {

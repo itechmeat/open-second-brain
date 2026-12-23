@@ -75,6 +75,7 @@ A declared unit may keep no edge to an inner file of a declared module, and six 
 | Two vaults on one store have their own watermark and throttle | second | `two-vault-throttle.test.ts` |
 | One removal marker for each vault; a torn marker, `rollback.json` or `removal.json` is told from an absent one; a cut log row does not swallow the next; a damaged snapshot falls back to the kept copy | second | `torn-records.test.ts` |
 | A freeze survives the migration and the rollback, whether or not its marker can be read; a freeze that was lifted does not return | part 1, a change of its own before the ports | `freeze-carried.test.ts` |
+| A page edited after its copy was made is not deleted; a brain folder that becomes a link during a rollback, another store configured during a repair or while a migration waits stop the step | held before, without a test until part 1 | `late-changes.test.ts` |
 | A token revoked or rotated on the switched machine does not become valid by a rollback, also when the machine kept a map of its own | part 1, as above | `device-config.test.ts` |
 
 **Without a test.** Section 1 of the tasks writes these on the merged corrections, before other files of the unit change. G7 and G8 describe the state after the ports and are written with each port.
@@ -93,7 +94,7 @@ A declared unit may keep no edge to an inner file of a declared module, and six 
 
 A property that turns out not to hold is stated here with its result and repaired before the slices that touch its file.
 
-**Rows and journals appended in place.** `journal.jsonl`, `rollback-journal.jsonl`, `unparseable.jsonl` and the exported log shards are appended; the exported pages are written whole again on each resume. The contract page lists them.
+**Rows and journals appended in place.** `journal.jsonl`, `rollback-journal.jsonl` and the exported log shards are appended; `unparseable.jsonl` and the exported pages are written whole again on each resume. The contract page lists them.
 
 **Mixed code during a run.** Today a process has loaded the whole run before it starts. With lazy groups, an update of the installed files during a long run could load a file of another release after the first write. Therefore each command and each worker awaits all groups and all operations of its run before it calls the entry point, and `update` awaits them before it changes any installation. Inside the unit there is no dynamic import. The door test pins this, and a route test runs each write command with the source tree made unreadable once its operations are loaded.
 
@@ -148,6 +149,8 @@ Three rules decide every catch:
 1. **Entry.** An entry point checks all members its run needs in its first statement: before any `try`, before an early answer such as the skipped `update`, and before any read or write such as the cleaning of scratch files at the import lock.
 2. **Inside the unit.** A catch around a call that takes a port rethrows `MissingOperationError` first. What it absorbs for another reason stays absorbed.
 3. **Outside.** A caller that absorbs failures for its reader checks the members it hands over at its own entry, before its blocks of best effort. A reader that composes the place itself (`machinePlace`, `processFacts`) hands over every member and needs no check. A missing operation of another module leaves the doctor, the status and the notices by name: the search capability decides that, and its catches are kept. Any other failure still costs one block, and a hook still ends without an error. `tests/contract/search-refusals.test.ts` holds both for each of the three.
+
+Two operations run late and are asked before the run begins: the reader of the procedural state before the first file leaves the vault (`requireProceduralReader`), and the dream owner claim before the gate, by its option `check`, which writes nothing. A refusal met after the move or after the switch would leave a removal nobody is told of, or a switched machine whose run no resume can finish.
 
 `requireMigrationHost`, `requireDetachedLauncher`, `requireOwnerProtection` and `requirePlatformDirsEnv` raise other errors today. They raise `MissingOperationError` or a subclass of it, with the same messages. That class is a `TypeError`, and it arrives with `search-door`.
 

@@ -1,19 +1,25 @@
 /**
  * The reading of the procedural state inside a removal: a refusal for a
  * missing operation of its own leaves the removal by name, by hand and
- * from the worker. Any other failure leaves the store record live and the
+ * from the worker, before anything left the vault. Any other failure leaves the store record live and the
  * removal finishes.
  */
 
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
+import { readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
+import { migrationDir } from "../../../src/core/store-migration/journal.ts";
+import { LEGACY_ARCHIVE_DIR } from "../../../src/core/store-migration/removal.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { removeLegacy, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
+import { treeOf } from "./fixtures/stopped-fs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -77,7 +83,39 @@ describe.each(Object.entries(REMOVALS))("%s", (_name, remove) => {
   test("a missing operation leaves it by name", () => {
     const missing = new MissingOperationError("the caller misses the operation example");
     const a = switchedAlone();
+    const tree = treeOf(a.vault);
     expect(() => remove(a.vault, missing)).toThrow(missing);
+    // Nothing moved and nothing on record: the next run, whole, does it all and says so.
+    expect(treeOf(a.vault)).toEqual(tree);
+    expect(a.records().filter((r) => r.kind === "legacy-tree-removed")).toEqual([]);
+    expect(existsSync(join(migrationDir(a.store()), "removal.json"))).toBe(false);
+    expect(readMigrationGate()).toBeNull();
+    const next = runAutoLegacyRemoval(a.vault, {
+      at: { ...migrationSite(), autoLegacyRemoval: () => true },
+      now: new Date(Date.now() + 3 * 60 * 60_000),
+    });
+    expect(next?.outcome).toBe("removed");
+    expect(a.records().filter((r) => r.kind === "lane-entry-remove")).toHaveLength(1);
+  });
+
+  test("a missing operation keeps its name beside a folder of replaced versions, and names it", () => {
+    const missing = new MissingOperationError("the caller misses the operation example");
+    const a = switchedAlone();
+    // A removal that stopped after it had replaced a page in its archive.
+    const at = "2026-11-08T10:00:00.000Z";
+    const archive = join(a.store().deviceStateDir, LEGACY_ARCHIVE_DIR, at.replace(/[:.]/g, "-"));
+    const kept = join(`${archive}.replaced`, "Brain", "preferences", "pref-old.md");
+    mkdirSync(archive, { recursive: true });
+    mkdirSync(dirname(kept), { recursive: true });
+    writeFileSync(kept, "An earlier version.\n");
+    writeFileSync(
+      join(migrationDir(a.store()), "removal.json"),
+      `${JSON.stringify({ vault: a.vault, at, archive, tree_already_left: false, roots: [] })}\n`,
+    );
+    const tree = treeOf(a.vault);
+    expect(() => remove(a.vault, missing)).toThrow(missing);
+    expect(missing.message).toContain(`${archive}.replaced`);
+    expect(treeOf(a.vault)).toEqual(tree);
   });
 
   test("another failure leaves the record live and it finishes", () => {

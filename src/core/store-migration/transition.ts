@@ -33,7 +33,7 @@ import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { acquireProcessLock } from "../store/process-lock.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { convertPass, dualWritePool, type ConvertHooks } from "./convert.ts";
-import { loadJournalAndUnmarked, migrationDir } from "./journal.ts";
+import { closeRunRecords, loadJournalAndUnmarked, migrationDir } from "./journal.ts";
 import { MigrationScratch, SCRATCH_DIR, sweepDeadScratch } from "./spill-map.ts";
 import { gcHint } from "../store/gc-hint.ts";
 import { journalScopeFor } from "./backup.ts";
@@ -103,6 +103,7 @@ export function importLateLegacyWrites(
   const dir = migrationDir(store);
   const release = acquireTransitionImportLock(dir, at, options.waitMs);
   try {
+    closeRunRecords(dir);
     // `vaultId` is the vault's marker id, read by the caller before the
     // removal moved the marker into its archive with the rest of the tree.
     const scope = journalScopeFor(options.identityOf ?? vault, store.device, dir, vaultId);
