@@ -434,9 +434,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "the lint and orphans views keep only the findings whose named pages (path, or the source " +
-      "and target of a blocked link) pass reachView, and below local reach stats counts the same " +
-      "kept findings; graph, explain_type, active_pack and packs read the schema pack and its " +
-      "token usage counts, never a page path, title or body. Swept in through schema-admin.ts.",
+      "and target of a blocked link) pass reachView; below local reach the report behind lint, " +
+      "stats, orphans and explain_type scans only the pages the caller may read and the log " +
+      "entries logEntryAtReach shows it, so its usage counts and its verdict on an unused " +
+      "declaration come from them alone; graph, active_pack and packs read the schema pack, " +
+      "never a page path, title or body. Swept in through schema-admin.ts.",
   },
   {
     surface: "schema_apply_mutations",
@@ -708,9 +710,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "view=timeline, view=belief_evolution and view=concept_synthesis answer at the caller's " +
-      "reach (analytics-tools.ts via reach-events.ts): a timeline event naming a record the " +
-      "caller cannot read under its pref- or ret- spelling is dropped before the limit and the " +
-      "total, a shared dream is kept while one transition is readable; a belief-evolution row " +
+      "reach (analytics-tools.ts via reach-events.ts): a log entry naming a record the " +
+      "caller cannot read, by any key and under its pref- or ret- spelling, never becomes an " +
+      "event, so it moves neither the limit nor the total, a shared dream is kept while one transition is readable; a belief-evolution row " +
       "is asked over every record it names and a refused pref_id target answers as an absent " +
       "one; a concept-synthesis linker or mention from an unreadable page is dropped and a " +
       "refused target answers as an empty cluster. Residual: view=attention_flows and " +

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import type {
   ClaimsSchemaAdminGroup,
   SchemaMutation,
@@ -9,6 +11,9 @@ import { searchConfigOperations } from "./rule-claims-operations.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { WriteRefusedError } from "../core/rules/write-disposition.ts";
+import { logEntryAtReach } from "../core/brain/log-events-at-reach.ts";
+import { listLogDates, readLogDay } from "../core/brain/log-jsonl.ts";
+import { brainDirs } from "../core/brain/paths.ts";
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { MCPError } from "./protocol.ts";
@@ -96,6 +101,28 @@ function visibleFindings<T extends SchemaReportFinding>(
 // Read-side handlers behind the consolidated `schema_inspect` views.
 // The per-view alias tools were removed in 1.0.0 (tombstones in
 // `REMOVED_TOOLS`, src/mcp/tools.ts).
+/**
+ * The caller as the reader of a schema report, below local reach: a count,
+ * a verdict on an unused declaration and a finding are then taken over the
+ * pages and the log entries it may read.
+ */
+function schemaReader(ctx: ServerContext): Pick<SchemaReportReads, "reader"> {
+  const view = reachView(ctx.vault, contextReach(ctx));
+  if (view.filtersNothing) return {};
+  return {
+    reader: {
+      visible: view.visible,
+      entryAtReach: (entry) => logEntryAtReach(view, entry),
+      dayFileEntries: function* (vault) {
+        for (const date of listLogDates(vault)) {
+          const path = join(brainDirs(vault).log, `${date}.md`);
+          for (const entry of readLogDay(vault, date).entries) yield { path, entry };
+        }
+      },
+    },
+  };
+}
+
 /** The schema operations the views read from the handler that loads them. */
 type SchemaInspectReads = Pick<
   ClaimsSchemaAdminGroup,
@@ -212,6 +239,7 @@ function toolSchemaInspect(
       return await handler(ctx, args, schemaReads, {
         ...SCHEMA_REPORT_READS,
         loadBrainConfig: settings.loadBrainConfig,
+        ...schemaReader(ctx),
       });
     } finally {
       policy.close();
