@@ -375,7 +375,7 @@ o2b brain payload - Read, list, and collect externalized session payloads:
   brain payload list  List stored and missing payloads with reference counts
       flags: --vault --json
   brain payload gc    Remove unreferenced payloads (dry-run by default)
-      flags: --vault --apply --json
+      flags: --vault --apply --ignore-unread --json
 
 o2b brain rules - Whom the confirmed rules are about: list the unclassified ones, or classify rules as the owner:
   brain rules unclassified  List the confirmed rules no subject classifies yet
@@ -556,7 +556,7 @@ o2b state - In-vault state surface verbs:
   state migrate   Plan (or, with --apply --yes, perform) a digest-bound move of the vault's state to another directory
       flags: --to --vault --config --dry-run --apply --yes --json
   state rollback  Restore a migration's manifest-bound files whose digests still match, refusing anything changed since
-      flags: --from --to --dry-run --apply --yes --json
+      flags: --from --to --config --dry-run --apply --yes --json
 
 o2b store - Brain store verbs:
   store init             Create the brain store (both partitions, or --partitions shared), or complete a half-created one

@@ -12,25 +12,47 @@
  */
 
 import { isUtf8 } from "node:buffer";
+import { createHash } from "node:crypto";
 import {
+  accessSync,
   closeSync,
+  constants,
   existsSync,
   fchmodSync,
+  fchownSync,
   fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
   renameSync,
+  statSync,
+  type Stats,
   unlinkSync,
   writeSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 export interface AtomicWriteOptions {
-  /** File mode for the new inode; omitted callers keep the existing 0644 default. */
+  /**
+   * File mode for the new inode, whatever the target had. Omitted, a file
+   * that exists keeps its own access ({@link keepAccess}) and a new one
+   * gets `newFileMode`.
+   */
   readonly mode?: number;
+  /** Mode of a file that did not exist; 0644 when omitted. */
+  readonly newFileMode?: number;
+  /**
+   * Write through a symbolic link: the link stays and the file it names is
+   * replaced ({@link linkedFile}). Off by default, where the rename
+   * replaces the link itself by a file.
+   */
+  readonly followLink?: boolean;
   /**
    * Give the new inode exactly `mode`, past the umask, before its first
    * byte, for callers that keep a file's own permissions. It is created no
@@ -71,6 +93,174 @@ export interface AtomicWriteOptions {
    * pin it with.
    */
   readonly retry?: RenameRetrySeams;
+}
+
+/**
+ * How a file that belongs to another program is written (a host's
+ * configuration): it may hold keys of other servers, and a person may keep
+ * it elsewhere behind a symbolic link. The link stays, an existing file
+ * keeps its mode, and a new one is private.
+ */
+export const HOST_FILE_WRITE: AtomicWriteOptions = Object.freeze({
+  followLink: true,
+  newFileMode: 0o600,
+});
+
+/** Mode of the temporary file until its content is whole, when it replaces an existing file. */
+const PRIVATE_MODE = 0o600;
+
+/** Links followed before a chain counts as a loop, the bound Linux uses. */
+const LINK_CHAIN_LIMIT = 40;
+
+/**
+ * The file a write to `path` lands in: `path` itself, or the end of the
+ * chain when it is a symbolic link, wherever that is. A link whose file is
+ * absent names the file to create, as opening it for writing would; when
+ * the folder of that file is absent too (an unmounted disk, a removed
+ * checkout) the write is refused rather than the folder invented.
+ *
+ * An existing file must also be readable. The caller merges into what it
+ * read, and a reader that takes an unreadable file for an empty one would
+ * replace everything in it.
+ */
+function linkedFile(path: string): string {
+  let file = path;
+  for (let depth = 0; isSymbolicLink(file); depth += 1) {
+    if (depth >= LINK_CHAIN_LIMIT) throw new Error(`too many symbolic links at ${path}`);
+    // A relative link counts from the real folder it lies in, and the
+    // system resolves the folder part: `..` after a linked folder leads out
+    // of the folder that link names, not back to where the link lies.
+    const to = readlinkSync(file);
+    if (namesDirectoryTarget(to)) {
+      throw new Error(
+        `${path} is a symbolic link whose target "${to}" is written as a directory, ` +
+          "not a regular file; nothing was written.",
+      );
+    }
+    const named = isAbsolute(to) ? to : `${realpathSync.native(dirname(file))}/${to}`;
+    const folder = dirname(named);
+    if (!existsSync(folder)) {
+      throw new Error(
+        `${path} is a symbolic link to ${named}, whose folder does not exist; nothing was ` +
+          "written. Restore the folder or remove the link, then retry.",
+      );
+    }
+    file = join(realpathSync.native(folder), basename(named));
+  }
+  const stat = statSync(file, { throwIfNoEntry: false });
+  if (stat !== undefined) {
+    // A device behind the link (`/dev/null`) must not become a file.
+    if (!stat.isFile()) throw new Error(`${file} is not a regular file; nothing was written.`);
+    accessSync(file, constants.R_OK);
+  }
+  return file;
+}
+
+/**
+ * The text of a host's configuration that is about to be changed; empty
+ * when there is none. One that exists and cannot be read is an error:
+ * taken for an empty one, an uninstall would report entries as removed
+ * that are still there.
+ */
+export function readHostFile(path: string): string {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT" && !hostFileExists(path)) return "";
+    throw err;
+  }
+}
+
+/**
+ * Whether a host's configuration is there. One that cannot be looked at (a
+ * folder that may not be entered, a link into a folder that is away) is an
+ * error: taken for a removed one, an uninstall would forget an install
+ * whose entries are still in it.
+ */
+export function hostFileExists(path: string): boolean {
+  return existsSync(linkedFile(path));
+}
+
+function isSymbolicLink(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+
+/**
+ * The pieces of a raw symbolic-link target, split at the separators of the
+ * running platform. On POSIX a backslash is an ordinary filename character.
+ */
+const LINK_SEPARATOR = process.platform === "win32" ? /[\\/]/ : "/";
+
+/** `target` split into its path segments, separator rules per platform. */
+export function linkTargetParts(target: string): string[] {
+  return target.split(LINK_SEPARATOR);
+}
+
+/**
+ * Whether a symbolic link's raw target names a directory: it ends in a
+ * separator or in `.` / `..`. Resolving such a target with `dirname` and
+ * `basename` would drop that requirement and let a link to `real/` or
+ * `real/.` (where `real` is a regular file) be written as `real`.
+ */
+function namesDirectoryTarget(target: string): boolean {
+  const last = linkTargetParts(target).at(-1);
+  return last === "" || last === "." || last === "..";
+}
+
+/**
+ * What an existing file at `target` grants, for the file that replaces it;
+ * null when there is none, or on Windows, where a mode says only
+ * "read-only" and a new file takes the access list of its folder.
+ */
+function accessOf(target: string): Stats | null {
+  if (process.platform === "win32") return null;
+  try {
+    const stat = statSync(target, { throwIfNoEntry: false });
+    return stat?.isFile() === true ? stat : null;
+  } catch {
+    return null; // Not reachable: the write itself reports why.
+  }
+}
+
+/**
+ * Give the open, still private file `fd` the access of the file it
+ * replaces. The group's bits are kept only with the group itself: under
+ * another group they would open the file to people the original was closed
+ * to. Members of a group that is lost count as "others" from then on, so
+ * others keep no right that group did not have. Never past the mode of the
+ * original: where a step is refused the file stays narrower. Only an
+ * original closed to its own owner opens, to the owner alone: what was just
+ * written must be readable to the one who wrote it. An access list
+ * is not visible here; where a file has one, the group bits read are the
+ * list's mask, and the group receives them.
+ */
+function keepAccess(fd: number, original: Stats): void {
+  let mode = original.mode & 0o777;
+  if ((mode & 0o400) === 0) mode |= PRIVATE_MODE;
+  const own = fstatSync(fd);
+  const sameOwner = own.uid === original.uid && own.gid === original.gid;
+  if (
+    !sameOwner &&
+    !tryChown(fd, original.uid, original.gid) &&
+    !tryChown(fd, own.uid, original.gid)
+  ) {
+    mode &= 0o700 | ((mode >> 3) & 0o007);
+  }
+  if ((own.mode & 0o777) === mode) return;
+  try {
+    fchmodSync(fd, mode);
+  } catch {
+    // A filesystem without modes, or one that refuses: private is safe.
+  }
+}
+
+function tryChown(fd: number, uid: number, gid: number): boolean {
+  try {
+    fchownSync(fd, uid, gid);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -193,17 +383,92 @@ export interface RenameRetrySeams {
 }
 
 /**
+ * The id line of a page the human view writer rendered
+ * (`view/pages.ts`, `view/topic-pages.ts`), at the start of any line: an
+ * owner may have put a property block or a title above it.
+ */
+const VIEW_PAGE_LINE_RE = /^\uFEFF?[ \t]*<!-- open-second-brain-view store=\S+ page=/mu;
+
+/** Whether `text` is a page of the human view, by the id line the view writer gives it. */
+export function isViewPageText(text: string): boolean {
+  return VIEW_PAGE_LINE_RE.test(text);
+}
+
+/**
+ * A write refused because its target is a page of the human view. The view
+ * reads every change of its pages as the owner's edit, with the owner's
+ * authority, so no other writer replaces one, whatever path, link or
+ * configuration led to it. The view writer itself does not write here
+ * (`view/page-io.ts`).
+ */
+export class ViewPageWriteError extends Error {
+  readonly code = "VIEW_PAGE" as const;
+  /** Absolute path of the page. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `${basename(path)} is a page of the human view, written by the view writer only: ` +
+        "a change there would count as the owner's edit. The write was refused and the page " +
+        "left as it is; record the change with the tool of what the page shows",
+    );
+    this.name = "ViewPageWriteError";
+    this.path = path;
+  }
+}
+
+/** Whether the file at `path` is a page of the human view; an absent or unreadable one is none. */
+export function isViewPageFile(path: string): boolean {
+  if (!path.toLowerCase().endsWith(".md")) return false;
+  try {
+    return isViewPageText(readFileSync(path, "utf8"));
+  } catch {
+    return false; // the write itself says what stands in its way
+  }
+}
+
+/** The read errors that say no page stands at a path: nothing, a folder, or a link to itself. */
+const NO_PAGE_CODES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EISDIR", "ELOOP"]);
+
+/**
+ * Throw {@link ViewPageWriteError} when the file at `target` is a page of the
+ * human view. A Windows sharing violation (a sync client that holds the page
+ * for a moment) is waited out as `seams` allow, and stops the write when it
+ * lasts, since the rename would wait it out too and replace the page. On
+ * POSIX a note without read permission is replaced as before: a writer clears
+ * its own note that way.
+ */
+function assertNotViewPage(target: string, seams: RenameRetrySeams = {}): void {
+  if (!target.toLowerCase().endsWith(".md")) return;
+  let text = "";
+  try {
+    withWindowsSharingRetry(() => {
+      text = readFileSync(target, "utf8");
+    }, seams);
+  } catch (err) {
+    if ((seams.platform ?? process.platform) !== "win32") return;
+    if (NO_PAGE_CODES.has((err as NodeJS.ErrnoException | null)?.code ?? "")) return;
+    throw err;
+  }
+  if (isViewPageText(text)) throw new ViewPageWriteError(target);
+}
+
+/**
  * Atomic overwrite. Returns `true` when it wrote, `false` when
- * `skipIfUnchanged` short-circuited an identical write.
+ * `skipIfUnchanged` short-circuited an identical write. An existing file
+ * keeps its access unless `mode` names another, and until the rename the
+ * temporary file is never open to anyone the original was closed to.
  */
 export function atomicWriteFileSync(
-  target: string,
-  contents: string,
+  path: string,
+  contents: string | Uint8Array,
   opts: AtomicWriteOptions = {},
 ): boolean {
+  const target = opts.followLink === true ? linkedFile(path) : path;
   const expected = opts.expectBefore;
   if (expected !== undefined) assertExpectedBefore(target, expected);
   if (opts.skipIfUnchanged && isUnchanged(target, contents)) return false;
+  assertNotViewPage(target, opts.retry);
   withTempFile(
     target,
     contents,
@@ -218,21 +483,105 @@ export function atomicWriteFileSync(
       // again before each attempt.
       renameWithRetry(tmpPath, target, opts.retry, opts.beforeRename);
     },
-    opts.mode,
+    opts.mode ?? accessOf(target) ?? opts.newFileMode ?? 0o644,
     undefined,
     opts.exactMode,
   );
   return true;
 }
 
+/** Bytes read and written per step of {@link atomicCopyFileSync}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/**
+ * Atomic overwrite of `target` with the bytes of the file `source`, copied
+ * in steps: the memory it takes does not grow with the file. The temp file
+ * beside the target has `mode` before its first byte. With `expectBefore:
+ * null` the finished copy is linked into place, so a file made at any moment
+ * before that is never replaced. Where the link is refused for any reason but
+ * a file that is there (what a file system without hard links answers differs
+ * by platform), a rename right after a last look takes its place, and only a
+ * file made between those two could be replaced. Returns the SHA-256 (hex) of
+ * the bytes written, which tells this copy from a later edit of `target`.
+ */
+export function atomicCopyFileSync(
+  source: string,
+  target: string,
+  opts: Pick<AtomicWriteOptions, "mode" | "exactMode" | "expectBefore"> = {},
+): string {
+  const expected = opts.expectBefore;
+  if (expected !== undefined) assertExpectedBefore(target, expected);
+  const written = createHash("sha256");
+  const copy = (out: number): void => {
+    const from = openSync(source, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(from, chunk, 0, chunk.length, null);
+        if (read === 0) return;
+        const bytes = chunk.subarray(0, read);
+        written.update(bytes);
+        writeAll(out, bytes);
+      }
+    } finally {
+      closeSync(from);
+    }
+  };
+  withTempFile(
+    target,
+    copy,
+    (tmpPath) => {
+      if (expected === null && linkedInto(tmpPath, target)) return;
+      renameWithRetry(tmpPath, target, {}, () => {
+        if (expected !== undefined) assertExpectedBefore(target, expected);
+      });
+    },
+    opts.mode ?? accessOf(target) ?? 0o644,
+    undefined,
+    opts.exactMode,
+  );
+  return written.digest("hex");
+}
+
+/**
+ * Give the finished `tmpPath` the name `target` unless something has it
+ * (`FileDriftError`). False when no hard link could be made here.
+ */
+function linkedInto(tmpPath: string, target: string): boolean {
+  try {
+    linkSync(tmpPath, target);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | null)?.code === FILE_EXISTS_CODE) {
+      throw new FileDriftError(target);
+    }
+    return false;
+  }
+  try {
+    unlinkWithRetry(tmpPath);
+  } catch {
+    // the copy is in place; a walk knows the leftover name (`isAtomicWriteTemp`)
+  }
+  return true;
+}
+
+/** Write all of `bytes` at the file position of `fd`. */
+function writeAll(fd: number, bytes: Uint8Array): void {
+  let written = 0;
+  while (written < bytes.byteLength) {
+    written += writeSync(fd, bytes, written, bytes.byteLength - written);
+  }
+}
+
 /**
  * True when `target` exists and already holds byte-identical `contents`. A
  * read error is treated as "changed" so a genuine write still proceeds.
  */
-function isUnchanged(target: string, contents: string): boolean {
+function isUnchanged(target: string, contents: string | Uint8Array): boolean {
   if (!existsSync(target)) return false;
   try {
-    return readFileSync(target, "utf8") === contents;
+    return typeof contents === "string"
+      ? readFileSync(target, "utf8") === contents
+      : readFileSync(target).equals(contents);
   } catch {
     return false;
   }
@@ -335,6 +684,8 @@ export interface AtomicWriteTextOptions {
    * hook's).
    */
   readonly deadline?: { readonly at: number; readonly now?: () => number };
+  /** Write through a symbolic link, as {@link AtomicWriteOptions.followLink}. */
+  readonly followLink?: boolean;
 }
 
 /**
@@ -345,13 +696,20 @@ export interface AtomicWriteTextOptions {
  * `skipIfUnchanged` short-circuited an identical write.
  */
 export function atomicWriteText(
-  targetPath: string,
+  path: string,
   candidate: string,
   opts: AtomicWriteTextOptions = {},
 ): boolean {
   opts.validate?.(candidate);
+  const targetPath = opts.followLink === true ? linkedFile(path) : path;
   if (opts.skipIfUnchanged && isUnchanged(targetPath, candidate)) return false;
   const deadline = opts.deadline;
+  // The one clock of the deadline: the page read, the rename and the directory flush.
+  const clock = deadline?.now ?? Date.now;
+  assertNotViewPage(
+    targetPath,
+    deadline === undefined ? {} : { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
+  );
   withTempFile(
     targetPath,
     candidate,
@@ -360,13 +718,12 @@ export function atomicWriteText(
         renameWithRetry(tmpPath, targetPath);
         return;
       }
-      const now = deadline.now ?? Date.now;
       renameWithRetry(
         tmpPath,
         targetPath,
-        { now, budgetMs: Math.max(0, deadline.at - now()) },
+        { now: clock, budgetMs: Math.max(0, deadline.at - clock()) },
         () => {
-          if (now() >= deadline.at) {
+          if (clock() >= deadline.at) {
             throw new Error(`the deadline passed before ${targetPath} was renamed into place`);
           }
         },
@@ -375,7 +732,7 @@ export function atomicWriteText(
     opts.mode ?? 0o600,
     // A rename slow enough to pass the deadline still wrote the file: the
     // directory flush after it is not started.
-    deadline === undefined ? undefined : () => (deadline.now ?? Date.now)() < deadline.at,
+    deadline === undefined ? undefined : () => clock() < deadline.at,
   );
   return true;
 }
@@ -557,7 +914,7 @@ function findFileAlreadyExists(err: unknown, accept: (node: object) => boolean):
  */
 export function atomicCreateFileSyncExclusive(
   target: string,
-  contents: string,
+  contents: string | Uint8Array,
   opts: AtomicCreateExclusiveOptions = {},
 ): void {
   withTempFile(
@@ -599,17 +956,20 @@ export interface AtomicCreateExclusiveOptions {
 const NAME_MAX_BYTES = 255;
 
 /**
- * Internal helper: write `contents` to a sibling temp file (atomic + fsynced),
+ * Internal helper: write `contents` (bytes, or a step that writes them to
+ * the open file) to a sibling temp file (atomic + fsynced),
  * then call `commit` to attach the temp inode to the final path. The temp
  * file is unlinked on any failure; durability fsync of the parent directory
  * is best-effort after a successful commit, and skipped when `flushDir`
  * answers `false` (a caller whose deadline passed during the commit).
+ * `access` is the mode of the file, or the existing file whose access it
+ * takes over; then it is private until its content is whole.
  */
 function withTempFile(
   target: string,
-  contents: string,
+  contents: string | Uint8Array | ((fd: number) => void),
   commit: (tmpPath: string) => void,
-  mode: number = 0o644,
+  access: number | Stats,
   flushDir?: () => boolean,
   exactMode = false,
 ): void {
@@ -629,13 +989,13 @@ function withTempFile(
   let fd: number | null = null;
   let committed = false;
   try {
-    fd = openSync(tmpPath, "wx", mode);
-    if (exactMode && (fstatSync(fd).mode & 0o7777) !== mode) fchmodSync(fd, mode);
-    const buf = Buffer.from(contents, "utf8");
-    let written = 0;
-    while (written < buf.byteLength) {
-      written += writeSync(fd, buf, written, buf.byteLength - written);
+    fd = openSync(tmpPath, "wx", typeof access === "number" ? access : PRIVATE_MODE);
+    if (exactMode && typeof access === "number" && (fstatSync(fd).mode & 0o7777) !== access) {
+      fchmodSync(fd, access);
     }
+    if (typeof contents === "function") contents(fd);
+    else writeAll(fd, typeof contents === "string" ? Buffer.from(contents, "utf8") : contents);
+    if (typeof access !== "number") keepAccess(fd, access);
     fsyncSync(fd);
     closeSync(fd);
     fd = null;

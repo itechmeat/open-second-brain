@@ -11,7 +11,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -396,5 +396,18 @@ describe("planUpgrade / applyUpgrade — preference principle repair", () => {
       configPath: defaultConfigPath(),
     });
     expect(res2.files_updated).toEqual([]);
+  });
+
+  test("a corrupted page that cannot be edited safely is named, not pending, and left alone", () => {
+    const path = writeCorruptedPref("broken");
+    const text = readFileSync(path, "utf8").replace(/^(principle: .*)$/m, "$1 # mine");
+    writeFileSync(path, text);
+    const plan = planUpgrade(vault);
+    const [row] = plan.files.filter((f) => f.path.startsWith(PREF_DIR));
+    expect(row).toMatchObject({ path: `${PREF_DIR}/pref-broken.md`, status: "noop" });
+    expect(row!.notRepaired).toContain('"principle"');
+    expect(plan.pending).toBe(0);
+    applyUpgrade(vault, { agent: "claude-dev-agent", configPath: defaultConfigPath() });
+    expect(readFileSync(path, "utf8")).toBe(text);
   });
 });

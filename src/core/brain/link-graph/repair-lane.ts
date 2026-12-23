@@ -24,6 +24,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { isViewPageFile } from "../../fs-atomic.ts";
 import {
   MAINTENANCE_LANE_REACH,
   requirePlatformDirsEnv,
@@ -36,10 +37,14 @@ import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath, ensureInsideVault } from "../../path-safety.ts";
 import {
   EXCLUDED_DIRS,
+  editFrontmatterText,
   extractWikilinks,
+  FrontmatterEditError,
   listVaultPages,
   parseFrontmatter,
-  writeFrontmatterAtomic,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
 } from "../../vault.ts";
 import { listContinuityRecords } from "../../audit/continuity/store.ts";
 import type { ClaimsEntityScopeGroup } from "../../claims/index.ts";
@@ -97,12 +102,16 @@ export interface RepairCandidate {
 export type RepairAction =
   | "write"
   | "skip-existing"
+  /** The page cannot be changed without losing something; it is left as it is. */
+  | "skip-unsafe"
   | "skip-threshold"
   | "skip-inferred"
   | "skip-cap"
   | "skip-missing-source"
   | "skip-missing-target"
   | "skip-unsafe-path"
+  /** The source is a page of the human view, which only the view writer changes. */
+  | "skip-view-page"
   | "skip-null-endpoint-key"
   | "skip-ambiguous"
   /**
@@ -258,15 +267,26 @@ function existingEdgeKeys(abs: string): Set<string> {
   return keys;
 }
 
-function appendEdge(abs: string, target: string): void {
-  const [meta, body] = parseFrontmatter(abs);
+/**
+ * Add the edge to the note at `abs`, or with `apply` false only see that it
+ * can be added. False when the page cannot be changed without losing something.
+ */
+function appendEdge(abs: string, target: string, apply: boolean): boolean {
   const link = `- [[${canonicalNotePath(target)}]]`;
-  const hasSection = body.includes(REPAIR_SECTION_HEADING);
-  const trimmed = body.replace(/\s+$/u, "");
-  const nextBody = hasSection
-    ? `${trimmed}\n${link}\n`
-    : `${trimmed}\n\n${REPAIR_SECTION_HEADING}\n\n${link}\n`;
-  writeFrontmatterAtomic(abs, meta, nextBody, { overwrite: true });
+  try {
+    const raw = readPageForEdit(abs);
+    const [, body] = parseFrontmatterText(raw);
+    const eol = raw.includes("\r\n") ? "\r\n" : "\n";
+    const lines = body.includes(REPAIR_SECTION_HEADING)
+      ? [body, link]
+      : [body, "", REPAIR_SECTION_HEADING, "", link];
+    const next = editFrontmatterText(raw, {}, lines.join(eol));
+    if (apply) writeEditedPage(abs, raw, next);
+    return true;
+  } catch (err) {
+    if (err instanceof FrontmatterEditError) return false;
+    throw err;
+  }
 }
 
 /**
@@ -306,6 +326,7 @@ export function runRepairLane(
   // it writes, so a duplicate candidate later in the run is skip-existing and
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
+  const viewPageBySource = new Map<string, boolean>();
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
   let written = 0;
@@ -333,6 +354,15 @@ export function runRepairLane(
       decide("skip-missing-source");
       continue;
     }
+    let viewPage = viewPageBySource.get(candidate.source);
+    if (viewPage === undefined) {
+      viewPage = isViewPageFile(sourceAbs);
+      viewPageBySource.set(candidate.source, viewPage);
+    }
+    if (viewPage) {
+      decide("skip-view-page");
+      continue;
+    }
     const targetAbs = noteAbsPath(vault, candidate.target);
     if (targetAbs === null) {
       decide("skip-unsafe-path");
@@ -344,6 +374,11 @@ export function runRepairLane(
       // a materialisation, and a scaffold that could not run falls back
       // to the skip rather than writing an edge to a note that still does
       // not exist.
+      // Nor is one made for a source that could not take the edge.
+      if (scaffoldPort !== null && !appendEdge(sourceAbs, candidate.target, false)) {
+        decide("skip-unsafe");
+        continue;
+      }
       if (
         scaffoldPort === null ||
         !scaffoldMissingTarget(
@@ -387,7 +422,10 @@ export function runRepairLane(
       continue;
     }
 
-    if (apply) appendEdge(sourceAbs, candidate.target);
+    if (!appendEdge(sourceAbs, candidate.target, apply)) {
+      decide("skip-unsafe");
+      continue;
+    }
     linked.add(targetKey);
     written += 1;
     decide("write");

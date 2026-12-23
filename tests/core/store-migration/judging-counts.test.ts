@@ -11,8 +11,7 @@ import { afterEach, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import * as storePrivacy from "../../../src/core/store/store-privacy.ts";
 import * as catalogue from "../../../src/core/store-migration/catalogue.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { rollback } from "./fixtures/outcome.ts";
-import { removeLegacyTree } from "../../../src/core/store-migration/removal.ts";
+import { rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 

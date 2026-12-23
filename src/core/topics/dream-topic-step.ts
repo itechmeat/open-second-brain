@@ -3,6 +3,7 @@
  * of its step list by host or entry code.
  */
 
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import { describeTopicPlanning, runAutoTopicPlanning } from "./planning.ts";
 import type {
   DreamOptions,
@@ -103,6 +104,16 @@ export function withTopicPass(
 export function topicDreamPassStep(): DreamPassStep {
   return {
     name: "topics",
-    run: ({ summary, opts, stages, queue }) => withTopicPass(summary, opts, stages.topics, queue),
+    run: ({ summary, opts, vault, stages, queue }) => {
+      // A freeze or a migration that began since the pass did stops it here,
+      // before a topic is planned.
+      if (opts.dryRun !== true) {
+        assertStoreNativeWrite({
+          vault,
+          ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+        });
+      }
+      return withTopicPass(summary, opts, stages.topics, queue);
+    },
   };
 }

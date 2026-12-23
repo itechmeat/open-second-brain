@@ -408,14 +408,23 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "every snapshot archive by design.",
     },
     "src/core/brain/secrets/token-store.ts": {
-      calls: ["renameSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the tmp-plus-rename half of the per-agent MCP token store's write, which must " +
         "land at mode 0600 at creation, so no shared writer serves it. The store is " +
         "hash-at-rest by design: the bytes a rotation displaces are the previous hash " +
         "and non-secret prefix, never a credential, and overwriting them is the rotate " +
-        "or revoke doing its job. Custody state sits outside every snapshot archive.",
+        "or revoke doing its job. Custody state sits outside every snapshot archive. " +
+        "The removal drops only the empty new file that could not be restricted.",
+    },
+    "src/core/store-migration/local-state.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the copy of an accepted skill this run just placed in the vault's skills " +
+        "folder when it does not match its source and still holds the bytes this run wrote; " +
+        "the source stays.",
     },
 
     // --- Two-phase accept with a journalled rollback ---------------------
@@ -790,10 +799,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "maintains the worker lock, state and notice files in the device-local automatic migration folder through atomic renames, stale claim removal and empty folder pruning; no vault file is touched.",
     },
     "src/core/store-migration/backup.ts": {
-      calls: ["renameSync", "rmSync"],
+      calls: ["rmSync"],
       recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
-        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback renames a backed-up file, checked by hash, over its place in the vault; the verified current backup and manifest stay.",
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback puts a backed-up file, checked by hash, in its place in the vault through the shared atomic copy; the verified current backup and manifest stay.",
     },
     "src/core/runtime/device-config.ts": {
       calls: ["renameSync", "rmSync"],

@@ -12,10 +12,11 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { planAuthoredAtBackfill } from "../../../src/core/brain/authored-at-backfill.ts";
 import { parseSignal, writeSignal } from "../../../src/core/rules/signal.ts";
@@ -135,4 +136,25 @@ describe("planAuthoredAtBackfill", () => {
     expect(result.updated).toBe(0);
     expect(frontmatter(path)["authored_at"]).toBeUndefined();
   });
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)("a page it leaves as it is is named with the reason", () => {
+  const latin = oldSessionSignal("latin", "2026-05-20T10:00:00Z");
+  const closed = oldSessionSignal("closed", "2026-05-20T10:00:00Z");
+  appendFileSync(latin, Buffer.from([0xe9, 0x0a]));
+  const before = readFileSync(latin);
+  chmodSync(closed, 0o000);
+  try {
+    // The dry run names the same pages, and none of them as a candidate.
+    expect(planAuthoredAtBackfill(vault).candidates).toEqual([]);
+    const result = planAuthoredAtBackfill(vault, { apply: true });
+    expect(planAuthoredAtBackfill(vault).skipped).toEqual(result.skipped);
+    expect(result.updated).toBe(0);
+    expect(result.skipped.map((s) => s.path).toSorted()).toEqual([closed, latin].toSorted());
+    expect(result.skipped.find((s) => s.path === latin)?.reason).toContain("UTF-8");
+    expect(result.skipped.find((s) => s.path === closed)?.reason).toContain("EACCES");
+    expect(readFileSync(latin)).toEqual(before);
+  } finally {
+    chmodSync(closed, 0o600);
+  }
 });

@@ -196,6 +196,8 @@ export type NoteLifecycleErrorCode =
   /** A destination is required for this action, or forbidden for it. */
   | "destination_required"
   | "destination_forbidden"
+  /** A page or folder that may link to the subject could not be read. */
+  | "reference_scan_incomplete"
   /** The destination is already occupied. */
   | "destination_occupied"
   /** Source and destination are the same path. */
@@ -343,6 +345,9 @@ export type WriteBatchErrorCode =
   // covers a note carrying the read-only attribute, which the rewrite's
   // rename could not replace (see `refuseReadOnlyAttribute`).
   | "target_unreadable"
+  // The note holds other bytes than when this batch read it. A retry reads
+  // it again. `operations_written` says how many operations stand.
+  | "target_changed"
   // nothing-writes-silently, unit B. The target was read and the
   // frontmatter scanner reported a line it could not express as a
   // key/value pair or a list item, so that line is absent from the parsed

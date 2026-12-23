@@ -15,16 +15,39 @@
  * `status: "error"` so `--apply` refuses to half-merge.
  */
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  realpathSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { atomicWriteFileSync, fileMatchesExpected, isFileDrift } from "../fs-atomic.ts";
+import {
+  atomicWriteFileSync,
+  fileMatchesExpected,
+  isFileDrift,
+  linkTargetParts,
+} from "../fs-atomic.ts";
 import { digestVerifies, sealWithDigest } from "../integrity/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  parseFrontmatterText,
+  readPageForEdit,
+} from "../vault.ts";
 import { sanitisePrinciple } from "../brain/text/sanitize-principle.ts";
 import { defaultConfigPath, resolveAgentName } from "../config.ts";
 import { appendLogEvent } from "../brain/log.ts";
-import { brainConfigPath, brainManualPath, vaultRelative } from "../brain/paths.ts";
+import {
+  BRAIN_PREFERENCES_REL,
+  brainConfigPath,
+  brainDirs,
+  brainManualPath,
+  vaultRelative,
+} from "../brain/paths.ts";
 import {
   BrainConfigError,
   DEFAULT_BRAIN_CONFIG,
@@ -32,6 +55,7 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { takeSnapshot } from "../snapshots/snapshot-gate.ts";
+import { isSnapshotExcludedEntry } from "../snapshots/snapshot.ts";
 import { manualRevisionAhead, renderBrainManualFor } from "../brain/manifest.ts";
 import { isoSecond } from "../brain/time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
@@ -62,6 +86,8 @@ export interface UpgradeFilePlan {
   readonly error: string;
   /** Set only on a `noop` row for a file a newer template revision wrote. */
   readonly aheadRevision?: number;
+  /** Set only on a `noop` row for a page that needs a repair the upgrade cannot make safely. */
+  readonly notRepaired?: string;
 }
 
 export interface UpgradePlan {
@@ -265,6 +291,18 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   }
 
   const now = opts.now ?? new Date();
+  const escapingLinks = plan.files
+    .filter(
+      (file) => file.status === "update" && snapshotRefusesLink(vault, join(vault, file.path)),
+    )
+    .map((file) => file.path);
+  if (escapingLinks.length > 0) {
+    process.stderr.write(
+      `warning: the snapshot of this upgrade records symbolic links that escape the Brain tree ` +
+        `(${escapingLinks.join(", ")}); a rollback of this run will refuse the archive. ` +
+        "The upgrade replaces each named link with a regular file.\n",
+    );
+  }
   // Through the gate, not `createSnapshot` directly: the gate is what
   // enforces `snapshots.retention_count` (with this archive protected).
   // Calling `createSnapshot` here let upgrade archives bypass retention
@@ -282,7 +320,8 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
   for (const file of plan.files) {
     if (file.status !== "update") continue;
     try {
-      atomicWriteFileSync(join(vault, file.path), file.after, { expectBefore: file.before });
+      const target = managedTarget(vault, file);
+      atomicWriteFileSync(target, file.after, { expectBefore: file.before });
     } catch (err) {
       // A drift leaves the edit on disk, so its remedy must not destroy
       // it: no rollback at all, only a re-plan that reads the edit.
@@ -333,6 +372,89 @@ export function applyUpgrade(vault: string, opts: ApplyUpgradeOptions): UpgradeA
 }
 
 // ----- Internal helpers ----------------------------------------------------
+
+/**
+ * The file a planned update lands in: the path itself, or the referent
+ * when it is a symbolic link the snapshot covers. A kept link is relative
+ * (an absolute target is stored as such and refused on rollback) and its
+ * referent lies under `Brain/` outside the snapshot-excluded entries, so
+ * the snapshot holds that file and a rollback restores it. A link to any
+ * other place, or to nothing, is replaced by the file, and the snapshot
+ * holds the link. A preference page carries no check of its own, so its
+ * link is replaced.
+ */
+function managedTarget(vault: string, file: UpgradeFilePlan): string {
+  const path = join(vault, file.path);
+  if (file.before === null || file.path.startsWith(`${BRAIN_PREFERENCES_REL}/`)) return path;
+  // Gone since the plan: the compare of the write reports it.
+  if (!existsSync(path)) return path;
+  if (!lstatSync(path).isSymbolicLink()) return path;
+  const recorded = readlinkSync(path);
+  if (isAbsolute(recorded)) return path;
+  const brain = resolve(brainDirs(vault).brain);
+  // Walk the link text from its folder without normalising away a climb
+  // above `Brain/`: an out-and-back target is refused on rollback too.
+  // Managed files live directly under Brain/; a link below a folder is replaced.
+  const linkDir = relative(brain, dirname(path));
+  if (linkDir !== "") return path;
+  const segments: string[] = [];
+  for (const part of linkTargetParts(recorded)) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (segments.length === 0) return path;
+      segments.pop();
+    } else {
+      segments.push(part);
+      // A link on the way moves the referent past the lexical walk.
+      if (lstatSync(join(brain, ...segments), { throwIfNoEntry: false })?.isSymbolicLink()) {
+        return path;
+      }
+    }
+  }
+  if (segments.length === 0 || isSnapshotExcludedEntry(segments[0]!)) return path;
+  const rel = segments.join(sep);
+  const realBrain = realpathSync(brain);
+  const target = realpathSync(path);
+  // No symlink hop anywhere in the chain: the recorded path is the target.
+  if (target !== join(realBrain, rel)) return path;
+  return lstatSync(target, { throwIfNoEntry: false })?.isFile() === true ? target : path;
+}
+
+/** Links followed before a chain is taken for a loop, as the system does. */
+const MAX_LINK_HOPS = 40;
+
+/**
+ * Whether the restore refuses the snapshot for `path`: for a link there, in
+ * its chain or in the place of a folder on the way. Every link is judged as
+ * the restore judges it: by its text, resolved in a tree that is not this
+ * vault. A link in an entry the snapshot leaves out is not judged.
+ */
+function snapshotRefusesLink(vault: string, path: string): boolean {
+  const brain = resolve(brainDirs(vault).brain);
+  // No folder can be called this, so a target that climbs out of `Brain/`
+  // and back in by name does not land in the tree; the restore refuses it too.
+  const extracted = resolve(sep, "\0");
+  let walked: string[] = [];
+  let ahead = relative(brain, path).split(sep);
+  let hops = 0;
+  while (ahead.length > 0) {
+    const [name, ...rest] = ahead as [string, ...string[]];
+    if (walked.length === 0 && isSnapshotExcludedEntry(name)) return false;
+    const at = join(brain, ...walked, name);
+    if (lstatSync(at, { throwIfNoEntry: false })?.isSymbolicLink() !== true) {
+      walked.push(name);
+      ahead = rest;
+      continue;
+    }
+    hops += 1;
+    if (hops > MAX_LINK_HOPS) return false;
+    const inTree = relative(extracted, resolve(extracted, ...walked, readlinkSync(at)));
+    if (inTree === ".." || inTree.startsWith(`..${sep}`) || isAbsolute(inTree)) return true;
+    walked = [];
+    ahead = [...(inTree === "" ? [] : inTree.split(sep)), ...rest];
+  }
+  return false;
+}
 
 function planBrainYaml(vault: string, configPath: string): UpgradeFilePlan {
   const path = brainConfigPath(vault);
@@ -705,25 +827,33 @@ function insertLinesAtSectionEnd(
  * empty again.
  */
 function planCorruptedPreferences(vault: string): UpgradeFilePlan[] {
-  const dir = join(vault, "Brain", "preferences");
+  const dir = join(vault, BRAIN_PREFERENCES_REL);
   if (!existsSync(dir)) return [];
   const plans: UpgradeFilePlan[] = [];
   for (const name of readdirSync(dir).toSorted()) {
     if (!name.endsWith(".md")) continue;
     const abs = join(dir, name);
-    const rel = `Brain/preferences/${name}`;
+    const rel = `${BRAIN_PREFERENCES_REL}/${name}`;
     let before: string;
     try {
-      before = readFileSync(abs, "utf8");
-    } catch {
-      continue; // unreadable file is doctor's domain, not upgrade's
+      before = readPageForEdit(abs);
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      continue; // a page that cannot be read as text is doctor's domain, not upgrade's
     }
-    const [meta, body] = parseFrontmatterText(before);
+    const [meta] = parseFrontmatterText(before);
     const principle = meta["principle"];
     if (typeof principle !== "string") continue;
     const repaired = sanitisePrinciple(principle);
     if (repaired === principle || repaired.length === 0) continue;
-    const after = formatFrontmatter({ ...meta, principle: repaired }, body);
+    let after: string;
+    try {
+      after = editFrontmatterText(before, { principle: repaired });
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      plans.push(Object.freeze({ ...makeNoop(rel), notRepaired: err.message }));
+      continue;
+    }
     if (after === before) continue;
     plans.push(
       Object.freeze({

@@ -8,11 +8,12 @@
  * file outside the vault root.
  */
 
-import { lstatSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readlinkSync, realpathSync, statSync } from "node:fs";
 import {
   basename,
   dirname,
   join,
+  parse,
   posix as pathPosix,
   relative,
   resolve,
@@ -135,6 +136,24 @@ function realpathOrUnexaminable(path: string, vault: string): string {
     }
     throw unexaminablePath(vault, path, err);
   }
+}
+
+/**
+ * Whether `target` or a folder between `root` and it is a symbolic link
+ * (or junction). A dangling link slips past {@link realpathInsideVault}
+ * (it "does not exist"), and a write would follow it.
+ */
+export function linkBelow(target: string, root: string): boolean {
+  const top = resolve(root);
+  for (let path = resolve(target); path !== top; path = dirname(path)) {
+    try {
+      if (lstatSync(path).isSymbolicLink()) return true;
+    } catch {
+      // Not there yet: nothing to follow.
+    }
+    if (dirname(path) === path) return false;
+  }
+  return false;
 }
 
 /**
@@ -275,6 +294,64 @@ function assertNotAFile(path: string): void {
   err.code = "ENOTDIR";
   err.path = path;
   throw err;
+}
+
+/** How many links that lead nowhere {@link landingPath} follows: a chain that turns on itself ends. */
+const MAX_DANGLING_HOPS = 40;
+
+/**
+ * The real path of `path`, or of its deepest existing ancestor with the
+ * missing tail appended. A link whose target is not there yet is followed
+ * to that target, since a plain write through it creates the target. It
+ * never throws: what cannot be resolved stays as written.
+ */
+export function landingPath(path: string): string {
+  let head = resolve(path);
+  const tail: string[] = [];
+  let hops = 0;
+  for (;;) {
+    try {
+      return join(realpathSync(head), ...tail.toReversed());
+    } catch {
+      const parent = dirname(head);
+      const target = hops < MAX_DANGLING_HOPS ? linkTargetOf(head) : null;
+      if (target !== null) {
+        hops += 1;
+        head = target;
+        continue;
+      }
+      if (parent === head) return resolve(path);
+      tail.push(basename(head));
+      head = parent;
+    }
+  }
+}
+
+/**
+ * The absolute path the link at `path` names, or `null` when `path` is no
+ * link. A link inside the target is followed before a `..` after it, as the
+ * operating system does.
+ */
+function linkTargetOf(path: string): string | null {
+  try {
+    const target = readlinkSync(path);
+    const { root } = parse(target);
+    let at = resolve(realpathSync(dirname(path)), root);
+    for (const part of target.slice(root.length).split(sep === "/" ? "/" : /[\\/]/)) {
+      at = part === ".." ? dirname(realpathOrSelf(at)) : join(at, part);
+    }
+    return at;
+  } catch {
+    return null;
+  }
+}
+
+function realpathOrSelf(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
 }
 
 /**

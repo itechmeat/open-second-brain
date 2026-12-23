@@ -979,7 +979,15 @@ export function runHealEnrichmentSafely(
   // Heal enrichment rewrites user notes; with no vault there are none.
   if (vault === null) return 0;
   try {
-    return healEnrichment(vault, safeguard ? { safeguard } : {}).enriched;
+    const result = healEnrichment(vault, safeguard ? { safeguard } : {});
+    const [first] = result.skipped ?? [];
+    if (first !== undefined) {
+      process.stderr.write(
+        `warning: heal enrichment left ${result.skipped!.length} page(s) as they were ` +
+          `(first: ${first.path}: ${first.reason})\n`,
+      );
+    }
+    return result.enriched;
   } catch (err) {
     if (err instanceof SafeguardTimeoutError || err instanceof SafeguardAbortError) throw err;
     process.stderr.write(`warning: heal enrichment failed: ${(err as Error).message}\n`);

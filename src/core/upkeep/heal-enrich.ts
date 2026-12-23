@@ -170,7 +170,8 @@ export function planHealEnrichmentPrepared(
  * (possibly) relinked body into a plan. */
 function finishPlan(page: HealPageInput, linked: string): HealPlan {
   const existingTitle = page.frontmatter["title"];
-  const hasTitle = typeof existingTitle === "string" && existingTitle.trim().length > 0;
+  // Any value counts, a list too: only an absent or empty title is filled.
+  const hasTitle = existingTitle !== undefined && String(existingTitle).trim().length > 0;
 
   let title: string | undefined;
   if (!hasTitle) {

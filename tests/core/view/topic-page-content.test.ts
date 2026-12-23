@@ -229,6 +229,27 @@ describe("topic page content", () => {
     expect(text).not.toContain("Name the models");
   });
 
+  test("a signal a record once made private is not counted, whatever a later record says", () => {
+    const held = signal("Name the models in the release post", T0 - 140 * DAY);
+    for (const visibility of ["private", null]) {
+      clock += 60_000;
+      appendRecord(
+        a,
+        {
+          partition: "shared",
+          stream: "events",
+          kind: "signal-state",
+          agent: "owner",
+          body: { authority: "human", signal: "sig-2026-06-01-x1", fields: { visibility } },
+        },
+        { now },
+      );
+    }
+    createTopic();
+    hold(held);
+    expect(render()).not.toContain("rule was learned here");
+  });
+
   test("held signals are withheld while a signal record's body has not arrived", () => {
     const plain = note("Recorded the launch film voice-over", T0 - 150 * DAY);
     const held = signal("A rule whose private capture is still syncing", T0 - 140 * DAY);

@@ -10,14 +10,24 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
-import { LinkedVaultStoreFolderError, StoreIdentityError, StoreOpenError } from "./errors.ts";
+import { isKnownStoreFormat, STORE_IDENTITY_FILE, STORE_PARTITIONS } from "../store/constants.ts";
+import {
+  LinkedVaultStoreFolderError,
+  StoreFormatError,
+  StoreIdentityError,
+  StoreOpenError,
+} from "./errors.ts";
 import { isUlid } from "./ids.ts";
 import { publishText } from "./atomic.ts";
 import { heldMarkerPath, partitionDir, type StorePartition } from "./layout.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
 
-/** The store id in a partition's identity file; `null` when the partition is not held. */
+/**
+ * The store id in a partition's identity file; `null` when the partition is
+ * not held. A format this release does not know is refused here, so no
+ * open, append or init goes past it; a file without the field is of the
+ * present format.
+ */
 export function readStoreId(dir: string): string | null {
   let text: string;
   try {
@@ -33,7 +43,12 @@ export function readStoreId(dir: string): string | null {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
   // Valid JSON that is no object (`null`, a number) carries no store id either.
-  const id = typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "store_id") : null;
+  const identity = typeof parsed === "object" && parsed !== null ? parsed : {};
+  const id: unknown = Reflect.get(identity, "store_id");
+  const format: unknown = Reflect.get(identity, "format");
+  if (!isKnownStoreFormat(format)) {
+    throw new StoreFormatError(join(dir, STORE_IDENTITY_FILE), format, isUlid(id) ? id : null);
+  }
   if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }

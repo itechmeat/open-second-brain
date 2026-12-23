@@ -92,6 +92,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "buildRepositoryBaseScope",
       "extendWithDirectoryIgnore",
       "formatIgnoreWarning",
+      "compareFiles",
       "isNestedRepositoryBoundary",
       "IgnoreScope",
       "parseIgnorePatterns",
@@ -134,6 +135,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/text": {
     values: [
       "fencedLineMask",
+      "endsInsideOpenFence",
+      "closedFencedSpans",
       "nearestName",
       "normalizeCitationName",
       "normalizeForDedup",

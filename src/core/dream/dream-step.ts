@@ -41,8 +41,7 @@
 
 import { scanBrain } from "./dream.ts";
 import { DREAM_PHASE, type DreamPhase } from "./dream-phases.ts";
-import { assertDreamOwner, recheckDreamOwner, recheckUnboundDreamOwner } from "./owner/gate.ts";
-import { withDreamPassLock } from "./owner/owner.ts";
+import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
 import { vaultRelative } from "../brain/paths.ts";
 import { requireHealEnrichment, type DreamHealEnrichment } from "./dream-types.ts";
 import type { ProgressSink } from "../brain/progress.ts";
@@ -147,6 +146,8 @@ export interface DreamHealEnrichStepResult {
   readonly enriched: number;
   /** Paths actually rewritten, sorted. */
   readonly pages: ReadonlyArray<string>;
+  /** Pages left as they were because they could not be read or changed safely. */
+  readonly skipped: ReadonlyArray<{ readonly path: string; readonly reason: string }>;
 }
 
 export type DreamStepResult = DreamScanStepResult | DreamHealEnrichStepResult;
@@ -218,19 +219,10 @@ export function runDreamStep(
           scanned: result.scanned,
           enriched: result.enriched,
           pages: Object.freeze([...result.pages]),
+          skipped: Object.freeze([...(result.skipped ?? [])]),
         } satisfies DreamHealEnrichStepResult);
       };
-      if (gate.status === "unbound" && gate.store !== null) {
-        return withDreamPassLock(gate.store, () => {
-          recheckUnboundDreamOwner(gate.store!);
-          return run();
-        });
-      }
-      if (gate.status !== "owner") return run();
-      return withDreamPassLock(gate.store, () => {
-        recheckDreamOwner(gate);
-        return run();
-      });
+      return gate.status === "preview" ? run() : underDreamPassLock(vault, gate, run);
     }
     default:
       throw new DreamStepNotRunnableError(step, refusalReason(step));

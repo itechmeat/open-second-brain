@@ -224,7 +224,7 @@ describe("a payload reference in the released scheme", () => {
       `A turn: [payload: ${SHORT_NAME_SPELLINGS.payloadScheme.current}${other} chars=9]\n`,
     );
     for (const _scan of [1, 2]) {
-      expect([...scanPayloadReferences(vault).keys()].toSorted()).toEqual([sha, other]);
+      expect([...scanPayloadReferences(vault).refs.keys()].toSorted()).toEqual([sha, other]);
     }
     expect(readFileSync(join(vault, "Recalled.md"), "utf8")).toContain(released);
   });

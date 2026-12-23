@@ -95,6 +95,43 @@ describe("assignNoteLabel / removeNoteLabel", () => {
     rmSync(vault, { recursive: true, force: true });
   });
 
+  test("assignment and removal keep every other byte, and an unreadable page is refused", () => {
+    const note = join(vault, "Notes", "rich.md");
+    const assign = () =>
+      assignNoteLabel(
+        vault,
+        "Notes/rich.md",
+        {
+          dimension: "priority",
+          value: "high",
+          pack: PACK,
+          agent: "tester",
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+          governWritePath,
+        },
+        defaultConfigPath(),
+      );
+    const before = "---\n# mine\nplace:\n  city: Lyon\nnote: |\n  one\n---\nText.\n\n";
+    writeFileSync(note, before);
+    assign();
+    expect(readFileSync(note, "utf8")).toBe(
+      before.replace("  one\n", "  one\nlabels: [priority/high]\n"),
+    );
+    removeNoteLabel(
+      vault,
+      "Notes/rich.md",
+      { dimension: "priority", pack: PACK, governWritePath },
+      defaultConfigPath(),
+    );
+    expect(readFileSync(note, "utf8")).toBe(before);
+
+    const bytes = Buffer.from("---\ntitle: \xe9\n---\nText.\n", "latin1");
+    writeFileSync(note, bytes);
+    expect(assign).toThrow("not valid UTF-8");
+    expect(readFileSync(note)).toEqual(bytes);
+  });
+
   test("assignment writes a sorted labels array and preserves body and keys", () => {
     const result = assignNoteLabel(
       vault,

@@ -26,6 +26,7 @@ import {
   resolveDeviceId,
   resolveVault,
 } from "../core/config.ts";
+import { MigrationInProgressError } from "../core/migration-gate.ts";
 import { PartitionUnavailableError } from "../core/store/appender.ts";
 import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
 import {
@@ -334,8 +335,11 @@ function cmdAccept(argv: ReadonlyArray<string>): number {
     applied = applyLargeEdit(store, page, id, {
       agent: resolveAgentName(configPath),
       vault: vault ?? null,
+      ...(configPath !== undefined ? { configPath } : {}),
     });
   } catch (err) {
+    // The dispatcher answers a migration in progress, as for a render.
+    if (err instanceof MigrationInProgressError) throw err;
     if (!(err instanceof Error) || isViewFailure(err)) throw err;
     if (json) writeJson({ ok: false, page, reason: err.message });
     else process.stderr.write(`error: ${err.message}\n`);
