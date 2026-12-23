@@ -33,6 +33,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * vault file.
  */
 
+import { lstatSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
@@ -47,7 +48,7 @@ import {
   type LanePage,
 } from "../../core/store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
-import { storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
+import { laneRefMatch, storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
@@ -84,6 +85,22 @@ export function pageKeepAtContextReach(
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   return (page) => readable(posixRel(relative(vault, page.path)));
+}
+
+/**
+ * Whether a vault-relative path names nothing at all: no store record and
+ * no file. The reach rules refuse such a path, because a page that cannot
+ * be read may be reserved; a recorded source whose note is gone reserves
+ * nothing. A path whose record or file cannot be asked about is not gone.
+ */
+export function namesNoPage(vault: string, rel: string): boolean {
+  const path = resolve(vault, rel);
+  if (!pathIsInside(path, resolve(vault)) || laneRefMatch(vault, rel).kind !== "none") return false;
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
 }
 
 /**

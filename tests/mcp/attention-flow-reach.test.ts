@@ -3,7 +3,7 @@
  * if the private pages were absent: whole answers are compared.
  */
 
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import { emitIngestDedupReport } from "../../src/core/audit/dedup-telemetry.ts";
 import {
@@ -117,7 +117,6 @@ const CALLS: ReadonlyArray<readonly [string, string, Record<string, unknown>]> =
     "brain_analytics",
     { view: "attention_flows", operation: "render", flow_id: "standing" },
   ],
-  ["the re-ingest summary", "brain_analytics", { view: "dedup" }],
   ["the proposal list", "brain_skill_proposals", { operation: "list" }],
 ];
 
@@ -132,6 +131,35 @@ for (const [name, tool, args] of CALLS) {
     expect(await toolAnswer(pair.withEntry, tool, args, true)).toMatch(/hidden|reserved/);
   });
 }
+
+describe("the re-ingest summary", () => {
+  const ask = async (fixture: PrivateEntryPair["withEntry"], local = false) =>
+    JSON.parse(await toolAnswer(fixture, "brain_analytics", { view: "dedup" }, local)) as Record<
+      string,
+      unknown
+    >;
+
+  test("counts the readable notes alone and says that it is not exact", async () => {
+    const { totals_exact: exact, ...withEntry } = await ask(pair.withEntry);
+    const { totals_exact: complete, ...withoutEntry } = await ask(pair.withoutEntry);
+    expect(withEntry).toEqual(withoutEntry);
+    expect([exact, complete]).toEqual([false, true]);
+    expect(JSON.stringify(await ask(pair.withEntry, true))).toContain("Notes/hidden.md");
+  });
+
+  test("a source whose note is gone is no private page", async () => {
+    emitIngestDedupReport(pair.withoutEntry.vault, {
+      surface: "scan_inline",
+      sources: [{ ref: "Notes/gone.md", exactDeduped: 3 }],
+      createdAt: "2026-06-03T00:00:00.000Z",
+    });
+    expect(await ask(pair.withoutEntry)).toMatchObject({
+      total_records: 2,
+      total_exact_deduped: 5,
+      totals_exact: true,
+    });
+  });
+});
 
 test("a private flow is unknown to a remote caller", async () => {
   const ask = (fixture: PrivateEntryPair["withEntry"]): Promise<string> =>

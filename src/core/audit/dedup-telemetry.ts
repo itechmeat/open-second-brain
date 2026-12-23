@@ -186,8 +186,11 @@ export interface IngestDedupFilter {
   readonly until?: string;
   readonly limit?: number;
   /**
-   * May the reader see the source this ref names? The summary then counts
-   * the readable sources of each run alone, and a run with none is no run.
+   * May the reader see the source this ref names? A run with a refused
+   * source then counts its readable ones alone, and one with none is no
+   * run; the limit counts the runs that remain. A run without a refused
+   * source keeps the exact figure it recorded, which also covers the
+   * sources past the tracked ones.
    */
   readonly readable?: (ref: string) => boolean;
 }
@@ -225,6 +228,11 @@ export interface IngestDedupSourceRollup {
 }
 
 export interface IngestDedupSummary {
+  /**
+   * Set when the summary was taken for a reader: false once a source was
+   * refused, because the totals then cover the readable sources only.
+   */
+  readonly totals_exact?: boolean;
   readonly total_records: number;
   /** Items dropped on an exact sha-256 collision. Never a semantic figure. */
   readonly total_exact_deduped: number;
@@ -240,26 +248,30 @@ export function summarizeIngestDedup(
   vault: string,
   filter: IngestDedupFilter = {},
 ): IngestDedupSummary {
-  const records = listIngestDedupReports(vault, filter).toSorted(
-    (left, right) =>
+  const { readable, limit, ...window } = filter;
+  const listed = listIngestDedupReports(vault, window).map((record) => {
+    const all = readSourceMap(record.payload["by_source"]);
+    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
+    return { record, sources, refused: sources.length < all.length };
+  });
+  // Newest first here, so the limit keeps the newest runs the reader sees.
+  const shown = listed.filter((run) => !run.refused || run.sources.length > 0);
+  const kept = limit === undefined ? shown : shown.slice(0, Math.max(0, Math.floor(limit)));
+  const runs = kept.toSorted(
+    ({ record: left }, { record: right }) =>
       left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
   );
   const bySurface: Record<string, number> = {};
   const bySource = new Map<string, { rollup: IngestDedupSourceRollup }>();
   const trend: IngestDedupTrendPoint[] = [];
   let totalExact = 0;
-  const { readable } = filter;
 
-  for (const record of records) {
+  for (const { record, sources, refused } of runs) {
     const payload = record.payload;
     const surface = typeof payload["surface"] === "string" ? payload["surface"] : "unknown";
-    const all = readSourceMap(payload["by_source"]);
-    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
-    if (readable !== undefined && sources.length === 0) continue;
-    const exact =
-      readable === undefined
-        ? numberOr0(payload["exact_deduped"])
-        : sources.reduce((sum, [, count]) => sum + count, 0);
+    const exact = refused
+      ? sources.reduce((sum, [, count]) => sum + count, 0)
+      : numberOr0(payload["exact_deduped"]);
     totalExact += exact;
     bySurface[surface] = (bySurface[surface] ?? 0) + exact;
     trend.push(Object.freeze({ at: record.createdAt, surface, exact_deduped: exact }));
@@ -289,6 +301,7 @@ export function summarizeIngestDedup(
     );
 
   return Object.freeze({
+    ...(readable === undefined ? {} : { totals_exact: !listed.some((run) => run.refused) }),
     total_records: trend.length,
     total_exact_deduped: totalExact,
     by_surface: Object.freeze(bySurface),

@@ -14,6 +14,7 @@ import {
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
+import { namesNoPage } from "./reach-readable.ts";
 import { contextReach } from "../tool-contract.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
@@ -345,7 +346,11 @@ async function toolBrainDedup(
     ...(typeof surface === "string" ? { surface: surface as IngestDedupSurface } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
-    ...(atReach.filtersNothing ? {} : { readable: atReach.visible }),
+    ...(atReach.filtersNothing
+      ? {}
+      : {
+          readable: (ref: string) => atReach.visible(ref) || namesNoPage(ctx.vault, ref),
+        }),
   });
   // `by_source[].ref` is the one field here with a per-artifact subject:
   // "a session id, or a vault-relative note path - whatever the run keys
