@@ -405,7 +405,8 @@ if (process.platform === "win32") {
 // detached child can write into this root after its test, during the removal.
 // The removal waits for that a short time (`tests/helpers/compile-cache-removal.ts`).
 // The roots above hold what the product writes: a late write there is a fault
-// of the test that did not wait for it, and it fails the run.
+// of the test that did not wait for it. It fails the run where `rmSync` reports
+// a folder it left, as Bun 1.5 does and Bun 1.4 does not.
 if (process.env["NODE_COMPILE_CACHE"] === undefined) {
   const nodeCacheRoot = mkdtempSync(join(tmpdir(), "o2b-test-node-compile-cache-"));
   realHomeGuard.attributeTo([nodeCacheRoot]);
