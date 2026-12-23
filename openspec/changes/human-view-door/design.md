@@ -308,7 +308,7 @@ The seven promises:
 
 **Accepted loads.** The door of the topics and its opener arrive at the load points of store creation, store migration, the update command and the start hook, where the files of the writer role and the fold leave the static closure. `accepted-loads.json` lists the opener there. The check of the writer role stands in `writer.ts` and not in `ports.ts`, so that making a store loads no file of a pass. No load point holds more files than on the base with the topics.
 
-Two rules of the merged branches contradicted each other for an edit that is kept for recovery only, met on a frozen vault: a large deletion, or an edit of a file of the board family. This change left the file as it was; the accepted capability `view-edit-authority` keeps the bytes for recovery and renders the file back. The accepted rule holds, and nothing of the owner's is lost by it. From this change stay: the pages beside an edited page are rendered, a private save on a machine without the private partition goes back under its name, an edit that cannot be stored lies beside the page as a conflict copy instead of under a hidden name, and a raced edit of a board file goes back when it cannot be stored.
+Two rules of the merged branches contradicted each other for an edit that is kept for recovery only, met on a frozen vault: a large deletion, or an edit of a file of the board family. This change left the file as it was; the accepted capability `view-edit-authority` keeps the bytes for recovery and renders the file back. The accepted rule holds, and nothing of the owner's is lost by it. From this change stay: the pages beside an edited page are rendered, a private save on a machine without the private partition goes back under its name, an edit that cannot be stored now lies beside the page as a conflict copy instead of under a hidden name (Decision 12 has the one that can never be stored), and a raced edit of a board file goes back when it cannot be stored.
 
 The loads stand in Decision 11, measured with all five modules.
 
@@ -358,3 +358,10 @@ The render hook held 482 files with both boards behind doors and the view withou
 ## Open questions
 
 None. Recorded edges of disposition 5 are dated with the merge and read again when the module catalogue is next revised.
+
+## Decision 12. After the review of the joined modules
+
+- **An edit this machine can never store.** As a conflict copy it was captured, refused and restored by every later pass, so its page was never rendered again. It goes to `view/held-edits/` in the device-local state, mode 0600, which no sync tool carries and no pass reads. The pass names the file once: in its notice, or in its error when it fails. A board file behaves the same. An edit that could be stored later still becomes a conflict copy. When the device-local file cannot be written, the edit keeps its temp name in the view folder, which no pass reads either.
+- **A conflict copy a sync tool delivers** with private text on such a machine is refused where it lies, as before: the tool may still deliver it to a machine that holds the partition.
+- **The migration gate** is asked before each group of writes: the rename of the default folder, each page before its bytes are read and again before it is replaced or removed, each conflict copy before it is taken, and the settling of the default folder. A group that has begun is finished, so no page is left away from its name. The pulse page is asked for under its own lock, right before it is placed. The gate is a file, so a migration that takes it between the question and the rename of one page is not excluded; every other writer of the vault has the same instant.
+- **A page behind a broken fence.** The id line counts as a quotation only inside a code block that is closed and holds no other opening line of its own kind.

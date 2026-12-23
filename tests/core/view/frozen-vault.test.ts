@@ -6,7 +6,7 @@
  * and a pass into one outside changes no file of the vault. Each case first shows that the same pass stores the edit on a free vault.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
@@ -18,7 +18,11 @@ import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
-import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
+import {
+  runViewPass,
+  type ViewPassOptions,
+  type ViewPassReport,
+} from "../../../src/core/view/render.ts";
 import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
@@ -52,7 +56,7 @@ interface Bed {
   readonly view: string;
   readonly page: string;
   readonly seedLater: () => void;
-  readonly pass: () => ViewPassReport;
+  readonly pass: (hooks?: ViewPassOptions["hooks"]) => ViewPassReport;
   /** Every record of the store the owner's edit of a page could have made. */
   readonly humanRecords: () => number;
 }
@@ -68,8 +72,9 @@ function bed(keepsPages: boolean, inVault: boolean): Bed {
   const store = () => openStore({ root: e.storeRoot, device: "dev-a" });
   seedPreference(store(), SEEDED, "pref-a", { principle: "Rule A.", status: "confirmed" });
   claimViewWriter(store(), { agent: "t" });
-  const pass = () =>
+  const pass = (hooks?: ViewPassOptions["hooks"]) =>
     runViewPass(store(), {
+      ...(hooks !== undefined ? { hooks } : {}),
       pulse: VIEW_PULSE,
       board: VIEW_BOARD,
       rules: VIEW_RULES,
@@ -236,6 +241,41 @@ describe("a held migration gate", () => {
       forget();
       b.pass();
       expect(b.humanRecords()).toBeGreaterThan(before);
+    },
+  );
+
+  test.each([
+    ["switched machine", false],
+    ["machine that keeps its pages", true],
+  ])(
+    "that closes during a pass on a %s stops every later page, the pulse page too",
+    (_m, keeps) => {
+      const b = bed(keeps, true);
+      b.seedLater();
+      // No page of the board yet: the pass would make it.
+      unlinkSync(join(b.view, "pulse.md"));
+      let open: Map<string, unknown> | undefined;
+      expect(() =>
+        b.pass({
+          beforeCapture: () => {
+            if (open !== undefined) return;
+            open = new Map(treeEntries(b.env.vault));
+            holdMigrationGate(b.env.vault, RUN);
+          },
+        }),
+      ).toThrow(/migration/);
+      const after = new Map<string, unknown>(treeEntries(b.env.vault));
+      const changed = [...after].filter(
+        ([rel, entry]) => rel.endsWith(".md") && !Bun.deepEquals(open!.get(rel), entry),
+      );
+      // Only the page whose replacement had begun.
+      expect(changed).toHaveLength(1);
+      expect(existsSync(join(b.view, "pulse.md"))).toBe(false);
+
+      releaseMigrationGate(b.env.vault, RUN);
+      expect(b.pass().status).toBe("rendered");
+      expect(readFileSync(join(b.view, "rules.md"), "utf8")).toContain("Rule B.");
+      expect(existsSync(join(b.view, "pulse.md"))).toBe(true);
     },
   );
 

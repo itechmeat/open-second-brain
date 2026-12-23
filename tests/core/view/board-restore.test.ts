@@ -9,12 +9,13 @@
  * the board's state and the edited bytes are listed by `o2b view recover`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
+import { heldEditsDir } from "./fixtures/held-edits.ts";
 import { sha256Hex } from "../../../src/core/integrity/index.ts";
 import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import { DAY_MS, isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
@@ -236,6 +237,36 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
       report.status === "rendered" ? report.pages.find((p) => p.page === "board.md") : undefined;
     expect(line?.status).toBe("refused");
     expect(b.files().filter((rel) => rel.includes("-old") || rel.includes("conflict"))).toEqual([]);
+  });
+
+  test("without the private partition a private edit a newer save replaced is kept on this device alone", () => {
+    const b = rendered("o2b-board-restore-aside-", { sharedOnly: true });
+    const edited = privateEdit(b.read("board.md"));
+    const newer = b.read("board.md").replace("Send the draft", "Send it");
+    b.pledge("call", { title: "Call the bank", due: "2026-06-26" });
+    let saves = 0;
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page !== pageOf(b)) return;
+          saves += 1;
+          writeFileSync(page, saves === 1 ? edited : newer);
+        },
+      },
+    });
+    const [held] = readdirSync(heldEditsDir(b.a));
+    const file = join(heldEditsDir(b.a), held!);
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    expect(report.status === "rendered" && report.notice).toContain(file);
+    expect(b.read("board.md")).toBe(newer);
+    expect(b.files().filter((rel) => rel.includes("-old") || rel.includes("conflict"))).toEqual([]);
+
+    const later = b.pass();
+    expect(later).not.toHaveProperty("notice");
+    expect(
+      later.status === "rendered" && later.pages.filter((p) => p.status === "refused"),
+    ).toEqual([]);
+    expect(b.read("board.md")).toContain("Call the bank");
   });
 
   test("with the private partition held the private edit goes to private, and the shared partition holds none of it", () => {

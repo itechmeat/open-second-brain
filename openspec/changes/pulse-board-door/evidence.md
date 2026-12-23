@@ -122,3 +122,6 @@ Each was switched off once in a disposable copy:
 | `viewWriterOf` among the required members (`view-operations.ts`) | `missing-operation.test.ts` | 12 cases, one for each entry that needs it |
 | the check of the operations that find the owner's words (`handler.ts`) | `missing-operation.test.ts` | the environment is read before the refusal; 2 cases fail |
 | the held vault passed to a renumber (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the item is renumbered while the held vault is frozen, expected no record |
+| the refusal of a page write once the configuration names another vault (`src/core/pages/pulse/watch-state.ts`) | `watch-held-brain.test.ts` | the order is saved with the other agent, expected status 503; 2 cases fail |
+| the missing operation thrown on by `heldView` and by `configuredElsewhere` (`src/core/pages/pulse/watch-state.ts`) | `watch-held-brain.test.ts` | nothing is thrown; the case fails for each of the two |
+| the refusal of a display name alone (`handler.ts`) | `name-only-write.test.ts` | the answer is `ok`, expected `refused` |

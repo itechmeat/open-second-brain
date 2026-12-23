@@ -395,20 +395,30 @@ const FENCE_LINE_RE = /^ {0,3}(`{3,}|~{3,})(.*)$/u;
 /**
  * Whether `text` is a page of the human view, by the id line the view
  * writer gives it. One quoted in a code block is an example: a note that
- * explains the view stays an ordinary note.
+ * explains the view stays an ordinary note. Only a block that is closed
+ * quotes. A fence that is never closed, or that meets another opening line
+ * of its own kind before its end, is one an owner's edit left broken: the
+ * line below it is the page's own.
  */
 export function isViewPageText(text: string): boolean {
   if (!VIEW_PAGE_LINE_RE.test(text)) return false;
   let fence: string | null = null;
+  let quoted = false; // the open block holds an id line
   for (const line of text.split(/\r?\n/u)) {
-    const [, mark, rest] = FENCE_LINE_RE.exec(line) ?? [];
-    if (fence !== null) {
-      if (mark?.startsWith(fence) === true && rest!.trim() === "") fence = null;
-    } else if (mark !== undefined && !(mark.startsWith("`") && rest!.includes("`"))) {
+    const [, mark, rest = ""] = FENCE_LINE_RE.exec(line) ?? [];
+    const opens = mark !== undefined && !(mark.startsWith("`") && rest.includes("`"));
+    if (fence !== null && mark?.startsWith(fence) === true && rest.trim() === "") {
+      fence = null;
+      quoted = false;
+    } else if (opens && (fence === null || mark.startsWith(fence))) {
+      if (quoted) return true;
       fence = mark;
-    } else if (VIEW_PAGE_LINE_RE.test(line)) return true;
+    } else if (VIEW_PAGE_LINE_RE.test(line)) {
+      if (fence === null) return true;
+      quoted = true;
+    }
   }
-  return false;
+  return quoted;
 }
 
 /**

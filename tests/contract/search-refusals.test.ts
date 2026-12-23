@@ -699,6 +699,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-readiness.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
   "src/core/maintenance/ensure-current.ts": 2,
+  "src/core/pages/pulse/watch-state.ts": 2,
   "src/core/pulse/outdated-facts.ts": 1,
   "src/core/rules/trust/operator-summary.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,

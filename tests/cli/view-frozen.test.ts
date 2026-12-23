@@ -28,6 +28,7 @@ import { isLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
 import { openView } from "../../src/core/view/index.ts";
 import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
+import { heldEditsDir } from "../core/view/fixtures/held-edits.ts";
 import { claimViewWriter } from "../helpers/view-writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -350,10 +351,18 @@ describe.each([
     }
     expect(said).toMatch(/frozen/);
     expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
-    const [left] = readdirSync(b.view).filter((name) => name.includes("sync-conflict"));
-    expect(said).toContain(join(b.view, left!));
+    expect(readdirSync(b.view).filter((name) => name.includes("sync-conflict"))).toEqual([]);
+    const dir = heldEditsDir(b.store());
+    const [left] = readdirSync(dir);
+    expect(said).toContain(join(dir, left!));
     expect(said).toContain("about-me.md");
-    expect(readFileSync(join(b.view, left!), "utf8")).toBe(raced);
+    expect(readFileSync(join(dir, left!), "utf8")).toBe(raced);
+
+    // Out of the view, it holds back no later pass.
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
   });
 
   test.each([

@@ -92,14 +92,9 @@
 
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
-import {
-  PULSE_WATCH_INTERVAL_S,
-  resolveAgentName,
-  resolvePulseWatchIntervalS,
-  resolveVault,
-} from "../../config.ts";
+import { PULSE_WATCH_INTERVAL_S, resolvePulseWatchIntervalS } from "../../config.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { MigrationInProgressError } from "../../migration-gate.ts";
 import { isContentStop } from "../../store/content-write-gates.ts";
@@ -141,8 +136,8 @@ import { listenPulseWake } from "./web-wake.ts";
 import {
   configuredElsewhere,
   heldBrain,
-  heldCommandSettings,
-  type HeldBrain,
+  heldView,
+  heldWriter,
   markPulseWatchRunningHere,
   outdatedServerProbes,
   PULSE_WATCH_STATE_SCHEMA,
@@ -795,37 +790,6 @@ const elsewhereLine = (reason: string): string =>
   "the Markdown page and the change command are stopped until it does again; restart the " +
   "service to serve the other brain";
 
-/**
- * `view` as the service of `held` uses it: every place the page goes and
- * the change command are read first and used only while the machine config
- * still names `held`, so the board of one brain never reaches the view
- * folder or the command of another. Until then the page is left for later,
- * as for a busy lock.
- */
-function heldView(view: PulseViewOperations, held: HeldBrain): PulseViewOperations {
-  const own = <T>(value: T, configPath: string | undefined): T | null => {
-    try {
-      return configuredElsewhere(held, configPath) === null ? value : null;
-    } catch {
-      return null; // a config that cannot be read names no brain
-    }
-  };
-  return {
-    ...view,
-    host: heldCommandSettings(view.host, held),
-    pageFile: (store, configPath) => own(view.pageFile(store, configPath), configPath),
-    pageLocation: (store, configPath) => own(view.pageLocation(store, configPath), configPath),
-    refreshPage: (store, options) => {
-      const file = view.pageFile(store, options.configPath);
-      if (own(true, options.configPath) === null) return options.viewWriter ? "busy" : "nothing";
-      return view.refreshPage(
-        store,
-        file === null ? options : { ...options, viewTarget: dirname(file) },
-      );
-    },
-  };
-}
-
 /** Whether two lists of host names are the same, in order. */
 const sameHosts = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   a.length === b.length && a.every((name, i) => name === b[i]);
@@ -1148,12 +1112,9 @@ export async function startPulseWatch(
   // at once, as on a byte of the wake channel, so the stream announces it.
   const order: PulseWebOrderWriter = (ids) =>
     withLockWaitCap(() => {
-      const done = writePulseProjectOrder(store, ids, {
-        vault: resolveVault(configPath),
-        configPath,
-        agent: resolveAgentName(configPath),
-        settings,
-      });
+      const writer = heldWriter(held, configPath);
+      if (writer === null) return "other-store";
+      const done = writePulseProjectOrder(store, ids, { ...writer, configPath, settings });
       woken = true;
       waiting?.abort();
       if (done.kind === "incomplete" || done.kind === "other-store" || done.kind === "empty") {
@@ -1166,15 +1127,9 @@ export async function startPulseWatch(
   // on the service's own store, then a check at once, as after an order.
   const seen: PulseWebSeenWriter = (mark) =>
     withLockWaitCap(() => {
-      const done = pulseMarkSeen(
-        store,
-        {
-          configPath,
-          agent: resolveAgentName(configPath),
-          view,
-        },
-        mark,
-      );
+      const writer = heldWriter(held, configPath);
+      if (writer === null) return "other-store";
+      const done = pulseMarkSeen(store, { configPath, agent: writer.agent, view }, mark);
       woken = true;
       waiting?.abort();
       if (done.kind === "incomplete-read") return "incomplete";

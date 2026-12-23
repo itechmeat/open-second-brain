@@ -85,6 +85,7 @@ import { lanePages } from "./lane-view-pages.ts";
 import {
   capturePage,
   conflictCopies,
+  keepOutOfView,
   NotAPageFileError,
   readPage,
   replacePage,
@@ -108,8 +109,11 @@ import {
 import {
   assertVersionAdmitted,
   bytesSum,
+  cannotStore,
   clearIntent,
   heartbeat,
+  heldEditNotice,
+  heldEditsDir,
   ingestedSinceLastRender,
   recoverable,
   recoveryOnlyVersions,
@@ -208,7 +212,10 @@ export type ViewPassReport =
   | {
       readonly status: "rendered";
       readonly pages: ReadonlyArray<PageReport>;
-      /** One line the user reads once (the old view folder keeps a file of their own). */
+      /**
+       * What the user reads once: the old view folder keeps a file of their
+       * own, or a private edit is kept in a file of this device.
+       */
       readonly notice?: string;
     };
 
@@ -382,6 +389,13 @@ interface PageContext {
   readonly stats: PageStats;
   /** The first refusal of a stopped brain: the pass renders the other pages, then fails with it. */
   stopped?: Error;
+  /**
+   * Asked before each group of writes into the view folder: throws while a
+   * migration holds the vault around it, also one that began during the pass.
+   */
+  readonly admit: () => void;
+  /** What this pass tells the user once ({@link heldEditNotice}). */
+  readonly notices: string[];
 }
 
 /** The pass's clock, in ms. */
@@ -534,6 +548,7 @@ function renderPageAttempts(
 ): PageReport {
   let ingested = 0;
   for (let attempt = 0; attempt < VIEW_RENDER_ATTEMPTS; attempt++) {
+    ctx.admit();
     const last = lastRender(ctx.read, page);
     const base = last === null ? null : loadBase(ctx.store, last);
     if (last !== null && base === null) {
@@ -556,6 +571,7 @@ function renderPageAttempts(
       // where it is. A copy is taken out of its name before it is read: one
       // a sync tool writes again meanwhile is left for the next pass.
       readPage(copy);
+      ctx.admit();
       const captured = capturePage(copy);
       if (captured === null) continue;
       try {
@@ -608,6 +624,7 @@ function renderPageAttempts(
       }
       return { page, status: edited ? "written" : "unchanged", ingested };
     }
+    ctx.admit();
     writeIntent(ctx.store, intent);
     const outcome = replacePage(path, bytes, disk, ctx.options.hooks);
     if (outcome.status === "changed") {
@@ -659,9 +676,11 @@ function renderPageAttempts(
  * private partition the edit belongs to. No edit is lost and the newest one
  * stands on the page: an edit saved over the one going back takes its place.
  * Every edit the page does not hold at the end is kept for recovery on a
- * stopped brain, the one kind of version it stores; one that cannot be lies
- * beside the page as a conflict copy, which a later pass reads. Answers
- * whether an edit stands under the page's name again, and those copies.
+ * stopped brain, the one kind of version it stores. One this machine can
+ * never store goes to a file of this device, out of the view, and the pass
+ * says so once; any other lies beside the page as a conflict copy, which a
+ * later pass reads. Answers whether an edit stands under the page's name
+ * again, and those copies.
  */
 function returnRacedPage(
   ctx: PageContext,
@@ -708,6 +727,10 @@ function returnRacedPage(
       edit.discard();
     } else if (stopped && keepForRecovery(ctx, page, edit.replaced!, base)) {
       edit.discard();
+    } else if (cannotStore(ctx.store, edit.replaced!.toString("utf8"), ctx.options)) {
+      // As a conflict copy it would be refused, and hold the page back, at every later pass.
+      const file = edit.setAside(keepOutOfView(heldEditsDir(ctx.store)));
+      ctx.notices.push(heldEditNotice(page, file));
     } else {
       aside.push(edit.setAside());
     }
@@ -792,6 +815,7 @@ function renderPages(ctx: PageContext, target: string): PageReport[] {
         nowOf(ctx),
       )),
     stats: ctx.stats,
+    admit: ctx.admit,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
   const failure = (page: string, err: unknown): PageReport => {
@@ -905,8 +929,10 @@ function renderBoardPage(
 
 /**
  * One render pass on this machine. A view folder inside a vault a migration
- * holds is refused with the gate's own error before anything is written: the
- * next pass after the migration renders it.
+ * holds is refused with the gate's own error before anything is written, and
+ * the gate is asked again before each group of writes: a migration that
+ * begins during the pass gets no page written after it began, the pass fails
+ * with that error, and the next pass after the migration renders the rest.
  */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
   requireViewPassPorts(options, "runViewPass");
@@ -921,7 +947,10 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
   const to = topics.releaseIfRequested(store, state, options);
   if (to !== null) return { status: "released", to };
   if (!topics.claimSettled(store, state)) return { status: "waiting-for-claim" };
-  if (options.target !== null) assertDestinationOutsideGatedVault(options.target);
+  const admit = (): void => {
+    if (options.target !== null) assertDestinationOutsideGatedVault(options.target);
+  };
+  admit();
   return withLocalLock(topics.renderLockTarget(store), (): ViewPassReport => {
     // Asked again under the lock: another pass may have handed the role
     // over while this one waited, and no render starts after a release.
@@ -942,60 +971,98 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     if (read.unreadable.length > 0) {
       return { status: "incomplete-read", shards: read.unreadable.map((s) => s.path) };
     }
-    const ctx: PageContext = { store, options, read, stats: readPageStats(store) };
-    const target = options.target;
-    // The default folder of an earlier release is renamed by the machine
-    // that writes the view, before the pages are rendered (the pages go
-    // into the new folder) and settled after it (an old folder that
-    // arrived by sync is removed then).
-    const defaultFolder = target !== null && options.targetOrigin === "default" ? target : null;
-    if (defaultFolder !== null) prepareDefaultFolder(defaultFolder);
-    const pages = target === null ? [] : renderPages(ctx, target);
-    // The board family never throws: a family that failed as a whole is one
-    // refused line, and the pages' stats and heartbeat are as without it
-    // (review of WP15 and WP16, finding 2).
-    const family = target === null ? null : renderBoardFamily(ctx, target);
-    const reports = family === null ? pages : [...pages, ...family.reports];
-    // The pulse board's page: no page model (an edit of it is never
-    // ingested), rendered before the default folder is settled, so the new
-    // folder holds it; kept out of `pages`, so an idle pass stays idle. Its
-    // one report line, a note of the person's own holding its path, is
-    // added to the result only, never to the idle count.
-    const boardPage = target === null ? null : renderBoardPage(store, options, target, ctx.stats);
-    let notice: string | undefined;
-    if (defaultFolder !== null) {
-      // Only a page that is on disk (written, unchanged, or removed on
-      // purpose) proves that the new folder holds it. A page that failed
-      // (its merge base has not synced, the file is busy, the write was
-      // refused) or was deferred is not there, and the legacy copy of it
-      // must not be deleted for a page that was never written.
-      const rendered = new Set(
-        reports
-          .filter(
-            (p) => p.status === "written" || p.status === "unchanged" || p.status === "removed",
-          )
-          .map((p) => p.page),
-      );
-      const oldFolder = finishDefaultFolder(defaultFolder, rendered, (page, bytes) =>
-        ownSums(ctx.read, page).has(bytesSum(bytes)),
-      );
-      notice = takeDefaultFolderNotice(store.deviceStateDir, oldFolder, defaultFolder) ?? undefined;
+    const ctx: PageContext = {
+      store,
+      options,
+      read,
+      stats: readPageStats(store),
+      admit: () => {
+        try {
+          admit();
+        } catch (err) {
+          if (err instanceof Error) ctx.stopped ??= err;
+          throw err;
+        }
+      },
+      notices: [],
+    };
+    try {
+      return renderView(ctx, options.target);
+    } catch (err) {
+      // The pass ends in an error, which then carries what the user reads once.
+      if (err instanceof Error && ctx.notices.length > 0) {
+        err.message = [err.message, ...ctx.notices].join(". ");
+      }
+      throw err;
     }
-    writePageStats(store, ctx.stats);
-    if (ctx.stopped !== undefined) throw ctx.stopped;
-    // The daily "alive" record only for a genuinely idle pass: a view
-    // folder to render to, and every page already as rendered. A writer
-    // that renders nothing (no folder, pages refused or busy) stays
-    // silent, so the doctor's silent-writer check can say so.
-    const counted = family === null || family.failed ? pages : reports;
-    const idle = target !== null && counted.every((p) => p.status === "unchanged");
-    if (idle) heartbeat(store, ctx.read, options);
-    return target === null
-      ? { status: "no-target" }
-      : {
-          status: "rendered",
-          pages: boardPage === null ? reports : [...reports, boardPage],
-          ...(notice !== undefined ? { notice } : {}),
-        };
   });
+}
+
+/** Whether the default folder may be settled now; a migration's gate leaves it to a later pass. */
+function settlesFolder(ctx: PageContext): boolean {
+  try {
+    ctx.admit();
+    return true;
+  } catch {
+    return false; // the pass fails with this refusal at its end
+  }
+}
+
+/** The pass of a machine that writes the view, from the read of `ctx`, under the render lock. */
+function renderView(ctx: PageContext, target: string | null): ViewPassReport {
+  const { store, options } = ctx;
+  // The default folder of an earlier release is renamed by the machine
+  // that writes the view, before the pages are rendered (the pages go
+  // into the new folder) and settled after it (an old folder that
+  // arrived by sync is removed then).
+  const defaultFolder = target !== null && options.targetOrigin === "default" ? target : null;
+  if (defaultFolder !== null) {
+    ctx.admit();
+    prepareDefaultFolder(defaultFolder);
+  }
+  const pages = target === null ? [] : renderPages(ctx, target);
+  // The board family never throws: a family that failed as a whole is one
+  // refused line, and the pages' stats and heartbeat are as without it
+  // (review of WP15 and WP16, finding 2).
+  const family = target === null ? null : renderBoardFamily(ctx, target);
+  const reports = family === null ? pages : [...pages, ...family.reports];
+  // The pulse board's page: no page model (an edit of it is never
+  // ingested), rendered before the default folder is settled, so the new
+  // folder holds it; kept out of `pages`, so an idle pass stays idle. Its
+  // one report line, a note of the person's own holding its path, is
+  // added to the result only, never to the idle count.
+  const boardPage = target === null ? null : renderBoardPage(store, options, target, ctx.stats);
+  if (defaultFolder !== null && settlesFolder(ctx)) {
+    // Only a page that is on disk (written, unchanged, or removed on
+    // purpose) proves that the new folder holds it. A page that failed
+    // (its merge base has not synced, the file is busy, the write was
+    // refused) or was deferred is not there, and the legacy copy of it
+    // must not be deleted for a page that was never written.
+    const rendered = new Set(
+      reports
+        .filter((p) => p.status === "written" || p.status === "unchanged" || p.status === "removed")
+        .map((p) => p.page),
+    );
+    const oldFolder = finishDefaultFolder(defaultFolder, rendered, (page, bytes) =>
+      ownSums(ctx.read, page).has(bytesSum(bytes)),
+    );
+    const notice = takeDefaultFolderNotice(store.deviceStateDir, oldFolder, defaultFolder);
+    if (notice !== null) ctx.notices.push(notice);
+  }
+  writePageStats(store, ctx.stats);
+  if (ctx.stopped !== undefined) throw ctx.stopped;
+  // The daily "alive" record only for a genuinely idle pass: a view
+  // folder to render to, and every page already as rendered. A writer
+  // that renders nothing (no folder, pages refused or busy) stays
+  // silent, so the doctor's silent-writer check can say so.
+  const counted = family === null || family.failed ? pages : reports;
+  const idle = target !== null && counted.every((p) => p.status === "unchanged");
+  if (idle) heartbeat(store, ctx.read, options);
+  return target === null
+    ? { status: "no-target" }
+    : {
+        status: "rendered",
+        pages: boardPage === null ? reports : [...reports, boardPage],
+        ...(ctx.notices.length > 0 ? { notice: ctx.notices.join("\n") } : {}),
+      };
 }

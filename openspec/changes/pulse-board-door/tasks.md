@@ -115,4 +115,5 @@ Only K, H, I and J touch `handler.ts`, one after the other. Whichever of two cha
 - [x] 8.6 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [x] 8.7 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [x] 8.8 State the measured level and unmet conditions. Correct this folder and run `openspec validate pulse-board-door --strict`.
+- [x] 8.10 After the review: an order and a mark of the page are judged by the held vault and stamped with the agent of the configuration that names it, and are refused once it names another brain; a missing operation leaves `heldView` as an error (`watch-held-brain.test.ts`).
 - [ ] 8.9 Archive the change after the change that creates `policy-module` is archived.

@@ -57,6 +57,7 @@ import { readBlobBody } from "../store/reader.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { partitionDir } from "../store/store-paths.ts";
 import {
+  VIEW_HELD_EDITS_DIR,
   VIEW_INTENT_DIR,
   VIEW_PASS_INTERVAL_MS,
   VIEW_PASS_KIND,
@@ -297,6 +298,30 @@ export function partitionFor(
   const partition: StorePartition = editIsPrivate(text, options.vault) ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
   return partition;
+}
+
+/** Whether this machine can store no version of `text`; one that cannot be judged counts as such. */
+export function cannotStore(store: StoreHandle, text: string, options: RecordOptions): boolean {
+  try {
+    partitionFor(store, text, options);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/** The device-local folder of the edits {@link cannotStore} names, once their page cannot hold them. */
+export function heldEditsDir(store: StoreHandle): string {
+  return join(store.deviceStateDir, VIEW_STATE_DIR, VIEW_HELD_EDITS_DIR);
+}
+
+/** What the person is told, once, of an edit kept in {@link heldEditsDir}. */
+export function heldEditNotice(page: string, file: string): string {
+  return (
+    `A private edit of ${page} could not be stored, because this machine does not hold the ` +
+    `private part of the store. Its text is in ${file}, on this machine only; save it again on ` +
+    "a machine that holds the private part."
+  );
 }
 
 /** Whether an edited text must stay out of `shared`. */

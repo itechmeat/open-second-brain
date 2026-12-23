@@ -25,10 +25,10 @@
  */
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
-import { resolveVault } from "../../config.ts";
-import { ConfigReadError } from "../../paths/index.ts";
+import { resolveAgentName, resolveVault } from "../../config.ts";
+import { ConfigReadError, MissingOperationError } from "../../paths/index.ts";
 import { inspectStore, readStoreId, type StoreHandle } from "../../store/store-open.ts";
 import { partitionDir, resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { processDirsEnv } from "../../runtime/platform-dirs.ts";
@@ -39,7 +39,11 @@ import {
   readProcessFacts,
 } from "../../runtime/process-identity.ts";
 import { holderLiveness, type HolderProbes } from "../../store/holder-liveness.ts";
-import type { PulseCommandSettings, PulsePlaceHost } from "../../pulse/index.ts";
+import type {
+  PulseCommandSettings,
+  PulsePlaceHost,
+  PulseViewOperations,
+} from "../../pulse/index.ts";
 import { namedServerFacts } from "../../pulse/outdated-facts.ts";
 import {
   countOutdatedServers,
@@ -372,7 +376,7 @@ export function configuredElsewhere(
       ? null
       : `it names the vault at ${vault}`;
   } catch (err) {
-    if (err instanceof ConfigReadError) throw err;
+    if (err instanceof ConfigReadError || err instanceof MissingOperationError) throw err;
     return err instanceof Error ? err.message : String(err);
   }
 }
@@ -395,6 +399,55 @@ export function heldCommandSettings<T extends Pick<PulseCommandSettings, "pulseC
       return command;
     },
   };
+}
+
+/**
+ * `view` as the service of `held` uses it: every place the page goes and
+ * the change command are read first and used only while the machine config
+ * still names `held`, so the board of one brain never reaches the view
+ * folder or the command of another. Until then the page is left for later,
+ * as for a busy lock.
+ */
+export function heldView(view: PulseViewOperations, held: HeldBrain): PulseViewOperations {
+  const own = <T>(value: T, configPath: string | undefined): T | null => {
+    try {
+      return configuredElsewhere(held, configPath) === null ? value : null;
+    } catch (err) {
+      // A caller's omission is a fault to name, never a page left for later.
+      if (err instanceof MissingOperationError) throw err;
+      return null; // a config that cannot be read names no brain
+    }
+  };
+  return {
+    ...view,
+    host: heldCommandSettings(view.host, held),
+    pageFile: (store, configPath) => own(view.pageFile(store, configPath), configPath),
+    pageLocation: (store, configPath) => own(view.pageLocation(store, configPath), configPath),
+    refreshPage: (store, options) => {
+      const file = view.pageFile(store, options.configPath);
+      if (own(true, options.configPath) === null) return options.viewWriter ? "busy" : "nothing";
+      return view.refreshPage(
+        store,
+        file === null ? options : { ...options, viewTarget: dirname(file) },
+      );
+    },
+  };
+}
+
+/**
+ * What an owner's write through the service of `held` is judged and stamped
+ * by: the vault the service holds, and the agent its machine config names,
+ * read first and used only while that config still names `held`. `null`
+ * once it names another brain: nothing is written then. A service that was
+ * started with no vault takes the one its brain has got since.
+ */
+export function heldWriter(
+  held: HeldBrain,
+  configPath: string,
+): { readonly vault: string | null; readonly agent: string } | null {
+  const vault = held.vault ?? resolveVault(configPath);
+  const agent = resolveAgentName(configPath);
+  return configuredElsewhere(held, configPath) === null ? { vault, agent } : null;
 }
 
 /** What {@link stopPulseWatchService} did. */

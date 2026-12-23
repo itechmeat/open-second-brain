@@ -1583,6 +1583,10 @@ The writer keeps the bytes it replaces for 30 days, and when those bytes
 differ from what it rendered last, it records them as an edit and renders
 again, so the edit shows up one render later. A sync-conflict copy of a
 page, when your sync tool makes one, is taken in the same way and removed.
+A private edit on a machine that does not hold the private part of the
+store stays on its page. When a newer save took its place meanwhile, its
+text goes to a file in this machine's own state folder, outside the view
+and its sync, and the render report names that file once.
 On `decisions.md` a line is one decision. A resolve of an open decision,
 which records the decision and its resolution, is one line marked
 `(resolved open decision)`. A decision whose page you forgot (`o2b brain

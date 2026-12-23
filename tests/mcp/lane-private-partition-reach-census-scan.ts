@@ -232,8 +232,18 @@ function openerGroupFiles(open: string): Array<{ readonly group: string; readonl
 export function reachableModules(roots: CensusRoots = ROOTS): string[] {
   const seen = new Set<string>();
   const queue = tsFiles(join(roots.src, "mcp"));
-  const { notes, portability, linkGraph, decisionModel, search, dream, topics, view, board } =
-    lightDoorsOf(roots.src);
+  const {
+    notes,
+    portability,
+    linkGraph,
+    decisionModel,
+    search,
+    dream,
+    topics,
+    view,
+    board,
+    pulse,
+  } = lightDoorsOf(roots.src);
   /** The doors followed group by group, each with the groups a reachable module loads. */
   const byGroup = [
     notes,
@@ -245,6 +255,7 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     topics,
     view,
     board,
+    pulse,
   ].map((door) => ({ door, loaded: new Set<string>() }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
@@ -1123,6 +1134,7 @@ interface LightDoors {
   readonly search: LightDoor;
   readonly view: LightDoor;
   readonly board: LightDoor;
+  readonly pulse: LightDoor;
   readonly dream: LightDoor;
   readonly topics: LightDoor;
 }
@@ -1152,6 +1164,7 @@ function lightDoorsOf(src: string): LightDoors {
     search: doorOf("search", "openSearch"),
     view: doorOf("view", "openView"),
     board: doorOf("board", "openBoard"),
+    pulse: doorOf("pulse", "openPulse"),
     dream: doorOf("dream", "openDream"),
     topics: doorOf("topics", "openTopics"),
   };
@@ -1291,6 +1304,7 @@ function callGraph(
     topics,
     view,
     board,
+    pulse,
   } = lightDoors;
   const doors = [
     rules,
@@ -1304,6 +1318,7 @@ function callGraph(
     topics,
     view,
     board,
+    pulse,
   ];
   const linkOf = (file: string): ModuleLinks => {
     let l = links.get(file);

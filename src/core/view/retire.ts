@@ -73,6 +73,8 @@ export interface RetireContext {
   /** The pages the store renders now (rebuilt after an ingest). */
   models(): ReadonlyMap<string, PageModel>;
   readonly stats: PageStats;
+  /** Asked before each group of writes into the view folder; throws while a migration holds it. */
+  readonly admit: () => void;
   /** Store a version that is not the writer's own render; returns the records written. */
   ingest(page: string, base: RenderBase | null, text: string, reason: ReplacedReason): number;
 }
@@ -167,6 +169,7 @@ function retireOne(
   path: string,
   options: { readonly keepFolder: boolean; readonly companions?: ReadonlySet<string> },
 ): RetireReport | null {
+  ctx.admit();
   const copies = conflictCopies(path);
   if (readPage(path) === null && copies.length === 0) {
     // The page went before its companions did (a pass that died between).
@@ -189,6 +192,7 @@ function retireOne(
     // the page is: one a sync tool writes again meanwhile is left for the
     // next pass, never removed.
     readPage(copy);
+    ctx.admit();
     const captured = capturePage(copy);
     if (captured === null) continue;
     try {
@@ -201,6 +205,7 @@ function retireOne(
     }
     captured.discard();
   }
+  ctx.admit();
   const captured = capturePage(path);
   if (captured !== null) {
     try {

@@ -120,6 +120,13 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 9.5 Trace the routes again, compare with `origin/main` and lower the pins. Correct the lists of accepted loads.
 - [ ] 9.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door`, `topics-door`, `task-board-door` and `pulse-board-door`, which add and modify the capabilities this change modifies.
 
+## 10. After the review of the joined modules (Decision 12)
+
+- [x] 10.1 Keep a private edit that can neither be stored nor go back in the device-local state and name it once, for the pages and for the board files (`private-pages.test.ts`, `board-restore.test.ts`, `view-frozen.test.ts`).
+- [x] 10.2 Ask the migration gate before each group of writes, and for the pulse page under its lock (`frozen-vault.test.ts`).
+- [x] 10.3 Protect a page whose id line stands behind an open or broken fence (`view-page-writers.test.ts`).
+- [x] 10.4 Load the operations of the pulse board in the forms the census of tool writes follows, and let the census follow the pulse door (`lane-private-partition-reach-census.test.ts`).
+
 ## What waits for another module
 
 - The edges to store migration, store creation and the doctor end with the declarations of those modules (design Decision 7).

@@ -230,18 +230,17 @@ async function pulsePageText(): Promise<ViewPulsePageOperations> {
  * the board's work, which is synchronous and loads nothing.
  */
 export async function pulseViewOperations(): Promise<PulseViewOperations> {
-  const [text, page, role] = await Promise.all([
-    pulsePageText(),
-    import("../view/index.ts").then(({ openView }) => openView().pulsePage()),
-    import("../topics/index.ts").then(({ openTopics }) => openTopics().viewWriter()),
-  ]);
+  const text = await pulsePageText();
+  const viewPage = await (await import("../view/index.ts")).openView().pulsePage();
+  const writerRole = await (await import("../topics/index.ts")).openTopics().viewWriter();
   const pageHost = { ...PAGE_HOST, ...text };
   return Object.freeze({
-    renderPage: (snapshot) => page.renderPulsePage(snapshot, text),
-    refreshPage: (store, options) => page.refreshPulsePage(store, options, pageHost),
-    viewWriterOf: (records) => role.foldViewWriter(records).writer,
-    pageFile: (store, configPath) => page.pulsePageFile(store, VIEW_PASS_HOST, configPath),
-    pageLocation: (store, configPath) => page.pulsePageLocation(store, VIEW_PASS_HOST, configPath),
+    renderPage: (snapshot) => viewPage.renderPulsePage(snapshot, text),
+    refreshPage: (store, options) => viewPage.refreshPulsePage(store, options, pageHost),
+    viewWriterOf: (records) => writerRole.foldViewWriter(records).writer,
+    pageFile: (store, configPath) => viewPage.pulsePageFile(store, VIEW_PASS_HOST, configPath),
+    pageLocation: (store, configPath) =>
+      viewPage.pulsePageLocation(store, VIEW_PASS_HOST, configPath),
     launch: HOST_PULSE_LAUNCH,
     servedAddress: PAGE_HOST.servedAddress,
     outdatedServers: PAGE_HOST.outdatedServers,
@@ -257,20 +256,18 @@ export async function pulseViewOperations(): Promise<PulseViewOperations> {
  */
 export async function viewRenderPulse(): Promise<ViewPulseOperations> {
   const { openPulse } = await import("../pulse/index.ts");
-  const [operations, text, board] = await Promise.all([
-    pulseViewOperations(),
-    pulsePageText(),
-    openPulse().groups("fold", "board"),
-  ]);
+  const operations = await pulseViewOperations();
+  const text = await pulsePageText();
+  const pulseFold = await openPulse().groups("fold", "board");
   return Object.freeze({
     ...operations,
     ...text,
-    foldPulse: board.foldPulse,
-    isPulseRecordKind: board.isPulseRecordKind,
-    isPulseV2RecordKind: board.isPulseV2RecordKind,
-    readPulseSnapshot: board.readPulseSnapshot,
-    refreshPulse: board.refreshPulse,
-    requirePulseViewOperations: board.requirePulseViewOperations,
+    foldPulse: pulseFold.foldPulse,
+    isPulseRecordKind: pulseFold.isPulseRecordKind,
+    isPulseV2RecordKind: pulseFold.isPulseV2RecordKind,
+    readPulseSnapshot: pulseFold.readPulseSnapshot,
+    refreshPulse: pulseFold.refreshPulse,
+    requirePulseViewOperations: pulseFold.requirePulseViewOperations,
   });
 }
 

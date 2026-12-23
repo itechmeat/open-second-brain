@@ -404,7 +404,7 @@ anything is written:
    the group as the board keys a folder, in any script) is `400`.
 
 Then the board is read: when a part of it cannot be read whole (a sync in
-progress), or the configuration now names another brain store than the
+progress), or the configuration now names another brain store or vault than the
 one the service serves, nothing is written and the answer is `503` with a
 line saying which. Otherwise ids that name nothing on the board are
 dropped, and the rest replaces the order with the owner's authority; the

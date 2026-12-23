@@ -94,3 +94,20 @@ That census now follows `openView` as it follows the other openers. Its table is
 `missing-operation.test.ts` gained the members of both boards at each entry of a pass. `tests/contract/view-door.test.ts`, `board-door.test.ts` and `pulse-door.test.ts` hold the edges that remain: none runs between the view and a board in either direction.
 
 `frozen-vault.test.ts` holds the migration gate for a view folder inside and outside the vault. For the folder inside, the pass answers with the refusal of the migration and the vault keeps its bytes; for the folder outside, the pages are written and the vault keeps its bytes.
+
+## After the review of the joined modules (tasks 10.1 to 10.4)
+
+Each was switched off once:
+
+| Switched off | Failing test |
+| --- | --- |
+| the device-local file of a private edit, in `render.ts` | `private-pages.test.ts` (1 case), `view-frozen.test.ts` (2 cases) |
+| the same for a board file, in `board-family.ts` | `board-restore.test.ts` (1 case) |
+| the gate asked during a pass, in `render.ts` | `frozen-vault.test.ts` (2 cases) |
+| the gate asked for the pulse page, in `pulse-page.ts` | `frozen-vault.test.ts` (2 cases) |
+| an open block that quotes nothing, in `fs-atomic.ts` | `view-page-writers.test.ts` (1 case) |
+| an opening line inside a block, in `fs-atomic.ts` | `view-page-writers.test.ts` (1 case) |
+
+`view-frozen.test.ts` expected the private edit beside the page as a conflict copy, on a machine without the private partition. It now expects the device-local file and that the next pass renders the page.
+
+The census of the writes a tool reaches stopped before its first test: `pulse-operations.ts` loaded the view, the topics and the pulse board in a form it does not follow. The file now takes each group in a followed form, and the census follows `openPulse` too. Three rows left its table, because no module of the tool server loads the groups behind them: the two owner commands that place and move items, and the dispatcher of the change command. The table has 258 rows with no handler above them.

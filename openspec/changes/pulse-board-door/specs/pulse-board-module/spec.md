@@ -202,6 +202,11 @@ The watch service SHALL hold the store and the vault of its start. It SHALL use 
 - **WHEN** the configuration names the same store with another vault, token and view folder
 - **THEN** the outcome is the same as for another store, and the state of the web page names the vault
 
+#### Scenario: A write of the page after the configuration changed
+
+- **WHEN** the configuration names another vault and an order or a mark is sent before the next check closes the page
+- **THEN** it is refused with status 503 and no record is appended; while the configuration names the held brain, the write is judged by the held vault and carries the agent that configuration names
+
 #### Scenario: The change command of another brain
 
 - **WHEN** the dispatcher holds the queue of A while the configuration names B and the change command of B

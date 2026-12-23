@@ -223,17 +223,24 @@ function isViewPageText(text) {
   if (!VIEW_PAGE_LINE_RE.test(text))
     return false;
   let fence = null;
+  let quoted = false;
   for (const line of text.split(/\r?\n/u)) {
-    const [, mark, rest] = FENCE_LINE_RE.exec(line) ?? [];
-    if (fence !== null) {
-      if (mark?.startsWith(fence) === true && rest.trim() === "")
-        fence = null;
-    } else if (mark !== undefined && !(mark.startsWith("`") && rest.includes("`"))) {
+    const [, mark, rest = ""] = FENCE_LINE_RE.exec(line) ?? [];
+    const opens = mark !== undefined && !(mark.startsWith("`") && rest.includes("`"));
+    if (fence !== null && mark?.startsWith(fence) === true && rest.trim() === "") {
+      fence = null;
+      quoted = false;
+    } else if (opens && (fence === null || mark.startsWith(fence))) {
+      if (quoted)
+        return true;
       fence = mark;
-    } else if (VIEW_PAGE_LINE_RE.test(line))
-      return true;
+    } else if (VIEW_PAGE_LINE_RE.test(line)) {
+      if (fence === null)
+        return true;
+      quoted = true;
+    }
   }
-  return false;
+  return quoted;
 }
 function assertNotViewPage(target, seams = {}) {
   if (!target.toLowerCase().endsWith(".md"))

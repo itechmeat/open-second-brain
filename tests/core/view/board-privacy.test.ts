@@ -82,6 +82,8 @@ function renderFamilyOf(store: StoreHandle, target: string): string {
       store,
       options: { agent: "t", now: bedNow, vault: null, topics: VIEW_TOPICS, board: VIEW_BOARD },
       read: catchUpWhere(store, isViewInput, bedNow),
+      admit: () => {},
+      notices: [],
     },
     target,
   );

@@ -231,7 +231,12 @@ Before a page is replaced, bytes the view did not write SHALL be stored: as reco
 #### Scenario: A save while the page is replaced that may not be stored
 
 - **WHEN** the owner saves a page while a pass replaces it, and the vault is frozen or the text is private on a machine without that partition
-- **THEN** the page holds the owner's latest save again, an earlier one is kept for recovery, or lies beside the page as a conflict copy where it cannot be stored, and no render is recorded over them
+- **THEN** the page holds the owner's latest save again, an earlier one is kept for recovery, and no render is recorded over them
+
+#### Scenario: A private edit that can neither be stored nor go back
+
+- **WHEN** a private edit is saved while a pass replaces the page on a machine without that partition, and a newer save holds the page before the edit is back
+- **THEN** the edit lies in a device-local file outside the view folder that its owner alone can read, the pass names the file once, and the next passes render the page and refuse nothing
 
 #### Scenario: A large deletion
 
@@ -256,6 +261,11 @@ The guard of the note tools SHALL refuse every page the view writes, in a view f
 
 - **WHEN** a note tool creates a year page below `decisions/` in that vault
 - **THEN** the write is refused
+
+#### Scenario: A page behind a broken fence
+
+- **WHEN** a shared writer replaces a file whose id line stands in a code block that is never closed, or that meets another opening line of its own kind before it is closed
+- **THEN** the write is refused, and a note that quotes the line in a closed code block is written
 
 #### Scenario: A new page of the view
 
@@ -302,12 +312,17 @@ While a vault is frozen or a migration holds it, no pass and no acceptance SHALL
 
 ### Requirement: A held migration gate changes no file of the vault
 
-A pass into a view folder inside a vault whose migration gate is held SHALL be refused with the gate's own message before it writes anything, on both kinds of machine, and SHALL render after the gate is released. A pass into a folder outside that vault SHALL change no file of the vault.
+A pass into a view folder inside a vault whose migration gate is held SHALL be refused with the gate's own message before it writes anything, on both kinds of machine, and SHALL render after the gate is released. A pass that is running when the gate is taken SHALL begin no further write into that folder, the pulse page included, and SHALL then fail with that message. A pass into a folder outside that vault SHALL change no file of the vault.
 
 #### Scenario: The migration gate is held
 
 - **WHEN** a pass runs while another process holds the migration gate, with a view folder inside the vault
 - **THEN** it is refused, no file of the vault changes, and the first pass after the gate renders the view
+
+#### Scenario: The migration gate is taken during a pass
+
+- **WHEN** the gate is taken while the first page of a pass is being replaced
+- **THEN** that page is finished, every other page and the pulse page stay as they were, and the first pass after the gate renders them
 
 #### Scenario: The migration gate is held and the view folder lies elsewhere
 

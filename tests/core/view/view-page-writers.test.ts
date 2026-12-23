@@ -396,6 +396,7 @@ describe("a page reached another way", () => {
     for (const quoted of [
       `# The view\n\n\`\`\`markdown\n${line}\n\n# Rules\n\`\`\`\n\nThat is a page.\n`,
       `~~~~\n~~~\n${line}\n~~~~\n`,
+      `\`\`\`\`\n\`\`\`markdown\n${line}\n\`\`\`\n\`\`\`\`\n`,
       `The line \`${line}\` names it.\n`,
       `# The view\n\n    ${line}\n\n    # Rules\n`,
       `# The view\n\n\t${line}\n`,
@@ -409,6 +410,12 @@ describe("a page reached another way", () => {
       `\uFEFF${line}\r\n\r\n# Rules\r\n`,
       `---\ntags: [mine]\n---\n# My title\n\n${line}\n`,
       `\`\`\`\nmine\n\`\`\`\n${line}\n`,
+      // A block an edit left open, or whose end is no closing line, quotes nothing.
+      `\`\`\`info\n${line}\n\n# Rules\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\`\`\`info\nmine\n`,
+      `\`\`\`\n${line}\n\n# Rules\n\n\`\`\`js\nmine\n\`\`\`\n`,
+      `\`\`\`\`\n${line}\n\`\`\`\n`,
+      `~~~\n${line}\n\`\`\`\n`,
     ]) {
       writeFileSync(note, page);
       expect(() => atomicWriteFileSync(note, "- forged\n")).toThrow(ViewPageWriteError);

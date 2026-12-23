@@ -20,6 +20,7 @@ import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
+import { heldEditsDir } from "./fixtures/held-edits.ts";
 import { answerRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { BOARD_T0, DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedLaneEntry, seedLogEvent, seedPreference, seedTopicRecord } from "./fixtures/seed.ts";
@@ -230,6 +231,47 @@ describe("a private edit of a page", () => {
     expect(readFileSync(path, "utf8")).toBe(edited);
     expect(holding(b.a.root)).toEqual([]);
     expect(holding(b.view())).toEqual(["about-me.md"]);
+  });
+
+  test("replaced by a newer save before it is back, is kept on this device alone and named once", () => {
+    const b = (bed = makeBoardBed("o2b-view-private-", ["dev-a"], { sharedOnly: true }));
+    const hidden = edit(b);
+    const path = join(b.view(), "about-me.md");
+    writeFileSync(path, hidden.replace(`<private>${WORD}</private>`, "the doctor"));
+    const newer = hidden.replace(`<private>${WORD}</private>`, "the dentist");
+    seedPreference(b.a, AT + 1, "pref-b", { principle: "Water the garden.", status: "confirmed" });
+    let saves = 0;
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page !== path) return;
+          saves += 1;
+          if (saves === 1) writeFileSync(path, hidden);
+          if (saves === 2) writeFileSync(path, newer);
+        },
+      },
+    });
+    const [held] = readdirSync(heldEditsDir(b.a));
+    const file = join(heldEditsDir(b.a), held!);
+    expect(readFileSync(file, "utf8")).toBe(hidden);
+    if (process.platform !== "win32") expect(statSync(file).mode & 0o077).toBe(0);
+    expect(report.status === "rendered" && report.notice).toContain(file);
+    expect(readFileSync(path, "utf8")).toBe(newer);
+    expect(holding(b.view())).toEqual([]);
+    expect(holding(b.a.root)).toEqual([]);
+
+    // The page goes on: the newer save is read, nothing is refused and nothing is said again.
+    for (let i = 0; i < 2; i++) {
+      const later = b.pass();
+      expect(later).toMatchObject({ status: "rendered" });
+      expect(later).not.toHaveProperty("notice");
+      expect(
+        later.status === "rendered" && later.pages.filter((p) => p.status === "refused"),
+      ).toEqual([]);
+    }
+    expect(readFileSync(path, "utf8")).toContain("- Call the dentist.");
+    expect(readFileSync(path, "utf8")).toContain("- Water the garden.");
+    expect(readFileSync(file, "utf8")).toBe(hidden);
   });
 
   test("goes to the private partition, and no shared file and no page holds the word", () => {

@@ -8,14 +8,14 @@ The names of the pages and the checks of a page path are declared by the `core/p
 
 ## State
 
-In the view folder the module owns the pages. In the store it owns the log records of the view (renders, passes, replaced versions, corrections and additions) and the claims of the writer role in the settings stream. In the device-local folder of a store it owns the checksums and file stats of the pages, the intents of pages being written and the stamp of the last automatic pass. No value of a vault, a store or an identity is held between calls.
+In the view folder the module owns the pages. In the store it owns the log records of the view (renders, passes, replaced versions, corrections and additions) and the claims of the writer role in the settings stream. In the device-local folder of a store it owns the checksums and file stats of the pages, the intents of pages being written, the stamp of the last automatic pass, and the private edits this machine can neither store nor put back on their page (`view/held-edits/`, readable by their owner alone, read and removed by nothing). No value of a vault, a store or an identity is held between calls.
 
 ## Promises
 
 1. Only the device that holds the writer role writes pages, and the role moves only with human authority.
 2. A page is a function of the store: the same records give the same bytes, a repeated pass writes nothing, and a record in quarantine reaches no page.
 3. Private text and private fields reach no page of a shared folder, and a private edit never lands in a shared partition.
-4. Nothing the owner wrote is replaced before it is kept; only the owner accepts a large deletion; the text of an agent never gets the owner's authority.
+4. Nothing the owner wrote is replaced before it is kept; an edit that can neither be stored nor stay on its page is kept on this device alone, its file is named once, and later passes go on; only the owner accepts a large deletion; the text of an agent never gets the owner's authority.
 5. Pages stay in the view folder, and a file that is not the view's is not taken over.
-6. A frozen vault takes no edit: the page keeps it, and one the view does not read line by line is kept for recovery only; a pass into a view folder inside a vault a migration holds is refused before it writes, a pass elsewhere changes no file of that vault, and a pass past its budget defers whole pages.
+6. A frozen vault takes no edit: the page keeps it, and one the view does not read line by line is kept for recovery only; a pass into a view folder inside a vault a migration holds is refused before it writes, one the migration overtakes writes no page after it began and then fails with the same refusal, a pass elsewhere changes no file of that vault, and a pass past its budget defers whole pages.
 7. Values and operations come from the caller, a missing one is refused by name before any effect, and vaults do not affect each other.

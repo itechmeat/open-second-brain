@@ -513,7 +513,8 @@ type PageWrite =
 /**
  * Under the page lock: render the snapshot on disk at that moment and put
  * it at `path` when the page's bytes differ; `null` when a `budgetMs` is
- * given and the lock stays busy past it. A regular file at `path` that
+ * given and the lock stays busy past it, or when the page is to change while
+ * a migration holds the vault around it: it is left as it is then, for later. A regular file at `path` that
  * does not open with the page's marker is a note of the person's own (the
  * view folder may be the vault root): it is never replaced, made writable
  * or removed, and the page is not written while it is there. A file that
@@ -530,13 +531,15 @@ function writeCurrentPage(
   try {
     return withLocalLock(
       join(store.deviceStateDir, host.PULSE_STATE_DIR, host.PULSE_PAGE_LOCK),
-      (): PageWrite => {
+      (): PageWrite | null => {
         const held = pageBytes(path);
         if (held !== null && !opensPulsePage(held)) return { status: "own-note" };
         const snapshot = current();
         if (snapshot === null) return { status: "no-snapshot" };
         const text = renderPulsePage(snapshot, host, pageExtras(store, host));
         if (held === null || !held.equals(Buffer.from(text, "utf8"))) {
+          // Asked last, after every wait: a migration may have begun meanwhile.
+          if (destinationInGatedVault(dirname(path))) return null;
           placePage(path, text, createFolder);
         }
         return { status: "page", text };
@@ -636,9 +639,6 @@ export function refreshPulsePage(
     // Outside a render pass the folder is never created: the default
     // folder's move from its legacy place belongs to the render pass.
     if (target === null || !existsSync(target)) return "nothing";
-    // A folder inside a vault a migration holds is left as it is: the
-    // caller keeps its note of a page left for later, as for a busy lock.
-    if (destinationInGatedVault(target)) return "busy";
     const written = writeCurrentPage(
       store,
       pagePath(target),
@@ -647,6 +647,7 @@ export function refreshPulsePage(
       options.budgetMs,
       host,
     );
+    // Left for later: the caller keeps its note of it.
     if (written === null) return "busy";
     return written.status === "page" ? "page" : "nothing";
   } catch (err) {
@@ -664,7 +665,8 @@ export function refreshPulsePage(
  * Returns the line the pass reports when a note of the person's own holds
  * the page's path (the page is not written then), else `null`. With a
  * `budgetMs`, a page lock busy past it skips the write and keeps no stat,
- * so the next pass looks at the page again.
+ * so the next pass looks at the page again; a migration that holds the vault
+ * around the folder does the same.
  */
 export function passPulsePage(
   store: StoreHandle,

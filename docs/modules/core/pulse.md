@@ -14,7 +14,7 @@ The module owns the records of the pulse stream in the shared partition of a sto
 
 1. Any order, grouping or repetition of the same records gives the same board.
 2. A number is never used again, and an item displaced by an earlier claim stays addressable: it gets the next number and shows the one it had.
-3. Only a board write appends, to the store it was decided from and to its shared partition: a private text and an act of the owner by an agent are refused with nothing appended, a repeated write adds nothing, a frozen store gets nothing, and a held migration gate changes no vault file.
+3. Only a board write appends, to the store it was decided from and to its shared partition: a private text and an act of the owner by an agent are refused with nothing appended, a repeated write adds nothing, a frozen store gets nothing, and a held migration gate changes no vault file. A write whose only change is a display name, with no board record due, is refused when the name cannot be recorded: its earlier answer, `ok` with `name_warning`, said that a write was recorded that was not. After a recorded board record the answer stays `ok` with `name_warning`.
 4. A snapshot is written whole or not at all, from a whole read: a refresh that cannot read a shard keeps the last snapshot and names the shard.
 5. The change command neither slows nor fails a write, runs in one dispatcher at a time, and changes that come close together make one call.
 6. Host values come from the caller, and a missing member is refused by name before any effect.

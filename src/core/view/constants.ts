@@ -134,6 +134,13 @@ export const VIEW_RENDER_ATTEMPTS = 5;
 
 /** Device-local subdirectory of render intents (a page renamed, its record not yet written). */
 export const VIEW_INTENT_DIR = "intents";
+
+/**
+ * Device-local folder, under {@link VIEW_STATE_DIR}, of the private edits
+ * this machine can neither store nor put back on their page. Nothing reads
+ * or removes them: they are the owner's.
+ */
+export const VIEW_HELD_EDITS_DIR = "held-edits";
 /** Device-local file: the stats of the pages as the writer last left them. */
 export const VIEW_PAGE_STATS_FILE = "page-stats.json";
 /** Device-local file: when the last automatic pass (a hook) started. */

@@ -69,6 +69,7 @@ import { VIEW_STRINGS } from "./i18n.ts";
 import {
   capturePage,
   conflictCopies,
+  keepOutOfView,
   NotAPageFileError,
   readPage,
   replacePage,
@@ -79,6 +80,8 @@ import {
   partitionFor,
   bytesSum,
   clearIntent,
+  heldEditNotice,
+  heldEditsDir,
   ingestVersion,
   keepVersionText,
   keptAlready,
@@ -108,6 +111,10 @@ export interface BoardFamilyContext {
   };
   /** The pass's catch-up; the family replaces it after each record it writes. */
   read: ViewCatchUp;
+  /** Asked before each group of writes into the view folder; throws while a migration holds it. */
+  readonly admit: () => void;
+  /** What the pass tells the user once. */
+  readonly notices: string[];
 }
 
 /** What happened to one family file, in the shape of the view pass's page report. */
@@ -250,6 +257,7 @@ function placeFile(
     if (page.endsWith(".md")) {
       for (const copy of conflictCopies(path, listed(listings, dirname(path)))) {
         readPage(copy);
+        ctx.admit();
         const captured = capturePage(copy);
         if (captured === null) continue;
         try {
@@ -284,6 +292,7 @@ function placeFile(
       bytes: bytes.length,
       fixed_words: VIEW_FIXED_WORDS,
     };
+    ctx.admit();
     writeIntent(ctx.store, intent);
     const outcome = replacePage(path, bytes, disk, ctx.options.hooks);
     if (outcome.status === "changed") {
@@ -302,7 +311,8 @@ function placeFile(
         partitionFor(ctx.store, replaced.toString("utf8"), ctx.options);
       } catch (err) {
         clearIntent(ctx.store, page);
-        outcome.undo();
+        const file = outcome.undo(keepOutOfView(heldEditsDir(ctx.store)));
+        if (file !== null) ctx.notices.push(heldEditNotice(page, file));
         throw err;
       }
     }
@@ -352,6 +362,7 @@ function retireFolder(
 function retireFile(ctx: BoardFamilyContext, page: string, path: string): BoardFamilyReport | null {
   try {
     if (stopped(ctx)) return readPage(path) === null ? null : deferred(page);
+    ctx.admit();
     const captured = capturePage(path);
     if (captured === null) return null;
     try {
