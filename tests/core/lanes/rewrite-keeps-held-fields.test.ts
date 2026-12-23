@@ -8,7 +8,7 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -83,6 +83,7 @@ const NOTE = "Articles/a.md";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
+  setSystemTime();
   lane?.cleanup();
   lane = null;
 });
@@ -426,7 +427,6 @@ describe("the generated rule digests", () => {
       return regenerate(vault, now).path;
     };
     const path = write("Use tabs.", NOW);
-    hold(vault, path, true);
     writeFileSync(path, `---\nvisibility: private\nhouse_key: kept\n---\n\nOld body.\n`);
     write("Use spaces.", LATER);
     expect(parseFrontmatter(path)[0]).toMatchObject({ visibility: "private", house_key: "kept" });
@@ -506,9 +506,11 @@ test("a persona keeps a key a person added", async () => {
 test("the foresight page of the day keeps what a person added", async () => {
   lane = makeLaneEnv("legacy");
   const { vault } = lane;
+  // Both runs fall on one day whenever the test runs.
+  setSystemTime(NOW);
   const run = () => cmdBrainForesight(["--vault", vault, "--write", "--json"]);
   expect(await run()).toBe(0);
-  const path = join(vault, "Brain", "foresight", `${new Date().toISOString().slice(0, 10)}.md`);
+  const path = join(vault, "Brain", "foresight", `${NOW.toISOString().slice(0, 10)}.md`);
   hold(vault, path, false);
   expect(await run()).toBe(0);
   expect(parseFrontmatter(path)[0]).toMatchObject({
