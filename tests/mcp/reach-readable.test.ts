@@ -30,6 +30,7 @@ import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
+import { codePointsMatching } from "../helpers/unicode-samples.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 
@@ -136,7 +137,8 @@ const PADDING = [
   "\u{e0020}",
   "\ufe0f",
   "\u034f",
-  "\u3164",
+  // A letter by its class that nobody sees.
+  ...codePointsMatching(/(?=\p{L})\p{Default_Ignorable_Code_Point}/u, 1),
   "\u0001",
   "\u{1f600}",
   "\u0336",
