@@ -19,7 +19,9 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  *   1. Below local reach the status rows carry no capacity reading.
  *   2. At local reach the same rows carry it, so the operator's own
  *      surface loses nothing.
- *   3. A hand-built context that established nothing answers at the
+ *   3. The text of a failed task's error is rendered at local reach only;
+ *      the failure itself shows at every reach.
+ *   4. A hand-built context that established nothing answers at the
  *      narrowest reach (fail closed): no reading.
  */
 
@@ -79,6 +81,7 @@ afterEach(() => {
 
 interface StatusRow {
   readonly verdict: string;
+  readonly task?: string;
   readonly capacity_tier?: string;
   readonly capacity_percent?: number;
   readonly capacity_measured_bytes?: number;
@@ -110,6 +113,26 @@ describe("brain_maintenance status at the caller's reach", () => {
     expect(row.capacity_measured_bytes).toBe(482_113);
     expect(row.capacity_cap_bytes).toBe(500_000);
     expect(row.capacity_percent).toBe(96.4);
+  });
+
+  test("a failed task shows as failed at every reach, and its error text at local reach only", async () => {
+    appendJournal(vault, {
+      ts: "2026-10-15T12:05:00Z",
+      holder: "worker-a",
+      verdict: MAINTENANCE_VERDICT.run,
+      task: "reindex",
+      ok: false,
+      error: "a line of the machine",
+    });
+    const failed = async (reach: TransportReach) =>
+      (await statusRows(reach)).find((row) => row.task === "reindex");
+    expect(await failed(TRANSPORT_REACH.local)).toMatchObject({
+      ok: false,
+      error: "a line of the machine",
+    });
+    const remote = await failed(TRANSPORT_REACH.remote);
+    expect(remote).toMatchObject({ ok: false, verdict: MAINTENANCE_VERDICT.run });
+    expect(remote).not.toHaveProperty("error");
   });
 
   test("a context that established nothing answers at the narrowest reach", async () => {
