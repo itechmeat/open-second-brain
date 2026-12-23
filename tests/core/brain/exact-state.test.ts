@@ -1,5 +1,5 @@
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, readdirSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -11,6 +11,8 @@ import {
 } from "../../../src/core/brain/exact-state.ts";
 import { brainStateDir } from "../../../src/core/brain/paths.ts";
 import { createTempVault } from "../../helpers/search-fixtures.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
+import { partitionRecords } from "./store-only/fixtures.ts";
 
 let vault: string;
 let cleanup: () => void;
@@ -93,5 +95,24 @@ test("an invalid aspect slug is a typed ExactStateError, not a generic Error", (
     }
     expect(caught).toBeInstanceOf(ExactStateError);
     expect((caught as ExactStateError).code).toBe("invalid_aspect");
+  }
+});
+
+test("a value written over a reserved page goes to the private partition", () => {
+  const env = makeStoreEnv("o2b-exact-state-reserved-", { dualWrite: true });
+  try {
+    const { path } = writeExactState(env.vault, "branch", "feat/first");
+    const reserved = readFileSync(path, "utf8").replace("---\n", "---\nvisibility: [private]\n");
+    writeFileSync(path, reserved);
+    writeExactState(env.vault, "branch", "feat/second");
+    expect(readFileSync(path, "utf8")).toContain("visibility: [private]");
+    const held = (partition: "shared" | "private"): string =>
+      JSON.stringify(partitionRecords(env.storeRoot, partition));
+    expect(held("private")).toContain("feat/second");
+    expect(held("shared")).not.toContain("feat/second");
+    expect(clearExactState(env.vault, "branch")).toBe(true);
+    expect(readExactState(env.vault, "branch")).toBeNull();
+  } finally {
+    env.cleanup();
   }
 });
