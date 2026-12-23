@@ -15,7 +15,7 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { memoryPageExists } from "../../core/rules/memory-pages.ts";
 import { writePreference } from "../../core/rules/preference.ts";
-import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -51,6 +51,7 @@ async function toolBrainDeriveFact(
 ): Promise<Record<string, unknown>> {
   // The guard runs before the claims group loads. Its settings read raises on
   // a broken settings file, which answers as any other failure of this tool.
+  const { loadGuardrailsConfigSafe } = await openSettingReads();
   await wrapToolErrors(TOOL, [], async () => {
     if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
       throw new MCPError(

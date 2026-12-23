@@ -15,7 +15,7 @@ import {
   type SearchStampGroup,
 } from "../../core/search/index.ts";
 import { packContext } from "../../core/delivery/context-pack.ts";
-import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import type { PolicySettingReadsGroup } from "../../core/brain/policy/index.ts";
 import { type ContextReceiptOptions } from "../../core/audit/context-receipts.ts";
 import {
   resolveModelContextWindowTokens,
@@ -64,7 +64,10 @@ export async function withSearchErrorsOnWire<T>(
  * has - the derivation channel must not answer for the operator's config
  * before the real reader does.
  */
-export function contextWindowConfigValue(vault: string): number | undefined {
+export function contextWindowConfigValue(
+  vault: string,
+  { loadBrainConfig }: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
+): number | undefined {
   try {
     return loadBrainConfig(vault, defaultConfigPath()).context?.window_tokens;
   } catch {
@@ -91,8 +94,9 @@ export function contextWindowConfigValue(vault: string): number | undefined {
 export function resolveSurfaceModelWindow(
   vault: string,
   model: string | undefined,
+  settings: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
 ): ResolvedModelWindow | null {
-  const operatorWindow = contextWindowConfigValue(vault);
+  const operatorWindow = contextWindowConfigValue(vault, settings);
   const envWindow = resolveModelContextWindowEnvTokens();
   if (model === undefined && operatorWindow === undefined && envWindow === undefined) return null;
   return resolveModelContextWindowTokens({
@@ -175,7 +179,10 @@ export function receiptOptionsFromArgs(
 }
 
 /** Operator-configured trim strategy (`recall.degradation` in `_brain.yaml`). */
-export function configuredDegradation(vault: string): "staged" | undefined {
+export function configuredDegradation(
+  vault: string,
+  { loadBrainConfig }: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
+): "staged" | undefined {
   try {
     return loadBrainConfig(vault, defaultConfigPath()).recall?.degradation === "staged"
       ? "staged"

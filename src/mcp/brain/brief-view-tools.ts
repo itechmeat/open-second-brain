@@ -42,7 +42,7 @@ import { type ArtifactRef, type ArtifactRefView } from "../../core/brain/artifac
 import { PREF_ID_PREFIX } from "../../core/brain/wikilink.ts";
 import { buildDailyBrief } from "../../core/brain/temporal/daily-brief.ts";
 import { buildWeeklySynthesis, weeklyBoard } from "../../core/brain/temporal/weekly-brief.ts";
-import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import { renderDigest } from "../../core/delivery/digest.ts";
 import type { DigestFormat } from "../../core/delivery/digest-types.ts";
@@ -396,6 +396,7 @@ export async function toolBrainDailyBrief(
   const dateRaw = args["date"];
   const dateCoerced = coerceIsoTimestampOrDate("brain_daily_brief", "date", dateRaw, "date-only");
   const date = dateCoerced ?? new Date().toISOString().slice(0, 10);
+  const { loadTemporalConfigSafe } = await openSettingReads();
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const brief = buildDailyBrief(index, ctx.vault, date, {
@@ -446,6 +447,7 @@ export async function toolBrainWeeklySynthesis(
     "date-only",
   );
   const weekEnd = weekEndCoerced ?? new Date().toISOString().slice(0, 10);
+  const { loadTemporalConfigSafe } = await openSettingReads();
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   const index = buildTimelineIndex(ctx.vault, logEntriesFor(requestRefView(ctx)));
   const synth = buildWeeklySynthesis(index, ctx.vault, weekEnd, cfg);

@@ -49,8 +49,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/changes.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/changes.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/claims.ts","target":"src/core/rules/memory-pages.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/clusters.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/context-pack.ts","target":"src/core/brain/policy/config-exports.ts"}

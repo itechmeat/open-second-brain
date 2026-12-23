@@ -14,7 +14,7 @@ import {
   refreshAnticipatoryCache,
   type ReadAnticipatoryContextResult,
 } from "../../core/delivery/anticipatory-cache.ts";
-import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { buildPreCompressPack } from "../../core/delivery/pre-compress-pack.ts";
 import {
   diffContextPreset,
@@ -140,9 +140,10 @@ export async function toolBrainPreCompressPack(
   // nothing resolvable: the historical unbounded caps stand and a named
   // warning says which channel misread, never echoing the value itself.
   let windowWarning: string | undefined;
+  const settings = await openSettingReads();
   if (maxCharsPerMemory === undefined || maxTotalChars === undefined) {
     try {
-      resolvedCaps = resolveSurfaceModelWindow(ctx.vault, model ?? undefined);
+      resolvedCaps = resolveSurfaceModelWindow(ctx.vault, model ?? undefined, settings);
     } catch {
       resolvedCaps = null;
       windowWarning =
@@ -180,8 +181,8 @@ export async function toolBrainPreCompressPack(
       ...(agentScope !== undefined ? { agentScope } : {}),
       ...(effMaxCharsPerMemory !== undefined ? { maxCharsPerMemory: effMaxCharsPerMemory } : {}),
       ...(effMaxTotalChars !== undefined ? { maxTotalChars: effMaxTotalChars } : {}),
-      ...(configuredDegradation(ctx.vault) !== undefined
-        ? { degradation: configuredDegradation(ctx.vault)! }
+      ...(configuredDegradation(ctx.vault, settings) !== undefined
+        ? { degradation: configuredDegradation(ctx.vault, settings)! }
         : {}),
       ...(receipt !== undefined ? { receipt } : {}),
       ...(telemetry !== undefined ? { telemetry } : {}),
@@ -252,6 +253,7 @@ export async function toolBrainAnticipatoryContext(
   if (sessionId === null || sessionId === undefined || sessionId.trim() === "") {
     throw new MCPError(INVALID_PARAMS, "'session_id' is required");
   }
+  const { loadBrainConfig } = await openSettingReads();
   let ttlSeconds: number | undefined;
   let maxTokens: number | undefined;
   try {

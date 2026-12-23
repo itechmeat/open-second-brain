@@ -70,6 +70,7 @@ import {
   vaultRelative,
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
@@ -113,6 +114,7 @@ export async function toolBrainContextPack(
   // long-context budget an 8k local model cannot hold. With nothing
   // resolvable the call refuses exactly as before: the pinned decision is
   // never a silent default budget.
+  const settings = await openSettingReads();
   let maxTokens: number;
   let maxTokensSource: ModelWindowSource | undefined;
   if (maxTokensArg !== undefined) {
@@ -120,7 +122,7 @@ export async function toolBrainContextPack(
   } else {
     let resolved: ResolvedModelWindow | null;
     try {
-      resolved = resolveSurfaceModelWindow(ctx.vault, model ?? undefined);
+      resolved = resolveSurfaceModelWindow(ctx.vault, model ?? undefined, settings);
     } catch (e) {
       throw new MCPError(INVALID_PARAMS, `brain_context_pack: ${(e as Error).message}`);
     }
@@ -384,8 +386,8 @@ export async function toolBrainContextPack(
               : {}),
             ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
             ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
-            ...(configuredDegradation(ctx.vault) !== undefined
-              ? { degradation: configuredDegradation(ctx.vault)! }
+            ...(configuredDegradation(ctx.vault, settings) !== undefined
+              ? { degradation: configuredDegradation(ctx.vault, settings)! }
               : {}),
             ...(telemetry !== undefined ? { telemetry } : {}),
             // The synthesized attention-flow block has no page of its own to ask

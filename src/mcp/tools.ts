@@ -40,7 +40,6 @@ import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
-import { resolveVaultScope, walkVaultScope } from "../core/brain/policy/vault-scope/index.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
 import { pageSlice } from "../core/answers/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
@@ -194,10 +193,15 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   // taking the whole `second_brain_status` payload down with it.
   let vault: Record<string, unknown> | UnresolvedField | null = unexaminable;
   if (vaultExists) {
+    const { resolveVaultScopeAt, walkVaultScopeAt } = await (
+      await import("../core/brain/policy/index.ts")
+    )
+      .openPolicy({ vault: null, configPath: "unused" })
+      .diagnosticSettings();
     try {
-      const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
+      const scope = resolveVaultScopeAt(ctx.vault, defaultConfigPath());
       const readable = refs === undefined ? undefined : readableAtContextReach(ctx);
-      const walk = walkVaultScope(
+      const walk = walkVaultScopeAt(
         ctx.vault,
         scope,
         // Only a page carries a reservation, and a file of the day log

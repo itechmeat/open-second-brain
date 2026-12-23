@@ -16,15 +16,15 @@ import { defaultConfigPath } from "../../../core/config.ts";
 import { join } from "node:path";
 
 import { appendMetric } from "../../../core/audit/metrics.ts";
-import { brainConfigExists } from "../../../core/brain/policy/load.ts";
 import {
   createSafeguard,
+  openPolicy,
   OPERATION,
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
 import { BRAIN_HEALTH_DEFAULTS } from "../../../core/paths/index.ts";
-import { loadBrainConfig, resolveHealth } from "../../../core/brain/policy/config-exports.ts";
+import type { PolicyDiagnosticSettingsGroup } from "../../../core/brain/policy/index.ts";
 import type { StalenessResult, UpkeepStalenessGroup } from "../../../core/upkeep/index.ts";
 import { isoSecond, MS_PER_DAY } from "../../../core/paths/index.ts";
 import { SearchError, type Store } from "../../../core/search/index.ts";
@@ -44,6 +44,12 @@ const USAGE =
   "usage: o2b brain clusters run [--min-size N] [--batch-size N] [--if-stale] [--progress] | " +
   "list  [--vault <path>] [--json]";
 
+/** What the age ceiling reads of the settings. */
+type MaxAgeReads = Pick<
+  PolicyDiagnosticSettingsGroup,
+  "brainConfigExists" | "loadBrainConfig" | "resolveHealth"
+>;
+
 /** Vault-relative directory holding the materialized cluster notes. */
 const CLUSTERS_DIR_REL = join("Brain", "clusters");
 
@@ -56,6 +62,7 @@ function clustersStaleness(
   vault: string,
   nowMs: number,
   { evaluateStaleness }: Pick<UpkeepStalenessGroup, "evaluateStaleness">,
+  settings: MaxAgeReads,
 ): StalenessResult {
   const clustersDir = join(vault, CLUSTERS_DIR_REL);
   const inputs = listVaultPages(vault, { reach: CLI_TRANSPORT_REACH })
@@ -68,7 +75,7 @@ function clustersStaleness(
   const outputs = listLaneFiles(vault, clustersDir).map((f) => join(clustersDir, f));
   return evaluateStaleness(inputs, outputs, {
     nowMs,
-    maxAgeMs: materializeMaxAgeMs(vault),
+    maxAgeMs: materializeMaxAgeMs(vault, settings),
     outputStampMs: (path: string) => laneEntryClockMs(vault, path),
   });
 }
@@ -88,7 +95,10 @@ function clustersStaleness(
  * whose configuration this verb could not read. Every other verb refuses
  * that config loudly, and `--if-stale` was the one path that did not.
  */
-function materializeMaxAgeMs(vault: string): number {
+function materializeMaxAgeMs(
+  vault: string,
+  { brainConfigExists, loadBrainConfig, resolveHealth }: MaxAgeReads,
+): number {
   if (!brainConfigExists(vault, defaultConfigPath())) {
     return BRAIN_HEALTH_DEFAULTS.materialize_max_age_days * MS_PER_DAY;
   }
@@ -223,8 +233,12 @@ export async function cmdBrainClusters(argv: string[]): Promise<number> {
         .openUpkeep()
         .staleness();
       const { MATERIALIZE_FRESHNESS } = freshness;
+      const settings = await openPolicy({
+        vault,
+        configPath: defaultConfigPath(),
+      }).diagnosticSettings();
       const evaluatedAt = new Date();
-      const staleness = clustersStaleness(vault, evaluatedAt.getTime(), freshness);
+      const staleness = clustersStaleness(vault, evaluatedAt.getTime(), freshness, settings);
       recordFreshness(vault, staleness, isoSecond(evaluatedAt), freshness);
       if (staleness.state === MATERIALIZE_FRESHNESS.fresh) {
         if (asJson) okJson({ communities: 0, skipped: "fresh" });

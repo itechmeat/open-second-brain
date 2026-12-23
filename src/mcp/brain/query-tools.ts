@@ -28,7 +28,7 @@ import {
 } from "../coerce.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
-import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { normalizeAgentScope } from "../../core/paths/index.ts";
 import { isPreferenceVisible, preferenceOwner, NOTE_WRITE_OPS } from "../../core/paths/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
@@ -190,6 +190,7 @@ async function toolBrainQuery(
     args,
     false,
   );
+  const { loadGuardrailsConfigSafe } = await openSettingReads();
   const ownerScope = loadGuardrailsConfigSafe(vault, defaultConfigPath()).owner_scoped_facts
     ? normalizeAgentScope(requestedScope)
     : null;

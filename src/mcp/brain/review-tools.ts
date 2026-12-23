@@ -15,7 +15,7 @@ import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts"
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { findStaleEntries } from "../../core/brain/temporal/stale-watch.ts";
-import { loadTemporalConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { buildIntentReview } from "../../core/brain/intent-review.ts";
 import { buildReviewCandidates } from "../../core/brain/temporal/review-candidates.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
@@ -260,6 +260,7 @@ async function toolBrainStaleScan(
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   void _args;
+  const { loadTemporalConfigSafe } = await openSettingReads();
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());
   // Every stale row names its artifact by id, topic and vault-relative
   // path (a-label-is-not-a-boundary, U3). Log shards are named by date

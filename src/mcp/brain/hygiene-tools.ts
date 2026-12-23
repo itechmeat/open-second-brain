@@ -47,7 +47,8 @@ import {
 } from "../../core/store/lane-reach-guard.ts";
 
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
-import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import type { PolicySettingReadsGroup } from "../../core/brain/policy/index.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
@@ -117,7 +118,10 @@ function coerceStringArray(args: Record<string, unknown>, key: string): string[]
   return raw;
 }
 
-function resolverCmdFromConfig(vault: string): string | undefined {
+function resolverCmdFromConfig(
+  vault: string,
+  { loadBrainConfig }: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
+): string | undefined {
   try {
     return loadBrainConfig(vault, defaultConfigPath()).hygiene?.resolver_cmd;
   } catch {
@@ -132,6 +136,7 @@ function scanWithResolver(
   view: ArtifactRefView,
   operations: HygieneScanPort,
   { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
+  settings: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
 ): HygieneScanReport {
   const vault = ctx.vault;
   const report = runHygieneScan(vault, {
@@ -143,7 +148,7 @@ function scanWithResolver(
     ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
     configPath: ctx.configPath ?? defaultConfigPath(),
   });
-  const resolverCmd = resolverCmdFromConfig(vault);
+  const resolverCmd = resolverCmdFromConfig(vault, settings);
   if (resolverCmd === undefined) return report;
   return Object.freeze({
     ...report,
@@ -440,10 +445,15 @@ async function toolBrainHygiene(
   );
   const operations = await hygieneScanOperations();
   const { runHygieneScan, resolveConflictFindings } = await upkeep.hygieneScan();
-  const scanned = scanWithResolver(ctx, detectors, now, view, operations, {
-    runHygieneScan,
-    resolveConflictFindings,
-  });
+  const scanned = scanWithResolver(
+    ctx,
+    detectors,
+    now,
+    view,
+    operations,
+    { runHygieneScan, resolveConflictFindings },
+    await openSettingReads(),
+  );
 
   // The owner boundary is applied to the REPORT, once, before EITHER mode
   // reads it. `findings[].targets` are artifact ids (or absolute paths

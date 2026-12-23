@@ -26,7 +26,7 @@ import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/ide
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/answers/route-scope.ts";
 import type { CaptureRoutingHint, WriteConflictAdvisory } from "../../core/brain/notes/index.ts";
-import { loadFeedbackDefaultScopeSafe } from "../../core/brain/policy/config-exports.ts";
+import { openSettingReads } from "./setting-reads.ts";
 import { sha256Hex } from "../../core/integrity/index.ts";
 import { validateBrainFeedbackInput } from "../../core/brain/sessions/index.ts";
 import { isoDate, isoSecond } from "../../core/paths/index.ts";
@@ -393,6 +393,7 @@ export async function toolBrainFeedback(
   // only when the call passes no explicit scope. Compute one effective
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
+  const { loadFeedbackDefaultScopeSafe } = await openSettingReads();
   const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
   const effectiveScope = rules.resolveEffectiveScope(scope, defaultScope);
   const policy = await openRulePolicy();

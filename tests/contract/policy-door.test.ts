@@ -166,8 +166,11 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   settingReads: [
     "loadBrainConfig",
+    "loadFeedbackDefaultScopeSafe",
+    "loadGuardrailsConfigSafe",
     "loadInstallBlockSafe",
     "loadIntegrityConfigSafe",
+    "loadTemporalConfigSafe",
     "readBrainSettingsFromStore",
     "readSettingsInStore",
   ],
@@ -446,10 +449,15 @@ describe("the door of core/brain/policy", () => {
       denyRulesOutside: [null, null, () => {}],
       loadBrainConfig: [vault, configPath],
       loadBrainConfigDetailedAt: [vault, configPath],
+      loadFeedbackDefaultScopeSafe: [vault, configPath],
+      loadGuardrailsConfigSafe: [vault, configPath],
+      loadInstallBlockSafe: [vault, configPath],
+      loadIntegrityConfigSafe: [vault, configPath],
       loadMaintenanceConfigSafe: [vault, configPath],
       loadPermissionsDocument: [vault, () => {}],
       loadPermissionsDocumentForAt: [vault, configPath, () => {}],
       loadStorageConfigSafe: [vault, configPath],
+      loadTemporalConfigSafe: [vault, configPath],
       parseStorageBlock: [
         {
           obj: { storage: { warn_percent: 7 } },
@@ -458,6 +466,7 @@ describe("the door of core/brain/policy", () => {
           keys: new keys.KeyIndexCollector(),
         },
       ],
+      readBrainSettingsFromStore: [{ configPath }],
       readRawBrainSettingsFromStore: [{ configPath }],
       readSettingsInStore: [vault, configPath],
       resolveEmbeddingSunsetDeclaration: [config],
@@ -486,6 +495,7 @@ describe("the door of core/brain/policy", () => {
     const handle = openPolicy({ vault: null, configPath: "unused" });
     const called = new Set<string>();
     for (const group of [
+      await handle.settingReads(),
       await handle.upkeepSettings(),
       await handle.diagnosticSettings(),
       await handle.diagnosticSignals(),

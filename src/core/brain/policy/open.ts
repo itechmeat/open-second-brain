@@ -206,6 +206,12 @@ export interface PolicySettingReadsGroup {
   loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
   /** The `install:` block as declared, or `undefined`; throws on settings that cannot be read. */
   loadInstallBlockSafe: typeof import("./load.ts").loadInstallBlockSafe;
+  /** The guardrails block, or its defaults when the configuration file is absent. */
+  loadGuardrailsConfigSafe: typeof import("./load.ts").loadGuardrailsConfigSafe;
+  /** The temporal block, or its defaults when the configuration file is absent. */
+  loadTemporalConfigSafe: typeof import("./load.ts").loadTemporalConfigSafe;
+  /** The configured default scope of a feedback, when one is set. */
+  loadFeedbackDefaultScopeSafe: typeof import("./load.ts").loadFeedbackDefaultScopeSafe;
   /** Explicit-context safe integrity read. */
   loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
   /** The settings the store holds for a vault, with the source they came from. */
@@ -715,6 +721,15 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             loadOps.loadBrainConfig(vault, configPath, own),
           ),
           loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
+          loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+          ),
+          loadTemporalConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadTemporalConfigSafe(vault, configPath, own),
+          ),
+          loadFeedbackDefaultScopeSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadFeedbackDefaultScopeSafe(vault, configPath, own),
+          ),
           loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
             loadOps.loadIntegrityConfigSafe(vault, configPath, own),
           ),

@@ -17,7 +17,6 @@ import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
-import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
@@ -135,8 +134,9 @@ export async function toolBrainLabels(
   // handle opened at this demand point, closed when the write returns.
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
+  const { governCallerNamedWritePath: governWritePath, GovernedPathWriteRefusedError } =
+    await policy.binding();
   try {
-    const governWritePath = (await policy.binding()).governCallerNamedWritePath;
     if (op === "remove") {
       return {
         ...removeNoteLabel(
