@@ -13,6 +13,8 @@ import {
   summarizeIngestDedup,
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
+import { reachView } from "../../core/brain/reach-view.ts";
+import { contextReach } from "../tool-contract.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
@@ -47,6 +49,7 @@ import {
   recordRefs,
   requestRefView,
 } from "./reach-events.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
 function coerceEventKind(tool: string, raw: unknown): BrainLogEventKind | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -288,20 +291,22 @@ async function toolBrainAttentionFlows(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const operation = requiredStringArg("brain_attention_flows", args, "operation");
+  const readable = readableAtContextReachOrUndefined(ctx);
+  const atReach = readable === undefined ? {} : { readable };
   if (operation === "list") {
-    const flows = listAttentionFlows(ctx.vault);
+    const flows = listAttentionFlows(ctx.vault, readable);
     return { total: flows.length, flows };
   }
   if (operation === "evaluate") {
     const flowId = requiredStringArg("brain_attention_flows", args, "flow_id");
-    const report = evaluateAttentionFlow(ctx.vault, flowId);
+    const report = evaluateAttentionFlow(ctx.vault, flowId, atReach);
     return { ...report };
   }
   if (operation === "render") {
     const flowId = requiredStringArg("brain_attention_flows", args, "flow_id");
     return {
       flow_id: flowId,
-      text: renderAttentionFlow(ctx.vault, flowId),
+      text: renderAttentionFlow(ctx.vault, flowId, atReach),
     };
   }
   throw unknownOperationError(
@@ -335,17 +340,19 @@ async function toolBrainDedup(
   }
   const since = coerceIsoTimestampOrDate("brain_analytics", "since", args["since"]);
   const until = coerceIsoTimestampOrDate("brain_analytics", "until", args["until"]);
+  const atReach = reachView(ctx.vault, contextReach(ctx));
   const summary = summarizeIngestDedup(ctx.vault, {
     ...(typeof surface === "string" ? { surface: surface as IngestDedupSurface } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
+    ...(atReach.filtersNothing ? {} : { readable: atReach.visible }),
   });
   // `by_source[].ref` is the one field here with a per-artifact subject:
   // "a session id, or a vault-relative note path - whatever the run keys
   // provenance by" (`dedup-telemetry.ts`), and a note path is
-  // owner-taggable (a-label-is-not-a-boundary, U3). The totals and the
-  // per-run trend beside it are folds over ingest RUNS with no artifact
-  // in them, so they stay as measured.
+  // owner-taggable (a-label-is-not-a-boundary, U3). The owner rule leaves
+  // the totals and the per-run trend beside it as measured; the reach
+  // rule above bounds them by the sources the caller may read.
   const view = gatedOwnerScopeView(
     ctx.vault,
     ctx.agentName,

@@ -78,7 +78,10 @@ async function toolBrainSkillProposals(
     return { ...result };
   }
   if (operation === "list") {
-    const proposals = listPendingSkillProposals(laneVault(ctx));
+    const proposals = listPendingSkillProposals(
+      laneVault(ctx),
+      readableAtContextReachOrUndefined(ctx),
+    );
     return { total: proposals.length, proposals };
   }
   if (operation === "accept") {

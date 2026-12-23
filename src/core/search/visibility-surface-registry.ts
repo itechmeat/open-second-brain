@@ -715,8 +715,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "event, so it moves neither the limit nor the total, a shared dream is kept while one transition is readable; a belief-evolution row " +
       "is asked over every record it names and a refused pref_id target answers as an absent " +
       "one; a concept-synthesis linker or mention from an unreadable page is dropped and a " +
-      "refused target answers as an empty cluster. Residual: view=attention_flows and " +
-      "view=dedup are filtered by the gated owner view only, never by reach.",
+      "refused target answers as an empty cluster. view=attention_flows leaves out a flow, a " +
+      "proposal, a rule and a procedure whose page the caller cannot read, and view=dedup " +
+      "counts the readable sources of each run alone. Residual: the high_recurrence section " +
+      "of a flow lists content hashes and counts of the whole recurrence ledger.",
   },
   {
     surface: "brain_pre_compress_pack",

@@ -496,7 +496,11 @@ export function learnSkillProposals(
   };
 }
 
-export function listPendingSkillProposals(vault: string): ReadonlyArray<{
+/** The pending proposals; with `readable`, those whose page the caller may read. */
+export function listPendingSkillProposals(
+  vault: string,
+  readable?: (path: string) => boolean,
+): ReadonlyArray<{
   id: string;
   slug: string;
   status: string;
@@ -517,6 +521,7 @@ export function listPendingSkillProposals(vault: string): ReadonlyArray<{
     const [fm] = parseLanePage(vault, path);
     if (fm["kind"] !== "brain-skill-proposal") continue;
     if (typeof fm["id"] !== "string") continue;
+    if (readable?.(`${BRAIN_SKILL_PROPOSALS_REL}/pending/${name}`) === false) continue;
     out.push({
       id: fm["id"],
       slug: typeof fm["slug"] === "string" ? fm["slug"] : fm["id"].replace(/^prop-/, ""),

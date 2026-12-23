@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { attentionFlowsDir, brainDirs } from "../brain/paths.ts";
+import { attentionFlowsDir, brainDirs, vaultRelative } from "../brain/paths.ts";
 import { listProceduralMemory } from "../surface/procedural-memory.ts";
 import { listPendingSkillProposals } from "../surface/skill-proposals.ts";
 import { listRecurrenceEntries } from "../commitments/recurrence.ts";
@@ -95,6 +95,12 @@ export interface AttentionFlowEvaluationOptions {
    * would not already deliver.
    */
   readonly standingInstructionFacets?: boolean;
+  /**
+   * May the caller read the page at this vault-relative path? A flow it
+   * may not read is unknown to it, and a proposal, a standing rule or a
+   * procedure it may not read is left out. Absent, all are named.
+   */
+  readonly readable?: (path: string) => boolean;
 }
 
 export interface AttentionFlowEvaluation {
@@ -144,7 +150,10 @@ function seedDefaultAttentionFlow(vault: string): void {
   );
 }
 
-export function listAttentionFlows(vault: string): ReadonlyArray<AttentionFlowRecipe> {
+export function listAttentionFlows(
+  vault: string,
+  readable?: AttentionFlowEvaluationOptions["readable"],
+): ReadonlyArray<AttentionFlowRecipe> {
   ensureDefaultAttentionFlows(vault);
   const dir = attentionFlowsDir(vault);
   if (!lanePageExists(vault, dir)) return Object.freeze([]);
@@ -160,6 +169,7 @@ export function listAttentionFlows(vault: string): ReadonlyArray<AttentionFlowRe
     // src/core/vault.ts for where the condition IS reported.
     const [fm] = parseLanePage(vault, path);
     if (fm["kind"] !== "brain-attention-flow") continue;
+    if (readable?.(vaultRelative(path, vault)) === false) continue;
     const actions = normalizeActions(fm["actions"]);
     out.push({
       id: typeof fm["id"] === "string" ? fm["id"] : name.replace(/\.md$/, ""),
@@ -177,13 +187,13 @@ export function evaluateAttentionFlow(
   flowId: string,
   options: AttentionFlowEvaluationOptions = {},
 ): AttentionFlowEvaluation {
-  const flow = listAttentionFlows(vault).find((item) => item.id === flowId);
+  const flow = listAttentionFlows(vault, options.readable).find((item) => item.id === flowId);
   if (!flow) throw new Error(`attention flow not found: ${flowId}`);
 
   const sections: AttentionFlowSection[] = [];
   for (const action of flow.actions) {
     if (action === "open_proposals") {
-      const items = listPendingSkillProposals(vault).map(
+      const items = listPendingSkillProposals(vault, options.readable).map(
         (item) => `${item.slug} (${item.patternKind})`,
       );
       sections.push({ action, items: Object.freeze(items) });
@@ -199,6 +209,7 @@ export function evaluateAttentionFlow(
     if (action === "active_procedures") {
       const items = listProceduralMemory(vault)
         .filter((entry) => entry.kind === "procedure" || entry.kind === "skill")
+        .filter((entry) => options.readable?.(entry.sourcePath) !== false)
         .map((entry) => `${entry.title} [${entry.kind}]`);
       sections.push({ action, items: Object.freeze(items) });
       continue;
@@ -209,6 +220,7 @@ export function evaluateAttentionFlow(
         vault,
         flow.standingQueryScopes,
         facetsWanted,
+        options.readable,
       );
       sections.push({
         action,
@@ -229,8 +241,12 @@ export function evaluateAttentionFlow(
   };
 }
 
-export function renderAttentionFlow(vault: string, flowId: string): string {
-  const report = evaluateAttentionFlow(vault, flowId);
+export function renderAttentionFlow(
+  vault: string,
+  flowId: string,
+  options: AttentionFlowEvaluationOptions = {},
+): string {
+  const report = evaluateAttentionFlow(vault, flowId, options);
   const lines: string[] = [`# ${report.title}`, ""];
   for (const section of report.sections) {
     lines.push(`## ${section.action}`);
@@ -337,37 +353,42 @@ interface SurfacedStandingInstruction {
  * unswitched machine, the preference fold's pages on a store-only one
  * (`storePreferenceRecords`), so the lane answers in both modes.
  */
-function confirmedPreferenceReads(vault: string): Array<() => BrainPreference> {
+function confirmedPreferenceReads(
+  vault: string,
+): Array<{ readonly path: string; readonly read: () => BrainPreference }> {
   if (isStoreOnly({ vault })) {
     return storePreferenceRecords(vault)
       .records.toSorted((a, b) => (basename(a.path) < basename(b.path) ? -1 : 1))
-      .map((record) => () => record.pref);
+      .map((record) => ({ path: record.path, read: () => record.pref }));
   }
   const dir = brainDirs(vault).preferences;
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .toSorted()
     .filter((name) => name.endsWith(".md"))
-    .map((name) => () => parsePreference(join(dir, name)));
+    .map((name) => join(dir, name))
+    .map((path) => ({ path, read: () => parsePreference(path) }));
 }
 
 function listConfirmedPreferencesByScope(
   vault: string,
   scopes: ReadonlyArray<string>,
   facetsWanted: boolean,
+  readable: AttentionFlowEvaluationOptions["readable"],
 ): SurfacedStandingInstruction {
   const items: string[] = [];
   const facets: StandingInstructionFacet[] = [];
   if (scopes.length === 0) return { items, facets };
   const wanted = new Set(scopes);
   const lookup = facetsWanted ? signalSessionRefLookup(vault) : null;
-  for (const read of confirmedPreferenceReads(vault)) {
+  for (const { path, read } of confirmedPreferenceReads(vault)) {
     try {
       const pref = read();
       if (
         pref.status === BRAIN_PREFERENCE_STATUS.confirmed &&
         pref.scope !== undefined &&
-        wanted.has(pref.scope)
+        wanted.has(pref.scope) &&
+        readable?.(vaultRelative(path, vault)) !== false
       ) {
         const base = `${pref.id} (${pref.scope})`;
         // Off means the legacy bytes: no lookup runs, no annotation is

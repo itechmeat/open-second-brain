@@ -185,6 +185,11 @@ export interface IngestDedupFilter {
   readonly since?: string;
   readonly until?: string;
   readonly limit?: number;
+  /**
+   * May the reader see the source this ref names? The summary then counts
+   * the readable sources of each run alone, and a run with none is no run.
+   */
+  readonly readable?: (ref: string) => boolean;
 }
 
 /** List `ingest_dedup` records newest-first, after applying filters. */
@@ -243,16 +248,23 @@ export function summarizeIngestDedup(
   const bySource = new Map<string, { rollup: IngestDedupSourceRollup }>();
   const trend: IngestDedupTrendPoint[] = [];
   let totalExact = 0;
+  const { readable } = filter;
 
   for (const record of records) {
     const payload = record.payload;
     const surface = typeof payload["surface"] === "string" ? payload["surface"] : "unknown";
-    const exact = numberOr0(payload["exact_deduped"]);
+    const all = readSourceMap(payload["by_source"]);
+    const sources = readable === undefined ? all : all.filter(([ref]) => readable(ref));
+    if (readable !== undefined && sources.length === 0) continue;
+    const exact =
+      readable === undefined
+        ? numberOr0(payload["exact_deduped"])
+        : sources.reduce((sum, [, count]) => sum + count, 0);
     totalExact += exact;
     bySurface[surface] = (bySurface[surface] ?? 0) + exact;
     trend.push(Object.freeze({ at: record.createdAt, surface, exact_deduped: exact }));
 
-    for (const [ref, count] of readSourceMap(payload["by_source"])) {
+    for (const [ref, count] of sources) {
       // Axis label folded into the key so the same ref on two surfaces
       // never merges into one misleading rollup.
       const key = `${surface}\0${ref}`;
@@ -277,7 +289,7 @@ export function summarizeIngestDedup(
     );
 
   return Object.freeze({
-    total_records: records.length,
+    total_records: trend.length,
     total_exact_deduped: totalExact,
     by_surface: Object.freeze(bySurface),
     by_source: Object.freeze(ranked),
