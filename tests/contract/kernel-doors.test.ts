@@ -591,7 +591,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "boundaryToMs",
       "isValidAt",
       "BRAIN_TOMBSTONE_STATUS",
-      "LIFECYCLE_STAMP_KEYS",
+      "retiredPageKeys",
       "LIFECYCLE_STATUS_KEY",
       "LIFECYCLE_STATUS_KEY_NORMALIZED",
       "MAX_CHAIN_DEPTH",

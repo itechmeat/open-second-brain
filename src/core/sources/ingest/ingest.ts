@@ -590,7 +590,7 @@ export function ingestSource(
   const meta = existed
     ? withHeldFields(vault, absPath, rendered, (held) => [
         ...SUMMARY_CONDITIONAL_KEYS,
-        ...retiredPageKeys(held),
+        ...retiredPageKeys(held, opts.now),
       ])
     : rendered;
 

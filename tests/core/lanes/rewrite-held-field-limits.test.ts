@@ -128,13 +128,13 @@ describe("a page rendered anew after its validity window was closed", () => {
 });
 
 test("an end still ahead on a live page stays when the page is rendered anew", () => {
-  expect(retiredPageKeys({ valid_until: "2999-01-01" })).not.toContain("valid_until");
+  expect(retiredPageKeys({ valid_until: "2999-01-01" }, NOW)).not.toContain("valid_until");
   for (const held of [
     { valid_until: "2026-11-01" },
     { valid_until: "2999-01-01", superseded_by: "[[b]]" },
     { valid_until: "2999-01-01", _status: "tombstoned" },
   ]) {
-    expect(retiredPageKeys(held)).toContain("valid_until");
+    expect(retiredPageKeys(held, NOW)).toContain("valid_until");
   }
 });
 
@@ -188,9 +188,9 @@ describe("a graph import that overwrites", () => {
       const vault = legacyVault();
       const path = join(vault, NOTE);
       if (there) page(vault, NOTE, "---\ntitle: Old\n---\n\nOld.\n");
-      const { created, overwritten } = overwrite(vault, { "see also": ["d"] });
+      const { created, overwritten } = overwrite(vault, { "see also": ["d"], "part of": ["d"] });
       expect([...created, ...overwritten]).toEqual([NOTE]);
-      expect(readFileSync(path, "utf8")).toContain("[[d]]");
+      expect(readFileSync(path, "utf8").split("[[d]]")).toHaveLength(2);
     },
   );
 });

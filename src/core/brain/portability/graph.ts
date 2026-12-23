@@ -353,12 +353,12 @@ function relationsAsLinks(
   asField: (key: string) => boolean,
 ): [FrontmatterMap, string] {
   const fields: FrontmatterMap = {};
-  const lines: string[] = [];
+  const lines = new Set<string>();
   for (const [key, value] of Object.entries(stub)) {
     if (key === "title" || (isFrontmatterKey(key) && asField(key))) fields[key] = value;
-    else lines.push(`- ${String(value)}\n`);
+    else lines.add(`- ${String(value)}\n`);
   }
-  return [fields, body + lines.filter((line) => !body.includes(line)).join("")];
+  return [fields, body + [...lines].filter((line) => !body.includes(line)).join("")];
 }
 
 /** The vault map readers and the settings operations the import reads from its caller. */
