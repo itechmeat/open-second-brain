@@ -1123,15 +1123,23 @@ const DOCTOR_READ_FACTS = Object.freeze([
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
   requireKnownBasenames(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
-  requireOperationFacts(policy, ["markerGrammar"], consumer);
-  for (const member of ["isMarkerFenceInfo", "isInlineMarker"] as const) {
-    const held = typeof policy.markerGrammar[member] === "function";
-    requireFactShape(held, `markerGrammar.${member}`, consumer);
-  }
+  requireGrammar(policy.markerGrammar, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
   requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);
   requireFactShape(typeof policy.ORPHAN_SESSION_SITE === "string", "ORPHAN_SESSION_SITE", consumer);
+}
+
+/** Refuse by name, before any read, a policy value without the marker grammar or one of its readers. */
+function requireGrammar(grammar: DoctorPolicy["markerGrammar"] | null, consumer: string): void {
+  const readers = ["isMarkerFenceInfo", "isInlineMarker"] as const;
+  let missing: string | undefined = "markerGrammar";
+  if (typeof grammar === "object" && grammar !== null) {
+    const reader = readers.find((name) => typeof grammar[name] !== "function");
+    missing = reader === undefined ? undefined : `markerGrammar.${reader}`;
+  }
+  if (missing === undefined) return;
+  throw new MissingOperationError(`${consumer} requires ${missing} from the caller`);
 }
 
 /** The host members a pass and a repair read, asserted before any check runs. */
