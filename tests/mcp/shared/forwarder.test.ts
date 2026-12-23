@@ -188,7 +188,9 @@ interface Session {
 }
 
 function runDir(): { run: string; env: Record<string, string | undefined> } {
-  const run = join(mkTemp("o2b-forward-run-"), "run");
+  // A short folder name keeps the socket path within the 103-byte bound
+  // even when the test runner's temp root is long.
+  const run = join(mkTemp("f-"), "run");
   mkdirSync(run);
   chmodSync(run, 0o700);
   runDirs.push(run);
