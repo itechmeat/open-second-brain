@@ -309,6 +309,11 @@ describe("a recorded source spelled as an id or a link", () => {
       "Brain/retired/ret-closed.md",
     ],
     [
+      "a link with a label and a reason",
+      "[[pref-closed|the rule]] (repeated)",
+      "Brain/retired/ret-closed.md",
+    ],
+    [
       "a heading of the page a retired rule had",
       "Brain/preferences/pref-closed.md#Raw",
       "Brain/retired/ret-closed.md",

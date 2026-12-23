@@ -79,7 +79,8 @@ export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
 /** The preference id a source names bare, as a link or by its `Brain/` page, if any. */
 function preferenceIdOf(ref: string): string | undefined {
   const path = posixRel(bareReference(ref));
-  return extractId(path.startsWith(`${BRAIN_ROOT_REL}/`) ? posix.basename(path, ".md") : path);
+  if (path.startsWith(`${BRAIN_ROOT_REL}/`)) return extractId(posix.basename(path, ".md"));
+  return extractId(ref) ?? extractId(path);
 }
 
 /**

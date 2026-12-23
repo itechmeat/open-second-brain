@@ -56,7 +56,7 @@ import {
 } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
-import { stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
+import { ANCHORED_WIKILINK_RE, stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
 import { memorySource, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
@@ -142,7 +142,8 @@ export function recordedRefShown(
 
 /** What a reference names, without the brackets, the label and the anchor of a link. */
 export function bareReference(ref: string): string {
-  return stripWikilinkDecoration(ref.trim().replace(/^\[\[(.*)\]\]$/su, "$1"));
+  const link = ANCHORED_WIKILINK_RE.exec(ref.trim());
+  return stripWikilinkDecoration(link === null ? ref : link[1]!);
 }
 
 /**
