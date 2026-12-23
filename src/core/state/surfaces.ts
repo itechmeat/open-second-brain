@@ -261,7 +261,7 @@ export function isStateReachability(value: unknown): value is StateReachability 
  *    one resolver every writer asks). Device-local, backup-class and
  *    dropped-but-rewritten surfaces all live here.
  *  - `index`: beside the search index, which a switched machine keys by
- *    store id under its device-local state (`search/brain-store/location.ts`).
+ *    store id under its device-local state (`store/index-location.ts`).
  *  - `store`: records in the brain store; nothing is kept on disk outside it.
  */
 export const STATE_SWITCHED = Object.freeze({

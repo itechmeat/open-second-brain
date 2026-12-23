@@ -18,7 +18,7 @@ The functions that locate the search index SHALL be declared in `src/core/store/
 
 ### Requirement: The search handle has a group for diagnostics
 
-The search handle SHALL have the further group `diagnostics`, which holds the sunset surveys, the chunk and vector counts, the entity extraction, the freshness reader and the endpoint check. It SHALL load only files a pass of the doctor loads on the base. Every member the handle had before SHALL stay in its group.
+The search handle SHALL have the further group `diagnostics`, which holds the configuration reader, the sunset surveys, the rerank registry, the chunk and vector counts, the exclusion of held chunks, the summary of the recall telemetry, the entity extraction, the freshness reader and the endpoint check. It SHALL load only files a pass of the doctor loads on the base. Every member the handle had before SHALL stay in its group.
 
 #### Scenario: A pass of the doctor
 
