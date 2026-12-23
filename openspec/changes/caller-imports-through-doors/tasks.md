@@ -12,9 +12,9 @@ One pull request. All of it waits for the changes named in the proposal.
 
 ## 1. Before
 
-- [ ] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the parent of the rewrite commit again and compare, if it can still be fetched. Add the numbers of the routes of the callers from the same revision, or from the parent of the merged change when only that is left.
+- [x] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the parent of the rewrite commit again and compare, if it can still be fetched. Add the numbers of the routes of the callers from the same revision, or from the parent of the merged change when only that is left.
 - [ ] 1.2 Failing first: the comparison of loads refuses a point and a route above its number, and a point without a number that grows.
-- [ ] 1.3 On the merged base, save the loads and list the caller edges of the baseline by module.
+- [x] 1.3 On the merged base, save the loads and list the caller edges of the baseline by module.
 - [ ] 1.4 Run the type check on a scratch copy with every edge turned to its door. The errors are the exact list of missing names. Correct [names.md](names.md).
 - [ ] 1.5 Compute the room of each route with the real files behind each door, and mark each edge as fitting or staying. State the number beside the forecast.
 
@@ -31,13 +31,13 @@ The modules: rules, policy, decision model, pulse, upkeep, secrets, claims, view
 
 ## 3. Records
 
-- [ ] 3.1 The baseline by its update.
-- [ ] 3.2 Failing first: the form of `boundaries/callers/reasons.jsonl`, a stale line, an unknown reason, and the counts in the report.
+- [x] 3.1 The baseline by its update.
+- [x] 3.2 Failing first: the form of `boundaries/callers/reasons.jsonl`, a stale line, an unknown reason, and the counts in the report.
 - [ ] 3.3 A line for every inner edge of a caller that stays, those of earlier declarations included.
 
 ## 4. Acceptance
 
-- [ ] 4.1 The comparison with `loads-before.json` has no finding, and neither has the comparison of the sets with `accepted-loads.json`.
+- [x] 4.1 The comparison with `loads-before.json` has no finding, and neither has the comparison of the sets with `accepted-loads.json`.
 - [ ] 4.2 One command, one tool and one hook that moved are started, and the files they really load are counted on both trees. The number is not higher than before the rewrite.
 - [ ] 4.3 The snapshots of the command surface, the tool surface and the stored data are unchanged.
 - [ ] 4.4 Answers of the changed commands and tools are the same bytes as on the base, taken on one scratch store on each side.
