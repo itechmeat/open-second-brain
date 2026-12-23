@@ -119,15 +119,48 @@ function told(f: ClosedFixture): unknown {
   };
 }
 
-async function alone(mark: string): Promise<unknown> {
+/** What the steps leave when nothing else runs, as the test of a vault alone holds. */
+function left(mark: string): unknown {
+  const each = (count: number, operation: string, state: string) =>
+    Array.from({ length: count }, () => [operation, state]);
+  return {
+    topics: [
+      {
+        title: `Garden ${mark}`,
+        goal: `Water the beds of ${mark}`,
+        status: "active",
+        held: 5,
+        items: [],
+      },
+      {
+        title: `Harbour ${mark}`,
+        goal: null,
+        status: "waiting",
+        held: 1,
+        items: [["decision", `Chose ${mark}`, `agent-${mark}`]],
+      },
+    ],
+    work: [
+      ...each(1, "event-kind", "waiting"),
+      ...each(6, "human-readable", "waiting"),
+      ...each(1, "topic-new", "finished"),
+      ...each(1, "topic-wording", "finished"),
+    ],
+    review: "",
+  };
+}
+
+// Two tests share the one expectation, so no vault repeats the steps of
+// another only to be compared with it: every step syncs to the disk.
+test("the steps on a vault alone leave what each of the two is held to", async () => {
   const f = brain();
-  for (const step of steps(f, mark)) {
+  for (const step of steps(f, "zqalone")) {
     enter(f);
     // eslint-disable-next-line no-await-in-loop
     await step();
   }
-  return told(f);
-}
+  expect(told(f)).toEqual(left("zqalone"));
+});
 
 test("two vaults used in turn end as each would alone, and share no word", async () => {
   const a = brain();
@@ -145,13 +178,8 @@ test("two vaults used in turn end as each would alone, and share no word", async
       await step();
     }
   }
-  const [ofA, ofB] = [told(a), told(b)];
-  const titles = (told: unknown) =>
-    (told as { topics: Array<{ title: string }> }).topics.map((t) => t.title);
-  expect(titles(ofA)).toEqual(["Garden zqalpha", "Harbour zqalpha"]);
-  expect(titles(ofB)).toEqual(["Garden zqbravo", "Harbour zqbravo"]);
-  expect(ofA).toEqual(await alone("zqalpha"));
-  expect(ofB).toEqual(await alone("zqbravo"));
+  expect(told(a)).toEqual(left("zqalpha"));
+  expect(told(b)).toEqual(left("zqbravo"));
   for (const [f, foreign] of [
     [a, "zqbravo"],
     [b, "zqalpha"],

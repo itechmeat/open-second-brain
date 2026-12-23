@@ -7,7 +7,8 @@
  * and two planning processes on the view writer each leave exactly one
  * topic per cluster.
  */
-import { runTopicPlanning } from "../../helpers/topic-operations.ts";
+import { runTopicPlanning, testTopicOperations } from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,9 +16,10 @@ import { join } from "node:path";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV, type StorePartition } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
-import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import {
+  runAutoTopicPlanning,
   topicPlanLockTarget,
   type TopicPlanningReport,
 } from "../../../src/core/topics/planning.ts";
@@ -30,8 +32,9 @@ import {
 import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
-import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
+import { answerClosedQuestions, bindTestDreamOwner } from "../../helpers/closed-answers.ts";
 import { homeEnv } from "../../helpers/platform.ts";
+import { brainEntries, makeTwoBrains } from "../../helpers/two-brains.ts";
 import {
   astralLetters,
   capitalised,
@@ -640,6 +643,28 @@ describe("topic planning", () => {
       [0, `o2b topic undo ${report.created[0]!.record}`],
     ]);
     expect(fold().topics.size).toBe(1);
+  });
+
+  test("a pass plans the store of the configuration it is given, not of the ambient one", () => {
+    const brains = makeTwoBrains();
+    try {
+      const { given, other } = brains;
+      for (const brain of [given, other]) {
+        bindTestDreamOwner(openStore({ root: brain.store, device: "dev-a" }));
+      }
+      note("Shard compaction window", { on: openStore({ root: given.store, device: "dev-a" }) });
+      const before = brainEntries(other);
+      const report = runAutoTopicPlanning({
+        place: testPlace(given.configPath),
+        operations: testTopicOperations,
+        configPath: given.configPath,
+      });
+      // Three signals in each brain, and the note only the given one holds.
+      expect(planned(report!).unheld).toBe(4);
+      expect(brainEntries(other)).toEqual(before);
+    } finally {
+      brains.cleanup();
+    }
   });
 
   test("two planning processes on the view writer wait for the lock and leave one topic per cluster", async () => {

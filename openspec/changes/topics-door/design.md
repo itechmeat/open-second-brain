@@ -253,6 +253,20 @@ A measured set replaces every projection. A pin is the measured figure, and no p
 
 Every figure counts the files of `src` a fresh process loads (M). The base is the merged state with the door of the dream, before the ports. A hook loads no file of part 2.
 
+Measured again once the door of the search is in, against the state that has that door and no door of the topics (M):
+
+| Point | Without the door of the topics | With it |
+| --- | --- | --- |
+| `topic list`, `show`, `create`, `archive` | 413 | 373 |
+| `topic review` | 413 | 375 |
+| `brain note` without and with `--topic` | 400, 425 | 373, 385 |
+| `brain digest` | 541 | 530 |
+| `brain_topic` | 1494 | 1436 |
+| `brain_note` with a topic, `brain_brief` with the digest, `brain_dream` | 1494, 1508, 1501 | 1437, 1451, 1493 |
+| `o2b://topic/{id}`, `o2b://digest/latest` | 1504, 1510 | 1445, 1452 |
+
+The commands lose nine files to the door of the search. Every tool and resource gains one, `src/core/upkeep/payload-store-references.ts`, which the correction of the payload inventory brings to the server with or without this door; the pins of these points are the figures of this second table.
+
 The door brings two files to a route, `index.ts` and `open.ts`; `constants.ts` is loaded there already. Four joins inside the unit pay for them:
 
 | File | Joins | Saves a file at |

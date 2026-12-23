@@ -31,6 +31,7 @@ import { ledgerRowRecord } from "../../src/core/store/dual-write-records.ts";
 import { withOperationPrivacy } from "../../src/core/store/operation-scope.ts";
 import { routeWrite } from "../../src/core/store/store-write.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
+import { newUlid } from "../../src/core/store/ulid.ts";
 import { recordNoteWrite, storeBeforeImage } from "../../src/core/brain/notes/write-record.ts";
 import {
   computeTokenFootprint,
@@ -281,6 +282,34 @@ describe("D2 row 2: most-applied", () => {
     expect(await digest(REMOTE)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 1 applied`);
     expect(await digest(LOCAL)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 3 applied`);
   });
+});
+
+test("o2b://digest/latest asks about private topics at local reach alone", async () => {
+  const store = openStore({ root: env.storeRoot, device: "dev-a" });
+  // Two topics that look like one, in each partition: the digest asks about a merge.
+  const subjects = { shared: "Harbour crane repairs", private: "Garden beds watering" } as const;
+  for (const partition of ["shared", "private"] as const) {
+    for (const half of ["north", "south"]) {
+      const title = `${subjects[partition]} plan ${half}`;
+      appendRecord(store, {
+        partition,
+        stream: "topics",
+        kind: "topic-create",
+        agent: "seed",
+        topic: newUlid(),
+        body: { authority: "agent", title, scope: "project:o2b" },
+      });
+    }
+  }
+  const asked = async (reach: TransportReach): Promise<string[]> => {
+    const { text } = await readResource(
+      { policy: testRulePolicy, vault: env.vault, reach },
+      "o2b://digest/latest",
+    );
+    return Object.values(subjects).filter((subject) => text.includes(subject));
+  };
+  expect(await asked(REMOTE)).toEqual([subjects.shared]);
+  expect(await asked(LOCAL)).toEqual([subjects.shared, subjects.private]);
 });
 
 describe("D2 row 3: morning brief and idea discovery", () => {

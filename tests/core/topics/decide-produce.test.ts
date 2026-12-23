@@ -8,20 +8,29 @@ import {
   closedProduceSpec,
   readTopicQuestionState,
   produceTopicQuestions,
+  testTopicOperations,
 } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../../../src/core/dream/queue/constants.ts";
+import {
+  DREAM_WORK_LIFE_OVER_NOTE,
+  RELEASE_EGRESS_REFUSED,
+} from "../../../src/core/dream/queue/constants.ts";
 import {
   answerWork,
   cancelWork,
   produceWork,
+  releaseWork,
   takeWork,
 } from "../../../src/core/dream/queue/queue.ts";
 import { dreamWorkResourceBarrier } from "../../../src/core/dream/queue/records.ts";
 import { TOPIC_USE_QUESTION_VERSION } from "../../../src/core/decision-model/questions-topics.ts";
 import { closedQuestion, closedQuestions } from "../../../src/core/topics/decide-operations.ts";
-import { PRODUCE_CHUNK, TOPIC_REASK_MAX } from "../../../src/core/topics/decide-auto.ts";
+import {
+  PRODUCE_CHUNK,
+  produceTopicQuestions as produceWith,
+  TOPIC_REASK_MAX,
+} from "../../../src/core/topics/decide-auto.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 
 let f: ClosedFixture;
@@ -223,6 +232,54 @@ describe("produceTopicQuestions", () => {
     cancelWork(f.queue, asked().find((i) => i.state === "waiting")!.id, "subject gone");
     expect(produce().produced).toBe(0);
     expect(asked()).toHaveLength(TOPIC_REASK_MAX + 1);
+  });
+
+  test("an asking set aside after an egress refusal does not close the older one that is offered", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    f.signal("Shard compaction thresholds were tuned today");
+    const [question] = closedQuestions(readTopicQuestionState(f.a, f.still())!);
+    const spec = closedProduceSpec(question!);
+    // The later asking is out and set aside before the earlier one arrives here.
+    const newer = produceWork(f.queue, { ...spec, occurrence: `${spec.occurrence}/again-1` });
+    const taken = takeWork(f.queue, { run: "r", filter: (item) => item.id === newer.id }).item!;
+    const lease = { generation: taken.generation, lease_token: taken.lease_token };
+    releaseWork(f.queue, { item: newer.id, ...lease, reason: RELEASE_EGRESS_REFUSED });
+    const older = produceWork(f.queue, spec);
+    expect(produce()).toMatchObject({ duplicates: 0, produced: 0 });
+    expect(f.items("topic-route").map((item) => [item.id, item.state])).toEqual([
+      [older.id, "waiting"],
+      [newer.id, "waiting"],
+    ]);
+  });
+
+  test("a queue that becomes unreadable between the two looks at it asks nothing again", () => {
+    f.seedTopic("Shard compaction keeps monthly shard files small");
+    f.signal("Shard compaction thresholds were tuned today");
+    produce();
+    const before = f.items().map((item) => item.id);
+    let repair = () => {};
+    const again = () =>
+      produceWith(
+        f.queue,
+        readTopicQuestionState(f.a, f.still())!,
+        { until: Number.POSITIVE_INFINITY, clock: f.still },
+        {
+          ...testTopicOperations,
+          closeDuplicateWork: (...args) => {
+            const closed = testTopicOperations.closeDuplicateWork(...args);
+            repair = f.damageQueue();
+            return closed;
+          },
+          // The shard is whole again before the first write, whose own check would refuse it.
+          readDreamWork: (...args) => {
+            const read = testTopicOperations.readDreamWork(...args);
+            repair();
+            return read;
+          },
+        },
+      );
+    expect(again).toThrow("incomplete snapshot");
+    expect(f.items().map((item) => item.id)).toEqual(before);
   });
 
   test("a routing question whose life ended is never asked again", () => {

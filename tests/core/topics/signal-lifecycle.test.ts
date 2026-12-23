@@ -23,7 +23,7 @@ import { TOPIC_MILESTONE_KIND, TOPIC_QUESTION_KIND } from "../../../src/core/top
 import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
-import { ask } from "./fixtures/closed-run.ts";
+import { ask, plan } from "./fixtures/closed-run.ts";
 
 /** A word only the signal under test carries. */
 const MARKER = "Halcyon";
@@ -223,6 +223,36 @@ describe("an item planned while the signal was shared", () => {
     });
     expect(answered.status).toBe("superseded");
   });
+});
+
+test("the wording of a group is replaced by a private one once the group is private", async () => {
+  const notes = (partition: StorePartition): void => {
+    for (let i = 0; i < 5; i += 1) {
+      f.nextDay();
+      f.held(`Alley garden beds watering notes from meeting ${i}`, {
+        session: `s${i % 3}`,
+        partition,
+      });
+    }
+  };
+  const wordings = () =>
+    f.items("topic-wording").map((item) => [item.partition, item.state, item.body.subject]);
+  // The signal is the oldest of its group, which is known by it.
+  const leader = f.signal("Alley garden beds watering notes from the first meeting");
+  notes("shared");
+  f.tune("topic_new", { veto_below: 0.3 });
+  await ask(
+    f,
+    "topic_new:enforce",
+    new FakeDecisionProvider({ answer: (id) => (id.startsWith("new_") ? 0.9 : undefined) }),
+  );
+  plan(f);
+  expect(wordings()).toEqual([["shared", "waiting", leader]]);
+  change(PRIVATE[1]![1]);
+  notes("private");
+  takeWork(f.queue, { run: "w", filter: (item) => item.body.operation === "topic-wording" });
+  expect(wordings()).toContainEqual(["shared", "closed", leader]);
+  expect(wordings().filter(([partition]) => partition === "private")).toHaveLength(1);
 });
 
 describe("text an older build derived from a signal", () => {
