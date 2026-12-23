@@ -122,6 +122,40 @@ test("the checks of the migration ask about the machine of the given configurati
   expect(new Set(asked)).toEqual(new Set([given.configPath]));
 });
 
+test("the checks of the dream ask about the machine of the given configuration", () => {
+  const { given } = brains;
+  mkdirSync(join(given.vault, "Brain"));
+  const places: Array<string | undefined> = [];
+  const replays: Array<string | undefined> = [];
+  const host = {
+    ...diagnosticHost,
+    machinePlace: (configPath?: string) => {
+      places.push(configPath);
+      return diagnosticHost.machinePlace(configPath);
+    },
+  };
+  const options = watched([]);
+  const policy = {
+    ...options.policy,
+    readConfiguredReplay: (
+      ...args: Parameters<typeof testRulePolicy.readConfiguredReplay>
+    ): ReturnType<typeof testRulePolicy.readConfiguredReplay> => {
+      replays.push(args[1]);
+      return testRulePolicy.readConfiguredReplay(...args);
+    },
+  };
+  runDoctor(
+    given.vault,
+    { ...options, policy, host, readMarkdownNeutralizeMode: () => "off" },
+    given.configPath,
+  );
+  // The owner, the queue and the day each ask for it.
+  expect(places.length).toBeGreaterThan(2);
+  expect(new Set(places)).toEqual(new Set([given.configPath]));
+  expect(replays.length).toBeGreaterThan(0);
+  expect(new Set(replays)).toEqual(new Set([given.configPath]));
+});
+
 test("a repair plans and writes under the given configuration, and the other brain keeps its own", () => {
   const { given, other } = brains;
   mkdirSync(join(given.vault, "Brain"));
