@@ -103,7 +103,7 @@ import {
   vaultRelative,
 } from "../brain/paths.ts";
 import { STORE_VAULT_DIR } from "../fs/index.ts";
-import { outsideReferences, type OutsideReferences } from "./payload-store-references.ts";
+import type { OutsideReferences } from "./payload-store-references.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import {
   continuityRowIsShareable,
@@ -212,6 +212,9 @@ export interface PayloadGcResult {
   readonly vaultsRead: ReadonlyArray<string>;
 }
 
+/** The operations the scan calls; the reader of the other places is passed, so its file loads only for a scan. */
+const PAYLOAD_REFERENCES_MEMBERS = ["resolveVault", "outsideReferences"] as const;
+
 const PAYLOAD_FILE_RE = /^([a-f0-9]{64})\.txt$/;
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
   ".md",
@@ -292,7 +295,7 @@ export function scanPayloadReferences(
   ignoreUnread: ReadonlyArray<string> = [],
   vaultOnly = false,
 ): PayloadReferenceScan {
-  requirePolicyOperations(operations, ["resolveVault"], "scanPayloadReferences");
+  requirePolicyOperations(operations, PAYLOAD_REFERENCES_MEMBERS, "scanPayloadReferences");
   const refs = new Map<string, PayloadReferrer[]>();
   const add = (sha256: string, referrer: PayloadReferrer): void => {
     const list = refs.get(sha256);
@@ -315,7 +318,7 @@ export function scanPayloadReferences(
   };
   const outside: OutsideReferences = vaultOnly
     ? { folders: [], gaps: [] }
-    : outsideReferences(vault, configPath, operations);
+    : operations.outsideReferences(vault, configPath, operations);
   for (const gap of outside.gaps) {
     miss(gap.path, gap.reason, gap.ignorable === true, gap.partition ?? "machine");
   }
@@ -442,7 +445,7 @@ export function buildPayloadInventory(
   ignoreUnread: ReadonlyArray<string> = [],
   briefWhenEmpty = false,
 ): PayloadInventory {
-  requirePolicyOperations(operations, ["resolveVault"], "buildPayloadInventory");
+  requirePolicyOperations(operations, PAYLOAD_REFERENCES_MEMBERS, "buildPayloadInventory");
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
   // the payload store is empty: a ref to a missing payload can live there,
@@ -503,7 +506,7 @@ export function collectPayloadGarbage(
     readonly ignoreUnread?: ReadonlyArray<string>;
   },
 ): PayloadGcResult {
-  requirePolicyOperations(opts.operations, ["resolveVault"], "collectPayloadGarbage");
+  requirePolicyOperations(opts.operations, PAYLOAD_REFERENCES_MEMBERS, "collectPayloadGarbage");
   const nowMs = (opts.now ?? new Date()).getTime();
   // With nothing stored there is nothing to remove: the gc does not read
   // the store, state or bound vaults, and no unread place withholds it.

@@ -56,7 +56,7 @@ const OWNED: ReadonlyArray<{
     name: "bridges accept",
     args: ["brain", "bridges", "accept", "alpha.md", "beta.md", "--json"],
     exitCode: 0,
-    pin: 389,
+    pin: 373,
     base: 634,
   },
   {
@@ -65,7 +65,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "bridges", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 338,
+    pin: 323,
     base: 631,
   },
   {
@@ -80,7 +80,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 406,
+    pin: 389,
     base: 639,
   },
   {
@@ -136,12 +136,12 @@ const OWNED: ReadonlyArray<{
 
 /** The unowned command at the same demand point, pinned at its measured figure. */
 const INBOX_DRAIN_ARGS = ["brain", "inbox-drain", "--json"] as const;
-const INBOX_DRAIN_PIN = 527;
+const INBOX_DRAIN_PIN = 513;
 /** Its figure before the link graph door. */
 const INBOX_DRAIN_BASE = 564;
 
 /** The figure of a cluster run over an index, and its figure before the link graph door. */
-const CLUSTERS_RUN_PIN = 446;
+const CLUSTERS_RUN_PIN = 429;
 const CLUSTERS_RUN_BASE = 641;
 
 let template: Fixture;

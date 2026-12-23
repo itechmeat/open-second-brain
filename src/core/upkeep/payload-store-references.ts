@@ -107,7 +107,7 @@ function partitionGaps(partition: StorePartition, dir: string, gaps: OutsideGap[
 export function outsideReferences(
   vault: string,
   configPath: string,
-  { resolveVault }: PayloadReferencesPort,
+  { resolveVault }: Pick<PayloadReferencesPort, "resolveVault">,
 ): OutsideReferences {
   return withoutSeenRecording(() => {
     const folders: ReferenceFolder[] = [];

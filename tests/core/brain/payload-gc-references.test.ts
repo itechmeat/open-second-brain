@@ -279,6 +279,7 @@ test("below local reach a gap in the private partition changes no finding", () =
   const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
   const before = remote();
   expect(doctor().map((i) => i.code)).toContain("payload-orphan");
+  expect(JSON.stringify(before)).not.toContain("payload-orphan");
 
   breakShards("private");
 

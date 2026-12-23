@@ -45,6 +45,8 @@ Done the same way, each behaviour alone.
 | A lane without a runner starts nothing | `upkeep-missing-operation.test.ts` | the runner in the list of required members | the table row and the test of the order |
 | Each run of the clusters task has its own recovery point | `lane-tasks.test.ts` | the gate built in the run, replaced by one gate for the lane | one point after two runs instead of two |
 | A payload the vault of the environment names is kept on a machine that keeps its memory in the store | `payload-gc-references.test.ts` | that vault as a source of references | the payload was removed |
+| The reader of the other places is required by name | `upkeep-missing-operation.test.ts` | `outsideReferences` in the list of required members | the two rows of the payload entries |
+| Below local reach no payload is called unreferenced | `payload-gc-references.test.ts` | the empty list below local reach in the check of the doctor | the findings hold `payload-orphan` |
 | Its own configuration for each vault | `upkeep-two-vaults.test.ts` | the configuration given to the watchdog, replaced by the one of the process | the state of the index is the one of the other vault |
 | The hygiene hook composes its operations | `tests/hooks/hygiene-digest.test.ts` | the composition | eight tests, the run with a finding first |
 | The hook names a missing operation | the same | the line on standard error | standard error is empty |

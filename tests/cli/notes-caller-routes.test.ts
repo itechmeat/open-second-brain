@@ -183,14 +183,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 962,
+    pin: 964,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 942,
+    pin: 944,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -205,7 +205,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 950,
+    pin: 952,
     base: 1046,
     answer: {},
   },
@@ -214,7 +214,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 991,
+    pin: 993,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
@@ -233,7 +233,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 914,
+    pin: 913,
     base: 1015,
     answer: {},
   },
@@ -262,7 +262,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 962,
+    pin: 964,
     base: 1068,
     answer: {},
   },

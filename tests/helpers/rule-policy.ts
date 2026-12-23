@@ -14,6 +14,7 @@ import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import type {
@@ -168,6 +169,7 @@ export const testRulePolicy: RuleCallerPort &
   memoryFromStore: rules.memoryFromStore,
   preferencesStoreOnly: rules.preferencesStoreOnly,
   resolveVault,
+  outsideReferences: (await openUpkeep().payloads()).outsideReferences,
   normalizeEntityName: (await openClaims().groups("upkeepReads")).normalizeEntityName,
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),

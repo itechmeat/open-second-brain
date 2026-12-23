@@ -504,6 +504,7 @@ export async function doctorReadOperations(): Promise<
   )
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
+  const payloads = await (await import("../../core/upkeep/index.ts")).openUpkeep().payloads();
   return {
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
@@ -512,6 +513,7 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     memoryFromStore: rules.memoryFromStore,
     resolveVault,
+    outsideReferences: payloads.outsideReferences,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
     buildBacklinkIndex: links.buildBacklinkIndex,

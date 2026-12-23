@@ -241,7 +241,7 @@ These are all value imports the doctor has from its nine host files (M), and the
 
 - **`custom-task-host.ts`** takes from `custom-tasks.ts` the start and end of a command, the home folder, the environment and the state of the exit hook: one exit listener per process, as today. The module keeps the resolution of the configured tasks, the names, the time limits, the filter of the child's environment and the redaction of its error text, so both guards stay where their tests are. The runner refuses an id its resolution does not hold. `run` answers how the command ended (`exited`, `timed-out`, `aborted`, `no-home`, `not-started`) and leaves the wording of the error to the module, which also redacts the error output it is handed. The host file is created before its caller changes, so until task 3.4 both files hold the start and end of a command, each with its own exit listener. This ends C2 and C3 of upkeep.
 - **`src/core/project-history/git/reader.ts` exists**, reads commits, tags and the layout of a repository, and is loaded by every pass of the doctor today (M). It gains one function, `derivedStoreGitState`, with the three read-only questions of `git-tracked-state-check.ts`: the same arguments and answers, and no time limit, as today. The third question reads the exit code of git, which the file's own helper does not return, so that question keeps its own call. No present function changes. This ends C3 of the doctor.
-- `payload-store-references.ts`, which the correction adds to upkeep and which is loaded there by `require`, is loaded by the static import of the group `payloads`; the check of remote readability moves to a file of its own, so that a remote read still does not load it.
+- `payload-store-references.ts`, which the correction adds to upkeep, is a member of the group `payloads`: its function `outsideReferences` reaches the scan through `PayloadReferencesPort`, and no file imports it as a value. So it loads where payloads are listed, collected or judged by the doctor, and not with every tool call. The check of remote readability moves to a file of its own, so that a remote read still does not load it.
 - `dream-queue-check.ts` and `rerank-health-check.ts` read `process.env` although the pass holds `ctx.env`. They take the value of the context. For the entries of today the value is the same (M). This ends C2 of the doctor.
 - **The installation checks** `discipline-check.ts`, `lessons-block-check.ts`, `session-identity-check.ts` and `uncertainty-probes.ts` take `DoctorHost`. Their registration `installationChecks()` and the option of the same name stay as they are. The probe of the upgrade lock keeps giving its advice only for the exact path the host returned.
 - A value read at the moment of use today stays a function in the port and is called there.
@@ -359,6 +359,18 @@ A pin is lowered where files leave and is never raised.
 | `brain_storage`, `brain_watchdog`, `brain_doctor` | 1582, 1582, 1602 | 1420, 1420, 1441 | 1419, 1419, 1440 |
 | `brain_write_session` that submits | not traced | 1427 | 1426 |
 
+**After the merge of the final search door.** `payload-store-references.ts` had come to every tool call through the static import of `payload-checks.ts`; the caller now passes its function. The table gives the pin of the search door, the figure of this branch before that merge, and the head (M, the pin tests):
+
+| Route | Search door | Before | Head |
+| --- | --- | --- | --- |
+| `brain_note`, `brain_search` | 1497, 1562 | 1417, 1485 | 1416, 1484 |
+| `brain_write_session` that submits | 1506 | 1426 | 1425 |
+| the tools `brain_health` and `brain_trigger` with a scan | 1516, 1516 | 1436, 1436 | 1438, 1438 |
+| `brain health`, `brain explorer`, `brain trigger scan` | 958, 1034, 966 | 942, 991, 950 | 944, 993, 952 |
+| `brain doctor --repair`, with and without `--apply` | 993, 993 | 962, 962 | 964, 964 |
+
+The routes of the last three rows run the doctor and had not opened the door of upkeep. They now load its two files, `index.ts` and `open.ts`, to take the group, and stay below the search door. Every other pinned route is at or below its earlier figure.
+
 The pins of the command and tool routes hold the measured figures of the head. A tool call still loads the payload scan, because `payload-checks.ts` of the doctor imports it statically; the second change ends that import by taking the group `payloads` through the operations of its caller. A remote read of a payload takes the group `payloadReach` and adds no file.
 
 ## Decision 7. The doors
@@ -381,7 +393,7 @@ The pins of the command and tool routes hold the measured figures of the head. A
 | `consolidate` | `lintConsolidate`, `MERGED_LINK_POLICY_MEMBERS` |
 | `pageDuplicates` | `findDuplicateCandidates`, `mergePage`, `PAGE_MERGE_POLICY_MEMBERS`, `PatchWikilinksError` |
 | `deadLetters` | `planRecovery`, `applyRecovery`, `classifyDeadLetter`, `DEAD_LETTER_ITEM_VERDICT`, `DeadLetterRecoveryError` |
-| `payloads` | `buildPayloadInventory`, `collectPayloadGarbage`, `findOversizedContinuityRows`, `MORE_UNREAD` |
+| `payloads` | `buildPayloadInventory`, `collectPayloadGarbage`, `findOversizedContinuityRows`, `MORE_UNREAD`, `outsideReferences` |
 | `payloadReach` | `isPayloadRemotelyReadable`, alone, so that a remote read loads no scan |
 | `storage` | `buildStorageReport`, `forecastStorageUsage`, `measureStorageUsage`, `STORAGE_FORECAST_TIER` |
 | `admission` | `evaluateIngestAdmission`, `evaluateCapacityGate`, `CAPACITY_GATE_DECISION`, `loadGateStorageConfig`, `StorageGateConfigError` |

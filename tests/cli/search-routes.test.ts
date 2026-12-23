@@ -54,10 +54,10 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["search", "query", "beta", "--json"],
     verb: "query.ts",
     exitCode: 0,
-    pin: 563,
+    pin: 553,
     base: 669,
   },
-  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 563, base: 669 },
+  { args: ["search", "beta", "--json"], verb: "query.ts", exitCode: 0, pin: 553, base: 669 },
   {
     args: ["search", "expand", "--chunk", "1", "--json"],
     verb: "expand.ts",

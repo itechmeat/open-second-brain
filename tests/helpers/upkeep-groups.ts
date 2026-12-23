@@ -76,6 +76,7 @@ export const UPKEEP_GROUPS: Readonly<
       "collectPayloadGarbage",
       "findOversizedContinuityRows",
     ],
+    "./payload-store-references.ts": ["outsideReferences"],
   },
   payloadReach: {
     "./payload-reach.ts": ["isPayloadRemotelyReadable"],

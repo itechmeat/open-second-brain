@@ -19,7 +19,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/upkeep/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 62;
+const MEMBER_COUNT = 63;
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(UPKEEP_GROUPS).flatMap((files) => Object.values(files).flat());
 const openerTypes = [

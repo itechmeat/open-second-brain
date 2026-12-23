@@ -248,12 +248,12 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "buildPayloadInventory",
-    operations: ["resolveVault"],
+    operations: ["resolveVault", "outsideReferences"],
     call: (operations) => upkeep.buildPayloadInventory(vault, configPath, operations),
   },
   {
     entry: "collectPayloadGarbage",
-    operations: ["resolveVault"],
+    operations: ["resolveVault", "outsideReferences"],
     call: (operations) =>
       upkeep.collectPayloadGarbage(vault, { operations, apply: true, configPath }),
   },
