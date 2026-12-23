@@ -155,7 +155,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 988,
+    pin: 978,
     base: 1088,
     answer: { ok: true },
   },
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 968,
+    pin: 957,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -185,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 961,
+    pin: 950,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 944,
+    pin: 934,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -208,7 +208,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Only a scan opens the doctor.
     args: ["trigger", "list", "--json"],
     opens: false,
-    pin: 419,
+    pin: 348,
     base: 939,
     without: /^src\/core\/brain\/doctor\//u,
     answer: {},
@@ -216,7 +216,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 952,
+    pin: 942,
     base: 1046,
     answer: {},
   },
@@ -225,7 +225,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 701,
+    pin: 690,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
@@ -244,7 +244,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 552,
+    pin: 541,
     // The scorecard reads the semantic report, not a pass.
     without: /^src\/core\/brain\/doctor\/(?:run|repair|installation-checks)\.ts$/u,
     base: 1015,
@@ -275,7 +275,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 961,
+    pin: 950,
     base: 1068,
     answer: {},
   },
