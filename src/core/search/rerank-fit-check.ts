@@ -308,10 +308,10 @@ export async function rerankFitCheck(
     return inapplicable("reranker is disabled for this vault (search rerank enabled=false)");
   }
   if (config.rerank.kind === "decision-model" && deps.provider === undefined) {
-    // The fit probe would send sampled vault queries and candidate texts
-    // with no page paths, so the privacy filter could not prove any of
-    // them may leave. The decision-model kind is measured by the eval
-    // gate instead.
+    // This kind has a measurement of its own, the labelled eval gate. The
+    // probe below holds candidates to what may leave this machine
+    // (`pageSendRules`), but it hands the provider texts without their page
+    // paths, and the decision model takes no text without its path.
     return inapplicable(
       "the decision-model reranker is measured with `o2b search rerank-eval --kind decision-model`, not this probe",
     );
