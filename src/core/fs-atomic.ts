@@ -387,7 +387,9 @@ const REMOVE_TREE_BUDGET_MS = 2_000;
  * removed first and leaves the rest, and Bun 1.5 throws `ENOTEMPTY` when one
  * was added. So the path is looked at after each attempt, the removal is
  * repeated for up to two seconds, and one that is still there throws with
- * its name. Any other refusal is thrown at once.
+ * its name. On Windows a refusal that means another process holds an entry
+ * is repeated within the same time and then thrown as it came. Any other
+ * refusal is thrown at once.
  *
  * `after` is the error a caller cleans up after: it stays the one that is
  * reported, and a removal that fails is a second line of its message and is
@@ -395,7 +397,7 @@ const REMOVE_TREE_BUDGET_MS = 2_000;
  */
 export function removeTreeSync(
   path: string,
-  seams: Pick<RenameRetrySeams, "sleep" | "now"> & {
+  seams: Pick<RenameRetrySeams, "platform" | "sleep" | "now"> & {
     readonly remove?: (path: string) => void;
     readonly after?: unknown;
   } = {},
@@ -405,18 +407,23 @@ export function removeTreeSync(
     ((p: string) => rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const now = seams.now ?? (() => performance.now());
   const deadline = now() + REMOVE_TREE_BUDGET_MS;
+  const windows = (seams.platform ?? process.platform) === "win32";
   let delay = 10;
   try {
     for (;;) {
       let cause: unknown;
+      let held = false;
       try {
         remove(path);
+        if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
       } catch (err) {
-        if ((err as { code?: string } | null)?.code !== "ENOTEMPTY") throw err;
+        const code = (err as { code?: string } | null)?.code ?? "";
+        held = windows && WINDOWS_TRANSIENT_RENAME_CODES.has(code);
+        if (code !== "ENOTEMPTY" && !held) throw err;
         cause = err;
       }
-      if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
       if (now() + delay > deadline) {
+        if (held) throw cause;
         throw Object.assign(
           new Error(`${path} was not removed whole: another process keeps changing it`, { cause }),
           { code: "ENOTEMPTY" },

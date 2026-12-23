@@ -233,20 +233,26 @@ function removeTreeSync(path, seams = {}) {
   const remove = seams.remove ?? ((p) => rmSync(p, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }));
   const now = seams.now ?? (() => performance.now());
   const deadline = now() + REMOVE_TREE_BUDGET_MS;
+  const windows = (seams.platform ?? process.platform) === "win32";
   let delay = 10;
   try {
     for (;; ) {
       let cause;
+      let held = false;
       try {
         remove(path);
+        if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
+          return;
       } catch (err) {
-        if (err?.code !== "ENOTEMPTY")
+        const code = err?.code ?? "";
+        held = windows && WINDOWS_TRANSIENT_RENAME_CODES.has(code);
+        if (code !== "ENOTEMPTY" && !held)
           throw err;
         cause = err;
       }
-      if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
-        return;
       if (now() + delay > deadline) {
+        if (held)
+          throw cause;
         throw Object.assign(new Error(`${path} was not removed whole: another process keeps changing it`, { cause }), { code: "ENOTEMPTY" });
       }
       (seams.sleep ?? sleepSync)(delay);
