@@ -7,8 +7,7 @@
  */
 
 import { boardStoreSource } from "../../core/maintenance/board-store.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
@@ -322,6 +321,7 @@ async function toolBrainSessionCheckpoint(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const sessionIdRaw = args["session_id"];
   if (typeof sessionIdRaw !== "string" || sessionIdRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, `${CHECKPOINT_TOOL}: session_id is required`);

@@ -22,8 +22,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  *     vocabulary on every surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { compactReceiptLedgers } from "../../core/audit/receipts/compact.ts";
 import { receiptShardNameError, scanReceiptLedgers } from "../../core/audit/receipts/scan.ts";
@@ -114,6 +113,7 @@ async function toolBrainReceipts(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const mode = args["mode"] ?? RECEIPT_MODE.scan;
   if (!isReceiptMode(mode)) {
     throw new MCPError(INVALID_PARAMS, `'mode' must be one of: ${RECEIPT_MODES.join(", ")}`);

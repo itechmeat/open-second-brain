@@ -16,9 +16,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public INGEST_TOOLS surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import {
+  processDirsEnv,
+  loadMarkdownNeutralizeMode,
+  loadPermissionWarnings,
+} from "../../core/runtime/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";
@@ -241,6 +243,8 @@ export async function toolBrainIngestSource(
     loadGateStorageConfig,
   } = await (await import("../../core/upkeep/index.ts")).openUpkeep().admission();
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
+    const { permissionWarningSinkFor } = await loadPermissionWarnings();
+    const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
     // The admission wall, in the validate phase: past this call the write
     // path opens, and the commit phase ahead of it is never rolled back.
     // The check throws the registered leaf; it is mapped onto its wire
@@ -617,6 +621,7 @@ export async function toolBrainDeleteBySource(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const sourceFile = coerceStr(args, "source_file", true)!;
   const confirm = coerceBoolOptional(args, "confirm") ?? false;
   const includeOriginals = coerceBoolOptional(args, "include_originals") ?? false;

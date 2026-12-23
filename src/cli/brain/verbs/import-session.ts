@@ -21,9 +21,8 @@
  * dedup index are the ones that were already there.
  */
 
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { statSync } from "node:fs";
-import { processDirsEnv } from "../../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../../core/runtime/index.ts";
 import {
   defaultConfigPath,
   readDeviceId,
@@ -86,6 +85,7 @@ import { normalizeFlagString } from "../../helpers.ts";
 import { parseOptionalIsoDate } from "../../coerce.ts";
 
 export async function cmdBrainImportSession(argv: string[]): Promise<number> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     format: { type: "string" },

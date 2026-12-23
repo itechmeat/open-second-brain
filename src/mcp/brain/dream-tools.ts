@@ -1,6 +1,9 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
-import { RUNNING_PROCESS } from "../../core/runtime/index.ts";
-import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
+import {
+  RUNNING_PROCESS,
+  loadPermissionWarnings,
+  loadAgentPrograms,
+} from "../../core/runtime/index.ts";
 import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 /**
  * `brain_dream` (task 3.19): the dream pass and its dry-run preview,
@@ -10,7 +13,6 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  * registry, which preserves the public FEEDBACK_TOOLS surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import {
   VIEW_PASS_HOST,
   viewRenderBoard,
@@ -153,6 +155,8 @@ export async function toolBrainDream(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const policy = await openRulePolicy();
   // `null` on a server with no vault: the inline pass runs over the store
   // alone (D14); a step and the staged lifecycle read `ctx.vault`, which

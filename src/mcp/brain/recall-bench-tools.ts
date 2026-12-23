@@ -31,12 +31,11 @@ import { contextReach, reindexStartInput } from "../tool-contract.ts";
 import { privateWithheld } from "../../core/store/caller-reach.ts";
 import { requestRefView } from "./reach-events.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { optionalStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeNumber, recallTelemetryFilter } from "./recall-coerce-tools.ts";
 import type { ContinuityRecord } from "../../core/audit/continuity/types.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { restrictToOwner, loadVaultPathField } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -261,6 +260,7 @@ export async function toolBrainRecallTelemetry(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_recall_telemetry", args, "operation");
   const filter = recallTelemetryFilter(args);
 

@@ -14,8 +14,11 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
  * surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import {
+  processDirsEnv,
+  loadPermissionWarnings,
+  loadVaultPathField,
+} from "../../core/runtime/index.ts";
 import { resolveLinkOutputFormat, resolveTriggerCooldownDays } from "../../core/config.ts";
 import { buildMorningBrief } from "../../core/brain/temporal/morning-brief.ts";
 import {
@@ -66,7 +69,6 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { eventsAtReach, logEntriesFor, requestRefView } from "./reach-events.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceIsoDate, coerceFormat } from "../coerce.ts";
 import {
   coerceIsoTimestampOrDate,
@@ -393,6 +395,7 @@ export async function toolBrainDailyBrief(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const dateRaw = args["date"];
   const dateCoerced = coerceIsoTimestampOrDate("brain_daily_brief", "date", dateRaw, "date-only");
   const date = dateCoerced ?? new Date().toISOString().slice(0, 10);
@@ -439,6 +442,7 @@ export async function toolBrainWeeklySynthesis(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const weekEndRaw = args["week_end"];
   const weekEndCoerced = coerceIsoTimestampOrDate(
     "brain_weekly_synthesis",
@@ -547,6 +551,8 @@ export async function toolBrainOperatorSummary(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const topRaw = args["top_actions"];
   let topActionsN: number | undefined;
   if (topRaw !== undefined && topRaw !== null) {
@@ -701,6 +707,7 @@ export async function toolBrainToday(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   // Non-negative (0 allowed): the core `buildTodayDashboard` and the CLI
   // both accept a zero-day window and a zero-entry limit, so the MCP surface
   // must not reject what they honour.

@@ -56,12 +56,7 @@ import { dispatchByView } from "./brain/shared.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ServerContext, ToolDefinition } from "./tool-contract.ts";
-import type { HostPathPolicySource } from "../core/runtime/index.ts";
-import {
-  foldHostHome,
-  hostPathReference,
-  vaultPathField,
-} from "../core/runtime/vault-path-field.ts";
+import { loadVaultPathField, type HostPathPolicySource } from "../core/runtime/index.ts";
 import { VAULT_PATH_OUTPUT_SCHEMA } from "./vault-path-field.ts";
 
 /** The tool name, shared with the tests and the registry guard. */
@@ -101,7 +96,11 @@ export const WIRING_VIEWS: ReadonlyArray<string> = Object.freeze([PROJECTS_VIEW,
 export const WIRING_MAX_PROJECTS = 25;
 
 /** One registered project link, rendered under the path policy. */
-function projectEntry(status: LinkedProjectStatus, ctx: ServerContext): Record<string, unknown> {
+function projectEntry(
+  status: LinkedProjectStatus,
+  ctx: ServerContext,
+  hostPathReference: Awaited<ReturnType<typeof loadVaultPathField>>["hostPathReference"],
+): Record<string, unknown> {
   return {
     project_ref: hostPathReference(status.path, ctx),
     vault_ref: hostPathReference(status.vault, ctx),
@@ -133,6 +132,7 @@ function projectEntry(status: LinkedProjectStatus, ctx: ServerContext): Record<s
  * terminal, not into model context.
  */
 async function viewProjects(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { hostPathReference, vaultPathField } = await loadVaultPathField();
   const { linkedProjectsStatus } = await (
     await import("../core/brain/portability/index.ts")
   )
@@ -143,7 +143,7 @@ async function viewProjects(ctx: ServerContext): Promise<Record<string, unknown>
   return {
     vault_path: vaultPathField(ctx),
     view: PROJECTS_VIEW,
-    projects: returned.map((status) => projectEntry(status, ctx)),
+    projects: returned.map((status) => projectEntry(status, ctx, hostPathReference)),
     total: links.length,
     returned: returned.length,
     truncated: links.length > returned.length,
@@ -169,6 +169,7 @@ export function hostWiringEntry(
   result: VerifyResult,
   home: string,
   policy: HostPathPolicySource,
+  foldHostHome: Awaited<ReturnType<typeof loadVaultPathField>>["foldHostHome"],
 ): Record<string, unknown> {
   return {
     target: result.target,
@@ -194,6 +195,7 @@ export function hostWiringEntry(
  * both surfaces read.
  */
 async function viewHosts(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { foldHostHome, vaultPathField } = await loadVaultPathField();
   if (ctx.vault.trim() === "") throw new MCPError(INVALID_PARAMS, VAULT_NOT_CONFIGURED_REASON);
   const env = buildInstallEnv({
     vault: ctx.vault,
@@ -205,7 +207,7 @@ async function viewHosts(ctx: ServerContext): Promise<Record<string, unknown>> {
     view: HOSTS_VIEW,
     hosts: defaultRegistry
       .list()
-      .map((adapter) => hostWiringEntry(adapter.verify(env), env.home, ctx)),
+      .map((adapter) => hostWiringEntry(adapter.verify(env), env.home, ctx, foldHostHome)),
   };
 }
 

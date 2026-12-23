@@ -26,7 +26,6 @@
  * Exit codes: see {@link MAINTENANCE_EXIT}.
  */
 
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { searchConfigOperations, dreamTransitionImport } from "../../helpers.ts";
 import {
   VIEW_PASS_HOST,
@@ -78,7 +77,7 @@ import {
   policyGroups,
 } from "../helpers.ts";
 import { fail, ok, okJson } from "../../output.ts";
-import { restrictToOwner } from "../../../core/runtime/index.ts";
+import { restrictToOwner, loadPermissionWarnings } from "../../../core/runtime/index.ts";
 import { processDirsEnv } from "../../../core/runtime/index.ts";
 
 /**
@@ -170,6 +169,7 @@ export function maintenanceExitCode(
 }
 
 export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     force: { type: "boolean" },
@@ -425,7 +425,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       );
       await import("../../../core/maintenance/board-dream-work.ts");
       const { BOARD_HOST } = await import("../../../core/install/board-host.ts");
-      const { collectBetweenSteps } = await import("../../../core/runtime/process-alive.ts");
+      const { collectBetweenSteps } = await import("../../../core/runtime/index.ts");
       const lane = buildLaneTasks(
         {
           ...(await laneTaskOperations(config)),

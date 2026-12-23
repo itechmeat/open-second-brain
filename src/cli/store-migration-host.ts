@@ -10,13 +10,6 @@ import { claimDreamOwner } from "../core/dream/owner/owner.ts";
 import { openTopics } from "../core/topics/index.ts";
 import { openView } from "../core/view/index.ts";
 import { runSelfHealUpgrade } from "../core/maintenance/self-heal-upgrade.ts";
-import {
-  handBackDeviceTokens,
-  placeDeviceTokens,
-  removeDeviceTokens,
-  writeDeviceSettings,
-} from "../core/runtime/device-config.ts";
-import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { openRules } from "../core/rules/index.ts";
 import { readProceduralState } from "../core/surface/procedural-graph.ts";
 import type {
@@ -29,7 +22,7 @@ import type {
 import { ownerCopies } from "./helpers.ts";
 import { storeMachinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
-import { processFacts } from "../core/runtime/index.ts";
+import { processFacts, loadDeviceConfig, loadPermissionWarnings } from "../core/runtime/index.ts";
 import { machineStateRoot } from "../core/state/machine-state.ts";
 
 /** This machine and this process, as the store migration takes them (`configPath`: the machine config). */
@@ -43,6 +36,7 @@ export function storeMigrationSite(configPath?: string): MigrationSite {
 
 /** What a rollback takes from its caller. */
 export async function rollbackOperations(): Promise<RollbackOperations> {
+  const { handBackDeviceTokens, removeDeviceTokens } = await loadDeviceConfig();
   return {
     ...(await ownerCopies()),
     preferenceText: await openRules().preferenceText(),
@@ -81,6 +75,8 @@ async function installParts() {
 
 /** The record every host and entry route hands the migration. */
 export async function storeMigrationHost(): Promise<StoreMigrationHost> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
+  const { placeDeviceTokens, writeDeviceSettings } = await loadDeviceConfig();
   const [
     copies,
     settings,

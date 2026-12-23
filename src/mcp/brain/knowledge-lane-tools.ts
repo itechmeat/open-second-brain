@@ -37,7 +37,6 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput, openRulePolicy } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
 import { lanePageExists, listLaneFiles, parseLanePage } from "../../core/store/lane-pages.ts";
@@ -46,7 +45,7 @@ import { sourceRefShown } from "./reach-events.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { restrictToOwner, loadVaultPathField } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -577,6 +576,7 @@ export async function toolBrainMocAudit(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const idRaw = args["id"];
   if (typeof idRaw !== "string" || idRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, "brain_moc_audit: id must be a non-empty string");

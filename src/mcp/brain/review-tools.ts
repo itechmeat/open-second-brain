@@ -10,7 +10,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
@@ -26,11 +25,14 @@ import { brainArtifactSlug } from "../../core/brain/wikilink.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/answers/progress.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { coerceIsoDate } from "../coerce.ts";
 import { toolSafeguard } from "./shared.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import {
+  restrictToOwner,
+  loadPermissionWarnings,
+  loadVaultPathField,
+} from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -111,6 +113,7 @@ async function toolBrainReviewCandidates(
   args: Record<string, unknown>,
   onProgress?: ProgressSink,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const nowDate = coerceIsoDate(args, "now");
   // Surprisal annotation (t_fddfe64a) is best-effort: a resolvable
   // search config adds novelty ranking, anything else degrades to the
@@ -259,6 +262,7 @@ async function toolBrainStaleScan(
   ctx: ServerContext,
   _args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   void _args;
   const { loadTemporalConfigSafe } = await openSettingReads();
   const cfg = loadTemporalConfigSafe(ctx.vault, defaultConfigPath());

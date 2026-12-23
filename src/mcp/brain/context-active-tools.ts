@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { MissingOperationError } from "../../core/paths/index.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadVaultPathField } from "../../core/runtime/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brainDirsOf, brainStandingRulesPath } from "../../core/brain/paths.ts";
@@ -63,7 +63,6 @@ import {
   type VaultUnreachable,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { deliveryView } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -130,6 +129,7 @@ async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<s
  *                                        body is returned verbatim.
  */
 export async function toolBrainContext(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   // `null` on a server with no vault (design D14): the digest renders from
   // the store's folds into the device-local cache, and there is no vault
   // file to read (standing rules, scoped rules, the instruction file).

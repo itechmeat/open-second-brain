@@ -836,9 +836,10 @@ export async function laneTaskOperations(
     .openClaims()
     .groups("upkeepReads", "extraction");
   const rules = await (await import("../core/rules/index.ts")).openRules().groups("signals");
-  const { AGENT_PROGRAMS } = await import("../core/runtime/run-program.ts");
-  const { RUNNING_PROCESS } = await import("../core/runtime/process-alive.ts");
-  const { createCustomTaskRunner } = await import("../core/runtime/custom-task-host.ts");
+  const { RUNNING_PROCESS, loadAgentPrograms, loadCustomTasks } =
+    await import("../core/runtime/index.ts");
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
+  const { createCustomTaskRunner } = await loadCustomTasks();
   const { oneRecoveryPointGate } = await import("../core/snapshots/snapshot-gate.ts");
   return {
     agentHost: AGENT_PROGRAMS,

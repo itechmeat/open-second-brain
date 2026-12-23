@@ -36,7 +36,6 @@ import { contextReach } from "../tool-contract.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import {
   coercePositiveInteger,
@@ -51,7 +50,7 @@ import {
   resolveSurfaceModelWindow,
   vaultRelative,
 } from "./pack-shared.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { restrictToOwner, loadVaultPathField } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 
 export async function toolBrainContextPresets(
@@ -113,6 +112,7 @@ export async function toolBrainPreCompressPack(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const model = optionalModelArg("brain_pre_compress_pack", args);
   const topK = coercePositiveInteger("brain_pre_compress_pack", "top_k", args["top_k"]) ?? 10;
   const maxCharsPerMemory = coercePositiveInteger(

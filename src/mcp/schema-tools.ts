@@ -9,7 +9,6 @@ import type {
 } from "../core/claims/index.ts";
 import { searchConfigOperations } from "./rule-claims-operations.ts";
 import { defaultConfigPath } from "../core/config.ts";
-import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { WriteRefusedError } from "../core/paths/index.ts";
 import { logEntryAtReach } from "../core/brain/log-events-at-reach.ts";
 import { listLogShardFiles, readLogDay } from "../core/brain/log-jsonl.ts";
@@ -21,7 +20,7 @@ import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { coerceBool, coerceStr } from "./coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
-import { restrictToOwner } from "../core/runtime/index.ts";
+import { loadPermissionWarnings, restrictToOwner } from "../core/runtime/index.ts";
 import { processDirsEnv } from "../core/runtime/index.ts";
 import { refuseDocumentDeny } from "../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../core/config.ts";
@@ -56,6 +55,7 @@ const SCHEMA_REPORT_READS: Omit<SchemaReportReads, "loadBrainConfig"> = {
  */
 function schemaMutationHost(
   policy: import("../core/brain/policy/index.ts").RulePolicyPort,
+  { permissionWarningSinkFor }: Awaited<ReturnType<typeof loadPermissionWarnings>>,
 ): Omit<SchemaMutationHost, "writeSharedSettingEntries"> {
   return {
     refuseDocumentDeny: (vault, lane, platformDirsEnv, subject, opts) =>
@@ -323,6 +323,7 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
       // a dry run can never be read back as a mutation that landed.
       if (dryRun) return previewSchemaMutations(ctx.vault, mutations);
       const { openPolicy } = await import("../core/brain/policy/index.ts");
+      const permissionWarnings = await loadPermissionWarnings();
       const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
       try {
         const settings = await policy.settings();
@@ -330,7 +331,7 @@ export const SCHEMA_TOOLS: ReadonlyArray<ToolDefinition> = [
         return await applySchemaAdminMutations(ctx.vault, mutations, {
           configPath: ctx.configPath ?? defaultConfigPath(),
           host: {
-            ...schemaMutationHost(rulePolicy),
+            ...schemaMutationHost(rulePolicy, permissionWarnings),
             writeSharedSettingEntries: settings.writeSharedSettingEntries,
           },
           actor,

@@ -45,11 +45,10 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { requestRefView } from "./reach-events.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { vaultRelative } from "./pack-shared.ts";
 import { coerceAgentScope, unknownOperationError } from "../coerce.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadVaultPathField } from "../../core/runtime/index.ts";
 import { defaultRetrievalPlanPack } from "./retrieval-plan-pack.ts";
 
 export function coerceNonNegativeNumber(name: string, raw: unknown): number | undefined {
@@ -127,6 +126,7 @@ export async function toolBrainRouteMetrics(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_route_metrics", args, "operation");
   const filter = routeMetricsFilter(args);
 
@@ -147,6 +147,7 @@ export async function toolBrainRetrievalPlan(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const question = requiredStringArg("brain_retrieval_plan", args, "question");
   const tokenBudget = coercePositiveInteger(
     "brain_retrieval_plan",
@@ -244,6 +245,7 @@ export async function toolBrainTokenImpact(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_token_impact", args, "operation");
 
   if (operation === "record") {

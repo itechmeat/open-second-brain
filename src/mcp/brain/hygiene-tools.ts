@@ -13,7 +13,7 @@ import {
 } from "../../core/snapshots/snapshot-gate.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
  * pipeline (continuity-hygiene-freshness suite; kanban t_698db8f7,
@@ -39,7 +39,6 @@ import { callerEnv } from "../../core/runtime/index.ts";
  * server execute an arbitrary command.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { isAbsolute } from "node:path";
 import {
   LANE_ENTRY_WITHHELD_MESSAGE,
@@ -305,6 +304,7 @@ async function toolBrainHygiene(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const mode = args["mode"] ?? "scan";
   if (mode !== "scan" && mode !== "apply" && mode !== "refresh" && mode !== "archive_get") {
     throw new MCPError(INVALID_PARAMS, "'mode' must be one of: scan, apply, refresh, archive_get");

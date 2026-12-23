@@ -414,7 +414,7 @@ describe("view=hosts", () => {
     const direct = defaultRegistry.list().map((adapter) => adapter.verify(env));
     const { payload } = await callWiring({ view: "hosts" });
     const hosts = payload!["hosts"] as Array<Record<string, unknown>>;
-    expect(hosts).toEqual(direct.map((r) => hostWiringEntry(r, env.home, policy)));
+    expect(hosts).toEqual(direct.map((r) => hostWiringEntry(r, env.home, policy, foldHostHome)));
   });
 
   test("the serialised payload of neither view carries this process's home", async () => {
@@ -432,10 +432,15 @@ describe("view=hosts", () => {
     const home = mkdtempSync(join(sandbox.root, "fold-home-"));
     const installEnv = stageCodexInstall(home, sandbox.vault);
     try {
-      const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
-        protectToOwner: restrictToOwner,
-        configPath: sandbox.configPath,
-      });
+      const entry = hostWiringEntry(
+        codexAdapter.verify(installEnv),
+        home,
+        {
+          protectToOwner: restrictToOwner,
+          configPath: sandbox.configPath,
+        },
+        foldHostHome,
+      );
       const details = (entry["details"] as string[]).join("; ");
       // Staged, so the sentence names a file: the assertion below is
       // about WHICH form that name takes, not about its absence.
@@ -478,10 +483,15 @@ describe("view=hosts", () => {
     const installEnv = stageCodexInstall(home, sandbox.vault);
     process.env[EXPOSE_ENV] = "1";
     try {
-      const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
-        protectToOwner: restrictToOwner,
-        configPath: sandbox.configPath,
-      });
+      const entry = hostWiringEntry(
+        codexAdapter.verify(installEnv),
+        home,
+        {
+          protectToOwner: restrictToOwner,
+          configPath: sandbox.configPath,
+        },
+        foldHostHome,
+      );
       expect((entry["details"] as string[]).join("; ")).toContain(`${home}${sep}.codex${sep}`);
     } finally {
       // `afterEach` restores EXPOSE_ENV from the snapshot; the runners
@@ -534,10 +544,15 @@ describe("view=hosts", () => {
         available: () => true,
         run: () => ({ exitCode: 4, stdout: "", stderr: "failed to load configuration\n" }),
       });
-      const entry = hostWiringEntry(codexAdapter.verify(installEnv), home, {
-        protectToOwner: restrictToOwner,
-        configPath: sandbox.configPath,
-      });
+      const entry = hostWiringEntry(
+        codexAdapter.verify(installEnv),
+        home,
+        {
+          protectToOwner: restrictToOwner,
+          configPath: sandbox.configPath,
+        },
+        foldHostHome,
+      );
       const details = (entry["details"] as string[]).join("; ");
       expect(details).toContain("exited 4");
       expect(details).toContain("failed to load configuration");

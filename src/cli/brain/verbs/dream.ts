@@ -31,9 +31,11 @@ import {
   type DreamStepResult,
   type RecordDreamOutcomeOptions,
 } from "../../../core/dream/index.ts";
-import { AGENT_PROGRAMS } from "../../../core/runtime/run-program.ts";
-import { RUNNING_PROCESS } from "../../../core/runtime/index.ts";
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import {
+  RUNNING_PROCESS,
+  loadPermissionWarnings,
+  loadAgentPrograms,
+} from "../../../core/runtime/index.ts";
 import {
   VIEW_PASS_HOST,
   viewRenderBoard,
@@ -158,6 +160,8 @@ export async function cmdBrainDream(argv: string[]): Promise<number> {
 }
 
 async function brainDream(argv: string[]): Promise<number> {
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { flags, positional } = parse(argv, {
     vault: { type: "string" },
     "dry-run": { type: "boolean" },

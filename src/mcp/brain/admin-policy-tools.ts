@@ -2,7 +2,7 @@ import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { absoluteVaultRoot } from "../../core/runtime/index.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadSecretInvocation } from "../../core/runtime/index.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary
  * (`brain_labels`), the frontmatter tier guard (`brain_tiers`) and the
@@ -368,7 +368,7 @@ export async function toolBrainSecrets(
     resolveAgentName(ctx.configPath ?? undefined);
   // The host invocation is bound per request: it captures the caller's
   // folder now and runs the vector the door matched.
-  const { bindSecretInvocation } = await import("../../core/runtime/secret-invocation.ts");
+  const { bindSecretInvocation } = await loadSecretInvocation();
   try {
     const result = await door.runWithSecret(ctx.vault, name, command, {
       agent,

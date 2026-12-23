@@ -46,7 +46,7 @@ export interface SetupHive {
     serverName: string;
     json: boolean;
     capabilityWindow: import("../core/serving/index.ts").RuntimeCapabilityWindow | undefined;
-    hostTarget: import("../core/runtime/host-facts.ts").InstallTargetId | undefined;
+    hostTarget: import("../core/paths/index.ts").InstallTargetId | undefined;
   }) => Promise<number>;
   readonly runMain: (command: string[]) => Promise<number>;
 }

@@ -29,8 +29,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
-import { absoluteVaultRoot } from "../../core/runtime/index.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
+import { absoluteVaultRoot, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import {
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
@@ -420,6 +419,7 @@ async function toolBrainScaffoldStub(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const action = coerceStr(args, "action", true)!;
   if (!isStubScaffoldAction(action)) {
     throw unknownOperationError(

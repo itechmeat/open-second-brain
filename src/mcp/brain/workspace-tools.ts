@@ -9,7 +9,6 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import {
   resolveAgentName,
   resolveTriggerCooldownDays,
@@ -51,7 +50,7 @@ import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { lanePath, laneVault } from "./lane-vault.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadMarkdownNeutralizeMode } from "../../core/runtime/index.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 
@@ -208,6 +207,7 @@ async function toolBrainTrigger(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const operation = coerceStr(args, "operation", true)!;
   const now = new Date();
   // A record-lane tool works with no vault: its pages are store records then.

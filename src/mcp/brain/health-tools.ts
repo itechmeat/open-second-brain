@@ -10,9 +10,7 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
  * BRAIN_TOOLS surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import type { MaintenanceCollectError } from "../../core/rules/index.ts";
 import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
 import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
@@ -36,7 +34,11 @@ import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/art
 import { reachView } from "../../core/sources/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import {
+  callerEnv,
+  loadMarkdownNeutralizeMode,
+  loadPermissionWarnings,
+} from "../../core/runtime/index.ts";
 import { vaultRelative } from "../../core/path-safety.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
@@ -83,6 +85,7 @@ async function toolBrainDoctor(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const { doctorReadOperations } = await import("../rule-claims-operations.ts");
   const policy = await doctorReadOperations();
   // `null` on a server with no vault: the pass runs the store-side checks
@@ -416,6 +419,7 @@ async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const { doctorReadOperations } = await import("../rule-claims-operations.ts");
   const policy = await doctorReadOperations();
   const format = coerceFormat(args);
@@ -532,6 +536,8 @@ async function toolBrainStatus(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
   const { doctorReadOperations, snapshotHygieneScan } =
     await import("../rule-claims-operations.ts");
   const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };

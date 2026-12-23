@@ -17,8 +17,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * brain_append_note tools.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/paths/index.ts";
@@ -245,6 +244,7 @@ async function toolBrainWriteBatch(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const rawOps = args["operations"];
   if (!Array.isArray(rawOps)) {
     throw new MCPError(INVALID_PARAMS, "brain_write_batch: 'operations' must be an array");

@@ -7,8 +7,8 @@
  * in the file that declares it; names of the kernel doors are not repeated.
  *
  * The files that start a program, read the configuration or serve one command
- * are not reachable from here. The writer of permission warnings loads at its
- * point of use, through the loader `loadPermissionWarnings`.
+ * do not load with it. Each loads at its point of use, through the loader of
+ * its name.
  */
 
 export {
@@ -42,7 +42,17 @@ export type {
   SessionRuntimeId,
   ToolCeilingKind,
 } from "./host-facts.ts";
-export { loadPermissionWarnings } from "./load-permission-warnings.ts";
+export {
+  loadAgentPrograms,
+  loadAnswerQuoteCheckModes,
+  loadCustomTasks,
+  loadDeviceConfig,
+  loadMarkdownNeutralizeMode,
+  loadPermissionWarnings,
+  loadPulseDispatcher,
+  loadSecretInvocation,
+  loadVaultPathField,
+} from "./load-permission-warnings.ts";
 export { restrictToOwner } from "./owner-acl.ts";
 export {
   describeBaseDir,

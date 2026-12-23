@@ -22,7 +22,7 @@ import {
   TOOL_SCOPES,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { callerEnv } from "../core/runtime/index.ts";
+import { callerEnv, loadVaultPathField } from "../core/runtime/index.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import { discoverConfig } from "../core/config.ts";
@@ -74,7 +74,6 @@ import {
   type RuntimeCapabilityContext,
   type ToolCapabilityEvaluation,
 } from "./capabilities.ts";
-import { vaultPathField } from "../core/runtime/vault-path-field.ts";
 import { unresolvedField } from "./vault-path-field.ts";
 import {
   contextReach,
@@ -135,6 +134,7 @@ function discoverConfigOrReason(configPath: string | undefined): ConfigDiscovery
 }
 
 async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const discovered = discoverConfigOrReason(ctx.configPath ?? undefined);
   const broken = discovered instanceof ConfigReadError ? discovered : null;
   // `exists: true` on the broken branch is the whole point of the read
@@ -280,6 +280,7 @@ async function toolQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   // Refusing either way, but not with the same reason: an operator told
   // their vault is missing goes and creates one, which is the wrong move
   // when the directory is there behind a parent it cannot traverse.
@@ -357,6 +358,7 @@ async function toolVaultHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const repoArg = coerceStr(args, "repo", false);
   const repoRoot = repoArg ?? ctx.repoRoot;
   const results = doctor({

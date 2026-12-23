@@ -21,7 +21,6 @@
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"hooks/session-capture.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"hooks/subagent-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/platform-dirs.ts"}
@@ -147,7 +146,6 @@
 {"rule":"D1","file":"tests/contract/portability-promises.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/rules-promises.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/rules-two-vaults.test.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"tests/contract/runtime-door.test.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"tests/contract/search-config-composers.test.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"tests/contract/search-config-composers.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/search-operations-required.test.ts","target":"src/core/runtime/owner-acl.ts"}

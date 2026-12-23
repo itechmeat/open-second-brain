@@ -46,7 +46,6 @@ import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
   coerceAgentScope,
@@ -71,7 +70,7 @@ import {
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
 import { openSettingReads } from "../tool-contract.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { restrictToOwner, loadVaultPathField } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -79,6 +78,7 @@ export async function toolBrainContextPack(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const model = optionalModelArg("brain_context_pack", args);
   const maxTokensArg = coercePositiveInteger(
     "brain_context_pack",

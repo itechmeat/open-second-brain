@@ -13,14 +13,13 @@ import {
   PENDING_STAGED_DIAGNOSTIC_CODE,
 } from "../../core/paths/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { privateWithheld, withPrivateShown } from "../../core/store/caller-reach.ts";
 import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
 import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
 import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
@@ -199,6 +198,7 @@ export async function toolBrainFeedback(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const rules = await (
     await import("../../core/rules/index.ts")
   )

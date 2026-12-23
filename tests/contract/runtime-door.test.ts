@@ -11,7 +11,6 @@ import ts from "typescript";
 
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
 import * as runtime from "../../src/core/runtime/index.ts";
-import * as permissionWarnings from "../../src/core/runtime/permission-warnings.ts";
 
 setDefaultTimeout(60_000);
 
@@ -45,7 +44,17 @@ const VALUES: Names = {
     "resolveSessionRootsFor",
     "TOOL_CEILING_KINDS",
   ],
-  "./load-permission-warnings.ts": ["loadPermissionWarnings"],
+  "./load-permission-warnings.ts": [
+    "loadAgentPrograms",
+    "loadAnswerQuoteCheckModes",
+    "loadCustomTasks",
+    "loadDeviceConfig",
+    "loadMarkdownNeutralizeMode",
+    "loadPermissionWarnings",
+    "loadPulseDispatcher",
+    "loadSecretInvocation",
+    "loadVaultPathField",
+  ],
   "./owner-acl.ts": ["restrictToOwner"],
   "./platform-dirs.ts": [
     "describeBaseDir",
@@ -137,9 +146,40 @@ describe("the door of core/runtime", () => {
     }
   });
 
-  test("the loader answers the writer its file declares", async () => {
-    const { permissionWarningSinkFor } = await runtime.loadPermissionWarnings();
-    expect(permissionWarningSinkFor).toBe(permissionWarnings.permissionWarningSinkFor);
+  test("each loader answers the names its file declares", async () => {
+    const LOADED = [
+      [runtime.loadAgentPrograms, "run-program.ts", ["AGENT_PROGRAMS"]],
+      [runtime.loadAnswerQuoteCheckModes, "quote-check-modes.ts", ["resolveAnswerQuoteCheckModes"]],
+      [runtime.loadCustomTasks, "custom-task-host.ts", ["createCustomTaskRunner"]],
+      [
+        runtime.loadDeviceConfig,
+        "device-config.ts",
+        ["handBackDeviceTokens", "placeDeviceTokens", "removeDeviceTokens", "writeDeviceSettings"],
+      ],
+      [
+        runtime.loadMarkdownNeutralizeMode,
+        "markdown-neutralize-mode.ts",
+        ["resolveMarkdownNeutralizeModeForProcess"],
+      ],
+      [runtime.loadPermissionWarnings, "permission-warnings.ts", ["permissionWarningSinkFor"]],
+      [runtime.loadPulseDispatcher, "pulse-command.ts", ["pulseDispatcherHost"]],
+      [runtime.loadSecretInvocation, "secret-invocation.ts", ["bindSecretInvocation"]],
+      [
+        runtime.loadVaultPathField,
+        "vault-path-field.ts",
+        ["foldHostHome", "hostPathReference", "vaultPathField"],
+      ],
+    ] as const;
+    const loaders = Object.entries(runtime).filter(([name]) => name.startsWith("load"));
+    expect(new Set(loaders.map(([, load]) => load))).toEqual(new Set(LOADED.map(([load]) => load)));
+    for (const [load, file, names] of LOADED) {
+      const answered = (await load()) as unknown as Record<string, unknown>;
+      const declared = (await import(join(REPO, UNIT, file))) as Record<string, unknown>;
+      for (const name of names) {
+        expect([name, typeof declared[name]]).not.toEqual([name, "undefined"]);
+        expect([name, answered[name] === declared[name]]).toEqual([name, true]);
+      }
+    }
   });
 
   test("loading it loads its seven files, and of the rest of the source the kernel alone", () => {

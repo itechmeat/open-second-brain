@@ -13,8 +13,7 @@
  */
 
 import { openDream, type DreamAgentCommand, type DreamAgentGroup } from "../../core/dream/index.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
-import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
+import { processDirsEnv, loadAgentPrograms } from "../../core/runtime/index.ts";
 import {
   defaultConfigPath,
   discoverConfig,
@@ -169,6 +168,7 @@ async function check(
   raw: string | undefined,
   json: boolean,
 ): Promise<number> {
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
   let command: DreamAgentCommand | null;
   if (raw !== undefined) command = parseOrThrow(dream, raw, "--command");
   else {
