@@ -174,4 +174,24 @@ The recovery snapshot asks the process where it lies (design Decision 4, item 6)
 
 ## Replay through the door
 
-The adapter calls `migrateStore`, `rollback`, `removeLegacy`, `runAutoTransition` and `forceReleaseGate` as members of the groups the routes load, and the fault runner copies the tree from the door on. All 55 cases of the folder pass, the twelve patches applied as they stood, and `traces.ts --check` finds the twelve kept traces unchanged.
+The adapter calls `migrateStore`, `rollback`, `removeLegacy`, `runAutoTransition` and `forceReleaseGate` as members of the groups the routes load, and the fault runner copies the tree from the door on. All 55 cases of the folder pass, eleven of the twelve patches applied as they stood and one with the line numbers of its hunk moved, since a function above it left the file, and `traces.ts --check` finds the twelve kept traces unchanged.
+
+## The diagnosis through the door
+
+Each behaviour was removed alone in a copy of the tree, and the test named failed on its own assertion.
+
+| Behaviour removed | Test that fails |
+| --- | --- |
+| the check of the migration members at the start of a pass | `doctor/missing-operation.test.ts` |
+| the configuration in the place of the machine the host record gives | `doctor/diagnostic-host.test.ts` |
+| the configuration a check of the migration hands on | `doctor/given-configuration.test.ts` |
+| the configuration of the check of misfiled ids | `store-migration/lane-id-repair.test.ts` |
+| the configuration of the switch for the automatic removal | `store-migration/cohort-doctor.test.ts` |
+| the configuration of the repair of misfiled ids in the daily pass | `store-migration/lane-id-repair.test.ts` |
+| the reach of the check of misfiled ids | `store-migration/lane-id-repair.test.ts` |
+| the reach of the advice on kept copies and left folders | `store-migration/removal-leftovers.test.ts` |
+| the holder in the advice on the upgrade lock | `doctor-uncertain-surfaces.test.ts` |
+| the preflight of the live explorer before it loads the diagnosis | `cli/notes-caller-routes.test.ts` |
+| the shared look at the settings in one opened handle | `store-only/repeated-looks.test.ts` |
+| the held fields of a page a graph import writes over | `portability/graph-import.test.ts` |
+| the line of a bank import about a page it cannot read | `cli/bank-bundle-cli.test.ts` |

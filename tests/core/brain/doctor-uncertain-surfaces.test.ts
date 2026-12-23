@@ -253,6 +253,36 @@ describe("runDoctor — writer locks left on disk", () => {
     expect(entry!.message).not.toContain("remove the file by hand");
   });
 
+  test("the upgrade lock a running process holds is named with its process, and nothing is to do", () => {
+    writeVaultIdentity(vault);
+    const lock = selfHealUpgradeLockPath(vault, migrationSite());
+    mkdirSync(dirname(lock), { recursive: true });
+    const since = new Date().toISOString();
+    writeFileSync(
+      lock,
+      JSON.stringify({ token: "t", pid: process.pid, host: migrationSite().hostName(), since }),
+    );
+    const entry = (
+      runDoctor(
+        vault,
+        {
+          searchOperations,
+          policy: testRulePolicy,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
+    ).find((u) => u.code === "stale-lock" && u.path === lock);
+    expect(entry?.message).toContain(`process ${process.pid}`);
+    expect(entry?.message).toContain("Nothing to do");
+  });
+
   test("a vault with no locks reports none", () => {
     writeVaultIdentity(vault);
     expect(codes()).not.toContain("stale-lock");

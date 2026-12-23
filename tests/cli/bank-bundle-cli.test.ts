@@ -17,10 +17,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
@@ -118,6 +119,28 @@ describe("o2b brain bank-export / bank-import", () => {
     expect(result.graph.skipped).toContain("Note.md");
     expect(typeof result.pagesCarried).toBe("number");
   });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "bank-import names a page it cannot read and leaves it as it is",
+    async () => {
+      await bootstrap();
+      const page = join(vault, "Locked.md");
+      writeFileSync(page, "---\nvisibility: private\n---\n\nmine\n");
+      const bundleFile = join(tmp, "locked.json");
+      const node = { id: "Locked", path: "Locked.md", title: "Locked", links: [], relations: {} };
+      writeFileSync(
+        bundleFile,
+        JSON.stringify({ schema: "1", graph: { version: "1", nodes: [node] }, preferences: [] }),
+      );
+      chmodSync(page, 0o000);
+      const imp = await runCli(["brain", "bank-import", bundleFile, "--mode", "overwrite"], {
+        env: { OPEN_SECOND_BRAIN_CONFIG: config },
+      });
+      chmodSync(page, 0o600);
+      expect(imp.stdout).toContain("rejected Locked.md: the page exists and cannot be read");
+      expect(readFileSync(page, "utf8")).toBe("---\nvisibility: private\n---\n\nmine\n");
+    },
+  );
 
   test("bank-import restores a carried preference into the vault", async () => {
     await bootstrap();

@@ -65,6 +65,14 @@ function migrated(): Machine {
 describe("doctor on the migration cohort", () => {
   test("lists each device: switched, pending with its date, retired by silence with the threshold", () => {
     const a = migrated();
+    const asked: Array<string | undefined> = [];
+    const host = {
+      ...diagnosticHost,
+      resolveAutoLegacyRemoval: (configPath?: string) => {
+        asked.push(configPath);
+        return diagnosticHost.resolveAutoLegacyRemoval(configPath);
+      },
+    };
     const result = runDoctor(
       a.vault,
       {
@@ -73,7 +81,7 @@ describe("doctor on the migration cohort", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
-        host: diagnosticHost,
+        host,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -81,6 +89,8 @@ describe("doctor on the migration cohort", () => {
       },
       defaultConfigPath(),
     );
+    // Whether the tree leaves by itself is what the configuration of the pass says.
+    expect(asked).toEqual([defaultConfigPath()]);
     const pending = (result.uncertain ?? []).find((u) => u.code === LEGACY_DEVICES_PENDING_CODE);
     expect(pending?.message).toContain("dev-b still writes the legacy Brain/ tree");
     expect(pending?.message).toContain("dev-a switched");

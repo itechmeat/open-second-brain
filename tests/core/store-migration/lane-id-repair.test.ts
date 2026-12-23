@@ -188,7 +188,15 @@ describe("a pass that could not read every shard", () => {
 });
 
 function misfiled(vault: string) {
-  return runDoctor(
+  const asked: Array<string | undefined> = [];
+  const host = {
+    ...diagnosticHost,
+    migrationSite: (configPath?: string) => {
+      asked.push(configPath);
+      return diagnosticHost.migrationSite(configPath);
+    },
+  };
+  const { warnings } = runDoctor(
     vault,
     {
       searchOperations,
@@ -196,13 +204,16 @@ function misfiled(vault: string) {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
-      host: diagnosticHost,
+      host,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     },
     defaultConfigPath(),
-  ).warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
+  );
+  // Each check asks about the machine of the configuration the pass is given.
+  expect(new Set(asked)).toEqual(new Set([defaultConfigPath()]));
+  return warnings.filter((w) => w.code === LANE_ID_MISFILED_CODE);
 }
 
 describe("a page mis-filed after a finished pass", () => {

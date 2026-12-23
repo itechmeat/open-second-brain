@@ -70,7 +70,7 @@ The correction is separate because it changes what is deleted and rewritten, whi
 
 **`host-group-doors`** follows. It claims `src/core/runtime/custom-task-host.ts` with the runtime, the store creation with install and the git reader with the project history. `src/core/serving/diagnostic-host.ts` belongs to serving, which that change does not declare. If install is declared before the store creation has moved, install waits for that slice.
 
-**No neighbour is waited for.** Imports of topics, the boards, the view, the dream and store migration are `exception` lines. Whichever change declares second turns the entry into an import of the door.
+**No neighbour is waited for.** Imports of topics, the boards, the view and the dream are `exception` lines. The store migration is declared beside this change, so the doctor names its door in `allow`. Whichever change declares second turns the entry into an import of the door.
 
 | Step of `docs/module-graduation.md` | Decided in |
 | --- | --- |
@@ -221,7 +221,8 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 | `resolveConflict` | the call of the configured command | `runJsonCommandBridge`, from the hygiene command and tool |
 | `snapshotGate` | the gate of the recovery point | the caller, with its configuration path. Today `applyHygienePlan` and the clusters task build it from the default configuration although they were given one |
 | `newSnapshotGate` | builds that gate for the clusters task, asked once in each of its runs, so that a later run never removes behind the point of an earlier one | the same |
-| `DoctorHost` | the 13 members of the next table | one record in the new host file `src/core/serving/diagnostic-host.ts`, loaded through the operation `loadDiagnosticHost` of the `core/serving` door, passed by the callers of `runDoctor` and `applyRepair` |
+| `DoctorMigrationPort` | what `migration-check.ts`, `lane-id-check.ts` and `uncertainty-probes.ts` read of the store migration; a part of `DoctorPolicy` | the groups `diagnostics`, `report` and `sizes` of the `core/store-migration` door, by the two composers |
+| `DoctorHost` | the 14 members of the next table | one record in the new host file `src/core/serving/diagnostic-host.ts`, loaded through the operation `loadDiagnosticHost` of the `core/serving` door, passed by the callers of `runDoctor` and `applyRepair` |
 
 | Check of the doctor | Members of `DoctorHost` it takes |
 | --- | --- |
@@ -230,16 +231,19 @@ Each function declares a `Pick` of the port, holding only what its run uses. The
 | `dream-queue-check.ts`, `rerank-health-check.ts` | `discoverConfig` |
 | `git-tracked-state-check.ts` | `derivedStoreGitState` |
 | `lessons-block-check.ts` | `readRulesBlock`, `RulesBlockError` |
-| `migration-check.ts` | `resolveAutoLegacyRemoval` |
+| `migration-check.ts` | `resolveAutoLegacyRemoval`, `migrationSite` |
+| `lane-id-check.ts` | `migrationSite` |
 | `permissions-check.ts` | `resolveAgentName`, `permissionWarningSinkFor` |
 | `recall-channel-coverage.ts` | `resolveRecallInjectEnabled` |
 | `repair.ts` | `resolveAgentName` |
 | `store-integrity.ts` | `resolveAgentName`, `permissionWarningSinkFor` |
-| `uncertainty-probes.ts` | `selfHealUpgradeLockAdvice` |
+| `uncertainty-probes.ts` | `selfHealUpgradeLockAdvice`, `migrationSite` |
 
-These are all value imports the doctor has from host files that no other owner exports, and the three git questions as one member. Five names of the host files are taken from the files that declare them, which are not host files: `sessionIdOf` from the continuity records of `core/audit`, `gitStoreRootDir` from the attestation facts, `RULES_BLOCK_ID` from the `core/paths` door, and the path and the reader of the upgrade lock from `core/store-migration`. `store-trust-check.ts` needs no member: its two names come from the `core/paths` door (Decision 3).
+`migrationSite` is composed of three host values, the machine of a configuration, the process and the root of its state, which is what the store migration takes from its caller.
 
-- **The record of the doctor lies in `core/serving`.** It imports sessions, maintenance, install and project history, which the catalogue places after the runtime; a runtime file with these imports would keep the runtime from being declared. Every caller of `runDoctor` and `applyRepair` is a command or a tool (M), and rule Y2 lets no entry unit import another: a record in `src/mcp/` would be six new breaches of the command line (M). The catalogue plans what both entries share in `core/serving`, whose place in the order allows these imports. The file is imported at the call by its path; the door of serving does not name it, so no server loads it at start. The type `DoctorHost` lies in the doctor, in the new file `src/core/brain/doctor/host.ts`.
+These are all value imports the doctor has from host files that no other owner exports, and the three git questions as one member. Four names of the host files are taken from the files that declare them, which are not host files: `sessionIdOf` from the continuity records of `core/audit`, `gitStoreRootDir` from the attestation facts, and `RULES_BLOCK_ID` from the `core/paths` door. The path and the reader of the upgrade lock arrive with `DoctorMigrationPort`. `store-trust-check.ts` needs no member: its two names come from the `core/paths` door (Decision 3).
+
+- **The record of the doctor lies in `core/serving`.** It imports sessions, maintenance, install and project history, which the catalogue places after the runtime; a runtime file with these imports would keep the runtime from being declared. Every caller of `runDoctor` and `applyRepair` is a command or a tool (M), and rule Y2 lets no entry unit import another: a record in `src/mcp/` would be six new breaches of the command line (M). The catalogue plans what both entries share in `core/serving`, whose place in the order allows these imports. The file is loaded at the call through the operation `loadDiagnosticHost`, so no server loads it at start. The type `DoctorHost` lies in the doctor, in the new file `src/core/brain/doctor/host.ts`.
 
 - **`custom-task-host.ts`** takes from `custom-tasks.ts` the start and end of a command, the home folder, the environment and the state of the exit hook: one exit listener per process, as today. The module keeps the resolution of the configured tasks, the names, the time limits, the filter of the child's environment and the redaction of its error text, so both guards stay where their tests are. The runner refuses an id its resolution does not hold. `run` answers how the command ended (`exited`, `timed-out`, `aborted`, `no-home`, `not-started`) and leaves the wording of the error to the module, which also redacts the error output it is handed. The text of `not-started` is the exception: the host file words it from the id, the working folder and the error of the start, it holds no output of a command, and the module passes it on as it is. The host file is created before its caller changes, so until task 3.4 both files hold the start and end of a command, each with its own exit listener. This ends C2 and C3 of upkeep.
 - **`src/core/project-history/git/reader.ts` exists**, reads commits, tags and the layout of a repository, and is loaded by every pass of the doctor today (M). It gains one function, `derivedStoreGitState`, with the three read-only questions of `git-tracked-state-check.ts`: the same arguments and answers, and no time limit, as today. The third question reads the exit code of git, which the file's own helper does not return, so that question keeps its own call. No present function changes. This ends C3 of the doctor.

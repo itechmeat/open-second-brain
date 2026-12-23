@@ -36,12 +36,26 @@ The directory `src/core/store-migration/` SHALL be the declared module `core/sto
 
 ### Requirement: Every value is a member of a group
 
-`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 12 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `removalWorker`, `update`, `transition`, `relocation`, `state` and `report`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 14 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `removalWorker`, `update`, `transition`, `relocation`, `state`, `report`, `diagnostics` and `sizes`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 
 - **WHEN** a group method resolves in a fresh process
 - **THEN** its members are the pinned names, each identical to the export of its file
+
+### Requirement: The checks of a brain read the migration through the door
+
+The module `core/brain/doctor` SHALL import no file of this module but its door, for types. What its checks read of a migration SHALL arrive from the command or the tool that runs them, as members of the groups `diagnostics`, `report` and `sizes`, and the machine and the process SHALL arrive as one operation of the host record. A pass that lacks one of them SHALL refuse with an error that names the member, before its first check.
+
+#### Scenario: A pass without an operation of the migration
+
+- **WHEN** a caller runs a pass and leaves out one member of these groups
+- **THEN** the error names the member, no check has run and no file has changed
+
+#### Scenario: A command that needs only the graph
+
+- **WHEN** `brain explorer` finds a page it cannot read
+- **THEN** it stops with the name of the page and has opened neither the diagnosis nor the store migration
 
 ### Requirement: A run loads its code before it writes
 

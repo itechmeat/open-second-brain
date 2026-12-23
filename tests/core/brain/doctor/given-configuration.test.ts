@@ -102,6 +102,26 @@ test("a reader below the doctor pass is under the given configuration", () => {
   expect(defaultConfigPath()).toBe(other.configPath);
 });
 
+test("the checks of the migration ask about the machine of the given configuration", () => {
+  const { given } = brains;
+  mkdirSync(join(given.vault, "Brain"));
+  const asked: Array<string | undefined> = [];
+  const host = {
+    ...diagnosticHost,
+    migrationSite: (configPath?: string) => {
+      asked.push(configPath);
+      return diagnosticHost.migrationSite(configPath);
+    },
+  };
+  runDoctor(
+    given.vault,
+    { ...watched([]), host, readMarkdownNeutralizeMode: () => "off" },
+    given.configPath,
+  );
+  expect(asked.length).toBeGreaterThan(2);
+  expect(new Set(asked)).toEqual(new Set([given.configPath]));
+});
+
 test("a repair plans and writes under the given configuration, and the other brain keeps its own", () => {
   const { given, other } = brains;
   mkdirSync(join(given.vault, "Brain"));
