@@ -40,7 +40,17 @@ import type {
   PolicyDiagnosticSettingsGroup,
   PolicyDiagnosticSignalsGroup,
 } from "../policy/index.ts";
-import type { RulesDiagnosticReadsGroup, RulesDiagnosticWorkGroup } from "../../rules/index.ts";
+import type {
+  DreamDecisionReads,
+  DreamDiagnosticsGroup,
+  DreamOwnerStatusReads,
+} from "../../dream/index.ts";
+import type { TopicsTitlesGroup } from "../../topics/index.ts";
+import type {
+  RulesDiagnosticReadsGroup,
+  RulesDiagnosticWorkGroup,
+  RulesDreamScanGroup,
+} from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/index.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -90,7 +100,20 @@ export type DoctorPolicy = DoctorReadsPort &
   BacklinkIndexPort &
   OrphanSessionPort &
   StoreMemoryPort &
-  PayloadReferencesPort;
+  PayloadReferencesPort &
+  RulesDreamScanGroup &
+  DoctorDreamReads &
+  DoctorDreamPort &
+  DoctorTopicsPort;
+
+/** What the checks read of the dream: its owner, its queue, its replay, its day and its scan. */
+export type DoctorDreamPort = DreamDiagnosticsGroup;
+
+/** What the checks read of the topics: the titles of the private decision pages. */
+export type DoctorTopicsPort = TopicsTitlesGroup;
+
+/** What the reads of the dream take in turn: the decision model and the settings. */
+export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads;
 
 /** What a repair takes from its caller: everything a pass reads, and its own port. */
 export type DoctorRepairPolicy = DoctorPolicy & DoctorRepairPort;

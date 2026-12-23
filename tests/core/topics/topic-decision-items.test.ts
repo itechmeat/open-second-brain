@@ -1,3 +1,4 @@
+import { runTopicPlanning } from "../../helpers/topic-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * A decision the agent recorded with an explicit kind (`brain_decision`
@@ -24,7 +25,6 @@ import { runMigration } from "../store-migration/fixtures/migrate.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { isTopicRecordKind } from "../../../src/core/topics/records.ts";
 import { VIEW_TARGET_ENV, VIEW_TOPIC_ARCHIVE_SUFFIX } from "../../../src/core/view/constants.ts";
 import { catchUpSettings } from "../../../src/core/view/catch-up.ts";

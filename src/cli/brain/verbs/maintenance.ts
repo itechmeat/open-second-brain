@@ -27,7 +27,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { searchConfigOperations, transitionImport } from "../../helpers.ts";
+import { searchConfigOperations, dreamTransitionImport } from "../../helpers.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import {
   createSafeguard,
@@ -421,6 +421,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         "dreamSteps",
         "lane",
       );
+      const { collectBetweenSteps } = await import("../../../core/runtime/collect-garbage.ts");
       const lane = buildLaneTasks(
         {
           ...(await laneTaskOperations(config)),
@@ -432,7 +433,8 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
             BOARD_HOST,
             PULSE_VIEW_OPERATIONS,
             config,
-            transitionImport,
+            collectBetweenSteps,
+            dreamTransitionImport,
           ),
           vault,
           configPath: config,

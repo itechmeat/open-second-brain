@@ -1,27 +1,34 @@
 /** Test adapter for the dream entry: live passes receive the production host record. */
+import { testTopicStep } from "./topic-operations.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { testPlace } from "./dream-place.ts";
 import { testRulePolicy } from "./rule-policy.ts";
+import { testDreamOperations } from "./dream-operations.ts";
 import type { DreamHost, DreamOptions, DreamRunSummary } from "../../src/core/dream/dream-types.ts";
 import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 
 export const { DreamPreviewReadableError, shouldGateRetireFromConfirmed } = real;
 export type { DreamOptions, DreamRunSummary, DreamWarning } from "../../src/core/dream/dream.ts";
 
+/** The options of a test's pass: a config path stands for this machine under that config. */
+export type TestDreamOptions = Partial<DreamOptions> & { readonly configPath?: string };
+
 export function dream(
   vault: string | null,
-  opts: Partial<DreamOptions> = {},
+  { configPath, ...opts }: TestDreamOptions = {},
   host?: DreamHost,
 ): DreamRunSummary {
   const resolved = {
+    operations: testDreamOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
-    configPath: defaultConfigPath(),
+    place: testPlace(configPath),
     ...opts,
   } as DreamOptions;
   return real.dream(
@@ -34,6 +41,8 @@ export function dream(
             BOARD_HOST,
             PULSE_VIEW_OPERATIONS,
             loadedBoardPageStep(),
+            testTopicStep,
+            collectBetweenSteps,
             TRANSITION_IMPORT,
           )),
   );

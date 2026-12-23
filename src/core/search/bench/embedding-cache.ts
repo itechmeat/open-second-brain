@@ -212,7 +212,8 @@ export async function embedBenchVaultIndex(opts: {
   const { config, runsDir } = opts;
   // Chunk-only index: walk, chunk, FTS - the apply-gated phase below is
   // the only provider contact in the whole run.
-  await indexVault(config);
+  // No metric is kept: it would go to the store the machine is configured for.
+  await indexVault(config, { recordMetric: false });
   const model = storedEmbeddingModel(config);
   if (model === null) {
     throw new BenchEmbeddingError(

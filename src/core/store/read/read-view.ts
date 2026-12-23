@@ -36,8 +36,11 @@ export const APPLY_EVIDENCE_EVENT = "apply-evidence";
 /** Body field of a `preference-evidence` record: when the rule was applied. */
 export const EVIDENCE_AT_FIELD = "at";
 
-/** The last moment a `Date` can hold (ms). */
-const LAST_DATE_MS = 8.64e15;
+/**
+ * The last moment whose ISO form has a year of four digits (ms). A later
+ * one begins with `+` and sorts, as text, before every date.
+ */
+const LAST_DATE_MS = Date.UTC(10_000, 0, 1) - 1;
 
 /** One window's view of the store. */
 export interface StoreReadView {

@@ -227,7 +227,7 @@ describe("summarizeIngestDedup", () => {
       });
     };
 
-    test("a run of more sources than a record names keeps its exact figure", () => {
+    test("a run of more sources than a record names counts the named ones and says so", () => {
       run(
         1,
         Array.from({ length: 60 }, (_, i) => [`Daily/n${i}.md`, 1] as const),
@@ -235,8 +235,8 @@ describe("summarizeIngestDedup", () => {
       const summary = summarizeIngestDedup(vault, { readable });
       expect(summary).toMatchObject({
         total_records: 1,
-        total_exact_deduped: 60,
-        totals_exact: true,
+        total_exact_deduped: 50,
+        totals_exact: false,
       });
     });
 
@@ -261,7 +261,7 @@ describe("summarizeIngestDedup", () => {
       expect(summary).toMatchObject({
         total_records: 1,
         total_exact_deduped: 2,
-        totals_exact: false,
+        totals_exact: true,
       });
       expect(summarizeIngestDedup(vault, { limit: 1 }).total_exact_deduped).toBe(5);
     });

@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import {
-  machinePlace,
+  storeMachinePlace,
   readDeviceId,
   resolveAgentName,
   DEVICE_ID_ENV,
@@ -157,7 +157,7 @@ describe("the machine and the process a caller composes", () => {
       configPath,
       `vault: ${join(dir, "vault")}\nstore_root: ${store}\ndevice_id: dev-named\n`,
     );
-    const at = machinePlace(resolveConfiguredStoreRoot, configPath);
+    const at = storeMachinePlace(resolveConfiguredStoreRoot, configPath);
     expect(at.dirs).toEqual(processDirsEnv());
     expect(at.configPath).toBe(configPath);
     expect(at.vault()).toBe(resolveVault(configPath));

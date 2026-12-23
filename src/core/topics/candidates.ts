@@ -56,7 +56,7 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { isTombstoned } from "../paths/index.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
-import { LEGACY_DEVICE_FIELD, migratedMark } from "../store-migration/migration-records.ts";
+import { LEGACY_DEVICE_FIELD, migratedMark } from "../store/switch-facts.ts";
 import {
   decisionEventTitle,
   isDecisionPageRecord,
@@ -131,8 +131,8 @@ const SIGNAL_RECORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** What a candidate record is: a note, a signal or a decision event. */
-export type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
-import type { TopicCandidateKind } from "../dream/topic-plan-types.ts";
+export type { TopicCandidateKind } from "../dream/index.ts";
+import type { TopicCandidateKind } from "../dream/index.ts";
 
 export interface TopicCandidate {
   readonly id: string;

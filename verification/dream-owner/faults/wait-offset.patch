@@ -1,0 +1,11 @@
+--- a/src/core/dream/replay/transfer.ts
++++ b/src/core/dream/replay/transfer.ts
+@@ -254,7 +254,7 @@
+   if (admission === undefined) {
+     return `the admission of ${covered.window} has not synced here yet; ${OWNER_WAITS}`;
+   }
+-  for (const position of admission.body.positions) {
++  for (const position of admission.body.positions.slice(0, 0)) {
+     const path = join(partitionDir(root, position.partition as StorePartition), position.shard);
+     let size = -1;
+     try {

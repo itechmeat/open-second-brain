@@ -10,7 +10,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   type Pages,
   type PrivateEntryPair,
+  personPage,
   preferencePage,
+  PRIVATE_LINE,
   privateEntryPair,
   remoteAnswers,
   signalPage,
@@ -83,6 +85,31 @@ const CASES: ReadonlyArray<Case> = [
     remoteNames: ["holds 1 signal(s); 1 of them"],
   },
   {
+    title: "a private archived signal under the name of a readable one",
+    shared: {
+      "Brain/inbox/sig-2026-01-01-a.md": signalPage("sig-2026-01-01-a", { createdAt: OLD }),
+      "Brain/inbox/sig-2026-01-01-b.md": signalPage("sig-2026-01-01-b", { createdAt: OLD }),
+    },
+    reserved: {
+      "Brain/inbox/archived/sig-2026-01-01-b.md": signalPage("sig-2026-01-01-b", {
+        reserved,
+        createdAt: OLD,
+      }),
+    },
+    localNames: ["holds 2 signal(s); 1 of them"],
+    remoteNames: ["holds 2 signal(s); 2 of them"],
+  },
+  {
+    title: "a session record that names a private page",
+    shared: { "Brain/log/continuity/2026-01.device-a.jsonl": turn("open", false) },
+    reserved: {
+      "Notes/hidden.md": `---\n${PRIVATE_LINE}\n---\n\nText.\n`,
+      "Brain/log/continuity/2026-01.device-b.jsonl": turn("See [[Notes/hidden]].", false),
+    },
+    localNames: ["2 session_turn continuity record(s) name no session"],
+    remoteNames: ["1 session_turn continuity record(s) name no session"],
+  },
+  {
     title: "private session records that name no session",
     shared: { "Brain/log/continuity/2026-01.device-a.jsonl": turn("open", false) },
     reserved: { "Brain/log/continuity/2026-01.device-b.jsonl": turn("hidden", true) },
@@ -90,6 +117,19 @@ const CASES: ReadonlyArray<Case> = [
     remoteNames: ["1 session_turn continuity record(s) name no session"],
   },
 ];
+
+test("a registry of private records alone says nothing of the nickname map", async () => {
+  const entity = personPage("closed", "Ada Closed", { reserved });
+  pair = privateEntryPair(
+    { "Brain/entities/person-nicknames.json": "{" },
+    { "Brain/entities/people/closed.md": entity },
+  );
+  const remote = await remoteAnswers(pair, "brain_doctor");
+  expect(remote.withEntry).toBe(remote.withoutEntry);
+  expect(await toolAnswer(pair.withEntry, "brain_doctor", {}, true)).toContain(
+    "person-nicknames-unreadable",
+  );
+});
 
 describe("brain_doctor takes its totals over what the caller may read", () => {
   for (const { title, shared, reserved: hidden, localNames, remoteNames } of CASES) {

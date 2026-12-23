@@ -12,9 +12,20 @@
  * here exactly as they run in the vault pass.
  */
 
-import { MissingOperationError } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import type { TrustVerdict } from "../types.ts";
-import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorDreamPort,
+  DoctorFindings,
+  DoctorPolicy,
+  DoctorTopicsPort,
+  InstallationChecks,
+  StoreSideDoctorCheck,
+} from "./check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
@@ -32,6 +43,46 @@ import { boardCheck } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
+
+/** What the store-side checks call of the dream and the topics. */
+const STORE_SIDE_READ_MEMBERS = Object.freeze([
+  "configuredAgentName",
+  "dreamOwnerStatus",
+  "resolveDreamAgentConfig",
+  "dreamAgentStateDir",
+  "dreamAgentVerification",
+  "readDreamAgentLastRun",
+  "describeWaitingGroup",
+  "queueStatus",
+  "requireDecisionReads",
+  "waitingByOperation",
+  "daysBehind",
+  "readConfiguredReplay",
+  "DreamReplayUnreadableError",
+  "policyDigest",
+  "replayWaitsForSync",
+  "dreamDayStatus",
+  "isDecisionPageInput",
+  "pageReadComplete",
+  "privateDecisionTitlesOf",
+] as const satisfies ReadonlyArray<keyof (DoctorDreamPort & DoctorTopicsPort)>);
+
+/** The constants they read of the dream. */
+const STORE_SIDE_READ_FACTS = Object.freeze([
+  "DREAM_OWNER_COMMAND",
+  "DREAM_OWNER_HERE_COMMAND",
+  "DREAM_QUEUE_COMMAND",
+  "DREAM_WORK_BACKLOG_MS",
+  "DREAM_REPLAY_COMMAND",
+  "DREAM_AUTO_ENV",
+] as const satisfies ReadonlyArray<keyof DoctorDreamPort>);
+
+/** Refuse by name, before any read, a policy value without what the store-side checks take of the dream and the topics. */
+export function requireDreamAndTopicReads(policy: DoctorPolicy, consumer: string): void {
+  requirePolicyOperations(policy, STORE_SIDE_READ_MEMBERS, consumer);
+  requireOperationFacts(policy, STORE_SIDE_READ_FACTS, consumer);
+  policy.requireDecisionReads(policy, consumer);
+}
 
 /**
  * The store-side checks, in the order the vault pass runs them, with the
@@ -75,6 +126,8 @@ export function runStoreSideDoctor(
   opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode">,
   vault: string | null = null,
 ): RunDoctorResult {
+  requireDreamAndTopicReads(opts.policy, "runStoreSideDoctor");
+  requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
     policy: opts.policy,

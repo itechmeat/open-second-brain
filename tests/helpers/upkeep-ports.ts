@@ -17,6 +17,7 @@ import type { SnapshotHygieneScan } from "../../src/core/brain/temporal/operator
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import {
   defaultConfigPath,
+  machinePlace,
   MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
   MAINTENANCE_CUSTOM_TASKS_ENV,
   resolveMaintenanceCustomTasksSwitch,
@@ -30,6 +31,8 @@ import {
   type IngestAdmission,
 } from "../../src/core/upkeep/storage/gate.ts";
 import { createCustomTaskRunner } from "../../src/core/runtime/custom-task-host.ts";
+import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
+import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import type { LaneTaskBuildOptions } from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 import type {
@@ -137,13 +140,19 @@ export function laneTaskPorts(
   configPath: string,
 ): Pick<
   LaneTaskBuildOptions,
+  | "agentHost"
   | "customTaskRunner"
   | "customTaskSettings"
   | "maintenanceEmbeddings"
   | "relinkOperations"
   | "newSnapshotGate"
+  | "dreamProcess"
+  | "place"
 > {
   return {
+    agentHost: AGENT_PROGRAMS,
+    dreamProcess: RUNNING_PROCESS,
+    place: machinePlace(configPath),
     customTaskRunner: createCustomTaskRunner,
     customTaskSettings,
     maintenanceEmbeddings: resolveMaintenanceEmbeddings,

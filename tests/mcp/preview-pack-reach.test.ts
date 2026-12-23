@@ -65,6 +65,8 @@ test("the retrieval plan measures a pack of the pages the caller may read", asyn
   const args = { question: "deploy rule" };
   const remote = await remoteAnswers(pair, "brain_retrieval_plan", args);
   expect(remote.withEntry).toBe(remote.withoutEntry);
+  // The pack of the readable pages holds something to measure.
+  expect(remote.withEntry).toMatch(/"item_count":[1-9]/);
   expect(await toolAnswer(pair.withEntry, "brain_retrieval_plan", args, true)).not.toBe(
     await toolAnswer(pair.withoutEntry, "brain_retrieval_plan", args, true),
   );

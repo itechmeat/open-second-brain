@@ -7,7 +7,15 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
@@ -22,6 +30,7 @@ import {
   privateEntryPair,
   toolAnswer,
 } from "../helpers/private-entry-pair.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import type { ReachLogFixture } from "../helpers/reach-log-fixture.ts";
 
 const SAVED_CONFIG = process.env["OPEN_SECOND_BRAIN_CONFIG"];
@@ -95,6 +104,19 @@ describe("a pledge and the pages it names", () => {
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 
+  test.each([
+    ["Notes/closed", "Notes/closed.md"],
+    ['"[[Notes/closed.md]]"', "Notes/closed.md"],
+    ['"[[closed]]"', "closed.md"],
+  ])("a source spelled %s names the page %s", async (source, rel) => {
+    const spelled = { "Brain/pledges/send-recap.md": pledge("Send recap", source, QUOTE, []) };
+    pair = privateEntryPair({}, { [rel]: notePage(QUOTE), ...spelled });
+    const args = { operation: "list" };
+    expect(await answerOf(pair.withEntry, "brain_pledge", args)).toContain("send-recap");
+    reserve(pair.withEntry, rel);
+    expect(await answerOf(pair.withEntry, "brain_pledge", args)).not.toContain("send-recap");
+  });
+
   test("the today view leaves it out too", async () => {
     pair = privateEntryPair({}, { "Notes/closed.md": notePage(QUOTE), ...quoting });
     const args = { view: "today" };
@@ -111,7 +133,7 @@ describe("a pledge and the pages it names", () => {
     );
   });
 
-  test("an entity reserved since is not named as the counterparty", async () => {
+  test("a reserved entity is not named as the counterparty", async () => {
     pair = privateEntryPair(
       {},
       {
@@ -170,6 +192,83 @@ describe("a tension and the notes it quotes", () => {
   });
 });
 
+describe("a tension named by the ids its notes declare", () => {
+  const declaring = (id: string, body: string): string => `---\nid: ${id}\n---\n${body}\n`;
+  const detected = async (id: string): Promise<{ f: ReachLogFixture; slug: string }> => {
+    pair = privateEntryPair(
+      {},
+      {
+        "Notes/closed.md": declaring(id, "Always indent source files with tabs."),
+        "Notes/open.md": declaring("note-open", "Never indent source files with tabs."),
+      },
+    );
+    const f = pair.withEntry;
+    appendFileSync(join(f.vault, "Brain/_brain.yaml"), "\nnotes:\n  read_paths:\n    - Notes\n");
+    const found = JSON.parse(await answerOf(f, "brain_tension", { action: "detect" }, true)) as {
+      tensions: ReadonlyArray<{ slug: string }>;
+    };
+    return { f, slug: found.tensions[0]!.slug };
+  };
+  const list = (f: ReachLogFixture): Promise<string> =>
+    answerOf(f, "brain_tension", { action: "list" });
+
+  test("an id that ends like a file name is looked up too", async () => {
+    const { f, slug } = await detected("closed-note.md");
+    expect(await list(f)).toContain(slug);
+    reserve(f, "Notes/closed.md");
+    expect(await list(f)).not.toContain(slug);
+  });
+
+  test("a note that left the configured folders keeps its id", async () => {
+    const { f, slug } = await detected("note-closed");
+    reserve(f, "Notes/closed.md");
+    mkdirSync(join(f.vault, "Aside"));
+    renameSync(join(f.vault, "Notes/closed.md"), join(f.vault, "Aside/closed.md"));
+    expect(await list(f)).not.toContain(slug);
+    expect(await answerOf(f, "brain_tension", { action: "list" }, true)).toContain(slug);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "an id nothing declares waits for a folder no one can list",
+    async () => {
+      const { f, slug } = await detected("note-closed");
+      rmSync(join(f.vault, "Notes/closed.md"));
+      const shut = join(f.vault, "Shut");
+      mkdirSync(shut);
+      expect(await list(f)).toContain(slug);
+      chmodSync(shut, 0);
+      try {
+        expect(await list(f)).not.toContain(slug);
+      } finally {
+        chmodSync(shut, 0o700);
+      }
+    },
+  );
+
+  test("a withheld note whose id was read hides no other tension", async () => {
+    const { f, slug } = await detected("note-closed");
+    rmSync(join(f.vault, "Notes/closed.md"));
+    const aside =
+      "---\nid: note-aside\nvisibility: [private]\nabout: >\n  Folded text.\n---\nText.\n";
+    writeFileSync(join(f.vault, "Notes/aside.md"), aside);
+    expect(await list(f)).toContain(slug);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY).each(["note-closed", "closed-note.md"])(
+    "the id %s nothing declares waits for a note no one can read",
+    async (id) => {
+      const { f, slug } = await detected(id);
+      expect(await list(f)).toContain(slug);
+      rmSync(join(f.vault, "Notes/closed.md"));
+      expect(await list(f)).toContain(slug);
+      writeFileSync(join(f.vault, "Notes/shut.md"), "Text.\n");
+      chmodSync(join(f.vault, "Notes/shut.md"), 0);
+      expect(await list(f)).not.toContain(slug);
+      expect(await answerOf(f, "brain_tension", { action: "list" }, true)).toContain(slug);
+    },
+  );
+});
+
 test("an open question about a preference reserved since is no idea", async () => {
   pair = privateEntryPair(
     {},
@@ -190,6 +289,70 @@ test("an open question about a preference reserved since is no idea", async () =
   reserve(f, "Brain/preferences/pref-closed.md");
   expect(await answerOf(f, "brain_idea_discovery", args)).not.toContain("closed");
   expect(await answerOf(f, "brain_idea_discovery", args, true)).toContain("closed");
+});
+
+describe("a recorded source spelled as an id or a link", () => {
+  const SPELLED = [
+    ["a bare id", "pref-closed", "Brain/preferences/pref-closed.md"],
+    ["a link with a label", "[[pref-closed|the rule]]", "Brain/preferences/pref-closed.md"],
+    ["a path without its extension", "Notes/closed", "Notes/closed.md"],
+    ["a link to a note", "[[Notes/closed]]", "Notes/closed.md"],
+    [
+      "a path that holds a character a reference ends at",
+      "Notes/C# closed.md",
+      "Notes/C# closed.md",
+    ],
+    ["the id a retired rule had", "pref-closed", "Brain/retired/ret-closed.md"],
+    [
+      "the page a retired rule had",
+      "Brain/preferences/pref-closed.md",
+      "Brain/retired/ret-closed.md",
+    ],
+    [
+      "a heading of the page a retired rule had",
+      "Brain/preferences/pref-closed.md#Raw",
+      "Brain/retired/ret-closed.md",
+    ],
+  ] as const;
+  const pageAt = (rel: string): string =>
+    rel.startsWith("Notes/")
+      ? notePage("Text.")
+      : preferencePage(rel.includes("ret-") ? "ret-closed" : "pref-closed");
+
+  test.each(SPELLED)("%s: no report and no commitment names it", async (_how, id, rel) => {
+    pair = privateEntryPair({}, { [rel]: pageAt(rel) });
+    const f = pair.withEntry;
+    const calls = [
+      ["generation_report", "brain_generation_reports", { action: "list" }],
+      ["pre_compact_extract", "brain_foresight", {}],
+    ] as const;
+    for (const [kind, tool, args] of calls) {
+      for (const [source, text] of [
+        [id, "Close the merger"],
+        ["Notes/gone.md", "Ship the parser"],
+      ] as const) {
+        appendContinuityRecord(f.vault, {
+          kind,
+          createdAt: yesterday(),
+          sourceRefs: [{ id: source }],
+          payload: {
+            extract_type: "commitment",
+            text,
+            handoff: { kind: "context_pack", ref: text },
+            agent: "tester",
+          },
+        });
+      }
+      expect(await answerOf(f, tool, args)).toContain("Close the merger");
+    }
+    reserve(f, rel);
+    for (const [, tool, args] of calls) {
+      const remote = await answerOf(f, tool, args);
+      expect(remote).toContain("Ship the parser");
+      expect(remote).not.toContain("Close the merger");
+      expect(await answerOf(f, tool, args, true)).toContain("Close the merger");
+    }
+  });
 });
 
 test("a commitment captured from a page reserved since is not foreseen", async () => {

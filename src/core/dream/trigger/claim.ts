@@ -82,20 +82,21 @@ export function claimMadeAt(seen: Extract<ClaimSeen, { kind: "claim" | "unreadab
 
 /**
  * Create the claim at `path` exclusively. Returns its token, or `null`
- * when a claim is already there. `workerPid` is set by a process that
+ * when a claim is already there. `pid` is the process that makes it; `workerPid` is set by a process that
  * runs the pass itself (a whole live entry point), so the claim stands
  * for as long as it lives.
  */
 export function createClaim(
   path: string,
   now: number,
+  pid: number,
   workerPid: number | null = null,
 ): string | null {
   retryFailedReleases(path);
   const claim: DreamTriggerClaim = {
     token: randomBytes(16).toString("hex"),
     at: now,
-    pid: process.pid,
+    pid,
     worker_pid: workerPid,
   };
   const made = tryCreateLockFile(path, (fd) => {
@@ -194,7 +195,7 @@ function remember(path: string, token: string): void {
  * Prove `token` and write the worker's pid into the claim at `path`,
  * under the claim's lock. Returns whether the claim held the token.
  */
-export function adoptClaim(path: string, token: string, pid: number = process.pid): boolean {
+export function adoptClaim(path: string, token: string, pid: number): boolean {
   // No claim cannot come to hold this token: the lock (and its folder) is not made.
   if (!existsSync(path)) return false;
   return withLocalLock(path, () => {

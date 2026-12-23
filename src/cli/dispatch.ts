@@ -261,11 +261,17 @@ async function ensureStoreAndReport(
   const { openInstall } = await import("../core/install/index.ts");
   const { ensureBrainStore } = await openInstall().store();
   const { claimViewWriter } = await import("../core/view/writer.ts");
+  const { openDream } = await import("../core/dream/index.ts");
+  const { claimDreamOwnerOnCreate } = await openDream().creation();
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
     // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, claimViewWriter, dreamOwnerFor: { vault } });
+    store = ensureBrainStore({
+      configPath,
+      claimViewWriter,
+      dreamOwnerFor: { vault, claimDreamOwner: claimDreamOwnerOnCreate },
+    });
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
     process.stderr.write(
@@ -1972,20 +1978,37 @@ function givenConfigPath(argv: ReadonlyArray<string>): string | undefined {
   return given;
 }
 
+/** What a printed command needs, and the file it stands for as the system names it. */
+interface PrintedConfig {
+  readonly path: string;
+  readonly printed: NonNullable<CommandLineConfig["printed"]>;
+  /** The words for the file that a printed command may carry. */
+  readonly words: ReadonlyArray<string>;
+}
+
 /**
  * What a printed command needs to act on `given`, or `undefined` when the
  * environment names the same file and a plain command acts on it.
  */
-async function printedConfig(given: string): Promise<CommandLineConfig["printed"]> {
+async function printedConfig(given: string): Promise<PrintedConfig | undefined> {
   const path = resolve(given);
   if (path === resolve(configPathFromEnv(processDirsEnv()))) return undefined;
   const { shellWord, windowsShellWords } = await import("../core/shell-quote.ts");
   if (process.platform !== "win32") {
     const word = shellWord(path);
-    return { flag: `--config ${word}`, variable: `OPEN_SECOND_BRAIN_CONFIG=${word}` };
+    return {
+      path,
+      printed: { flag: `--config ${word}`, variable: `OPEN_SECOND_BRAIN_CONFIG=${word}` },
+      words: [word],
+    };
   }
   const { cmd, powershell } = windowsShellWords(path);
-  return { flag: `--config ${cmd ?? powershell}`, variable: null };
+  // A word the two shells read differently would name another file in one of them.
+  return {
+    path,
+    printed: { flag: cmd === powershell ? `--config ${cmd}` : null, variable: null },
+    words: cmd === null ? [powershell] : [cmd, powershell],
+  };
 }
 
 /** A command of this product named in a line of text; `o2b mcp: ` at its start begins a message and names none. */
@@ -1998,19 +2021,22 @@ const NAMED_COMMAND = /(?<![\w./-])(?!^o2b [a-z -]+:)o2b [a-z]/u;
  * the config itself, a sentence cannot. Nothing written is changed.
  */
 async function sayingWhatACommandNeeds(
-  printed: NonNullable<CommandLineConfig["printed"]>,
+  { path, printed, words }: PrintedConfig,
   run: () => Promise<number>,
 ): Promise<number> {
-  const path = printed.flag.slice("--config ".length);
+  // Each word a command may carry, and the same word inside a JSON string.
+  const carried = words.flatMap((word) => [word, JSON.stringify(word).slice(1, -1)]);
   let named = false;
   const streams = [process.stdout, process.stderr] as const;
   const writes = streams.map((stream) => stream.write);
   streams.forEach((stream, i) => {
     stream.write = ((...args: Parameters<typeof stream.write>) => {
       const [chunk] = args as [unknown];
-      named ||=
-        typeof chunk === "string" &&
-        chunk.split("\n").some((line) => NAMED_COMMAND.test(line) && !line.includes(path));
+      if (typeof chunk === "string") {
+        named ||= chunk
+          .split("\n")
+          .some((line) => NAMED_COMMAND.test(line) && !carried.some((c) => line.includes(c)));
+      }
       return writes[i]!.apply(stream, args);
     }) as typeof stream.write;
   });
@@ -2024,29 +2050,38 @@ async function sayingWhatACommandNeeds(
   }
   // A usage error prints how the command is spelled, not one to run.
   if (named && code !== 2) {
+    // Where no one form serves every shell, the path is given as it is.
+    const setting =
+      printed.variable ?? `OPEN_SECOND_BRAIN_CONFIG to this path, without quotes: ${path}`;
     process.stderr.write(
       "note: a command named above without a configuration acts on the brain of the " +
-        `environment; for the one of this run set OPEN_SECOND_BRAIN_CONFIG=${path}\n`,
+        `environment; for the one of this run set ${setting}\n`,
     );
   }
   return code;
 }
 
-/** Run `run` as the command line `command rest`, under the config it names ({@link CONFIG_SCOPED_COMMANDS}). */
+/**
+ * Run `run` as the command line `command rest`: every line that names a
+ * config is read against the command's own reading and prints steps for
+ * that config; the ones of {@link CONFIG_SCOPED_COMMANDS} also run under
+ * it. `mcp` as a server is no such line: its answers name no path.
+ */
 async function asCommandLine(
   command: string,
   rest: ReadonlyArray<string>,
   run: () => Promise<number>,
 ): Promise<number> {
   const scoped = CONFIG_SCOPED_COMMANDS.has(command) || (command === "mcp" && rest[0] === "token");
-  if (!scoped) return await withCommandLineConfig(undefined, run);
+  if (command === "mcp" && !scoped) return await withCommandLineConfig(undefined, run);
   const given = givenConfigPath(rest);
-  const printed = given === undefined || given === "" ? undefined : await printedConfig(given);
+  const needs = given === undefined || given === "" ? undefined : await printedConfig(given);
+  const printed = needs?.printed;
   // A command line inside another one leaves the line at the end to it.
   const inner = commandLineConfig()?.printed !== undefined;
   return await withCommandLineConfig({ given, printed }, () =>
-    withConfigFile(given, () =>
-      printed === undefined || inner ? run() : sayingWhatACommandNeeds(printed, run),
+    withConfigFile(scoped ? given : undefined, () =>
+      needs === undefined || inner ? run() : sayingWhatACommandNeeds(needs, run),
     ),
   );
 }

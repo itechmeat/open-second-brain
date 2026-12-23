@@ -479,13 +479,15 @@ export function keepHeldFields(
 ): FrontmatterMap {
   const kept: FrontmatterMap = {};
   for (const [key, value] of Object.entries(held)) {
-    if (!(key in rendered) && !own.includes(key) && isFrontmatterKey(key)) kept[key] = value;
+    if (!Object.hasOwn(rendered, key) && !own.includes(key) && isFrontmatterKey(key)) {
+      kept[key] = value;
+    }
   }
   const tags = tagList(rendered["tags"]);
-  const handTags =
-    "tags" in rendered
-      ? tagList(held["tags"]).filter((tag) => !isProductTag(tag) && !tags.includes(tag))
-      : [];
+  // A `tags` rendered as a scalar is the writer's own value (the git digest's count), no tag list.
+  const handTags = Array.isArray(rendered["tags"])
+    ? tagList(held["tags"]).filter((tag) => !isProductTag(tag) && !tags.includes(tag))
+    : [];
   if (Object.keys(kept).length === 0 && handTags.length === 0) return rendered;
   return {
     ...rendered,
@@ -511,7 +513,7 @@ export function keepHeldFieldsInText(
   const written = lines
     .slice(1, close)
     .map((entry) => (retag && entry.startsWith("tags:") ? line("tags") : entry));
-  const kept = Object.keys(next).filter((key) => !(key in rendered));
+  const kept = Object.keys(next).filter((key) => !Object.hasOwn(rendered, key));
   return ["---", ...written, ...kept.map(line), ...lines.slice(close)].join("\n");
 }
 

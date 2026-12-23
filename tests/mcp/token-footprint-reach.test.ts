@@ -48,6 +48,9 @@ test("a private page neither raises the action nor adds to its size", async () =
       const label = `${tool} ${JSON.stringify(args)}`;
       const remote = await remoteAnswers(pair, tool, args);
       expect(remote.withEntry, label).toBe(remote.withoutEntry);
+      // The readable large page raises the action, so the answers compared
+      // are answers that measure something.
+      if (shared !== shares[0]) expect(remote.withEntry, label).toContain("token-footprint");
     }
     pair.remove();
     pair = null;

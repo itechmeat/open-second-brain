@@ -756,7 +756,8 @@ describe("shared server: memory after work", () => {
     // Idle: no repeating timer, no more collections.
     await pause(quietMs + 250);
     expect(collections).toBe(1);
-  });
+    // Above the deadline, so that a miss is reported by the expectation.
+  }, 30_000);
 });
 
 describe("shared server: the machine config is compared as the file it names", () => {

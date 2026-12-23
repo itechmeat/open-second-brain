@@ -36,7 +36,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { errorMessage } from "../strings.ts";
 
-import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./dream-owner-state.ts";
+import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../paths/index.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,

@@ -46,5 +46,5 @@ None.
 
 ## Impact
 
-- 30 product files under `src/`, one hook, six new test files, and the two inventories that find the command switch by its name.
+- 30 product files under `src/`, one hook, nine new test files, and the two inventories that find the command switch by its name.
 - A correction of behaviour. It depends on no other open change; several open changes edit the same files, and the later one to merge resolves that.

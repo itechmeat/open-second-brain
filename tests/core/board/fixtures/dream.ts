@@ -5,6 +5,7 @@
  * proposals read back, a live capture whose quote is relayed, and a Claude
  * transcript of a session under the home folder's host root.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setSystemTime } from "bun:test";
@@ -21,6 +22,14 @@ import { switchDevice } from "../../brain/store-only/fixtures.ts";
 import { agentCapture } from "./capture.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { boardRecords } from "./projection.ts";
+
+/** The owner role on a store handle, for tests that hold the store themselves. */
+export { assertDreamOwnerOn, lookAtDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
+export {
+  claimDreamOwner,
+  readDreamOwner,
+  requestDreamOwner,
+} from "../../../../src/core/dream/owner/owner.ts";
 
 export const DAY = 86_400_000;
 /** The first day of every test's clock. */
@@ -65,7 +74,7 @@ export function onDay(days: number): Date {
 export function ownDream(e: StoreEnv): void {
   claimDreamOwner(configuredBoardStore()!, "claude", { writer: "o2b", authority: "human" });
   try {
-    assertDreamOwner(e.vault, { live: true });
+    assertDreamOwner(e.vault, { place: testPlace(), live: true });
   } catch {
     // The first look settles the claim; a second answers the owner.
   }

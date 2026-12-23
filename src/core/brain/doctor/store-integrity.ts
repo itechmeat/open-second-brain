@@ -16,7 +16,6 @@ import { dirname, join } from "node:path";
 import { ensureInsideVault, realpathInsideVault, vaultRelative } from "../../path-safety.ts";
 import { BRAIN_LOG_AUDIT_DIRS } from "../audit-dirs.ts";
 import { continuityLogDir } from "../../audit/continuity/store.ts";
-import { scanDanglingWorkruns } from "../../dream/dream-workrun.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 import { gitStoreRootDir } from "../../audit/attestation/store-facts.ts";
 import { idempotencyLogDir } from "../idempotency-ledger.ts";
@@ -133,8 +132,8 @@ function tierDriftMessage(count: number): string {
  */
 export const danglingWorkrunCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { issues }) {
-    for (const path of scanDanglingWorkruns(vault)) {
+  run({ policy, vault }, { issues }) {
+    for (const path of policy.scanDanglingWorkruns(vault)) {
       issues.push({
         severity: "warning",
         code: "dangling-workrun",

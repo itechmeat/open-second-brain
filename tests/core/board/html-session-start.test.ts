@@ -23,6 +23,7 @@ import { StoreRootInsideVaultError } from "../../../src/core/store/store-paths.t
 import { dreamPassHostAtStart } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
@@ -165,6 +166,7 @@ describe("the maintenance lane's board page step", () => {
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
         e.configPath,
+        collectBetweenSteps,
         async () => TRANSITION_IMPORT,
       ),
     });

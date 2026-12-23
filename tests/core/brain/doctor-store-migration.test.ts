@@ -166,7 +166,8 @@ describe("the saved clock of this device", () => {
     append(own, { stream: "events", kind: "note" });
     rmSync(clockOf(own));
     mkdirSync(clockOf(own));
-    expect(errors(STORE_CLOCK_UNREADABLE_CODE)).toHaveLength(1);
+    const found = errors(STORE_CLOCK_UNREADABLE_CODE);
+    expect(found.map((issue) => issue.path)).toEqual([clockOf(own)]);
     expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
   });
 
@@ -177,6 +178,7 @@ describe("the saved clock of this device", () => {
     rmSync(clockOf(own));
     writeFileSync(clockOf(asDevice("dev-b")), "half a clo");
     expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+    expect(errors(STORE_CLOCK_UNREADABLE_CODE)).toEqual([]);
   });
 });
 

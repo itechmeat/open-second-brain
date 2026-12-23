@@ -18,14 +18,18 @@
  * ({@link isMergeResolved}).
  */
 
-import { isMergeResolved, mergePointerLookup } from "../paths/index.ts";
+import {
+  isMergeResolved,
+  JACCARD_MERGE_SUGGEST_THRESHOLD,
+  mergePointerLookup,
+} from "../paths/index.ts";
 import { memoryFolderPages } from "./memory-pages.ts";
 import { parsePreferenceMeta } from "./preference.ts";
 import { findSimilarPairs, tokenise } from "../text/index.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
 
 /** Inclusive lower bound for surfacing a pair to the digest. */
-export const JACCARD_MERGE_SUGGEST_THRESHOLD = 0.6;
+export { JACCARD_MERGE_SUGGEST_THRESHOLD } from "../paths/index.ts";
 
 /**
  * Cap on the size of the rendered list — keeps the digest skimmable.

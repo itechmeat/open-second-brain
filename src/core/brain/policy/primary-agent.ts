@@ -9,7 +9,8 @@
  */
 
 import { BrainConfigError } from "../../paths/index.ts";
-import { assertNoYamlUnsafeChars, describe } from "./field-checks.ts";
+import { describe } from "../../text/index.ts";
+import { assertNoYamlUnsafeChars } from "./field-checks.ts";
 import { hasBlock, type BlockParseContext } from "./key-index.ts";
 import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 

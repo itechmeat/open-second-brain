@@ -12,6 +12,7 @@ import {
   readStreamRecords,
   type StreamReadOptions,
 } from "../../../src/core/store-engine/index.ts";
+import { GC_HINT_EVERY } from "../../../src/core/store/constants.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import {
   appendShard,
@@ -121,13 +122,13 @@ for (const mode of MODES) {
       const where = store("o2b-door-caller-gap-", `${TWO}not a record\n${TWO}`);
       const read = readWith(where, mode, { keep: (record) => record.kind === "note-set" });
       expect(read.unreadable).toEqual([REL]);
-      expect(read.records.length).toBeGreaterThanOrEqual(2);
+      expect(read.records).toHaveLength(4);
     });
   });
 }
 
 test("the collection hint's error leaves the read at the row that raised it", () => {
-  const lines = Array.from({ length: 32_769 }, (_, i) =>
+  const lines = Array.from({ length: GC_HINT_EVERY + 1 }, (_, i) =>
     line({ device: "dev-peer", physical: JAN + i, id: 1000 + i }),
   ).join("");
   const where = store("o2b-door-caller-hint-", lines);
@@ -142,5 +143,5 @@ test("the collection hint's error leaves the read at the row that raised it", ()
       throw own;
     });
   expect(thrownBy(read)).toBe(own);
-  expect(kept).toBe(32_767);
+  expect(kept).toBe(GC_HINT_EVERY - 1);
 });

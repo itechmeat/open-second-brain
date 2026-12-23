@@ -8,7 +8,7 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
@@ -54,11 +54,16 @@ import { isPathReadableAtReach } from "../../../src/core/sources/provenance/reac
 import { writeResearchReport } from "../../../src/core/sources/research/research.ts";
 import { readLanePage, writeLanePage } from "../../../src/core/store/lane-pages.ts";
 import { parseFrontmatter, writeFrontmatterAtomic } from "../../../src/core/vault.ts";
-import { ROLLUP_SUMMARY_OPERATION } from "../../../src/core/dream/queue/rollup-work.ts";
-import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 import { makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
+
+// The executor group registers the rollup work it hands out.
+const { dreamWorkOperation } = await openDream().groups("queue", "executor");
 
 const { importVaultGraph } = await openPortability().groups("graph");
 const { writeBridgeProposals, computeHallways, writeHallwaysProposals } =
@@ -83,6 +88,7 @@ const NOTE = "Articles/a.md";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
+  setSystemTime();
   lane?.cleanup();
   lane = null;
 });
@@ -426,7 +432,6 @@ describe("the generated rule digests", () => {
       return regenerate(vault, now).path;
     };
     const path = write("Use tabs.", NOW);
-    hold(vault, path, true);
     writeFileSync(path, `---\nvisibility: private\nhouse_key: kept\n---\n\nOld body.\n`);
     write("Use spaces.", LATER);
     expect(parseFrontmatter(path)[0]).toMatchObject({ visibility: "private", house_key: "kept" });
@@ -460,7 +465,7 @@ describe.each(["legacy", "store"] as const)("a rollup note written again (%s)", 
     const { vault, env } = lane;
     const target = "Brain/rollups/month/2026-11.md";
     const apply = (id: string) =>
-      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply!(
+      dreamWorkOperation("rollup-summary")!.apply!(
         {
           id,
           partition: "shared",
@@ -478,7 +483,10 @@ describe.each(["legacy", "store"] as const)("a rollup note written again (%s)", 
         {
           store: openStore({ root: env.storeRoot, device: "dev-a" }),
           vault,
+          place: testPlace(),
           now: Date.now(),
+          work: TEST_WORK,
+          preferencePageProse: testDreamOperations.preferencePageProse,
         },
       );
     apply("one");
@@ -506,9 +514,11 @@ test("a persona keeps a key a person added", async () => {
 test("the foresight page of the day keeps what a person added", async () => {
   lane = makeLaneEnv("legacy");
   const { vault } = lane;
+  // Both runs fall on one day whenever the test runs.
+  setSystemTime(NOW);
   const run = () => cmdBrainForesight(["--vault", vault, "--write", "--json"]);
   expect(await run()).toBe(0);
-  const path = join(vault, "Brain", "foresight", `${new Date().toISOString().slice(0, 10)}.md`);
+  const path = join(vault, "Brain", "foresight", `${NOW.toISOString().slice(0, 10)}.md`);
   hold(vault, path, false);
   expect(await run()).toBe(0);
   expect(parseFrontmatter(path)[0]).toMatchObject({

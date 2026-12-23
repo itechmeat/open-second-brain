@@ -4,6 +4,7 @@
  * dream owner status, and `o2b dream queue` (listing, JSON, retry,
  * cancel, and the refusal of retry and cancel off the owner's device).
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -98,7 +99,7 @@ beforeEach(() => {
   const a = openStore({ root: storeRoot, device: "dev-a" });
   claimDreamOwner(a, "claude", { writer: "o2b", authority: "human", now });
   claimSettled(a, readDreamOwner(a, now));
-  const q = dreamQueueOn(a, { vault: null, writer: "o2b", now: () => clock });
+  const q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now: () => clock });
   readyId = produceWork(q, spec("ready")).id;
   parkedId = produceWork(q, spec("parked")).id;
   produceWork(q, spec("newer", "from-a-newer-release"));
@@ -181,7 +182,7 @@ describe("doctor", () => {
 
   test("does not report backlog from an incomplete queue snapshot", async () => {
     const a = openStore({ root: storeRoot, device: "dev-a" });
-    const q = dreamQueueOn(a, { vault: null, writer: "o2b" });
+    const q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b" });
     produceWork(q, { ...spec("private-unreadable"), sources: ["shared", "private"] });
     const shard = listShards(partitionDir(storeRoot, "private"), { stream: "dream-work" })[0]!;
     renameSync(shard.path, `${shard.path}.hidden`);

@@ -12,7 +12,7 @@
 
 import { existsSync } from "node:fs";
 
-import { beginsWithDreamSessionLine } from "../../dream/queue/dream-session.ts";
+import { beginsWithDreamSessionLine } from "../../paths/index.ts";
 import { readSessionDetectHead } from "./head.ts";
 import { detectAdapterFromHead, getAdapter } from "./registry.ts";
 import type { SessionAdapterId } from "./types.ts";

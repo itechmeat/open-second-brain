@@ -405,6 +405,8 @@ const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
 const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
 const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
 const SEARCH_DOOR = doorOf("search", "openSearch");
+const DREAM_DOOR = doorOf("dream", "openDream");
+const TOPICS_DOOR = doorOf("topics", "openTopics");
 const UPKEEP_DOOR = doorOf("upkeep", "openUpkeep");
 const STORE_MIGRATION_DOOR = doorOf("store-migration", "openStoreMigration");
 /** The doors whose handles the census follows. */
@@ -416,6 +418,8 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   LINK_GRAPH_DOOR,
   DECISION_MODEL_DOOR,
   SEARCH_DOOR,
+  DREAM_DOOR,
+  TOPICS_DOOR,
   UPKEEP_DOOR,
   STORE_MIGRATION_DOOR,
 ];

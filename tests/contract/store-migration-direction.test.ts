@@ -49,7 +49,7 @@ test("the unit takes no file past a door", () => {
 
 /** What composes the machine and the process the unit works with: its callers', never its own. */
 const COMPOSERS =
-  /\b(?:machinePlace|processFacts|machineStateRoot|processDirsEnv|defaultConfigPath|resolveDeviceId|resolveAppendShardId|resolveConfiguredStoreRoot|homedir|hostname)\b|\bprocess\.(?:pid|env|once|kill)\b/;
+  /\b(?:machinePlace|storeMachinePlace|processFacts|machineStateRoot|processDirsEnv|defaultConfigPath|resolveDeviceId|resolveAppendShardId|resolveConfiguredStoreRoot|homedir|hostname)\b|\bprocess\.(?:pid|env|once|kill)\b/;
 
 test("no file of the unit reads the machine or the process past its caller", () => {
   const found: string[] = [];

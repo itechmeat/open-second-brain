@@ -62,6 +62,7 @@ import { activeBudgetPressureCheck } from "./active-budget-check.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,
+  DoctorDreamPort,
   DoctorFindings,
   DoctorMigrationPort,
   DoctorNotesPort,
@@ -119,7 +120,11 @@ import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.t
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
 import { readableBelowLocal, storeCheck } from "./store-check.ts";
-import { runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
+import {
+  requireDreamAndTopicReads,
+  runStoreSideDoctor,
+  storeSideChecks,
+} from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
@@ -374,7 +379,8 @@ type BrainRootProbe =
  *    predicate says this machine is store-only for a reason other than
  *    the very absence being judged: it holds its own switch record, or
  *    the vault is the one init or the migration bound to the store
- *    (`../vault-adapter/vault-binding.ts`).
+ *    (`../vault-adapter/vault-binding.ts`). Also a store that is there and
+ *    does not open: that is the finding, whatever vault asks.
  *  - `unbound-store`: there is a store, but nothing says this vault is
  *    the intended one. That is the shape a mis-resolved root takes on a
  *    legacy machine whose store phase 1 dual write created
@@ -385,7 +391,10 @@ function storeOnlyShape(
   vault: string,
   configPath: string | undefined,
 ): "store-only" | "unbound-store" | "none" {
-  if (lookAtConfiguredStore(configPath) === "absent") return "none";
+  const look = lookAtConfiguredStore(configPath);
+  if (look === "absent") return "none";
+  // The store-side checks name what is wrong; no advice to initialise over it.
+  if (look === "damaged") return "store-only";
   const mode = storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) });
   if (mode.reason === "device-switched") return "store-only";
   const binding = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});
@@ -1116,6 +1125,15 @@ const DOCTOR_MIGRATION_MEMBERS = Object.freeze([
   "selfHealUpgradeLockPath",
 ] as const satisfies ReadonlyArray<keyof DoctorMigrationPort>);
 
+/** What the checks of the vault pass alone, and the repair, call of the dream. */
+const DOCTOR_DREAM_MEMBERS = Object.freeze([
+  "requireDreamScanOperations",
+  "scanInboxForArchive",
+  "scanDanglingWorkruns",
+  "topicKey",
+  "windowBounds",
+] as const satisfies ReadonlyArray<keyof DoctorDreamPort>);
+
 /** The constants the checks read of the same modules, asserted with them. */
 const DOCTOR_READ_FACTS = Object.freeze([
   "AUTO_MIGRATION_STATE",
@@ -1150,6 +1168,10 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
   requireGrammar(policy.markerGrammar, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
+  requirePolicyOperations(policy, DOCTOR_DREAM_MEMBERS, consumer);
+  requireOperationFacts(policy, ["WORKRUN_PHASE"], consumer);
+  policy.requireDreamScanOperations(policy, consumer);
+  requireDreamAndTopicReads(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_MIGRATION_MEMBERS, consumer);
   requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);
@@ -1174,6 +1196,7 @@ const DOCTOR_HOST_MEMBERS = Object.freeze([
   "readDeviceId",
   "resolveAgentName",
   "resolveAutoLegacyRemoval",
+  "machinePlace",
   "migrationSite",
   "resolveRecallInjectEnabled",
   "permissionWarningSinkFor",

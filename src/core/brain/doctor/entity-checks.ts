@@ -283,7 +283,12 @@ export const entityRegistryCheck: DoctorCheck = {
         ? undefined
         : (path: string): boolean => readable(vaultRelative(path, vault));
     const index = policy.buildEntityIndex(vault);
-    if (index.entities.length === 0 && index.conflicts.length === 0) return;
+    // Over the entities the caller may read, as every comparison here: an
+    // id only a withheld record carries answers as an unknown one, and a
+    // registry of withheld records as an empty one.
+    const admitted =
+      keep === undefined ? index : policy.entityIndexOver(index, (entity) => keep(entity.path));
+    if (admitted.entities.length === 0 && admitted.conflicts.length === 0) return;
 
     for (const conflict of reportedConflicts(index, keep)) {
       const subject =
@@ -310,10 +315,6 @@ export const entityRegistryCheck: DoctorCheck = {
       });
     }
 
-    // Over the entities the caller may read, as every comparison here: an
-    // id only a withheld record carries answers as an unknown one.
-    const admitted =
-      keep === undefined ? index : policy.entityIndexOver(index, (entity) => keep(entity.path));
     const knownIds = new Set(admitted.entities.map((e) => e.id));
     for (const entity of admitted.entities) {
       for (const edge of entity.relations) {

@@ -127,7 +127,7 @@ export function brainEntries(brain: Brain): Record<string, string> {
     if (!existsSync(root)) continue;
     for (const [rel, digest] of treeEntries(root)) out[`${name}/${rel}`] = digest;
   }
-  const trigger = dreamTriggerRecordPath(brain.store);
+  const trigger = dreamTriggerRecordPath(brain.store, processDirsEnv());
   if (existsSync(trigger)) out["trigger"] = readFileSync(trigger, "utf8");
   return out;
 }

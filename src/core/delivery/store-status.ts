@@ -35,7 +35,7 @@ import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-ou
 import { describeViewTarget } from "./store-location.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
-import { machinePlace } from "../config.ts";
+import { storeMachinePlace } from "../config.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
@@ -85,7 +85,7 @@ function indexBlock(
  * when there is nothing to say.
  */
 function relocationBlock(configPath: string | undefined): Record<string, unknown> | null {
-  const surface = relocationSurface(machinePlace(resolveConfiguredStoreRoot, configPath));
+  const surface = relocationSurface(storeMachinePlace(resolveConfiguredStoreRoot, configPath));
   if (surface === null) return null;
   return {
     state: surface.code,
@@ -122,7 +122,7 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
             autoMigrationReport({
               vault: source.vault,
               at: {
-                ...machinePlace(resolveConfiguredStoreRoot, configPath),
+                ...storeMachinePlace(resolveConfiguredStoreRoot, configPath),
                 ...processFacts(),
                 stateRoot: machineStateRoot,
               },
@@ -134,7 +134,7 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
     // vault still holds the legacy tree.
     cohort: cohortStatusHere(
       source.vault,
-      machinePlace(resolveConfiguredStoreRoot, source.configPath ?? undefined),
+      storeMachinePlace(resolveConfiguredStoreRoot, source.configPath ?? undefined),
       new Date(),
     ),
     // The store's move into the vault (patch 2.0.1): a store outside the
@@ -150,9 +150,13 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
  * below local reach (`privateWithheld`, `caller-reach.ts`) reads the
  * counts a machine that holds only `shared` would compute.
  */
-function topicsBlock(source: StoreStatusSource): Record<string, unknown> | null {
+function topicsBlock(
+  source: StoreStatusSource,
+  device: string | null,
+  platformDirsEnv: PlatformDirsEnv,
+): Record<string, unknown> | null {
   const outcome = topicPlanOutcomeAtReach(
-    readTopicPlanOutcome(source.configPath ?? undefined),
+    readTopicPlanOutcome(source.configPath ?? undefined, { device, platformDirsEnv }),
     privateWithheld(),
   );
   if (outcome === null) return null;
@@ -196,7 +200,13 @@ export function buildStoreStatusBlock(
     dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
     index: indexBlock(source, opts, configPath, { resolveSearchConfig, readStoreIndexSummary }),
     migration: migrationBlock(source, configPath),
-    topics: topicsBlock(source),
+    // A device id that cannot be read has its own entry above; the counts
+    // are absent then, as on a machine without one.
+    topics: topicsBlock(
+      source,
+      typeof facts.deviceId === "string" ? facts.deviceId : null,
+      opts.platformDirsEnv,
+    ),
     error: location.error,
   };
 }

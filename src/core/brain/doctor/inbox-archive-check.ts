@@ -23,26 +23,26 @@
  * check down with it.
  */
 
+import { join } from "node:path";
+
 import { MissingOperationError } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
-import { scanInboxForArchive } from "../../dream/dream-scan.ts";
 import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
-import { daysBehind, readConfiguredReplay } from "../../dream/replay/behind.ts";
-import { windowBounds } from "../../dream/replay/records.ts";
 
 /** The instant the next dream window is judged at: the end of the first day behind, or now. */
-function nextWindowInstant(vault: string, now: Date, configPath?: string): Date {
+function nextWindowInstant(ctx: DoctorCheckContext): Date {
+  const { now, policy, vault } = ctx;
   let behind: string[] = [];
   try {
-    behind = daysBehind(readConfiguredReplay(vault, configPath), now);
+    behind = policy.daysBehind(policy.readConfiguredReplay(vault, ctx.configPath), now);
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     behind = [];
   }
-  return behind.length > 0 ? new Date(windowBounds(behind[0]!).to) : now;
+  return behind.length > 0 ? new Date(policy.windowBounds(behind[0]!).to) : now;
 }
 
 /** Inbox signals that left the contradiction window unconsumed. */
@@ -54,7 +54,7 @@ export const inboxArchivableCheck: DoctorCheck = {
     const cfg = ctx.config;
     if (cfg === undefined || !ctx.policy.archiveEnabled(cfg)) return;
     const windowDays = cfg.dream.contradiction_window_days;
-    const scan = scanInboxForArchive(ctx.vault);
+    const scan = ctx.policy.scanInboxForArchive(ctx.vault, ctx.policy, ctx.configPath);
     // On a brain the replay serves, the next pass judges the next window
     // first (dream replay design D10), so the count is that window's.
     // Both figures stand in the message with no page beside them, so they
@@ -62,11 +62,14 @@ export const inboxArchivableCheck: DoctorCheck = {
     const readable = readableBelowLocal(ctx);
     const counted = (path: string): boolean =>
       readable === undefined || readable(vaultRelative(path, ctx.vault));
+    const archived = brainDirs(ctx.vault).archived;
     const archivable = ctx.policy.selectArchivableSignals(
       scan.signals.filter((signal) => counted(signal.path)),
-      scan.archivedNames,
+      readable === undefined
+        ? scan.archivedNames
+        : new Set([...scan.archivedNames].filter((name) => counted(join(archived, name)))),
       windowDays,
-      nextWindowInstant(ctx.vault, ctx.now, ctx.configPath),
+      nextWindowInstant(ctx),
       new Date(),
     ).archivable.length;
     if (archivable === 0) return;

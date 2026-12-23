@@ -233,6 +233,17 @@ export interface PolicySettingsImportGroup
     Pick<typeof import("./permissions/legacy-conflict.ts"), "legacyPermissionsConflict">,
     Pick<typeof import("./permissions/document-source.ts"), "storedPermissionsText"> {}
 
+/**
+ * What a dream pass reads of the settings: a read group that loads no
+ * settings writer.
+ */
+export interface PolicyDreamSettingsGroup {
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The resolved guardrails block of a settings value. */
+  resolveGuardrails: typeof import("./blocks/guardrails.ts").resolveGuardrails;
+}
+
 /** The cancellation check of a running operation. */
 export interface PolicyCheckpointGroup {
   /** Throw when the signal is aborted, naming the operation. */
@@ -329,6 +340,7 @@ export interface PolicyGroupMap {
   settingReads: PolicySettingReadsGroup;
   settingsImport: PolicySettingsImportGroup;
   checkpoint: PolicyCheckpointGroup;
+  dreamSettings: PolicyDreamSettingsGroup;
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
   diagnosticSignals: PolicyDiagnosticSignalsGroup;
@@ -356,6 +368,7 @@ export interface PolicyHandle {
   settingReads(): Promise<PolicySettingReadsGroup>;
   settingsImport(): Promise<PolicySettingsImportGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
+  dreamSettings(): Promise<PolicyDreamSettingsGroup>;
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
@@ -551,34 +564,45 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     },
 
     async freeze(): Promise<PolicyFreezeGroup> {
-      const loadModule = () => Promise.all([import("./freeze.ts"), import("../freeze-marker.ts")]);
-      return load(loadModule, ([freeze, marker]) => {
+      const loadModule = () =>
+        Promise.all([
+          import("./freeze.ts"),
+          import("../freeze-marker.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([freeze, marker, { withConfigFile }]) => {
+        // The marker and the log entry of a change lie in the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
           freezeVault: guard((opts) => {
             const vault = requireVault(ctx, "freezeVault");
             const deviceProvider = requireDeviceProvider(ctx);
             const now = opts.now ?? ctx.clock?.();
-            return freeze.freezeVault(vault, {
-              ...opts,
-              deviceProvider,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.freezeVault(vault, {
+                ...opts,
+                deviceProvider,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           unfreezeVault: guard((opts) => {
             const vault = requireVault(ctx, "unfreezeVault");
             const now = opts.now ?? ctx.clock?.();
-            return freeze.unfreezeVault(vault, {
-              ...opts,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.unfreezeVault(vault, {
+                ...opts,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           readFreezeMarker: guard(() => {
             const vault = requireVault(ctx, "readFreezeMarker");
-            return marker.readFreezeMarker(vault);
+            return given(() => marker.readFreezeMarker(vault));
           }),
           assertVaultNotFrozen: guard(() => {
             const vault = requireVault(ctx, "assertVaultNotFrozen");
-            marker.assertVaultNotFrozen(vault);
+            given(() => marker.assertVaultNotFrozen(vault));
           }),
         };
       });
@@ -711,6 +735,16 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         () => import("./safeguard.ts"),
         (safeguard) => ({ throwIfAborted: guard(safeguard.throwIfAborted) }),
       );
+    },
+
+    async dreamSettings(): Promise<PolicyDreamSettingsGroup> {
+      const loadModule = () => Promise.all([import("./load.ts"), import("./blocks/guardrails.ts")]);
+      return load(loadModule, ([loadOps, guardrails]) => {
+        return {
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          resolveGuardrails: guard(guardrails.resolveGuardrails),
+        };
+      });
     },
 
     async upkeepSettings(): Promise<PolicyUpkeepSettingsGroup> {

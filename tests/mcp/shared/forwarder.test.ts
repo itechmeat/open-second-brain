@@ -794,9 +794,10 @@ describe.skipIf(!canRun)("forwarder", () => {
       });
       await new Promise<void>((ready) => listening.listen(socket, () => ready()));
       try {
-        // One variable holds at most 128 KiB on Linux.
+        // One variable holds at most 128 KiB on Linux, and all of them with the
+        // arguments 1 MiB on macOS: a quote takes two bytes in the hello.
         const large = Object.fromEntries(
-          Array.from({ length: 12 }, (_, i) => [`O2B_TEST_LARGE_${i}`, "x".repeat(100_000)]),
+          Array.from({ length: 6 }, (_, i) => [`O2B_TEST_LARGE_${i}`, '"'.repeat(100_000)]),
         );
         const session = startSession({ ...env, ...large });
         expect(await handshake(session)).toBeGreaterThan(0);

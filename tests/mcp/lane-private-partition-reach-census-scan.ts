@@ -240,6 +240,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     linkGraph,
     decisionModel,
     search,
+    dream,
+    topics,
     upkeep,
     projectHistory,
     storeMigration,
@@ -253,6 +255,8 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     linkGraph,
     decisionModel,
     search,
+    dream,
+    topics,
     upkeep,
     projectHistory,
     storeMigration,
@@ -1106,7 +1110,8 @@ function openerMethodScopes(views: LexedSource, file: string, label: string): Op
     locals.forEach((local, i) => {
       const spec = specs[i];
       const target = spec === undefined ? null : relativeModuleFile(file, spec);
-      if (target !== null) bind(line, local, target);
+      // A hole binds nothing: the file is loaded for what it registers.
+      if (target !== null && local !== "") bind(line, local, target);
     });
   }
   for (const m of views.code.matchAll(DYNAMIC_NAMESPACE)) {
@@ -1196,6 +1201,8 @@ interface LightDoors {
   readonly linkGraph: LightDoor;
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
+  readonly dream: LightDoor;
+  readonly topics: LightDoor;
   readonly upkeep: LightDoor;
   readonly projectHistory: LightDoor;
   readonly storeMigration: LightDoor;
@@ -1226,6 +1233,8 @@ function lightDoorsOf(src: string): LightDoors {
     linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
+    dream: doorOf("dream", "openDream"),
+    topics: doorOf("topics", "openTopics"),
     upkeep: doorOf("upkeep", "openUpkeep"),
     projectHistory: doorOf("project-history", "openProjectHistory"),
     storeMigration: doorOf("store-migration", "openStoreMigration"),
@@ -1364,6 +1373,8 @@ function callGraph(
     linkGraph,
     decisionModel,
     search,
+    dream,
+    topics,
     upkeep,
     projectHistory,
     storeMigration,
@@ -1378,6 +1389,8 @@ function callGraph(
     linkGraph,
     decisionModel,
     search,
+    dream,
+    topics,
     upkeep,
     projectHistory,
     storeMigration,

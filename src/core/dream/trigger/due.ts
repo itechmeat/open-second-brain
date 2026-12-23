@@ -2,8 +2,8 @@
  * The due path of the dream day check (change `dream-session-trigger`,
  * design D2 items 3 to 6): reached only when the day record does not
  * close the question by itself, so at most once a day per machine, plus
- * once per retry. Loaded on demand by `check.ts`: a session on a closed
- * day never loads the store, the owner fold or the spawn helper.
+ * once per retry. Loaded on demand by the callers of the
+ * look (`check.ts`): a session on a closed day never loads the store, the owner fold or the spawn helper.
  *
  *  1. Open the store, read the shared setting `dream.auto` and fold the
  *     dream owner; write what was learned into the record. No store, no
@@ -33,14 +33,12 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { resolveVault } from "../../config.ts";
-import { beginWorkerLogAttempt, workerLogAttemptHeader } from "../../store-migration/worker-log.ts";
 import { isLockContention } from "../../store/local-lock.ts";
 import { processLockHeld } from "../../store/process-lock.ts";
-import { processAlive } from "../../runtime/process-alive.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
 import type { ConfigDiscovery } from "../../types.ts";
 import { dreamStopped, openDreamOwnerStore } from "../owner/gate.ts";
+import type { DreamPlace, DreamProcess } from "../place.ts";
 import type { DreamOwner } from "../owner/fold.ts";
 import { dreamPassLockTarget, readDreamOwner } from "../owner/owner.ts";
 import {
@@ -48,7 +46,7 @@ import {
   resolveSafeguardTimeoutMs,
   SAFEGUARD_DEFAULT_TIMEOUT_SECONDS,
 } from "../../brain/policy/index.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt, MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 import { readDreamAuto } from "./auto.ts";
 import { claimMadeAt, createClaim, releaseClaim, removeClaimIf, type ClaimSeen } from "./claim.ts";
 import {
@@ -58,12 +56,16 @@ import {
 } from "./constants.ts";
 import { dreamAgentUnset, noOwnerLine, silentOwnerLineFor } from "./line.ts";
 import { retryDelayMs } from "./outcome.ts";
-import type { DetachedCommandLauncher } from "../../store-migration/index.ts";
-import { requireDetachedLauncher } from "../../store-migration/detached-launcher.ts";
+import type {
+  DetachedCommandLauncher,
+  StoreMigrationWorkerLogGroup,
+} from "../../store-migration/index.ts";
 import {
   dreamDayRecordWaits,
   dreamTriggerClaimPath,
   readDreamTriggerRecord,
+  requireDreamProcess,
+  requireTriggerPlace,
   unshowLine,
   updateDreamTriggerRecord,
   type DreamTriggerRecord,
@@ -88,6 +90,9 @@ export interface DueCheckInput {
   /** The host operations that build and start the detached dream worker. */
   readonly launcher: DetachedCommandLauncher;
   readonly config: ConfigDiscovery;
+  /** This machine under `config`. */
+  readonly place: DreamPlace;
+  readonly process: DreamProcess;
   readonly storeRoot: string;
   readonly recordPath: string;
   readonly now: () => number;
@@ -126,7 +131,7 @@ function failedAttempt(
   // recorded), never an earlier day another pass closed. A day ahead of
   // the clock stays the record's day.
   const startedMs = Date.parse(r.last_run?.started_at ?? "");
-  const attemptDay = isoDate(new Date(Number.isFinite(startedMs) ? startedMs : now));
+  const attemptDay = isoDateAt({ nowMs: Number.isFinite(startedMs) ? startedMs : now });
   return {
     ...r,
     day: r.day !== null && r.day > attemptDay ? r.day : attemptDay,
@@ -167,6 +172,7 @@ export function judgeClaim(
   nowMs: number,
   grace: number,
   passLockHeld: () => boolean,
+  processAlive: DreamProcess["processAlive"],
 ): ClaimVerdict {
   // No claim, or one that cannot be read now: nothing says its worker ended.
   if (seen.kind === "absent" || seen.kind === "inconclusive") return "standing";
@@ -184,19 +190,54 @@ export function judgeClaim(
   return age >= grace && !passLockHeld() ? "lost" : "standing";
 }
 
-/** The due path. Throws only what the caller swallows; never waits for a lock holder. */
-export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
-  const launcher = requireDetachedLauncher(input.launcher, "dream day check");
-  const { config, storeRoot, recordPath } = input;
+/**
+ * Run the due step with the input the look gave. It never fails its caller:
+ * a throw is swallowed and named on the standard error stream, but for an
+ * operation the caller left out, which is refused by name before the store
+ * is opened.
+ */
+export function runDueDreamDay(
+  input: DueCheckInput,
+  workerLog: StoreMigrationWorkerLogGroup,
+): DreamDayCheckResult {
+  requireTriggerPlace(input?.place, "runDueDreamDay");
+  requirePolicyOperations(input.place, ["writeWarning"], "runDueDreamDay");
+  requireDreamProcess(input.process, "runDueDreamDay");
+  requirePolicyOperations(input.launcher, ["command", "spawn"], "runDueDreamDay");
+  requirePolicyOperations(
+    workerLog,
+    ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
+    "runDueDreamDay",
+  );
+  try {
+    return startDueDay(input, workerLog);
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
+    try {
+      const message = err instanceof Error ? err.message : String(err);
+      input.place.writeWarning(`open-second-brain: the dream day check failed: ${message}\n`);
+    } catch {
+      // a closed stream: nothing more to say
+    }
+    return NOTHING;
+  }
+}
+
+/** The due path itself; never waits for a lock holder. */
+function startDueDay(
+  input: DueCheckInput,
+  workerLog: StoreMigrationWorkerLogGroup,
+): DreamDayCheckResult {
+  const { launcher, config, place, storeRoot, recordPath } = input;
   const nowMs = input.now();
-  const today = isoDate(new Date(nowMs));
+  const today = isoDateAt({ nowMs: nowMs });
   const update = (change: (r: DreamTriggerRecord) => DreamTriggerRecord | null) =>
     updateDreamTriggerRecord(recordPath, storeRoot, change);
 
-  const vault = input.vault !== undefined ? input.vault : resolveVault(config.path);
+  const vault = input.vault !== undefined ? input.vault : place.vault();
   // A stopped brain starts no worker and records nothing: the next check looks again.
   if (dreamStopped(vault)) return NOTHING;
-  const opened = openDreamOwnerStore(vault, config.path);
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null || !opened.store.partitions.has("shared")) {
     // A legacy tree is the served vault's own: the record is the store
     // root's, shared by every vault served on this machine, so it is not
@@ -256,7 +297,7 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
   const log = dreamWorkerLogPath(store);
   mkdirSync(dirname(log), { recursive: true });
   const command = launcher.command();
-  const token = createClaim(claimPath, nowMs);
+  const token = createClaim(claimPath, nowMs, input.process.pid);
   if (token === null) {
     const grace = claimGraceMs(config.path, input.env);
     // Judged again under the claim's lock: a claim replaced since, or a
@@ -268,7 +309,13 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
       removeClaimIf(claimPath, (seen) => {
         judged = true;
         unreadable = seen.kind === "unreadable";
-        verdict = judgeClaim(seen, nowMs, grace, () => processLockHeld(passLock, input.now));
+        verdict = judgeClaim(
+          seen,
+          nowMs,
+          grace,
+          () => processLockHeld(passLock, input.now),
+          input.process.processAlive,
+        );
         return verdict !== "standing";
       });
     } catch (err) {
@@ -326,9 +373,9 @@ export function dueDreamDayCheck(input: DueCheckInput): DreamDayCheckResult {
         by: "worker",
       },
     }));
-    beginWorkerLogAttempt(
+    workerLog.beginWorkerLogAttempt(
       log,
-      workerLogAttemptHeader(new Date(nowMs), `started by process ${process.pid}`),
+      workerLog.workerLogAttemptHeader(new Date(nowMs), `started by process ${input.process.pid}`),
     );
     // The worker runs on the vault the check served, not the one its own
     // config would resolve to; a check that served none starts a worker

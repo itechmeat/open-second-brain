@@ -7,8 +7,8 @@
  *
  * Exit codes: 0 for an answer (`restored`, or `valid` when the clock reads
  * and was left as it is), 1 for a refusal (`no-store`, `partition-lost`,
- * `store-open-error`, `store-root-in-vault`, `config`, `no-device`,
- * `incomplete-store`, `clock-unreadable`, `clock-busy`,
+ * `store-open-error`, `store-unreadable`, `store-root-in-vault`, `config`,
+ * `no-device`, `incomplete-store`, `clock-unreadable`, `clock-busy`,
  * `clock-out-of-range`), 2 for a broken
  * argv. Under `--json` every refusal and usage error is a
  * `{ ok: false, reason, error }` answer on stdout.
@@ -47,7 +47,12 @@ const LIMITS =
 /** A refusal of this verb itself, with its JSON reason. */
 class ClockVerbRefusal extends Error {
   constructor(
-    readonly reason: "no-device" | "clock-unreadable" | "clock-busy" | "clock-out-of-range",
+    readonly reason:
+      | "no-device"
+      | "store-unreadable"
+      | "clock-unreadable"
+      | "clock-busy"
+      | "clock-out-of-range",
     message: string,
   ) {
     super(message);
@@ -100,12 +105,32 @@ function cmdRestore(argv: ReadonlyArray<string>, usageText: string): number {
   }
 }
 
+/** The code of a system call's error; Node's own `ERR_` codes are programming errors and answer none. */
+function filesystemCode(err: unknown): string | null {
+  const code = (err as NodeJS.ErrnoException).code;
+  return typeof code === "string" && !code.startsWith("ERR_") ? code : null;
+}
+
+/** The store at `root`, or `null`; a file of it that cannot be read is a refusal. */
+function inspectedStore(root: string): ReturnType<typeof inspectStore> {
+  try {
+    return inspectStore(root);
+  } catch (err) {
+    if (err instanceof StoreOpenError || filesystemCode(err) === null) throw err;
+    throw new ClockVerbRefusal(
+      "store-unreadable",
+      `the brain store at ${root} cannot be read (${(err as Error).message}). Make it readable ` +
+        "for this account, then run the command again",
+    );
+  }
+}
+
 function restoreHere(
   configPath: string | undefined,
   force: boolean,
 ): { path: string; result: ClockRestoreResult } {
   const { root } = resolveConfiguredStoreRoot(configPath);
-  const store = inspectStore(root);
+  const store = inspectedStore(root);
   if (store === null) throw new NoStoreError(root);
   const device = readDeviceId(configPath ?? null);
   if (device === null) {
@@ -121,14 +146,14 @@ function restoreHere(
     const result = restoreClock({ root: store.root, deviceStateDir, device, partitions, force });
     return { path, result };
   } catch (err) {
-    if (err instanceof RangeError) {
+    if (err instanceof RangeError && !("code" in err)) {
       throw new ClockVerbRefusal(
         "clock-out-of-range",
         `${err.message}. Correct this machine's date, then run the command again`,
       );
     }
-    const code = (err as NodeJS.ErrnoException).code;
-    if (typeof code !== "string") throw err;
+    const code = filesystemCode(err);
+    if (code === null) throw err;
     if (code === "ELOCKED") {
       throw new ClockVerbRefusal(
         "clock-busy",

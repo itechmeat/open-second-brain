@@ -25,6 +25,7 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
   resolveAgentName,
@@ -32,6 +33,7 @@ import {
   resolveVault,
   MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY,
   MAINTENANCE_CUSTOM_TASKS_ENV,
+  machinePlace,
   resolveMaintenanceCustomTasksSwitch,
   resolveMaintenanceEmbeddings,
 } from "../../core/config.ts";
@@ -44,7 +46,9 @@ import type {
   SemanticHealthPolicy,
   DoctorReadsPort,
   DoctorRepairPort,
+  DoctorDreamPort,
   DoctorMigrationPort,
+  DoctorTopicsPort,
   DoctorUpkeepPort,
 } from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -95,7 +99,7 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort } from "../../core/rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -499,7 +503,8 @@ async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
  * What the doctor pass reads from other modules: the diagnostic groups of
  * the settings, the rules, the claims and the search index, three groups of
  * upkeep, the reads of the store migration, the record views, the notes
- * operations and the link graph operations.
+ * operations and the link graph operations. The work of the queue is
+ * registered, the topics before the board.
  */
 export async function doctorReadOperations(): Promise<
   DoctorReadsPort &
@@ -513,13 +518,28 @@ export async function doctorReadOperations(): Promise<
     BacklinkIndexPort &
     OrphanSessionPort &
     StoreMemoryPort &
-    PayloadReferencesPort
+    PayloadReferencesPort &
+    RulesDreamScanGroup &
+    DoctorDreamPort &
+    DoctorTopicsPort &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"]
 > {
+  const { openDream } = await import("../../core/dream/index.ts");
+  const { openTopics } = await import("../../core/topics/index.ts");
+  // The reads of the dream come first: their file of the rollups registers its
+  // operation, which an executor is offered before those of the topics.
+  const dreamReads = await openDream().diagnostics();
+  const topics = openTopics();
+  await (await topics.work()).registerTopicWork();
+  const titles = await topics.titles();
+  await import("../../core/board/dream-operations.ts");
+  const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("diagnosticReads", "pages", "pageRecords", "preferences", "signals");
+    .groups("diagnosticReads", "dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -544,6 +564,8 @@ export async function doctorReadOperations(): Promise<
     .groups("payloads", "staleDependencies", "storageSizes");
   const migration = await doctorMigrationReads();
   return {
+    ...dreamReads,
+    ...titles,
     ...migration,
     ...settings,
     ...rules,
@@ -559,6 +581,11 @@ export async function doctorReadOperations(): Promise<
     resolveVault,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
@@ -569,6 +596,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: dream.decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: dream.decisions.decisionThresholdsPathFor,
+    mayShareRecord: dream.decisions.mayShareRecord,
+    resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
+    loadBrainConfig: dream.settings.loadBrainConfig,
   };
 }
 
@@ -961,11 +993,14 @@ export async function laneTaskOperations(
 ): Promise<
   Pick<
     LaneTaskBuildOptions,
+    | "agentHost"
     | "customTaskRunner"
     | "customTaskSettings"
     | "maintenanceEmbeddings"
     | "relinkOperations"
     | "newSnapshotGate"
+    | "dreamProcess"
+    | "place"
   >
 > {
   const claims = await (
@@ -974,9 +1009,14 @@ export async function laneTaskOperations(
     .openClaims()
     .groups("upkeepReads", "extraction");
   const rules = await (await import("../../core/rules/index.ts")).openRules().groups("signals");
+  const { AGENT_PROGRAMS } = await import("../../core/runtime/run-program.ts");
+  const { RUNNING_PROCESS } = await import("../../core/runtime/process-alive.ts");
   const { createCustomTaskRunner } = await import("../../core/runtime/custom-task-host.ts");
   const { oneRecoveryPointGate } = await import("../../core/snapshots/snapshot-gate.ts");
   return {
+    agentHost: AGENT_PROGRAMS,
+    dreamProcess: RUNNING_PROCESS,
+    place: machinePlace(configPath),
     customTaskRunner: createCustomTaskRunner,
     customTaskSettings,
     maintenanceEmbeddings: resolveMaintenanceEmbeddings,

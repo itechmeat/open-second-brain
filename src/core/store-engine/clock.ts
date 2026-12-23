@@ -145,8 +145,7 @@ export function reserveStamps(
     }
     // The last stamp is the highest: when it can be read back, all can.
     const fault = unusableStamp(at);
-    if (fault !== null)
-      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
+    if (fault !== null) throw new RangeError(`no record can be stamped: ${fault}`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}\n`, lock.processId);
     entry = at;
   });

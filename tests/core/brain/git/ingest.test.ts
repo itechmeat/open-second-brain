@@ -592,3 +592,13 @@ test("digest is deterministic: same store, same bytes", () => {
   ingestGitHistory(vault, repo);
   expect(readFileSync(path, "utf8")).toBe(first);
 });
+
+test("the tag count of a digest written again is the new count alone", () => {
+  commitFile("a.txt", "1", "one");
+  const { digestPath } = ingestGitHistory(vault, repo);
+  expect(readFileSync(digestPath, "utf8")).toContain("\ntags: 0\n");
+  git("tag", "v1.0.0");
+  commitFile("b.txt", "2", "two");
+  ingestGitHistory(vault, repo);
+  expect(readFileSync(digestPath, "utf8")).toContain("\ntags: 1\n");
+});

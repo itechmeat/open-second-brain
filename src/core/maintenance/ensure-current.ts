@@ -30,7 +30,12 @@ import {
 } from "../migration-gate.ts";
 import { Database } from "bun:sqlite";
 
-import { machinePlace, defaultConfigPath, resolveAutoLegacyRemoval } from "../config.ts";
+import {
+  defaultConfigPath,
+  machinePlace,
+  resolveAutoLegacyRemoval,
+  storeMachinePlace,
+} from "../config.ts";
 import {
   o2bCommand,
   spawnFreshenChild,
@@ -318,7 +323,7 @@ function asMachineOf<T>(configPath: string, step: () => T): T {
 /** This machine and this process, as the store migration takes them. */
 function migrationSiteOf(configPath: string | undefined): MigrationSite {
   return {
-    ...machinePlace(resolveConfiguredStoreRoot, configPath),
+    ...storeMachinePlace(resolveConfiguredStoreRoot, configPath),
     ...processFacts(),
     stateRoot: machineStateRoot,
   };
@@ -1042,8 +1047,9 @@ async function ensureVaultCurrentJudged(
   //    settings records read, and a release written only on the owner's
   //    device under its pass lock, so a pass in progress is never cut.
   try {
-    asMachineOf(opts.configPath, () => maintainDreamOwner(vault, opts.configPath));
+    asMachineOf(opts.configPath, () => maintainDreamOwner(vault, machinePlace(opts.configPath)));
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     errors.push(`dream-owner: ${message(e)}`);
   }
 

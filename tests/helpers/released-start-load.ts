@@ -107,7 +107,7 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["brain", "pulse", "list"], released: 399, pin: 453, above: KERNEL_DOORS },
   { args: ["brain", "board", "show"], released: 371, pin: 465, above: KERNEL_DOORS },
   { args: ["brain", "today"], released: 345, pin: 427, above: KERNEL_DOORS },
-  { args: ["brain", "digest"], released: 468, pin: 531, above: KERNEL_DOORS },
+  { args: ["brain", "digest"], released: 468, pin: 528, above: KERNEL_DOORS },
 ];
 
 /** The commands that load a large part of the core. */

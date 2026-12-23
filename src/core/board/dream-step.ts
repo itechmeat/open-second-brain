@@ -64,6 +64,14 @@
  * ({@link QUIET_QUESTIONS_MORE_COMMAND}).
  */
 
+import type {
+  BoardDreamReads,
+  DreamBoardOutcome,
+  DreamOptions,
+  DreamPassStep,
+  DreamPlace,
+  DreamRunSummary,
+} from "../dream/index.ts";
 import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -72,14 +80,7 @@ import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { readViewWriter } from "../topics/writer-state.ts";
 import { withDreamPassLock } from "../dream/owner/owner.ts";
-import type {
-  BoardDreamReads,
-  DreamBoardOutcome,
-  DreamOptions,
-  DreamPassStep,
-  DreamRunSummary,
-} from "../dream/dream-types.ts";
-export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/dream-types.ts";
+export type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import { readLocal, type LocalRead } from "./action-writes.ts";
 import {
   CARD_PROPOSAL_KIND,
@@ -90,7 +91,7 @@ import {
   PROPOSAL_QUIET,
   STATE_DEFERRED,
 } from "./constants.ts";
-import { offerSessionLogs, withBoardApplyReads } from "./board-candidates-operation.ts";
+import { offerSessionLogs } from "./board-candidates-operation.ts";
 import { offerBoardQuestions } from "./board-questions-operations.ts";
 // The board's dream work operations are registered for the pass that applies their answers.
 import "./dream-operations.ts";
@@ -147,6 +148,8 @@ export const openCard = (card: BoardCard): boolean =>
   card.state === STATE_DEFERRED || (card.column !== null && card.column !== COLUMN_DONE);
 
 export interface BoardDreamContext {
+  /** The machine the pass runs on. */
+  readonly place: DreamPlace;
   readonly vault: string | null;
   readonly store: StoreHandle;
   readonly nowMs: number;
@@ -333,6 +336,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
     warnings.push(
       ...offerSessionLogs({
         vault,
+        place: context.place,
         store,
         logs: reads.logs ?? [],
         ...(reads.pointed !== undefined ? { pointed: reads.pointed } : {}),
@@ -341,7 +345,7 @@ export function runBoardDreamStep(context: BoardDreamContext): BoardDreamStepRes
   });
   // The closed questions about the cards that exist (WP14 14.1e): on the dream owner's device only.
   guard("questions", () => {
-    if (context.owned) offerBoardQuestions({ vault, store });
+    if (context.owned) offerBoardQuestions({ vault, place: context.place, store });
   });
   return { warnings, offeredLogs, withheldLogs, ...(captureOff ? { captureOff: true } : {}) };
 }
@@ -401,18 +405,16 @@ export function withBoardPass(
   if (opts.dryRun === true) return summary;
   // A freeze or a migration that began since the pass did stops it here, by
   // name: the catch below is for a store or a lock, never for a refusal.
-  assertStoreNativeWrite({
-    vault,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
-  });
+  assertStoreNativeWrite({ vault, configPath: opts.place.configPath });
   try {
     if (privateWithheld()) return summary;
-    const board = store ?? configuredBoardStore(opts.configPath);
+    const board = store ?? configuredBoardStore(opts.place.configPath);
     if (board === null || !boardHeld(board)) return summary;
     const run = (): DreamRunSummary => {
       const reads = opts.boardReads;
       const result = runBoardDreamStep({
         vault,
+        place: opts.place,
         store: board,
         nowMs: (opts.now ?? new Date()).getTime(),
         owned: store !== null && owned,
@@ -573,11 +575,10 @@ export function renderQuietQuestions(
   ].join("\n");
 }
 
-/** The board step of the pass list, with the pass-start apply reads it hands its operation. */
+/** The board step of the pass list. */
 export function boardDreamPassStep(): DreamPassStep {
   return {
     name: "board",
-    beforePass: ({ opts, applyAccepted }) => withBoardApplyReads(opts.boardReads, applyAccepted),
     run: ({ summary, opts, vault, store, owned }) =>
       withBoardPass(summary, opts, vault, store, owned),
   };

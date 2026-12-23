@@ -18,6 +18,7 @@ import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import type { DailyWindow, LaneTaskId } from "../../core/upkeep/index.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
   LANE_TASKS,
@@ -240,6 +241,7 @@ async function toolBrainMaintenance(
         BOARD_HOST,
         PULSE_VIEW_OPERATIONS,
         ctx.configPath ?? defaultConfigPath(),
+        collectBetweenSteps,
         loadTransitionImport,
       ),
       vault: ctx.vault,

@@ -3,22 +3,33 @@
  *
  * Separated from the orchestrator so every stage module (scan, plan,
  * apply, report, summary) can speak the same vocabulary without
- * importing `dream.ts` and closing a cycle back onto it. Pure type
- * declarations; no runtime code, no I/O.
+ * importing `dream.ts` and closing a cycle back onto it. Beside the types
+ * it holds the refusals of a pass whose caller left an operation out.
  *
  * The plan-state shapes the stages exchange *between* themselves live in
  * `dream-plan.ts`; this module is only what a CALLER of `dream()` sees.
  */
 
+import type { DreamPlace } from "./place.ts";
 import type { TopicPlanningReport } from "./topic-plan-types.ts";
-import type { BoardHost, PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+  type BoardHost,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
+import type { PolicyDreamSettingsGroup } from "../brain/policy/index.ts";
+import type { RetireSibling, RulesDreamPassGroup } from "../rules/index.ts";
+import { DREAM_SCAN_MEMBERS, type DreamScanOperations } from "./dream-scan.ts";
+import type { BoardDreamReads } from "./queue/operations.ts";
 import type { DreamQueue } from "./queue/queue.ts";
+import type { StoreMigrationLaneRepairGroup } from "../store-migration/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { DreamPhaseSummary } from "./dream-phases.ts";
 import type { DreamQuarantinedEntry } from "./dream-plan.ts";
 import type { DreamOutcomeRegression } from "./dream-refresh.ts";
 import type { BrainIntentReviewEntry } from "../brain/intent-review.ts";
-import type { RetireSibling } from "../rules/retire-siblings.ts";
 import type { RollupLadderEntry } from "./rollup-ladder.ts";
 import type { SalienceGateVerdict } from "./salience-gate.ts";
 import type { BrainRetiredReason, DreamOpenQuestion, DreamWarning } from "../brain/types.ts";
@@ -335,67 +346,6 @@ export interface ClosedQuestionsRun {
   };
 }
 
-/** The session adapter turns of one log, declared by the reading pass. */
-export type DreamBoardSessionRole = "user" | "assistant" | "system" | "tool" | "meta";
-
-/** How a card's project was found, in the board's vocabulary. */
-export type DreamBoardProjectVia = "linked" | "repository" | "explicit";
-
-/** One turn of a session transcript, as the board reads it. */
-export interface DreamBoardSourceTurn {
-  readonly index: number;
-  readonly role: DreamBoardSessionRole;
-  readonly text: string;
-  readonly inserted?: true;
-  readonly sidechain?: true;
-  readonly agentId?: string;
-}
-
-/** The turns of one session's log, as the session adapters read them. */
-export interface BoardSessionRead {
-  readonly adapter: string;
-  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-}
-
-/** Every log of this machine that names one session, as read. */
-export interface BoardSessionLogs {
-  readonly logs: ReadonlyArray<BoardSessionRead>;
-  readonly whole: boolean;
-}
-
-/** One admitted log read whole before the pass. */
-export interface DreamBoardOfferLog {
-  readonly path: string;
-  readonly readPath?: string;
-  readonly size?: number;
-  readonly session: string;
-  readonly runtime: string;
-  readonly project: string | null;
-  readonly projectVia: DreamBoardProjectVia | null;
-  readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-}
-
-/** One pointed log, as its board item's apply reads it. */
-export type DreamBoardPointedLog =
-  | {
-      readonly size: number;
-      readonly hash: string;
-      readonly adapter: string;
-      readonly turns: ReadonlyArray<DreamBoardSourceTurn>;
-    }
-  | { readonly changed: true; readonly unreached?: true };
-
-/** What the board step is handed: this machine's session logs, read before the pass. */
-export interface BoardDreamReads {
-  readonly storeId: string;
-  readonly admitted: number;
-  readonly withheld: number;
-  readonly sessions: ReadonlyMap<string, BoardSessionLogs>;
-  readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
-  readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
-  readonly pointed?: ReadonlyMap<string, boolean>;
-}
-
 /** A progress stage a tail step reports as: start, done, or stopped at the deadline. */
 export interface TailStage {
   start(): void;
@@ -438,15 +388,6 @@ export interface DreamPassStages {
 /** One step of the dream pass's hand-over: the board, topic and view steps arrive as a list. */
 export interface DreamPassStep {
   readonly name: string;
-  /**
-   * Wraps the queue's apply of accepted answers at the top of a live pass;
-   * it calls `applyAccepted` exactly once. The pass applies them once
-   * whether or not any step wraps the apply.
-   */
-  readonly beforePass?: (context: {
-    readonly opts: DreamOptions;
-    readonly applyAccepted: () => void;
-  }) => void;
   run(context: {
     readonly summary: DreamRunSummary;
     readonly opts: DreamOptions;
@@ -463,10 +404,42 @@ export interface DreamHost {
   readonly passSteps: ReadonlyArray<DreamPassStep>;
   readonly healEnrichment: DreamHealEnrichment;
   readonly boardHost: BoardHost;
+  /** Opens the batch the pass writes its confidence receipts through. */
+  readonly openReceiptBatch: (vault: string) => DreamReceiptBatch;
+  /** Collects the garbage one step of the pass left before the next one reads. */
+  readonly collectBetweenSteps: () => void;
+  /** Moves lane entries an earlier release misfiled to their own id, before the pass scans. */
+  readonly repairLaneEntryIds: StoreMigrationLaneRepairGroup["repairLaneEntryIds"];
+  /** Writes one warning line where the entry reports its warnings. */
+  readonly writeWarning: (line: string) => void;
 }
 
+/** The receipts of one pass, written against one read of the ledger. */
+export interface DreamReceiptBatch {
+  append(input: {
+    readonly subject: string;
+    readonly before: string;
+    readonly after: string;
+    readonly confidenceDelta: number | null;
+    readonly actor: string;
+    readonly rationale: string;
+    readonly reasonCode: string;
+    readonly ts: string;
+    readonly configPath: string;
+  }): unknown;
+}
+
+/** The members of {@link DreamHost} that are functions. */
+const HOST_OPERATIONS: ReadonlyArray<keyof DreamHost> = [
+  "healEnrichment",
+  "openReceiptBatch",
+  "collectBetweenSteps",
+  "repairLaneEntryIds",
+  "writeWarning",
+];
+
 /** Raised before any write when a heal-enrichment step got no operation. */
-export class DreamHealEnrichmentMissingError extends Error {
+export class DreamHealEnrichmentMissingError extends MissingOperationError {
   override readonly name = "DreamHealEnrichmentMissingError";
   constructor() {
     super("the heal-enrichment step requires its host operation");
@@ -482,7 +455,7 @@ export function requireHealEnrichment(
 }
 
 /** Raised before any write when a live dream pass got no host record. */
-export class DreamHostMissingError extends Error {
+export class DreamHostMissingError extends MissingOperationError {
   override readonly name = "DreamHostMissingError";
   constructor() {
     super("a live dream pass requires its pass steps and heal-enrichment operations");
@@ -492,10 +465,61 @@ export class DreamHostMissingError extends Error {
 /** `host`, or an explicit refusal before any write. */
 export function requireDreamHost(host: DreamHost | undefined): DreamHost {
   if (host === undefined) throw new DreamHostMissingError();
+  requirePolicyOperations(host, HOST_OPERATIONS, "a live dream pass");
+  requireOperationFacts(host, ["passSteps", "boardHost"], "a live dream pass");
   return host;
 }
 
+/** What a pass takes from its caller beside its host record: a live pass and a dry run alike. */
+export type DreamOperations = RulesDreamPassGroup & DreamScanOperations & PolicyDreamSettingsGroup;
+
+/** The members of a pass that are functions; `BAND_RANK` is a table and is checked on its own. */
+const PASS_MEMBERS: Readonly<Record<Exclude<keyof DreamOperations, "BAND_RANK">, true>> = {
+  ...DREAM_SCAN_MEMBERS,
+  applySelfApprovalGuardrail: true,
+  computeConfidence: true,
+  computeLessons: true,
+  isExpired: true,
+  isRetiredEntry: true,
+  loadBrainConfig: true,
+  loadPreference: true,
+  matchEvidenceForSlug: true,
+  moveToRetired: true,
+  planRetireSiblings: true,
+  planSignalArchive: true,
+  preferenceFromStoreEntry: true,
+  preferencePageProse: true,
+  preferencesStoreOnly: true,
+  privateEvidenceCounts: true,
+  readEvidenceDays: true,
+  rebandConfidence: true,
+  regenerateActiveQuiet: true,
+  regenerateLessonsQuiet: true,
+  resolveGuardrails: true,
+  retireSiblingPool: true,
+  routeSignalState: true,
+  signalsStoreOnly: true,
+  storePagesIn: true,
+  storePreferenceEntries: true,
+  storePreferenceEntry: true,
+  wouldRewritePreference: true,
+  writePreferenceTxn: true,
+  writeStoreSignalStates: true,
+};
+
+/** `operations`, or the refusal that names the member a pass of `consumer` lacks, before any write. */
+export function requireDreamOperations(
+  operations: DreamOperations | undefined,
+  consumer: string,
+): DreamOperations {
+  requirePolicyOperations(operations, Object.keys(PASS_MEMBERS), consumer);
+  requireOperationFacts(operations, ["BAND_RANK"], consumer);
+  return operations!;
+}
+
 export interface DreamOptions {
+  /** The rules and settings operations of the pass (`loadDreamOperations`). */
+  readonly operations: DreamOperations;
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort;
   /** Platform directories of the host, for preference and digest reads. */
@@ -503,10 +527,10 @@ export interface DreamOptions {
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
-   * The machine config whose brain store the topic planning and the view
-   * render at the end of the pass use (absent: the process's own).
+   * This machine under the config of the pass: its store, its owner role and
+   * its settings are read there.
    */
-  readonly configPath: string;
+  readonly place: DreamPlace;
   /**
    * What the asynchronous front door (`decide-auto.ts`) produced and asked
    * before the pass (change `dream-closed-questions`, design D1), carried
@@ -585,8 +609,7 @@ export interface DreamOptions {
   readonly previewReadable?: (rel: string) => boolean;
   /**
    * Whether the summary carries `retire_siblings`. Omitted, it resolves
-   * `near_duplicate_retire_siblings_enabled` from the default config; a
-   * caller with its own config path (the MCP server) resolves it there.
+   * `near_duplicate_retire_siblings_enabled` from the config of `place`.
    */
   readonly retireSiblingsEnabled?: boolean;
   /**

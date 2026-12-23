@@ -18,6 +18,7 @@ import { memoryFromStore, storeMemoryRel } from "../../core/store/read/memory-id
 
 import { readerRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { logEntryAtReach, recordRefs } from "../../core/brain/log-events-at-reach.ts";
+import { extractId } from "../../core/brain/wikilink.ts";
 import { eventAtReach } from "../../core/brain/temporal/event-at-reach.ts";
 import { posixRel } from "../../core/path-safety.ts";
 import {
@@ -26,6 +27,7 @@ import {
   BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
+  BRAIN_ROOT_REL,
 } from "../../core/brain/path-constants.ts";
 import type { FrontmatterCache } from "../../core/sources/provenance/reach-read.ts";
 import {
@@ -39,7 +41,12 @@ import type { BrainLogEntry } from "../../core/brain/log.ts";
 import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
-import { namesNoPage, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import {
+  bareReference,
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  recordedRefShown,
+} from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
 
@@ -59,12 +66,20 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
 
 /**
  * May the caller read what a recorded source names? Judged by
- * {@link requestRefView}; a source that names no page any more reserves
- * nothing and stays.
+ * {@link recordedRefShown}; a source that names no page any more reserves
+ * nothing and stays. A preference is judged under every spelling it
+ * answers to ({@link recordRefs}): one retired since is not gone.
  */
 export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
   const refs = requestRefView(ctx);
-  return (ref) => refs.visible(ref) || namesNoPage(ctx.vault, ref);
+  const shown = recordedRefShown(ctx.vault, readableAtContextReach(ctx), refs);
+  return (ref) => shown(ref) && refs.row(...recordRefs(preferenceIdOf(ref)));
+}
+
+/** The preference id a source names bare, as a link or by its `Brain/` page, if any. */
+function preferenceIdOf(ref: string): string | undefined {
+  const path = posixRel(bareReference(ref));
+  return extractId(path.startsWith(`${BRAIN_ROOT_REL}/`) ? posix.basename(path, ".md") : path);
 }
 
 /**

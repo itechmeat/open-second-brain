@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { dreamAnswered } from "../../helpers/closed-answers.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
-import { readTopicPlanOutcome } from "../../../src/core/topics/plan-outcome.ts";
+import { readTopicPlanOutcome } from "../../helpers/topic-plan-outcome.ts";
 import { recordDecision } from "../../../src/core/commitments/decisions/record.ts";
 import { appendBrainNote } from "../../../src/core/brain/notes/note.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";

@@ -185,8 +185,8 @@ export class StoreClockDamagedError extends Error {
 
   constructor(path: string) {
     super(
-      `the saved clock of this device is damaged (${path} does not read as a clock), so nothing ` +
-        "was written: a new record could order before an earlier one. Run `o2b store clock " +
+      `the saved clock of this device is damaged (${path} does not read as a clock), so no new ` +
+        "record is stamped: it could order before an earlier one. Run `o2b store clock " +
         "restore` to set it again from the records on this machine",
     );
     this.name = "StoreClockDamagedError";

@@ -10,6 +10,8 @@
  * root, so the store sits at the default with a vault, the vault's
  * reserved folder, as on a real machine with a vault since 2.0.1.
  */
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,7 +97,7 @@ export function makeTriggerFixture(
       });
       withDeviceId(owner, () => {
         try {
-          assertDreamOwner(vault, { live: true, configPath });
+          assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
         } catch {
           // the first look notes the claim
         }
@@ -105,7 +107,7 @@ export function makeTriggerFixture(
     cleanup();
     throw err;
   }
-  const recordPath = dreamTriggerRecordPath(storeRoot);
+  const recordPath = dreamTriggerRecordPath(storeRoot, processDirsEnv());
   return {
     tmp,
     vault,

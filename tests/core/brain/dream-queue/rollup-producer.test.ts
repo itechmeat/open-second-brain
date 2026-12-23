@@ -1,3 +1,5 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The rollup ladder's model step is queued (design D7, spec "The rollup
@@ -16,7 +18,7 @@ import { stageDream, validateDreamBundle } from "../../../helpers/dream-stage.ts
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { claimDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
 import { appendRecord } from "../../../../src/core/store/appender.ts";
-import { readLanePage } from "../../../../src/core/store/lane-pages.ts";
+import { readLanePage, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { LANE_ENTRY_KIND } from "../../../../src/core/store/lane-records.ts";
 import {
   DREAM_WORK_CLOSED_KIND,
@@ -46,9 +48,11 @@ import type { RollupLadderPlan } from "../../../../src/core/dream/rollup-ladder.
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
+import type { FrontmatterMap } from "../../../../src/core/types.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
 import { homeEnv } from "../../../helpers/platform.ts";
+import { TEST_WORK } from "../../../helpers/dream-queue-fixtures.ts";
 
 let tmp: string;
 let vault: string;
@@ -148,7 +152,7 @@ beforeEach(() => {
   claimDreamOwner(store(), "claude", { writer: "o2b", authority: "human" });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -176,9 +180,17 @@ describe("the salience gate", () => {
       pref: { id: `pref-${s}` } as never,
     }));
     const cfg = { dream: {} } as never;
-    const result = gateSalience({ vault, preferences, cfg, now: NOW });
+    const result = gateSalience({
+      operations: testDreamOperations,
+      vault,
+      preferences,
+      cfg,
+      now: NOW,
+    });
     expect(result.admitted_ids).toEqual(["pref-a", "pref-b", "pref-c"]);
-    expect(result.verdict).toEqual(applySalienceGate({ vault, preferences, cfg, now: NOW }));
+    expect(result.verdict).toEqual(
+      applySalienceGate({ operations: testDreamOperations, vault, preferences, cfg, now: NOW }),
+    );
     expect(result.verdict.admitted).toBe(3);
   });
 });
@@ -318,7 +330,22 @@ describe("produceRollupWork", () => {
       },
     };
   }
-  const queue = () => dreamQueueOn(store(), { vault, writer: "o2b", configPath });
+  const queue = () =>
+    dreamQueueOn(store(), {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      vault,
+      writer: "o2b",
+      place: testPlace(configPath),
+    });
+  /** What the queue hands an operation at `NOW`. */
+  const workContext = () => ({
+    store: store(),
+    vault,
+    place: testPlace(configPath),
+    now: NOW.getTime(),
+    work: TEST_WORK,
+    preferencePageProse: testDreamOperations.preferencePageProse,
+  });
 
   test("rollup apply refuses a target that climbs with backslashes, as Windows would read it", () => {
     for (const name of ["..\\..\\escape.md", "a/..\\../escape.md", "a/../escape.md"]) {
@@ -338,7 +365,13 @@ describe("produceRollupWork", () => {
             agent: "agent",
             model: "model",
           },
-          { store: store(), vault, now: Date.now(), configPath },
+          {
+            store: store(),
+            vault,
+            now: Date.now(),
+            place: testPlace(configPath),
+            work: TEST_WORK,
+          },
         ),
       ).toThrow("not under Brain/rollups/");
     }
@@ -376,7 +409,13 @@ describe("produceRollupWork", () => {
           agent: "agent",
           model: "model",
         },
-        { store: otherStore, vault, now: Date.now(), configPath: otherConfig },
+        {
+          store: otherStore,
+          vault,
+          now: Date.now(),
+          place: testPlace(otherConfig),
+          work: TEST_WORK,
+        },
       );
       expect(
         readStreamRecords(otherRoot, "private", { stream: "events" }).records.filter(
@@ -478,19 +517,13 @@ describe("produceRollupWork", () => {
     const replaced = items().find((item) => item.id === fact!.id)!.closed!.successor!;
     expect(items().find((item) => item.id === replaced)!.partition).toBe("private");
     expect(
-      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, {
-        store: store(),
-        vault,
-        configPath,
-        now: NOW.getTime(),
-      }),
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(identity!, workContext()),
     ).toMatchObject({ evidence: [replaced], partition: "private" });
   });
 
   /** Take the next item and answer it with a rollup note. */
-  function acceptNext(): string {
+  function acceptNext(text = "---\nkind: rollup\n---\nThe facts.\n"): string {
     const { id, generation, lease_token } = takeWork(queue(), { run: "r1" }).item!;
-    const text = "---\nkind: rollup\n---\nThe facts.\n";
     const answered = answerWork(queue(), {
       item: id,
       generation,
@@ -532,12 +565,74 @@ describe("produceRollupWork", () => {
     const id = acceptNext();
     // The first apply ended between the note and the applied record.
     const item = items()[0]!;
-    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    const context = workContext();
     dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(item, item.answer!, context);
     expect(noteVisibility()).toBeUndefined();
     seed("a", ["private"]);
     expect(applyAccepted(queue())).toEqual({ applied: [id], failed: [] });
     expect(noteVisibility()).toContain("private");
+  });
+
+  /** Apply `first`, give its page `added`, apply `second` as a later item; the page then. */
+  function answeredAgain(first: string, added: FrontmatterMap, second: string) {
+    seed("a");
+    produceRollupWork(queue(), {
+      plan: plan(["fact"], 1),
+      admittedIds: ["pref-a"],
+      day: "2026-11-20",
+    });
+    acceptNext(`---\n${first}\n---\nThe facts.\n`);
+    applyAccepted(queue());
+    const item = items()[0]!;
+    const path = join(vault, String(item.body.payload["target_path"]));
+    const page = readLanePage(vault, path, configPath)!;
+    writeLanePage(vault, path, { ...page.frontmatter, ...added }, page.body, {
+      overwrite: true,
+      configPath,
+    });
+    dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.apply(
+      { ...item, id: "a-later-item" },
+      { ...item.answer!, text: `---\n${second}\n---\nThe facts again.\n` },
+      workContext(),
+    );
+    const next = readLanePage(vault, path, configPath)!;
+    expect(next.body).toContain("The facts again.");
+    return next.frontmatter;
+  }
+
+  test("a note answered again drops what the earlier answer gave it, not what a person changed", () => {
+    const next = answeredAgain(
+      "kind: rollup\ntitle: The first\nmood: calm",
+      { house_key: "kept", mood: "changed" },
+      "kind: rollup",
+    );
+    expect(next["title"]).toBeUndefined();
+    expect(next).toMatchObject({ house_key: "kept", mood: "changed" });
+  });
+
+  test.each<[string, string, FrontmatterMap, string, string]>([
+    ["a person limited", "mood: calm", { visibility: "team" }, "visibility: public", "team"],
+    ["the earlier answer limited", "visibility: team", {}, "mood: calm", "team"],
+    ["the earlier answer limited anew", "visibility: team", {}, "visibility: public", "public"],
+    [
+      "the next answer reserves",
+      "mood: calm",
+      { visibility: "team" },
+      "visibility: private",
+      "private",
+    ],
+  ])("a note %s is read by those it names", (_who, first, added, second, visibility) => {
+    const answer = (field: string): string => `kind: rollup\n${field}`;
+    expect(answeredAgain(answer(first), added, answer(second))["visibility"]).toEqual(visibility);
+  });
+
+  test("a note a person reserved stays reserved whatever the next answer says", () => {
+    const next = answeredAgain(
+      "kind: rollup",
+      { visibility: ["private"] },
+      "kind: rollup\nvisibility: public",
+    );
+    expect(next["visibility"]).toEqual(["private"]);
   });
 
   for (const [was, visibility, partition] of [
@@ -581,7 +676,7 @@ describe("produceRollupWork", () => {
     });
     const above = { ...items()[0]!, body: { ...items()[0]!.body, evidence: [fact.id] } };
     above.body.payload = { tier: "rollup" };
-    const context = { store: store(), vault, configPath, now: NOW.getTime() };
+    const context = workContext();
     expect(
       dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(above, context),
     ).toMatchObject({ partition: "private" });
@@ -694,12 +789,10 @@ describe("produceRollupWork", () => {
       { now: () => NOW.getTime() + 100 },
     );
     const currentHigher = readDreamWork(store(), { now: NOW.getTime() }).items.get(higher.id)!;
-    const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
-      store: store(),
-      vault,
-      configPath,
-      now: NOW.getTime(),
-    });
+    const current = dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(
+      currentHigher,
+      workContext(),
+    );
     expect(current).toEqual({
       input_hash: dreamWorkInputHash([successor.id]),
       evidence: [successor.id],
@@ -731,12 +824,7 @@ describe("produceRollupWork", () => {
       { now: () => NOW.getTime() + 200 },
     );
     expect(
-      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, {
-        store: store(),
-        vault,
-        configPath,
-        now: NOW.getTime(),
-      }),
+      dreamWorkOperation(ROLLUP_SUMMARY_OPERATION)!.currentInput(currentHigher, workContext()),
     ).toMatchObject({ evidence: ["dw-not-held-here"], partition: "private" });
   });
 });

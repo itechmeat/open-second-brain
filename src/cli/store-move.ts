@@ -25,7 +25,7 @@ import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../core/store/constant
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { STORE_MOVE_USAGE } from "./store-path.ts";
-import { machinePlace } from "../core/config.ts";
+import { storeMachinePlace } from "../core/config.ts";
 import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
 import { processFacts } from "../core/runtime/process-identity.ts";
 
@@ -204,7 +204,7 @@ export async function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): Promis
     return EXIT.usage;
   }
   const opts = {
-    at: { ...machinePlace(resolveConfiguredStoreRoot, configPath), ...processFacts() },
+    at: { ...storeMachinePlace(resolveConfiguredStoreRoot, configPath), ...processFacts() },
     carryOnly: carry,
   };
 

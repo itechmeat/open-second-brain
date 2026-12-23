@@ -87,7 +87,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1405,
+    pin: 1389,
     base: 1684,
   },
   {
@@ -220,7 +220,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1407,
+    pin: 1389,
     base: 1628,
   },
   {
@@ -229,7 +229,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1405,
+    pin: 1389,
     base: 1612,
   },
   {

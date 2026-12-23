@@ -56,7 +56,7 @@ After the largest counter a stamp can hold, the send rule SHALL go to the next m
 
 ### Requirement: A lost clock is set again from the store
 
-`o2b store clock restore` SHALL set the saved clock no lower than every record of this device on this machine, every other record the receive rule admits, and the wall clock. It SHALL keep a damaged file aside and leave a clock that reads as it is. It SHALL refuse while a shard cannot be read in full, name it, and go on only with `--force`. It SHALL say what the records cannot tell, and when it sets the clock more than a day ahead.
+`o2b store clock restore` SHALL set the saved clock no lower than every record of this device on this machine, every other record the receive rule admits, and the wall clock. It SHALL keep a damaged file aside and leave a clock that reads as it is. While a shard cannot be read in full or holds a stamp this device cannot have issued, it SHALL name it and go on only with `--force`. It SHALL say what the records cannot tell, and when it sets the clock over a day ahead.
 
 #### Scenario: The next record after a restore
 

@@ -23,6 +23,7 @@ import { searchOperations, stampReads } from "../helpers/search-ports.ts";
 import {
   anyFileHolding,
   brainEntries,
+  filesHolding,
   makeTwoBrains,
   type Brain,
   type TwoBrains,
@@ -118,6 +119,18 @@ describe("the lineage of a captured session", () => {
       expect((await capture("s-after")).lineage?.rootId).toBe(root);
     });
   }
+
+  test("a rule spoken in the prompt and the handoff note go to the given brain", async () => {
+    appendFileSync(b.given.configPath, "session_handoff: true\n");
+    const before = brainEntries(b.other);
+    const prompt = '@o2b feedback positive topic=desk principle="Keep the desk clear"';
+    expect((await capture("s-1", { prompt })).signals_created).toBe(1);
+    const transcript = join(import.meta.dir, "..", "fixtures", "sessions", "claude-minimal.jsonl");
+    const end = { hook_event_name: "SessionEnd", transcript_path: transcript };
+    expect((await capture("s-1", end)).handoff_path).toBeDefined();
+    expect(filesHolding(b.given, "shared", "Keep the desk clear").length).toBeGreaterThan(0);
+    expect(brainEntries(b.other)).toEqual(before);
+  });
 
   test("carries the work id the given file declares", async () => {
     appendFileSync(b.given.configPath, "work_id: work-given\n");

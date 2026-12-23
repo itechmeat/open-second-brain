@@ -9,5 +9,10 @@
 {"rule":"D1","file":"src/core/repairs/rules/rules-without-subject.ts","target":"src/core/rules/rule-classify.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rules-without-subject.ts","target":"src/core/rules/rule-subject-place.ts"}
 {"rule":"D1","file":"src/core/repairs/rules/rules-without-subject.ts","target":"src/core/rules/rule-subject.ts"}
+{"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/constants.ts"}
+{"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/fold.ts"}
+{"rule":"D1","file":"src/core/repairs/rules/topics-by-project.ts","target":"src/core/topics/records.ts"}
+{"rule":"D1","file":"src/core/repairs/runner.ts","target":"src/core/topics/constants.ts"}
 {"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/rules/rule-subject-summary.ts"}
 {"rule":"D1","file":"src/core/repairs/start.ts","target":"src/core/store-migration/detached-launcher.ts"}
+{"rule":"D1","file":"src/core/repairs/undo.ts","target":"src/core/topics/constants.ts"}

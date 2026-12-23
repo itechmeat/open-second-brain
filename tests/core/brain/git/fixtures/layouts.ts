@@ -1,8 +1,7 @@
 /**
  * Test helper for the git repository layout reader and the board's project
  * resolver (task-board WP6, design D27): real repositories made with `git`
- * in a temp directory, fake `git` programs, and a child `bun` process that
- * runs a module with another `PATH`.
+ * in a temp directory and fake `git` programs.
  *
  * A sandbox points git's global config at an empty file, turns the system
  * config off and sets a ceiling at its own root, so neither the user's
@@ -49,11 +48,6 @@ export interface GitSandbox {
   fakeGit(script: string): string;
   /** An empty folder for a `PATH` with no `git`. */
   noGit(): string;
-  /**
-   * Run `code` (a module that prints one JSON line) in a child `bun` with
-   * `PATH` set to `pathDir`; the parsed line.
-   */
-  child(code: string, pathDir: string): unknown;
   cleanup(): void;
 }
 
@@ -66,7 +60,6 @@ export function gitSandbox(prefix: string): GitSandbox {
   process.env["GIT_CONFIG_GLOBAL"] = globalConfig;
   process.env["GIT_CONFIG_NOSYSTEM"] = "1";
   process.env["GIT_CEILING_DIRECTORIES"] = root;
-  let children = 0;
   const path = (rel: string, mkdir = false): string => {
     const abs = join(root, rel);
     if (mkdir) mkdirSync(abs, { recursive: true });
@@ -104,18 +97,6 @@ export function gitSandbox(prefix: string): GitSandbox {
     },
     noGit() {
       return path("no-git", true);
-    },
-    child(code, pathDir) {
-      children += 1;
-      const file = join(root, `child-${children}.ts`);
-      writeFileSync(file, code);
-      const result = spawnSync(process.execPath, [file], {
-        cwd: root,
-        encoding: "utf8",
-        env: { ...process.env, PATH: pathDir },
-      });
-      if (result.status !== 0) throw new Error(`child failed: ${result.stderr}`);
-      return JSON.parse(result.stdout.trim().split("\n").at(-1)!);
     },
     cleanup() {
       for (const [key, value] of saved) {

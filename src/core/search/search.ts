@@ -48,7 +48,7 @@ import {
   type ResolvedSearchRequest,
   type SearchReadOperations,
 } from "./pipeline/request.ts";
-import { entityReadsAtReach } from "./query-expansion.ts";
+import { entityReadsAtReach, reservedEntityIds } from "./query-expansion.ts";
 import { SEARCH_TRUST_GATE_MODE } from "./trust-gate-mode.ts";
 import {
   resolveIterativeRequest,
@@ -595,6 +595,8 @@ export async function runSearch(
           sessionFocus,
           tuned: request.tuned,
           planHash: shape.basePlan.planHash,
+          reservedEntities: () =>
+            reservedEntityIds(composed, effectiveConfig.vault, opts.transportReach),
         })
       : CACHE_BYPASSED;
     if (cache.hit !== null) {

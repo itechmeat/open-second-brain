@@ -32,6 +32,7 @@ const GROUPS = [
   "settingReads",
   "settingsImport",
   "checkpoint",
+  "dreamSettings",
   "upkeepSettings",
   "diagnosticSettings",
   "diagnosticSignals",
@@ -125,6 +126,7 @@ describe("the load shape of the policy door", () => {
       "./permissions/document-source.ts",
     ]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
+    expect(importsByMethod.get("dreamSettings")).toEqual(["./load.ts", "./blocks/guardrails.ts"]);
     const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
     expect(upkeep.toSorted()).toEqual([
       "blocks/health.ts",
@@ -134,7 +136,12 @@ describe("the load shape of the policy door", () => {
       "safeguard.ts",
       "settings-source.ts",
     ]);
-    for (const group of ["upkeepSettings", "settingsImport", "diagnosticSettings"]) {
+    for (const group of [
+      "dreamSettings",
+      "upkeepSettings",
+      "settingsImport",
+      "diagnosticSettings",
+    ]) {
       const reached = new Set<string>();
       const queue = importsByMethod
         .get(group)!

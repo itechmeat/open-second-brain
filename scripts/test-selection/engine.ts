@@ -10,10 +10,10 @@
  */
 
 import { Bits, propagate } from "./bits.ts";
-import { type FileFacts, INIT, NAMESPACE } from "./facts.ts";
+import { type FileFacts, INIT, MAIN, NAMESPACE, type OpenLoad } from "./facts.ts";
 import { resolveTarget, type ResolveContext, type Target } from "./resolve.ts";
 import { classifyLaunch, type LaunchClass, prefixesOf, resolveValue, substitute } from "./sites.ts";
-import type { Value } from "./values.ts";
+import { knownPrefix, type Value } from "./values.ts";
 
 export interface SiteRef {
   readonly file: string;
@@ -42,6 +42,8 @@ export interface EngineInput extends ResolveContext {
 }
 
 const MAX_DEPTH = 4;
+/** A file the module loader runs as code. */
+const CODE_FILE = /\.(?:[cm]?js|[cm]?tsx?)$/;
 
 export class Engine {
   private readonly nodeIds = new Map<string, number>();
@@ -189,7 +191,8 @@ export class Engine {
   private build(): void {
     const { facts } = this.input;
     for (const root of this.input.roots) {
-      this.node(root, INIT);
+      // A root is started, so its guarded main code runs with it.
+      this.succ[this.node(root, INIT)]!.push(this.node(root, MAIN));
       this.fileNode(root);
     }
     for (const [path, file] of facts) {
@@ -231,12 +234,7 @@ export class Engine {
           );
         }
       }
-      for (const load of file.openLoads)
-        this.openSites.push({
-          file: path,
-          owner: load.owner,
-          detail: `${load.form} ${load.detail}`,
-        });
+      for (const load of file.openLoads) this.recordLoad(path, load);
       for (const [owner, names] of file.refs) {
         const from = this.node(path, owner);
         for (const name of names) this.succ[from]!.push(...this.nameTargets(file, name));
@@ -255,6 +253,7 @@ export class Engine {
     for (const edge of this.entryEdges) {
       const from = this.node(edge.file, edge.owner);
       this.succ[from]!.push(this.node(edge.entry, INIT), this.node(edge.entry, NAMESPACE));
+      this.succ[from]!.push(this.node(edge.entry, MAIN));
       this.fileSucc[this.fileNode(edge.file)]!.push(this.fileNode(edge.entry));
     }
     const rootNodes = this.input.roots.map((root) => this.node(root, INIT));
@@ -263,6 +262,52 @@ export class Engine {
       this.fileSucc,
       this.input.roots.map((root) => this.fileNode(root)),
     );
+  }
+
+  /**
+   * A load of a computed name. One whose name is proven to lie below a
+   * directory of the repository, or to be one of its files, loads any file
+   * there; every other one can load anything.
+   */
+  private recordLoad(file: string, load: OpenLoad): void {
+    const names = this.loadable(file, resolveValue(this, file, load.target));
+    if (names === null) {
+      this.openSites.push({ file, owner: load.owner, detail: `${load.form} ${load.detail}` });
+      return;
+    }
+    const from = this.node(file, load.owner);
+    for (const name of names) {
+      this.fileSucc[this.fileNode(file)]!.push(this.fileNode(name));
+      if (this.input.facts.has(name))
+        this.succ[from]!.push(this.node(name, INIT), this.node(name, NAMESPACE));
+    }
+  }
+
+  /** The tracked files a load of `value` can name, or `null` when nothing bounds them. */
+  private loadable(file: string, value: Value): string[] | null {
+    if (value.t === "alt") {
+      const each = value.vs.map((one) => this.loadable(file, one));
+      return each.includes(null) ? null : [...new Set(each.flatMap((names) => names ?? []))];
+    }
+    if (value.t === "str") {
+      const target = this.target(file, value.v);
+      if (target.kind === "unresolved") return null;
+      return target.kind !== "file" ? [] : this.readableCode([target.path]);
+    }
+    if (value.t !== "repo") return null;
+    const prefix = knownPrefix(value);
+    if (prefix === "") return null;
+    return this.readableCode(
+      [...this.input.files].filter((path) => path === prefix || path.startsWith(`${prefix}/`)),
+    );
+  }
+
+  /** `paths`, or `null` when there is none or one is code this pass did not parse. */
+  private readableCode(paths: string[]): string[] | null {
+    const unread = paths.some(
+      (path) => CODE_FILE.test(path) && !path.endsWith(".d.ts") && !this.input.facts.has(path),
+    );
+    return paths.length === 0 || unread ? null : paths;
   }
 
   private unreadable(

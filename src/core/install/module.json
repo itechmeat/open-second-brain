@@ -7,6 +7,7 @@
     "core/brain/secrets",
     "core/brain/sessions",
     "core/decision-model",
+    "core/dream",
     "core/fs",
     "core/integrity",
     "core/paths",
@@ -61,10 +62,6 @@
     {
       "imports": "core/diff.ts",
       "until": "core/text claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/owner/create.ts",
-      "until": "core/dream claims this file and the import uses its door"
     },
     {
       "imports": "core/egress/provider-vectors.ts",

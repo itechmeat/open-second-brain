@@ -152,6 +152,17 @@ export interface GateFault {
 /** How a refusal says that the refused write left nothing behind. */
 export const NOTHING_WRITTEN = "the write was refused and nothing was written";
 
+/**
+ * The base of an error that a stop met after the work it stopped was done.
+ * A caller that answers a recorded migration refusal itself (the MCP server)
+ * keeps the message of such an error: the plain refusal says that nothing was
+ * written. It stands here, so that the caller need not load the module that
+ * raises it.
+ */
+export class StoppedAfterWriteError extends Error {
+  override readonly name: string = "StoppedAfterWriteError";
+}
+
 /** A write refused because a migration of its vault holds this machine's gate. */
 export class MigrationInProgressError extends Error {
   override readonly name = "MigrationInProgressError";

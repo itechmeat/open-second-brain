@@ -346,24 +346,18 @@
       "tier": 2,
       "units": ["core/dream"],
       "groups": [],
-      "hypothesis": true,
+      "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/policy",
-        "core/brain/secrets",
         "core/decision-model",
-        "core/egress",
-        "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/search",
-        "core/snapshots",
         "core/store-engine",
         "core/store-migration",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/fs", "core/graph", "core/snapshots"]
     },
     {
       "name": "core/topics",
@@ -373,18 +367,13 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/brain/policy",
-        "core/brain/secrets",
         "core/decision-model",
         "core/dream",
-        "core/egress",
-        "core/fs",
         "core/paths",
-        "core/rules",
         "core/store-engine",
-        "core/store-migration",
         "core/text"
-      ]
+      ],
+      "intended": ["core/fs"]
     },
     {
       "name": "core/commitments",
@@ -441,7 +430,6 @@
         "core/brain/policy",
         "core/brain/secrets",
         "core/decision-model",
-        "core/dream",
         "core/egress",
         "core/fs",
         "core/integrity",
@@ -508,17 +496,18 @@
         "core/brain/policy",
         "core/claims",
         "core/decision-model",
+        "core/dream",
         "core/fs",
         "core/paths",
         "core/rules",
         "core/search",
-        "core/text"
+        "core/text",
+        "core/topics"
       ],
       "intended": [
         "core/audit",
         "core/board",
         "core/commitments",
-        "core/dream",
         "core/egress",
         "core/graph",
         "core/integrity",
@@ -526,7 +515,6 @@
         "core/snapshots",
         "core/sources",
         "core/store-engine",
-        "core/topics",
         "core/view"
       ]
     },
@@ -562,7 +550,6 @@
         "core/brain/portability",
         "core/brain/secrets",
         "core/commitments",
-        "core/dream",
         "core/fs",
         "core/graph",
         "core/paths",
@@ -624,6 +611,7 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
+        "core/dream",
         "core/integrity",
         "core/paths",
         "core/rules",
@@ -631,6 +619,7 @@
         "core/store-engine",
         "core/store-migration",
         "core/text",
+        "core/topics",
         "core/upkeep"
       ],
       "intended": [
@@ -638,13 +627,11 @@
         "core/board",
         "core/brain/temporal",
         "core/commitments",
-        "core/dream",
         "core/fs",
         "core/graph",
         "core/repairs",
         "core/snapshots",
         "core/sources",
-        "core/topics",
         "core/view"
       ]
     },
@@ -761,6 +748,7 @@
         "core/brain/secrets",
         "core/brain/sessions",
         "core/decision-model",
+        "core/dream",
         "core/fs",
         "core/integrity",
         "core/paths",
@@ -770,7 +758,6 @@
       "intended": [
         "core/board",
         "core/delivery",
-        "core/dream",
         "core/egress",
         "core/project-history",
         "core/runtime",
@@ -788,7 +775,6 @@
       "hypothesis": true,
       "allow": [
         "core/board",
-        "core/dream",
         "core/fs",
         "core/paths",
         "core/pulse",

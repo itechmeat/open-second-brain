@@ -44,6 +44,8 @@ describe("resolveFieldTier", () => {
     expect(resolveFieldTier(EMPTY_PACK, "brain-preference", "kind")).toBe("identity");
     expect(resolveFieldTier(EMPTY_PACK, "brain-preference", "id")).toBe("identity");
     expect(resolveFieldTier(EMPTY_PACK, "brain-entity", "entity_id")).toBe("identity");
+    // A name every object inherits is no declared field.
+    expect(resolveFieldTier(EMPTY_PACK, "brain-preference", "constructor")).toBe("user");
     expect(resolveFieldTier(EMPTY_PACK, "brain-entity", "category")).toBe("identity");
   });
 

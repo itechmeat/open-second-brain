@@ -161,11 +161,12 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   // `present: false` with zero counts.
   // Below local reach every count is taken over what the caller may read.
   const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const refs = restricted && vaultExists ? requestRefView(ctx) : undefined;
   const brain = vaultExists
     ? computeBrainStatus(
         ctx.vault,
         ctx.configPath ?? defaultConfigPath(),
-        restricted ? { refs: requestRefView(ctx) } : {},
+        refs !== undefined ? { refs } : {},
       )
     : unexaminable;
   // On the broken branch this gate is unresolvable, so the block is built
@@ -194,16 +195,16 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   if (vaultExists) {
     try {
       const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
-      const readable = restricted ? readableAtContextReach(ctx) : undefined;
-      const logRefs = requestRefView(ctx);
+      const readable = refs === undefined ? undefined : readableAtContextReach(ctx);
       const walk = walkVaultScope(
         ctx.vault,
         scope,
         // Only a page carries a reservation, and a file of the day log
         // answers by its events; another file is not opened.
-        readable &&
+        refs &&
+          readable &&
           ((rel) =>
-            logFileShown(ctx.vault, rel, logRefs) &&
+            logFileShown(ctx.vault, rel, refs) &&
             (!rel.toLowerCase().endsWith(".md") || readable(rel))),
       );
       vault = {

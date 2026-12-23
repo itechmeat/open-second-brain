@@ -111,8 +111,8 @@ export interface CommandLineConfig {
    */
   readonly printed:
     | {
-        /** `--config` with the file as one word of the shell. */
-        readonly flag: string;
+        /** `--config` with the file as one word of the shell; `null` where the shells of the platform read no one form alike. */
+        readonly flag: string | null;
         /** The variable that names the file, set in front of a command; `null` where no one form serves every shell. */
         readonly variable: string | null;
       }
@@ -147,13 +147,14 @@ export function takesConfigFlag(command: string): boolean {
  * command takes none, behind the variable that names the file. Unchanged
  * when no command line runs (an MCP answer never names a path of this
  * machine), when the environment names the same file, and when no one form
- * of the variable serves the shells of the platform: the note at the end
- * of the run then says what the command needs.
+ * of the flag or the variable serves the shells of the platform: the note
+ * at the end of the run then says what the command needs.
  */
 export function commandForGivenConfig(command: string): string {
   const printed = commandLine.getStore()?.printed;
   if (printed === undefined) return command;
-  if (takesConfigFlag(command)) return `${command} ${printed.flag}`;
+  if (takesConfigFlag(command))
+    return printed.flag === null ? command : `${command} ${printed.flag}`;
   return printed.variable === null ? command : `${printed.variable} ${command}`;
 }
 

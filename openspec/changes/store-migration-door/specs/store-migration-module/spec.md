@@ -36,7 +36,7 @@ The directory `src/core/store-migration/` SHALL be the declared module `core/sto
 
 ### Requirement: Every value is a member of a group
 
-`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 14 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `removalWorker`, `update`, `transition`, `relocation`, `state`, `report`, `diagnostics` and `sizes`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
+`openStoreMigration()` SHALL return a handle with the method `groups` and one method for each of its 16 groups: `run`, `plan`, `rollback`, `removal`, `gate`, `worker`, `workerLog`, `removalWorker`, `update`, `transition`, `laneRepair`, `relocation`, `state`, `report`, `diagnostics` and `sizes`. Each group method SHALL load exactly the files pinned for it by literal relative dynamic imports and return their members, each the identical binding its file declares. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 

@@ -14,9 +14,7 @@ import { openInstall } from "../../src/core/install/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
-import { runTopicAction } from "../../src/core/topics/actions.ts";
-import { attachNoteToTopic } from "../../src/core/topics/note-topic.ts";
-import { readTopics } from "../../src/core/topics/read.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 
@@ -45,7 +43,10 @@ const freezeServed = async () =>
   (await freeze()).freezeVault({ agent: "@operator", reason: "maintenance" });
 const unfreezeServed = async () => (await freeze()).unfreezeVault({ agent: "@operator" });
 
-const topics = () => [...readTopics(env.configPath).fold.topics.values()];
+const titles = () =>
+  readStreamRecords(env.storeRoot, "shared", { stream: "topics" }).records.map(
+    (record) => record.body["title"],
+  );
 
 test("brain_topic writes nothing while the vault of its server is frozen", async () => {
   const server = new MCPServer(
@@ -56,12 +57,12 @@ test("brain_topic writes nothing while the vault of its server is frozen", async
     server.callTool("brain_topic", { action: "create", title: TITLE, scope: "project:atlas" });
   await freezeServed();
   await expect(create()).rejects.toThrow(/frozen/);
-  expect(topics()).toEqual([]);
+  expect(titles()).toEqual([]);
   // Reading goes on, and so does writing once the stop is lifted.
   await server.callTool("brain_topic", { action: "list" });
   await unfreezeServed();
   await create();
-  expect(topics().map((topic) => topic.title)).toEqual([TITLE]);
+  expect(titles()).toEqual([TITLE]);
 });
 
 test("brain_pulse writes nothing while the vault of its server is frozen", async () => {
@@ -98,8 +99,10 @@ test("brain_pulse writes nothing while the vault of its server is frozen", async
 
 test("a note is not attached while the vault of its server is frozen", async () => {
   const { configPath } = env;
+  const { runTopicAction } = await openTopics().actions();
+  const { attachNoteToTopic, planNoteTopic } = await openTopics().note();
   runTopicAction({ action: "create", title: TITLE, scope: "project:atlas" }, { configPath });
-  const plan = { topic: topics()[0]!, name: "sync-engine-rewrite" };
+  const plan = planNoteTopic(TITLE, "atlas", configPath);
   const note = appendRecord(openStore({ root: env.storeRoot, device: "dev-a" }), {
     partition: "shared",
     stream: "log",

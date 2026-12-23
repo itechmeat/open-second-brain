@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { benchSuite } from "../../../src/cli/brain/verbs/bench.ts";
+import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { embedBenchVaultIndex } from "../../../src/core/search/bench/embedding-cache.ts";
 import {
   parseBenchFixture,
@@ -28,6 +29,7 @@ import {
 } from "../../../src/core/search/bench/longmemeval.ts";
 import { sampleLongMemEvalEntries } from "../../../src/core/search/bench/longmemeval-sample.ts";
 import { benchSearchConfig, runMemoryBench } from "../../../src/core/search/bench/phases.ts";
+import { makeLaneEnv } from "../lanes/fixtures/lane-env.ts";
 import {
   BENCH_REPORT_SCHEMA,
   type BenchPinnedKnobs,
@@ -664,6 +666,25 @@ describe("the longmemeval suite", () => {
     });
     expect(second.cache_hits).toBe(first.cache_misses);
     expect(second.cache_misses).toBe(0);
+  }, 30_000);
+
+  test("the index of a disposable vault keeps no metric in the configured store", async () => {
+    const lane = makeLaneEnv("store");
+    try {
+      const { fixture } = loadLongMemEvalFixture(SAMPLE);
+      const runsDir = mkdtempSync(join(tmpdir(), "o2b-longmemeval-runs-"));
+      const vault = mkdtempSync(join(tmpdir(), "o2b-longmemeval-vault-"));
+      dirs.push(runsDir, vault);
+      materializeBenchVault(fixture, vault);
+      const pin: BenchPinnedKnobs = { semantic: { enabled: true, provider: "local" } };
+      await embedBenchVaultIndex({
+        config: benchSearchConfig(vault, pin, restrictToOwner, processDirsEnv(), searchOperations),
+        runsDir,
+      });
+      expect(listMetrics(lane.vault)).toEqual([]);
+    } finally {
+      lane.cleanup();
+    }
   }, 30_000);
 
   test("a suite run surfaces the strict recall_all@5 family with the exclusion count", async () => {

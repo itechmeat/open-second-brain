@@ -8,6 +8,7 @@
     "core/brain/secrets",
     "core/claims",
     "core/decision-model",
+    "core/dream",
     "core/integrity",
     "core/paths",
     "core/rules",
@@ -15,6 +16,7 @@
     "core/store-engine",
     "core/store-migration",
     "core/text",
+    "core/topics",
     "core/upkeep"
   ],
   "exceptions": [
@@ -80,10 +82,6 @@
     },
     {
       "imports": "core/board/capture-health.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/board/dream-operations.ts",
       "until": "core/board claims this file and the import uses its door"
     },
     {
@@ -197,70 +195,6 @@
     {
       "imports": "core/diff.ts",
       "until": "core/text claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream-plan.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream-scan.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream-workrun.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/owner/constants.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/owner/status.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/queue/agent-config.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/queue/agent-verified.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/queue/constants.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/queue/status-view.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/replay/behind.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/replay/pass.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/replay/plan.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/replay/records.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/replay/transfer.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/trigger/constants.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/trigger/status.ts",
-      "until": "core/dream claims this file and the import uses its door"
     },
     {
       "imports": "core/fs-atomic.ts",
@@ -411,6 +345,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/reference-privacy.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/removal-backlog.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
@@ -457,14 +395,6 @@
     {
       "imports": "core/store/verified-prefixes.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/decide-operations.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/decision-titles.ts",
-      "until": "core/topics claims this file and the import uses its door"
     },
     {
       "imports": "core/types.ts",

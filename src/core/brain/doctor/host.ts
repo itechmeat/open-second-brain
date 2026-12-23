@@ -6,6 +6,7 @@
  * is called there.
  */
 
+import type { DreamPlace } from "../../dream/index.ts";
 import type { RulesBlockId } from "../../paths/index.ts";
 import type { MigrationSite, SelfHealUpgradeLockHolder } from "../../store-migration/index.ts";
 
@@ -27,6 +28,8 @@ export interface DoctorHost {
   readonly resolveAutoLegacyRemoval: (configPath?: string) => boolean;
   /** This machine and this process by the configuration at `configPath`, as the migration reads them. */
   readonly migrationSite: (configPath?: string) => MigrationSite;
+  /** This machine by the configuration at `configPath`, as the dream reads it. */
+  readonly machinePlace: (configPath?: string) => DreamPlace;
   readonly resolveRecallInjectEnabled: (configPath?: string) => boolean;
   /** Where a warning of a permissions read goes; it reads nothing before the first warning. */
   readonly permissionWarningSinkFor: (

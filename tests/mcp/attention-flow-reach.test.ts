@@ -147,6 +147,23 @@ describe("the re-ingest summary", () => {
     expect(JSON.stringify(await ask(pair.withEntry, true))).toContain("Notes/hidden.md");
   });
 
+  test("a run over private notes alone leaves no mark", async () => {
+    emitIngestDedupReport(pair.withoutEntry.vault, {
+      surface: "scan_inline",
+      sources: [{ ref: "Notes/open.md", exactDeduped: 1 }],
+      createdAt: "2026-06-04T00:00:00.000Z",
+    });
+    emitIngestDedupReport(pair.withEntry.vault, {
+      surface: "scan_inline",
+      sources: [{ ref: "Notes/open.md", exactDeduped: 1 }],
+      createdAt: "2026-06-04T00:00:00.000Z",
+    });
+    const args = { view: "dedup", since: "2026-06-02T00:00:00.000Z" };
+    const remote = await remoteAnswers(pair, "brain_analytics", args);
+    expect(remote.withEntry).toBe(remote.withoutEntry);
+    expect(remote.withEntry).toContain('"totals_exact":true');
+  });
+
   test("a source whose note is gone is no private page", async () => {
     emitIngestDedupReport(pair.withoutEntry.vault, {
       surface: "scan_inline",

@@ -39,11 +39,11 @@ const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.f
   conflicts: (vault, ctx) => detectConflicts(vault, ctx.operations, ctx.visible),
   dedup: (vault, ctx) => detectDedup(vault, ctx),
   "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx, { configPath: ctx.configPath }),
-  freshness: (vault) => detectFreshness(vault),
+  freshness: (vault, ctx) => detectFreshness(vault, ctx),
   usefulness: (vault, ctx) => detectUsefulness(vault, ctx),
-  "slug-collisions": (vault, ctx) => detectSlugCollisions(vault, ctx.visible),
-  tags: (vault, ctx) => detectTags(vault, ctx.visible),
-  "frontmatter-tags": (vault, ctx) => detectFrontmatterTags(vault, ctx.visible),
+  "slug-collisions": (vault, ctx) => detectSlugCollisions(vault, ctx),
+  tags: (vault, ctx) => detectTags(vault, ctx),
+  "frontmatter-tags": (vault, ctx) => detectFrontmatterTags(vault, ctx),
   "capture-scope": (vault, ctx) => detectCaptureScope(vault, ctx.operations, ctx.readable),
 });
 

@@ -140,6 +140,13 @@ describe("the floor", () => {
     expect(forced.uncounted).toEqual([...refused.shards]);
   });
 
+  test("every month the records of one shard are stamped for is named", () => {
+    put(OWN, own(Date.UTC(2126, 0, 15), 2) + own(Date.UTC(2127, 2, 15), 3));
+    damage();
+    const refused = thrownBy(() => restore()) as ClockRestoreIncompleteError;
+    expect(refused.message).toContain("2 records are stamped for 2126-01, 2127-03");
+  });
+
   test("a peer's record in a shard of another month is left out and named", () => {
     put("events/dev-peer/2025-12.jsonl", peer(NOW + 5, 1));
     damage();
@@ -353,6 +360,28 @@ describe("a store that does not read whole", () => {
       }
     },
   );
+
+  for (const [folder, shard] of [
+    ["events", PEER],
+    ["ledgers", "ledgers/a-ledger/dev-a/2026-01.jsonl"],
+  ] as const) {
+    test.skipIf(CHMOD_CANNOT_DENY)(
+      `the folder ${folder} that cannot be listed is named once, not each shard read there before`,
+      () => {
+        put(shard, shard === PEER ? peer(NOW, 1) : own(NOW, 1));
+        damage();
+        restore();
+        damage();
+        const path = join(env.storeRoot, "shared", folder);
+        chmodSync(path, 0o000);
+        try {
+          expect(refusal().shards.map((s) => s.shard)).toEqual([`shared/${folder}`]);
+        } finally {
+          chmodSync(path, 0o700);
+        }
+      },
+    );
+  }
 
   test.skipIf(CHMOD_CANNOT_DENY)("a shard that cannot be opened refuses, and is named", () => {
     const path = put(OWN, own(NOW + 5, 1));

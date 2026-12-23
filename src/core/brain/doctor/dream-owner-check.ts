@@ -24,12 +24,7 @@
  * in the legacy tree, a machine with no store or no device id.
  */
 
-import { DREAM_OWNER_COMMAND, DREAM_OWNER_HERE_COMMAND } from "../../dream/owner/constants.ts";
-import {
-  configuredAgentName,
-  dreamOwnerStatus,
-  type DreamOwnerStatus,
-} from "../../dream/owner/status.ts";
+import type { DreamOwnerStatus } from "../../dream/index.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_OWNER_UNBOUND_CODE = "dream-owner-unbound";
@@ -38,10 +33,10 @@ export const DREAM_OWNER_PENDING_CODE = "dream-owner-pending";
 export const DREAM_OWNER_AGENT_DIFFERS_CODE = "dream-owner-agent-differs";
 
 /** What a pending transfer waits for. */
-function pendingNextStep(status: DreamOwnerStatus, ownerDevice: string): string {
+function pendingNextStep(status: DreamOwnerStatus, ownerDevice: string, command: string): string {
   if (status.releaseBlocked !== null) return `It stays pending: ${status.releaseBlocked}.`;
   if (status.isOwner) {
-    return `This device must release it: run \`${DREAM_OWNER_COMMAND}\` here, or start a session.`;
+    return `This device must release it: run \`${command}\` here, or start a session.`;
   }
   return `It completes when ${ownerDevice} next looks at the role.`;
 }
@@ -49,7 +44,11 @@ function pendingNextStep(status: DreamOwnerStatus, ownerDevice: string): string 
 export const dreamOwnerCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    const status = dreamOwnerStatus(ctx.vault, { look: false }, ctx.configPath);
+    const status = ctx.policy.dreamOwnerStatus(
+      ctx.vault,
+      { look: false, settings: ctx.policy },
+      ctx.host.machinePlace(ctx.configPath),
+    );
     if (!status.enforced) return;
     const owner = status.owner;
     if (owner === null) {
@@ -60,18 +59,18 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
           (status.declaredPrimaryAgent !== null
             ? `The declared primary_agent (${status.declaredPrimaryAgent}) is the requested owner; `
             : "") +
-          `bind one with \`${DREAM_OWNER_HERE_COMMAND} --agent <name>\` on the device that should run dream.`,
+          `bind one with \`${ctx.policy.DREAM_OWNER_HERE_COMMAND} --agent <name>\` on the device that should run dream.`,
       });
       return;
     }
-    const here = configuredAgentName(ctx.configPath);
+    const here = ctx.policy.configuredAgentName(ctx.host.machinePlace(ctx.configPath));
     if (!status.isOwner && here !== null && status.declaredPrimaryAgent === here) {
       out.uncertain.push({
         code: DREAM_OWNER_ELSEWHERE_CODE,
         message:
           `The dream owner is ${owner.device} (agent ${owner.agent}); this device ` +
           `(${status.device}) runs no live dream pass and its maintenance lane skips dream. ` +
-          `Move the role here with \`${DREAM_OWNER_HERE_COMMAND}\`.`,
+          `Move the role here with \`${ctx.policy.DREAM_OWNER_HERE_COMMAND}\`.`,
       });
     }
     if (status.pending !== null) {
@@ -80,7 +79,7 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
         message:
           `A transfer of the dream owner role to ${status.pending.device} (agent ` +
           `${status.pending.agent}) is pending. ` +
-          pendingNextStep(status, owner.device),
+          pendingNextStep(status, owner.device, ctx.policy.DREAM_OWNER_COMMAND),
       });
     }
     if (status.declaredPrimaryAgent !== null && status.declaredPrimaryAgent !== owner.agent) {
@@ -89,7 +88,7 @@ export const dreamOwnerCheck: StoreSideDoctorCheck = {
         message:
           `The declared primary_agent (${status.declaredPrimaryAgent}) differs from the dream ` +
           `owner's agent (${owner.agent}); the owner decides who runs dream. Change the owner's ` +
-          `agent with \`${DREAM_OWNER_HERE_COMMAND} --agent <name>\` on ${owner.device}.`,
+          `agent with \`${ctx.policy.DREAM_OWNER_HERE_COMMAND} --agent <name>\` on ${owner.device}.`,
       });
     }
   },

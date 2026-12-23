@@ -148,7 +148,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 531,
+    pin: 528,
     base: 584,
     answer: { schema_version: 1 },
   },

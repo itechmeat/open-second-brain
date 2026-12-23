@@ -20,13 +20,13 @@
  * pass, and the pass record names both.
  */
 
-import { readDeviceId, resolveAgentName, VIEW_TARGET_HOST } from "../../config.ts";
 import {
   assertNoMigrationInProgress,
   GATE_RETRY,
   MigrationInProgressError,
   NOTHING_WRITTEN,
   readMigrationGate,
+  StoppedAfterWriteError,
 } from "../../migration-gate.ts";
 import { readClock, savedClockReads } from "../../store/clock-store.ts";
 import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
@@ -40,7 +40,13 @@ import {
   type StoreHandle,
 } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { DREAM_NOT_OWNER_CODE, DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
+import {
+  DREAM_NOT_OWNER_CODE,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
+import type { DreamPlace } from "../place.ts";
+import { DREAM_OWNER_HERE_COMMAND } from "./constants.ts";
 import type { DreamOwner, DreamOwnerState } from "./fold.ts";
 import {
   claimSeen,
@@ -51,6 +57,28 @@ import {
   releaseIfRequested,
   withDreamPassLock,
 } from "./owner.ts";
+
+/** The members of {@link DreamPlace} that are functions. */
+const PLACE_OPERATIONS: ReadonlyArray<Exclude<keyof DreamPlace, "configPath" | "viewTarget">> = [
+  "dirs",
+  "config",
+  "vault",
+  "machineVault",
+  "readDeviceId",
+  "resolveDeviceId",
+  "agentName",
+  "retireSiblings",
+  "resolveSecret",
+  "writeWarning",
+  "at",
+];
+
+/** `place`, or a refusal naming the member the caller left out, before any read or write. */
+export function requireDreamPlace(place: DreamPlace | undefined, consumer: string): DreamPlace {
+  requirePolicyOperations(place, PLACE_OPERATIONS, consumer);
+  requireOperationFacts(place, ["configPath", "viewTarget"], consumer);
+  return place!;
+}
 
 /** Why a live pass was refused. */
 export type DreamNotOwnerReason =
@@ -85,11 +113,9 @@ export class DreamNotOwnerError extends Error {
 
 /**
  * A staged bundle whose pass is done and whose archiving a freeze or a
- * migration stopped. A class of its own, so that a caller which answers a
- * recorded migration refusal itself (the MCP server) keeps this message: the
- * plain refusal says that nothing was written.
+ * migration stopped ({@link StoppedAfterWriteError}: the message is kept).
  */
-export class DreamBundleNotArchivedError extends Error {
+export class DreamBundleNotArchivedError extends StoppedAfterWriteError {
   override readonly name = "DreamBundleNotArchivedError";
 }
 
@@ -153,17 +179,15 @@ export type DreamOwnerStore =
  * is none: a vault whose brain is still in the legacy tree has no shared
  * partition to hold it (design D6).
  */
-export function openDreamOwnerStore(
-  vault: string | null,
-  configPath: string | undefined,
-): DreamOwnerStore {
-  const context = { vault, ...(configPath !== undefined ? { configPath } : {}) };
-  if (vault !== null && !isStoreOnly(context)) return { store: null, reason: "legacy-tree" };
+export function openDreamOwnerStore(vault: string | null, place: DreamPlace): DreamOwnerStore {
+  const { configPath, viewTarget } = requireDreamPlace(place, "openDreamOwnerStore");
+  if (vault !== null && !isStoreOnly({ vault, configPath }))
+    return { store: null, reason: "legacy-tree" };
   const { root } = resolveConfiguredStoreRoot(configPath);
   // The board's page goes first when the private partition is lost (task-board, D20.7).
-  purgeLostBoardHtml(root, vault, VIEW_TARGET_HOST);
+  purgeLostBoardHtml(root, vault, viewTarget);
   if (inspectStore(root) === null) return { store: null, reason: "no-store" };
-  const device = readDeviceId(configPath ?? null);
+  const device = place.readDeviceId();
   if (device === null) return { store: null, reason: "no-device" };
   try {
     return { store: openStore({ root, device }) };
@@ -176,7 +200,7 @@ export function openDreamOwnerStore(
 export interface DreamOwnerGateOptions {
   /** A live pass (writes); `false` for a preview. */
   readonly live: boolean;
-  readonly configPath?: string;
+  readonly place: DreamPlace;
   readonly now?: () => number;
 }
 
@@ -204,11 +228,14 @@ export function lookAtDreamOwner(
   options: {
     /** The vault whose freeze and migration stop the look, or null for the store alone. */
     readonly vault: string | null;
-    readonly configPath?: string;
+    readonly place: DreamPlace;
     readonly now?: () => number;
   },
 ): { readonly state: DreamOwnerState; readonly released: string | null; settled: boolean } {
-  const writer = { writer: resolveAgentName(options.configPath), ...nowOf(options) };
+  const writer = {
+    writer: requireDreamPlace(options.place, "lookAtDreamOwner").agentName(),
+    ...nowOf(options),
+  };
   const state = readDreamOwner(store, options.now);
   if (dreamStopped(options.vault) || !savedClockReads(store.deviceStateDir, store.device)) {
     return { state, released: null, settled: claimSeen(store, state) };
@@ -233,19 +260,15 @@ function nowOf(options: { readonly now?: () => number }): { now?: () => number }
  * Returns the device the role went to, or `null`. Writes nothing on any
  * other device.
  */
-export function maintainDreamOwner(
-  vault: string | null,
-  configPath: string | undefined,
-): string | null {
-  const opened = openDreamOwnerStore(vault, configPath);
+export function maintainDreamOwner(vault: string | null, place: DreamPlace): string | null {
+  const opened = openDreamOwnerStore(vault, place);
   if (opened.store === null) return null;
   const store = opened.store;
   // Without the shared partition this device cannot be the owner it knows
   // of, and has nothing to hand over: the live gate refuses there instead.
   if (!store.partitions.has("shared")) return null;
   if (readDreamOwner(store).owner?.device !== store.device) return null;
-  return lookAtDreamOwner(store, { vault, ...(configPath !== undefined ? { configPath } : {}) })
-    .released;
+  return lookAtDreamOwner(store, { vault, place }).released;
 }
 
 /** The refusal a live pass gets when the owner could not be read here, or `err` as it is. */
@@ -390,9 +413,10 @@ export function assertDreamOwner(
   options: DreamOwnerGateOptions,
 ): DreamOwnerGate {
   if (!options.live) return { status: "preview" };
+  requireDreamPlace(options.place, "assertDreamOwner");
   // Before the look below, which may hand the role over or settle a claim.
   assertDreamMayWrite(vault);
-  const opened = openDreamOwnerStore(vault, options.configPath);
+  const opened = openDreamOwnerStore(vault, options.place);
   if (opened.store === null) return { status: "unbound", store: null };
   return assertDreamOwnerOn(opened.store, { ...options, vault });
 }

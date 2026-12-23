@@ -118,6 +118,7 @@ import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../paths/i
 import { normalizeAgentArgument } from "../paths/index.ts";
 import {
   requirePlatformDirsEnv,
+  resolveFieldTier,
   resolveAgentNameWith,
   UNCONFIGURED_AGENT_NAME,
   type PlatformDirsEnv,
@@ -643,12 +644,12 @@ function writeJudgedPreference(
     // hand survives, framework-owned legacy keys the writer no longer
     // emits are dropped, and a changed identity join key throws
     // instead of being silently re-accepted. An unreadable
-    // schema pack keeps every field the page holds beside the render.
+    // schema pack keeps the user's fields by the built-in tiers.
     try {
       metadata = mergedWithHeld(vault, path, metadata, options.policy);
     } catch (exc) {
       if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
-      metadata = keepHeldFields(readPageToReplace(path)[0], metadata);
+      metadata = heldWithoutPack(path, metadata);
     }
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
@@ -1232,11 +1233,11 @@ export function wouldRewritePreference(
 ): boolean {
   const slug = validateSlug(input.slug);
   const path = preferencePathOf(vault, slug);
-  if (vault === null || (reads.storeOnly ??= preferencesStoreOnly(vault))) {
+  if (vault === null || (reads.storeOnly ??= preferencesStoreOnly(vault, configPath))) {
     // Store-only: the write changes something when a field the fold holds
     // would take a new value (the store twin of the byte comparison).
     try {
-      const found = (reads.entries ??= storePreferenceEntries()).get(slug);
+      const found = (reads.entries ??= storePreferenceEntries(configPath)).get(slug);
       if (found === undefined || isRetiredEntry(found)) return true;
       const owned = withResolvedOwner(
         vault,
@@ -1291,13 +1292,13 @@ export function wouldRewritePreference(
     // merge preserves the field, the comparison against a render that
     // dropped it never matches, and each pass re-plans the rewrite the
     // previous pass just performed. The write's fallback order is
-    // mirrored too - an unreadable schema pack keeps every held field.
+    // mirrored too - an unreadable schema pack keeps the user's fields.
     let metadata: FrontmatterMap;
     try {
       metadata = mergedWithHeld(vault, path, rendered, policy);
     } catch (exc) {
       if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
-      metadata = keepHeldFields(readPageToReplace(path)[0], rendered);
+      metadata = heldWithoutPack(path, rendered);
     }
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");
@@ -1325,6 +1326,19 @@ function mergedWithHeld(
     pack: policy.loadSchemaPack(vault),
   });
   return keepHeldFields(held["tags"] === undefined ? {} : { tags: held["tags"] }, merged);
+}
+
+/**
+ * The rendered fields with the ones a person added to the page, for a vault
+ * whose schema pack cannot be read: the built-in tiers decide which held
+ * fields are the framework's, and those the render dropped stay dropped.
+ */
+function heldWithoutPack(path: string, rendered: FrontmatterMap): FrontmatterMap {
+  const [held] = readPageToReplace(path);
+  const own = Object.keys(held).filter(
+    (key) => resolveFieldTier({ frontmatter_tiers: {} }, "brain-preference", key) !== "user",
+  );
+  return keepHeldFields(held, rendered, own);
 }
 
 function preferenceFrontmatter(input: WritePreferenceInput, id: string): FrontmatterMap {

@@ -40,7 +40,7 @@ import {
 } from "../../../../src/core/brain/notes/wikilink-retarget.ts";
 import { scanCitations } from "../../../../src/core/brain/temporal/citations.ts";
 import { scanOpenLoops } from "../../../../src/core/commitments/open-loops.ts";
-import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../../helpers/topic-review.ts";
 import { buildTodayDashboard } from "../../../../src/core/brain/temporal/today-dashboard.ts";
 import { openClaims } from "../../../../src/core/claims/index.ts";
 import {

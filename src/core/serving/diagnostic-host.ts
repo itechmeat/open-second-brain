@@ -8,6 +8,7 @@
 import {
   discoverConfig,
   machinePlace,
+  storeMachinePlace,
   readDeviceId,
   resolveAgentName,
   resolveAutoLegacyRemoval,
@@ -32,8 +33,9 @@ export async function composeDiagnosticHost() {
     readDeviceId,
     resolveAgentName,
     resolveAutoLegacyRemoval,
+    machinePlace,
     migrationSite: (configPath?: string) => ({
-      ...machinePlace(resolveConfiguredStoreRoot, configPath),
+      ...storeMachinePlace(resolveConfiguredStoreRoot, configPath),
       ...processFacts(),
       stateRoot: machineStateRoot,
     }),

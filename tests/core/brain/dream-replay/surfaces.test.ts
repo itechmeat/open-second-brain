@@ -1,3 +1,5 @@
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * What the replay shows (dream replay task 8.1; spec "The status tells
@@ -11,7 +13,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { renameSync } from "node:fs";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../../helpers/topic-review.ts";
 import { dream } from "../../../helpers/dream.ts";
 import { dreamReplayCheck } from "../../../../src/core/brain/doctor/dream-replay-check.ts";
 import { inboxArchivableCheck } from "../../../../src/core/brain/doctor/inbox-archive-check.ts";
@@ -59,7 +61,16 @@ function capture(vault: string, slug: string, day: number): void {
 
 function doctor(f: DreamReplayFixture, now: Date): DoctorFindings {
   const out: DoctorFindings = { issues: [], uncertain: [] };
-  dreamReplayCheck.run({ vault: f.vault, now, configPath: f.configPath } as never, out);
+  dreamReplayCheck.run(
+    {
+      policy: doctorRulePolicy,
+      host: diagnosticHost,
+      vault: f.vault,
+      now,
+      configPath: f.configPath,
+    } as never,
+    out,
+  );
   return out;
 }
 
@@ -84,7 +95,7 @@ describe("dream replay: the status", () => {
         { occurrence: `${dateOf(2)}:0`, state: "finished" },
       ],
     } as unknown as DreamQueueStatus;
-    const status = replayStatus(fx.vault, { now: end(10), queue });
+    const status = replayStatus(fx.vault, { place: testPlace(), now: end(10), queue });
     expect(status.available).toBe(true);
     if (!status.available) return;
     expect(status.sources).toBeGreaterThan(0);
@@ -98,7 +109,7 @@ describe("dream replay: the status", () => {
   });
 
   test("a brain not on the store is never reported as covered", () => {
-    expect(replayStatus(null).available).toBe(false);
+    expect(replayStatus(null, { place: testPlace() }).available).toBe(false);
   });
 });
 
@@ -161,10 +172,13 @@ describe("dream replay: doctor", () => {
     capture(fx.vault, "old", 0);
     const out: DoctorFindings = { issues: [], uncertain: [] };
     const config = loadBrainConfig(fx.vault, defaultConfigPath());
-    inboxArchivableCheck.run(
-      { policy: doctorRulePolicy, vault: fx.vault, now: end(30), config } as never,
-      out,
-    );
+    const ctx = {
+      vault: fx.vault,
+      now: end(30),
+      config,
+      policy: { ...testRulePolicy, ...doctorRulePolicy },
+    };
+    inboxArchivableCheck.run(ctx as never, out);
     // Judged today it is archivable; the next pass judges day 1 first.
     expect(out.issues.map((i) => i.code)).not.toContain("inbox-archivable");
   });

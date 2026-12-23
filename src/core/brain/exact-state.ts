@@ -30,6 +30,7 @@ import { sanitiseTextField } from "../redactor.ts";
 import { STORE_PARTITIONS } from "../store/constants.ts";
 import { foldLaneEntries, laneEntryRecord, laneEntryRemoveRecord } from "../store/lane-records.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
+import { isPrivatePageFile } from "../store/private-page.ts";
 import { protectionStore, StoreUnavailableError } from "../store/read/protection-store.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { rowNamesPrivatePage } from "../store/reference-privacy.ts";
@@ -181,8 +182,8 @@ function replacedSharedTombstone(slug: string): DualWriteRecord {
 /**
  * Whether a write of `slug` replaces a private aspect (design D14, one
  * verdict per operation, fail closed): on a store-only machine the live
- * entry lives in `private`; on an unswitched one the value on the page
- * names a private page, as the write that stored it judged. A private
+ * entry lives in `private`; on an unswitched one the page is reserved, or
+ * its value names a private page, as the write that stored it judged. A private
  * aspect never becomes shared by an overwrite, so while a store shard
  * cannot be seen the aspect counts as private.
  */
@@ -191,7 +192,9 @@ function replacesPrivateAspect(vault: string, slug: string): boolean {
     const read = readStoreAspects();
     return read.incomplete || read.entries.get(slug)?.livePrivate === true;
   }
-  if (!existsSync(exactStatePath(vault, slug))) return false;
+  const page = exactStatePath(vault, slug);
+  if (!existsSync(page)) return false;
+  if (isPrivatePageFile(page)) return true;
   try {
     const current = readExactState(vault, slug);
     return rowNamesPrivatePage(vault, { aspect: slug, value: current?.value ?? "" });
@@ -336,15 +339,10 @@ export function clearExactState(vault: string, aspect: string): boolean {
   }
   const path = exactStatePath(vault, slug);
   if (!existsSync(path)) return false;
-  // Judged from the value being cleared, as the write judged it; an
-  // unreadable page counts as private.
-  let isPrivate = true;
-  try {
-    const current = readExactState(vault, slug);
-    isPrivate = rowNamesPrivatePage(vault, { aspect: slug, value: current?.value ?? "" });
-  } catch {
-    // fail closed
-  }
+  // Judged from the page being cleared, its reservation and its value, as
+  // the write judged it; an unreadable page counts as private. A shared
+  // record of the aspect is cleared where it stands, as above.
+  const isPrivate = replacesPrivateAspect(vault, slug);
   // The dual write records the tombstone, so the store's fold forgets the
   // aspect too and a later switch cannot bring the cleared value back.
   routeWrite({
@@ -354,7 +352,7 @@ export function clearExactState(vault: string, aspect: string): boolean {
         lane: EXACT_STATE_LANE,
         entry: slug,
         authority: "agent",
-        private: isPrivate,
+        private: isPrivate && storeEntries().get(slug)?.shared !== true,
       }),
     context: { vault },
   });

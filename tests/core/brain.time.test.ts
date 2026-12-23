@@ -6,8 +6,8 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { isoSecond, relativeAge } from "../../src/core/brain/time.ts";
-import { isoSecondAt } from "../../src/core/paths/index.ts";
+import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
 
@@ -88,4 +88,13 @@ describe("isoSecond", () => {
   test("is the tree's only definition", () => {
     expect(declarationSites("isoSecond")).toEqual([join("core", "paths", "time.ts")]);
   });
+});
+
+test("the forms of a supplied instant equal the forms that take a date", () => {
+  for (const nowMs of [0, 1, 999, Date.UTC(2024, 1, 29, 23, 59, 59, 999), Date.UTC(2026, 11, 31)]) {
+    const date = new Date(nowMs);
+    expect(isoSecondAt({ nowMs })).toBe(isoSecond(date));
+    expect(isoDateAt({ nowMs })).toBe(isoDate(date));
+    expect(compactRunStampAt({ nowMs })).toBe(compactRunStamp(date));
+  }
 });

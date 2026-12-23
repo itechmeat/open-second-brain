@@ -43,6 +43,12 @@ export const STORE_MIGRATION_GROUPS: Readonly<
   transition: {
     "./auto-transition.ts": ["runAutoTransition"],
   },
+  laneRepair: {
+    "./lane-id-repair.ts": ["repairLaneEntryIds"],
+  },
+  workerLog: {
+    "./worker-log.ts": ["beginWorkerLogAttempt", "workerLogAttemptHeader"],
+  },
   relocation: {
     "./move-into-vault.ts": ["moveStoreIntoVault", "planMoveIntoVault"],
   },

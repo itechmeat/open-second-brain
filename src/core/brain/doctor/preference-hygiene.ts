@@ -8,7 +8,6 @@
  */
 
 import { verifyContentHash } from "../../integrity/index.ts";
-import { topicKey } from "../../dream/dream-plan.ts";
 import { findSimilarPairs, tokenise } from "../../text/index.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../types.ts";
 import type { DoctorCheck } from "./check.ts";
@@ -95,10 +94,10 @@ const TOPIC_KEY_COLLISION_CODE = "topic-key-collision";
  */
 export const topicKeyCollisionCheck: DoctorCheck = {
   failSoft: true,
-  run({ preferences }, { issues }) {
+  run({ preferences, policy }, { issues }) {
     const claimants = new Map<string, Map<string, string[]>>();
     for (const { pref } of preferences) {
-      const key = topicKey(pref.topic);
+      const key = policy.topicKey(pref.topic);
       if (key === "") continue;
       const byTopic = claimants.get(key) ?? new Map<string, string[]>();
       byTopic.set(pref.topic, [...(byTopic.get(pref.topic) ?? []), pref.id]);

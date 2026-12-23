@@ -57,6 +57,8 @@ export function commandStartLoadCases(commands: ReadonlyArray<CommandLoad>): voi
           return;
         }
         expect(pin).toBeGreaterThan(released);
+        // A reason that is no longer needed fails too.
+        expect(trace.files.length).toBeGreaterThan(released);
         expect(trace.files.length).toBeLessThanOrEqual(pin ?? released);
         expect(trace.files).toContain(above.through);
       } finally {

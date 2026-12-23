@@ -56,6 +56,12 @@ export interface StoreMigrationWorkerGroup
     Pick<typeof import("./auto-state.ts"), "autoMigrationWorkerLogPath">,
     Pick<typeof import("./worker-log.ts"), "boundStderrToLog"> {}
 
+/** The attempts in the log of a detached worker, as the start of a worker writes them. */
+export interface StoreMigrationWorkerLogGroup extends Pick<
+  typeof import("./worker-log.ts"),
+  "beginWorkerLogAttempt" | "workerLogAttemptHeader"
+> {}
+
 /** The automatic removal of the legacy tree. */
 export interface StoreMigrationRemovalWorkerGroup extends Pick<
   typeof import("./auto-removal.ts"),
@@ -72,6 +78,12 @@ export interface StoreMigrationUpdateGroup extends Pick<
 export interface StoreMigrationTransitionGroup extends Pick<
   typeof import("./auto-transition.ts"),
   "runAutoTransition"
+> {}
+
+/** The repair of lane entry ids an earlier release misfiled, as a dream pass runs it. */
+export interface StoreMigrationLaneRepairGroup extends Pick<
+  typeof import("./lane-id-repair.ts"),
+  "repairLaneEntryIds"
 > {}
 
 /** The move of a store that stands outside the vault into it. */
@@ -137,9 +149,11 @@ export interface StoreMigrationGroups {
   readonly removal: StoreMigrationRemovalGroup;
   readonly gate: StoreMigrationGateGroup;
   readonly worker: StoreMigrationWorkerGroup;
+  readonly workerLog: StoreMigrationWorkerLogGroup;
   readonly removalWorker: StoreMigrationRemovalWorkerGroup;
   readonly update: StoreMigrationUpdateGroup;
   readonly transition: StoreMigrationTransitionGroup;
+  readonly laneRepair: StoreMigrationLaneRepairGroup;
   readonly relocation: StoreMigrationRelocationGroup;
   readonly state: StoreMigrationStateGroup;
   readonly report: StoreMigrationReportGroup;
@@ -167,9 +181,11 @@ export interface StoreMigrationHandle {
   removal(): Promise<StoreMigrationRemovalGroup>;
   gate(): Promise<StoreMigrationGateGroup>;
   worker(): Promise<StoreMigrationWorkerGroup>;
+  workerLog(): Promise<StoreMigrationWorkerLogGroup>;
   removalWorker(): Promise<StoreMigrationRemovalWorkerGroup>;
   update(): Promise<StoreMigrationUpdateGroup>;
   transition(): Promise<StoreMigrationTransitionGroup>;
+  laneRepair(): Promise<StoreMigrationLaneRepairGroup>;
   relocation(): Promise<StoreMigrationRelocationGroup>;
   state(): Promise<StoreMigrationStateGroup>;
   report(): Promise<StoreMigrationReportGroup>;
@@ -238,6 +254,13 @@ export function openStoreMigration(): StoreMigrationHandle {
         boundStderrToLog: workerLog.boundStderrToLog,
       };
     },
+    async workerLog(): Promise<StoreMigrationWorkerLogGroup> {
+      const workerLog = await import("./worker-log.ts");
+      return {
+        beginWorkerLogAttempt: workerLog.beginWorkerLogAttempt,
+        workerLogAttemptHeader: workerLog.workerLogAttemptHeader,
+      };
+    },
     async removalWorker(): Promise<StoreMigrationRemovalWorkerGroup> {
       const autoRemoval = await import("./auto-removal.ts");
       return {
@@ -255,6 +278,12 @@ export function openStoreMigration(): StoreMigrationHandle {
       const autoTransition = await import("./auto-transition.ts");
       return {
         runAutoTransition: autoTransition.runAutoTransition,
+      };
+    },
+    async laneRepair(): Promise<StoreMigrationLaneRepairGroup> {
+      const laneIdRepair = await import("./lane-id-repair.ts");
+      return {
+        repairLaneEntryIds: laneIdRepair.repairLaneEntryIds,
       };
     },
     async relocation(): Promise<StoreMigrationRelocationGroup> {

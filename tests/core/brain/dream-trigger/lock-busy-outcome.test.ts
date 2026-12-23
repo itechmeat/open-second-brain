@@ -6,6 +6,7 @@
  * by the next pass, is a failure. The exit of such a pass follows the
  * record, and a pass whose ending could not be recorded fails.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -20,6 +21,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { agentFixture } from "../dream-agent/fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../../helpers/dream-operations.ts";
 
 const HOLDER = "held by process 4242 (o2b hook) since 2026-11-26T09:00:00.000Z (130 s)";
 
@@ -47,9 +49,10 @@ describe("a pass that ends at a busy store lock", () => {
       const startedAt = new Date();
       const ended = startedAt.getTime() + 60_000;
       const recording = recordDreamOutcomeResult(null, {
+        decisions: testDreamStatus.decisions,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
-        configPath: x.f.configPath,
+        place: testPlace(x.f.configPath),
         startedAt,
         result: { threw: busyClock() },
         kept: { produced: 3, answered: 501 },
@@ -80,9 +83,10 @@ describe("a pass that ends at a busy store lock", () => {
       const ended = startedAt.getTime() + 60_000;
       for (const kept of [undefined, { produced: 0, answered: 0 }]) {
         const recording = recordDreamOutcomeResult(null, {
+          decisions: testDreamStatus.decisions,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
-          configPath: x.f.configPath,
+          place: testPlace(x.f.configPath),
           startedAt,
           result: { threw: busyClock() },
           ...(kept !== undefined ? { kept } : {}),

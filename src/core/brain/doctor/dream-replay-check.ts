@@ -23,14 +23,6 @@
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
-import {
-  daysBehind,
-  DREAM_REPLAY_COMMAND,
-  readConfiguredReplay,
-} from "../../dream/replay/behind.ts";
-import { DreamReplayUnreadableError } from "../../dream/replay/pass.ts";
-import { policyDigest } from "../../dream/replay/plan.ts";
-import { replayWaitsForSync } from "../../dream/replay/transfer.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_REPLAY_BEHIND_CODE = "dream-replay-behind";
@@ -43,11 +35,11 @@ export const DREAM_REPLAY_POLICY_CHANGED_CODE = "dream-replay-policy-changed";
 export const dreamReplayCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
-    let state: ReturnType<typeof readConfiguredReplay>;
+    let state: ReturnType<StoreSideCheckContext["policy"]["readConfiguredReplay"]>;
     try {
-      state = readConfiguredReplay(ctx.vault, ctx.configPath);
+      state = ctx.policy.readConfiguredReplay(ctx.vault, ctx.configPath);
     } catch (error) {
-      if (!(error instanceof DreamReplayUnreadableError)) throw error;
+      if (!(error instanceof ctx.policy.DreamReplayUnreadableError)) throw error;
       // A count from part of the stream would be wrong: say it is unknown.
       out.issues.push({
         severity: "warning",
@@ -57,13 +49,13 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
       return;
     }
     if (state === null) return;
-    const behind = daysBehind(state, ctx.now);
+    const behind = ctx.policy.daysBehind(state, ctx.now);
     if (behind.length > 1) {
       out.uncertain.push({
         code: DREAM_REPLAY_BEHIND_CODE,
         message:
           `${behind.length} dream windows are behind (${behind[0]} to ${behind.at(-1)}); ` +
-          `the next live pass replays them, or run \`${DREAM_REPLAY_COMMAND}\``,
+          `the next live pass replays them, or run \`${ctx.policy.DREAM_REPLAY_COMMAND}\``,
       });
     }
     const latest = state.latestAdmission?.body ?? null;
@@ -97,12 +89,16 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
       });
     }
     try {
-      const waiting = replayWaitsForSync(ctx.vault, state, ctx.configPath);
+      const waiting = ctx.policy.replayWaitsForSync(
+        ctx.vault,
+        state,
+        ctx.host.machinePlace(ctx.configPath),
+      );
       if (waiting !== null) {
         out.uncertain.push({ code: DREAM_REPLAY_WAITING_SYNC_CODE, message: waiting });
       }
     } catch (error) {
-      if (!(error instanceof DreamReplayUnreadableError)) throw error;
+      if (!(error instanceof ctx.policy.DreamReplayUnreadableError)) throw error;
       out.issues.push({
         severity: "warning",
         code: DREAM_REPLAY_GAP_CODE,
@@ -120,7 +116,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
     }
     let current: string | null = null;
     try {
-      current = policyDigest(ctx.policy.loadBrainConfig(ctx.vault, ctx.configPath));
+      current = ctx.policy.policyDigest(ctx.policy.loadBrainConfig(ctx.vault, ctx.configPath));
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
       current = null;

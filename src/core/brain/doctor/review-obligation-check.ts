@@ -24,13 +24,13 @@ import { wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import type { StoreInspection } from "../../store/store-open.ts";
-import {
-  isDecisionPageInput,
-  pageReadComplete,
-  privateDecisionTitlesOf,
-} from "../../topics/decision-titles.ts";
 import { withholdsPrivate } from "./store-check.ts";
-import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorFindings,
+  DoctorTopicsPort,
+  StoreSideCheckContext,
+  StoreSideDoctorCheck,
+} from "./check.ts";
 import { REVIEW_OBLIGATION_SHARED_CODE } from "./review-obligation-exit.ts";
 
 /** The title a decision's review obligation stores (`decisions/record.ts`). */
@@ -47,7 +47,10 @@ const NAMED = 5;
  * (`topics/decision-titles.ts`): every page version of every partition,
  * none when that read may miss one.
  */
-function privateDecisionTitles(store: StoreInspection): ReadonlySet<string> {
+function privateDecisionTitles(
+  store: StoreInspection,
+  topics: DoctorTopicsPort,
+): ReadonlySet<string> {
   const records: StoreRecord[] = [];
   const privateIds = new Set<string>();
   let unreadable = 0;
@@ -57,7 +60,7 @@ function privateDecisionTitles(store: StoreInspection): ReadonlySet<string> {
       store.root,
       partition,
       { stream: "events" },
-      { keep: isDecisionPageInput },
+      { keep: topics.isDecisionPageInput },
     );
     unreadable += read.unreadable.length;
     pending.push(...read.pendingKinds);
@@ -66,10 +69,10 @@ function privateDecisionTitles(store: StoreInspection): ReadonlySet<string> {
       if (partition === "private") privateIds.add(record.id);
     }
   }
-  return privateDecisionTitlesOf({
+  return topics.privateDecisionTitlesOf({
     records,
     privateIds,
-    complete: pageReadComplete(unreadable, pending),
+    complete: topics.pageReadComplete(unreadable, pending),
   });
 }
 
@@ -94,7 +97,9 @@ export const reviewObligationSharedCheck: StoreSideDoctorCheck = {
     const store = configuredStore(ctx.configPath);
     if (store === null) return;
     const reviewTitles = new Set(
-      [...privateDecisionTitles(store)].map((title) => `${REVIEW_TITLE_PREFIX} ${title}`),
+      [...privateDecisionTitles(store, ctx.policy)].map(
+        (title) => `${REVIEW_TITLE_PREFIX} ${title}`,
+      ),
     );
     const held = candidates.filter((c) => reviewTitles.has(c.title)).map((c) => c.name);
     if (held.length === 0) return;

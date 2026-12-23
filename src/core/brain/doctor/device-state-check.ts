@@ -22,6 +22,7 @@
  */
 
 import { foreignDeviceEntries } from "../../store/device-state-scan.ts";
+import { clockFilePath } from "../../store/clock-store.ts";
 import { configuredStoreLocationFacts } from "../../store/store-location.ts";
 import { readSavedClock, StoreClockDamagedError } from "../../store-engine/index.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
@@ -71,7 +72,7 @@ function checkClock(where: { stateDir: string; device: string }, out: DoctorFind
     out.issues.push({
       severity: "error",
       code: STORE_CLOCK_UNREADABLE_CODE,
-      path: where.stateDir,
+      path: clockFilePath(where.stateDir, where.device),
       message:
         `the saved clock of this device (${where.device}) cannot be read ` +
         `(${(err as Error).message}). Every store write on this machine is refused until it can. ` +

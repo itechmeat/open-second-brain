@@ -23,11 +23,11 @@
  *
  * The recorded switch and device facts (the cohort, switch and unswitch
  * kinds, which devices switched and which stay on the legacy layout) are
- * storage's (`../store/switch-facts.ts`); this module consumes the same
- * interpretation and takes those names from there.
+ * storage's (`../store/switch-facts.ts`), and so is the reading of the
+ * `migrated` mark; this module consumes the same interpretation and takes
+ * those names from there.
  */
 
-import { isRecordRelPath } from "../record-path.ts";
 import {
   AUTHORITY_FIELD,
   SETTING_SILENT_DEVICE_DAYS,
@@ -44,29 +44,37 @@ import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
 import {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
+  LEGACY_DEVICE_FIELD,
   MIGRATION_COHORT_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
   isHuman,
   legacyDevices,
+  migratedMark,
+  parseJournalVault,
   returnedRetiredDeviceIds,
   sharedSettings,
   switchedDevices,
+  type JournalVault,
+  type MigratedMark,
   type PartitionCut,
 } from "../store/switch-facts.ts";
 
 export {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
+  LEGACY_DEVICE_FIELD,
   MIGRATION_COHORT_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
   legacyDevices,
+  migratedMark,
+  parseJournalVault,
   switchedDevices,
 };
-export type { PartitionCut };
+export type { JournalVault, MigratedMark, PartitionCut };
 
 export const MIGRATION_DONE_KIND = "migration-done";
 /** The legacy tree left the vault into a device-local archive (task 2.5). */
@@ -81,63 +89,9 @@ export const MIGRATION_RECORD_KINDS = Object.freeze([
   LEGACY_TREE_REMOVED_KIND,
 ] as const);
 
-import { MIGRATED_FIELD } from "../store/constants.ts";
 import type { HeldStore } from "./place.ts";
 
 export { MIGRATED_FIELD } from "../store/constants.ts";
-
-/** The body field naming the device whose legacy shard an item came from. */
-export const LEGACY_DEVICE_FIELD = "legacy_device";
-
-/** A vault as the journal and a `migrated` mark record it (`journal-scope.ts`). */
-export interface JournalVault {
-  readonly vault_id: string | null;
-  readonly path_sum: string;
-}
-
-/** A journal identity read from untrusted JSON, or null. */
-export function parseJournalVault(value: unknown): JournalVault | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { vault_id, path_sum } = value as Record<string, unknown>;
-  if (typeof path_sum !== "string") return null;
-  return { vault_id: typeof vault_id === "string" ? vault_id : null, path_sum };
-}
-
-/**
- * The `migrated` field of an imported record: the item key, its content
- * checksum, and which of the item's records this is (`part` of `parts`),
- * so an item whose records were only partly written is completed.
- */
-export interface MigratedMark {
-  readonly key: string;
-  readonly sum: string;
-  readonly part: number;
-  readonly parts: number;
-  /** The vault the item came from (`journal-scope.ts`); null in a mark written before it was recorded. */
-  readonly vault: JournalVault | null;
-}
-
-/**
- * The legacy item an imported record came from, or null. A key that is no
- * record path (`record-path.ts`: `..`, absolute, backslashes and the rest)
- * is no mark: the rollback writes an imported record back at its key, and
- * a synced peer can write any key.
- */
-export function migratedMark(record: StoreRecord): MigratedMark | null {
-  const mark = record.body[MIGRATED_FIELD];
-  if (mark === null || typeof mark !== "object" || Array.isArray(mark)) return null;
-  const { key, sum, part, parts, vault } = mark as Record<string, unknown>;
-  if (!isRecordRelPath(key) || typeof sum !== "string") return null;
-  const count = Number.isInteger(parts) && (parts as number) > 0 ? (parts as number) : 1;
-  const index = Number.isInteger(part) && (part as number) >= 0 ? (part as number) : 0;
-  return {
-    key,
-    sum,
-    part: Math.min(index, count - 1),
-    parts: count,
-    vault: parseJournalVault(vault),
-  };
-}
 
 /** The `settings` shards of `shared` whose records this machine cannot all see. */
 export interface UnseenSettingsShards {

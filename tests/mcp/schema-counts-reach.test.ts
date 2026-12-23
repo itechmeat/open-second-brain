@@ -54,6 +54,54 @@ const DAY = "Brain/log/2026-05-02.md";
 const event = (at: string, id: string): string =>
   `## ${at}Z - tombstone\n- preference: [[${id}]]\n- reason: done\n`;
 
+test("an event of a declared kind counts by what its block names", async () => {
+  const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
+  const declared = "schema_version: 1\n\nschema:\n  log_event_kinds: [field-visit]\n";
+  const visit = (at: string, id: string): string =>
+    event(at, id).replace("tombstone", "field-visit");
+  pair = privateEntryPair(
+    { "Brain/_brain.yaml": declared, [DAY]: head + visit("10:00:00", "pref-shared") },
+    {
+      "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved: true }),
+      [DAY]: `${head}${visit("10:00:00", "pref-shared")}\n${visit("11:00:00", "pref-closed")}`,
+    },
+  );
+  const explain = { view: "explain_type", token: "field-visit" };
+  for (const args of [{ view: "stats" }, { view: "lint" }, { view: "orphans" }, explain]) {
+    const remote = await remoteAnswers(pair, "schema_inspect", args);
+    expect(remote.withEntry, JSON.stringify(args)).toBe(remote.withoutEntry);
+    expect(remote.withEntry).not.toContain("unused-declaration");
+  }
+  expect(await toolAnswer(pair.withEntry, "schema_inspect", explain)).toContain(
+    '"log_event_kinds":1',
+  );
+  expect(await toolAnswer(pair.withEntry, "schema_inspect", explain, true)).toContain(
+    '"log_event_kinds":2',
+  );
+});
+
+test("an event spelled by hand counts by its own block", async () => {
+  const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
+  const declared = "schema_version: 1\n\nschema:\n  log_event_kinds: [field-visit]\n";
+  // A space before the colon, a bare id, and a tab in the next heading.
+  const shared = "## 10:00:00Z - field-visit\n- preference : pref-shared\n";
+  const closed = "##\t11:00:00Z - field-visit\n- preference : pref-closed\n";
+  pair = privateEntryPair(
+    { "Brain/_brain.yaml": declared, [DAY]: head + shared },
+    {
+      "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved: true }),
+      [DAY]: head + shared + closed,
+    },
+  );
+  const explain = { view: "explain_type", token: "field-visit" };
+  const remote = await remoteAnswers(pair, "schema_inspect", explain);
+  expect(remote.withEntry).toBe(remote.withoutEntry);
+  expect(remote.withEntry).toContain('"log_event_kinds":1');
+  expect(await toolAnswer(pair.withEntry, "schema_inspect", explain, true)).toContain(
+    '"log_event_kinds":2',
+  );
+});
+
 test("a log event about a private rule moves no count of its kind", async () => {
   const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
   pair = privateEntryPair(

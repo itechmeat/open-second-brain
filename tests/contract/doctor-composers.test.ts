@@ -14,9 +14,12 @@ import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import { resolveVault } from "../../src/core/config.ts";
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import * as tools from "../../src/mcp/rule-claims-operations.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -31,6 +34,7 @@ const OWNERS: Readonly<Record<string, Members>> = {
   rules: await openRules().groups(
     "diagnosticReads",
     "diagnosticWork",
+    "dreamScan",
     "pages",
     "pageRecords",
     "preferences",
@@ -40,6 +44,9 @@ const OWNERS: Readonly<Record<string, Members>> = {
   search: await openSearch().diagnostics(),
   upkeep: await openUpkeep().groups("payloads", "staleDependencies", "storageSizes"),
   storeMigration: await openStoreMigration().groups("diagnostics", "report", "sizes"),
+  dream: await openDream().diagnostics(),
+  topics: await openTopics().titles(),
+  decisionModel: await openDecisionModel().groups("config", "egress"),
   links: await openLinkGraph().groups("backlinks", "sessionRefs"),
   notes: { ...notes, markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR },
   settings: { ...(await settings.diagnosticSettings()), ...(await settings.diagnosticSignals()) },

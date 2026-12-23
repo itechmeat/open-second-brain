@@ -63,7 +63,6 @@ import type { RepairConsent } from "../policy/index.ts";
 import type { DoctorRepairPolicy, DoctorWorkPort } from "./check.ts";
 import { requireDoctorHost, requireDoctorPolicy, runDoctor } from "./run.ts";
 import { MARKDOWN_NEUTRALIZE_MODE } from "../text/neutralize-markdown.ts";
-import { scanDanglingWorkruns, WORKRUN_PHASE } from "../../dream/dream-workrun.ts";
 import {
   extractWikilinkRichBodies,
   parseWikilinkRich,
@@ -207,10 +206,10 @@ function isBrokenBrainRef(raw: string, known: ReadonlySet<string>): string | nul
 }
 
 /** The terminal marker line a wal-gap close appends (fresh timestamp). */
-function interruptedMarkerLine(): string {
+function interruptedMarkerLine(policy: DoctorRepairPolicy): string {
   return (
     JSON.stringify({
-      phase: WORKRUN_PHASE.interrupted,
+      phase: policy.WORKRUN_PHASE.interrupted,
       at: new Date().toISOString(),
       reason: "closed by doctor --repair",
     }) + "\n"
@@ -237,16 +236,25 @@ const walGapFixer: Fixer = {
       };
     });
   },
-  preview(vault: string, item: RepairItem): { before: string; after: string } | null {
+  preview(
+    vault: string,
+    item: RepairItem,
+    policy: DoctorRepairPolicy,
+  ): { before: string; after: string } | null {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
     const existing = readFileSync(path, "utf8");
     return {
       before: existing,
-      after: existing + danglingClosePrefix(existing) + interruptedMarkerLine(),
+      after: existing + danglingClosePrefix(existing) + interruptedMarkerLine(policy),
     };
   },
-  apply(vault: string, item: RepairItem): AppliedFix | null {
+  apply(
+    vault: string,
+    item: RepairItem,
+    _platformDirsEnv: PlatformDirsEnv,
+    policy: DoctorRepairPolicy,
+  ): AppliedFix | null {
     const path = join(vault, item.target);
     if (!existsSync(path)) return null;
 
@@ -260,11 +268,13 @@ const walGapFixer: Fixer = {
     try {
       // Re-check under the lock so two concurrent repairs cannot both observe
       // the run as dangling and append duplicate terminal markers (idempotent).
-      if (!scanDanglingWorkruns(vault).some((p) => vaultRelative(p, vault) === item.target)) {
+      if (
+        !policy.scanDanglingWorkruns(vault).some((p) => vaultRelative(p, vault) === item.target)
+      ) {
         return null;
       }
       const existing = readFileSync(path, "utf8");
-      appendFileSync(path, danglingClosePrefix(existing) + interruptedMarkerLine(), "utf8");
+      appendFileSync(path, danglingClosePrefix(existing) + interruptedMarkerLine(policy), "utf8");
       return {
         code: item.code,
         target: item.target,

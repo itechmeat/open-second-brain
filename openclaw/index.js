@@ -497,7 +497,21 @@ var init_note_path = () => {};
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
-var init_time = () => {};
+var FRESHNESS_TRENDS, DEFAULT_TREND_WINDOWS;
+var init_time = __esm(() => {
+  FRESHNESS_TRENDS = Object.freeze([
+    "new",
+    "strengthening",
+    "stable",
+    "weakening",
+    "stale"
+  ]);
+  DEFAULT_TREND_WINDOWS = Object.freeze({
+    recentDays: 30,
+    staleDays: 60,
+    newDays: 14
+  });
+});
 
 // src/core/paths/context.ts
 function instantOf(context) {
@@ -715,14 +729,15 @@ function isRemotelyReadable(pageTags, reach) {
     return true;
   return !pageTags.includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-var REMOTE_DENY_VISIBILITY_TOKEN = "private", LIFECYCLE_STATUS_KEY = "_status", TOMBSTONED_AT_KEY = "tombstoned_at", TOMBSTONE_REASON_KEY = "tombstone_reason", LIFECYCLE_STAMP_KEYS, PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
+var REMOTE_DENY_VISIBILITY_TOKEN = "private", LIFECYCLE_STATUS_KEY = "_status", TOMBSTONED_AT_KEY = "tombstoned_at", TOMBSTONE_REASON_KEY = "tombstone_reason", SUPERSEDED_BY_KEY = "superseded_by", LIFECYCLE_STAMP_KEYS, PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
 var init_visibility = __esm(() => {
   init_transport_reach();
+  init_time();
   LIFECYCLE_STAMP_KEYS = Object.freeze([
     LIFECYCLE_STATUS_KEY,
     TOMBSTONED_AT_KEY,
     TOMBSTONE_REASON_KEY,
-    "superseded_by"
+    SUPERSEDED_BY_KEY
   ]);
   PAGE_LIFECYCLE = Object.freeze({
     draft: "draft",
@@ -810,7 +825,7 @@ var init_scoped_rule_axis = __esm(() => {
 });
 
 // src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES, DREAM_SESSION_WORD = "open-second-brain-dream-session", LINE, DREAM_WORK_TAKE = "dream_work_take", DREAM_WORK_ANSWER = "dream_work_answer", DREAM_WORK_FINISH = "dream_work_finish", DREAM_EXECUTOR_TOOLS;
 var init_session_adapter = __esm(() => {
   SESSION_ADAPTER_ID = Object.freeze({
     claude: "claude",
@@ -827,6 +842,12 @@ var init_session_adapter = __esm(() => {
     SESSION_ADAPTER_ID.grok
   ]);
   SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
+  LINE = new RegExp(`^\\s*${DREAM_SESSION_WORD} (\\S+)`);
+  DREAM_EXECUTOR_TOOLS = Object.freeze([
+    DREAM_WORK_TAKE,
+    DREAM_WORK_ANSWER,
+    DREAM_WORK_FINISH
+  ]);
 });
 
 // src/core/fs/fs-identity.ts
@@ -2110,7 +2131,7 @@ var init_policy_errors = __esm(() => {
 });
 
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10, INSTALL_TOOL_PROFILE_DEFAULT = "full", INSTALL_TOOL_PROFILE_NAMES, BRAIN_INSTALL_DEFAULTS, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10, INSTALL_TOOL_PROFILE_DEFAULT = "full", INSTALL_TOOL_PROFILE_NAMES, BRAIN_INSTALL_DEFAULTS, DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
 var init_policy_vocabulary = __esm(() => {
   init_policy_errors();
   RECOVERABILITY_STATE = Object.freeze({
@@ -2234,6 +2255,20 @@ var init_policy_vocabulary = __esm(() => {
     hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
     tool_profile: INSTALL_TOOL_PROFILE_DEFAULT
   });
+  DREAM_STEP = Object.freeze({
+    scan: "scan",
+    healEnrich: "heal-enrich"
+  });
+  DREAM_STEP_RUNNABLE = Object.freeze([
+    DREAM_STEP.scan,
+    DREAM_STEP.healEnrich
+  ]);
+  DREAM_GATE = Object.freeze({
+    healEnrich: "heal_enrich"
+  });
+  DREAM_GATE_NAMES = Object.freeze([
+    DREAM_GATE.healEnrich
+  ]);
   DEFAULT_SCAN_IDS = Object.freeze([
     "conflicts",
     "dedup",
@@ -2311,6 +2346,7 @@ var init_paths = __esm(() => {
   init_policy_vocabulary();
   init_visibility();
   init_host_memory_facts();
+  init_policy_vocabulary();
   init_policy_vocabulary();
   init_policy_errors();
 });
@@ -5889,6 +5925,35 @@ var init_vault_unexaminable = __esm(() => {
   init_fs();
 });
 
+// src/core/record-path.ts
+function recordRelPathProblem(rel) {
+  if (typeof rel !== "string" || rel === "")
+    return "empty path";
+  if (/[\0\r\n]/.test(rel))
+    return "control character in path";
+  if (rel.includes("\\"))
+    return "backslash in path";
+  if (DRIVE_RE.test(rel))
+    return "drive prefix in path";
+  if (rel.startsWith("/"))
+    return "absolute path";
+  for (const segment of rel.split("/")) {
+    if (segment === "")
+      return "empty path segment";
+    if (/^[. ]+$/.test(segment))
+      return "dot segment in path";
+  }
+  return null;
+}
+function isRecordRelPath(rel) {
+  return recordRelPathProblem(rel) === null;
+}
+var DRIVE_RE;
+var init_record_path = __esm(() => {
+  init_path_safety();
+  DRIVE_RE = /^[A-Za-z]:/;
+});
+
 // src/core/store-engine/atomic.ts
 import { randomBytes as randomBytes3 } from "node:crypto";
 import {
@@ -6433,7 +6498,7 @@ var init_errors = __esm(() => {
   StoreClockDamagedError = class StoreClockDamagedError extends Error {
     path;
     constructor(path) {
-      super(`the saved clock of this device is damaged (${path} does not read as a clock), so nothing ` + "was written: a new record could order before an earlier one. Run `o2b store clock " + "restore` to set it again from the records on this machine");
+      super(`the saved clock of this device is damaged (${path} does not read as a clock), so no new ` + "record is stamped: it could order before an earlier one. Run `o2b store clock " + "restore` to set it again from the records on this machine");
       this.name = "StoreClockDamagedError";
       this.path = path;
     }
@@ -6842,7 +6907,7 @@ function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floo
     }
     const fault = unusableStamp(at);
     if (fault !== null)
-      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
+      throw new RangeError(`no record can be stamped: ${fault}`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}
 `, lock.processId);
     entry = at;
@@ -11006,6 +11071,7 @@ function isDeviceSwitched(store, deviceId, dirs) {
 var DEVICE_SWITCHED_KIND = "device-switched", DEVICE_UNSWITCHED_KIND = "device-unswitched", MIGRATION_STREAM = "settings";
 var init_switch_facts = __esm(() => {
   init_constants();
+  init_record_path();
   init_device_retirement();
   init_envelope2();
   init_newest_records();
@@ -11893,6 +11959,10 @@ function processAlive(pid) {
     return error.code === "EPERM";
   }
 }
+var RUNNING_PROCESS;
+var init_process_alive = __esm(() => {
+  RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });
+});
 
 // src/core/runtime/process-identity.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
@@ -11956,7 +12026,9 @@ function processStartIdentity(pid, timeoutMs = QUERY_TIMEOUT_MS) {
   return identity;
 }
 var QUERY_TIMEOUT_MS = 15000, STAT_STARTTIME_INDEX = 19, own;
-var init_process_identity = () => {};
+var init_process_identity = __esm(() => {
+  init_process_alive();
+});
 
 // src/core/store/holder-liveness.ts
 function identitiesNameTwoProcesses(recorded, current) {
@@ -12169,6 +12241,7 @@ var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
+  init_process_alive();
   init_process_identity();
   HOLDER_PROBES = {
     alive: (pid) => processAlive(pid),
@@ -13415,10 +13488,11 @@ function boundaryOf(view, partition, stream) {
   }
   return out;
 }
-var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", LAST_DATE_MS = 8640000000000000, active = null;
+var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", LAST_DATE_MS, active = null;
 var init_read_view = __esm(() => {
   init_constants();
   init_store_engine();
+  LAST_DATE_MS = Date.UTC(1e4, 0, 1) - 1;
 });
 
 // src/core/store/read/viewed-read.ts
@@ -13882,35 +13956,6 @@ var init_dual_write_records = __esm(() => {
   });
 });
 
-// src/core/record-path.ts
-function recordRelPathProblem(rel) {
-  if (typeof rel !== "string" || rel === "")
-    return "empty path";
-  if (/[\0\r\n]/.test(rel))
-    return "control character in path";
-  if (rel.includes("\\"))
-    return "backslash in path";
-  if (DRIVE_RE.test(rel))
-    return "drive prefix in path";
-  if (rel.startsWith("/"))
-    return "absolute path";
-  for (const segment of rel.split("/")) {
-    if (segment === "")
-      return "empty path segment";
-    if (/^[. ]+$/.test(segment))
-      return "dot segment in path";
-  }
-  return null;
-}
-function isRecordRelPath(rel) {
-  return recordRelPathProblem(rel) === null;
-}
-var DRIVE_RE;
-var init_record_path = __esm(() => {
-  init_path_safety();
-  DRIVE_RE = /^[A-Za-z]:/;
-});
-
 // src/core/store/lane-records.ts
 function isLaneEntryId(value) {
   return typeof value === "string" && value.trim() !== "" && value.length <= LANE_ENTRY_ID_MAX && isRecordRelPath(value);
@@ -14185,6 +14230,7 @@ var init_process_lock = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
   init_lock_wait_allowance();
+  init_process_alive();
   init_process_identity();
   init_local_lock();
   HOLDER_PROBES2 = {

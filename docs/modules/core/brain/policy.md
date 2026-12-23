@@ -8,6 +8,8 @@ The handle also carries the members `core/rules` takes from its callers, stated 
 
 The read group `settingsImport` holds what the store migration takes from its caller to import the settings files of a vault: `BRAIN_YAML_KEYS`, `brainConfigKey`, `brainKeyHome`, `DEFAULT_BRAIN_CONFIG`, `PERMISSIONS_DOCUMENT_REL`, `PERMISSIONS_DOCUMENT_SETTING`, `legacyPermissionsConflict` and `storedPermissionsText`. It loads no settings writer, and `DEFAULT_BRAIN_CONFIG` is the binding of the group `settings`.
 
+The read group `dreamSettings` holds what a dream pass reads of the settings, `loadBrainConfig` and `resolveGuardrails`; it loads no settings writer, and the door adds the type `PolicyDreamSettingsGroup`.
+
 Three read groups serve `core/upkeep` and the checks of a brain, and load no settings writer, ledger, freeze or binding: `upkeepSettings` with the readers of the settings, what the strict read of the storage block needs and the cut of an output, `diagnosticSettings` with the readers of the settings and the permissions document, and `diagnosticSignals` with the codes of the repairs and the next step of a finding. The scope group also carries `walkVaultScopePaths`, and the settings group `setBrainSettingAt` and `unsetBrainSettingAt`, which take an explicit write context. The door adds the types `PolicyUpkeepSettingsGroup`, `PolicyDiagnosticSettingsGroup` and `PolicyDiagnosticSignalsGroup` and no value.
 
 ## State

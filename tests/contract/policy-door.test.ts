@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -18,7 +19,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "policy", "index.ts");
 
 interface Forwarded {
@@ -42,6 +42,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "PolicyScopeGroup",
       "PolicySettingReadsGroup",
       "PolicySettingsImportGroup",
+      "PolicyDreamSettingsGroup",
       "PolicyUpkeepSettingsGroup",
       "RulePolicyPort",
     ],
@@ -85,7 +86,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 36;
+const TYPE_COUNT = 37;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -180,6 +181,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "storedPermissionsText",
   ],
   checkpoint: ["throwIfAborted"],
+  dreamSettings: ["loadBrainConfig", "resolveGuardrails"],
   upkeepSettings: [
     "BRAIN_STORAGE_DEFAULTS",
     "KeyIndexCollector",
@@ -251,11 +253,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 const MISSING_EXPORT = [2305, 2724];
 const doorSpecifier = JSON.stringify(DOOR);
 
@@ -281,7 +278,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -340,7 +337,7 @@ describe("the door of core/brain/policy", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();
@@ -514,6 +511,7 @@ describe("the door of core/brain/policy", () => {
         "settingReads",
         "settingsImport",
         "checkpoint",
+        "dreamSettings",
         "upkeepSettings",
         "diagnosticSettings",
         "diagnosticSignals",

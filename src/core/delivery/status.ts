@@ -74,7 +74,12 @@ import { storeLogDays, withLogReadPass } from "../brain/log-days.ts";
 import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntriesAtReach, recordRefs } from "../brain/log-events-at-reach.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
-import { listLogDates, parseLogFileName, readLogDay } from "../brain/log-jsonl.ts";
+import {
+  listLogDates,
+  listLogShardFiles,
+  parseLogFileName,
+  readLogDay,
+} from "../brain/log-jsonl.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { parseSignal, parseStoreSignal } from "../rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";
@@ -546,10 +551,12 @@ function statusLog(vault: string | null, refs?: ArtifactRefView): StatusLog | nu
   }
   const root = legacyVaultOf(vault, "statusLog");
   if (!existsSync(brainDirs(root).log)) return null;
+  // Listed once: a reader of many days would list the folder again for each.
+  const shards = listLogShardFiles(root);
   return {
-    dates: listLogDates(root),
+    dates: [...new Set(shards.map((shard) => shard.date))].toSorted(),
     day: (date) => {
-      const { entries, warnings } = readLogDay(root, date);
+      const { entries, warnings } = readLogDay(root, date, shards);
       const shown = shownEntries(entries, refs);
       const withheld = entries.length > 0 && shown.length === 0 && warnings.length === 0;
       return { entries: shown, warnings, withheld };

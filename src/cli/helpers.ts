@@ -17,6 +17,7 @@ import type {
   SearchGroupsOf,
 } from "../core/search/index.ts";
 import type { OwnerCopies } from "../core/store-migration/index.ts";
+import type { DreamPassMigration } from "../core/upkeep/index.ts";
 import type { TransitionImport } from "../core/view/auto-render.ts";
 
 export const NO_VAULT_ERROR =
@@ -279,6 +280,14 @@ export async function transitionImport(): Promise<TransitionImport> {
   const { openStoreMigration } = await import("../core/store-migration/index.ts");
   const { runAutoTransition } = await openStoreMigration().transition();
   return { preferenceText, runAutoTransition };
+}
+
+/** What a live dream pass takes of the store migration: {@link transitionImport} and the repair of misfiled lane ids. */
+export async function dreamTransitionImport(): Promise<DreamPassMigration> {
+  const transition = await transitionImport();
+  const { openStoreMigration } = await import("../core/store-migration/index.ts");
+  const { repairLaneEntryIds } = await openStoreMigration().laneRepair();
+  return { ...transition, repairLaneEntryIds };
 }
 
 /** The stderr line naming the notes an export left out as pages of the human view. */

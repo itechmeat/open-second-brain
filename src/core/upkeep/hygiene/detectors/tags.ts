@@ -47,7 +47,7 @@ import { join } from "node:path";
 
 import { listVaultNotePaths, parseFrontmatterText } from "../../../vault.ts";
 import { extractTagValues, stripCode } from "../../../text/index.ts";
-import { hygieneFindingId } from "./id.ts";
+import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /**
@@ -132,11 +132,11 @@ function compareStrings(a: string, b: string): number {
 
 export function detectTags(
   vault: string,
-  visible: HygieneDetectorContext["visible"] = undefined,
+  ctx: Pick<HygieneDetectorContext, "readable" | "visible"> = {},
 ): ReadonlyArray<HygieneFinding> {
   // A finding names every page of its group, so one the caller may not read
   // is left out before the pages are grouped.
-  const notes = listVaultNotePaths(vault).filter((path) => visible?.(path) ?? true);
+  const notes = listVaultNotePaths(vault).filter((path) => walkedPageShown(ctx, path));
   const documents = notes.map((path) => collectDocumentTags(vault, path));
 
   // Vault-wide aggregates, keyed for the three finding classes.

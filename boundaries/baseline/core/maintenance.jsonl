@@ -1,4 +1,5 @@
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/brain/secrets/owner-protection.ts"}
+{"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/dream/owner/gate.ts"}
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/auto-removal-notice.ts"}
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/auto-state.ts"}
 {"rule":"D1","file":"src/core/maintenance/ensure-current.ts","target":"src/core/store-migration/gate-state.ts"}

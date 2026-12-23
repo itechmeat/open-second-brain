@@ -32,8 +32,8 @@ export const APALACHE_VERSION = "0.62.4";
 
 /**
  * How long one check may run, the same for every check. A check that
- * reaches it ends `INCONCLUSIVE` and fails the run; it is never run
- * again. Raising it is a contract change under rule 7 of
+ * reaches it is stopped with every process it started, ends
+ * `INCONCLUSIVE` and fails the run by name; it is never run again. Raising it is a contract change under rule 7 of
  * `docs/verification.md`, and the budget of rule 13 has to hold with it.
  */
 export const CHECK_TIMEOUT_MS = 360_000;
@@ -91,6 +91,8 @@ export interface CheckResult {
   readonly actual: Word;
   readonly expected: Word;
   readonly durationMs: number;
+  /** The limit in milliseconds the check was stopped at, or `null` when it ended by itself. */
+  readonly stoppedAtMs: number | null;
   /** Set only when `actual` is not `expected`. */
   readonly evidence: CheckEvidence | null;
 }
@@ -140,6 +142,7 @@ export async function runChecks(
   protocols: ReadonlyArray<Protocol>,
   checker: Checker,
   env: Readonly<Record<string, string>>,
+  timeoutMs: number = CHECK_TIMEOUT_MS,
 ): Promise<CheckResult[]> {
   const scratch = mkdtempSync(join(tmpdir(), "o2b-verify-"));
   const results: CheckResult[] = [];
@@ -164,14 +167,15 @@ export async function runChecks(
             itfPath,
             cwd,
             env,
-            timeoutMs: CHECK_TIMEOUT_MS,
+            timeoutMs,
           });
         } catch (error) {
           outcome = { exitCode: null, stdout: "", stderr: (error as Error).message };
         }
         const actual = wordOf(outcome, check.name, itfPath);
         const evidence = actual === EXPECTED[check.kind] ? null : evidenceOf(outcome, itfPath);
-        results.push(resultOf(check, actual, started, evidence));
+        const stoppedAtMs = outcome.timedOut === true ? timeoutMs : null;
+        results.push(resultOf(check, actual, started, stoppedAtMs, evidence));
       }
     }
   } finally {
@@ -195,6 +199,7 @@ function resultOf(
   check: Check,
   actual: Word,
   started: number,
+  stoppedAtMs: number | null,
   evidence: CheckEvidence | null,
 ): CheckResult {
   return {
@@ -206,6 +211,7 @@ function resultOf(
     actual,
     expected: EXPECTED[check.kind],
     durationMs: Math.round(performance.now() - started),
+    stoppedAtMs,
     evidence,
   };
 }
@@ -216,7 +222,8 @@ export function mismatchesOf(results: ReadonlyArray<CheckResult>): string[] {
     .filter((result) => result.actual !== result.expected)
     .map(
       (result) =>
-        `${result.protocol}/${result.id}: expected ${result.expected}, got ${result.actual}`,
+        `${result.protocol}/${result.id}: expected ${result.expected}, got ${result.actual}` +
+        (result.stoppedAtMs === null ? "" : ` (stopped at its limit of ${result.stoppedAtMs} ms)`),
     );
 }
 
@@ -254,6 +261,8 @@ export interface RunnerOptions {
   readonly checker: Checker;
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly quintVersion: string;
+  /** The limit of one check; {@link CHECK_TIMEOUT_MS} when not given, as in every run of the command. */
+  readonly timeoutMs?: number;
 }
 
 /** Validate the selection, run it and give the exit code with the report. */
@@ -271,7 +280,7 @@ export async function runVerification(
     try {
       readProtocol(options.root, selectProtocols(options.root, SAMPLE_PROTOCOL)[0]!);
       const protocol = prepareSelfTest(options.root, scratch);
-      const checks = await runChecks([protocol], options.checker, env);
+      const checks = await runChecks([protocol], options.checker, env, options.timeoutMs);
       const mismatches = mismatchesOf(checks);
       const passed = selfTestPassed(checks);
       return { exitCode: passed ? 0 : 1, report: { ...base, checks, mismatches, error: null } };
@@ -282,7 +291,7 @@ export async function runVerification(
   const protocols = selectProtocols(options.root, options.only).map((name) =>
     readProtocol(options.root, name),
   );
-  const checks = await runChecks(protocols, options.checker, env);
+  const checks = await runChecks(protocols, options.checker, env, options.timeoutMs);
   const mismatches = mismatchesOf(checks);
   return {
     exitCode: mismatches.length === 0 ? 0 : 1,

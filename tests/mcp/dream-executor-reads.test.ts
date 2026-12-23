@@ -5,21 +5,19 @@
  * change another writer makes while an item is out is seen exactly as a
  * fresh read sees it.
  */
+import { closedProduceSpec, readTopicQuestionState } from "../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
-import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/paths/index.ts";
 import { produceWork } from "../../src/core/dream/queue/queue.ts";
 import { readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import { createDreamRun, readDreamRunCalls } from "../../src/core/dream/queue/run-record.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
-import {
-  closedProduceSpec,
-  closedQuestion,
-  readTopicQuestionState,
-} from "../../src/core/topics/decide-operations.ts";
+import { closedQuestion } from "../../src/core/topics/decide-operations.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../src/mcp/dream-executor.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
+import { testDreamExecutor, testDreamOperations } from "../helpers/dream-operations.ts";
 
 let f: ClosedFixture;
 const PINNED = ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"] as const;
@@ -56,6 +54,8 @@ function server(): DreamExecutorServer {
   });
   lastRun = run.record.run;
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    dream: testDreamExecutor,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,
     vault: null,

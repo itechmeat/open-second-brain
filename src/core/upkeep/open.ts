@@ -57,10 +57,13 @@ export interface UpkeepLaneStateGroup
     Pick<typeof import("./maintenance/custom-task-id.ts"), "isCustomLaneTask"> {}
 
 /** The steps a dream pass takes from its host, the heal step among them. */
-export interface UpkeepDreamStepsGroup extends Pick<
-  typeof import("./maintenance/dream-pass-steps.ts"),
-  "dreamPassHost" | "dreamPassHostAtStart"
-> {}
+export interface UpkeepDreamStepsGroup
+  extends
+    Pick<
+      typeof import("./maintenance/dream-pass-steps.ts"),
+      "dreamPassHost" | "dreamPassHostAtStart" | "dreamPassHostFor"
+    >,
+    Pick<typeof import("./heal-run.ts"), "runHealEnrichment"> {}
 
 /** The maintenance actions a digest and a summary propose, and their order. */
 export interface UpkeepActionsGroup
@@ -315,10 +318,15 @@ export function openUpkeep(): UpkeepHandle {
       };
     },
     async dreamSteps(): Promise<UpkeepDreamStepsGroup> {
-      const dreamPassSteps = await import("./maintenance/dream-pass-steps.ts");
+      const [dreamPassSteps, healRun] = await Promise.all([
+        import("./maintenance/dream-pass-steps.ts"),
+        import("./heal-run.ts"),
+      ]);
       return {
         dreamPassHost: dreamPassSteps.dreamPassHost,
         dreamPassHostAtStart: dreamPassSteps.dreamPassHostAtStart,
+        dreamPassHostFor: dreamPassSteps.dreamPassHostFor,
+        runHealEnrichment: healRun.runHealEnrichment,
       };
     },
     async actions(): Promise<UpkeepActionsGroup> {

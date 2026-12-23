@@ -11,6 +11,8 @@
 
 import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { loadDreamStatusOperations } from "../../src/core/dream/pass-operations.ts";
+import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../src/core/dream/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
@@ -23,7 +25,11 @@ import type {
   PreferencePagePolicy,
   RepairLinkPolicy,
 } from "../../src/core/brain/link-graph/index.ts";
-import type { RuleCallerPort, RulesUpkeepWorkGroup } from "../../src/core/rules/index.ts";
+import type {
+  RuleCallerPort,
+  RulesDreamScanGroup,
+  RulesUpkeepWorkGroup,
+} from "../../src/core/rules/index.ts";
 import type {
   DeadLetterPort,
   HygieneMembersPort,
@@ -70,6 +76,7 @@ const claims = await openClaims().groups(
   "schemaPack",
 );
 const rules = await openRules().groups(
+  "dreamScan",
   "evidence",
   "gates",
   "pageRecords",
@@ -125,6 +132,8 @@ export const testMarkerGrammar: MarkerGrammarPort = {
   markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
 };
 
+const dreamStatus = await loadDreamStatusOperations();
+
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
 
 /** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
@@ -153,6 +162,9 @@ export const testRulePolicy: RuleCallerPort &
   NotesPortOperations &
   MarkerGrammarPort &
   LinkGraphCallerOperations &
+  RulesDreamScanGroup &
+  DreamDecisionReads &
+  DreamOwnerStatusReads &
   HygieneMembersPort &
   RulesUpkeepWorkGroup &
   DeadLetterPort &
@@ -209,6 +221,10 @@ export const testRulePolicy: RuleCallerPort &
   collectKnownSessionIds: linkGraph.collectKnownSessionIds,
   scanOrphanedSessionRefs: linkGraph.scanOrphanedSessionRefs,
   signalPageRaw: rules.signalPageRaw,
+  buildChainLookup: rules.buildChainLookup,
+  legacyMemoryPage: rules.legacyMemoryPage,
+  parseSignalPage: rules.parseSignalPage,
+  storeMemoryPages: rules.storeMemoryPages,
   memoryPageExists: rules.memoryPageExists,
   rewriteStorePreference: rules.rewriteStorePreference,
   storePreferencePages: rules.storePreferencePages,
@@ -246,6 +262,11 @@ export const testRulePolicy: RuleCallerPort &
   stageForReview: notes.stageForReview,
   validateArtifact: notes.validateArtifact,
   walkMarkdownFiles: notes.walkMarkdownFiles,
+  decisionModelModeFor: dreamStatus.decisions.decisionModelModeFor,
+  decisionThresholdsPathFor: dreamStatus.decisions.decisionThresholdsPathFor,
+  mayShareRecord: dreamStatus.decisions.mayShareRecord,
+  resolveDecisionModelConfig: dreamStatus.decisions.resolveDecisionModelConfig,
+  loadBrainConfig: dreamStatus.settings.loadBrainConfig,
 };
 
 /** What an applied note of the review queue asks its caller for. */

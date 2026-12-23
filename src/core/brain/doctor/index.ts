@@ -17,11 +17,13 @@ export type {
   DoctorSemanticGroup,
 } from "./open.ts";
 export type {
+  DoctorDreamPort,
   DoctorMigrationPort,
   DoctorPolicy,
   DoctorReadsPort,
   DoctorRepairPolicy,
   DoctorRepairPort,
+  DoctorTopicsPort,
   DoctorUpkeepPort,
 } from "./check.ts";
 export type { EntityAliasVerdictPort } from "./entity-alias-verdicts.ts";

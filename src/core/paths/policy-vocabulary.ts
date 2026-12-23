@@ -681,6 +681,53 @@ export const MINED_KEY_MAX_LENGTH = 200;
 /** The refusal code every vault-adapter surface uses without a vault. */
 export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";
 
+// ----- Daily pass ------------------------------------------------------------
+
+/** The units of dream work that are provably runnable on their own. */
+export const DREAM_STEP = Object.freeze({
+  scan: "scan",
+  healEnrich: "heal-enrich",
+} as const);
+
+export type DreamStep = (typeof DREAM_STEP)[keyof typeof DREAM_STEP];
+
+/** Canonical order the refusal message lists the runnable steps in. */
+export const DREAM_STEP_RUNNABLE: ReadonlyArray<DreamStep> = Object.freeze([
+  DREAM_STEP.scan,
+  DREAM_STEP.healEnrich,
+]);
+
+/**
+ * Gate names an operator may override, keyed by the field they set on
+ * the overrides of one run. Deliberately closed: a general config
+ * overlay would let any resolved key be replaced for one run, which is
+ * far more surface than the single boolean switch that motivated this.
+ */
+export const DREAM_GATE = Object.freeze({
+  healEnrich: "heal_enrich",
+} as const);
+
+export type DreamGateName = (typeof DREAM_GATE)[keyof typeof DREAM_GATE];
+
+/** Canonical order every refusal lists the known gates in. */
+export const DREAM_GATE_NAMES: ReadonlyArray<DreamGateName> = Object.freeze([
+  DREAM_GATE.healEnrich,
+]);
+
+/** The error code of a live pass refused on a device that is not the owner. */
+export const DREAM_NOT_OWNER_CODE = "dream_not_owner";
+
+/** The code a staged action answers with while windows are behind. */
+export const DREAM_REPLAY_BEHIND_CODE = "dream_replay_behind";
+
+/** New facts since the last rollup that trigger a fact -> rollup step. */
+export const DEFAULT_FACT_ROLLUP_THRESHOLD = 20;
+/** New fact-rollups since the last rollup that trigger a rollup -> identity step. */
+export const DEFAULT_ROLLUP_IDENTITY_THRESHOLD = 5;
+
+/** How alike two rules read before the digest suggests to merge them, and the floor of a cross-topic promotion. */
+export const JACCARD_MERGE_SUGGEST_THRESHOLD = 0.6;
+
 // ----- Brain settings --------------------------------------------------------
 
 /** Schema versions this build understands. Bump on incompatible changes. */

@@ -1,3 +1,4 @@
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet questions in the full digest, for a local reader only
@@ -15,7 +16,7 @@ import { join } from "node:path";
 
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../../src/core/graph/transport-reach.ts";
 import { readLaneText } from "../../../src/core/store/lane-pages.ts";
 import { cmdBrainDigest } from "../../../src/cli/brain/verbs/digest.ts";
@@ -44,6 +45,7 @@ function quietBoard(prefix: string, count: number): { d: DreamEnv; ids: string[]
     card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`),
   );
   runBoardDreamStep({
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

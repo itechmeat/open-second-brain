@@ -1,0 +1,165 @@
+/**
+ * The topics handle: the operations over the topics of the configured
+ * store, in groups loaded on demand.
+ *
+ * `openTopics()` is synchronous, reads nothing and holds no state. Every
+ * group loads its own files at the point where a caller needs them, so
+ * loading the door loads only the door, this opener and the vocabulary a
+ * table reads.
+ *
+ * What the topics take from the dream and the decision model is loaded by
+ * three members: `loadTopicPassOperations`, `loadTopicReviewOperations` and
+ * `registerTopicWork`. A caller awaits one before it reads or writes
+ * anything and passes the set to the operation; an operation called without
+ * a member refuses by its name (`requireOperationFacts` of the paths door).
+ */
+
+/** The group `actions`: what the topic commands and tools run. */
+export interface TopicsActionsGroup
+  extends
+    Pick<typeof import("./actions.ts"), "TopicActionError" | "runTopicAction">,
+    Pick<typeof import("./verdicts.ts"), "loadTopicReviewOperations">,
+    Pick<typeof import("./write.ts"), "TopicWriteError" | "topicRefusalCode"> {}
+
+/** The group `note`: a note written into a topic it names. */
+export interface TopicsNoteGroup extends Pick<
+  typeof import("./note-topic.ts"),
+  "NoteTopicError" | "attachNoteToTopic" | "planNoteTopic"
+> {}
+
+/** The group `review`: the topic section of the digest. */
+export interface TopicsReviewGroup
+  extends
+    Pick<typeof import("./review.ts"), "readTopicReview" | "renderTopicReview">,
+    Pick<typeof import("./verdicts.ts"), "loadTopicReviewOperations"> {}
+
+/** The group `questions`: the closed questions a pass asks before it plans. */
+export interface TopicsQuestionsGroup extends Pick<
+  typeof import("./decide-auto.ts"),
+  "decideBudgetWithin" | "loadTopicPassOperations" | "prepareClosedQuestions"
+> {}
+
+/** The group `step`: the topic step of the daily pass. */
+export interface TopicsStepGroup extends Pick<
+  typeof import("./dream-topic-step.ts"),
+  "topicDreamPassStep"
+> {}
+
+/** The group `work`: the topic operations, registered where a surface reads the work queue. */
+export interface TopicsWorkGroup extends Pick<
+  typeof import("./decide-operations.ts"),
+  "registerTopicWork"
+> {}
+
+/** The group `titles`: the titles of the private decision pages, as the doctor reads them. */
+export interface TopicsTitlesGroup extends Pick<
+  typeof import("./decision-titles.ts"),
+  "isDecisionPageInput" | "pageReadComplete" | "privateDecisionTitlesOf"
+> {}
+
+/** The groups of the handle by name. */
+export interface TopicsGroups {
+  readonly actions: TopicsActionsGroup;
+  readonly note: TopicsNoteGroup;
+  readonly review: TopicsReviewGroup;
+  readonly questions: TopicsQuestionsGroup;
+  readonly step: TopicsStepGroup;
+  readonly work: TopicsWorkGroup;
+  readonly titles: TopicsTitlesGroup;
+}
+
+/** The name of a group of the handle. */
+export type TopicsGroupName = keyof TopicsGroups;
+
+type Intersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void
+  ? I
+  : never;
+
+/** The members of several groups in one object. */
+export type TopicsGroupsOf<K extends TopicsGroupName> = Intersection<TopicsGroups[K]>;
+
+/** The topics handle: one loader per group, and the members of several groups at once. */
+export interface TopicsHandle {
+  actions(): Promise<TopicsActionsGroup>;
+  note(): Promise<TopicsNoteGroup>;
+  review(): Promise<TopicsReviewGroup>;
+  questions(): Promise<TopicsQuestionsGroup>;
+  step(): Promise<TopicsStepGroup>;
+  work(): Promise<TopicsWorkGroup>;
+  titles(): Promise<TopicsTitlesGroup>;
+  /** Load the named groups together and return their members in one object. */
+  groups<K extends TopicsGroupName>(...names: ReadonlyArray<K>): Promise<TopicsGroupsOf<K>>;
+}
+
+export function openTopics(): TopicsHandle {
+  const handle: TopicsHandle = {
+    async actions(): Promise<TopicsActionsGroup> {
+      const [actions, verdicts, write] = await Promise.all([
+        import("./actions.ts"),
+        import("./verdicts.ts"),
+        import("./write.ts"),
+      ]);
+      return {
+        TopicActionError: actions.TopicActionError,
+        runTopicAction: actions.runTopicAction,
+        loadTopicReviewOperations: verdicts.loadTopicReviewOperations,
+        TopicWriteError: write.TopicWriteError,
+        topicRefusalCode: write.topicRefusalCode,
+      };
+    },
+    async note(): Promise<TopicsNoteGroup> {
+      const noteTopic = await import("./note-topic.ts");
+      return {
+        NoteTopicError: noteTopic.NoteTopicError,
+        attachNoteToTopic: noteTopic.attachNoteToTopic,
+        planNoteTopic: noteTopic.planNoteTopic,
+      };
+    },
+    async review(): Promise<TopicsReviewGroup> {
+      const [review, verdicts] = await Promise.all([
+        import("./review.ts"),
+        import("./verdicts.ts"),
+      ]);
+      return {
+        loadTopicReviewOperations: verdicts.loadTopicReviewOperations,
+        readTopicReview: review.readTopicReview,
+        renderTopicReview: review.renderTopicReview,
+      };
+    },
+    async questions(): Promise<TopicsQuestionsGroup> {
+      const decideAuto = await import("./decide-auto.ts");
+      return {
+        decideBudgetWithin: decideAuto.decideBudgetWithin,
+        loadTopicPassOperations: decideAuto.loadTopicPassOperations,
+        prepareClosedQuestions: decideAuto.prepareClosedQuestions,
+      };
+    },
+    async step(): Promise<TopicsStepGroup> {
+      const dreamTopicStep = await import("./dream-topic-step.ts");
+      return {
+        topicDreamPassStep: dreamTopicStep.topicDreamPassStep,
+      };
+    },
+    async work(): Promise<TopicsWorkGroup> {
+      const decideOperations = await import("./decide-operations.ts");
+      return {
+        registerTopicWork: decideOperations.registerTopicWork,
+      };
+    },
+    async titles(): Promise<TopicsTitlesGroup> {
+      const decisionTitles = await import("./decision-titles.ts");
+      return {
+        isDecisionPageInput: decisionTitles.isDecisionPageInput,
+        pageReadComplete: decisionTitles.pageReadComplete,
+        privateDecisionTitlesOf: decisionTitles.privateDecisionTitlesOf,
+      };
+    },
+    async groups<K extends TopicsGroupName>(
+      ...names: ReadonlyArray<K>
+    ): Promise<TopicsGroupsOf<K>> {
+      const loaded = await Promise.all(names.map((name) => handle[name]()));
+      return Object.assign({}, ...loaded) as TopicsGroupsOf<K>;
+    },
+  };
+  return handle;
+}

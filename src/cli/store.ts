@@ -19,11 +19,13 @@
  * again when its file is damaged (`store-clock.ts`).
  */
 
+import { openDream } from "../core/dream/index.ts";
 import {
   ConfigReadError,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  machinePlace,
 } from "../core/config.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../core/store/constants.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../core/store/fresh-switch.ts";
@@ -50,7 +52,6 @@ import {
 import { newUlid } from "../core/store/ulid.ts";
 import { claimViewWriter } from "../core/view/writer.ts";
 import { isStoreOnly } from "../core/store/store-only.ts";
-import { claimDreamOwnerOnCreate } from "../core/dream/owner/create.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 import { cmdStoreDevice, STORE_DEVICE_USAGE } from "./store-device.ts";
@@ -124,7 +125,7 @@ function renderResult(result: InitStoreResult): string {
   );
 }
 
-function cmdStoreInit(argv: ReadonlyArray<string>): number {
+async function cmdStoreInit(argv: ReadonlyArray<string>): Promise<number> {
   let partitions: StorePartition[];
   let configPath: string | undefined;
   let json: boolean;
@@ -146,6 +147,8 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
     return STORE_EXIT.usage;
   }
 
+  // Loaded before the store is made: nothing loads between its first and last write.
+  const { claimDreamOwnerOnCreate } = await openDream().creation();
   try {
     const { root } = resolveConfiguredStoreRoot(configPath);
     const result = initStoreEngine(
@@ -163,7 +166,7 @@ function cmdStoreInit(argv: ReadonlyArray<string>): number {
     // vault that still holds a legacy tree is an existing brain (design D5).
     const dreamOwner =
       viewWriter !== null && result.partitions.includes("shared") && isNewBrain(configPath)
-        ? claimDreamOwnerOnCreate(root, configPath)
+        ? claimDreamOwnerOnCreate(root, machinePlace(configPath))
         : null;
     const freshSwitch = recordFreshSwitch(configPath);
     const lines = [renderResult(result)];

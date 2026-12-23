@@ -38,6 +38,7 @@ const OWNED: Omit<DoctorHost, "migrationSite"> = {
   readDeviceId: config.readDeviceId,
   resolveAgentName: config.resolveAgentName,
   resolveAutoLegacyRemoval: config.resolveAutoLegacyRemoval,
+  machinePlace: config.machinePlace,
   resolveRecallInjectEnabled: config.resolveRecallInjectEnabled,
   permissionWarningSinkFor,
   derivedStoreGitState,

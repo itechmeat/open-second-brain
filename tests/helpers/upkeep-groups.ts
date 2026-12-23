@@ -35,7 +35,12 @@ export const UPKEEP_GROUPS: Readonly<
     "./maintenance/custom-task-id.ts": ["isCustomLaneTask"],
   },
   dreamSteps: {
-    "./maintenance/dream-pass-steps.ts": ["dreamPassHost", "dreamPassHostAtStart"],
+    "./maintenance/dream-pass-steps.ts": [
+      "dreamPassHost",
+      "dreamPassHostAtStart",
+      "dreamPassHostFor",
+    ],
+    "./heal-run.ts": ["runHealEnrichment"],
   },
   actions: {
     "./maintenance/collect.ts": [
@@ -123,6 +128,7 @@ export const UPKEEP_TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "./maintenance/action-scorer.ts": ["ActionInputs"],
   "./maintenance/collect.ts": ["MaintenanceCollectPolicy"],
   "./maintenance/lane-tasks.ts": ["LaneTaskBuildOptions"],
+  "./maintenance/dream-pass-steps.ts": ["DreamPassMigration"],
   "./maintenance/lane.ts": ["DailyWindow", "LaneTaskId", "MaintenanceTaskResult"],
   "./maintenance/relink-anchors-task.ts": ["RelinkAnchorsReport"],
   "./dead-letter-recovery.ts": ["DeadLetterRecoveryItemVerdict", "StagedSignalsPort"],

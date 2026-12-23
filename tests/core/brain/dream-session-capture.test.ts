@@ -13,7 +13,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { DREAM_RUN_ENV, dreamSessionLine } from "../../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV, dreamSessionLine } from "../../../src/core/paths/index.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-lifecycle.ts";

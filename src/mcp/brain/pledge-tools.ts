@@ -47,16 +47,18 @@ import {
 } from "../../core/claims/entities/status-scope.ts";
 import { MCPError } from "../protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coerceStr, coerceStrList, unknownOperationError } from "../coerce.ts";
 import { entityIdsShown } from "./entity-tools.ts";
 import {
-  namesNoPage,
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   type ReadablePredicate,
+  recordedRefShown,
 } from "./reach-readable.ts";
+import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { vaultRelativeSafe, wrapToolErrors } from "./shared.ts";
 import { isRecord } from "./intake-args.ts";
 import { laneVault, vaultForNoteAction } from "./lane-vault.ts";
@@ -167,10 +169,11 @@ export function pledgesReadable(ctx: ServerContext): ReadablePredicate | undefin
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
+  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
   return readableWithPledgeSource(
     vault,
     readable,
-    (source) => readable(source) || namesNoPage(vault, source),
+    recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal)),
   );
 }
 

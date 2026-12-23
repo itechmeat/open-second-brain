@@ -14,7 +14,8 @@ import type {
   BrainRecallConfig,
 } from "../../types.ts";
 import { BrainConfigError } from "../../../paths/index.ts";
-import { describe, requirePositiveInteger } from "../field-checks.ts";
+import { describe } from "../../../text/index.ts";
+import { requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const HYGIENE_KEYS = ["resolver_cmd", "dedup_threshold"] as const;

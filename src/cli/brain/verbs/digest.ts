@@ -6,6 +6,7 @@ import {
   reportSnapshotsEnabled,
 } from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
 import {
   brainVerbContext,
@@ -56,6 +57,9 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     const until = untilDate ?? new Date();
     sinceDate = new Date(until.getTime() - windowDays * 24 * 60 * 60 * 1000);
   }
+  const { openTopics } = await import("../../../core/topics/index.ts");
+  const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
+    await openTopics().review();
   const opts: RenderDigestOptions = {
     policy: {
       ...(await openRulePolicy()),
@@ -63,6 +67,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
       ...(await mergedLinkOperations()),
     },
     storePagesIn,
+    topicReview: { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) },
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),
     format: flags["json"] ? "json" : "markdown",
@@ -76,6 +81,7 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   try {
     result = renderDigest(vault, opts, defaultConfigPath());
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return fail(`digest failed: ${(exc as Error).message ?? exc}`);
   }
 

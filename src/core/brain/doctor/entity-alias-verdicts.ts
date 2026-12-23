@@ -64,6 +64,12 @@ function entitySide(
  */
 export interface EntityAliasVerdictOptions extends AdvisoryDecisionOptions {
   readonly markSource: PlatformDirsEnv;
+  /**
+   * The records the warnings were taken over, as the entity check asked it:
+   * the candidates are capped, so over other records a reported pair may be
+   * missing here.
+   */
+  readonly keep?: (entity: BrainEntity) => boolean;
 }
 
 /** What the verdicts on alias candidates read of the claims and of the decision model. */
@@ -130,7 +136,10 @@ export async function annotateEntityAliasIssues<T extends IssueLike>(
     );
     byMessage = new Map(
       operations
-        .entityLexicalAliasCandidates(vault, { threshold: dedupCfg.lexicalThreshold })
+        .entityLexicalAliasCandidates(vault, {
+          threshold: dedupCfg.lexicalThreshold,
+          ...(opts.keep !== undefined ? { keep: opts.keep } : {}),
+        })
         .map((c) => [entityAliasCandidateMessage(c), c]),
     );
     // Only records the canonical read scope admits may be sent; the

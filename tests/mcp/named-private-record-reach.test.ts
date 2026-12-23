@@ -6,7 +6,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -133,12 +133,33 @@ test("a skill is not drafted from a private page", async () => {
   expect(existsSync(join(pair.withEntry.vault, `${PROPOSALS}/pending`))).toBe(false);
 });
 
+test("a skill draft that meets a private proposal of its name is refused alike", async () => {
+  const draft = { name: "steps", description: "Take steps.", triggers: ["steps"], body: "Do it." };
+  const args = { operation: "page_draft", page: "Notes/open.md", draft };
+  pair = privateEntryPair({ "Notes/open.md": notePage("Steps.") }, {});
+  const { vault } = pair.withEntry;
+  await answerOf(pair.withEntry, "brain_skill_proposals", args);
+  const [name] = readdirSync(join(vault, `${PROPOSALS}/pending`));
+  const path = join(vault, `${PROPOSALS}/pending`, name!);
+  const text = readFileSync(path, "utf8").replace("---\n", `---\n${PRIVATE_LINE}\n`);
+  writeFileSync(path, text);
+  const remote = await answerOf(pair.withEntry, "brain_skill_proposals", args);
+  expect(remote).toContain("refused: this entry cannot be written at this reach");
+  expect(remote).not.toContain("prop-");
+  expect(readFileSync(path, "utf8")).toBe(text);
+  expect(await answerOf(pair.withEntry, "brain_skill_proposals", args, true)).toContain("prop-");
+});
+
 test("a relation of a readable entity to a private record is left out", async () => {
   const related = (page: string, ...targets: ReadonlyArray<string>): string =>
     page.replace("status:", `related: [${targets.map((t) => `"[[${t}]]"`).join(", ")}]\nstatus:`);
   const people = "Brain/entities/people";
   const secrets: Pages = {
     [`${people}/closed.md`]: personPage("closed", "Ada Closed", { reserved }),
+    [`${people}/waiting.md`]: personPage("waiting", "Clara Waiting", { reserved }).replace(
+      "status: active",
+      "status: quarantine",
+    ),
     "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved }),
   };
   pair = privateEntryPair(
@@ -146,6 +167,7 @@ test("a relation of a readable entity to a private record is left out", async ()
       [`${people}/open.md`]: related(
         personPage("open", "Alan Open"),
         "closed",
+        "waiting",
         "pref-closed",
         "other",
         "pref-shared",
@@ -157,6 +179,7 @@ test("a relation of a readable entity to a private record is left out", async ()
   for (const args of [{ view: "get", query: "Alan Open" }, { view: "list" }]) {
     const remote = await answerOf(pair.withEntry, "brain_entity", args);
     expect(remote).not.toContain("closed");
+    expect(remote).not.toContain('"target":"waiting"');
     expect(remote).toContain('{"relation":"related","target":"other"}');
     expect(remote).toContain("pref-shared");
     const local = await answerOf(pair.withEntry, "brain_entity", args, true);

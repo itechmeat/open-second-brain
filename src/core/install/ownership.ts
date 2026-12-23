@@ -969,6 +969,11 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
       "XDG token appears in this file's own source",
   ],
   [
+    "src/core/dream/trigger/record.ts",
+    "the root of the trigger record comes from the platform folders the caller hands over, so there " +
+      "is no home or XDG token in this file for the sweep to match on",
+  ],
+  [
     "src/core/view/auto-render.ts",
     "the view writer's hook stamp sits below " +
       "`deviceStateDirFor(<store id>)` from `store/store-paths.ts`, so there is no home or XDG " +

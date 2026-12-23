@@ -22,7 +22,6 @@ export const DREAM_OWNER_RECORD_KINDS = Object.freeze([
   DREAM_OWNER_RELEASED_KIND,
 ] as const);
 
-export { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../../store-migration/dream-owner-state.ts";
 /** Device-local file: the claim this device has already caught up on once. */
 export const DREAM_OWNER_CLAIM_SEEN_FILE = "claim-seen.json";
 
@@ -30,6 +29,3 @@ export const DREAM_OWNER_CLAIM_SEEN_FILE = "claim-seen.json";
 export const DREAM_OWNER_COMMAND = "o2b dream owner";
 /** The command that takes, asks for or adopts the role on the machine it runs on. */
 export const DREAM_OWNER_HERE_COMMAND = "o2b dream owner --here";
-
-/** The error code of a live pass refused on a device that is not the owner. */
-export const DREAM_NOT_OWNER_CODE = "dream_not_owner";

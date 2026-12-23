@@ -19,15 +19,12 @@ import { compareRecords, type StoreRecord } from "../../store/envelope.ts";
 import {
   CROSS_TOPIC_LEDGER_VERSION,
   readCrossTopicLedger,
-  type CrossTopicLedger,
-} from "../dream-plan-cross-topic.ts";
-import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
-import {
   readRollupLedger,
   ROLLUP_LEDGER_VERSION,
-  type RollupLadderPlan,
-  type RollupLedger,
-} from "../rollup-ladder.ts";
+} from "./window-ledgers.ts";
+import type { CrossTopicLedger, RollupLedger } from "./window-ledgers.ts";
+import { crossTopicLedgerPath, rollupLedgerPath } from "../../state/machine-state-paths.ts";
+import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_CROSS_TOPIC_SPENT_KIND, DREAM_ROLLUP_BASELINE_KIND } from "./records.ts";
 
 /** The effect id of an effect of a window: sha256 of `[window, kind, subject]` (design D4). */
@@ -199,11 +196,13 @@ export function windowLedgerRecords(input: {
  * only the owner's device ran passes before the replay, so its files are
  * the whole history. Nothing when neither file exists.
  */
-export function importedLedgerRecords(vault: string | null): LedgerRecord[] {
+export function importedLedgerRecords(vault: string | null, configPath: string): LedgerRecord[] {
   const out: LedgerRecord[] = [];
   const window = LEDGER_IMPORT_WINDOW;
-  if (existsSync(crossTopicLedgerPath(vault))) {
-    for (const [owner, day] of Object.entries(readCrossTopicLedger(vault)?.last_promoted ?? {})) {
+  if (existsSync(crossTopicLedgerPath(vault, configPath))) {
+    for (const [owner, day] of Object.entries(
+      readCrossTopicLedger(vault, configPath)?.last_promoted ?? {},
+    )) {
       out.push({
         kind: DREAM_CROSS_TOPIC_SPENT_KIND,
         body: {
@@ -215,8 +214,8 @@ export function importedLedgerRecords(vault: string | null): LedgerRecord[] {
       });
     }
   }
-  if (existsSync(rollupLedgerPath(vault))) {
-    const ledger = readRollupLedger(vault);
+  if (existsSync(rollupLedgerPath(vault, configPath))) {
+    const ledger = readRollupLedger(vault, configPath);
     for (const rung of new Set([
       ...Object.keys(ledger?.baselines ?? {}),
       ...Object.keys(ledger?.produced ?? {}),

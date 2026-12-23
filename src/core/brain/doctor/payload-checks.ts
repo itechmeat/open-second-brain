@@ -68,7 +68,9 @@ export const payloadRegistryCheck: DoctorCheck = {
       ctx.configPath,
       ctx.policy,
       [],
-      true,
+      // A brief pass reads fewer places, and whether the folder holds a file
+      // is not told below local reach, so the pass there is always whole.
+      local,
       local ? undefined : { readable: ctx.readable ?? (() => true), withholdsPrivate: true },
     );
     // Below local reach a gap in the private partition or in this machine's
@@ -108,7 +110,12 @@ export const payloadRegistryCheck: DoctorCheck = {
       out,
       inventory.missing.flatMap((missing): DoctorIssue[] => {
         const { referrers } = missing;
-        const first = referrers[0];
+        // A finding that names a ledger is not a remote caller's to see, so
+        // below local reach a page is named first while there is one.
+        const first =
+          (local
+            ? undefined
+            : referrers.find((r) => r.place === "vault" && r.line === undefined)) ?? referrers[0];
         if (first === undefined) return [];
         return [
           {

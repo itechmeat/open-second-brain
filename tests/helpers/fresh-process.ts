@@ -12,18 +12,14 @@
  */
 import { join } from "node:path";
 
-const STORE_ONLY = join(import.meta.dir, "..", "..", "src", "core", "store", "store-only.ts");
+const MAIN = join(import.meta.dir, "fresh-process-main.ts");
 
 /** `storeOnlyMode({ vault })` as a fresh process on this machine answers it. */
 export function storeOnlyModeInFreshProcess(vault: string | null): {
   storeOnly: boolean;
   reason: string;
 } {
-  const code =
-    `import { storeOnlyMode } from ${JSON.stringify(STORE_ONLY)};\n` +
-    `const m = storeOnlyMode({ vault: ${JSON.stringify(vault)} });\n` +
-    `console.log("answer=" + JSON.stringify({ storeOnly: m.storeOnly, reason: m.reason }));\n`;
-  const child = Bun.spawnSync([process.execPath, "-e", code], {
+  const child = Bun.spawnSync([process.execPath, MAIN, JSON.stringify(vault)], {
     env: { ...process.env },
     stdout: "pipe",
     stderr: "pipe",

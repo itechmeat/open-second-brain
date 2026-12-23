@@ -95,6 +95,22 @@ describe("brain_hygiene refresh answers at the caller's reach", () => {
     expect(readFileSync(join(a.vault, PRIVATE_DERIVED), "utf8")).toBe(before);
   });
 
+  test("remote reach: a withheld source is planned as a missing one, and nothing runs on it", async () => {
+    const both = [true, false].map((held) => {
+      const f = fixture(false);
+      writeFileSync(join(f.vault, READABLE_DERIVED), derivedPage("Notes/source.md", false));
+      const reserved = `---\nvisibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n---\n\nChanged.\n`;
+      if (held) writeFileSync(join(f.vault, "Notes/source.md"), reserved);
+      return f;
+    });
+    const [withSource, without] = both as [Fixture, Fixture];
+    const args = { mode: "refresh", dry_run: true };
+    expect(await answer(withSource, args)).toBe(await answer(without, args));
+    const applied = await answer(withSource, { mode: "refresh" });
+    expect(applied).toContain("cannot be read at this reach");
+    expect(existsSync(join(withSource.vault, READABLE_DERIVED))).toBe(true);
+  });
+
   test("local reach: the plan includes the withheld page", async () => {
     const local = await answer(
       fixture(true),

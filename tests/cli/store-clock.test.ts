@@ -4,12 +4,13 @@
  * `--json`, and its usage errors.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { line } from "../contract/store-door/fixtures.ts";
 
@@ -199,6 +200,19 @@ describe("store clock restore", () => {
     expect(r.returncode).toBe(1);
     expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, reason: "clock-unreadable" });
     expect(r.stderr).toContain("put it aside");
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("says that the store itself cannot be read", async () => {
+    await damagedStore();
+    const identity = join(root, "shared", "store.json");
+    chmodSync(identity, 0o000);
+    try {
+      const r = await cli(["clock", "restore", "--json"]);
+      expect(r.returncode).toBe(1);
+      expect(JSON.parse(r.stdout)).toMatchObject({ ok: false, reason: "store-unreadable" });
+    } finally {
+      chmodSync(identity, 0o600);
+    }
   });
 
   test("refuses with no store and with no device id, each with its reason", async () => {

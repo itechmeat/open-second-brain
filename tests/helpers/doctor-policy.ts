@@ -7,16 +7,20 @@
  */
 
 import type {
+  DoctorDreamPort,
   DoctorMigrationPort,
   DoctorReadsPort,
   DoctorRepairPort,
+  DoctorTopicsPort,
   DoctorUpkeepPort,
 } from "../../src/core/brain/doctor/index.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
+import { openDream } from "../../src/core/dream/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { openStoreMigration } from "../../src/core/store-migration/index.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { payloadPort } from "./upkeep-ports.ts";
 import { testRulePolicy } from "./rule-policy.ts";
@@ -29,6 +33,8 @@ export const doctorRulePolicy: typeof testRulePolicy &
   DoctorReadsPort &
   DoctorUpkeepPort &
   DoctorMigrationPort &
+  DoctorDreamPort &
+  DoctorTopicsPort &
   DoctorRepairPort = {
   ...(await settings.diagnosticSettings()),
   ...(await settings.diagnosticSignals()),
@@ -37,6 +43,8 @@ export const doctorRulePolicy: typeof testRulePolicy &
   ...(await openSearch().diagnostics()),
   ...(await openUpkeep().groups("payloads", "staleDependencies", "storageSizes")),
   ...(await openStoreMigration().groups("diagnostics", "report", "sizes")),
+  ...(await openDream().diagnostics()),
+  ...(await openTopics().titles()),
   ...testRulePolicy,
   ...payloadPort,
 };

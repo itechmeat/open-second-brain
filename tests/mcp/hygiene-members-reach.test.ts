@@ -53,7 +53,27 @@ interface Case {
   readonly localNames: ReadonlyArray<string>;
 }
 
+/** A page derived from `source`, whose recorded content is not what the source holds. */
+const derivedPage = (source: string, fields = ""): string =>
+  `---\n${fields}source_paths: ["${source}"]\nsource_hashes: ["${"0".repeat(64)}"]\n---\n\nDerived.\n`;
+
 const CASES: ReadonlyArray<Case> = [
+  {
+    detector: "freshness",
+    title: "a changed private source of a readable derived page",
+    shared: { "Notes/derived.md": derivedPage("Notes/hidden.md") },
+    reserved: { "Notes/hidden.md": notePage("Changed.", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["1 changed, 0 missing source(s)"],
+  },
+  {
+    detector: "freshness",
+    title: "a stale private page whose name holds a character that ends a reference",
+    shared: { "Notes/a.md": notePage("One.") },
+    reserved: { "Notes/C# derived.md": derivedPage("Notes/a.md", "visibility: [private]\n") },
+    remoteFindings: 0,
+    localNames: ["Notes/C# derived.md"],
+  },
   {
     detector: "dedup",
     title: "a private file with the id of a readable preference",
@@ -85,6 +105,45 @@ const CASES: ReadonlyArray<Case> = [
     reserved: { "Notes/plan-3.md": notePage("Three.", { reserved }) },
     remoteFindings: 1,
     localNames: ["Notes/plan-3.md"],
+  },
+  {
+    detector: "slug-collisions",
+    title: "a private note whose name holds a character that ends a reference",
+    shared: { "Notes/C# plan.md": notePage("One."), "Notes/C# plan-2.md": notePage("Two.") },
+    reserved: { "Notes/C# plan-3.md": notePage("Three.", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["Notes/C# plan-3.md"],
+  },
+  {
+    detector: "tags",
+    title: "a private note of such a name that spells a tag its own way",
+    shared: { "Notes/a.md": notePage("#Launch"), "Notes/b.md": notePage("#launch") },
+    reserved: { "Notes/C# hidden.md": notePage("#LAUNCH", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["#LAUNCH"],
+  },
+  {
+    detector: "frontmatter-tags",
+    title: "a private note of such a name with the malformed tag of a readable one",
+    shared: { "Notes/a.md": '---\ntags: ["two words"]\n---\n\nText.\n' },
+    reserved: {
+      "Notes/C# hidden.md": '---\nvisibility: [private]\ntags: ["two words"]\n---\n\nText.\n',
+    },
+    remoteFindings: 1,
+    localNames: ["Notes/C# hidden.md"],
+  },
+  {
+    detector: "usefulness",
+    title: "an unused private file with the id of a readable preference",
+    shared: { "Brain/preferences/pref-aa.md": preferencePage("pref-aa") },
+    reserved: {
+      "Brain/preferences/pref-hidden.md": preferencePage("pref-aa", { reserved }).replace(
+        "_applied_count: 1",
+        "_applied_count: 0",
+      ),
+    },
+    remoteFindings: 0,
+    localNames: ["Preference pref-aa has no recall"],
   },
   {
     detector: "tags",
@@ -126,7 +185,10 @@ describe("brain_hygiene builds a finding from the pages the caller may read", ()
       pair = privateEntryPair(shared, hidden);
       const args = { mode: "scan", detectors: [detector] };
       const { withEntry, withoutEntry } = await remoteAnswers(pair, "brain_hygiene", args);
-      expect(withEntry).toBe(withoutEntry);
+      // A freshness id is a digest over the absolute path of the page, which
+      // differs between the two vaults.
+      const masked = (answer: string): string => answer.replace(/"freshness:[0-9a-f]+"/g, '"<ID>"');
+      expect(masked(withEntry)).toBe(masked(withoutEntry));
       expect(JSON.parse(withEntry).findings).toHaveLength(remoteFindings);
       const local = await toolAnswer(pair.withEntry, "brain_hygiene", args, true);
       for (const name of localNames) expect(local).toContain(name);

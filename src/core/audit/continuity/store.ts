@@ -436,9 +436,13 @@ export function continuityRowRecord(
 /**
  * Whether one continuity record belongs in `private`: flagged private, or
  * its text names a page that is private or cannot be judged. The one rule
- * the single-record, batch and migration writers share.
+ * the single-record, batch and migration writers share, and a count below
+ * local reach asks.
  */
-function continuityRecordIsPrivate(record: ContinuityRecord, judge: RowPrivacyJudge): boolean {
+export function continuityRecordIsPrivate(
+  record: ContinuityRecord,
+  judge: RowPrivacyJudge,
+): boolean {
   return record.private === true || judge(record);
 }
 

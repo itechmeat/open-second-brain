@@ -41,7 +41,6 @@
 {"rule":"D1","file":"tests/core/brain/dream-pass-steps.test.ts","target":"src/core/upkeep/maintenance/dream-pass-steps.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-replay/commit.test.ts","target":"src/core/upkeep/heal-run.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-trigger/entry-points.test.ts","target":"src/core/upkeep/maintenance/lane.ts"}
-{"rule":"D1","file":"tests/core/brain/fixtures/memory-twins.ts","target":"src/core/upkeep/heal-run.ts"}
 {"rule":"D1","file":"tests/core/brain/freeze-write-lane.test.ts","target":"src/core/upkeep/heal-run.ts"}
 {"rule":"D1","file":"tests/core/brain/freeze-write-lane.test.ts","target":"src/core/upkeep/health-baseline.ts"}
 {"rule":"D1","file":"tests/core/brain/freeze-write-lane.test.ts","target":"src/core/upkeep/hygiene/apply.ts"}
@@ -135,7 +134,6 @@
 {"rule":"D1","file":"tests/core/brain/store-only-device-state.test.ts","target":"src/core/upkeep/maintenance/lease.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-forget.test.ts","target":"src/core/upkeep/governance/forget-plan.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-lifecycle-writers.test.ts","target":"src/core/upkeep/lint-consolidate.ts"}
-{"rule":"D1","file":"tests/core/brain/store-only-memory-writers.test.ts","target":"src/core/upkeep/heal-run.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-operator-readers.test.ts","target":"src/core/upkeep/governance/forget-plan.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-operator-readers.test.ts","target":"src/core/upkeep/hygiene/scan.ts"}
 {"rule":"D1","file":"tests/core/brain/store-only-operator-readers.test.ts","target":"src/core/upkeep/stale-dependency.ts"}

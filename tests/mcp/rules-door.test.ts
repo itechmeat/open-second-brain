@@ -144,6 +144,7 @@ describe("the tool routes of the rules door", () => {
       });
       const files = trace.files;
       const pin = HEAD_PINS[tool.name];
+      console.log(`${tool.name} loads ${files.length} src files (pin ${pin})`);
       expect(pin).toBeGreaterThan(0);
       expect(files.length).toBeLessThanOrEqual(pin!);
       expect(files.length).toBeLessThanOrEqual((BASE_PINS[tool.name] ?? 0) + 600);

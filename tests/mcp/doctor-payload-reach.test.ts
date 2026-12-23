@@ -8,6 +8,10 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
+import { chmodSync } from "node:fs";
+import { join } from "node:path";
+
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 
 import {
   notePage,
@@ -108,5 +112,28 @@ describe("brain_doctor reports payloads over the refs the caller may see", () =>
     const remote = await toolAnswer(pair.withEntry, "brain_doctor");
     expect(remote).toContain(`payload ${ref("one")} is referenced by 1 place(s)`);
     expect(remote).toContain(`payload ${ref("two")} is referenced by 1 place(s)`);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a note no one can read is told of whether or not a payload is stored",
+    async () => {
+      pair = privateEntryPair(
+        { "Notes/shut.md": notePage("Text.") },
+        { [stored("reserved text")]: "reserved text" },
+      );
+      for (const { vault } of [pair.withEntry, pair.withoutEntry]) {
+        chmodSync(join(vault, "Notes/shut.md"), 0);
+      }
+      const remote = await remoteAnswers(pair, "brain_doctor");
+      expect(remote.withEntry).toBe(remote.withoutEntry);
+    },
+  );
+
+  test("a payload a ledger row names as well is reported under the page", async () => {
+    pair = privateEntryPair(
+      { [LEDGER]: turn(ref("one"), false), "Notes/open.md": notePage(ref("one")) },
+      {},
+    );
+    expect(await toolAnswer(pair.withEntry, "brain_doctor")).toContain("(first: Notes/open.md)");
   });
 });

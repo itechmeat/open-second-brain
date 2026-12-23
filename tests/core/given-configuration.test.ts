@@ -29,8 +29,9 @@ import { operationConfigPath, withConfigFile } from "../../src/core/paths/index.
 import { openRules } from "../../src/core/rules/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { logNoteOperation } from "../../src/mcp/rule-claims-operations.ts";
-import { applyDreamPlan } from "../../src/core/dream/dream-apply.ts";
-import { emptyPlan } from "../../src/core/dream/dream-plan.ts";
+import { applyDreamPlan, emptyPlan } from "./brain/fixtures/memory-twins.ts";
+import { testDreamHost } from "../helpers/dream-host.ts";
+import { testDreamOperations } from "../helpers/dream-operations.ts";
 import { makeTestDreamWindow } from "../helpers/dream-window.ts";
 import { loadBrainConfig } from "../helpers/policy-capabilities.ts";
 import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
@@ -316,10 +317,13 @@ describe("the repairs", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         vault: b.given.vault,
+        operations: testDreamOperations,
         // Switched off below, so the plan never asks for it.
-        healEnrichment: () => {
-          throw new Error("heal enrichment is off");
-        },
+        host: testDreamHost({
+          healEnrichment: () => {
+            throw new Error("heal enrichment is off");
+          },
+        }),
         cfg,
         window,
         plan,

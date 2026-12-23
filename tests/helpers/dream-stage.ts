@@ -1,20 +1,43 @@
 /** Test adapter for the staged dream pipeline: every call receives the production pass host. */
+import { testTopicStep } from "./topic-operations.ts";
+import { testPlace } from "./dream-place.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream-stage.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
+import { testDreamOperations } from "./dream-operations.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
-import type { DreamStageOptions } from "../../src/core/dream/dream-stage.ts";
 import { TRANSITION_IMPORT } from "./store-migration-operations.ts";
 
-export const { DREAM_STAGE_SCHEMA_VERSION, discardDreamBundle, listDreamBundles } = real;
+export const { DREAM_STAGE_SCHEMA_VERSION, listDreamBundles } = real;
 
-function options(opts: DreamStageOptions): DreamStageOptions {
+export function discardDreamBundle(
+  vault: string,
+  configPath: string | undefined,
+  runId: string,
+): ReturnType<typeof real.discardDreamBundle> {
+  return real.discardDreamBundle(vault, testPlace(configPath), runId);
+}
+
+type DreamStageOptions = Omit<real.DreamStageOptions, "operations" | "place"> &
+  Partial<Pick<real.DreamStageOptions, "operations" | "place">> & { readonly configPath?: string };
+
+function options({ configPath, ...opts }: DreamStageOptions): real.DreamStageOptions {
   return {
+    operations: testDreamOperations,
+    place: testPlace(configPath),
     ...opts,
     host:
       opts.host ??
-      dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep(), TRANSITION_IMPORT),
+      dreamPassHost(
+        BOARD_HOST,
+        PULSE_VIEW_OPERATIONS,
+        loadedBoardPageStep(),
+        testTopicStep,
+        collectBetweenSteps,
+        TRANSITION_IMPORT,
+      ),
   };
 }
 

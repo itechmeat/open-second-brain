@@ -64,10 +64,11 @@ async function main(): Promise<void> {
   if (switchOn(resolveHygieneDigestEnabled)) expected.push("hygiene-digest");
   if (expected.length === 0) return;
 
+  // Loaded before the take, which removes what it returns: a load that fails
+  // leaves the advisories where they are.
+  const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
   const advisories = takeStopAdvisories(payload, expected);
   if (advisories.length === 0) return;
-  // Loaded here: most Stops hand nothing over.
-  const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
   process.stdout.write(
     `${JSON.stringify({
       hookSpecificOutput: {

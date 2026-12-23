@@ -31,6 +31,7 @@ export type {
   PolicyScopeGroup,
   PolicySettingReadsGroup,
   PolicySettingsImportGroup,
+  PolicyDreamSettingsGroup,
   PolicyUpkeepSettingsGroup,
   RulePolicyPort,
 } from "./open.ts";

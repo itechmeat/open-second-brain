@@ -1,3 +1,4 @@
+import { scanBrain } from "../../helpers/dream-operations.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -7,7 +8,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { buildIntentReview } from "../../../src/core/brain/intent-review.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { buildReachLogFixture } from "../../helpers/reach-log-fixture.ts";

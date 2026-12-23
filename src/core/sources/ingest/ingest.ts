@@ -22,7 +22,7 @@
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import {
   isoSecondAt,
-  LIFECYCLE_STAMP_KEYS,
+  retiredPageKeys,
   requirePlatformDirsEnv,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
@@ -588,7 +588,10 @@ export function ingestSource(
   // What the page holds besides (an owner, own tags, a key no writer knows)
   // stays; the keys above that are written only at times do not.
   const meta = existed
-    ? withHeldFields(vault, absPath, rendered, SUMMARY_CONDITIONAL_KEYS)
+    ? withHeldFields(vault, absPath, rendered, (held) => [
+        ...SUMMARY_CONDITIONAL_KEYS,
+        ...retiredPageKeys(held),
+      ])
     : rendered;
 
   const body = [
@@ -1171,7 +1174,6 @@ const SUMMARY_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
   ...TABLE_NOTE_KEYS,
   SOURCE_ARCHIVE_HASH_KEY,
   SOURCE_ARCHIVE_BYTES_KEY,
-  ...LIFECYCLE_STAMP_KEYS,
 ]);
 
 /** The frontmatter a rewrite keeps from the page it replaces. */

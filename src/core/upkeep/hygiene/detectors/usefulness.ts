@@ -13,10 +13,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { MissingOperationError } from "../../../paths/index.ts";
+import { vaultRelative } from "../../../path-safety.ts";
 import { brainDirs } from "../../../brain/paths.ts";
 import type { BrainPreference } from "../../../brain/types.ts";
 import { listRecallTelemetry } from "../../../audit/continuity/telemetry-facts.ts";
-import { hygieneFindingId } from "./id.ts";
+import { hygieneFindingId, walkedPageShown } from "./id.ts";
 import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
 /** A preference younger than this many days is not judged. */
@@ -48,11 +49,16 @@ export function detectUsefulness(
   // Store-only (task 2.10): the fold's records by their page, in name order.
   const fromStore = memoryFromStore(vault);
   if (!fromStore && !existsSync(dir)) return Object.freeze([]);
+  // A finding names the id the page declares, which is not always the name
+  // of its file, so the file is judged here.
+  const shown = (path: string): boolean => walkedPageShown(ctx, vaultRelative(path, vault));
   const reads: ReadonlyArray<() => BrainPreference> = fromStore
-    ? storePagesIn(vault, dir).map((page) => () => parsePreferenceMeta(page.meta, page.path))
+    ? storePagesIn(vault, dir)
+        .filter((page) => shown(page.path))
+        .map((page) => () => parsePreferenceMeta(page.meta, page.path))
     : readdirSync(dir)
         .toSorted()
-        .filter((name) => name.endsWith(".md"))
+        .filter((name) => name.endsWith(".md") && shown(join(dir, name)))
         .map((name) => () => parsePreference(join(dir, name)));
   const recalled = recalledArtifactIds(vault);
   const cutoffMs = ctx.now.getTime() - USEFULNESS_MIN_AGE_DAYS * DAY_MS;

@@ -1,4 +1,9 @@
-import { defaultConfigPath } from "../../core/config.ts";
+import {
+  openDream,
+  type DreamOwnerStatus,
+  type DreamOwnerTakeResult,
+} from "../../core/dream/index.ts";
+import { machinePlace } from "../../core/config.ts";
 /**
  * `o2b dream owner` (change `agent-neutral-dream`, design D4): show the
  * dream owner, or move it.
@@ -18,43 +23,17 @@ import { defaultConfigPath } from "../../core/config.ts";
  * `o2b brain dream` is unchanged; this group holds the role's own verbs.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
-import {
-  describeReplayStatus,
-  replayStatus,
-  replayStatusJson,
-} from "../../core/dream/replay/status-view.ts";
 import { cmdAgent, DREAM_AGENT_USAGE } from "./agent.ts";
 import { cmdRun, DREAM_RUN_USAGE } from "./run.ts";
 import { cmdStatus, DREAM_STATUS_USAGE } from "./status.ts";
 import { ConfigReadError, resolveVault } from "../../core/config.ts";
-import {
-  DreamOwnerCoverageUnreadableError,
-  releaseDreamOwner,
-  takeDreamOwner,
-  type DreamOwnerTakeResult,
-} from "../../core/dream/owner/owner.ts";
-import { openDreamOwnerStore } from "../../core/dream/owner/gate.ts";
-import {
-  configuredAgentName,
-  describeDreamOwnerStatus,
-  dreamOwnerStatus,
-  type DreamOwnerStatus,
-} from "../../core/dream/owner/status.ts";
 import { StoreOpenError } from "../../core/store/store-open.ts";
 import { isLockContention } from "../../core/store/local-lock.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";
 import { sortedReplacer } from "../helpers.ts";
 import { cmdQueue, DREAM_QUEUE_USAGE } from "./queue.ts";
-import {
-  describeDreamAgent,
-  describeQueueStatus,
-  dreamAgentStatus,
-  queueStatus,
-  queueSummaryJson,
-  waitingByOperation,
-} from "../../core/dream/queue/status-view.ts";
+import { openTopics } from "../../core/topics/index.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 
@@ -80,15 +59,15 @@ export async function handleDreamSubcommand(argv: ReadonlyArray<string>): Promis
   try {
     switch (verb) {
       case "owner":
-        return cmdOwner(rest);
+        return await cmdOwner(rest);
       case "queue":
-        return cmdQueue(rest);
+        return await cmdQueue(rest);
       case "agent":
         return await cmdAgent(rest);
       case "run":
         return await cmdRun(rest);
       case "status":
-        return cmdStatus(rest);
+        return await cmdStatus(rest);
       default:
         process.stderr.write(`error: unknown dream verb: ${verb}\n${USAGE}\n`);
         return DREAM_EXIT.usage;
@@ -131,7 +110,7 @@ export function dreamOwnerStatusJson(status: DreamOwnerStatus): Record<string, u
   };
 }
 
-function cmdOwner(argv: ReadonlyArray<string>): number {
+async function cmdOwner(argv: ReadonlyArray<string>): Promise<number> {
   const parsed = parseFlags(argv, {
     here: { type: "boolean" },
     agent: { type: "string" },
@@ -147,7 +126,7 @@ function cmdOwner(argv: ReadonlyArray<string>): number {
   );
 }
 
-function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
+async function ownerUnderConfig({ flags, positional }: ParsedArgs): Promise<number> {
   if (positional.length > 0) throw new CliError(`unexpected argument: ${positional[0]}`);
   const here = flags["here"] === true;
   const release = flags["release"] === true;
@@ -161,53 +140,52 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const vault = (flags["vault"] as string | undefined) ?? resolveVault(configPath);
-  const configOpt = { configPath: configPath ?? defaultConfigPath() };
+  const place = machinePlace(configPath);
+  const dream = await openDream().groups("operations", "owner", "forget");
+  const { DreamOwnerCoverageUnreadableError } = dream;
+  const { decisions, settings } = await dream.loadDreamStatusOperations();
 
   if (!here && !release) {
-    const status = dreamOwnerStatus(vault, { look: true }, configOpt.configPath);
-    const queue = queueStatus(
-      vault,
-      {
-        ...configOpt,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
-      configOpt.configPath,
-    );
-    const waiting = waitingByOperation(
-      queue,
-      {
-        ...configOpt,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
-      configOpt.configPath,
-    );
-    const replay = replayStatus(vault, { ...configOpt, queue });
+    const views = await openDream().groups("queueStatus", "replayStatus");
+    await (await openTopics().work()).registerTopicWork();
+    const status = dream.dreamOwnerStatus(vault, { look: true, settings }, place);
+    const queue = views.queueStatus(vault, {
+      place,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      decisions,
+    });
+    const waiting = views.waitingByOperation(queue, {
+      place,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      decisions,
+    });
+    const replay = views.replayStatus(vault, { place, queue });
     if (json)
       writeJson({
         ok: true,
         ...dreamOwnerStatusJson(status),
-        queue: queueSummaryJson(queue, waiting),
-        replay: replayStatusJson(replay),
-        agent: dreamAgentStatus(configPath),
+        queue: views.queueSummaryJson(queue, waiting),
+        replay: views.replayStatusJson(replay),
+        agent: views.dreamAgentStatus(place),
       });
     else {
       const lines = [
-        ...describeDreamOwnerStatus(status),
-        ...describeQueueStatus(queue, waiting),
-        ...describeReplayStatus(replay),
-        ...describeDreamAgent(dreamAgentStatus(configPath)),
+        ...dream.describeDreamOwnerStatus(status),
+        ...views.describeQueueStatus(queue, waiting),
+        ...views.describeReplayStatus(replay),
+        ...views.describeDreamAgent(views.dreamAgentStatus(place)),
       ];
       process.stdout.write(`${lines.join("\n")}\n`);
     }
     return DREAM_EXIT.ok;
   }
 
-  const opened = openDreamOwnerStore(vault, configPath);
+  const opened = dream.openDreamOwnerStore(vault, place);
   if (opened.store === null) {
-    const status = dreamOwnerStatus(vault, { look: false }, configOpt.configPath);
-    return refuse(describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
+    const status = dream.dreamOwnerStatus(vault, { look: false, settings }, place);
+    return refuse(dream.describeDreamOwnerStatus(status)[0]!, json, { reason: opened.reason });
   }
   const store = opened.store;
   const writer = { writer: "o2b", authority: "human" as const };
@@ -215,7 +193,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
   if (release) {
     let result;
     try {
-      result = releaseDreamOwner(store, writer);
+      result = dream.releaseDreamOwner(store, writer);
     } catch (err) {
       if (err instanceof DreamOwnerCoverageUnreadableError) {
         return refuse(err.message, json, { reason: "unreadable-coverage" });
@@ -234,7 +212,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
         reason: "not-owner",
       });
     }
-    forgetDreamOwnerCheck(configPath);
+    dream.forgetDreamOwnerCheck(place);
     if (json) writeJson({ ok: true, status: "released", device: store.device });
     else {
       process.stdout.write(
@@ -246,7 +224,7 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
 
   const agentFlag = (flags["agent"] as string | undefined)?.trim();
   const agent =
-    agentFlag !== undefined && agentFlag.length > 0 ? agentFlag : configuredAgentName(configPath);
+    agentFlag !== undefined && agentFlag.length > 0 ? agentFlag : dream.configuredAgentName(place);
   if (agent === null) {
     return refuse(
       "no agent name is configured on this machine; name the owner's agent with --agent <name>",
@@ -254,9 +232,9 @@ function ownerUnderConfig({ flags, positional }: ParsedArgs): number {
       { reason: "no-agent" },
     );
   }
-  const result = takeDreamOwner(store, agent, { ...writer, force: flags["force"] === true });
+  const result = dream.takeDreamOwner(store, agent, { ...writer, force: flags["force"] === true });
   // The day check of this machine looks at the role again today.
-  forgetDreamOwnerCheck(configPath);
+  dream.forgetDreamOwnerCheck(place);
   if (json) {
     writeJson({ ok: true, ...describeTake(result), device: store.device, agent });
   } else {
