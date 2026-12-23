@@ -109,7 +109,7 @@ async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | und
     return !unknown || isNotePath(subject) || declared().has(subject);
   };
   const shown = (subject: string): boolean =>
-    readable(subject) || (named(subject) && idShown(subject));
+    named(subject) && (readable(subject) || idShown(subject));
   return (t) => shown(t.subjectA) && shown(t.subjectB);
 }
 
