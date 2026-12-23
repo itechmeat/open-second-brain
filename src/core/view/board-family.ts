@@ -51,6 +51,7 @@ import { dirname, join } from "node:path";
 
 import type { BoardAnswer, BoardFamilyNames, BoardItem } from "../board/index.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
+import { readClock } from "../store/clock-store.ts";
 import {
   SETTING_BOARD_VAULT_BOARD,
   SETTING_BOARD_VAULT_CAP,
@@ -79,6 +80,7 @@ import { isViewInput } from "./pages.ts";
 import {
   partitionFor,
   bytesSum,
+  cannotStore,
   clearIntent,
   heldEditNotice,
   heldEditsDir,
@@ -306,13 +308,25 @@ function placeFile(
       !own.has(bytesSum(replaced)) &&
       !(outcome.status === "placed" && replaced.equals(bytes));
     if (raced) {
+      const text = replaced.toString("utf8");
       try {
         // Kept for recovery only, a stopped brain included; one that cannot be goes back.
-        partitionFor(ctx.store, replaced.toString("utf8"), ctx.options);
+        partitionFor(ctx.store, text, ctx.options);
+        readClock(ctx.store.deviceStateDir, ctx.store.device);
       } catch (err) {
         clearIntent(ctx.store, page);
-        const file = outcome.undo(keepOutOfView(heldEditsDir(ctx.store)));
-        if (file !== null) ctx.notices.push(heldEditNotice(page, file));
+        if (cannotStore(ctx.store, text, ctx.options)) {
+          const file = outcome.undo(keepOutOfView(heldEditsDir(ctx.store)));
+          if (file !== null) ctx.notices.push(heldEditNotice(page, file));
+        } else {
+          // Only the clock refuses it: it lies beside the page, where a later pass reads a Markdown copy.
+          const copy = outcome.undo();
+          if (copy !== null) {
+            ctx.notices.push(
+              `An edit of ${page} could not be stored for recovery, its text is in ${copy}`,
+            );
+          }
+        }
         throw err;
       }
     }
