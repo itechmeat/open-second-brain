@@ -14,5 +14,5 @@ describe("the seeded secret custody fault for protectionClean", () => {
     const patched = await proveFault("protectionClean", patchOf("protectionClean"));
     expect(patched.ok).toBe(false);
     expect(patched.wrongResult).toBe(WRONG_RESULTS["protectionClean"]);
-  }, 600_000);
+  }, 1_000_000);
 });

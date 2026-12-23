@@ -14,5 +14,5 @@ describe("the seeded secret custody fault for credentialAuthority", () => {
     const patched = await proveFault("credentialAuthority", patchOf("credentialAuthority"));
     expect(patched.ok).toBe(false);
     expect(patched.wrongResult).toBe(WRONG_RESULTS["credentialAuthority"]);
-  }, 600_000);
+  }, 1_000_000);
 });

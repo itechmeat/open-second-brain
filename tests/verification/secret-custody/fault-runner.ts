@@ -21,7 +21,8 @@ export const ENTRIES = [
   "tests/verification/secret-custody/door-worker.ts",
   "tests/verification/secret-custody/replay.ts",
 ];
-export const FAULT_CHILD_TIMEOUT_MS = 240_000;
+/** A Windows runner needs about 150 s for the longest property and was seen to pass 240 s under load. */
+export const FAULT_CHILD_TIMEOUT_MS = 480_000;
 
 export interface ChildReport {
   readonly ok: boolean;
