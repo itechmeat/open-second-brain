@@ -53,7 +53,19 @@ interface Case {
   readonly localNames: ReadonlyArray<string>;
 }
 
+/** A page derived from `source`, whose recorded content is not what the source holds. */
+const derivedPage = (source: string): string =>
+  `---\nsource_paths: ["${source}"]\nsource_hashes: ["${"0".repeat(64)}"]\n---\n\nDerived.\n`;
+
 const CASES: ReadonlyArray<Case> = [
+  {
+    detector: "freshness",
+    title: "a changed private source of a readable derived page",
+    shared: { "Notes/derived.md": derivedPage("Notes/hidden.md") },
+    reserved: { "Notes/hidden.md": notePage("Changed.", { reserved }) },
+    remoteFindings: 1,
+    localNames: ["1 changed, 0 missing source(s)"],
+  },
   {
     detector: "dedup",
     title: "a private file with the id of a readable preference",
@@ -165,7 +177,10 @@ describe("brain_hygiene builds a finding from the pages the caller may read", ()
       pair = privateEntryPair(shared, hidden);
       const args = { mode: "scan", detectors: [detector] };
       const { withEntry, withoutEntry } = await remoteAnswers(pair, "brain_hygiene", args);
-      expect(withEntry).toBe(withoutEntry);
+      // A freshness id is a digest over the absolute path of the page, which
+      // differs between the two vaults.
+      const masked = (answer: string): string => answer.replace(/"freshness:[0-9a-f]+"/g, '"<ID>"');
+      expect(masked(withEntry)).toBe(masked(withoutEntry));
       expect(JSON.parse(withEntry).findings).toHaveLength(remoteFindings);
       const local = await toolAnswer(pair.withEntry, "brain_hygiene", args, true);
       for (const name of localNames) expect(local).toContain(name);

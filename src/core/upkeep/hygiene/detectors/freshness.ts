@@ -8,10 +8,13 @@
 
 import { scanFreshness } from "../../../brain/freshness.ts";
 import { hygieneFindingId } from "./id.ts";
-import type { HygieneFinding } from "../types.ts";
+import type { HygieneDetectorContext, HygieneFinding } from "../types.ts";
 
-export function detectFreshness(vault: string): ReadonlyArray<HygieneFinding> {
-  const report = scanFreshness(vault);
+export function detectFreshness(
+  vault: string,
+  ctx: Pick<HygieneDetectorContext, "readable"> = {},
+): ReadonlyArray<HygieneFinding> {
+  const report = scanFreshness(vault, ctx.readable);
   const findings: HygieneFinding[] = [];
   for (const stale of report.stale) {
     findings.push(
