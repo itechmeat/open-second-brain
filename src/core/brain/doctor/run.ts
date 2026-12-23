@@ -992,12 +992,12 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
   requireMarkerGrammar(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
-  requirePolicyOperations(policy, DOCTOR_UPKEEP_MEMBERS, consumer);
   if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError(
       `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,
     );
   }
+  requirePolicyOperations(policy, DOCTOR_UPKEEP_MEMBERS, consumer);
 }
 
 /** Subsystem name the shared context reports an unreadable path under. */
