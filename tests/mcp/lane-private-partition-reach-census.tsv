@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 237
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 236
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -206,7 +206,6 @@ src/core/maintenance/self-heal-upgrade-state.ts::clearSelfHealUpgradeFailure::un
 src/core/maintenance/self-heal-upgrade-state.ts::recordSelfHealUpgradeFailure::atomicWriteFileSync	no-lane-decision	-	1
 src/core/maintenance/self-heal-upgrade-state.ts::releaseSelfHealUpgradeLock::unlinkSync	no-lane-decision	-	1
 src/core/maintenance/self-heal-upgrade-state.ts::stampSelfHealUpgradeLock::atomicWriteFileSync	no-lane-decision	-	1
-src/core/maintenance/upgrade.ts::applyUpgrade::atomicWriteFileSync	no-lane-decision	-	1
 src/core/migration-gate.ts::holdMigrationGate::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/migration-gate.ts::recordMigrationGateProgress::atomicWriteFileSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	1
 src/core/migration-gate.ts::releaseMigrationGate::unlinkSync	not-reachable	no function under src/mcp/ reaches it in the call graph (store migration machinery); the scan does not follow functions passed as values, stated in the report	2

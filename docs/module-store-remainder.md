@@ -15,6 +15,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | Path | Kind | Symbols | Owner | Removal predicate | Note |
 | --- | --- | --- | --- | --- | --- |
 | src/core/brain/artifact-ref-resolve.ts | portable | * | core/store-engine | file-gone | Resolves the page a report row or a log event names; the partition rule of references reads it below search |
+| src/core/brain/artifact-ref-view.ts | portable | * | core/store-engine | file-gone | What one caller may see over the references a report row carries; resolves each to its page |
 | src/core/brain/checkpoint-store.ts | portable | * | core/store-engine | file-gone | Checkpoint files the ingest and the sessions lanes share, under the sync lock and the vault write identity |
 | src/core/brain/derived-artifact.ts | portable | * | core/store-engine | file-gone | Write and read convention of the artifacts derived from the vault, which can be computed again |
 | src/core/brain/freeze-marker.ts | portable | * | core/store-engine | file-gone | Policy face of the freeze marker re-exported from storage; writer helpers kept with its storage row |
@@ -28,6 +29,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/brain/no-vault.ts | portable | * | core/store-engine | file-gone | No-vault rule of the memory writers and readers; legacy branches run only with a vault |
 | src/core/brain/paths.ts | portable | * | core/store-engine | file-gone | Path builders and slug allocation of the Brain layer; guarded by the vault write identity |
 | src/core/brain/payload-registry.ts | portable | * | core/store-engine | file-gone | Generic externalized payload store and its lock that storage retains |
+| src/core/brain/record-name.ts | portable | * | core/store-engine | file-gone | Name allocation for a record written with no vault; the caller hands over the device id reader |
 | src/core/brain/record-origin.ts | portable | * | core/store-engine | file-gone | Project and session a record was written in; reads the project key of the session folder |
 | src/core/brain/sync-lockfile.ts | host | * | core/runtime | file-gone | Lockfile primitive below the host-side locking; reads the wait budget from the environment, probes processes and remembers held locks |
 | src/core/brain/vault-identity.ts | portable | * | core/store-engine | file-gone | Vault identity marker and write guard; reads the freeze, migration and identity facts below it |
