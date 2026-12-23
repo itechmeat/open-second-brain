@@ -20,7 +20,7 @@
  *      never follows symlinks out of the vault.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -29,7 +29,7 @@ import { basename, dirname, join, sep } from "node:path";
 
 import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "../../../src/core/brain/path-constants.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import {
   STORAGE_SURFACE,

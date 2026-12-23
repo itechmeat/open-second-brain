@@ -24,7 +24,7 @@
  */
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../paths/index.ts";
 import type { Authority } from "../store/constants.ts";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -180,7 +180,12 @@ export function plannedSignalArchiveIds(plan: PlanState): string[] {
   return Array.from(plan.signalsToArchive.values(), (sig) => sig.id);
 }
 
+/** Turns the plan into disk state, in the brain `input.configPath` names. */
 export function applyDreamPlan(input: DreamApplyInput): DreamApplyResult {
+  return withConfigFile(input.configPath, () => applyUnderConfig(input));
+}
+
+function applyUnderConfig(input: DreamApplyInput): DreamApplyResult {
   const { vault, cfg, plan, refresh, wikilinkToRun, workrun } = input;
   const now = input.window.instant;
   const agent = input.agentName ?? DEFAULT_DREAM_AGENT;

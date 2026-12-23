@@ -8,16 +8,21 @@
  * error and never silence.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { VAULT_FROZEN_CODE } from "../../../src/core/brain/doctor/frozen-check.ts";
+import {
+  frozenVaultCheck,
+  VAULT_FREEZE_UNEXAMINED_CODE,
+  VAULT_FROZEN_CODE,
+} from "../../../src/core/brain/doctor/frozen-check.ts";
+import type { DoctorIssue } from "../../../src/core/brain/types.ts";
 import { freezeVault, unfreezeVault } from "../../../src/core/brain/policy/freeze.ts";
 import { frozenMarkerPath, resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../../src/core/brain/vault-identity.ts";
@@ -27,6 +32,8 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 
 let tmp: string;
 let vault: string;
@@ -141,6 +148,39 @@ describe("the frozen-vault check", () => {
       defaultConfigPath(),
     );
     expect(report.warnings.filter((i) => i.code === VAULT_FROZEN_CODE)).toHaveLength(1);
+  });
+
+  /** The finding of the check alone: a folder it cannot enter stops other checks too. */
+  function finding() {
+    const issues: DoctorIssue[] = [];
+    frozenVaultCheck.run({ vault } as never, { issues } as never);
+    expect(issues).toHaveLength(1);
+    return issues[0]!;
+  }
+
+  test.skipIf(CHMOD_CANNOT_DENY)("names the place it may not enter, to make readable", () => {
+    const path = frozenMarkerPath(vault);
+    mkdirSync(dirname(path), { recursive: true });
+    chmodSync(dirname(path), 0o000);
+    try {
+      const { code, path: at, message } = finding();
+      expect([code, at]).toEqual([VAULT_FREEZE_UNEXAMINED_CODE, path]);
+      // The refusal of a write names the doctor: its next step is not to unfreeze.
+      expect(DIAGNOSTIC_SIGNALS.has(code)).toBe(false);
+      expect(message).toMatch(/cannot be examined .*EACCES.*readable/);
+    } finally {
+      chmodSync(dirname(path), 0o755);
+    }
+  });
+
+  test.skipIf(IS_WINDOWS)("names unfreeze as the way out of a link loop", () => {
+    const path = frozenMarkerPath(vault);
+    mkdirSync(dirname(path), { recursive: true });
+    symlinkSync(path, path);
+    const { code, path: at, message } = finding();
+    expect([code, at]).toEqual([VAULT_FROZEN_CODE, path]);
+    expect(message).toContain("`o2b brain unfreeze` removes the link");
+    expect(message).not.toContain("readable for this account");
   });
 });
 

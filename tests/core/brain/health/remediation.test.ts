@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * cap. The single auto-safe action is a lossless content-hash re-stamp.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -19,6 +19,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -291,9 +292,7 @@ describe("harden-permissions (D2)", () => {
             mkdirSync(path, { recursive: true });
             chmodSync(path, 0o755);
           }
-          // Outside, an entry below the replaced folder is asked for as well.
-          const below = inside ? [] : [join(folder, "page.md")];
-          for (const path of [file, page, ...below]) {
+          for (const path of [file, page, join(folder, "page.md")]) {
             writeFileSync(path, "text\n");
             chmodSync(path, 0o644);
           }
@@ -307,11 +306,7 @@ describe("harden-permissions (D2)", () => {
             },
             { stepCap: 100 },
           );
-          const targets = [
-            "Brain/shared-folder",
-            "Brain/shared.md",
-            ...below.map(() => "Brain/shared-folder/page.md"),
-          ];
+          const targets = ["Brain/shared-folder", "Brain/shared.md", "Brain/shared-folder/page.md"];
           expect(plan.steps.map((s) => s.target)).toEqual(expect.arrayContaining(targets));
 
           rmSync(folder, { recursive: true });
@@ -332,6 +327,42 @@ describe("harden-permissions (D2)", () => {
       },
     );
   }
+
+  test("a folder replaced by a link after the plan: its target keeps its mode", () => {
+    if (!posix) return;
+    const { preferences } = brainDirs(vault);
+    const outside = mkdtempSync(join(tmpdir(), "o2b-remediation-outside-"));
+    try {
+      writeFileSync(join(preferences, "wide.md"), "x", "utf8");
+      chmodSync(join(preferences, "wide.md"), 0o644);
+      const plan = planRemediation(
+        {
+          ...allFindings,
+          driftedSlugs: [],
+          widePermissions: collectWidePermissions(vault, { platform: "linux" }),
+        },
+        { stepCap: 10 },
+      );
+      renameSync(preferences, `${preferences}.moved`);
+      for (const folder of [outside, join(vault, "own-notes")]) {
+        mkdirSync(folder, { recursive: true });
+        const file = join(folder, "wide.md");
+        writeFileSync(file, "x", "utf8");
+        chmodSync(file, 0o644);
+        symlinkSync(folder, preferences);
+        const outcome = applyRemediation(vault, plan, {
+          policy: testRulePolicy,
+          platformDirsEnv: processDirsEnv(),
+          dryRun: false,
+        });
+        expect(statSync(file).mode & 0o777).toBe(0o644);
+        expect(outcome.skipped.map((s) => s.target)).toContain("Brain/preferences/wide.md");
+        rmSync(preferences);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
 
   test("re-running after a chmod is idempotent (no new findings)", () => {
     if (!posix) return;

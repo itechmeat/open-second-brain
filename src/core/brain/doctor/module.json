@@ -13,7 +13,8 @@
     "core/rules",
     "core/search",
     "core/store-engine",
-    "core/text"
+    "core/text",
+    "core/upkeep"
   ],
   "exceptions": [
     {
@@ -515,10 +516,6 @@
     {
       "imports": "core/types.ts",
       "until": "core/paths claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/upkeep/index.ts",
-      "until": "core/upkeep claims this file and the import uses its door"
     },
     {
       "imports": "core/validate.ts",

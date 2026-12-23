@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * dedup, not through an operator-invoked diff.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

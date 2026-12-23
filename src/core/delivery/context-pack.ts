@@ -1774,12 +1774,6 @@ function finalizeContextPackReport(
   opts: ContextPackOptions,
   report: ContextPackReport,
   startedAtMs: number,
-  /**
-   * Gate reports that are not per-item tension warnings, currently the
-   * owner-scope observation. Empty on every path that has no candidates
-   * to observe, so the `warnings` key stays absent and the pack stays
-   * byte-identical.
-   */
   {
     buildPackStamp,
     emitRecallTelemetry,
@@ -1788,6 +1782,12 @@ function finalizeContextPackReport(
     SearchGroupsOf<"recallTelemetry" | "packStamp">,
     "buildPackStamp" | "emitRecallTelemetry" | "recallTelemetryEnvelope"
   >,
+  /**
+   * Gate reports that are not per-item tension warnings, currently the
+   * owner-scope observation. Empty on every path that has no candidates
+   * to observe, so the `warnings` key stays absent and the pack stays
+   * byte-identical.
+   */
   extraWarnings: ReadonlyArray<string> = [],
   /**
    * Ids of candidates {@link ContextPackOptions.visible} withheld. A

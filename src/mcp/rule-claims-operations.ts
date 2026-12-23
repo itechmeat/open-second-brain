@@ -300,6 +300,7 @@ export async function doctorReadOperations(): Promise<
     BRAIN_CONFIG_TARGET: claims.BRAIN_CONFIG_TARGET,
     buildEntityIndex: claims.buildEntityIndex,
     conflictClaimants: claims.conflictClaimants,
+    entityIndexOver: claims.entityIndexOver,
     ENTITY_CONFLICT_KIND: claims.ENTITY_CONFLICT_KIND,
     ENTITY_QUOTE_VARIANT_CAUSE: claims.ENTITY_QUOTE_VARIANT_CAUSE,
     ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
@@ -338,6 +339,8 @@ export async function doctorReadOperations(): Promise<
     auditStaleDependencies: upkeep.auditStaleDependencies,
     buildPayloadInventory: upkeep.buildPayloadInventory,
     findOversizedContinuityRows: upkeep.findOversizedContinuityRows,
+    isNameablePlace: upkeep.isNameablePlace,
+    outsideReferences: upkeep.outsideReferences,
     forecastStorageUsage: upkeep.forecastStorageUsage,
     measureStorageUsage: upkeep.measureStorageUsage,
     StaleDependencyReadError: upkeep.StaleDependencyReadError,
@@ -672,7 +675,7 @@ export async function laneTaskOperations(
     | "customTaskSettings"
     | "maintenanceEmbeddings"
     | "relinkOperations"
-    | "snapshotGate"
+    | "newSnapshotGate"
   >
 > {
   const claims = await (
@@ -700,6 +703,6 @@ export async function laneTaskOperations(
       parseSignal: rules.parseSignal,
       resolveEntityLexicon: claims.resolveEntityLexicon,
     },
-    snapshotGate: oneRecoveryPointGate(() => ({ configPath })),
+    newSnapshotGate: () => oneRecoveryPointGate(() => ({ configPath })),
   };
 }

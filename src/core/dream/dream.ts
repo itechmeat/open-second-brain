@@ -78,8 +78,7 @@ import {
 } from "./dream-plan-cross-topic.ts";
 import { planRefresh, scanApplyEvidence } from "./dream-refresh.ts";
 import { writeDreamLog } from "./dream-report.ts";
-import { assertDreamOwner, recheckDreamOwner, recheckUnboundDreamOwner } from "./owner/gate.ts";
-import { withDreamPassLock } from "./owner/owner.ts";
+import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
 import { dreamOwnerGateOptions, withOwnerTag, type DreamOwnerTag } from "./owner/pass-record.ts";
 import { scanBrain } from "./dream-scan.ts";
 import { planSignalArchive } from "../rules/signal-archive.ts";
@@ -259,17 +258,13 @@ function ownedDream(
   if (gate.status === "preview")
     return dreamPass(vault, opts, null, null, null, passHost, opts.configPath);
   if (gate.status === "unbound") {
-    if (gate.store === null)
-      return dreamPass(vault, opts, null, null, null, passHost, opts.configPath);
-    return withDreamPassLock(gate.store, () => {
-      recheckUnboundDreamOwner(gate.store!);
-      return dreamPass(vault, opts, null, null, gate.store, passHost, opts.configPath);
-    });
+    return underDreamPassLock(vault, gate, () =>
+      dreamPass(vault, opts, null, null, gate.store, passHost, opts.configPath),
+    );
   }
-  return withDreamPassLock(gate.store, () => {
-    // A release written between the gate and the lock moved the role:
-    // look again under the lock, before any write.
-    const owner = recheckDreamOwner(gate);
+  return underDreamPassLock(vault, gate, (current) => {
+    // The role as the look under the lock found it, before any write.
+    const owner = current!;
     // The dream work queue lives only here: a live pass on the owner's
     // device of a brain served from the store (dream-queue/pass.ts).
     const queue = openQueuePass(
@@ -503,7 +498,7 @@ function dreamRun(
   // repaired, and never a reason to fail the pass.
   if (!dryRun && (vault === null || isStoreOnly({ vault }))) {
     try {
-      repairLaneEntryIds(vault);
+      repairLaneEntryIds(vault, configPath);
     } catch {
       // The next pass tries again.
     }

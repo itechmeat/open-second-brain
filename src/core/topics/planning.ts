@@ -58,11 +58,17 @@ import {
   type StoreStream,
 } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
+import { readClock } from "../store/clock-store.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { newUlid } from "../store/ulid.ts";
-import { catchUpSettings, catchUpWhere, partitionRecords } from "../store/catch-up.ts";
+import {
+  catchUpSettings,
+  catchUpWhere,
+  partitionRecords,
+  withoutQuarantinedRead,
+} from "../store/catch-up.ts";
 import { claimSeen, foldViewWriter, releaseIfRequested } from "./writer-state.ts";
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -253,6 +259,8 @@ export function runTopicPlanning(
   const clock = options.now ?? Date.now;
   const before = planningGate(store, options);
   if (!before.ok) return before.report;
+  // A clock that cannot stamp the plan's records refuses the pass before it plans.
+  readClock(store.deviceStateDir, store.device);
   const wait = Math.max(resolveLockWaitBudgetMs(), PLAN_LOCK_WAIT_MS);
   return withLocalLock(
     topicPlanLockTarget(store),
@@ -318,10 +326,10 @@ function planUnderLock(
     clock(),
     work === null ? NO_STANDING : standingVerdicts(work),
   );
-  const { fold, candidates, settings } = question;
+  const { fold, candidates, settings, signals } = question;
   const answers = work === null ? null : acceptedAnswers(work, question);
   const verdicts = mergeVerdicts(standingAsVerdicts(question.standing), answers?.verdicts);
-  const plan = planTopics(fold, candidates, settings, clock(), verdicts);
+  const plan = planTopics(fold, candidates, settings, clock(), verdicts, signals.captures);
   /** Ids written per answered subject (`<operation>:<subject>`). */
   const written = new Map<string, string[]>();
   const wrote = (key: string, id: string): void => {
@@ -494,11 +502,18 @@ function planUnderLock(
   const unheld = candidates.filter(
     (c) => !fold.assignments.has(c.id) && (c.topic === null || fold.canonical(c.topic) === null),
   );
-  // The counts a machine that holds only `shared` would compute: its fold
-  // has no private topic record, so a shared record a private record
-  // assigns (or whose topic is private) is unheld there.
-  const sharedFold = foldTopics(partitionRecords(read, "shared"));
-  const unheldShared = candidates.filter(
+  // The counts a machine that holds only `shared` would compute: it has no
+  // private topic record, so a shared record a private record assigns (or
+  // whose topic is private) is unheld there, and no private lifecycle
+  // record, so a signal one takes back is still a candidate.
+  const sharedRead = withoutQuarantinedRead(read);
+  const sharedRecords = partitionRecords(sharedRead, "shared");
+  const sharedFold = foldTopics(sharedRecords);
+  const unheldShared = topicCandidates(
+    sharedRecords,
+    new Set(),
+    decisionTitlesOfCatchUp(sharedRead, ["shared"]),
+  ).filter(
     (c) =>
       !c.private &&
       !sharedFold.assignments.has(c.id) &&

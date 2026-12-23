@@ -10,7 +10,7 @@
  * nothing is mutated.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -384,6 +384,35 @@ describe("runDoctor active-budget-pressure check", () => {
         defaultConfigPath(),
       );
       expect(result.warnings.some((w) => w.code === "active-budget-pressure")).toBe(false);
+    } finally {
+      rmSync(vault, { recursive: true, force: true });
+    }
+  });
+
+  test("over budget: a pass that withholds private records reports nothing", () => {
+    const vault = makeVault();
+    try {
+      writeBrainConfig(vault, 500);
+      writeActive(vault, largeBody());
+      const pressure = (withholdsPrivate: boolean): boolean =>
+        runDoctor(
+          vault,
+          {
+            searchOperations,
+            policy: testRulePolicy,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            host: diagnosticHost,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            withholdsPrivate,
+          },
+          defaultConfigPath(),
+        ).warnings.some((w) => w.code === "active-budget-pressure");
+      expect(pressure(false)).toBe(true);
+      expect(pressure(true)).toBe(false);
     } finally {
       rmSync(vault, { recursive: true, force: true });
     }

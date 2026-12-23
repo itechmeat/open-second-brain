@@ -257,7 +257,8 @@ function admittedAsSearchRow(
     ...(input.agentScope !== undefined ? { agentScope: input.agentScope } : {}),
     ...(input.scope !== undefined ? { scope: input.scope } : {}),
   });
-  const ctx = { vault: config.vault, store, frontmatterCache: new Map() };
+  // An expansion takes no degree predicate, so no filter reads the graph.
+  const ctx = { vault: config.vault, store, frontmatterCache: new Map(), snapshot: undefined };
   return (
     admitIndexRefs([{ path: hit.path, documentId: hit.documentId }], filters, ctx).length === 1
   );

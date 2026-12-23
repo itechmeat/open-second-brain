@@ -18,6 +18,7 @@ import {
   type RerankFitCandidateSet,
 } from "../../../src/core/search/rerank-fit-check.ts";
 import type { RerankProvider } from "../../../src/core/search/rerank/contract.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { recordQueryDemand } from "../../../src/core/search/query-demand.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
@@ -209,6 +210,56 @@ test("integration: local reranker over a real index is read-only (no config/stor
     expect(statSync(dbPath).size).toBe(dbBefore);
     expect(readdirSync(storeDir).toSorted()).toEqual(filesBefore);
     expect(readFileSync(demandPath, "utf8")).toBe(demandBefore);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a sampled query that fails is no signal, one that misses an operation leaves by name", async () => {
+  const { vault, dbPath, cleanup } = createTempVault("rerank-fit-refusal");
+  try {
+    const fit = (error: Error) =>
+      rerankFitCheck(makeConfig({ vault, dbPath, ...RERANK_ON }), {
+        queries: ["alpha beta"],
+        fetchCandidates: () => Promise.reject(error),
+        provider: fixedProvider({}),
+      });
+    expect((await fit(new Error("the probe failed"))).verdict).toBe("inapplicable");
+    const missing = new MissingOperationError("the search requires the operation example");
+    expect(await fit(missing).catch((error: unknown) => error)).toBe(missing);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a missing operation leaves only after every sampled query has settled", async () => {
+  const { vault, dbPath, cleanup } = createTempVault("rerank-fit-settled");
+  try {
+    const missing = new MissingOperationError("the search requires the operation example");
+    const sibling = Promise.withResolvers<RerankFitCandidateSet>();
+    const reranked: string[] = [];
+    let answered = false;
+    const refusal = rerankFitCheck(makeConfig({ vault, dbPath, ...RERANK_ON }), {
+      queries: ["alpha", "beta"],
+      fetchCandidates: (query) => (query === "alpha" ? Promise.reject(missing) : sibling.promise),
+      provider: {
+        name: "test-recording",
+        model: "test",
+        rerank: (query, documents) => {
+          reranked.push(query);
+          return Promise.resolve(documents.map((_, i) => 1 - i * 0.2));
+        },
+      },
+    })
+      .catch((error: unknown) => error)
+      .finally(() => {
+        answered = true;
+      });
+    await Bun.sleep(0);
+    expect(answered).toBe(false);
+    sibling.resolve(candidates("beta", 4));
+    expect(await refusal).toBe(missing);
+    expect(reranked).toEqual(["beta"]);
   } finally {
     cleanup();
   }

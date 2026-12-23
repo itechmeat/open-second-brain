@@ -106,18 +106,18 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
   // every sibling verb on the same path already reports
   // `<verb> failed: <cause>`.
   let report;
-  const {
-    sessionFocusIsActive,
-    scoreSessionFocusTarget,
-    buildPackStamp,
-    emitRecallTelemetry,
-    recallTelemetryEnvelope,
-  } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("recallTelemetry", "focus", "packStamp");
   try {
+    const {
+      sessionFocusIsActive,
+      scoreSessionFocusTarget,
+      buildPackStamp,
+      emitRecallTelemetry,
+      recallTelemetryEnvelope,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("recallTelemetry", "focus", "packStamp");
     report = packContext(
       vault,
       {

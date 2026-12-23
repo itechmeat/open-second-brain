@@ -457,8 +457,12 @@ export interface LiveServerOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../rules/index.ts").RuleCallerPort & BacklinkIndexPort;
   readonly protectToOwner: OwnerProtection;
-  /** What a resolution of the search configuration takes from its caller. */
-  readonly searchOperations: SearchConfigOperations;
+  /**
+   * Composes what a resolution of the search configuration takes from its
+   * caller, once per snapshot: which operations it needs follows from the
+   * configuration file, and each GET reads that file again.
+   */
+  readonly searchOperations: () => Promise<SearchConfigOperations>;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -504,7 +508,6 @@ export function buildLiveServer(
     hygieneScan: options.hygieneScan,
     protectToOwner: options.protectToOwner,
     platformDirsEnv: options.platformDirsEnv,
-    searchOperations: options.searchOperations,
     warn: options.warn,
     configPath,
   };
@@ -580,7 +583,10 @@ export function buildLiveServer(
       }
       if (url.pathname === "/status.json") {
         try {
-          const snapshot = await buildOperatorSnapshot(vault, snapshotOptions);
+          const snapshot = await buildOperatorSnapshot(vault, {
+            ...snapshotOptions,
+            searchOperations: await options.searchOperations(),
+          });
           // The explorer serves browsers, so the store group answers the
           // way the MCP surface answers below local reach: the writer
           // lock PATH is withheld - it is a resolved host path the index

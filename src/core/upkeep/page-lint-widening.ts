@@ -47,7 +47,11 @@ import {
   type NearDuplicateWideningStatus,
 } from "./page-lint.ts";
 import { tokenise } from "../text/index.ts";
-import { ARTIFACT_MAX_BYTES, MissingOperationError } from "../paths/index.ts";
+import {
+  ARTIFACT_MAX_BYTES,
+  MissingOperationError,
+  requirePolicyOperations,
+} from "../paths/index.ts";
 
 export interface WideningResult {
   readonly status: NearDuplicateWideningStatus;
@@ -174,6 +178,7 @@ export async function collectWideningCandidates(
   pages: ReadonlyArray<string>,
   readable: ReadableRef,
 ): Promise<WideningResult> {
+  requirePolicyOperations({ readable }, ["readable"], "collectWideningCandidates");
   try {
     return await widen(config, vault, pages, readable);
   } catch (err) {

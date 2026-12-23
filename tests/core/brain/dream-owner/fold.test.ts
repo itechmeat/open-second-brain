@@ -145,6 +145,18 @@ describe("foldDreamOwner", () => {
     expect(state.requests.get("dev-c")?.outcome).toBe("lost");
   });
 
+  test("force ends with the ownership it took: a release to nobody clears it", () => {
+    const forced = claim("dev-b", "codex", { force: true });
+    expect(foldDreamOwner([forced]).forced).toBe(true);
+    const released = rec("dev-b", "dream-owner-released", {
+      request: null,
+      device: "dev-b",
+      to: null,
+    });
+    const state = foldDreamOwner([forced, released]);
+    expect([state.owner, state.forced]).toEqual([null, false]);
+  });
+
   test("a request on a brain with no owner takes the role at once", () => {
     const r = request("dev-b", "codex");
     const state = foldDreamOwner([r]);

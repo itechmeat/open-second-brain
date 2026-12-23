@@ -24,6 +24,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { discoverConfig } from "../core/config.ts";
+import { commandForGivenConfig } from "../core/paths/index.ts";
 import { defaultRegistry } from "../core/install/registry.ts";
 // The canonical adapter set registers itself on import of this barrel; the
 // ownership statement enumerates the runtime configs those adapters own,
@@ -107,7 +108,7 @@ function countMarkdown(dir: string): number {
  * One predicate, one answer.
  */
 export async function searchIndexExists(vault: string, configPath?: string): Promise<boolean> {
-  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig } = await (
+  const { resolveSearchConfig } = await (
     await import("../core/search/index.ts")
   )
     .openSearch()
@@ -279,7 +280,12 @@ export async function buildOnboardingChecklist(
     { resolveSearchConfig },
   );
 
-  return { vault, steps, notices, complete, data_ownership };
+  return { vault, steps: steps.map(onGivenConfig), notices, complete, data_ownership };
+}
+
+/** A step whose command acts on the config the running command line was given. */
+function onGivenConfig(step: OnboardingStep): OnboardingStep {
+  return step.command === null ? step : { ...step, command: commandForGivenConfig(step.command) };
 }
 
 function hasAgentName(config: Readonly<Record<string, string>>): boolean {
@@ -408,7 +414,13 @@ function buildStoreOnlyChecklist(opts: OnboardingOptions): OnboardingChecklist {
     },
   ];
   const complete = steps.every((s) => s.optional || s.done);
-  return { vault: null, steps, notices: [], complete, data_ownership: null };
+  return {
+    vault: null,
+    steps: steps.map(onGivenConfig),
+    notices: [],
+    complete,
+    data_ownership: null,
+  };
 }
 
 /** Render the checklist as a human-readable block for the CLI. */

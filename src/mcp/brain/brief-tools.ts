@@ -69,6 +69,7 @@ const BRIEF_VIEW_HANDLERS: Readonly<
             policy,
             env: callerEnv(),
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

@@ -3,7 +3,7 @@
  * as a caller composes them.
  */
 import * as theses from "../../src/core/brain/doctor/health/thesis.ts";
-import { testRulePolicy } from "./rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "./doctor-policy.ts";
 
 export { ThesisError } from "../../src/core/brain/doctor/health/thesis.ts";
 

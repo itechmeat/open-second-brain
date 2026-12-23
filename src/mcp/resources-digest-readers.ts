@@ -30,7 +30,7 @@ import {
   type BrainStatusSnapshot,
 } from "../core/delivery/status.ts";
 import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_ROOT_REL } from "../core/brain/paths.ts";
-import { TRANSPORT_REACH, resolvedTransportReach } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
@@ -199,10 +199,12 @@ export function readDigestLatest(
   };
 }
 
-export function readStatus(ctx: ResourceContext, uri: string): ResourceContent {
-  const snapshot = computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
-    withholdsPrivate: resolvedTransportReach(ctx.reach) !== TRANSPORT_REACH.local,
-  });
+export function readStatus(ctx: ResourceContext, uri: string, view: RequestView): ResourceContent {
+  const snapshot = computeBrainStatus(
+    ctx.vault,
+    ctx.configPath ?? defaultConfigPath(),
+    view.reach === TRANSPORT_REACH.local ? {} : { refs: view.refs },
+  );
   return {
     uri,
     mimeType: MIME_MARKDOWN,

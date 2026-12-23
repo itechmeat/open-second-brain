@@ -39,7 +39,7 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
+  readSync,
   rmdirSync,
   statSync,
   unlinkSync,
@@ -49,6 +49,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 
+import { compareFiles } from "../fs/index.ts";
 import { restrictToOwner } from "../runtime/owner-acl.ts";
 
 /** Folder beside an adoption target holding files that met a different live copy. */
@@ -80,7 +81,7 @@ export function filesBelow(path: string): string[] {
 function sameBytes(a: string, b: string): boolean {
   try {
     if (statSync(a).size !== statSync(b).size) return false;
-    return readFileSync(a).equals(readFileSync(b));
+    return compareFiles(a, b) === "same";
   } catch {
     return false;
   }
@@ -96,11 +97,24 @@ function mkdirOwnerOnly(dir: string): void {
   if (created !== undefined && process.platform === "win32") restrictToOwner(created, "directory");
 }
 
-/** Write `bytes` to `path` only if no file has that name, flushed to disk. */
-function writeExclusive(path: string, bytes: Buffer): void {
+/** Bytes held at a time by {@link writeExclusive}, whatever the file's size. */
+const COPY_CHUNK_BYTES = 1024 * 1024;
+
+/** Copy `from` to `path` in steps, only if no file has that name, flushed to disk. */
+function writeExclusive(path: string, from: string): void {
   const fd = openSync(path, "wx", 0o600);
   try {
-    writeSync(fd, bytes);
+    const source = openSync(from, "r");
+    try {
+      const chunk = Buffer.allocUnsafe(COPY_CHUNK_BYTES);
+      for (;;) {
+        const read = readSync(source, chunk, 0, chunk.length, null);
+        if (read === 0) break;
+        for (let at = 0; at < read;) at += writeSync(fd, chunk, at, read - at);
+      }
+    } finally {
+      closeSync(source);
+    }
     fsyncSync(fd);
   } catch (err) {
     closeSync(fd);
@@ -108,6 +122,16 @@ function writeExclusive(path: string, bytes: Buffer): void {
     throw err;
   }
   closeSync(fd);
+}
+
+/** Have the bytes of `path` on disk before a name or a removal relies on them. */
+function flush(path: string): void {
+  const fd = openSync(path, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 function tryUnlink(path: string): void {
@@ -134,7 +158,10 @@ function copyNoClobber(file: string, target: string): boolean {
   const { atime, mtime } = statSync(file);
   try {
     copyFileSync(file, temp, constants.COPYFILE_EXCL);
-    if (process.platform !== "win32") chmodSync(temp, 0o600);
+    if (process.platform !== "win32") {
+      chmodSync(temp, 0o600);
+      flush(temp);
+    }
     utimesSync(temp, atime, mtime);
     try {
       // A hard link refuses an existing name: the exclusive publish.
@@ -147,7 +174,7 @@ function copyNoClobber(file: string, target: string): boolean {
     // name, which refuses a file another process published meanwhile (a
     // rename would replace it).
     try {
-      writeExclusive(target, readFileSync(temp));
+      writeExclusive(target, temp);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "EEXIST") return false;
       throw err;
@@ -157,6 +184,32 @@ function copyNoClobber(file: string, target: string): boolean {
   } finally {
     if (existsSync(temp)) tryUnlink(temp);
   }
+}
+
+/**
+ * Copy `file` to `<to>/<rel>` when nothing is there. 2.6.4 and
+ * earlier wrote the copy under its final name, so a stop could leave the
+ * beginning of the file there: that one is kept aside like any conflict and replaced. Any
+ * other file there is live state and stays. True when this call put it there.
+ */
+export function restoreFile(file: string, to: string, rel: string): boolean {
+  const target = join(to, rel);
+  if (isCutCopy(target, file)) {
+    if (!keepAside(target, join(dirname(to), ADOPT_CONFLICTS_DIR, "cut-restore"), rel)) {
+      throw new Error(`the cut copy ${target} could not be kept aside`);
+    }
+    // Another process may have put the whole file there meanwhile: that one is
+    // live state. Or it removed the cut one and has not published its copy yet.
+    if (isCutCopy(target, file)) unlinkSync(target);
+  }
+  return copyNoClobber(file, target);
+}
+
+/** Whether the regular file `path` is shorter than `whole` and a cut copy of it. */
+function isCutCopy(path: string, whole: string): boolean {
+  const at = lstatSync(path, { throwIfNoEntry: false });
+  if (at === undefined || !at.isFile() || at.size >= statSync(whole).size) return false;
+  return compareFiles(path, whole) === "cut";
 }
 
 /** Remove the empty folders at and below `dir`, deepest first. */

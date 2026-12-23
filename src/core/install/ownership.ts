@@ -153,7 +153,7 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
       "Derived and rebuildable, so no memory is LOST by deleting it - but with the override " +
       "pointed outside the vault, a copy of every indexed chunk lives at that path. The first " +
       "line above says where this run resolved it.",
-    sources: ["src/core/search/paths.ts"],
+    sources: ["src/core/store/index-location.ts"],
   },
   {
     id: "session_capture_spool",
@@ -991,11 +991,8 @@ export const SOURCES_INVISIBLE_TO_THE_SWEEP: ReadonlyMap<string, string> = new M
     "src/core/store/index-location.ts",
     "the store index path is `join(store.deviceStateDir, ...)`: the device-local state directory " +
       "arrives from `deviceStateDirFor()` in src/core/store/store-paths.ts, which IS swept, so " +
-      "no home or XDG token appears in this file's own source",
-  ],
-  [
-    "src/core/search/paths.ts",
-    "the relocated index path comes from OPEN_SECOND_BRAIN_SEARCH_DB or search_db_path, an " +
+      "no home or XDG token appears in this file's own source; " +
+      "the relocated index path comes from OPEN_SECOND_BRAIN_SEARCH_DB or search_db_path, an " +
       "operator-supplied absolute path; there is no home or XDG token in the source to match on. " +
       "Where it actually resolved IS measured per run and printed on the first line",
   ],

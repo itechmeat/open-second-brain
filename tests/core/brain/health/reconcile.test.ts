@@ -18,7 +18,7 @@ import {
   reconcileSemanticHealth as reconcile,
   type PreferenceForHealth,
 } from "../../../../src/core/brain/doctor/health/reconcile.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 
 const reconcileSemanticHealth = (
   input: Parameters<typeof reconcile>[0],

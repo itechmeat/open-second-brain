@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/removal.ts
 +++ b/src/core/store-migration/removal.ts
-@@ -806,7 +806,7 @@
+@@ -928,7 +928,7 @@
    // The cohort devices a forced removal leaves without a tree: none when it had left already.
    const stopped = treeLeft ? [] : pending;
    // A resumed removal already moved part of the tree: it finishes.

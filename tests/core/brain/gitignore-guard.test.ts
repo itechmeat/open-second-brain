@@ -432,6 +432,10 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
     "names the derived-store paths of the attestation index facts and the watchdog audit fallback under the store; it names them and writes nothing",
   ],
   [
+    "core/brain/secrets/owner-only-copy.ts",
+    "names the secret and signing key folders a state move or a restore copies owner-only; paths only, writes nothing itself",
+  ],
+  [
     "core/brain/secrets/attestation-paths.ts",
     "names the attestation file paths under the secrets directory; paths only, writes nothing",
   ],
@@ -521,7 +525,6 @@ const DECLARED_SITES: ReadonlyMap<string, string> = new Map([
   ],
   ["core/install/manifest.ts", "install lockfile under the store, spelled as a join literal"],
   ["core/maintenance/self-heal-upgrade-state.ts", "self-heal upgrade state under the store"],
-  ["core/search/paths.ts", "composes the brain.sqlite path under the store from the constants"],
   ["core/state/surfaces.ts", "state surfaces census over the store"],
   [
     "core/store-migration/upgrade-state.ts",

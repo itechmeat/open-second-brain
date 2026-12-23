@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { join, posix, relative, sep } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { atomicWriteFileSync, isViewPageText } from "../../fs-atomic.ts";
 import { realpathInsideVault } from "../../path-safety.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
@@ -59,6 +59,10 @@ export interface WikilinkRewriteFailure {
   readonly reason: string;
 }
 
+/** Why a page of {@link WikilinkRetargetReport.viewPages} keeps its links. */
+export const VIEW_PAGE_LINKS_KEPT =
+  "a page of the human view, written by the view writer only; its links stay as they are";
+
 /** What one {@link retargetWikilinks} pass read, matched and wrote. */
 export interface WikilinkRetargetReport {
   /**
@@ -87,6 +91,12 @@ export interface WikilinkRetargetReport {
    * predicate judges pages and cannot say whether its name may be told.
    */
   readonly unread: ReadonlyArray<WikilinkRewriteFailure>;
+  /**
+   * Pages of the human view that hold a matched spelling, sorted. They are
+   * passed over, by a counting pass too, and never stand in `matched`; an
+   * applying pass names only those whose links it would have changed.
+   */
+  readonly viewPages: ReadonlyArray<string>;
   /**
    * How many files the `readable` predicate refused. Zero when no
    * predicate was given.
@@ -132,6 +142,15 @@ export interface RetargetWikilinksOptions {
    * under a new name rather than a different subject.
    */
   readonly neverRewrite?: ReadonlyArray<string>;
+  /**
+   * Whether a vault-relative path is a page of the human view whose edits
+   * count as the owner's. Such a page, and any file that holds the id line
+   * of one, is never rewritten, and is named in
+   * {@link WikilinkRetargetReport.viewPages} when it holds a matched
+   * spelling: the view renders it from the records, and a link changed on
+   * the page would be read back as the owner's edit.
+   */
+  readonly viewPage?: (rel: string) => boolean;
   /**
    * The vault-relative paths the caller may read. A file the predicate
    * refuses is never opened, never matched, never rewritten and never
@@ -420,6 +439,7 @@ export function retargetWikilinks(
     rewritten: Object.freeze([]),
     failed: Object.freeze([]),
     unread: Object.freeze([]),
+    viewPages: Object.freeze([]),
     withheld: 0,
   });
   // Store-only (task 2.10): the legacy `Brain/` tree is read-only to this
@@ -439,6 +459,7 @@ export function retargetWikilinks(
   const rewritten: string[] = [];
   const failed: WikilinkRewriteFailure[] = [];
   const unread: WikilinkRewriteFailure[] = [];
+  const viewPages: string[] = [];
   let withheld = 0;
   const miss = (rel: string, err: unknown, folder: boolean): void => {
     // Gone since it was listed: it links to nothing any more. The legacy
@@ -512,9 +533,13 @@ export function retargetWikilinks(
     files.push(file.rel);
     const segments = segmentCode(raw);
     const prose = segments.filter((segment) => !segment.code);
-    if (ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) {
-      matched.push(file.rel);
+    if (!ordered.some((retarget) => prose.some((s) => mentionsIn(s.text, retarget.from)))) continue;
+    if (isViewPageText(raw) || opts.viewPage?.(file.rel) === true) {
+      // An applying pass names only a page whose link it would have changed.
+      if (!apply || rewriteText(raw) !== raw) viewPages.push(file.rel);
+      continue;
     }
+    matched.push(file.rel);
     if (!apply) continue;
     if (neverRewrite.some((prefix) => policy.pathCovers(prefix, file.rel))) continue;
     const next = segments
@@ -539,6 +564,7 @@ export function retargetWikilinks(
     rewritten: Object.freeze(rewritten.toSorted()),
     failed: Object.freeze(failed.toSorted(byPath)),
     unread: Object.freeze(unread.toSorted(byPath)),
+    viewPages: Object.freeze(viewPages.toSorted()),
     withheld,
   });
 }

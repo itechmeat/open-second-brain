@@ -114,14 +114,19 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { FileAlreadyExistsError, renameWithRetry, unlinkWithRetry } from "../fs-atomic.ts";
+import {
+  FileAlreadyExistsError,
+  isAtomicWriteTemp,
+  renameWithRetry,
+  unlinkWithRetry,
+} from "../fs-atomic.ts";
 import { productTransientKind } from "./snapshot-transient.ts";
 import { writeTarArchive } from "./tar-writer.ts";
 import { extractTarArchive } from "./tar-extract.ts";
 import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-names.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../paths/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { resolveConfiguredIndexPath } from "../search/paths.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import { compareKey, foldsCase, isStoreFamilyEntry } from "../search/store-family.ts";
 
 export { isStoreFamilyEntry };
@@ -788,42 +793,52 @@ export function tarPathArg(path: string, platform: NodeJS.Platform = process.pla
  * The walk is exhaustive or it fails. tar is told not to recurse, so a
  * directory this walk could not read would be archived EMPTY, and bsdtar
  * (macOS, Windows `tar.exe`) reports success for that - a recovery point
- * silently missing data. An entry that vanished mid-walk (ENOENT) is simply
- * not in the tree any more and is left out; any other error is thrown as a
- * {@link BrainSnapshotError} naming the path.
+ * silently missing data. An entry that vanished mid-walk (ENOENT) is left
+ * out, and noted in `notes` unless its name is an atomic write's: a page
+ * renamed meanwhile is in the tree under a name this listing may not have. Any other error is thrown as a {@link BrainSnapshotError} naming the
+ * path.
  */
 export function sortedMembers(
   vault: string,
   rel: Buffer,
   runId: string,
-  emptyLocks?: Set<string>,
+  notes?: WalkNotes,
 ): Buffer[] {
   const abs = Buffer.concat([Buffer.from(vault), SLASH, rel]);
+  const name = memberName(rel);
+  const vanished = (): Buffer[] => {
+    if (!isAtomicWriteTemp(name)) notes?.vanished.push(rel);
+    return [];
+  };
   let entries: Buffer[];
   try {
     const stat = lstatSync(abs);
     // A transient of the product itself (`snapshot-transient.ts`: a form no
     // content has) is never archived, a lock directory included, which is
     // judged before it is entered.
-    const name = memberName(rel);
     const dir = Buffer.concat([Buffer.from(vault), SLASH, rel.subarray(0, rel.lastIndexOf(SLASH))]);
     const beside = (original: string): boolean =>
       existsSync(Buffer.concat([dir, SLASH, Buffer.from(original)]));
     // Any answer but content leaves it out, `vanished` included: an entry
     // gone between this `lstat` and the classifier's read is not in the tree.
-    if (productTransientKind(abs, name, stat, beside) !== null) return [];
+    const unread = (): unknown => notes?.locks.add(rel.toString("hex"));
+    const kind = productTransientKind(abs, name, stat, beside, unread);
+    if (kind === "vanished") return vanished();
+    if (kind !== null) return [];
     if (!stat.isDirectory()) {
       // An empty `<target>.lock` the rule above does not know: archived, and
       // remembered, because a lock helper's file looks like this between its
       // create and its stamp (`snapshotVanishedTolerable`).
-      if (emptyLocks !== undefined && stat.isFile() && stat.size === 0 && name.endsWith(".lock")) {
-        emptyLocks.add(rel.toString("hex"));
+      if (stat.isFile() && stat.size === 0 && name.endsWith(".lock")) {
+        notes?.locks.add(rel.toString("hex"));
       }
       return [rel];
     }
     entries = readdirSync(abs, { encoding: "buffer" });
+    // A lock directory whose target is not there yet.
+    if (entries.length === 0 && name.endsWith(".lock")) notes?.locks.add(rel.toString("hex"));
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return vanished();
     throw new BrainSnapshotError(
       `cannot read ${rel.toString()} to archive it: ${(err as Error).message ?? String(err)}`,
       runId,
@@ -832,9 +847,17 @@ export function sortedMembers(
   }
   const out = [rel];
   for (const name of entries.toSorted(Buffer.compare)) {
-    out.push(...sortedMembers(vault, Buffer.concat([rel, SLASH, name]), runId, emptyLocks));
+    out.push(...sortedMembers(vault, Buffer.concat([rel, SLASH, name]), runId, notes));
   }
   return out;
+}
+
+/** What a walk noted for the retry of its snapshot. */
+interface WalkNotes {
+  /** The locks it listed that held nothing or could not be read, by the hex of their path. */
+  readonly locks: Set<string>;
+  /** The entries gone between the listing of their folder and their own look. */
+  readonly vanished: Buffer[];
 }
 
 const SLASH = Buffer.from("/");
@@ -848,21 +871,24 @@ function memberName(rel: Buffer): string {
 /**
  * Whether the listed members that vanished let a snapshot whose tar failed
  * list the tree again and retry. Only a member that was, when listed, an
- * EMPTY `<target>.lock` file qualifies: the form a lock of
- * `sync-lockfile.ts` has between its exclusive create and its stamp (once
- * stamped the listing leaves it out), and one that held no byte, so the
- * new listing loses nothing. Any other vanished member, an unknown
- * `.lock` with content or a `.tmp` file included, is a vanished content
- * file and fails the snapshot.
+ * EMPTY `<target>.lock` file or folder qualifies, or a small `.lock` file
+ * that could not be read: the forms a lock has between its create and its
+ * stamp and while its holder removes it (read, a stamped one is left out).
+ * Any other vanished member, an unknown `.lock` with content or a `.tmp`
+ * file included, is a vanished content file and fails the snapshot.
  */
 function snapshotVanishedTolerable(
   vanished: ReadonlyArray<Buffer>,
-  emptyLocks: ReadonlySet<string>,
+  locks: ReadonlySet<string>,
 ): boolean {
-  return vanished.length > 0 && vanished.every((m) => emptyLocks.has(m.toString("hex")));
+  return vanished.length > 0 && vanished.every((m) => locks.has(m.toString("hex")));
 }
 
-/** How many times a snapshot lists and archives the tree when only transient files vanished. */
+/**
+ * How many listings of a snapshot may meet a vanished entry, and, counted
+ * apart, how many of its archive runs may miss a member: locks released
+ * while the tree is listed leave the archive its own attempts.
+ */
 const SNAPSHOT_VANISHED_ATTEMPTS = 3;
 
 /** The members of `members` no longer on disk (`lstat` finds nothing). */
@@ -1032,19 +1058,28 @@ export function createSnapshot(
     // or directory", Windows tar.exe (bsdtar) has been seen saying
     // ": Couldn't visit directory" with no name. Each reads the same NUL
     // list, so the check below re-reads the disk rather than the tool's
-    // words: when every member that vanished was an empty lock file
+    // words: when every member that vanished was a lock's transient form
     // (`snapshotVanishedTolerable`), the tree is listed again and archived
     // again; anything else that vanished fails the snapshot.
-    for (let attempt = 1; ; attempt++) {
-      const emptyLocks = new Set<string>();
+    let unsettled = 0;
+    let archiveRun = 1;
+    for (;;) {
+      const notes: WalkNotes = { locks: new Set(), vanished: [] };
       const members = listTop().flatMap((e) =>
-        sortedMembers(
-          vault,
-          Buffer.concat([Buffer.from(`${BRAIN_ROOT_REL}/`), e]),
-          runId,
-          emptyLocks,
-        ),
+        sortedMembers(vault, Buffer.concat([Buffer.from(`${BRAIN_ROOT_REL}/`), e]), runId, notes),
       );
+      if (notes.vanished.length > 0 && (unsettled += 1) < SNAPSHOT_VANISHED_ATTEMPTS) continue;
+      // Locks come and go for as long as writers work: a name that ends as
+      // theirs never fails the snapshot, once the tree was listed again for a
+      // content file of that name that was only renamed.
+      const gone = notes.vanished.find((rel) => !memberName(rel).endsWith(".lock"));
+      if (gone !== undefined) {
+        throw new BrainSnapshotError(
+          `${gone.toString()} vanished while Brain/ was listed, each of ${unsettled} times, so the ` +
+            "archive could miss a file that was only renamed; run it again once sync is quiet",
+          runId,
+        );
+      }
       rmSync(tarPath, { force: true });
       try {
         if (process.platform === "win32") {
@@ -1057,8 +1092,10 @@ export function createSnapshot(
       } catch (err) {
         const vanished = vanishedMembers(vault, members);
         const retry =
-          attempt < SNAPSHOT_VANISHED_ATTEMPTS && snapshotVanishedTolerable(vanished, emptyLocks);
+          archiveRun < SNAPSHOT_VANISHED_ATTEMPTS &&
+          snapshotVanishedTolerable(vanished, notes.locks);
         if (!retry) throw err;
+        archiveRun += 1;
       }
     }
     compressInto({ kind: "file", path: tarPath }, outPath, tools, runId);

@@ -23,11 +23,12 @@ import { chmodSync, existsSync, lstatSync, readdirSync } from "node:fs";
 import {
   MissingOperationError,
   requirePolicyOperations,
+  withConfigFile,
   type PlatformDirsEnv,
 } from "../../../paths/index.ts";
 import { join } from "node:path";
 
-import { ensureInsideVault, vaultRelative } from "../../../path-safety.ts";
+import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
 import {
   FrontmatterEditError,
   editFrontmatterText,
@@ -127,6 +128,8 @@ export interface ApplyRemediationOptions {
   readonly policy: RestampOperations;
   /** When true, compute the outcome but make no writes. */
   readonly dryRun: boolean;
+  /** The machine config of the repaired brain; absent, the running operation's. */
+  readonly configPath?: string;
   /** Platform directories of the host, for the preference lock path. */
   readonly platformDirsEnv: PlatformDirsEnv;
 }
@@ -178,9 +181,20 @@ function classify(code: string): RemediationClass {
  * the auto-safe re-stamp targets. Returns slug stems (no `pref-`
  * prefix), sorted for determinism. Files that fail to parse are
  * skipped (their schema errors surface through the doctor).
+ *
+ * `configPath` is the machine config of the scanned brain; absent, the
+ * running operation's.
  */
-export function collectDriftedSlugs(vault: string, policy: DriftReads): string[] {
+export function collectDriftedSlugs(
+  vault: string,
+  policy: DriftReads,
+  options: { readonly configPath?: string } = {},
+): string[] {
   requirePolicyOperations(policy, DRIFT_MEMBERS, "collectDriftedSlugs");
+  return withConfigFile(options.configPath, () => driftedUnderConfig(vault, policy));
+}
+
+function driftedUnderConfig(vault: string, policy: DriftReads): string[] {
   const dir = brainDirs(vault).preferences;
   // Store-only (task 2.10): the preference fold, by the page's rules.
   const fromStore = policy.memoryFromStore(vault);
@@ -414,8 +428,8 @@ function assertRestampable(vault: string, slug: string, policy: RestampOperation
  * path is re-validated through `ensureInsideVault` and re-stat'd so the
  * canonical mode is derived at apply time, keeping the operation
  * idempotent (an already-tight entry writes nothing). Returns true when
- * a chmod happened, false when the entry is gone, a symlink, or already
- * owner-only.
+ * a chmod happened, false when the entry is gone, reached through a
+ * symlink, or already owner-only.
  */
 function hardenPermissions(vault: string, relPath: string): boolean {
   let abs: string;
@@ -430,10 +444,12 @@ function hardenPermissions(vault: string, relPath: string): boolean {
   } catch {
     return false;
   }
-  if (st.isSymbolicLink()) return false;
   const isDir = st.isDirectory();
   if (!isDir && !st.isFile()) return false;
   if ((st.mode & NON_OWNER_MODE_MASK) === 0) return false; // already hardened
+  // `chmod` follows links: every part of the path is looked at right before
+  // it, since a folder of it may have been replaced since the plan.
+  if (linkBelow(abs, vault)) return false;
   chmodSync(abs, isDir ? DIR_TARGET_MODE : FILE_TARGET_MODE);
   return true;
 }
@@ -444,6 +460,14 @@ export function applyRemediation(
   opts: ApplyRemediationOptions,
 ): RemediationOutcome {
   requirePolicyOperations(opts?.policy, RESTAMP_MEMBERS, "applyRemediation");
+  return withConfigFile(opts.configPath, () => applyUnderConfig(vault, plan, opts));
+}
+
+function applyUnderConfig(
+  vault: string,
+  plan: RemediationPlan,
+  opts: ApplyRemediationOptions,
+): RemediationOutcome {
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. See the

@@ -246,6 +246,12 @@ export interface IndexVaultOptions {
    * without one names the plain command.
    */
   readonly target?: ParkedIndexTarget;
+  /**
+   * `false` keeps no metric of this run. A metric goes to the brain store
+   * the machine is configured for, whatever vault the run indexed, so a
+   * run over a throwaway vault (the store self-test) passes it.
+   */
+  readonly recordMetric?: false;
 }
 
 /** Site recorded on the frontmatter notices an index run collects. */
@@ -1041,21 +1047,23 @@ async function indexIntoRun(
       // Dashboard contract (link-recall-intelligence): one run-level
       // record per non-empty index run. Fail-soft - a metrics-layer
       // problem never fails the index.
-      try {
-        appendMetric(config.vault, {
-          surface: "index",
-          runAt: now,
-          payload: {
-            added: stats.added,
-            updated: stats.updated,
-            deleted: stats.deleted,
-            alias_resolved: stats.aliasResolved,
-            relation_violations: stats.relationViolations.length,
-            tier_drift: stats.tierDrift.length,
-          },
-        });
-      } catch {
-        // Metrics are observability, not correctness.
+      if (opts?.recordMetric !== false) {
+        try {
+          appendMetric(config.vault, {
+            surface: "index",
+            runAt: now,
+            payload: {
+              added: stats.added,
+              updated: stats.updated,
+              deleted: stats.deleted,
+              alias_resolved: stats.aliasResolved,
+              relation_violations: stats.relationViolations.length,
+              tier_drift: stats.tierDrift.length,
+            },
+          });
+        } catch {
+          // Metrics are observability, not correctness.
+        }
       }
     }
 

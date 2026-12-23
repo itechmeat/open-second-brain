@@ -43,7 +43,7 @@ The system SHALL list and remove payloads under the same machine config it count
 
 ### Requirement: An incomplete count removes nothing
 
-The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1.
+The system SHALL call no payload unreferenced while a place that may name one could not be read. `o2b brain payload gc` SHALL then name each such place with a reason, remove nothing and exit 1. With no payload stored it SHALL read nothing, name no place and exit 0.
 
 #### Scenario: Unreadable page or folder
 
@@ -65,9 +65,23 @@ The system SHALL call no payload unreferenced while a place that may name one co
 - **WHEN** a shard is damaged or gone, a record body has not arrived, or a held partition lost its identity file
 - **THEN** the gc removes nothing and names the place
 
+### Requirement: The doctor reports an incomplete count
+
+The doctor SHALL report an incomplete count as `payload-scan-incomplete`. With no payload stored it SHALL read the vault alone and report no incomplete count.
+
+#### Scenario: Damaged shard at local reach
+
+- **WHEN** a shard of a held partition is damaged, a payload is stored and the caller is at local reach
+- **THEN** the finding names the place and the reason, and no payload is called unreferenced
+
+#### Scenario: No payload stored
+
+- **WHEN** a part of the store cannot be read and no payload is stored
+- **THEN** the doctor reports no incomplete count
+
 ### Requirement: The finding keeps the private partition hidden
 
-The doctor SHALL report an incomplete count as `payload-scan-incomplete`. Below local reach a gap in the private partition or the machine's own state SHALL change no finding, any other gap SHALL be reported without path, reason or number, no payload SHALL be called unreferenced, and a missing one SHALL be reported only by references outside those two places. With no payload stored the doctor SHALL read the vault alone.
+Below local reach a gap in the private partition or the machine's own state SHALL change no finding, and any other gap SHALL be reported without path, reason or number. A list of bound vaults, a bound vault and a store that cannot be opened count as the machine's own state.
 
 #### Scenario: Unreadable private shard below local reach
 
@@ -78,6 +92,15 @@ The doctor SHALL report an incomplete count as `payload-scan-incomplete`. Below 
 
 - **WHEN** a shard of the shared partition is damaged and the caller is below local reach
 - **THEN** the finding has its code and no path, and its text does not mention the partition or the store
+
+### Requirement: A verdict on a payload reveals no private reference
+
+Below local reach the doctor SHALL call no payload unreferenced, and SHALL report a missing one only by references outside the private partition and the machine's own state.
+
+#### Scenario: Unreferenced payload below local reach
+
+- **WHEN** nothing names a stored payload and the caller is below local reach
+- **THEN** no finding calls it unreferenced
 
 #### Scenario: Missing payload named only in private
 

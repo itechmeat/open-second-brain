@@ -24,8 +24,10 @@
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
+import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import { scanInboxForArchive } from "../../dream/dream-scan.ts";
+import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { daysBehind, readConfiguredReplay } from "../../dream/replay/behind.ts";
@@ -55,15 +57,20 @@ export const inboxArchivableCheck: DoctorCheck = {
     const scan = scanInboxForArchive(ctx.vault);
     // On a brain the replay serves, the next pass judges the next window
     // first (dream replay design D10), so the count is that window's.
+    // Both figures stand in the message with no page beside them, so they
+    // are taken over the pages the reader may read.
+    const readable = readableBelowLocal(ctx);
+    const counted = (path: string): boolean =>
+      readable === undefined || readable(vaultRelative(path, ctx.vault));
     const archivable = ctx.policy.selectArchivableSignals(
-      scan.signals,
+      scan.signals.filter((signal) => counted(signal.path)),
       scan.archivedNames,
       windowDays,
       nextWindowInstant(ctx.vault, ctx.now, ctx.configPath),
       new Date(),
     ).archivable.length;
     if (archivable === 0) return;
-    const total = scan.inboxFiles;
+    const total = scan.inboxPaths.filter(counted).length;
     out.issues.push({
       severity: "warning",
       code: INBOX_ARCHIVABLE_CODE,

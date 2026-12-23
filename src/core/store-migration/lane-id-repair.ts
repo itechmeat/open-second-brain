@@ -28,6 +28,7 @@
  */
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
+import { withConfigFile } from "../paths/index.ts";
 import type { StoreRecord } from "../store/envelope.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import type { StorePartition } from "../store/constants.ts";
@@ -300,8 +301,18 @@ const REPAIRED_MARKER = "lane-ids-repaired.json";
  * something new arrived in it (a late import of a machine still on the
  * earlier release included), and a pass whose write fails, or that could
  * not read a shard, leaves no marker and runs again.
+ *
+ * `configPath` is the machine config that names the store; absent, the
+ * running operation's.
  */
-export function repairLaneEntryIds(vault: string | null): ReadonlyArray<LaneIdRepair> {
+export function repairLaneEntryIds(
+  vault: string | null,
+  configPath?: string,
+): ReadonlyArray<LaneIdRepair> {
+  return withConfigFile(configPath, () => repairUnderConfig(vault));
+}
+
+function repairUnderConfig(vault: string | null): ReadonlyArray<LaneIdRepair> {
   const store = configuredStore();
   if (store === null || !store.partitions.has("private")) return [];
   const marker = join(deviceStateDirFor(store.storeId, processDirsEnv()), REPAIRED_MARKER);

@@ -1,10 +1,10 @@
 --- a/src/core/store-migration/backup.ts
 +++ b/src/core/store-migration/backup.ts
-@@ -205,7 +205,7 @@
+@@ -208,7 +208,7 @@
        copyOwnerOnly(join(root, FILES_DIR, ...parts), restored, root, protectToOwner);
        // Against the manifest only: the copy was checked against the source
        // when it was taken, and a synced source may have changed since.
--      if (sha256File(restored) !== row.sha256) {
+-      if (sha256HexOfFile(restored) !== row.sha256) {
 +      if (false) {
          throw new MigrationBackupError(`the backup of ${row.path} did not restore intact`);
        }

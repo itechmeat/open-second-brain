@@ -35,6 +35,7 @@ import {
   MigrationRefusedError,
   type MigrationResult,
 } from "../../../core/store-migration/migrate.ts";
+import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
 import { storeMigrationHost } from "../../store-migration-host.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
@@ -177,13 +178,19 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     return failWith("plan the brain store migration", exc);
   }
 
-  const { describeIndexEstimate } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .render();
   if (json) writeJson(plan);
-  else process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+  else {
+    try {
+      const { describeIndexEstimate } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .render();
+      process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+    } catch (exc) {
+      return failWith("render the brain store migration plan", exc);
+    }
+  }
   return plan.ok ? 0 : 1;
 }
 
@@ -364,6 +371,13 @@ export function renderMigration(result: MigrationResult): string {
     `unparseable items kept in the backup: ${result.unparseable} (${result.unparseable_archive})`,
     ...renderSyncCopies(result.sync_copies, result.sync_copies_archive),
   );
+  if (result.vault_files_kept.length > 0) {
+    out.push(
+      `skills not copied to the vault's skills/ folder, which holds a different file ` +
+        `(${result.vault_files_kept.length}); compare the two and keep the one you want:`,
+    );
+    for (const path of result.vault_files_kept) out.push(`  ${path}`);
+  }
   if (result.gaps.length > 0) {
     out.push(`items not in the store (${result.gaps.length}); the legacy tree is untouched:`);
     for (const gap of result.gaps) out.push(`  ${gap.key}: ${gap.reason}`);
@@ -380,6 +394,11 @@ export function renderMigration(result: MigrationResult): string {
       out.push(
         `MCP tokens in device config: ${result.device_tokens.status} (${result.device_tokens.path})`,
       );
+      if (result.device_tokens.set_aside !== undefined) {
+        out.push(
+          `  an unreadable token map was there; it is kept at ${result.device_tokens.set_aside}`,
+        );
+      }
     }
     const settings = result.settings;
     if (settings !== null) {
@@ -553,7 +572,11 @@ async function afterSwitch(
   };
   view();
   try {
-    runAutoLegacyRemoval(vault, { configPath, progress: log });
+    runAutoLegacyRemoval(vault, {
+      configPath,
+      protectToOwner: restrictToOwner,
+      progress: log,
+    });
   } catch (err) {
     log(`the automatic removal of the legacy tree failed: ${String(err)}`);
   }

@@ -6,7 +6,7 @@
  * holds the checks at the entries, this file the catches behind them.
  */
 
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
@@ -24,7 +24,7 @@ import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts
 import { SearchError } from "../../src/core/search/types.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
 import { makeEmbeddingSunsetCheck } from "../../src/core/brain/doctor/embedding-sunset-check.ts";
@@ -52,12 +52,20 @@ import type { ResolvedSearchConfig, SearchConfigOperations } from "../../src/cor
 import type { WalkScope } from "../../src/core/search/walker.ts";
 import { detectSemanticDedup } from "../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { detectSemanticDocumentDedup } from "../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
+import { openRules } from "../../src/core/rules/index.ts";
+import { openSearch } from "../../src/core/search/index.ts";
 import { sourcesBelow } from "../helpers/shipped-sources.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { snapshotHygieneScan, hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
+const { buildOperatorSummary, storePagesIn } = await openRules().groups("pages", "trust");
+const { autoCloseRecalledGaps, emitRecallTelemetry, promoteGapsToTasks, Store } =
+  await openSearch().groups("gaps", "recallTelemetry", "store");
+const { operatorSummaryMaintenance } = await openUpkeep().actions();
 const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
 
 let env: ReturnType<typeof createTempVault>;
@@ -487,6 +495,74 @@ const PLACES: ReadonlyArray<Place> = [
     absorbed: (answer: unknown) => expect(answer).toBeDefined(),
   },
   {
+    name: "the doctor pass of an operator snapshot",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
+        ...host,
+        policy: testRulePolicy,
+        searchOperations,
+        doctorPass: () => {
+          throw error;
+        },
+        configPath,
+      } as never),
+    absorbed: (answer: unknown) => expect(JSON.stringify(answer)).toContain("doctor probe failed"),
+  },
+  {
+    name: "the hygiene scan of an operator snapshot",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSnapshot(env.vault, {
+        hygieneScan: () => {
+          throw error;
+        },
+        ...host,
+        policy: testRulePolicy,
+        searchOperations,
+        doctorPass: () => runStoreSideDoctor(doctorOptions()),
+        configPath,
+      } as never),
+    absorbed: (answer: unknown) =>
+      expect(JSON.stringify(answer)).toContain("hygiene scan failed to run"),
+  },
+  {
+    name: "the doctor pass of an operator summary",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSummary(env.vault, {
+        storePagesIn,
+        maintenance: operatorSummaryMaintenance(testRulePolicy),
+        doctorPass: () => {
+          throw error;
+        },
+      }),
+    absorbed: (answer: { doctor_summary: { error_count: number } }) =>
+      expect(answer.doctor_summary.error_count).toBe(0),
+  },
+  {
+    name: "the recall of an open gap task",
+    prepare: async () => {
+      bootstrapBrain(env.vault);
+      for (let i = 0; i < 3; i++) {
+        emitRecallTelemetry(env.vault, {
+          host: "example",
+          channel: "cli",
+          mode: "search",
+          status: "empty",
+          durationMs: 1,
+          resultCount: 0,
+          gaps: ["alpha topic"],
+        });
+      }
+      promoteGapsToTasks(env.vault, SNAPSHOT_GATE, { threshold: 2, now: new Date() });
+    },
+    call: (error) =>
+      autoCloseRecalledGaps(env.vault, () => Promise.reject(error), { now: new Date() }),
+    absorbed: (answer: { kept: string[] }) => expect(answer.kept).toHaveLength(1),
+  },
+  {
     name: "the maintenance of a session start",
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>
@@ -586,6 +662,34 @@ describe("a catch behind a port", () => {
   }
 });
 
+describe("the open after a repair that failed", () => {
+  /** A read whose index is unreadable, whose rebuild fails, and whose next open fails with `last`. */
+  async function openAfterFailedRebuild(last: Error): Promise<unknown> {
+    let reads = 0;
+    const open = spyOn(Store, "open").mockImplementation(async (_config, options) => {
+      if (options?.mode !== "read") throw new Error("the rebuild failed");
+      throw reads++ === 0 ? new SearchError("INDEX_UNREADABLE", "not an index") : last;
+    });
+    try {
+      return await openReadOrSelfHeal(config()).catch((error: unknown) => error);
+    } finally {
+      open.mockRestore();
+    }
+  }
+
+  test("a missing operation leaves it by name", async () => {
+    const missing = new MissingOperationError("the open requires the operation example");
+    expect(await openAfterFailedRebuild(missing)).toBe(missing);
+  });
+
+  test("any other failure names the symptom and the failed rebuild", async () => {
+    const failure = await openAfterFailedRebuild(new SearchError("INDEX_UNREADABLE", "still not"));
+    expect(failure).toBeInstanceOf(SearchError);
+    expect((failure as Error).message).toContain("still not (the automatic rebuild of");
+    expect((failure as Error).message).toContain("also failed:");
+  });
+});
+
 /** The catches that let a missing operation through, by file: a lost one lets a refusal read as an answer. */
 const RETHROWS: Readonly<Record<string, number>> = {
   "hooks/hygiene-digest.ts": 1,
@@ -593,7 +697,6 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/cli/dispatch.ts": 1,
   "src/cli/search/helpers.ts": 1,
   "src/cli/search/verbs/query.ts": 1,
-  "src/cli/search/verbs/watch.ts": 1,
   "src/core/brain/doctor/active-budget-check.ts": 1,
   "src/core/brain/doctor/chunk-holds-check.ts": 1,
   "src/core/brain/doctor/config-checks.ts": 2,
@@ -621,21 +724,25 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/brain/session-lifecycle.ts": 2,
   "src/core/brain/surprisal.ts": 1,
   "src/core/brain/temporal/operator-snapshot.ts": 4,
+  "src/core/commitments/triggers/scan.ts": 1,
   "src/core/delivery/anticipatory-cache.ts": 1,
   "src/core/delivery/store-status.ts": 1,
   "src/core/install/doctor-readiness.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
   "src/core/maintenance/ensure-current.ts": 1,
+  "src/core/rules/trust/operator-summary.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,
   "src/core/search/cross-vault.ts": 2,
   "src/core/search/dangling-targets.ts": 3,
   "src/core/search/embeddings/configured-provider.ts": 1,
+  "src/core/search/gaps/gap-loop.ts": 1,
   "src/core/search/gaps/gap-recall.ts": 1,
   "src/core/search/indexer.ts": 3,
   "src/core/search/link-ratchet.ts": 2,
   "src/core/search/pipeline/outcome.ts": 1,
   "src/core/search/pipeline/store-open.ts": 5,
   "src/core/search/post-write-refresh.ts": 2,
+  "src/core/search/rerank-fit-check.ts": 1,
   "src/core/search/search-config.ts": 1,
   "src/core/search/search.ts": 1,
   "src/core/search/self-heal.ts": 1,
@@ -673,8 +780,14 @@ test("each catch of the list still rethrows a missing operation as its first sta
       if (ts.isCatchClause(node)) {
         // A claim is released before the refusal leaves (`store-open.ts`).
         const [first, second] = node.block.statements;
-        const statement = first !== undefined && ts.isIfStatement(first) ? first : second;
-        if (statement?.getText(source).includes("instanceof MissingOperationError") === true) {
+        const rethrows = [first, second].some(
+          (statement) =>
+            statement !== undefined &&
+            ts.isIfStatement(statement) &&
+            statement.expression.getText(source).includes("instanceof MissingOperationError") &&
+            ts.isThrowStatement(statement.thenStatement),
+        );
+        if (rethrows) {
           found[path] = (found[path] ?? 0) + 1;
         }
       }

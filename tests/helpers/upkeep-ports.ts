@@ -9,6 +9,7 @@ import type { EntityAliasVerdictPort } from "../../src/core/brain/doctor/index.t
 import { openDecisionModel } from "../../src/core/decision-model/index.ts";
 import { runJsonCommandBridge } from "../../src/core/reliability/command-bridge.ts";
 import { openRules } from "../../src/core/rules/index.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { oneRecoveryPointGate } from "../../src/core/snapshots/snapshot-gate.ts";
 import type { DestructiveSnapshotGate } from "../../src/core/brain/types.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
@@ -108,8 +109,11 @@ export const relinkPort: RelinkAnchorsPort = {
   parseSignal: (await openRules().groups("signals")).parseSignal,
 };
 
-/** What the scan for payload references asks of the machine configuration. */
-export const payloadPort: PayloadReferencesPort = { resolveVault };
+/** What the scan for payload references asks of its caller. */
+export const payloadPort: PayloadReferencesPort = {
+  resolveVault,
+  outsideReferences: (await openUpkeep().payloads()).outsideReferences,
+};
 
 /** The switch of the custom maintenance tasks. */
 export const customTaskSettings: CustomTaskSettingsPort = {
@@ -137,14 +141,14 @@ export function laneTaskPorts(
   | "customTaskSettings"
   | "maintenanceEmbeddings"
   | "relinkOperations"
-  | "snapshotGate"
+  | "newSnapshotGate"
 > {
   return {
     customTaskRunner: createCustomTaskRunner,
     customTaskSettings,
     maintenanceEmbeddings: resolveMaintenanceEmbeddings,
     relinkOperations: relinkPort,
-    snapshotGate: hygieneGate(configPath),
+    newSnapshotGate: () => hygieneGate(configPath),
   };
 }
 

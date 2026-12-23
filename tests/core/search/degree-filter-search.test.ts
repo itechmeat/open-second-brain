@@ -8,6 +8,7 @@
  *   - queries without degree predicates behave byte-identically.
  */
 
+import { Database } from "bun:sqlite";
 import { test, expect, beforeEach, afterEach, describe } from "bun:test";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
@@ -74,5 +75,65 @@ describe("degree predicates in search", () => {
       backgroundBuild: hostReindexStartInput(),
     });
     expect(withEmpty.results.map((r) => r.path)).toEqual(baseline.results.map((r) => r.path));
+  });
+
+  // Each of these stages admits pages through the filters of the request, so
+  // it reads the graph as the pool filter does.
+  test("a repeated query answers from the cache with its degree predicate", async () => {
+    await seed();
+    const cfg = makeConfig({ vault, dbPath, cacheEnabled: true });
+    const ask = () =>
+      search(cfg, {
+        query: "lattice",
+        limit: 10,
+        degreeFilters: [parseDegreePredicate("outlinks>=2")],
+        backgroundBuild: hostReindexStartInput(),
+      });
+    const first = await ask();
+    expect(first.results.map((r) => r.path)).toEqual(["hub.md"]);
+    const db = new Database(dbPath);
+    try {
+      expect(db.query("SELECT count(*) AS rows FROM query_cache").get()).toEqual({ rows: 1 });
+    } finally {
+      db.close();
+    }
+    const second = await ask();
+    expect(second.results.map((r) => r.path)).toEqual(["hub.md"]);
+  });
+
+  test("an evidence pack admits its recall pages under the degree predicate", async () => {
+    const cfg = await seed();
+    const out = await search(cfg, {
+      // "terminal" stands in b.md alone, which the predicate leaves out: the
+      // pack looks for it past the results and admits what it finds.
+      query: "lattice terminal",
+      matchMode: "any",
+      limit: 10,
+      evidencePack: true,
+      degreeFilters: [parseDegreePredicate("outlinks>=2")],
+      backgroundBuild: hostReindexStartInput(),
+    });
+    expect(out.results.map((r) => r.path)).toEqual(["hub.md"]);
+    expect(out.evidencePack?.completeness?.uncoveredButPresentInCorpus).toContain("terminal");
+    expect(out.evidencePack?.unionRecords).toEqual([]);
+  });
+
+  test("a retired page and its correction are judged under the degree predicate", async () => {
+    writeMd(vault, "old.md", '---\nsuperseded_by: "[[new]]"\n---\n\nfalcon corridor map\n');
+    writeMd(vault, "new.md", "settled wing measurements [[terminal]]");
+    writeMd(vault, "terminal.md", "nothing in common");
+    const cfg = makeConfig({ vault, dbPath });
+    await indexVault(cfg);
+    const ask = async (predicate: string) => {
+      const out = await search(cfg, {
+        query: "falcon corridor",
+        limit: 10,
+        degreeFilters: [parseDegreePredicate(predicate)],
+        backgroundBuild: hostReindexStartInput(),
+      });
+      return out.results.map((r) => r.path).toSorted();
+    };
+    expect(await ask("outlinks>=1")).toEqual(["new.md", "old.md"]);
+    expect(await ask("backlinks=0")).toEqual([]);
   });
 });

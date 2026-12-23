@@ -245,6 +245,11 @@ export function planRefresh(
   // existing test expectation in moveToRetired).
   const retiringSlugs = new Set(plan.retires.map((r) => r.slug));
 
+  // What the pre-flight below reads of the store and the settings, read
+  // once for this walk: planning writes nothing, and the write of each
+  // planned update looks at its preference again.
+  const planReads = {};
+
   for (const rec of scan.preferences) {
     checkpoint();
     const slug = rec.pref.id.startsWith("pref-") ? rec.pref.id.slice("pref-".length) : rec.pref.id;
@@ -485,6 +490,7 @@ export function planRefresh(
           configPath,
           policy,
           warn,
+          planReads,
         )
       ) {
         // Counters and body both unchanged — true no-op for this pref.

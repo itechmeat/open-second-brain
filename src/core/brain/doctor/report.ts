@@ -72,6 +72,11 @@ export interface RunDoctorOptions {
    */
   readonly withholdsPrivate?: boolean;
   /**
+   * The caller reads errors and warnings alone. Passed through to
+   * {@link DoctorCheckContext.issuesOnly}. Omitted reads as false.
+   */
+  readonly issuesOnly?: boolean;
+  /**
    * Optional precomputed dream summary (v0.10.16). When supplied,
    * the doctor runs the verification-delta helper and folds the
    * counts into the trust verdict. When omitted, verification

@@ -22,7 +22,7 @@
 
 import { dirname, join } from "node:path";
 
-import type { PayloadReferencesPort } from "./ports.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { peekStateLayout } from "../state/layout.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { lostHeldPartitions } from "../store/held-ledger.ts";
@@ -107,8 +107,10 @@ function partitionGaps(partition: StorePartition, dir: string, gaps: OutsideGap[
 export function outsideReferences(
   vault: string,
   configPath: string,
-  { resolveVault }: PayloadReferencesPort,
+  port: { readonly resolveVault: (configPath: string) => string | null },
 ): OutsideReferences {
+  requirePolicyOperations(port, ["resolveVault"], "outsideReferences");
+  const { resolveVault } = port;
   return withoutSeenRecording(() => {
     const folders: ReferenceFolder[] = [];
     const gaps: OutsideGap[] = [];

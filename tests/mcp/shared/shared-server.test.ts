@@ -733,25 +733,28 @@ describe("shared server: o2b mcp shared status, as text", () => {
 describe("shared server: memory after work", () => {
   test("one collection once the process falls quiet after work, none while it idles", async () => {
     let collections = 0;
+    // Wide against a stall of a busy machine: two requests 30 ms apart must fall into one window.
+    const quietMs = 500;
     const fixture = await startFixture({
       probe: true,
       collect: () => {
         collections += 1;
       },
-      quietCollectMs: 60,
+      quietCollectMs: quietMs,
     });
     const a = await connectAs(fixture);
-    await pause(150);
+    await pause(quietMs + 150);
     // A connection opening is no work: nothing to collect yet.
     expect(collections).toBe(0);
     await a.request("test/probe");
     await pause(30);
     await a.request("test/probe");
     expect(collections).toBe(0);
-    await pause(150);
+    const deadline = Date.now() + 10_000;
+    while (collections === 0 && Date.now() < deadline) await pause(20);
     expect(collections).toBe(1);
     // Idle: no repeating timer, no more collections.
-    await pause(250);
+    await pause(quietMs + 250);
     expect(collections).toBe(1);
   });
 });

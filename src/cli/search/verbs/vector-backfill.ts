@@ -232,7 +232,10 @@ function gateRemedy(
     : `raise ${COST_GATE_KEY}`;
 }
 
-async function renderHuman(result: VectorBackfillResult): Promise<void> {
+async function renderHuman(
+  result: VectorBackfillResult,
+  members: SearchGroupsOf<"providers" | "capability">,
+): Promise<void> {
   if (result.applied) {
     ok(`vector-backfill: wrote ${result.embedded} of ${result.pending} pending vector(s)`);
   } else {
@@ -246,19 +249,11 @@ async function renderHuman(result: VectorBackfillResult): Promise<void> {
     FORCE_COST_FLAG,
     semanticCapabilityIsBlocked,
     semanticCapabilityLabel,
-    EMBEDDING_GATE_REASON,
-    EMBEDDING_PRICE_MODEL_KEY,
-    EMBEDDING_PRICE_RATE_KEY,
-    COST_GATE_KEY,
-  } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("providers", "capability");
+  } = members;
   if (result.pending > 0) info(`  estimated cost: ${formatEstimatedUsd(result.estimatedCostUsd)}`);
   if (!result.applied && result.blocked) {
     info(
-      `  cost gate: would refuse (${result.reason}); add ${FORCE_COST_FLAG} or ${gateRemedy(result.reason, { EMBEDDING_GATE_REASON, EMBEDDING_PRICE_MODEL_KEY, EMBEDDING_PRICE_RATE_KEY, COST_GATE_KEY })}`,
+      `  cost gate: would refuse (${result.reason}); add ${FORCE_COST_FLAG} or ${gateRemedy(result.reason, members)}`,
     );
   }
   if (result.retries > 0) info(`  provider retries: ${result.retries}`);
@@ -295,6 +290,15 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
   )
     .openSearch()
     .groups("capability", "vectorBackfill");
+  // What the human report reads, loaded before the run: a load that failed
+  // after it would lose the report of vectors already paid for.
+  const reportMembers = jsonRequested
+    ? null
+    : await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .groups("providers", "capability");
   // Everything that can throw happens BEFORE the handle exists: `release`
   // removes process-global listeners and settles a signal nobody acted
   // on, and a throw between `onInterrupt()` and the `try` would skip it.
@@ -363,9 +367,8 @@ export async function cmdSearchVectorBackfill(argv: ReadonlyArray<string>): Prom
           : {}),
       }) + "\n",
     );
-  } else {
-    await renderHuman(result);
   }
+  if (reportMembers !== null) await renderHuman(result, reportMembers);
   if (pendingAfter > 0) emitBackfillNextStep(advice, searchAdvisoryStream(argv, jsonRequested));
   return 0;
 }

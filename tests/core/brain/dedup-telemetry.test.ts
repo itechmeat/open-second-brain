@@ -217,6 +217,61 @@ describe("summarizeIngestDedup", () => {
     expect(listIngestDedupReports(vault, { since: "2026-07-03T00:00:00.000Z" })).toHaveLength(1);
   });
 
+  describe("for a reader", () => {
+    const readable = (ref: string): boolean => ref !== "Daily/reserved.md";
+    const run = (day: number, sources: ReadonlyArray<readonly [string, number]>): void => {
+      emitIngestDedupReport(vault, {
+        surface: "scan_inline",
+        sources: sources.map(([ref, exactDeduped]) => ({ ref, exactDeduped })),
+        createdAt: `2026-07-0${day}T10:00:00.000Z`,
+      });
+    };
+
+    test("a run of more sources than a record names keeps its exact figure", () => {
+      run(
+        1,
+        Array.from({ length: 60 }, (_, i) => [`Daily/n${i}.md`, 1] as const),
+      );
+      const summary = summarizeIngestDedup(vault, { readable });
+      expect(summary).toMatchObject({
+        total_records: 1,
+        total_exact_deduped: 60,
+        totals_exact: true,
+      });
+    });
+
+    test("a refused source leaves the figure and the answer says it is not exact", () => {
+      run(1, [
+        ["Daily/open.md", 2],
+        ["Daily/reserved.md", 5],
+      ]);
+      const summary = summarizeIngestDedup(vault, { readable });
+      expect(summary).toMatchObject({
+        total_records: 1,
+        total_exact_deduped: 2,
+        totals_exact: false,
+      });
+      expect(summary.by_source.map((row) => row.ref)).toEqual(["Daily/open.md"]);
+    });
+
+    test("the limit counts the runs the reader sees", () => {
+      run(1, [["Daily/open.md", 2]]);
+      run(2, [["Daily/reserved.md", 5]]);
+      const summary = summarizeIngestDedup(vault, { readable, limit: 1 });
+      expect(summary).toMatchObject({
+        total_records: 1,
+        total_exact_deduped: 2,
+        totals_exact: false,
+      });
+      expect(summarizeIngestDedup(vault, { limit: 1 }).total_exact_deduped).toBe(5);
+    });
+
+    test("without a reader the summary carries no such mark", () => {
+      run(1, [["Daily/open.md", 2]]);
+      expect(summarizeIngestDedup(vault)).not.toHaveProperty("totals_exact");
+    });
+  });
+
   test("an empty vault summarises to zeros without inventing a record", () => {
     const summary = summarizeIngestDedup(vault);
     expect(summary.total_records).toBe(0);

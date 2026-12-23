@@ -177,10 +177,10 @@ export function brainConfigExists(vault: string | null, configPath: string): boo
 function makeAbsentTolerantLoader<T>(
   resolveFn: (config: BrainConfig) => T,
   fallback: T,
-): (vault: string | null, configPath: string) => T {
-  return (vault: string | null, configPath: string): T => {
+): (vault: string | null, configPath: string, memo?: PolicyReadMemo) => T {
+  return (vault: string | null, configPath: string, memo?: PolicyReadMemo): T => {
     if (!brainConfigExists(vault, configPath)) return fallback;
-    return resolveFn(loadBrainConfig(vault, configPath));
+    return resolveFn(loadBrainConfig(vault, configPath, memo));
   };
 }
 
@@ -455,10 +455,11 @@ export function brainConfigUnreadableReport(
 export function loadIntegrityConfigSafe(
   vault: string | null,
   configPath: string,
+  memo?: PolicyReadMemo,
 ): ResolvedBrainIntegrityConfig {
   const resolvedConfigPath = requireConfigPath(configPath, "loadIntegrityConfigSafe");
   try {
-    return resolveIntegrity(loadBrainConfig(vault, resolvedConfigPath));
+    return resolveIntegrity(loadBrainConfig(vault, resolvedConfigPath, memo));
   } catch {
     return brainConfigExists(vault, resolvedConfigPath)
       ? BRAIN_INTEGRITY_STRICT_FALLBACK

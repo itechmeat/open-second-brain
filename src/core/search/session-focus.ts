@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { resolveSessionScope } from "../text/index.ts";
 import { derivedDirIsSymlinked, readRegularFileNoFollow } from "../derived-store-guard.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
-import { resolveIndexPath } from "./paths.ts";
+import { resolveIndexPath } from "../store/index-location.ts";
 import { SearchError, type ResolvedSearchConfig, type SearchSessionFocus } from "./types.ts";
 
 export interface SessionFocusInput {

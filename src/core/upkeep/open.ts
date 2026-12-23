@@ -105,11 +105,21 @@ export interface UpkeepDeadLettersGroup extends Pick<
   | "planRecovery"
 > {}
 
-/** The inventory of stored payloads and the collection of unreferenced ones. */
-export interface UpkeepPayloadsGroup extends Pick<
-  typeof import("./payload-inventory.ts"),
-  "MORE_UNREAD" | "buildPayloadInventory" | "collectPayloadGarbage" | "findOversizedContinuityRows"
-> {}
+/**
+ * The inventory of stored payloads and the collection of unreferenced ones,
+ * with the reader of the references outside the vault folder that both take.
+ */
+export interface UpkeepPayloadsGroup
+  extends
+    Pick<
+      typeof import("./payload-inventory.ts"),
+      | "MORE_UNREAD"
+      | "buildPayloadInventory"
+      | "collectPayloadGarbage"
+      | "findOversizedContinuityRows"
+      | "isNameablePlace"
+    >,
+    Pick<typeof import("./payload-store-references.ts"), "outsideReferences"> {}
 
 /** Whether a payload may be read below local reach, without the scan of its references. */
 export interface UpkeepPayloadReachGroup extends Pick<
@@ -359,12 +369,17 @@ export function openUpkeep(): UpkeepHandle {
       };
     },
     async payloads(): Promise<UpkeepPayloadsGroup> {
-      const payloadInventory = await import("./payload-inventory.ts");
+      const [payloadInventory, payloadStoreReferences] = await Promise.all([
+        import("./payload-inventory.ts"),
+        import("./payload-store-references.ts"),
+      ]);
       return {
         MORE_UNREAD: payloadInventory.MORE_UNREAD,
         buildPayloadInventory: payloadInventory.buildPayloadInventory,
         collectPayloadGarbage: payloadInventory.collectPayloadGarbage,
         findOversizedContinuityRows: payloadInventory.findOversizedContinuityRows,
+        isNameablePlace: payloadInventory.isNameablePlace,
+        outsideReferences: payloadStoreReferences.outsideReferences,
       };
     },
     async payloadReach(): Promise<UpkeepPayloadReachGroup> {

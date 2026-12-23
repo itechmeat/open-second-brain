@@ -32,6 +32,7 @@
 import type { AppendResult } from "../store/appender.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { newUlid } from "../store/ulid.ts";
@@ -78,7 +79,7 @@ export function topicRefusalCode(reason: TopicWriteFailure): TopicRefusalCode {
   return `topic_${reason}`;
 }
 
-/** A topic write refused before anything was written. */
+/** A topic write refused before anything was written, or a topic that could not be read. */
 export class TopicWriteError extends Error {
   readonly reason: TopicWriteFailure;
   constructor(reason: TopicWriteFailure, message: string) {
@@ -88,9 +89,28 @@ export class TopicWriteError extends Error {
   }
 }
 
+/**
+ * The refusal of a topic whose stream could not be read in full: what the
+ * read did not find is unknown, not absent. Below local reach the shards
+ * are not named, since they may be private ones.
+ */
+export function topicsUnreadable(unreadable: ReadonlyArray<string>): TopicWriteError {
+  const named = privateWithheld() ? "" : ` (${unreadable.join(", ")})`;
+  return new TopicWriteError(
+    "unreadable",
+    `the topics stream cannot be read in full${named}; run ` +
+      "`o2b brain doctor` and retry once sync has delivered it",
+  );
+}
+
 export interface WriteTopicOptions extends DualWriteContext {
   /** Force the partition: `true` private, `false` shared unless a named topic is private. */
   readonly private?: boolean;
+  /**
+   * The vault the caller serves (`null`: none), when that may be another
+   * than the configured one: its freeze or migration stops the write too.
+   */
+  readonly servedVault?: string | null;
 }
 
 /** A fresh topic id. */
@@ -198,27 +218,25 @@ function recordOf(event: TopicEvent): DualWriteRecord {
  * Append `events` as one store operation. Throws {@link TopicWriteError}
  * for an invalid event, a topic that does not exist, or a topic shard this
  * machine cannot read in full (the privacy of the topics named cannot be
- * judged then), and `StoreWriteError` when the store refuses the write.
+ * judged then), and `StoreWriteError` when the store refuses the write. A
+ * frozen vault or one a migration holds is refused first, by the errors the
+ * vault guard refuses with (`assertStoreNativeWrite`).
  */
 export function writeTopicEvents(
   events: ReadonlyArray<TopicEvent>,
   options: WriteTopicOptions = {},
 ): AppendResult[] {
   if (events.length === 0) return [];
+  assertStoreNativeWrite(options);
+  if (typeof options.servedVault === "string") {
+    assertStoreNativeWrite({ ...options, vault: options.servedVault });
+  }
   const records = events.map(recordOf);
   // The writer judges privacy from every partition this machine holds,
   // whatever the caller's reach: a remote caller's event for a private
   // topic still belongs in `private`.
   const read = withPrivateShown(() => readTopics(options.configPath));
-  if (read.unreadable.length > 0) {
-    // Below local reach the shards are not named: they may be private ones.
-    const named = privateWithheld() ? "" : ` (${read.unreadable.join(", ")})`;
-    throw new TopicWriteError(
-      "unreadable",
-      `the topics stream cannot be read in full${named}; run ` +
-        "`o2b brain doctor` and retry once sync has delivered it",
-    );
-  }
+  if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
   const created = new Map(
     events.filter((e) => e.kind === TOPIC_CREATE_KIND).map((e) => [e.topic, e] as const),
   );

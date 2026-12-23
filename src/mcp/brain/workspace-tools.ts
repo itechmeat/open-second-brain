@@ -222,14 +222,14 @@ async function toolBrainTrigger(
     gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
-  const { attestationIndexStampReader } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   if (operation === "scan") {
     // Only a scan runs the doctor pass, so only it loads what the pass reads.
     const diagnosticHost = await loadDiagnosticHost();
+    const { attestationIndexStampReader } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     const { doctorReadOperations } = await import("../rule-claims-operations.ts");
     const policy = await doctorReadOperations();
     const cooldownDays = resolveTriggerCooldownDays(ctx.configPath ?? undefined);
@@ -254,6 +254,7 @@ async function toolBrainTrigger(
             policy,
             env: callerEnv(),
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -264,6 +265,7 @@ async function toolBrainTrigger(
           defaultConfigPath(),
         ),
       ...(readable !== undefined ? { readable } : {}),
+      ...(view.filtersNothing ? {} : { claimVisible: view.visible }),
     });
     return {
       operation,

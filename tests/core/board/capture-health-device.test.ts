@@ -18,7 +18,7 @@
  * Each test opens one store environment; the device switch to B is an
  * assignment of `O2B_DEVICE_ID`, which the environment's cleanup restores.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 

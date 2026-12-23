@@ -4,8 +4,8 @@
  * zero, nothing for the host, and its process ceiling cancelled.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { rmSync } from "node:fs";
-import { basename } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
@@ -31,6 +31,12 @@ interface HookRow {
   readonly flag?: string;
   /** What the hook says on stderr about a run that failed; silent without it. */
   readonly report?: string;
+  /** What the payload carries beside the fields every event has. */
+  readonly extra?: Readonly<Record<string, unknown>>;
+  /** The payload names a transcript in which the session wrote a note. */
+  readonly wroteNote?: boolean;
+  /** The hook runs without a process ceiling. */
+  readonly armsNoCeiling?: boolean;
 }
 
 const HOOKS: ReadonlyArray<HookRow> = [
@@ -63,6 +69,21 @@ const HOOKS: ReadonlyArray<HookRow> = [
     name: "active-inject",
     launch: (options) => runWithRefusedLoad("hooks/active-inject.ts", [], ["*"], options),
     event: "SessionStart",
+  },
+  {
+    name: "subagent-inject",
+    launch: (options) => runWithRefusedLoad("hooks/subagent-inject.ts", [], ["*"], options),
+    event: "SubagentStart",
+    extra: { agent_id: "refused-load-agent", agent_type: "general-purpose" },
+    armsNoCeiling: true,
+  },
+  {
+    name: "hygiene-digest",
+    launch: (options) => runWithRefusedLoad("hooks/hygiene-digest.ts", [], ["*"], options),
+    event: "Stop",
+    flag: "OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED",
+    wroteNote: true,
+    armsNoCeiling: true,
   },
   {
     name: "session-capture",
@@ -102,8 +123,25 @@ function run(hook: HookRow, enabled: boolean, payload?: string): Promise<Refused
         session_id: "refused-load-session",
         cwd: f.root,
         prompt: "Review the current notes.",
+        ...hook.extra,
+        ...(hook.wroteNote === true ? { transcript_path: noteTranscript(f) } : {}),
       }),
   });
+}
+
+/** A transcript in which the session wrote one note of the vault. */
+function noteTranscript(f: Fixture): string {
+  const folder = join(f.root, ".claude", "projects", "example");
+  mkdirSync(folder, { recursive: true });
+  const path = join(folder, "session.jsonl");
+  const input = { file_path: join(f.vault, "Brain", "note.md"), content: "An example." };
+  const content = [{ type: "tool_use", id: "example", name: "Write", input }];
+  const rows = [
+    { type: "user", message: { role: "user", content: "Review the current notes." } },
+    { type: "assistant", message: { role: "assistant", content } },
+  ];
+  writeFileSync(path, rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+  return path;
 }
 
 describe("a hook that is switched off asks for no search group", () => {
@@ -135,8 +173,23 @@ describe("a search group that cannot be loaded fails the hook open", () => {
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toBe("");
       expect(result.stderr).toBe(hook.report ?? "");
-      expect(result.ceilings).toBeGreaterThan(0);
+      if (hook.armsNoCeiling === true) expect(result.ceilings).toBe(0);
+      else expect(result.ceilings).toBeGreaterThan(0);
       expect(result.ceilingsLeft).toBe(0);
     });
   }
+});
+
+test("a prompt whose recall could not be loaded leaves an error decision in the audit", async () => {
+  await run(
+    HOOKS.find((row) => row.name === "recall-inject")!,
+    true,
+  );
+  const root = fresh.at(-1)!.root;
+  const audited = readdirSync(root, { recursive: true, encoding: "utf8" })
+    .filter((path) => path.endsWith(".jsonl"))
+    .flatMap((path) => readFileSync(join(root, path), "utf8").split("\n"))
+    .filter((line) => line.includes('"recall_inject_decision"'));
+  expect(audited).toHaveLength(1);
+  expect(JSON.parse(audited[0]!)).toMatchObject({ ok: false, details: { decision: "error" } });
 });

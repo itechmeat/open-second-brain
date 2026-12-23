@@ -60,7 +60,7 @@ import { join } from "node:path";
 
 import { machineStateLocation } from "../../state/machine-state.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
-import { resolveConfiguredIndexPath } from "../../search/paths.ts";
+import { resolveConfiguredIndexPath } from "../../store/index-location.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Recoverability tiers, mirroring the state catalogue's vocabulary. */

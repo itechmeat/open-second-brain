@@ -18,7 +18,7 @@
  * The crash at every relocation boundary is `store-relocation.test.ts`;
  * the command's refusals are `move-into-vault.test.ts`.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -37,12 +37,9 @@ import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { readAutoMigrationWaiting } from "../../../src/core/store-migration/auto-state.ts";
-import { migrateStore } from "./fixtures/outcome.ts";
+import { migrateStore, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
-import {
-  runAutoLegacyRemoval,
-  takeAutoRemovalNotice,
-} from "../../../src/core/store-migration/auto-removal.ts";
+import { takeAutoRemovalNotice } from "../../../src/core/store-migration/auto-removal.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";

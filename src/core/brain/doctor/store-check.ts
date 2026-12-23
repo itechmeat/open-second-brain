@@ -422,6 +422,18 @@ export function withholdsPrivate(
 }
 
 /**
+ * The page rule of a reader below local reach, and none for one at local
+ * reach. A check that compares records or counts them looks for faults in
+ * the whole brain at local reach, the owner gate on included: a fault it
+ * left out there would never be repaired.
+ */
+export function readableBelowLocal(
+  ctx: Pick<DoctorCheckContext, "reach" | "withholdsPrivate" | "readable">,
+): DoctorCheckContext["readable"] {
+  return withholdsPrivate(ctx) ? ctx.readable : undefined;
+}
+
+/**
  * The store as a caller below local reach may see it: without the `private`
  * partition. Every finding below is computed from this one view, so none of
  * them names a private shard, offset, record id, device time or count: no

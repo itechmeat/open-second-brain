@@ -20,7 +20,12 @@
  */
 
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
-import { requirePlatformDirsEnv, type PlatformDirsEnv, isoSecondAt } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  LIFECYCLE_STAMP_KEYS,
+  requirePlatformDirsEnv,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 import { createHash, type Hash } from "node:crypto";
 import { dirname, join, relative } from "node:path";
 
@@ -49,10 +54,13 @@ import {
 } from "../intake/source-trust.ts";
 import {
   INTAKE_TRUST,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
   untrustedSourceFrontmatter,
   type IntakeTrust,
 } from "../../rules/trust/untrusted-provenance.ts";
 import {
+  CAPTURE_SCOPE_KEY,
   captureScopeForTrust,
   captureScopeFrontmatter,
   type CaptureScope,
@@ -86,7 +94,13 @@ import {
   SOURCE_UNREAD,
   readSourceBounded,
 } from "./source-read.ts";
-import { deriveSourceSection, type PartsOutcome, type TableOutcome } from "./extract-source.ts";
+import {
+  SOURCE_FORMAT_FRONTMATTER_KEY,
+  deriveSourceSection,
+  type PartsOutcome,
+  type TableOutcome,
+} from "./extract-source.ts";
+import { TABLE_NOTE_KEYS } from "./table-note.ts";
 import {
   isCodeStructureSource,
   preExtractCodeStructure,
@@ -95,6 +109,7 @@ import {
 import { REVIEW_LANE } from "../../brain/policy/write-gate.ts";
 import { decideWriteDisposition, type WriteSubject } from "../../rules/write-disposition.ts";
 import {
+  MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
   MARKDOWN_NEUTRALIZE_MODE,
   neutralizeMarkdown,
   neutralizedMarkersFrontmatter,
@@ -105,6 +120,7 @@ import {
   lanePageExists,
   parseLanePage,
   readLaneText,
+  withHeldFields,
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { withPrivateShown } from "../../store/caller-reach.ts";
@@ -518,7 +534,7 @@ export function ingestSource(
     }
   }
 
-  const meta: FrontmatterMap = {
+  const rendered: FrontmatterMap = {
     kind: BRAIN_SOURCE_KIND,
     source_path: canonicalSource,
     source_hash: sourceHash,
@@ -569,6 +585,11 @@ export function ingestSource(
       ? { [CONTENT_CLASS_FIELD]: kept.contentClass }
       : stampContentClass(contentClassCreationStamp(originChannelStamp()))),
   };
+  // What the page holds besides (an owner, own tags, a key no writer knows)
+  // stays; the keys above that are written only at times do not.
+  const meta = existed
+    ? withHeldFields(vault, absPath, rendered, SUMMARY_CONDITIONAL_KEYS)
+    : rendered;
 
   const body = [
     storedSummary,
@@ -1139,6 +1160,19 @@ function resolvesInsideVault(vault: string, canonicalSource: string): boolean {
     return false;
   }
 }
+
+/** The keys a summary page carries only for some sources or outcomes. */
+const SUMMARY_CONDITIONAL_KEYS: ReadonlyArray<string> = Object.freeze([
+  UNTRUSTED_SOURCE_FRONTMATTER_KEY,
+  MARKDOWN_NEUTRALIZED_FRONTMATTER_KEY,
+  CAPTURE_SCOPE_KEY,
+  SOURCE_FORMAT_FRONTMATTER_KEY,
+  SOURCE_CONTENT_HASH_FRONTMATTER_KEY,
+  ...TABLE_NOTE_KEYS,
+  SOURCE_ARCHIVE_HASH_KEY,
+  SOURCE_ARCHIVE_BYTES_KEY,
+  ...LIFECYCLE_STAMP_KEYS,
+]);
 
 /** The frontmatter a rewrite keeps from the page it replaces. */
 interface KeptFrontmatter {

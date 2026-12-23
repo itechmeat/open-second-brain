@@ -2,9 +2,9 @@
 
 ## Catches around a call that takes a port
 
-Each of the 55 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
+Each of the 59 catches rethrows `MissingOperationError` before it answers; everything else is absorbed as the second column says. The third column names the proof:
 
-- `pair`: `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind the catch.
+- `pair`: `tests/contract/search-refusals.test.ts` raises a missing operation and an ordinary failure behind the catch; for the trigger scan and the rerank fit `tests/core/brain/trigger-scan.test.ts` and `tests/core/search/rerank-fit-check.test.ts` do.
 - `refusal`: `tests/contract/search-operations-required.test.ts` leaves a member out and requires the refusal; `refusal and absorbed` holds the absorbed failure there too.
 - `list`: the place cannot be made to fail from outside without a production seam, because it composes its operations itself or the failing open has no parameter. The number of rethrowing catches per file is pinned in `tests/contract/search-refusals.test.ts`, and the composers are held complete by `tests/contract/search-config-composers.test.ts`.
 
@@ -17,7 +17,6 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/cli/dispatch.ts`, `cmdStatus` | the store block holds an error text | list |
 | `src/cli/search/helpers.ts`, `resolveParkedTarget` | the plain target is unknown | list |
 | `src/cli/search/verbs/query.ts`, `cmdSearchQuery` | one line that the refresh failed, the search still runs | list |
-| `src/cli/search/verbs/watch.ts`, the indexing step | one line per failed step, the watcher goes on | list |
 | `src/core/brain/doctor/chunk-holds-check.ts` | no finding, the embeddings check reports the configuration | pair |
 | `src/core/brain/doctor/embedding-sunset-check.ts` | one uncertain entry | pair |
 | `src/core/brain/doctor/embeddings-health-check.ts` | one uncertain entry | pair |
@@ -29,7 +28,9 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/brain/session-lifecycle.ts`, the focus of a finished session | the capture goes on, the focus stays | pair |
 | `src/core/brain/session-lifecycle.ts`, the anticipatory cache | the capture goes on without a refresh | pair |
 | `src/core/brain/surprisal.ts`, `scoreSignalNovelty` | no novelty for any signal | pair |
-| `src/core/brain/temporal/operator-snapshot.ts` | the index reads as absent | pair |
+| `src/core/brain/temporal/operator-snapshot.ts`, the index | the index reads as absent | pair |
+| `src/core/brain/temporal/operator-snapshot.ts`, the doctor pass | the snapshot names the failed probe | pair |
+| `src/core/commitments/triggers/scan.ts`, the semantic health | the scan goes on without that source | pair |
 | `src/core/delivery/anticipatory-cache.ts`, `refreshAnticipatoryCache` | `refreshed: false` | pair |
 | `src/core/delivery/store-status.ts`, `indexBlock` | the index block holds an error text | refusal |
 | `src/core/install/doctor-readiness.ts`, `probeEmbeddingProvider` | a failed probe with the message | pair |
@@ -42,6 +43,8 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/search/dangling-targets.ts`, the open | an unreadable index | list |
 | `src/core/search/dangling-targets.ts`, the reads | an unreadable index | pair |
 | `src/core/search/embeddings/configured-provider.ts` | no provider | pair |
+| `src/core/rules/trust/operator-summary.ts`, `safeDoctor` | a summary without doctor findings | pair |
+| `src/core/search/gaps/gap-loop.ts`, `autoCloseRecalledGaps` | the gap task stays open | pair |
 | `src/core/search/gaps/gap-recall.ts`, `coverageOverAdmitted` | no coverage value | list |
 | `src/core/search/indexer.ts`, `stagingSignatureMatches` | the staging file is built anew | list |
 | `src/core/search/indexer.ts`, the open of `indexBehindCount` | an unmeasured count | pair |
@@ -53,9 +56,10 @@ Each rethrow was removed in turn in a scratch copy. The behaviour cases fail for
 | `src/core/search/pipeline/store-open.ts`, `openStagingIndex` | no staging index, the claim is released first | list |
 | `src/core/search/pipeline/store-open.ts`, the upgrade in place | the message is kept and a rebuild may follow | list |
 | `src/core/search/pipeline/store-open.ts`, the rebuild | the message is kept for the last open | list |
-| `src/core/search/pipeline/store-open.ts`, the last open | a `SearchError` with both messages | list |
+| `src/core/search/pipeline/store-open.ts`, the last open | a `SearchError` with both messages | pair |
 | `src/core/search/post-write-refresh.ts`, `readIndexEvidence` | an unreadable index | refusal and absorbed |
 | `src/core/search/post-write-refresh.ts`, `claimPostWriteRefresh` | `not_claimed` with the message | pair |
+| `src/core/search/rerank-fit-check.ts`, a sampled query | the query gives no signal | pair |
 | `src/core/search/search-config.ts`, the expansion of a registered provider | a provider that is not registered; the custody refusals leave by name as before | pair |
 | `src/core/search/search.ts`, `measureIndexBehind` | an unmeasured count | pair |
 | `src/core/search/self-heal.ts`, `healIndex` | a rebuild after a failed upgrade | list |
@@ -109,7 +113,7 @@ The 38 edges of 20 files, equal to `RECORDED` of `tests/contract/search-door.tes
 
 ## Loads of part 2
 
-The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan); and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
+The figures stand in Decision 7 of the design and in the pins of the route tests. The file sets of the traced points were compared with those of part 1; no point but `search vector-backfill` loads more files. The files that arrive are the door, the opener and `vocabulary.ts`; `belief-semantic-load.ts` at seven commands (the summary, the doctor in its three forms, the health report, the status and the trigger scan) and, past the point the routes trace, at `brain attest sign`, `brain attest verify` and the live explorer; and `self-heal.ts`, `index-repair.ts` and `entity-refresh.ts` at `brain status`, whose total falls from 1043 to 1038. Among the hook entries only the first three arrive. Every pin of the route tests of rules, claims, notes, link graph and portability and of the hook entries equals its measured figure; none is raised and no base column changed.
 
 One search command loads more files than in part 1 and fewer than on the base: `search vector-backfill`, with 669, 478 and 480. `search watch` runs until it is stopped and has no traced figure.
 
@@ -134,6 +138,20 @@ Each run disabled one behaviour in a disposable copy of the tree and ran `bun te
 | The group `config` imports `search.ts` too | the group case of the load test |
 | `open.ts` imports `search.ts` statically | the closure case and the opener case of the load test |
 | A test imports `brain-store/constants.ts` without an entry | the boundaries gate, rule D1 |
+
+The guards added after the review were run one at a time, each with `bun test <file>`. The untouched copy passes all four files together: 51 pass, 0 fail.
+
+| Behaviour removed | File | Assertion that fails |
+| --- | --- | --- |
+| `measureVault` checks no member before the copy | `tests/contract/search-operations-required.test.ts` | the link measurement case expects a `MissingOperationError`, nothing is raised |
+| `measureVault` checks only the members every setting needs | the same | the same assertion, for the first member a secret reference asks for |
+| `measureVault` leaves out the members of the decision model | the same | the same assertion, for the first member of the decision model |
+| A missing operation in a sampled query of the rerank fit is no signal | `tests/core/search/rerank-fit-check.test.ts` | the refusal case expects the raised error, an inapplicable verdict is returned |
+| The refusal does not wait for the other queries | the same | the settling case expects no answer yet, `answered` is true |
+| A missing operation in the doctor pass of the trigger scan is a skipped source | `tests/core/brain/trigger-scan.test.ts` | the scan is expected to throw, it does not |
+| A context pack loads its last groups after the demand log is written | `tests/cli/search-load-failure.test.ts` | the demand log is expected to be empty, it holds a record |
+| `status` loads its store groups outside the guard | the same | the exit code is expected to be 0, it is 1 |
+| `search query` loads its renderer after the refresh | the same | the group `index` is expected not to be asked for, it is |
 
 Promise 6 fills the state list of the contract page: the build starts of two vaults are in flight together, both stores are caught up, a writer of one index is open while the other is indexed, feedback is folded for one vault, and an old index is counted for each. Two values are not filled there. `servedBuilds` is keyed by the open index itself, and `busySwitchWarned` only limits a repeated warning, so neither can carry a result from one vault to another.
 

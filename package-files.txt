@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9104513 bytes
-# Maximum unpacked size: 31208720 bytes
+# Maximum packed size: 9218637 bytes
+# Maximum unpacked size: 31629550 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -408,6 +408,7 @@ src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts
 src/cli/stdout-guard.ts
+src/cli/store-clock.ts
 src/cli/store-device.ts
 src/cli/store-migration-host.ts
 src/cli/store-move.ts
@@ -1688,7 +1689,6 @@ src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
 src/core/search/parked-set-aside.ts
-src/core/search/paths.ts
 src/core/search/pipeline/assemble.ts
 src/core/search/pipeline/attribution.ts
 src/core/search/pipeline/cache-slot.ts
@@ -1996,6 +1996,7 @@ src/core/store/blobs.ts
 src/core/store/caller-reach.ts
 src/core/store/catch-up.ts
 src/core/store/clock-floor.ts
+src/core/store/clock-restore.ts
 src/core/store/clock-store.ts
 src/core/store/compare.ts
 src/core/store/constants.ts
@@ -2210,6 +2211,7 @@ src/core/upkeep/maintenance/lane.ts
 src/core/upkeep/maintenance/lease.ts
 src/core/upkeep/maintenance/reindex-task.ts
 src/core/upkeep/maintenance/relink-anchors-task.ts
+src/core/upkeep/module.json
 src/core/upkeep/open.ts
 src/core/upkeep/page-dedup.ts
 src/core/upkeep/page-lint-widening.ts

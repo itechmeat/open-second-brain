@@ -264,6 +264,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "partition must first be added on one; the finding names which of the two applies",
   },
   {
+    code: "store-clock-unreadable",
+    reason:
+      "the file that holds this device's saved clock is there and could not be read (permissions, " +
+      "a disk error, a folder in its place); the cause is named in the finding, and what removes " +
+      "it differs per machine",
+  },
+  {
     code: "store-device-state-foreign",
     reason:
       "another machine's clock and locks reached this machine's device-local state because a " +
@@ -548,6 +555,14 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "replaced, not repaired in place, and replacing it is a decision about the derived copy " +
       "rather than about the vault it indexes. Reporting a count of zero here would read as a " +
       "fully embedded index, which is precisely the failed-read-as-healthy the check refuses",
+  },
+  {
+    code: "vault-freeze-unexamined",
+    reason:
+      "the place of the freeze marker could not be examined, so whether the vault is frozen is " +
+      "unknown. What restores the look depends on why it failed - a permission an operator has to " +
+      "decide to grant, a folder owned by another user, or storage that has started failing - and " +
+      "the finding names the place and the error",
   },
   {
     code: "attestation-state-unmeasured",

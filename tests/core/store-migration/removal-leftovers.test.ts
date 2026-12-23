@@ -11,7 +11,7 @@
  *    size and the command that clears it, and that command (the removal)
  *    clears it although the cohort no longer matters: the tree is gone.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -25,11 +25,10 @@ import { readMigrationBackup } from "../../../src/core/store-migration/backup.ts
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STREAM } from "../../../src/core/store-migration/migration-records.ts";
 import { runMigration } from "./fixtures/migrate.ts";
-import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, removeLegacyTree } from "./fixtures/outcome.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import {
   removedLines,

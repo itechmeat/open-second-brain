@@ -31,7 +31,6 @@ import {
   readKnowledgePack,
   sealKnowledgePack,
   selectKnowledgePack,
-  uninstallKnowledgePack,
 } from "../../../../src/core/brain/portability/knowledge-pack.ts";
 import { writeOkfBundle } from "../../../../src/core/brain/portability/okf.ts";
 import { loadPreference, writePreference } from "../../../../src/core/rules/preference.ts";
@@ -40,6 +39,7 @@ import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { uninstallKnowledgePackGuarded as uninstallKnowledgePack } from "../../../helpers/view-guard.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {

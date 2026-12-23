@@ -471,10 +471,7 @@ const LOAD_TIME_VALUES: Readonly<Record<string, ReadonlyArray<string>>> = {
 
 /** The shipped files that reach an inner file of the module, by the reason of the edge. */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
-  synchronous: {
-    "src/core/upkeep/storage/usage.ts": ["paths.ts"],
-    "src/core/upkeep/watchdog.ts": ["paths.ts"],
-  },
+  synchronous: {},
   table: { "src/mcp/search-tools.ts": ["search-options-descriptor.ts"] },
   forwarder: {
     "src/core/dream/freshness-trend.ts": ["freshness-trend.ts"],
@@ -483,7 +480,6 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "start path": {
     "hooks/gap-agenda.ts": ["gaps/gap-loop.ts"],
     "src/core/snapshots/snapshot.ts": [
-      "paths.ts",
       "store-family.ts",
       "store/lifecycle.ts",
       "store/writer-lock.ts",

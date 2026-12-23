@@ -120,16 +120,16 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const now = new Date();
 
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
     if (action === "scan") {
       const diagnosticHost = await loadDiagnosticHost();
+      const { attestationIndexStampReader } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .stamp();
       const cooldownDays = resolveTriggerCooldownDays(config);
       const policy = await doctorReadOperations();
       const searchOperations = await searchConfigOperations(defaultConfigPath());
@@ -149,6 +149,7 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
               policy,
               env: process.env,
               ...options,
+              issuesOnly: true,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),

@@ -9,6 +9,7 @@
  * the notes operations other modules take from the notes door.
  */
 
+import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
@@ -22,13 +23,6 @@ import type {
   PreferencePagePolicy,
   RepairLinkPolicy,
 } from "../../src/core/brain/link-graph/index.ts";
-import type {
-  DoctorReadsPort,
-  DoctorUpkeepPort,
-  DoctorRepairPort,
-} from "../../src/core/brain/doctor/index.ts";
-import { openSearch } from "../../src/core/search/index.ts";
-import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import type { RuleCallerPort, RulesUpkeepWorkGroup } from "../../src/core/rules/index.ts";
 import type {
   DeadLetterPort,
@@ -36,10 +30,8 @@ import type {
   LintPreferencesPort,
   PageDuplicatesPort,
   PageLintSchemaPort,
-  PayloadReferencesPort,
   StoreMemoryPort,
 } from "../../src/core/upkeep/ports.ts";
-import { resolveVault } from "../../src/core/config.ts";
 import type {
   MarkerScanPolicy,
   NoteAdvisoryPolicy,
@@ -163,30 +155,15 @@ export const testRulePolicy: RuleCallerPort &
   LinkGraphCallerOperations &
   HygieneMembersPort &
   RulesUpkeepWorkGroup &
-  DoctorReadsPort &
-  DoctorUpkeepPort &
-  DoctorRepairPort &
   DeadLetterPort &
   LintPreferencesPort &
   PageDuplicatesPort &
   PageLintSchemaPort &
-  PayloadReferencesPort &
   StoreMemoryPort &
   RecordReads = {
-  ...(await policy.diagnosticSettings()),
-  ...(await policy.diagnosticSignals()),
-  ...(await openRules().groups(
-    "upkeepWork",
-    "upkeepRecovery",
-    "diagnosticReads",
-    "diagnosticWork",
-  )),
-  ...(await openClaims().diagnosticReads()),
-  ...(await openSearch().diagnostics()),
-  ...(await openUpkeep().groups("payloads", "staleDependencies", "storageSizes")),
+  ...(await openRules().groups("upkeepWork", "upkeepRecovery")),
   memoryFromStore: rules.memoryFromStore,
   preferencesStoreOnly: rules.preferencesStoreOnly,
-  resolveVault,
   normalizeEntityName: (await openClaims().groups("upkeepReads")).normalizeEntityName,
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
@@ -270,6 +247,9 @@ export const testRulePolicy: RuleCallerPort &
   validateArtifact: notes.validateArtifact,
   walkMarkdownFiles: notes.walkMarkdownFiles,
 };
+
+/** What an applied note of the review queue asks its caller for. */
+export const testViewGuard = () => ({ viewFolderRefusal });
 
 /** The deny consult with the test policy bound at the fourth parameter. */
 export function refuseDocumentDenyWithTestPolicy(

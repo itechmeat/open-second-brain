@@ -45,6 +45,7 @@ import {
 } from "../../paths/index.ts";
 import { readFileSync } from "node:fs";
 
+import { isViewPageFile, isViewPageText } from "../../fs-atomic.ts";
 import { sanitiseTextField } from "../../redactor.ts";
 import { FrontmatterEditError, parseFrontmatter } from "../../vault.ts";
 import { appendLogEvent } from "../log.ts";
@@ -250,6 +251,25 @@ interface AppliedMarker {
   readonly entryIndex: number;
 }
 
+/** Why the marker in `file` may not write `resolvedPath`, or `null`: the marker's own page first. */
+function markerRefusal(
+  vault: string,
+  file: string,
+  content: string,
+  resolvedPath: string,
+  opts: MarkerWritebackOptions,
+): string | null {
+  if (isViewPageText(content)) {
+    return `${file} is a page of the human view, written by the view writer only; move the marker to a note`;
+  }
+  const governed = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+  if (governed !== null) return governed;
+  if (isViewPageFile(resolveVaultNotePath(vault, resolvedPath))) {
+    return `${resolvedPath} is a page of the human view, written by the view writer only`;
+  }
+  return null;
+}
+
 /**
  * Apply (or report on) every `@o2b set` marker found in `opts.files`.
  * See the module header for the mode contract.
@@ -324,10 +344,12 @@ export async function applyMarkerWritebacks(
       }
 
       // ---- 1b. Governance walls, in report AND apply mode. -------------
-      // Before any read of the target: a refused target is reported, not
-      // thrown, so one marker naming Brain machinery or a path outside the
-      // declared write binding cannot abort the markers after it.
-      const refusal = governanceRefusal(vault, resolvedPath, opts.configPath, opts.policy);
+      // Before any read of the target's fields: a refused target is
+      // reported, not thrown, so one marker naming Brain machinery, a path
+      // outside the declared write binding or a page of the human view
+      // cannot abort the markers after it. The last is told by its bytes,
+      // so it is asked only of a target the walls let through.
+      const refusal = markerRefusal(vault, file, content, resolvedPath, opts);
       if (refusal !== null) {
         entries.push(
           makeEntry({

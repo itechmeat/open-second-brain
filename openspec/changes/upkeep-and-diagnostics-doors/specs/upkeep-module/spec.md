@@ -8,7 +8,7 @@ The declared module of Open Second Brain that keeps a brain tidy: its promises o
 
 ### Requirement: The unit is a declared domain module
 
-The directory `src/core/upkeep/` SHALL be the declared module `core/upkeep`, with layer `domain` and tier 1. `allow` SHALL be exactly the declared modules its files import, and every other source file they import SHALL be listed once in `exceptions`, with the condition rule M1 gives and the owner the catalogue plans. No entry SHALL name a host file, a file of a declared module or a shim.
+The directory `src/core/upkeep/` SHALL be the declared module `core/upkeep`, with layer `domain` and tier 1. `allow` SHALL be exactly the declared modules its files import, and every other source file they import SHALL be listed once in `exceptions`, with the condition rule M1 gives and the owner the catalogue plans. No entry SHALL name a file of a declared module or a shim. No entry SHALL name a host file, except `core/reliability/command-bridge.ts`, of which the module imports types only.
 
 #### Scenario: The gate accepts the declaration
 
@@ -46,12 +46,17 @@ The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type
 
 ### Requirement: Host values come from the caller
 
-The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a host file, start a program, or read the environment, the home folder or the working directory of the process. No function SHALL fall back to a default configuration when its caller gave none; the value SHALL be required.
+The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a value of a host file, start a program, or read the environment, the home folder or the working directory of the process. No function except `isPayloadRemotelyReadable` SHALL fall back to a default configuration; the value SHALL be required.
 
 #### Scenario: The watchdog
 
 - **WHEN** the watchdog runs with a configuration that places the search index elsewhere
 - **THEN** it looks at that place and not at the one of the default configuration
+
+#### Scenario: The one read by the default configuration
+
+- **WHEN** `isPayloadRemotelyReadable`, which takes no configuration path, decides about a payload
+- **THEN** it locates the payload by the default configuration, as the payload registry that serves the read does
 
 #### Scenario: A process started in the module
 
@@ -60,7 +65,7 @@ The configuration path, the platform folders, the device, the agent and the serv
 
 ### Requirement: Custom commands run through a runner of the caller
 
-The lane SHALL start a configured command only through the runner its caller passes, by the id the resolution holds. The module SHALL hand the runner an environment without variables named like credentials and SHALL redact its error text before it is cut and stored. At most one exit listener SHALL exist per process, and it SHALL end the commands still running.
+The lane SHALL start a configured command only through the runner its caller passes, by the id the resolution holds. The module SHALL hand the runner an environment without variables named like credentials and SHALL redact the error output of the command before it is cut and stored. At most one exit listener SHALL exist per process, and it SHALL end the commands still running.
 
 #### Scenario: A credential in the environment
 
@@ -108,7 +113,7 @@ An entry that gets a port without a member its run needs SHALL raise `MissingOpe
 #### Scenario: A hook that has its operations
 
 - **WHEN** the hygiene hook runs past every gate on a vault with two contested claims
-- **THEN** it prints one line with the finding, writes its ledger and leaves standard error empty
+- **THEN** it prints one line with the finding, or hands the line over when the delivery is asynchronous, writes its ledger and leaves standard error empty
 
 ### Requirement: No route loads more than its base
 
@@ -122,7 +127,7 @@ No hook, command, tool or resource SHALL load more source files than on the base
 #### Scenario: The hygiene hook past its gates
 
 - **WHEN** the hook runs with its setting on, after a turn that wrote a file, on a vault with a finding
-- **THEN** it prints the line, and its total is not above the base
+- **THEN** it prints the line or hands it over, and its total is not above the base
 
 #### Scenario: A narrow command
 
@@ -132,7 +137,7 @@ No hook, command, tool or resource SHALL load more source files than on the base
 #### Scenario: A tool that does not use the module
 
 - **WHEN** a tool of another subject is called
-- **THEN** the only file of the module it loads is the one its recorded edge names
+- **THEN** it loads files of the module only through the edges the door test pins, and fewer than on the base
 
 ### Requirement: Other importers keep recorded edges with a stated end
 
@@ -211,7 +216,7 @@ The capacity gate of the lane and of an import SHALL decide from sizes measured 
 
 ### Requirement: Nothing referenced is collected
 
-The payload collection SHALL remove a payload only when no page, record, lane page or other payload of the vault and of every held partition names it, the scan read all of them, and it is older than the grace period. It SHALL decide again under the lock of the payload store. A scan that could not read a place SHALL name it and remove nothing.
+The payload collection SHALL remove a payload only when no page, record, lane page or other payload of the vault and of every held partition names it, the scan read all of them, and it is older than the grace period. It SHALL decide again under the lock of the payload store. A scan that could not read a place SHALL name it and remove nothing, unless the operator vouched for that place with `--ignore-unread`; a part of the store cannot be vouched for.
 
 #### Scenario: A machine that keeps its memory in the store
 
@@ -258,7 +263,7 @@ The heal step SHALL change only the title line it adds and the body text it link
 
 ### Requirement: Vaults do not affect each other
 
-Operations on two vaults in one process SHALL not affect each other. Every configured value, lease, journal, running command and exit listener SHALL belong to the vault or the runner it was created for.
+Operations on two vaults in one process SHALL not affect each other. Every configured value, lease, journal, running command and exit listener SHALL belong to the vault or the runner it was created for. The one read of a vault the caller did not name is the search for payload references on a machine whose vaults share one store: it covers every vault bound to that store and the vault the environment names.
 
 #### Scenario: Mixed operations
 
@@ -267,5 +272,10 @@ Operations on two vaults in one process SHALL not affect each other. Every confi
 
 #### Scenario: Another brain in the environment
 
-- **WHEN** a run gets a configuration that names one brain while the environment names another
+- **WHEN** a run other than the search for payload references gets a configuration that names one brain while the environment names another
 - **THEN** nothing of the second is read or written
+
+#### Scenario: References on a machine that keeps its memory in the store
+
+- **WHEN** the vaults of a machine share one store and its payloads, and the environment names another vault than the caller
+- **THEN** the payload collection reads that vault for references only, keeps a payload it names, and writes nothing there

@@ -32,9 +32,9 @@
  *    the gate it still answers (exit 0) and leaves the vault byte-identical.
  *  - `reader`: writes nothing, with or without a gate, and is never refused.
  *  - `outside`: writes only outside the vault (the brain store, device-local
- *    state, a host config, a path the caller names), so the gate does not
- *    concern it; driven ones must leave the vault byte-identical under the
- *    gate.
+ *    state, a host config, a path the caller names), so what this census
+ *    asks of it is that driven ones leave the vault byte-identical under
+ *    the gate.
  *  - `allowed`: writes into the vault while a migration holds the gate, on
  *    purpose, with the reason ({@link ALLOWED_REASON}). Never by omission.
  *
@@ -117,7 +117,12 @@ export const OUTSIDE = Object.freeze({
     "the same arguments, whose writes are that verb's own and classified in CLI_CENSUS.",
   store:
     "writes records into the brain store, outside the vault; a migration appends to the same " +
-    "store and other machines write to it during a migration too.",
+    "store and other machines write to it during a migration too. On a machine that keeps its " +
+    "pages the content writers among them (topics, the board, the pulse board, the subjects of " +
+    "rules, content repairs) are refused by the gate as a page write is " +
+    "(`assertStoreNativeWrite`), which `tests/core/store/store-native-stop.test.ts` drives, and " +
+    "the changes of the dream work queue are refused by it on every machine " +
+    "(`assertDreamMayWrite`), which `tests/core/brain/dream-owner/stopped-brain.test.ts` drives.",
   view:
     "renders or recovers the human view, which only a switched machine writes; on a machine " +
     "that has not switched it changes nothing in the vault.",
@@ -765,6 +770,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "dream queue retry": o("store"),
   "dream run": w(V, ["dream", "run"]),
   "dream status": r,
+  "store clock restore": o("store"),
   "store init": o("store"),
   "store move-into-vault": o("store"),
   "store partition leave": o("store"),

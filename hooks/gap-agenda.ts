@@ -13,18 +13,30 @@
  */
 
 import { resolveGapLoopEnabled } from "../src/core/config.ts";
-import { renderGapAgenda } from "../src/core/search/gaps/gap-loop.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
-import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { isContextEventName } from "./lib/context-events.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
   if (!resolveGapLoopEnabled()) return;
+
+  // Loaded only past the flag, so a session start with the lane off pays
+  // for the flag read alone.
+  const [
+    { renderGapAgenda },
+    { armProcessCeiling, resolveHookCeilingMs },
+    { asHookPayload, readHookInput },
+    { isContextEventName },
+    { resolveHookTarget },
+    { fitHostContextFor },
+  ] = await Promise.all([
+    import("../src/core/search/gaps/gap-loop.ts"),
+    import("./lib/process-ceiling.ts"),
+    import("./lib/stdin.ts"),
+    import("./lib/context-events.ts"),
+    import("./lib/hook-vault.ts"),
+    import("./lib/host-context-ceiling.ts"),
+  ]);
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {

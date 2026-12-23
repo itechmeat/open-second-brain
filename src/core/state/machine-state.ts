@@ -50,12 +50,14 @@
  */
 
 import { pathPresent } from "../vault-unexaminable.ts";
-import { cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
 
 import { ensureInsideVault } from "../path-safety.ts";
+import { switchMarkerStamp } from "../store/store-only.ts";
+import { configuredStoreStamp } from "../store/store-paths.ts";
 import {
   configuredStoreId,
   deviceStateDir,
@@ -70,17 +72,26 @@ import {
   migrationLocalRoot,
   peekStateLayout,
   stateLayout,
+  storeIdentityStands,
   vaultKey,
   type MachineStateLocation,
   type StateLayout,
+  type StoreIdentity,
 } from "./layout.ts";
-import { ADOPT_CONFLICTS_DIR, adoptFolder, filesBelow, seedFolderOnce } from "./state-moves.ts";
+import {
+  ADOPT_CONFLICTS_DIR,
+  adoptFolder,
+  filesBelow,
+  restoreFile,
+  seedFolderOnce,
+} from "./state-moves.ts";
 
 /** Marker in the migration folder: the backup-class files were restored into `local/`. */
 const BACKUP_RESTORED_MARKER = "local-restored.json";
 
-/** Source folders whose move this process has already settled. */
+/** Moves (source and target folder) this process has already settled. */
 const ADOPTED = new Set<string>();
+const moveKey = (from: string, to: string): string => `${from}\u0000${to}`;
 
 /**
  * Move `from` into `to` once per process (`state-moves.ts` `adoptFolder`):
@@ -88,8 +99,9 @@ const ADOPTED = new Set<string>();
  * another process creates later still moves.
  */
 function adoptOnce(from: string, to: string): void {
-  if (from === to || ADOPTED.has(from) || !existsSync(from)) return;
-  if (adoptFolder(from, to)) ADOPTED.add(from);
+  const key = moveKey(from, to);
+  if (from === to || ADOPTED.has(key) || !existsSync(from)) return;
+  if (adoptFolder(from, to)) ADOPTED.add(key);
 }
 
 /** Folder (in the device-local state) of the markers of vaults already seeded. */
@@ -145,10 +157,7 @@ function restoreBackupOnce(local: string): void {
     const restored: string[] = [];
     for (const file of filesBelow(files)) {
       const rel = relative(files, file);
-      const target = join(local, rel);
-      if (existsSync(target)) continue;
-      cpSync(file, target, { preserveTimestamps: true });
-      restored.push(rel.split(sep).join("/"));
+      if (restoreFile(file, local, rel)) restored.push(rel.split(sep).join("/"));
     }
     writeFileSync(marker, `${JSON.stringify({ restored }, null, 2)}\n`);
     RESTORED.add(local);
@@ -169,13 +178,58 @@ export function machineStateLocation(
   vault: string | null,
   configPath?: string,
 ): MachineStateLocation {
-  const layout = stateLayout(vault, configPath);
+  return settled(stateLayout(vault, configPath));
+}
+
+function settled(layout: StateLayout): MachineStateLocation {
   for (const step of settleSteps(layout)) {
     if (step.kind === "adopt") adoptOnce(step.from, step.to);
     else if (step.kind === "seed") seedFromVaultOnce(step.vault, step.root);
     else restoreBackupOnce(step.local);
   }
   return locationOf(layout);
+}
+
+/** A location with what it was found under ({@link rememberedStateLocation}). */
+interface RememberedLocation {
+  readonly location: MachineStateLocation;
+  readonly foundUnder: string;
+  readonly store: StoreIdentity;
+  /** Found because the vault holds no `Brain/`, so that is looked at again. */
+  readonly fresh: boolean;
+}
+const REMEMBERED = new Map<string, RememberedLocation>();
+
+/**
+ * {@link machineStateLocation} of `vault` for a check made before every
+ * write: a device-local location is kept while the switch marker, the
+ * machine config, the configured vault and the store's identity file are
+ * what it was found under, which costs three stats (four for a fresh
+ * vault) and the lookup of the configured vault. Another process
+ * may create a store, put another one in its place, switch the machine or
+ * roll it back while this one runs, so nothing is kept before a store
+ * exists or for an unswitched machine, nor while a move into the location
+ * is still to be made: one that failed is tried again by the next call.
+ */
+export function rememberedStateLocation(vault: string): MachineStateLocation {
+  // Taken before the lookup: a change during it makes the next call look again.
+  const foundUnder = `${switchMarkerStamp()}\u0000${configuredStoreStamp()}`;
+  const kept = REMEMBERED.get(vault);
+  if (
+    kept?.foundUnder === foundUnder &&
+    storeIdentityStands(kept.store) &&
+    !(kept.fresh && existsSync(join(vault, BRAIN_ROOT_REL)))
+  ) {
+    return kept.location;
+  }
+  const layout = stateLayout(vault, undefined);
+  const location = settled(layout);
+  const unsettled = pendingSourcesOf(layout, migrationLocalRoot(null)).sources.length > 0;
+  if (layout.kind !== "vault" && layout.identity !== undefined && !unsettled) {
+    const { identity: store, kind } = layout;
+    REMEMBERED.set(vault, { location, foundUnder, store, fresh: kind === "fresh" });
+  } else REMEMBERED.delete(vault);
+  return location;
 }
 
 /** One move of the settling lookup, in the order it makes them. */
@@ -292,7 +346,8 @@ function pendingSourcesOf(
   const sources: PendingStateSource[] = [];
   for (const step of settleSteps(layout, allStoresLocal)) {
     if (step.kind === "adopt") {
-      if (step.from !== step.to && !ADOPTED.has(step.from) && existsSync(step.from)) {
+      const settledMove = ADOPTED.has(moveKey(step.from, step.to));
+      if (step.from !== step.to && !settledMove && existsSync(step.from)) {
         sources.push({ from: step.from, to: step.to });
       }
     } else if (step.kind === "seed") {
@@ -404,6 +459,7 @@ function subfolders(dir: string): string[] {
 /** Forget what this process cached. For tests that recreate stores and state dirs. */
 export function forgetMachineStateCache(): void {
   forgetStateLayoutCache();
+  REMEMBERED.clear();
   RESTORED.clear();
   ADOPTED.clear();
 }

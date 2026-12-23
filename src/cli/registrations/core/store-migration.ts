@@ -54,6 +54,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
         // shell completions - the two places an operator looks when the
         // refusal tells them a flag exists.
         flag("to", "string"),
+        flag("config", "string"),
         flag("dry-run", "boolean"),
         flag("apply", "boolean"),
         flag("yes", "boolean"),

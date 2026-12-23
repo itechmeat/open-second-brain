@@ -27,6 +27,7 @@ import { dirname, join } from "node:path";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition, StoreStream } from "../store/constants.ts";
+import { assertStoreNativeWrite, isContentStop } from "../store/content-write-gates.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { markEvents, preferencesTouchedSince, type EventsMark } from "../store/read/events-mark.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
@@ -430,6 +431,8 @@ export function runRepairs(options: RunOptions): RunReport {
   let stale = true;
   let visible = false;
   let backoffChanged = false;
+  /** A freeze or a migration refused a rule's records. */
+  let stopped = false;
   const spent = (): number => now() - started - readMs;
 
   const freshState = (): RepairState => {
@@ -546,6 +549,11 @@ export function runRepairs(options: RunOptions): RunReport {
         settle({ rule: rule.id, status: "incomplete-read", ...empty });
         continue;
       }
+      if (plan.records.length > 0) {
+        assertStoreNativeWrite(
+          options.configPath !== undefined ? { configPath: options.configPath } : {},
+        );
+      }
       let wrote = 0;
       let shown = 0;
       let overBudget = false;
@@ -592,7 +600,9 @@ export function runRepairs(options: RunOptions): RunReport {
       });
     } catch (err) {
       const error = err instanceof Error ? err.message : String(err);
-      if (!dry) {
+      if (isContentStop(err)) {
+        stopped = true;
+      } else if (!dry) {
         const failures = (backoffs.get(rule.id)?.failures ?? 0) + 1;
         backoffs.set(rule.id, {
           failures,
@@ -626,7 +636,8 @@ export function runRepairs(options: RunOptions): RunReport {
   );
   const retryAt = Math.min(
     ...[...backoffs.values()].map((b) => b.until).filter((u) => u > started),
-    Number.POSITIVE_INFINITY,
+    // Starts wait a stop out by the first back-off; a run by hand goes at once.
+    stopped ? started + backoffMs(1) : Number.POSITIVE_INFINITY,
   );
   return {
     runId,

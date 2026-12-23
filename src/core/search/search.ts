@@ -48,6 +48,7 @@ import {
   type ResolvedSearchRequest,
   type SearchReadOperations,
 } from "./pipeline/request.ts";
+import { entityReadsAtReach } from "./query-expansion.ts";
 import { SEARCH_TRUST_GATE_MODE } from "./trust-gate-mode.ts";
 import {
   resolveIterativeRequest,
@@ -419,9 +420,10 @@ export async function search(
 export async function runSearch(
   request: ResolvedSearchRequest,
   opts: SearchRequestOptions,
-  operations: SearchReadOperations,
+  composed: SearchReadOperations,
 ): Promise<SearchOutcome> {
-  requireSearchReads(operations, opts);
+  requireSearchReads(composed, opts);
+  const operations = entityReadsAtReach(composed, opts.transportReach);
   // The resolved knob tuple (recall profile / self-tuning) replaces the
   // caller's config for the rest of the pipeline; `query` is the RESIDUAL
   // text, with any time directive already stripped into `temporalIntent`.
@@ -467,10 +469,10 @@ export async function runSearch(
   // The first index is still being built: this answer comes from what it
   // has indexed so far, and says so.
   const servedBuild = indexBuildServed(store);
-  if (catchUps[0]?.skipped === "no-index" || catchUps[0]?.skipped === "not-current") {
-    catchUps.push(await catchUpBrainStore(effectiveConfig, { force: true }));
-  }
   try {
+    if (catchUps[0]?.skipped === "no-index" || catchUps[0]?.skipped === "not-current") {
+      catchUps.push(await catchUpBrainStore(effectiveConfig, { force: true }));
+    }
     const warnings: string[] = [];
     // The typed sink that rides beside `warnings` (evidence-at-the-boundary,
     // C2): every lane that pushes a sentence below also pushes a code, so a
@@ -625,6 +627,7 @@ export async function runSearch(
           vault: effectiveConfig.vault,
           store,
           frontmatterCache,
+          snapshot: operations,
         });
       if (
         callerAdmitted &&
@@ -1070,6 +1073,7 @@ export async function runSearch(
         opts.transportReach,
       );
       const outcome = emptyOutcome({
+        operations,
         store,
         vault: effectiveConfig.vault,
         frontmatterCache,
@@ -1218,6 +1222,7 @@ export async function runSearch(
     const emit =
       postRank.decisionFallback === true || rerankUnavailable ? (o: SearchOutcome) => o : finalize;
     const built = buildSearchOutcome({
+      operations,
       store,
       config: effectiveConfig,
       opts,

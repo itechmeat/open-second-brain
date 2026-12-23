@@ -17,7 +17,7 @@
 
 import "../../board/dream-operations.ts";
 import { dream } from "../../dream/dream.ts";
-import { assertDreamOwner, DreamNotOwnerError } from "../../dream/owner/gate.ts";
+import { assertDreamOwner, DreamNotOwnerError, isDreamStop } from "../../dream/owner/gate.ts";
 import { decideBudgetWithin, prepareClosedQuestions } from "../../topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../board/dream-reads.ts";
 import { holdDreamRunClaim, recordDreamOutcome } from "../../dream/trigger/outcome.ts";
@@ -25,7 +25,7 @@ import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
+import { isoSecondAt, requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
@@ -60,8 +60,12 @@ export interface LaneTaskBuildOptions {
   readonly policy: import("../../rules/index.ts").RuleCallerPort;
   /** What the link repair of the signals reads of the claims and the rules. */
   readonly relinkOperations: RelinkAnchorsPort;
-  /** The gate of the recovery point the clusters task takes before it replaces notes. */
-  readonly snapshotGate: DestructiveSnapshotGate;
+  /**
+   * Builds the gate of the recovery point the clusters task takes before it
+   * removes notes. Asked once in every run of the task: a gate kept across
+   * runs would let a later run remove behind the point of an earlier one.
+   */
+  readonly newSnapshotGate: () => DestructiveSnapshotGate;
   /** Whether the operator lets the lane embed, read from the configuration it is handed. */
   readonly maintenanceEmbeddings: (configPath: string) => boolean;
   /** The switch of the custom tasks and its names. */
@@ -127,6 +131,37 @@ export interface LaneTaskSet {
   relinkReport(): RelinkAnchorsReport | undefined;
 }
 
+/** What the dream task hands to the rule writers, every member; a pass that lacks one fails late. */
+const DREAM_POLICY_MEMBERS: ReadonlyArray<string> = Object.keys({
+  ClaimWindowRefusal: true,
+  FrontmatterTierConflictError: true,
+  appendClaimEvent: true,
+  appendDecisionLedger: true,
+  buildClaimGraph: true,
+  buildEntityIndex: true,
+  carryOverBrainSetting: true,
+  correctionEndState: true,
+  getBrainSettingAt: true,
+  guardEntityMerge: true,
+  isValidityPoint: true,
+  listDeadEnds: true,
+  loadBrainConfig: true,
+  loadBrainConfigDetailedAt: true,
+  loadGuardrailsConfigSafe: true,
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadNotesConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  readClaimEvents: true,
+  resolveLessonsPromotionScopes: true,
+  resolvePermission: true,
+  resolveWriteApprovalLane: true,
+  whatContests: true,
+  whatReplaced: true,
+} satisfies Record<keyof LaneTaskBuildOptions["policy"], true>);
+
 export function buildLaneTasks(
   opts: LaneTaskBuildOptions,
   {
@@ -139,7 +174,22 @@ export function buildLaneTasks(
 ): LaneTaskSet {
   requirePolicyOperations(
     opts,
-    ["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"],
+    [
+      "customTaskRunner",
+      "dreamHost",
+      "maintenanceEmbeddings",
+      "newSnapshotGate",
+      "o2bCommand",
+      "protectToOwner",
+      "safeguardFor",
+    ],
+    "buildLaneTasks",
+  );
+  requireOperationFacts(opts, ["boardHost", "env", "platformDirsEnv"], "buildLaneTasks");
+  requirePolicyOperations(opts.policy, DREAM_POLICY_MEMBERS, "buildLaneTasks");
+  requirePolicyOperations(
+    { semanticCapabilityIsBlocked, resolveSemanticCapability },
+    ["semanticCapabilityIsBlocked", "resolveSemanticCapability"],
     "buildLaneTasks",
   );
   requireRelinkOperations(opts.relinkOperations, "buildLaneTasks");
@@ -185,7 +235,9 @@ export function buildLaneTasks(
             configPath: opts.configPath,
           });
         } catch (exc) {
-          if (exc instanceof DreamNotOwnerError) throw new MaintenanceTaskSkipped(exc.message);
+          if (exc instanceof DreamNotOwnerError || isDreamStop(exc)) {
+            throw new MaintenanceTaskSkipped((exc as Error).message);
+          }
           throw exc;
         }
         // The wall clock the day record is kept on (change
@@ -244,7 +296,9 @@ export function buildLaneTasks(
               result: { threw: exc },
               by: "lane",
             });
-            if (exc instanceof DreamNotOwnerError) throw new MaintenanceTaskSkipped(exc.message);
+            if (exc instanceof DreamNotOwnerError || isDreamStop(exc)) {
+              throw new MaintenanceTaskSkipped((exc as Error).message);
+            }
             throw exc;
           }
           recordDreamOutcome(vault, {
@@ -316,7 +370,7 @@ export function buildLaneTasks(
             safeguard: safeguardFor(LANE_TASK.clusters),
             ...laneProgress,
           });
-          const materialized = materializeClusterNotes(vault, communities, opts.snapshotGate, {
+          const materialized = materializeClusterNotes(vault, communities, opts.newSnapshotGate(), {
             store,
             now,
           });

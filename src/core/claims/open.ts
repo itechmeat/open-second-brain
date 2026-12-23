@@ -327,7 +327,7 @@ export interface ClaimsDiagnosticReadsGroup
     >,
     Pick<
       typeof import("./entities/index-builder.ts"),
-      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants"
+      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants" | "entityIndexOver"
     >,
     Pick<typeof import("./entities/label-hygiene.ts"), "findMalformedEntityLabels">,
     Pick<typeof import("./entities/person-nicknames.ts"), "PERSON_NICKNAMES_ARTIFACT_REL">,
@@ -812,6 +812,7 @@ export function openClaims(): ClaimsHandle {
         ENTITY_CONFLICT_KIND: entitiesIndexBuilder.ENTITY_CONFLICT_KIND,
         buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
         conflictClaimants: entitiesIndexBuilder.conflictClaimants,
+        entityIndexOver: entitiesIndexBuilder.entityIndexOver,
         findMalformedEntityLabels: entitiesLabelHygiene.findMalformedEntityLabels,
         PERSON_NICKNAMES_ARTIFACT_REL: entitiesPersonNicknames.PERSON_NICKNAMES_ARTIFACT_REL,
         isPersonCategory: entitiesPersonVariants.isPersonCategory,

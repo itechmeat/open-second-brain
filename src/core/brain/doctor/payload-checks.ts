@@ -23,6 +23,12 @@
  * of them reports a count instead of flooding the report; one finding per
  * oversized SHARD, naming the row count and the worst row.
  *
+ * The refs are bounded to the ones the reader may see before the first
+ * place is named, the places are counted or the cap is applied. Below
+ * local reach no orphan is reported: whether a file is unreferenced is a
+ * fact about every referrer, the withheld ones included, and the file
+ * itself says nothing about who may know of it.
+ *
  * Fail-soft: a payload scan that throws leaves the rest of the report
  * intact, because none of these conditions is structural.
  */
@@ -30,8 +36,8 @@
 import { join } from "node:path";
 
 import type { DoctorIssue } from "../types.ts";
-import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 
 /** A place that may name payloads could not be read, so no orphan is reported. */
 export const PAYLOAD_SCAN_INCOMPLETE_CODE = "payload-scan-incomplete";
@@ -56,19 +62,20 @@ const ROW_ENVELOPE_CHARS = 8_192;
 export const payloadRegistryCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
+    const local = !withholdsPrivate(ctx);
     const inventory = ctx.policy.buildPayloadInventory(
       ctx.vault,
       ctx.configPath,
       ctx.policy,
       [],
       true,
+      local ? undefined : { readable: ctx.readable ?? (() => true), withholdsPrivate: true },
     );
-    const local = !withholdsPrivate(ctx);
     // Below local reach a gap in the private partition or in this machine's
     // own state is not told of, and neither is it counted.
     const unread = local
       ? inventory.unread
-      : inventory.unread.filter((gap) => gap.place === "vault" || gap.place === "shared");
+      : inventory.unread.filter((gap) => ctx.policy.isNameablePlace(gap.place));
     if (unread.length > 0) {
       const first = unread[0]!;
       const rest = unread.length - 1;
@@ -100,11 +107,7 @@ export const payloadRegistryCheck: DoctorCheck = {
     pushCapped(
       out,
       inventory.missing.flatMap((missing): DoctorIssue[] => {
-        // Below local reach neither the private partition nor this
-        // machine's own state is counted or named.
-        const referrers = local
-          ? missing.referrers
-          : missing.referrers.filter((r) => r.place === "vault" || r.place === "shared");
+        const { referrers } = missing;
         const first = referrers[0];
         if (first === undefined) return [];
         return [

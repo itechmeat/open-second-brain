@@ -152,10 +152,12 @@ export type RelinkAnchorsPort = Pick<
 /** What the recovery of a dead letter calls of the rules. */
 export type DeadLetterPort = RulesUpkeepRecoveryGroup;
 
-/** What the scan for payload references asks of the machine configuration. */
+/** What the scan for payload references asks of its caller. */
 export interface PayloadReferencesPort {
   /** The vault the configuration names, or null; its pages count beside the vaults bound to the store. */
   readonly resolveVault: (configPath: string) => string | null;
+  /** The reader of the places outside the vault folder: its file loads with the group `payloads`. */
+  readonly outsideReferences: typeof import("./payload-store-references.ts").outsideReferences;
 }
 
 /** The settings and the cap on an error text a run of the maintenance lane reads. */

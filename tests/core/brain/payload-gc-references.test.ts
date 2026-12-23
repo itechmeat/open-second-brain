@@ -25,11 +25,12 @@ import { dirname, join } from "node:path";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { openDoctor } from "../../../src/core/brain/doctor/index.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -43,6 +44,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
+  scanPayloadReferences,
 } from "../../../src/core/upkeep/payload-inventory.ts";
 import {
   bindingFilesSetAside,
@@ -52,6 +54,9 @@ import {
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { payloadPort } from "../../helpers/upkeep-ports.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
+
+const { applyRepair, runDoctor } = await openDoctor().groups("pass", "repair");
 
 let env: StoreEnv;
 
@@ -280,6 +285,7 @@ test("below local reach a gap in the private partition changes no finding", () =
   const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
   const before = remote();
   expect(doctor().map((i) => i.code)).toContain("payload-orphan");
+  expect(JSON.stringify(before)).not.toContain("payload-orphan");
 
   breakShards("private");
 
@@ -291,6 +297,72 @@ test("below local reach a gap in the private partition changes no finding", () =
   const told = doctor({ reach: "remote" }).filter((i) => i.code === "payload-scan-incomplete");
   expect(told).toHaveLength(1);
   expect(told[0]!.message).not.toContain("store/");
+});
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "below local reach an unreadable payload only private records name changes no finding",
+  () => {
+    switchMachine();
+    const sha = storePayload("QUJD");
+    append("private", sha);
+    const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
+    const before = remote();
+    chmodSync(payloadPath(env.vault, sha), 0);
+
+    expect(doctor().map((i) => i.code)).toContain("payload-scan-incomplete");
+    expect(remote()).toEqual(before);
+
+    append("shared", sha);
+    expect(doctor({ reach: "remote" }).map((i) => i.code)).toContain("payload-scan-incomplete");
+  },
+);
+
+test.skipIf(process.platform === "win32")(
+  "below local reach a gap in a vault page is told of behind any number of private ones",
+  () => {
+    switchMachine();
+    storePayload("QUJD");
+    const incomplete = () =>
+      doctor({ reach: "remote" }).filter((i) => i.code === "payload-scan-incomplete");
+    for (let i = 0; i < 120; i++) {
+      symlinkSync(join(env.parent, "gone"), join(env.storeRoot, "private", `away-${i}`));
+    }
+    expect(doctor().map((i) => i.code)).toContain("payload-scan-incomplete");
+    expect(incomplete()).toEqual([]);
+
+    symlinkSync(join(env.parent, "gone"), join(env.vault, "Away.md"));
+    // The private gaps fill the list, so the page is only counted in its last row.
+    const { unread } = buildPayloadInventory(env.vault, env.configPath, payloadPort);
+    expect(unread.at(-1)!.path).toBe("...");
+    expect(incomplete()).toHaveLength(1);
+  },
+);
+
+test("with no payload stored the doctor and the gc read no store and report no gap", () => {
+  switchMachine();
+  append("shared", "d".repeat(64));
+  breakShards("shared");
+
+  expect(buildPayloadInventory(env.vault, env.configPath, payloadPort).unread).not.toEqual([]);
+  expect(doctor()).toEqual([]);
+  expect(gc()).toMatchObject({ orphans: [], removed: [], unread: [], vaultsRead: [] });
+});
+
+test("on a machine that keeps its memory in the store, the vault the environment names keeps a payload", () => {
+  switchMachine();
+  const sha = storePayload("QUJD");
+  const other = join(env.parent, "other");
+  mkdirSync(other);
+  writeFileSync(join(other, "Page.md"), `osb-payload://${sha}\n`);
+  const before = treeSnapshot(other);
+
+  process.env["VAULT_DIR"] = other;
+  expect(gc()).toMatchObject({ orphans: [], removed: [] });
+  expect(kept(sha)).toBe(true);
+  expect(treeSnapshot(other)).toEqual(before);
+
+  delete process.env["VAULT_DIR"];
+  expect(gc().removed).toHaveLength(1);
 });
 
 test("below local reach a payload named only through a machine-local file is not reported", () => {
@@ -668,4 +740,33 @@ test("the gc under another config lists and removes the payloads of that config'
   });
   expect(result.orphans).toEqual([]);
   expect(kept(sha)).toBe(true);
+});
+
+describe("the doctor asks for the upkeep operations of its checks", () => {
+  for (const member of ["memoryFromStore", "outsideReferences", "resolveVault"] as const) {
+    for (const [entry, call] of [
+      ["runDoctor", (opts: never) => runDoctor(env.vault, opts, env.configPath)],
+      ["applyRepair", (opts: never) => applyRepair(env.vault, opts)],
+    ] as const) {
+      test(`${entry} without ${member} is refused by name before any check`, () => {
+        const { [member]: _gone, ...policy } = testRulePolicy;
+        const before = treeSnapshot(env.parent);
+        expect(() => call({ policy } as never)).toThrow(
+          new MissingOperationError(
+            `${entry} requires the policy operation ${member} from the caller`,
+          ),
+        );
+        expect(treeSnapshot(env.parent)).toEqual(before);
+      });
+    }
+  }
+});
+
+test("a scan for references without a member it reads is refused by name", () => {
+  for (const member of ["resolveVault", "outsideReferences"]) {
+    const operations = { ...payloadPort, [member]: undefined } as never;
+    const scan = () => scanPayloadReferences(env.vault, env.configPath, operations);
+    expect(scan).toThrow(MissingOperationError);
+    expect(scan).toThrow(member);
+  }
 });

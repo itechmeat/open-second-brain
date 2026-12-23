@@ -1,14 +1,21 @@
-import { defaultConfigPath } from "../core/config.ts";
+/**
+ * Shared CLI utilities used across subcommand modules.
+ */
+
+import { basename, dirname, join, resolve } from "node:path";
+
+import { resolveVault } from "../core/config.ts";
+import { isViewPageFile, ViewPageWriteError } from "../core/fs-atomic.ts";
+import { isPathInsideResolved } from "../core/fs/index.ts";
+import { landingPath } from "../core/path-safety.ts";
+import { configuredViewTargetDirWith } from "../core/paths/index.ts";
+import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { CliError } from "./argparse.ts";
 import type {
   ReindexStartInput,
   SearchConfigOperations,
   SearchGroupsOf,
 } from "../core/search/index.ts";
-/**
- * Shared CLI utilities used across subcommand modules.
- */
-
-import { resolveVault } from "../core/config.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -245,4 +252,68 @@ export async function searchConfigOperations(configPath: string): Promise<Search
     };
   }
   return operations;
+}
+
+/** The stderr line naming the notes an export left out as pages of the human view. */
+export function viewPageOmissionNotice(paths: ReadonlyArray<string>): string {
+  return (
+    `note: ${paths.length} page(s) of the human view left out, known by the view's id line ` +
+    `in their text: ${paths.join(", ")}\n`
+  );
+}
+
+/** A file name a file system may open as a Markdown page: ignored characters, trailing dots and streams included. */
+const MARKDOWN_FILE_RE = /\.md(?:[. ]*|:.*)$/iu;
+
+/** Whether a file system may open the file at `path` as a Markdown page. */
+function namesMarkdown(path: string): boolean {
+  return MARKDOWN_FILE_RE.test(basename(path).replace(/\p{Default_Ignorable_Code_Point}/gu, ""));
+}
+
+/**
+ * Refuse a destination the caller named (an export's `--out`) when it is a
+ * page of the human view, present or missing, or, with `folder`, a folder
+ * of the view: the view would read the export as the owner's edit. A file
+ * that is no Markdown page, by its own name or the one a link leads to, is
+ * none of the view's inputs and is not judged. `holds` names the folders an
+ * export makes in its destination: each is judged as the destination is.
+ * `configPath` is the machine config the command was given, if any.
+ */
+export async function assertDestinationOutsideView(
+  destination: string,
+  kind: "file" | "folder" = "file",
+  holds: ReadonlyArray<string> = [],
+  configPath?: string,
+): Promise<void> {
+  for (const name of holds) {
+    await assertDestinationOutsideView(join(destination, name), kind, [], configPath);
+  }
+  const path = resolve(destination);
+  const host = processDirsEnv();
+  if (kind === "file") {
+    const places = [path, landingPath(path)];
+    if (!places.some(namesMarkdown)) return;
+    // Where the path lands first: that names the page, not a link to it.
+    const page = places.toReversed().find(isViewPageFile);
+    if (page !== undefined) throw new CliError(new ViewPageWriteError(page).message);
+  } else {
+    // A folder outside the view, and outside the name the default view
+    // folder had before, needs no page name to be judged.
+    const view = configuredViewTargetDirWith(host, configPath);
+    if (view === null) return;
+    const { LEGACY_VIEW_DEFAULT_DIR } = await import("../core/view/constants.ts");
+    const folders = [view, join(dirname(view), LEGACY_VIEW_DEFAULT_DIR)];
+    if (!folders.some((folder) => isPathInsideResolved(path, folder, host.platform))) return;
+  }
+  const { viewFolderRefusalWith } = await (
+    await import("../core/rules/index.ts")
+  )
+    .openRules()
+    .groups("gates");
+  // Judged from the destination's own folder: the view may stand anywhere.
+  const refusal = viewFolderRefusalWith(dirname(path), basename(path), "an export", host, {
+    container: kind === "folder",
+    ...(configPath !== undefined ? { configPath } : {}),
+  });
+  if (refusal !== null) throw new CliError(refusal);
 }

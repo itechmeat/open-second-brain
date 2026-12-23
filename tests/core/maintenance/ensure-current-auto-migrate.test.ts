@@ -7,8 +7,8 @@
  * without waiting (the start never waits on the worker, by construction);
  * a fresh install starts nothing; a switched machine skips the step.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { diagnosticHost } from "../../../src/core/serving/diagnostic-host.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";

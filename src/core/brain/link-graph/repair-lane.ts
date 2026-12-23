@@ -24,6 +24,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { isViewPageFile } from "../../fs-atomic.ts";
 import {
   MAINTENANCE_LANE_REACH,
   requirePlatformDirsEnv,
@@ -109,6 +110,8 @@ export type RepairAction =
   | "skip-missing-source"
   | "skip-missing-target"
   | "skip-unsafe-path"
+  /** The source is a page of the human view, which only the view writer changes. */
+  | "skip-view-page"
   | "skip-null-endpoint-key"
   | "skip-ambiguous"
   /**
@@ -323,6 +326,7 @@ export function runRepairLane(
   // it writes, so a duplicate candidate later in the run is skip-existing and
   // a full rerun after apply converges to zero writes.
   const linkedBySource = new Map<string, Set<string>>();
+  const viewPageBySource = new Map<string, boolean>();
   const decisions: RepairDecision[] = [];
   const scaffolded: string[] = [];
   let written = 0;
@@ -348,6 +352,15 @@ export function runRepairLane(
     }
     if (!existsSync(sourceAbs)) {
       decide("skip-missing-source");
+      continue;
+    }
+    let viewPage = viewPageBySource.get(candidate.source);
+    if (viewPage === undefined) {
+      viewPage = isViewPageFile(sourceAbs);
+      viewPageBySource.set(candidate.source, viewPage);
+    }
+    if (viewPage) {
+      decide("skip-view-page");
       continue;
     }
     const targetAbs = noteAbsPath(vault, candidate.target);

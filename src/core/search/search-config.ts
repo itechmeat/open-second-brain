@@ -12,7 +12,11 @@ import {
   normalizeReservedName,
 } from "../validate.ts";
 import { DEFAULT_HYBRID_DEADLINE_MS } from "./vocabulary.ts";
-import { resolveIndexPathForProbe, SEARCH_DB_CONFIG_KEY, SEARCH_DB_ENV } from "./paths.ts";
+import {
+  resolveIndexPathForProbe,
+  SEARCH_DB_CONFIG_KEY,
+  SEARCH_DB_ENV,
+} from "../store/index-location.ts";
 import { resolveIndexedStoreProbe } from "../store/index-location.ts";
 import { buildFtsTokenize } from "./schema.ts";
 import { isFusionMode, DEFAULT_RRF_K } from "./fusion.ts";

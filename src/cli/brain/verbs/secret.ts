@@ -45,7 +45,14 @@ import type * as Custody from "../../../core/brain/secrets/index.ts";
 type CustodyDoor = typeof Custody;
 import { EGRESS_REDACTION_NOTICE, redactForEgress } from "../../../core/egress/guard.ts";
 import { SECRET_VERB_USAGE, secretOpAccepts } from "../help-text.ts";
-import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  brainVerbContext,
+  fail,
+  ok,
+  okJson,
+  parse,
+} from "../helpers.ts";
 import { readStdinText } from "../../stdin.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
@@ -353,6 +360,7 @@ export async function cmdBrainSecret(argv: string[]): Promise<number> {
         }
         // A destination the caller names is no way past a migration gate.
         assertDestinationOutsideGatedVault(out);
+        await assertDestinationOutsideView(out);
         const ingested = await ingestPassphrase("export", flags);
         if ("exitCode" in ingested) return ingested.exitCode;
         // Exporting needs the plaintext values, so a wrapped store

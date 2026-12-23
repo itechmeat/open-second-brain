@@ -176,7 +176,6 @@
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/doctor/repair.ts"}
 {"rule":"D1","file":"tests/core/brain/notes/rules-operations-required.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/parse-error-path-field.test.ts","target":"src/core/brain/doctor/run.ts"}
-{"rule":"D1","file":"tests/core/brain/payload-gc-references.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/payload-registry.test.ts","target":"src/core/brain/doctor/run.ts"}
 {"rule":"D1","file":"tests/core/brain/permissions/document-source.test.ts","target":"src/core/brain/doctor/check.ts"}
 {"rule":"D1","file":"tests/core/brain/permissions/document-source.test.ts","target":"src/core/brain/doctor/permissions-check.ts"}

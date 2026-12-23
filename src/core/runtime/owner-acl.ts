@@ -19,7 +19,7 @@
  * and administrators still read the key.
  */
 
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { resolve, win32 } from "node:path";
 
 import type {
@@ -105,6 +105,28 @@ export function ownerOnlyAclArgv(
   return [path, "/inheritance:r", "/grant:r", `*${sid}:${rights}`];
 }
 
+/** Run `icacls` with `argv`. */
+function icacls(argv: ReadonlyArray<string>): SpawnSyncReturns<string> {
+  return spawnSync(system32Tool("icacls.exe"), [...argv], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: TOOL_TIMEOUT_MS,
+  });
+}
+
+const succeeded = (proc: SpawnSyncReturns<string>): boolean =>
+  proc.error === undefined && proc.status === 0;
+
+/**
+ * Whether the listing `icacls <path>` printed holds one entry. The entries
+ * end at the first blank line, ahead of the localised summary.
+ */
+export function listsOneEntry(stdout: string): boolean {
+  const lines = stdout.split(/\r?\n/);
+  const end = lines.findIndex((line) => line.trim() === "");
+  return (end === -1 ? lines.length : end) === 1;
+}
+
 /** Paths this process already restricted; see {@link restrictToOwner}. */
 const restricted = new Set<string>();
 
@@ -129,29 +151,33 @@ function restrictPathToOwner(
   const key = `${kind}:${resolve(path).toLowerCase()}`;
   if (!force && restricted.has(key)) return true;
   let detail: string;
+  let outcome = "it keeps its inherited ACL";
   try {
     const identity = currentWindowsIdentity();
     if (identity === null) {
       detail = "the current user's SID could not be read (whoami /user)";
     } else {
-      // `/reset` first: `/inheritance:r` and `/grant:r` leave another
-      // account's EXPLICIT entry in place, and a directory restored with its
-      // ACL (robocopy /COPYALL, a backup tool) can carry one - an explicit
-      // Everyone:R would survive the restriction. Resetting replaces every
-      // explicit entry with the inherited ones, which the second call drops.
-      let proc = spawnSync(system32Tool("icacls.exe"), [path, "/reset"], {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: TOOL_TIMEOUT_MS,
-      });
-      if (proc.error === undefined && proc.status === 0) {
-        proc = spawnSync(
-          system32Tool("icacls.exe"),
-          [...ownerOnlyAclArgv(path, identity.sid, kind)],
-          { encoding: "utf8", windowsHide: true, timeout: TOOL_TIMEOUT_MS },
-        );
+      // Restricted first, so a path is never opened to more accounts than
+      // it was. `/inheritance:r` and `/grant:r` leave another account's
+      // EXPLICIT entry in place, and a directory restored with its ACL
+      // (robocopy /COPYALL, a backup tool) can carry one - an explicit
+      // Everyone:R would survive. Only a path that still lists more than the
+      // one entry is reset, which replaces every explicit entry with the
+      // inherited ones, and restricted again. A listing that failed shows
+      // nothing, so it is reported and the path stays as restricted as it is.
+      const restrict = ownerOnlyAclArgv(path, identity.sid, kind);
+      let proc = icacls(restrict);
+      if (succeeded(proc)) {
+        const listed = icacls([path]);
+        if (!succeeded(listed)) {
+          proc = listed;
+          outcome = "whether another account may still open it could not be checked";
+        } else if (!listsOneEntry(listed.stdout)) {
+          proc = icacls([path, "/reset"]);
+          if (succeeded(proc)) proc = icacls(restrict);
+        }
       }
-      if (proc.error === undefined && proc.status === 0) {
+      if (succeeded(proc)) {
         restricted.add(key);
         return true;
       }
@@ -165,7 +191,7 @@ function restrictPathToOwner(
   }
   process.stderr.write(
     `warning: could not restrict secrets ${kind} to the current user, ` +
-      `it keeps its inherited ACL: ${path}: ${detail}\n`,
+      `${outcome}: ${path}: ${detail}\n`,
   );
   return false;
 }

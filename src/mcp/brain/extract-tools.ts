@@ -175,6 +175,17 @@ async function toolBrainExtractSignals(
         throw new MCPError(INVALID_PARAMS, "argument 'surveyed_turns_hash' must be a string");
       }
       const surveyedTurnsHash = typeof surveyedRaw === "string" ? surveyedRaw : undefined;
+      // Loaded before the commit writes: a failed load leaves nothing written.
+      let commitKind: "decision_model_extract_commit" | null = null;
+      if (
+        decisionModel !== null &&
+        rules.extractPrefilterActive(decisionModel, {
+          decisionModelModeFor: decision.decisionModelModeFor,
+        })
+      ) {
+        const records = await openDecisionModel().records();
+        commitKind = records.DECISION_MODEL_EXTRACT_COMMIT_KIND;
+      }
       const res = rules.commitExtractedSignals(
         ctx.vault,
         session,
@@ -197,11 +208,10 @@ async function toolBrainExtractSignals(
         },
         defaultConfigPath(),
       );
-      if (decisionModel !== null) {
-        const records = await openDecisionModel().records();
+      if (decisionModel !== null && commitKind !== null) {
         rules.recordExtractPrefilterCommit(ctx.vault, decisionModel, res, now, {
           decisionModelModeFor: decision.decisionModelModeFor,
-          DECISION_MODEL_EXTRACT_COMMIT_KIND: records.DECISION_MODEL_EXTRACT_COMMIT_KIND,
+          DECISION_MODEL_EXTRACT_COMMIT_KIND: commitKind,
         });
       }
       return {

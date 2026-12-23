@@ -11,6 +11,7 @@ import { MissingOperationError } from "../../paths/index.ts";
 import type { MemoryPageKind, StoreMemoryPage } from "../../rules/index.ts";
 import { join } from "node:path";
 
+import { vaultRelative } from "../../path-safety.ts";
 import { extractWikilinks } from "../../vault.ts";
 import { BrainParseError } from "../parse-error.ts";
 import { brainDirs } from "../paths.ts";
@@ -18,8 +19,10 @@ import { principleNeedsRepair } from "../text/sanitize-principle.ts";
 import type { DoctorIssue } from "../types.ts";
 import { normaliseWikilinkTarget } from "../wikilink.ts";
 import type { DoctorCheck, DoctorPolicy } from "./check.ts";
+import { readableBelowLocal } from "./store-check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
+import { compareCodeUnits } from "../../store/compare.ts";
 
 // ----- Signal check ---------------------------------------------------------
 
@@ -148,11 +151,27 @@ export const retiredCheck: DoctorCheck = {
 /**
  * Two distinct files claiming one frontmatter id. Reads the index the
  * three record checks filled, so it has to run after them.
+ *
+ * The claimants are the files the reader may read, and the ids are then
+ * taken in their own order: the message lists every claimant as plain
+ * text, so no view can judge it afterwards, and the order the index was
+ * filled in moves with a file the reader may not read.
  */
 export const duplicateIdCheck: DoctorCheck = {
   failSoft: false,
-  run({ idIndex }, { issues }) {
-    for (const [id, paths] of idIndex.entries()) {
+  run(ctx, { issues }) {
+    const { vault, idIndex } = ctx;
+    const readable = readableBelowLocal(ctx);
+    const claims =
+      readable === undefined
+        ? [...idIndex]
+        : [...idIndex]
+            .map(([id, paths]): [string, string[]] => [
+              id,
+              paths.filter((path) => readable(vaultRelative(path, vault))),
+            ])
+            .toSorted(([a], [b]) => compareCodeUnits(a, b));
+    for (const [id, paths] of claims) {
       if (paths.length > 1) {
         issues.push({
           severity: "error",

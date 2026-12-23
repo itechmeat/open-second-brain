@@ -104,11 +104,17 @@ async function payloads(): Promise<UpkeepPayloadsGroup> {
 
 function payloadList(
   argv: string[],
-  { buildPayloadInventory }: Pick<UpkeepPayloadsGroup, "buildPayloadInventory">,
+  {
+    buildPayloadInventory,
+    outsideReferences,
+  }: Pick<UpkeepPayloadsGroup, "buildPayloadInventory" | "outsideReferences">,
 ): number {
   const { flags } = parse(argv, { vault: { type: "string" }, json: { type: "boolean" } });
   const vault = brainVerbContext(flags).vault;
-  const inventory = buildPayloadInventory(vault, defaultConfigPath(), { resolveVault });
+  const inventory = buildPayloadInventory(vault, defaultConfigPath(), {
+    resolveVault,
+    outsideReferences,
+  });
   const complete = inventory.unread.length === 0;
   if (flags["json"] === true) {
     okJson({
@@ -150,7 +156,8 @@ function payloadGc(
   {
     collectPayloadGarbage,
     MORE_UNREAD,
-  }: Pick<UpkeepPayloadsGroup, "collectPayloadGarbage" | "MORE_UNREAD">,
+    outsideReferences,
+  }: Pick<UpkeepPayloadsGroup, "collectPayloadGarbage" | "MORE_UNREAD" | "outsideReferences">,
 ): number {
   const { flags } = parse(argv, {
     vault: { type: "string" },
@@ -164,7 +171,7 @@ function payloadGc(
   try {
     result = collectPayloadGarbage(vault, {
       configPath: defaultConfigPath(),
-      operations: { resolveVault },
+      operations: { resolveVault, outsideReferences },
       apply,
       ignoreUnread: (flags["ignore-unread"] as string[] | undefined) ?? [],
     });
@@ -197,7 +204,7 @@ function payloadGc(
   }
   // A vault this machine does not know to be bound is not in the list, and
   // a payload only it names is called unreferenced.
-  ok(`vaults read: ${result.vaultsRead.join(", ")}`);
+  if (result.vaultsRead.length > 0) ok(`vaults read: ${result.vaultsRead.join(", ")}`);
   if (!complete) {
     for (const gap of result.unread) process.stderr.write(`not read: ${gap.path}: ${gap.reason}\n`);
     return fail(

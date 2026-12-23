@@ -346,6 +346,7 @@ function applyCorrectionCoupling(
   vault: string | null,
   frontmatterCache: FrontmatterCache,
   filters: PoolFilters,
+  snapshot: FilterContext["snapshot"],
 ): CouplingOutcome {
   interface RetiredRow {
     readonly result: BrainSearchResult;
@@ -360,7 +361,7 @@ function applyCorrectionCoupling(
   if (retired.length === 0) return { pool, pulledIn: false };
 
   const droppedChunkIds = new Set<number>();
-  const filterCtx: FilterContext = { vault, store, frontmatterCache };
+  const filterCtx: FilterContext = { vault, store, frontmatterCache, snapshot };
   interface PendingCorrection {
     readonly documentId: number;
     readonly predecessors: string[];
@@ -492,6 +493,7 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
     config.vault,
     frontmatterCache,
     poolFilters,
+    operations,
   );
   // Root A again, and it has to be: the polarity phase resolves typed
   // `superseded_by` edges to documents that were NEVER in the filtered

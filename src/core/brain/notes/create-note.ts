@@ -462,7 +462,15 @@ export function resolveNoteTarget(
   // writer's: a page edited there is read back with human authority
   // (`core/view/vault-guard.ts`), so a note tool must not write it.
   for (const rel of new Set([relPath, landsAt])) {
-    const viewRefusal = policy.viewFolderRefusalWith(vault, rel, "the note tools", platformDirsEnv);
+    const viewRefusal = policy.viewFolderRefusalWith(
+      vault,
+      rel,
+      "the note tools",
+      platformDirsEnv,
+      {
+        configPath,
+      },
+    );
     if (viewRefusal !== null) throw new CreateNoteError("excluded", viewRefusal);
   }
 

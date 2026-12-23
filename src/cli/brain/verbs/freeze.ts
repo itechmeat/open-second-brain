@@ -18,7 +18,8 @@ import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
  * because the first operator's reason is the one that holds), and an
  * `unfreeze` on an open vault reports that it was already open. Neither
  * is an error - the operator asked for a state and got it - so both exit
- * zero.
+ * zero. So does a change that took hold while its log entry could not be
+ * written: the answer says that the entry is missing and why.
  */
 export async function cmdBrainFreeze(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -62,6 +63,7 @@ export async function cmdBrainFreeze(argv: string[]): Promise<number> {
         device_id: out.marker.device_id,
         reason: out.marker.reason,
         marker: out.path,
+        ...(out.logError !== null ? { log_error: out.logError } : {}),
       });
     } else if (out.changed) {
       ok(`frozen: ${describe(out.marker.frozen_at, out.marker.by, out.marker.reason)}`);
@@ -74,6 +76,7 @@ export async function cmdBrainFreeze(argv: string[]): Promise<number> {
     } else {
       ok(`already frozen: ${describe(out.marker.frozen_at, out.marker.by, out.marker.reason)}`);
     }
+    warnMissingEntry("the brain is frozen", out.logError);
     return 0;
   } catch (exc) {
     return fail(`freeze failed: ${(exc as Error).message ?? exc}`);
@@ -106,6 +109,7 @@ export async function cmdBrainUnfreeze(argv: string[]): Promise<number> {
         frozen_at: out.marker?.frozen_at ?? null,
         by: out.marker?.by ?? null,
         reason: out.marker?.reason ?? null,
+        ...(out.logError !== null ? { log_error: out.logError } : {}),
       });
     } else if (out.changed) {
       // The marker is gone, so this line is the last place its contents
@@ -116,12 +120,22 @@ export async function cmdBrainUnfreeze(argv: string[]): Promise<number> {
     } else {
       ok("not frozen: nothing to lift");
     }
+    warnMissingEntry("the brain is no longer frozen", out.logError);
     return 0;
   } catch (exc) {
     return fail(`unfreeze failed: ${(exc as Error).message ?? exc}`);
   } finally {
     policy.close();
   }
+}
+
+/** Say on stderr that the change took hold and its log entry is missing, with the cause. */
+function warnMissingEntry(state: string, logError: string | null): void {
+  if (logError === null) return;
+  process.stderr.write(
+    `warning: ${state}, but the entry for it is missing in the log and is not added later: ` +
+      `${logError}\n`,
+  );
 }
 
 /** One line naming when the freeze was set, by whom, and why. */

@@ -457,7 +457,7 @@ export async function captureSessionLifecycleEvent(
       // leaves every rung below exactly as it was.
       const identity = resolveWorkIdentity({
         vault,
-        readConfigData: () => discoverConfig().data,
+        readConfigData: () => discoverConfig(opts.configPath).data,
         ...(normalized.workId !== undefined ? { payloadWorkId: normalized.workId } : {}),
         ...(normalized.laneId !== undefined ? { payloadLaneId: normalized.laneId } : {}),
         ...(normalized.cwd !== undefined ? { worktree: normalized.cwd } : {}),
@@ -485,12 +485,12 @@ export async function captureSessionLifecycleEvent(
           ...(identity?.laneId !== undefined ? { laneId: identity.laneId } : {}),
         },
         {
-          ledger: readLineageLedger(vault),
+          ledger: readLineageLedger(vault, { configPath: opts.configPath }),
           // Unit C / block C: a session whose observation the writer
           // lock refused has history the ledger cannot show. Without
           // this the crutch reads it as brand new and stitches it onto
           // an unrelated parallel session in the same directory.
-          gapSessionIds: lineageGapSessionIds(vault),
+          gapSessionIds: lineageGapSessionIds(vault, { configPath: opts.configPath }),
           nowMs: now.getTime(),
           notices: lineageNotices,
         },
@@ -503,19 +503,23 @@ export async function captureSessionLifecycleEvent(
         // return type exists to remove: the same audit record that
         // reports a refused continuation can report a lost observation,
         // and the two are the same class of finding.
-        const recorded = recordLineageObservation(vault, {
-          sessionId: normalized.sessionId,
-          at: now.toISOString(),
-          ...(normalized.cwd !== undefined ? { cwd: normalized.cwd } : {}),
-          event: normalized.event,
-          ...(isCompressionEvidenceEvent(normalized.event, normalized.sessionStartSource)
-            ? { compressionEvidence: true }
-            : {}),
-          ...(lineage.source !== "flat" ? { lineage } : {}),
-          ...(workspace !== null ? { workspace } : {}),
-          ...(identity?.workId !== undefined ? { workId: identity.workId } : {}),
-          ...(identity?.laneId !== undefined ? { laneId: identity.laneId } : {}),
-        });
+        const recorded = recordLineageObservation(
+          vault,
+          {
+            sessionId: normalized.sessionId,
+            at: now.toISOString(),
+            ...(normalized.cwd !== undefined ? { cwd: normalized.cwd } : {}),
+            event: normalized.event,
+            ...(isCompressionEvidenceEvent(normalized.event, normalized.sessionStartSource)
+              ? { compressionEvidence: true }
+              : {}),
+            ...(lineage.source !== "flat" ? { lineage } : {}),
+            ...(workspace !== null ? { workspace } : {}),
+            ...(identity?.workId !== undefined ? { workId: identity.workId } : {}),
+            ...(identity?.laneId !== undefined ? { laneId: identity.laneId } : {}),
+          },
+          { configPath: opts.configPath },
+        );
         if (recorded.notice !== undefined) lineageDrops.push(recorded.notice);
         recordWorktreeIdentityMarker(vault, normalized.cwd, identity, now.getTime());
       }

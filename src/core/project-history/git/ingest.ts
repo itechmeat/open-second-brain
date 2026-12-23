@@ -39,6 +39,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { keepHeldFieldsInText, parseFrontmatter } from "../../vault.ts";
 import { renderGitDigest } from "./digest.ts";
 import { repoKey as deriveRepoKey } from "./identity.ts";
 import {
@@ -426,7 +427,9 @@ export function ingestGitHistory(
     tags: listGitTags(vault, key),
   });
   mkdirSync(dirname(digestPath), { recursive: true });
-  atomicWriteFileSync(digestPath, digest);
+  // The digest is generated, its reservation is not: a repository marked
+  // private by hand stays private through every ingest.
+  atomicWriteFileSync(digestPath, keepHeldFieldsInText(parseFrontmatter(digestPath)[0], digest));
 
   return Object.freeze({
     repoKey: key,

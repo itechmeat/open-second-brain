@@ -13,6 +13,8 @@ import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import type { MaintenanceCollectError } from "../../core/rules/index.ts";
+import { lookAtConfiguredStore } from "../../core/store/read/store-entities.ts";
+import type { RunDoctorResult } from "../../core/brain/doctor/index.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { doctorIssueRefs } from "../../core/brain/temporal/render/finding-refs.ts";
@@ -25,9 +27,10 @@ import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool
 import { coerceBool, coerceFormat } from "../coerce.ts";
 import { redactErrorForCaller } from "../error-redaction.ts";
 import { toolPath } from "./device-path.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { logEntriesFor } from "./reach-events.ts";
 import { findingRefs } from "./hygiene-tools.ts";
-import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
@@ -95,6 +98,9 @@ async function toolBrainDoctor(
   if (apply && !repair) {
     throw new Error("brain_doctor: apply requires repair");
   }
+  if (strict && apply) {
+    throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
+  }
   // The counts the checks take before any finding is filtered - the
   // removed-tool warning cap, the stale-dependency note, the concept
   // gaps - are taken over the pages this caller may read, in the repair
@@ -106,10 +112,26 @@ async function toolBrainDoctor(
   )
     .openSearch()
     .groups("config", "stamp");
-  if (repair) {
-    if (strict && apply) {
-      throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
+  // One value for the whole call: the index path and the pass.
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
+  // Where the index lives depends on the store: one that does not open is a
+  // finding of the pass, which then runs without the index checks.
+  const indexPath = (): string | undefined => {
+    const configPath = ctx.configPath ?? defaultConfigPath();
+    try {
+      return resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+        searchOperations,
+      }).dbPath;
+    } catch (err) {
+      if (lookAtConfiguredStore(configPath) === "damaged") return undefined;
+      throw err;
     }
+  };
+  if (repair) {
     const { applyRepair } = await (
       await import("../../core/brain/doctor/index.ts")
     )
@@ -141,13 +163,7 @@ async function toolBrainDoctor(
       // The index-backed findings (`tier-drift`, `freshen-failing`) join
       // the plan as they join the report below. `tier-drift` is counted
       // over `readable`, so a withheld drifted page adds nothing to it.
-      dbPath: resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: ctx.vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
-      }).dbPath,
+      dbPath: indexPath(),
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
       // caller both read and REWROTE another owner's preferences
@@ -163,7 +179,7 @@ async function toolBrainDoctor(
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
       ...(readable !== undefined ? { readable } : {}),
-      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      searchOperations,
     });
     return { format, repair: outcome };
   }
@@ -184,13 +200,7 @@ async function toolBrainDoctor(
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       host: diagnosticHost,
-      dbPath: resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
-        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
-      }).dbPath,
+      dbPath: indexPath(),
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
       // discovery would find.
@@ -201,7 +211,7 @@ async function toolBrainDoctor(
       // Resolved fail-closed: a context that proved nothing is remote.
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+      searchOperations,
     },
     defaultConfigPath(),
   );
@@ -385,6 +395,16 @@ async function toolBrainDoctor(
 
 // ----- brain_health --------------------------------------------------------
 
+/** The semantic-health findings whose every named record this caller may see. */
+function visibleSemanticFindings(view: ArtifactRefView, sh: RunDoctorResult["semantic_health"]) {
+  return {
+    contradictions: view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]),
+    conceptGaps: sh?.conceptGaps ?? [],
+    staleClaims: view.keep(sh?.staleClaims ?? [], (s) => [s.id]),
+    batchInflation: view.keep(sh?.batchInflation ?? [], (b) => b.ids),
+  };
+}
+
 async function toolBrainHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
@@ -416,6 +436,8 @@ async function toolBrainHealth(
       policy,
       env: callerEnv(),
       ...(readable !== undefined ? { readable } : {}),
+      reach: contextReach(ctx),
+      issuesOnly: true,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -439,10 +461,10 @@ async function toolBrainHealth(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
-  const contradictions = view.keep(sh?.contradictions ?? [], (c) => [c.aId, c.bId]);
-  const conceptGaps = sh?.conceptGaps ?? [];
-  const staleClaims = view.keep(sh?.staleClaims ?? [], (s) => [s.id]);
-  const batchInflation = view.keep(sh?.batchInflation ?? [], (b) => b.ids);
+  const { contradictions, conceptGaps, staleClaims, batchInflation } = visibleSemanticFindings(
+    view,
+    sh,
+  );
   return {
     format,
     // Folded over the FILTERED families, through the same arithmetic
@@ -514,6 +536,11 @@ async function toolBrainStatus(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  // Below local reach the doctor counts are taken over the findings
+  // `brain_doctor` and `brain_health` would list for this caller, for the
+  // same reason; at local reach they are those of the whole brain.
+  const readable = readableAtContextReachOrUndefined(ctx);
+  const bounded = findingView.withholdsPrivate === true;
   const doctorOperations = await searchConfigOperations(defaultConfigPath());
   const diagnosticHost = await loadDiagnosticHost();
   const { attestationIndexStampReader } = await (
@@ -521,25 +548,28 @@ async function toolBrainStatus(
   )
     .openSearch()
     .stamp();
-  const { runDoctor } = await (
+  const { foldSemanticHealthVerdict, runDoctor } = await (
     await import("../../core/brain/doctor/index.ts")
   )
     .openDoctor()
-    .pass();
+    .groups("pass", "semantic");
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
     protectToOwner: restrictToOwner,
     hygieneScan: await snapshotHygieneScan(),
-    doctorPass: (target, options) =>
-      runDoctor(
+    doctorPass: (target, options) => {
+      const result = runDoctor(
         target,
         {
           configPath: defaultConfigPath(),
           policy,
           env: callerEnv(),
           ...options,
+          issuesOnly: true,
+          ...(bounded && readable !== undefined ? { readable } : {}),
+          reach: contextReach(ctx),
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -548,11 +578,28 @@ async function toolBrainStatus(
           searchOperations: doctorOperations,
         },
         defaultConfigPath(),
-      ),
+      );
+      if (!bounded) return result;
+      const listed = (issues: ReadonlyArray<DoctorIssueNaming>) =>
+        findingView.keep(issues, (issue) => doctorIssueRefs(target, issue));
+      const health = result.semantic_health;
+      return {
+        errors: listed(result.errors),
+        warnings: listed(result.warnings),
+        ...(health !== undefined
+          ? {
+              semantic_health: {
+                verdict: foldSemanticHealthVerdict(visibleSemanticFindings(findingView, health)),
+              },
+            }
+          : {}),
+      };
+    },
     configPath: ctx.configPath ?? defaultConfigPath(),
-    // A cited page the caller may not read at its reach answers as an absent one.
-    readable: readableAtContextReach(ctx),
-    withholdsPrivate: findingView.withholdsPrivate === true,
+    // A page the caller may not read at its reach answers as an absent one.
+    ...(readable !== undefined ? { readable } : {}),
+    withholdsPrivate: bounded,
+    ...(bounded ? { ...logEntriesFor(findingView), visible: findingView.visible } : {}),
     ...(findingView.filtersNothing
       ? {}
       : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),

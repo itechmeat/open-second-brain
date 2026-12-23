@@ -7,9 +7,10 @@
 
 import { UNCONFIGURED_AGENT_NAME, resolveAgentName } from "../../config.ts";
 import { loadBrainConfig } from "../../brain/policy/load.ts";
-import { lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
+import { savedClockReads } from "../../store/clock-store.ts";
+import { dreamStopReason, lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";
-import { claimSeen, readDreamOwner } from "./owner.ts";
+import { claimSeen, readDreamOwner, releaseBlocked } from "./owner.ts";
 import { DreamOwnerSettingsUnreadableError } from "./owner.ts";
 
 export interface DreamOwnerStatus {
@@ -32,6 +33,8 @@ export interface DreamOwnerStatus {
   readonly isOwner: boolean;
   /** A move the owner's device has not released yet. */
   readonly pending: { readonly device: string; readonly agent: string; readonly at: string } | null;
+  /** On the owner's device: why it cannot release the role to that request, when it cannot. */
+  readonly releaseBlocked: string | null;
   /** What became of this device's latest request, if it made one. */
   readonly ownRequest: DreamOwnerRequestOutcome | null;
   /** The device this look handed the role to, when it did. */
@@ -70,6 +73,7 @@ export function dreamOwnerStatus(
       owner: null,
       isOwner: false,
       pending: null,
+      releaseBlocked: null,
       ownRequest: null,
       releasedTo: null,
       unsettled: false,
@@ -82,7 +86,7 @@ export function dreamOwnerStatus(
   let unsettled = false;
   try {
     if (options.look) {
-      const look = lookAtDreamOwner(store, { configPath });
+      const look = lookAtDreamOwner(store, { vault, configPath });
       state = look.state;
       releasedTo = look.released;
       unsettled = !look.settled;
@@ -100,6 +104,7 @@ export function dreamOwnerStatus(
       owner: null,
       isOwner: false,
       pending: null,
+      releaseBlocked: null,
       ownRequest: null,
       releasedTo: null,
       unsettled: false,
@@ -107,21 +112,36 @@ export function dreamOwnerStatus(
     };
   }
   const own = state.requests.get(store.device);
+  const isOwner = state.owner?.device === store.device;
+  const stopped =
+    isOwner && state.pending !== null
+      ? (dreamStopReason(vault) ?? clockStopReason(store.deviceStateDir, store.device))
+      : null;
   return {
     enforced: true,
     reason: null,
     device: store.device,
     owner: state.owner,
-    isOwner: state.owner?.device === store.device,
+    isOwner,
     pending:
       state.pending === null
         ? null
         : { device: state.pending.device, agent: state.pending.agent, at: state.pending.at },
+    releaseBlocked: stopped ?? releaseBlocked(store, state),
     ownRequest: own?.outcome ?? null,
     releasedTo,
     unsettled,
     declaredPrimaryAgent: declared,
   };
+}
+
+/** Why a damaged saved clock holds a hand-over back, or `null`; names no host path. */
+function clockStopReason(deviceStateDir: string, device: string): string | null {
+  if (savedClockReads(deviceStateDir, device)) return null;
+  return (
+    "the saved clock of this device is damaged, so nothing is written here; " +
+    "`o2b store clock restore` sets it again, and the first look after it releases the role"
+  );
 }
 
 /** The agent name this machine runs as, or `null` when none is configured. */
@@ -181,6 +201,7 @@ export function describeDreamOwnerStatus(status: DreamOwnerStatus): string[] {
       `A transfer to ${status.pending.device} (agent ${status.pending.agent}) is pending until ` +
         "the owner's device releases the role.",
     );
+    if (status.releaseBlocked !== null) lines.push(`It stays pending: ${status.releaseBlocked}.`);
   }
   if (status.ownRequest === "lost" && !status.isOwner) {
     lines.push(

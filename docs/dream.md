@@ -34,7 +34,18 @@ anything.
    once; on another device it records a request that the owner's device
    hands over the next time it looks (a pass, `o2b dream owner`, a session
    start). `--here --force` takes the role at once when the old owner is
-   lost; `--release` gives it up.
+   lost; `--release` gives it up. A frozen brain, or one a store migration
+   holds, grants no pending request until that ends; `--release` and
+   `--here --force` still move the role. A release names the last day this
+   device covered, so it is refused while a line that may hold a later day
+   cannot be read: the refusal names the file, a pending request stays
+   pending. In either case `o2b dream owner` and doctor say why. Restore or sync the
+   file, let the next pass cover a day, or take the role on the other device
+   with `--here --force`. The next owner, whether the release named it or
+   nobody, waits until the day the release names has synced. If the old
+   machine is gone for good and that day will never arrive, run
+   `o2b dream owner --here --force` on the machine that waits: it goes on
+   from the days it holds, and may evaluate a day again.
 4. **Any agent on the owner's device** may start the pass; the gate is the
    device. The pass summary names the owner and the agent that started it.
 
@@ -188,6 +199,16 @@ with the same id inside, and the log and the rules name them that way. A
 retirement that cannot be written leaves the rule active and is reported as a
 `retire-failed` warning with the reason. A consumed signal that cannot be renamed
 stops the pass with an error that names it, before any rule is written.
+
+### When nothing may be written
+
+While the vault is frozen (`o2b brain freeze`), or a store migration, its
+rollback or the removal of the legacy tree holds this machine, a pass is
+refused before its first write, and so are a staged pass, a single step
+that writes and a change of the work queue. No model is asked, no automatic
+pass is started, and the refusal does not count as a failed day. Answers
+already accepted in the queue wait and are applied by the first pass after
+that.
 
 ### The state of the day
 

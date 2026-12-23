@@ -26,7 +26,7 @@ import { permissionWarningSinkFor } from "../../../../src/core/runtime/permissio
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const OWNED: DoctorHost = {

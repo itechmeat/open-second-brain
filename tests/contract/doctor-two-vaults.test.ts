@@ -21,7 +21,7 @@ import {
   seedRule,
   WRONG_HASH,
 } from "../helpers/doctor-runs.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { makeTwoBrains, brainEntries, type TwoBrains } from "../helpers/two-brains.ts";
 import { treeEntries, treeSnapshot } from "../helpers/vault-digest.ts";
 

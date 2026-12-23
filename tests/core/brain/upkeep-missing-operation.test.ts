@@ -35,6 +35,7 @@ const upkeep = await openUpkeep().groups(
   "lane",
   "laneState",
   "pageDuplicates",
+  "pageLint",
   "payloads",
   "sourceRemoval",
   "staleDependencies",
@@ -73,6 +74,7 @@ const GATE_READERS = [
 ];
 const GATE_FACTS = ["BRAIN_STORAGE_DEFAULTS", "STORE_SETTINGS_SOURCE"];
 const CLASSIFY = [
+  "loadBrainConfigDetailedAt",
   "buildCaptureBoundary",
   "classifyDurability",
   "isDeadLetterLane",
@@ -93,6 +95,48 @@ const RELINK = [
   "resolveEntityLexicon",
 ];
 const RELINK_FACTS = ["ENTITY_STATUS_SCOPE", "MIN_ANCHOR_FORM_LENGTH"];
+/** What the tasks of the lane take from their caller beside the two ports below. */
+const LANE = [
+  "customTaskRunner",
+  "dreamHost",
+  "maintenanceEmbeddings",
+  "newSnapshotGate",
+  "o2bCommand",
+  "protectToOwner",
+  "safeguardFor",
+];
+const LANE_FACTS = ["boardHost", "env", "platformDirsEnv"];
+/** What the dream task hands on to the rule writers. */
+const DREAM_POLICY = [
+  "ClaimWindowRefusal",
+  "FrontmatterTierConflictError",
+  "appendClaimEvent",
+  "appendDecisionLedger",
+  "buildClaimGraph",
+  "buildEntityIndex",
+  "carryOverBrainSetting",
+  "correctionEndState",
+  "getBrainSettingAt",
+  "guardEntityMerge",
+  "isValidityPoint",
+  "listDeadEnds",
+  "loadBrainConfig",
+  "loadBrainConfigDetailedAt",
+  "loadGuardrailsConfigSafe",
+  "loadIntegrityConfigForWrite",
+  "loadIntegrityConfigSafe",
+  "loadNotesConfigSafe",
+  "loadPermissionsDocumentFor",
+  "loadSchemaPack",
+  "mergeFrontmatterTiered",
+  "readClaimEvents",
+  "resolveLessonsPromotionScopes",
+  "resolvePermission",
+  "resolveWriteApprovalLane",
+  "whatContests",
+  "whatReplaced",
+];
+const CAPABILITY = ["resolveSemanticCapability", "semanticCapabilityIsBlocked"];
 const SWITCH = ["resolveMaintenanceCustomTasksSwitch"];
 const SWITCH_FACTS = ["MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY", "MAINTENANCE_CUSTOM_TASKS_ENV"];
 
@@ -112,21 +156,14 @@ const laneOptions = (over: Port): never =>
     vault,
     configPath,
     now,
-    platformDirsEnv,
     policy: testRulePolicy,
     searchConfig: {},
-    safeguardFor: () => {
-      throw new Error("a task was started");
-    },
-    ...portOf(["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"]),
+    ...portOf(LANE, LANE_FACTS),
     relinkOperations: portOf(RELINK, RELINK_FACTS),
     customTaskSettings: portOf(SWITCH, SWITCH_FACTS),
     ...over,
   }) as never;
-const capability = {
-  semanticCapabilityIsBlocked: () => true,
-  resolveSemanticCapability: () => null,
-} as never;
+const capability = portOf(CAPABILITY) as never;
 
 const ENTRIES: ReadonlyArray<Entry> = [
   {
@@ -183,16 +220,34 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "buildLaneTasks",
-    operations: ["customTaskRunner", "maintenanceEmbeddings", "snapshotGate"],
+    operations: LANE,
+    facts: LANE_FACTS,
     call: (port) =>
       upkeep.buildLaneTasks(
         laneOptions({
-          customTaskRunner: undefined,
-          maintenanceEmbeddings: undefined,
-          snapshotGate: undefined,
+          ...Object.fromEntries([...LANE, ...LANE_FACTS].map((name) => [name, undefined])),
           ...(port as Port),
         }),
         capability,
+      ),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: CAPABILITY,
+    call: (port) => upkeep.buildLaneTasks(laneOptions({}), port),
+  },
+  {
+    entry: "applyHygienePlan",
+    operations: ["snapshotGate"],
+    call: (port) =>
+      upkeep.applyHygienePlan(
+        vault,
+        { selected: [] } as never,
+        {
+          resolveDeviceId: () => "fixture-device",
+          ...(port as Port),
+          policy: testRulePolicy,
+        } as never,
       ),
   },
   {
@@ -243,17 +298,23 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "applyRecovery",
-    operations: [...CLASSIFY, "commitExtractedSignals"],
+    operations: [
+      ...CLASSIFY,
+      "appendDecisionLedger",
+      "commitExtractedSignals",
+      "loadPermissionsDocumentFor",
+      "resolveWriteApprovalLane",
+    ],
     call: (policy) => upkeep.applyRecovery(vault, {} as never, { policy } as never, configPath),
   },
   {
     entry: "buildPayloadInventory",
-    operations: ["resolveVault"],
+    operations: ["resolveVault", "outsideReferences"],
     call: (operations) => upkeep.buildPayloadInventory(vault, configPath, operations),
   },
   {
     entry: "collectPayloadGarbage",
-    operations: ["resolveVault"],
+    operations: ["resolveVault", "outsideReferences"],
     call: (operations) =>
       upkeep.collectPayloadGarbage(vault, { operations, apply: true, configPath }),
   },
@@ -278,7 +339,19 @@ const ENTRIES: ReadonlyArray<Entry> = [
     named: "loadGateStorageConfig",
     operations: GATE_READERS,
     facts: GATE_FACTS,
-    call: (port) => upkeep.evaluateIngestAdmission(vault, configPath, port),
+    call: (port) =>
+      upkeep.evaluateIngestAdmission(vault, configPath, {
+        ...(port as Port),
+        platformDirsEnv,
+      } as never),
+  },
+  {
+    entry: "evaluateIngestAdmission",
+    operations: [],
+    facts: ["platformDirsEnv"],
+    // The readers are there: a vault without a cap would be admitted silently.
+    call: () =>
+      upkeep.evaluateIngestAdmission(vault, configPath, portOf(GATE_READERS, GATE_FACTS) as never),
   },
   {
     entry: "auditStaleDependencies",
@@ -313,6 +386,40 @@ const ENTRIES: ReadonlyArray<Entry> = [
     operations: ["readSettingsInStore"],
     call: (policy) =>
       upkeep.runBrainWatchdog(vault, configPath, { policy, platformDirsEnv, remediate: true }),
+  },
+  {
+    entry: "runBrainWatchdog",
+    operations: [],
+    facts: ["platformDirsEnv"],
+    call: (port) =>
+      upkeep.runBrainWatchdog(vault, configPath, {
+        ...(port as Port),
+        policy: { readSettingsInStore: () => false },
+        remediate: true,
+      } as never),
+  },
+  {
+    entry: "lintWrittenPages",
+    operations: ["readable"],
+    // No page: the empty report must not hide the missing predicate.
+    call: (port) =>
+      upkeep.lintWrittenPages(vault, [], { ...(port as Port), policy: testRulePolicy } as never),
+  },
+  {
+    entry: "collectWideningCandidates",
+    operations: ["readable"],
+    call: ({ readable }: Port) =>
+      upkeep.collectWideningCandidates({} as never, vault, [], readable as never),
+  },
+  {
+    entry: "outsideReferences",
+    operations: ["resolveVault"],
+    call: (port) => upkeep.outsideReferences(vault, configPath, port),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: DREAM_POLICY,
+    call: (policy) => upkeep.buildLaneTasks(laneOptions({ policy }), capability),
   },
   {
     entry: "buildForgetPlan",

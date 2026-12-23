@@ -9,7 +9,7 @@ import { openRules } from "../../src/core/rules/index.ts";
 import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
 import type { StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { doctorHost } from "./host-inputs.ts";
-import { testRulePolicy } from "./rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "./doctor-policy.ts";
 import { searchOperations } from "./search-ports.ts";
 
 export const doctor = await openDoctor().groups("pass", "semantic", "repair", "remediation");

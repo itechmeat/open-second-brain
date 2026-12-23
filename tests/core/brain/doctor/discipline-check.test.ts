@@ -1,4 +1,4 @@
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -47,7 +47,7 @@ describe("discipline doctor check", () => {
       import { diagnosticHost } from "./src/core/serving/diagnostic-host.ts";
       import { disciplineDoctorCheck } from "./src/core/brain/doctor/discipline-check.ts";
       import { defaultConfigPath } from "./src/core/config.ts";
-      import { testRulePolicy } from "./tests/helpers/rule-policy.ts";
+      import { doctorRulePolicy as testRulePolicy } from "./tests/helpers/doctor-policy.ts";
       const enabledVault = ${JSON.stringify(enabledVault)};
       const disabledVault = ${JSON.stringify(disabledVault)};
       const unavailableVault = ${JSON.stringify(unavailableVault)};

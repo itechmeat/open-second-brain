@@ -2,8 +2,8 @@
  * The load shape of the upkeep door: its static closure is the door and the
  * opener; the opener has no static value import; each group method imports
  * exactly the files pinned for it, by literal relative imports, so opening
- * the handle resolves no file. The files of this module each group holds in
- * its closure are pinned too, so a reader of one report never loads the lane,
+ * the handle resolves no file. The files of this module each group reaches
+ * from its own, without leaving the module, are pinned too, so a reader of one report never loads the lane,
  * and a remote read of a payload never loads the scan for its references.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
@@ -25,7 +25,7 @@ const facts = openerFacts(join(REPO, OPENER));
 const groups = Object.keys(UPKEEP_GROUPS).toSorted();
 const HOME = join(REPO, "src", "core", "upkeep");
 
-/** How many files of this module each group holds in its static closure. */
+/** How many files of this module each group reaches without leaving the module. */
 const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   actions: 4,
   admission: 4,
@@ -51,7 +51,7 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   watchdog: 1,
 };
 
-/** The files of this module `group` loads when its method runs, by their path in the module. */
+/** The files of this module `group` reaches through files of this module, by their path in it. */
 function closureOf(group: string): string[] {
   const seen = new Set<string>();
   const visit = (path: string): void => {

@@ -47,7 +47,7 @@
 import type { DoctorHost } from "./host.ts";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import type { SearchConfigOperations } from "../../search/index.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { withConfigFile, type PlatformDirsEnv } from "../../paths/index.ts";
 import { basename, join } from "node:path";
 
 import { normalizeAgentArgument } from "../../agent-identity.ts";
@@ -699,6 +699,7 @@ function collectDoctorIssues(
       ...(readable !== undefined ? { readable } : {}),
       ...(dbPath !== undefined ? { dbPath } : {}),
       withholdsPrivate,
+      issuesOnly: true,
       // The repair reads the findings' codes, counts and referenced pages,
       // never their wording, and the gate mode is read for wording alone.
       readMarkdownNeutralizeMode: () => MARKDOWN_NEUTRALIZE_MODE.off,
@@ -860,6 +861,12 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
   requireRepairSignals(opts.policy, "applyRepair");
   requirePolicyOperations(opts.policy, REPAIR_WORK_MEMBERS, "applyRepair");
   requireDoctorHost(opts?.host, "applyRepair");
+  // The plan, the fixes and their log events belong to the brain of the
+  // given configuration, whatever the environment names.
+  return withConfigFile(opts.configPath, () => repairUnderConfig(vault, opts));
+}
+
+function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutcome {
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
   // before any other work, and only when the call will write. A dry run

@@ -34,7 +34,7 @@ import {
   runOptions,
   seedRule,
 } from "../helpers/doctor-runs.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { changedPaths, treeEntries, treeSnapshot } from "../helpers/vault-digest.ts";
 
 const { noExitReasons } = await openDoctor().exits();

@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * reads the legacy file; and doctor warns when deny rules sit in a legacy
  * file no gate reads.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

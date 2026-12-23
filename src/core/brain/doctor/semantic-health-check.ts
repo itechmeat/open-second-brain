@@ -24,6 +24,7 @@ import {
   type PreferenceForHealth,
   type SemanticHealthReport,
 } from "./health/reconcile.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import { toPosix } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorIssue, ResolvedBrainHealthConfig } from "../types.ts";
@@ -77,9 +78,18 @@ export function computeSemanticHealth(
   configPath: string,
   opts: { readonly now?: Date; readonly policy: SemanticHealthPolicy },
 ): SemanticHealthReport | undefined {
-  const policy = opts?.policy;
-  requirePolicyOperations(policy, SEMANTIC_MEMBERS, "computeSemanticHealth");
-  requireOperationFacts(policy, ["INBOX_FOLDER_STATES"], "computeSemanticHealth");
+  requirePolicyOperations(opts?.policy, SEMANTIC_MEMBERS, "computeSemanticHealth");
+  requireOperationFacts(opts?.policy, ["INBOX_FOLDER_STATES"], "computeSemanticHealth");
+  // The records are read from the brain of the given configuration too.
+  return withConfigFile(configPath, () => semanticHealthUnderConfig(vault, configPath, opts));
+}
+
+function semanticHealthUnderConfig(
+  vault: string,
+  configPath: string,
+  opts: { readonly now?: Date; readonly policy: SemanticHealthPolicy },
+): SemanticHealthReport | undefined {
+  const policy = opts.policy;
   const now = opts.now ?? new Date();
   let cfg;
   try {

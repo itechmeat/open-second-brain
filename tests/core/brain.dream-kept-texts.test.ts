@@ -37,7 +37,7 @@ import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { diagnosticHost } from "../../src/core/serving/diagnostic-host.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 
 const { parsePreference, parseSignal, writePreference, writeSignal } = await openRules().groups(
   "preferences",

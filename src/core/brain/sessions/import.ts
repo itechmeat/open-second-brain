@@ -928,7 +928,7 @@ export async function importSession(
           opts.recallLineage ??
           resolveSessionLineage(
             { sessionId: recallSessionId },
-            { ledger: readLineageLedger(vault) },
+            { ledger: readLineageLedger(vault, { configPath: opts.configPath }) },
           );
         const recalled = importSessionRecall(vault, {
           sessionId: recallSessionId,

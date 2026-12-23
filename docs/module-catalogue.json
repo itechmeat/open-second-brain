@@ -504,27 +504,29 @@
       "groups": [],
       "hypothesis": false,
       "allow": [
-        "core/audit",
-        "core/board",
         "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
         "core/claims",
-        "core/commitments",
         "core/decision-model",
-        "core/dream",
-        "core/egress",
         "core/fs",
-        "core/graph",
-        "core/integrity",
         "core/paths",
-        "core/pulse",
         "core/rules",
         "core/search",
+        "core/text"
+      ],
+      "intended": [
+        "core/audit",
+        "core/board",
+        "core/commitments",
+        "core/dream",
+        "core/egress",
+        "core/graph",
+        "core/integrity",
+        "core/pulse",
         "core/snapshots",
         "core/sources",
         "core/store-engine",
-        "core/text",
         "core/topics",
         "core/view"
       ]
@@ -628,7 +630,8 @@
         "core/rules",
         "core/search",
         "core/store-engine",
-        "core/text"
+        "core/text",
+        "core/upkeep"
       ],
       "intended": [
         "core/audit",
@@ -643,7 +646,6 @@
         "core/sources",
         "core/store-migration",
         "core/topics",
-        "core/upkeep",
         "core/view"
       ]
     },

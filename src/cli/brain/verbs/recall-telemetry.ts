@@ -22,12 +22,19 @@ export async function cmdBrainRecallTelemetry(argv: string[]): Promise<number> {
   const subcommand = argv[0];
   const rest = argv.slice(1);
   if (subcommand === "list") return listTelemetry(rest);
-  const { summarizeRecallTelemetry } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .recallTelemetry();
-  if (subcommand === "summary") return summarizeTelemetry(rest, { summarizeRecallTelemetry });
+  if (subcommand === "summary") {
+    let summarizeRecallTelemetry: SearchGroupsOf<"recallTelemetry">["summarizeRecallTelemetry"];
+    try {
+      ({ summarizeRecallTelemetry } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .recallTelemetry());
+    } catch (exc) {
+      throw new CliError(`brain recall-telemetry summary failed: ${(exc as Error).message ?? exc}`);
+    }
+    return summarizeTelemetry(rest, { summarizeRecallTelemetry });
+  }
   // Gate-decision telemetry (Workspace Insight Suite, t_65036e02).
   if (subcommand === "gate-list") return listGate(rest);
   if (subcommand === "gate-summary") return summarizeGate(rest);

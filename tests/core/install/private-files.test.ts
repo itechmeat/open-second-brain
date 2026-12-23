@@ -4,7 +4,7 @@
  * the managed files an upgrade rewrites and the snapshot it takes first.
  */
 
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -178,6 +178,21 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     expect(readFileSync(real, "utf8")).toBe(old);
   });
 
+  test("an upgrade replaces a managed link whose target passes through a link", () => {
+    const { manual, old } = staleManual();
+    const brain = join(env.vault, "Brain");
+    const real = join(brain, "manual-real.md");
+    writeFileSync(real, old);
+    mkdirSync(join(brain, "shelf"));
+    symlinkSync(join(brain, "shelf"), join(brain, "alias"));
+    rmSync(manual);
+    symlinkSync("alias/../manual-real.md", manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
   test("an upgrade replaces a link that climbs out of Brain and back in", () => {
     const { manual, old } = staleManual();
     const real = join(env.vault, "Brain", "manual-out-and-back.md");
@@ -198,6 +213,61 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     expect(lstatSync(manual).isSymbolicLink()).toBe(false);
     expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
     expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
+  test("an upgrade warns of a link exactly when its snapshot cannot be restored", () => {
+    const brain = join(env.vault, "Brain");
+    const real = join(brain, "manual-real.md");
+    const hop = join(brain, "hop.md");
+    const folder = join(brain, "linked");
+    const shelf = join(brain, "shelf");
+    mkdirSync(shelf);
+    const layouts: ReadonlyArray<readonly [string, () => string, boolean]> = [
+      ["in the tree", () => "manual-real.md", false],
+      ["out of Brain and back", () => "../Brain/manual-real.md", true],
+      ["absolute", () => real, true],
+      [
+        "out of the vault and back",
+        () => `../../${basename(env.vault)}/Brain/manual-real.md`,
+        true,
+      ],
+      ["through an absolute link", () => (symlinkSync(real, hop), "hop.md"), true],
+      ["through an absolute folder link", () => (symlinkSync(shelf, folder), "linked/m.md"), true],
+      [
+        "through a relative folder link",
+        () => (symlinkSync("shelf", folder), "linked/m.md"),
+        false,
+      ],
+      ["through a relative link", () => (symlinkSync("manual-real.md", hop), "hop.md"), false],
+    ];
+    for (const [name, target, refused] of layouts) {
+      rmSync(hop, { force: true });
+      rmSync(folder, { force: true });
+      const { manual, old } = staleManual();
+      rmSync(manual);
+      writeFileSync(real, old);
+      writeFileSync(join(shelf, "m.md"), old);
+      symlinkSync(target(), manual);
+      const stderr = spyOn(process.stderr, "write").mockImplementation(() => true);
+      let runId: string;
+      let warned: boolean;
+      try {
+        runId = applyUpgrade(env.vault, { configPath: env.configPath }).run_id!;
+        warned = stderr.mock.calls.some(([text]) => String(text).includes("Brain/_BRAIN.md"));
+      } finally {
+        stderr.mockRestore();
+      }
+      let restored = true;
+      try {
+        restoreSnapshot(env.vault, runId);
+      } catch (err) {
+        expect((err as Error).message).toMatch(/escapes the extracted tree|refusing before/);
+        restored = false;
+      }
+      expect([name, warned, restored]).toEqual([name, refused, !refused]);
+      rmSync(manual, { force: true });
+      writeFileSync(manual, old);
+    }
   });
 
   test("an upgrade creates no file outside the vault behind a link that leads nowhere", () => {

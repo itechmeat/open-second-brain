@@ -142,13 +142,20 @@ function pageMtimeMs(page: MemoryPage): number {
  * `merged_into` at a new canonical, and on pages with no `created_at`
  * (where the ordering falls back to an mtime the merge itself moved) the
  * second pass reversed the pair and wrote a cycle.
+ *
+ * `keep`, asked with each page's absolute path, bounds the pool: a page it
+ * leaves out is grouped with nothing, so the groups are those of the same
+ * vault without that page. The path is asked and not the id, because two
+ * files may claim one id and only one of them be the reader's to read.
  */
 export function findDuplicateCandidates(
   vault: string,
   operations: PageDuplicatesPort,
+  keep?: (path: string) => boolean,
 ): DedupReport {
   requirePolicyOperations(operations, ["memoryFolderPages"], "findDuplicateCandidates");
-  const records = readPageRecords(vault, operations);
+  const pages = readPageRecords(vault, operations);
+  const records = keep === undefined ? pages : pages.filter((page) => keep(page.path));
   const pointerOf = mergePointerLookup(records.map((r) => [r.id, r.mergedInto] as const));
   const byKey = new Map<string, PageRecord[]>();
   for (const r of records) {

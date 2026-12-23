@@ -46,6 +46,7 @@
 
 import {
   requirePlatformDirsEnv,
+  requirePolicyOperations,
   type PlatformDirsEnv,
   NOTE_WRITE_OP,
   NOTE_REVERT_ERROR,
@@ -62,6 +63,7 @@ import type { BrainLogParseWarning } from "../log.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../paths.ts";
 import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "./destructive-effects.ts";
+import type { NoteViewGuardPolicy } from "./note-walk.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
@@ -250,9 +252,10 @@ export interface NoteRevertApplyResult {
   /** One row per applied target, naming its `revert` write id. */
   readonly recorded: ReadonlyArray<NoteRevertRecorded>;
   /**
-   * Entries the apply reached and could not carry out, for a reason no
-   * plan could have predicted - an unwritable directory, an I/O error, a
-   * target replaced under the apply. A third bucket rather than a
+   * Entries the apply could not carry out, for a reason outside the plan's
+   * read of the ledger - an unwritable directory, an I/O error, a target
+   * replaced under the apply, a target that is a page of the human view by
+   * now (asked before the recovery point is taken). A third bucket rather than a
    * refusal, because a refusal is a fact about the vault the plan
    * already knew and this is a failure of this run; and a bucket rather
    * than a throw, because one failing entry must not lose the entries
@@ -278,11 +281,13 @@ export interface PlanNoteRevertOptions {
 
 /** How an apply attributes the `revert` writes it records. */
 export interface ApplyNoteRevertOptions extends Omit<PlanNoteRevertOptions, "withholdsPrivate"> {
-  /** Platform directories of the host, for the writing agent read. */
+  /** Platform directories of the host, for the guard and the writing agent read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** The view folder guard, asked for each target before it is written or removed. */
+  readonly policy: NoteViewGuardPolicy;
   /** Caller-asserted identity; defaults to the resolved agent name. */
   readonly agent?: string;
-  /** Config file that names the writing agent, threaded to the record. */
+  /** Config file that names the view folder and the writing agent, threaded to the record. */
   readonly configPath?: string;
 }
 
@@ -614,6 +619,7 @@ export function applyNoteRevert(
 ): NoteRevertApplyResult {
   // Before the vault guard, which may settle device-local state.
   requirePlatformDirsEnv(opts?.platformDirsEnv, "applyNoteRevert");
+  requirePolicyOperations(opts.policy, ["viewFolderRefusalWith"], "applyNoteRevert");
   // Through the vault adapter (design D14 items 8, 13): a vault is
   // required, and the vault identity guard holds.
   assertNoteVaultForWrite(vault, "note revert");
@@ -629,11 +635,30 @@ export function applyNoteRevert(
   }
 
   const actionable = plan.entries.filter((e) => e.action !== NOTE_REVERT_ACTION.refuse);
-  if (actionable.length === 0) {
+  // The targets come from the log: a note then, a page of the human view by
+  // now when the view folder was moved over it. Asked before the recovery
+  // point, so an apply with nothing left to do takes none.
+  const failed: NoteRevertFailure[] = [];
+  const writable = actionable.filter((entry) => {
+    const reason = opts.policy.viewFolderRefusalWith(
+      vault,
+      entry.target,
+      "a note revert",
+      opts.platformDirsEnv,
+      opts.configPath !== undefined ? { configPath: opts.configPath } : {},
+    );
+    if (reason !== null) failed.push({ target: entry.target, reason });
+    return reason === null;
+  });
+  if (writable.length === 0) {
     throw new NoteRevertError(
       NOTE_REVERT_ERROR.nothingToApply,
       `every one of the ${plan.entries.length} target(s) in this plan is refused, so there is ` +
-        "nothing to apply; the plan names the reason for each",
+        "nothing to apply" +
+        (failed.length < plan.entries.length
+          ? "; the plan names the reason for each target it refuses"
+          : "") +
+        failed.map((failure) => `; ${failure.reason}`).join(""),
     );
   }
 
@@ -643,7 +668,6 @@ export function applyNoteRevert(
     (e) => e.action === NOTE_REVERT_ACTION.refuse,
   );
   const recorded: NoteRevertRecorded[] = [];
-  const failed: NoteRevertFailure[] = [];
   const record = (entry: NoteRevertEntry, before: string | null, after: string | null): void => {
     applied.push(entry);
     recorded.push(
@@ -667,7 +691,7 @@ export function applyNoteRevert(
     vault,
     BRAIN_SNAPSHOT_REASON.noteRevert,
     () => {
-      for (const entry of actionable) {
+      for (const entry of writable) {
         // Per-entry boundary. Every step below can throw on a condition
         // the plan could not see, and the recovery point is already
         // taken - so an escaping throw would abandon every entry after
@@ -726,7 +750,7 @@ export function applyNoteRevert(
       }
     },
     {
-      blastRadius: blastRadiusOf(actionable),
+      blastRadius: blastRadiusOf(writable),
       ...(opts.now !== undefined ? { now: opts.now } : {}),
     },
   );

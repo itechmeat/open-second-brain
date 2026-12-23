@@ -11,6 +11,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { DEVICE_ID_ENV } from "../../../src/core/config.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import {
   appendRecord,
   createStoreResources,
@@ -128,7 +130,7 @@ describe("two stores in one process", () => {
     const handle = openStore(writeContext(a, { resources, now: () => JAN }));
     try {
       appendRecord(handle, input("before"));
-      for (const name of ["XDG_STATE_HOME", "O2B_STORE_DIR", "O2B_DEVICE_ID"]) {
+      for (const name of ["XDG_STATE_HOME", STORE_ROOT_ENV, DEVICE_ID_ENV]) {
         if (!savedEnv.has(name)) savedEnv.set(name, process.env[name]);
         process.env[name] = join(a.root, "..", "decoy");
       }

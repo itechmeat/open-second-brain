@@ -19,13 +19,13 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   let result;
-  const diagnosticHost = await loadDiagnosticHost();
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
+    const diagnosticHost = await loadDiagnosticHost();
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     const { runDoctor } = await (
       await import("../../../core/brain/doctor/index.ts")
     )
@@ -37,6 +37,7 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
         configPath: defaultConfigPath(),
         policy: await doctorReadOperations(),
         env: process.env,
+        issuesOnly: true,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

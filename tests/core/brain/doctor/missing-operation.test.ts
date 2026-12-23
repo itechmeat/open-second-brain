@@ -23,7 +23,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { searchOperations } from "../../../helpers/search-ports.ts";
 import { diagnosticHost } from "../../../../src/core/serving/diagnostic-host.ts";
 import { doctorHost } from "../../../helpers/host-inputs.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { aliasVerdictPort } from "../../../helpers/upkeep-ports.ts";
 
 const doctor = await openDoctor().groups(

@@ -25,7 +25,7 @@ import {
   parseLanePage,
   readLaneBase,
   withLaneLock,
-  writeLaneText,
+  rewriteLaneText,
 } from "../store/lane-pages.ts";
 import { takenOnWholeFold } from "../store/lane-reach-guard.ts";
 import { alreadyRecorded } from "../brain/repeat-call.ts";
@@ -180,7 +180,7 @@ export function setIntention(vault: string, input: SetIntentionInput): Intention
       text,
       history: Object.freeze(history),
     };
-    writeLaneText(vault, path, renderChain(chain), { replaces: base });
+    rewriteLaneText(vault, path, renderChain(chain), { replaces: base });
     return Object.freeze({ ...chain, path });
   };
   return lanePagesInStore(vault) ? withLaneLock(vault, path, write) : write();

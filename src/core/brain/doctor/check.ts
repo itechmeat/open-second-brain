@@ -61,7 +61,7 @@ export type DoctorReadsPort = PolicyDiagnosticSettingsGroup &
 /** The payload inventory, the storage measurement and the stale dependencies of upkeep. */
 export type DoctorUpkeepPort = Pick<
   UpkeepPayloadsGroup,
-  "buildPayloadInventory" | "findOversizedContinuityRows"
+  "buildPayloadInventory" | "findOversizedContinuityRows" | "isNameablePlace"
 > &
   UpkeepStaleDependenciesGroup &
   UpkeepStorageSizesGroup;
@@ -141,6 +141,13 @@ export interface DoctorCheckContext {
    */
   readonly withholdsPrivate?: boolean;
   /**
+   * The caller reads the pass's errors and warnings alone and drops its
+   * advice (a repair and its preview, a count, a semantic verdict). A check that only advises and
+   * keeps a result on this machine for that is not run for it. Absent
+   * reads as false.
+   */
+  readonly issuesOnly?: boolean;
+  /**
    * Reads the mode of the write-time markdown neutralization gate, as the
    * pass was handed it (`RunDoctorOptions.readMarkdownNeutralizeMode`);
    * the planted-rows finding words itself by it.
@@ -207,6 +214,7 @@ export interface StoreSideCheckContext extends Pick<
   | "readable"
   | "reach"
   | "withholdsPrivate"
+  | "issuesOnly"
   | "protectToOwner"
   | "platformDirsEnv"
   | "readIndexStamp"

@@ -106,15 +106,18 @@ export function preferenceLockTarget(
   return join(storesStateDir(platformDirsEnv), "preference-locks", `pref-${slug}`);
 }
 
-/** Slugs of every preference the store's fold holds, active and retired, sorted. */
-export function storePreferenceSlugs(configPath?: string): string[] {
-  const entities = readStoreEntities(configPath);
-  if (entities === null) return [];
-  const out: string[] = [];
-  for (const [id, entry] of entities.preferences) {
-    if (entry.state.exists && id.startsWith("pref-")) out.push(id.slice("pref-".length));
+/**
+ * Every preference the store's fold holds, active and retired, by slug in
+ * sorted order. The store is looked at once, so the entries describe one
+ * state of it: a reader of many preferences asks this, not
+ * {@link storePreferenceEntry} for each.
+ */
+export function storePreferenceEntries(configPath?: string): ReadonlyMap<string, StorePreference> {
+  const found = new Map<string, StorePreference>();
+  for (const [id, entry] of readStoreEntities(configPath)?.preferences ?? []) {
+    if (entry.state.exists && id.startsWith("pref-")) found.set(id.slice("pref-".length), entry);
   }
-  return out.toSorted();
+  return new Map([...found.keys()].toSorted().map((slug) => [slug, found.get(slug)!]));
 }
 
 /**

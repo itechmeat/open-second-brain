@@ -26,9 +26,8 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { isStoreRecordPath } from "./brain-store/constants.ts";
-import { storeIndexPath } from "../store/index-location.ts";
+import { resolveIndexPath, storeIndexPath } from "../store/index-location.ts";
 import { resolveSearchConfig } from "./search-config.ts";
-import { resolveIndexPath } from "./paths.ts";
 import { buildRetrievalTrail, noteDegradation } from "./retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { search } from "./search.ts";

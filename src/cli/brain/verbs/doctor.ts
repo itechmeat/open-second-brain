@@ -6,6 +6,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/m
 import { join } from "node:path";
 
 import { VaultUnexaminableError } from "../../../core/vault-unexaminable.ts";
+import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
 import { BRAIN_ARCHIVES_REL } from "../../../core/brain/path-constants.ts";
 import type { ArchiveStampAudit, UpkeepCaptureScopeGroup } from "../../../core/upkeep/index.ts";
@@ -151,8 +152,8 @@ const EMPTY_ARCHIVE_SECTION: ArchiveSection = Object.freeze({
 
 /**
  * The search index the doctor's index checks read, or none when the vault
- * cannot be examined: where the index lives depends on the layout, and the
- * doctor reports the unexaminable vault as its own finding.
+ * cannot be examined or the store does not open: where the index lives
+ * depends on both, and the doctor reports either as its own finding.
  */
 function doctorDbPath(
   vault: string | null,
@@ -170,6 +171,7 @@ function doctorDbPath(
     }).dbPath;
   } catch (err) {
     if (err instanceof VaultUnexaminableError) return undefined;
+    if (lookAtConfiguredStore(config ?? defaultConfigPath()) === "damaged") return undefined;
     throw err;
   }
 }
@@ -207,15 +209,17 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     return usageError("--apply requires --repair");
   }
 
-  // One value for the whole run: the repair, its preview and the plain pass.
-  const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
-
-  const diagnosticHost = await loadDiagnosticHost();
-  const { attestationIndexStampReader, resolveSearchConfig } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "stamp");
+  // One value for a whole pass: the repair and its preview, or the plain
+  // run. Each asks inside its `try`, so a failed load is its own answer.
+  const loadPassInputs = async () => ({
+    diagnosticHost: await loadDiagnosticHost(),
+    searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
+    ...(await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "stamp")),
+  });
   // Guarded repair mode (O2). Opt-in and dry-run by default; `--apply`
   // performs the fixes. `--strict` stays read-only, so it can never be
   // combined with an applying repair. Plain / `--strict` doctor below is
@@ -244,6 +248,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       )
         .openDoctor()
         .repair();
+      const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
+        await loadPassInputs();
       let consent: RepairConsent | undefined;
       let approvedTargets: ReadonlyArray<string> | undefined;
       if (!dryRun) {
@@ -287,19 +293,15 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
             configPath: config ?? defaultConfigPath(),
-            dbPath: resolveSearchConfig({
-              protectToOwner: restrictToOwner,
-              platformDirsEnv: processDirsEnv(),
-              vault,
-              configPath: config ?? defaultConfigPath(),
-              searchOperations,
-            }).dbPath,
+            dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
             searchOperations,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
           // empty preview asks consent for a no-op. Skip straight to the
           // apply, which reports the needs-review and unfixable classes
-          // honestly and records `unchanged` as the verdict.
+          // honestly and records `unchanged` as the verdict. The pin holds
+          // there too: what no preview showed, nobody approved.
+          approvedTargets = preview.applied.map((f) => f.target);
           if (preview.applied.length === 0) {
             consent = "unchanged";
           } else {
@@ -311,7 +313,6 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
               return 1;
             }
             consent = "interactive-yes";
-            approvedTargets = preview.applied.map((f) => f.target);
           }
         }
       }
@@ -329,13 +330,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         dryRun,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
-        dbPath: resolveSearchConfig({
-          protectToOwner: restrictToOwner,
-          platformDirsEnv: processDirsEnv(),
-          vault,
-          configPath: config ?? defaultConfigPath(),
-          searchOperations,
-        }).dbPath,
+        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
       });
@@ -346,14 +341,28 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   }
 
   let result;
+  // Loaded with the pass, for the archive section after it: a failed load
+  // is the doctor's own failure and drops no finding already made.
+  let captureScope: UpkeepCaptureScopeGroup | null = null;
   let policy: DoctorPolicy;
-  const { NO_EXIT_KEY, noExitReasons, runDoctor } = await (
-    await import("../../../core/brain/doctor/index.ts")
-  )
-    .openDoctor()
-    .groups("exits", "pass");
+  let exits: DoctorExitsGroup;
   try {
+    if (vault !== null && !flags["remediate"]) {
+      captureScope = await (
+        await import("../../../core/upkeep/index.ts")
+      )
+        .openUpkeep()
+        .captureScope();
+    }
+    const { runDoctor, ...exitReads } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .groups("exits", "pass");
+    exits = exitReads;
     policy = await doctorReadOperations();
+    const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
+      await loadPassInputs();
     result = runDoctor(
       vault,
       {
@@ -379,6 +388,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   } catch (exc) {
     return fail(`doctor failed: ${(exc as Error).message ?? exc}`);
   }
+
+  const { NO_EXIT_KEY, noExitReasons } = exits;
 
   // Where an advisory line may legally go. `brain` renders its own JSON,
   // so under `--json` the rail suppresses every line and the pointer
@@ -442,13 +453,9 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // the same pass instead of one key (or one line) late.
   // The source archive is a vault's; with no vault it holds nothing.
   const section =
-    vault === null
+    vault === null || captureScope === null
       ? EMPTY_ARCHIVE_SECTION
-      : archiveSection(
-          vault,
-          swept,
-          await (await import("../../../core/upkeep/index.ts")).openUpkeep().captureScope(),
-        );
+      : archiveSection(vault, swept, captureScope);
 
   // Every code the three streams reported, in the order an operator reads
   // them. Feeds both the rail and the explanation of what the rail could

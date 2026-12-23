@@ -78,7 +78,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 1.2 G2, and the payload half of G3, in `core/brain/payload-registry.test.ts`: a page gains the reference after the plan, before the lock; a vault with another identity. The other half of G3 in `core/brain/maintenance/relink-anchors.test.ts`.
 - [x] 1.3 G4 and G5 in `core/brain/store-only/doctor-repair-store-only.test.ts`, on a store, with a shard lost and with a second writer between the plan and the write. G6 in `mcp/health-repair-reach.test.ts` with a plan approved at local reach.
 - [x] 1.4.1 G7 and G8 in `core/brain/health/remediation.test.ts`: a link in place of a planned entry; a rule that is not confirmed and carries a stamp.
-- [ ] 1.4.2 G7 for an entry below a folder that a link replaced, with the target of the link inside the vault. This is red on the base (Decision 2), so the test comes with the repair.
+- [x] 1.4.2 G7 for an entry below a folder that a link replaced, with the target of the link inside the vault. It was red on the first base (Decision 2), so the test came with the repair.
 - [x] 1.5.1 The part of G9 and G11 that holds: a pass of the doctor over the vault its caller names leaves the brain of the environment byte-identical and answers the same (`core/brain/doctor-store-migration.test.ts`); two lanes with a custom command each run in one process, and the end of one does not end the command of the other (`core/brain/maintenance/custom-tasks.test.ts`); the lease of one vault is not the lease of another (`lease-gate.test.ts`).
 - [x] 1.5.2 G9 and G11 of upkeep in `contract/upkeep-two-vaults.test.ts`: the watchdog, the application of a hygiene plan, the clusters task, the collection of payloads and the admission of an import, over two vaults in turn. An entry over two vaults leaves the bytes of the other unchanged.
 - [x] 1.5.3 The same for the doctor in `contract/doctor-two-vaults.test.ts`, with sections 6 to 8.
@@ -90,7 +90,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 ## 2. Names, storage fact and read groups (Decisions 3 and 4)
 
 - [x] 2.1.1 Move `src/core/search/brain-store/location.ts` with the three constants of the location to `src/core/store/index-location.ts`, point its importers at it and remove it. The location tests keep every assertion. Trace `brain storage`, `brain watchdog` and one search.
-- [ ] 2.1.2 Move the contents of `src/core/search/paths.ts` to the same file, point the importers at it and remove it. Its importer `src/core/snapshots/snapshot.ts` is changed by the corrections `host-file-and-history-guards` and `migration-torn-files`, so this step follows their merge, and with it the comment of `src/core/state/surfaces.ts` that names the former file. The snapshot tests keep every assertion. Trace the same three routes.
+- [x] 2.1.2 Move the contents of `src/core/search/paths.ts` to the same file, point the importers at it and remove it. Its importer `src/core/snapshots/snapshot.ts` is changed by the corrections `host-file-and-history-guards` and `migration-torn-files`, so this step follows their merge, and with it the comment of `src/core/state/surfaces.ts` that names the former file. The snapshot tests keep every assertion. Trace the same three routes.
 - [x] 2.2 Move the names of Decision 3 into the three files of `core/paths` and export them. A test compares each value with the one used before. Remove the files Decision 3 names.
 - [x] 2.3 Point the help text, the hook library and the table of tool errors at the door. Trace `brain help`, the hygiene hook both stopped at a gate and past every gate, and one tool.
 - [x] 2.4 Remove the forwarders of the policy errors and of the repairs, point the value importers of the owner protection at the door, take the time names from the door in the eight files Decision 3 lists, and point `vault-scope/index.ts` at `load.ts`. Trace `brain help`, `brain page-dedup`, `brain doctor` and the hygiene hook past its gates: each total falls.
@@ -103,7 +103,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 3.3 Pass `resolveConflict` and `snapshotGate` from the callers.
 - [x] 3.4 Convert the three shared files and `custom-tasks.ts`, and pass the runner and `maintenanceEmbeddings` from the maintenance command and tool. The tests of the custom commands keep their assertions on names, limits, environment and redaction, and run through the host file.
 - [x] 3.5.1 Extend the composers for commands and tools. The module listing shows no carried line of C2 or C3 for upkeep, and one `inner` and one `host` line.
-- [ ] 3.5.2 Neither line is left. The `host` line (`src/core/config.ts`, imported by `init-store.ts`) ended with 3.6; the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2.
+- [x] 3.5.2 Neither line is left. The `host` line (`src/core/config.ts`, imported by `init-store.ts`) ended with 3.6; the `inner` line (`src/core/search/paths.ts`) ends with 2.1.2.
 - [x] 3.6 Take the move of `init-store.ts` to `src/core/install/` from the merged change `init-store-home`, and measure the module after it: no `host` line is left.
 
 ## 4. Refusals of upkeep (Decision 5)
@@ -117,8 +117,8 @@ The tests extend files that exist where one fits, so that one isolated test edit
 
 - [x] 5.1 Write the door test and see it fail. Write `open.ts` and `index.ts`. Measure the closure of each group.
 - [x] 5.2.1 Put the contents of `probe.ts` into the watchdog, remove the file and its row.
-- [ ] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the `inner` line of 3.5.2, so it comes after 2.1.2.
-- [ ] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
+- [x] 5.2.2 Write `module.json` from the measured lines and update the catalogue row. The gate accepts it only without the `inner` line of 3.5.2, so it comes after 2.1.2.
+- [x] 5.3 With the declaration, run `bun run boundaries:update -- --base origin/main`, `boundaries:check`, `boundaries:catalogue` and `boundaries:cycles`.
 - [x] 5.4 Move the commands and the hook of design Decision 7, one group for each action, and trace each. An importer that raises a total goes back to its recorded edge, and the design says so.
 - [x] 5.5 Move the tools and the library importers. Trace one tool that uses the module and one that does not.
 - [x] 5.6 Write `docs/modules/core/upkeep.md` and the promise test. Pin the remaining edges with their dispositions.

@@ -42,6 +42,9 @@ import type {
   TimelineWindow,
 } from "./types.ts";
 
+/** The form of one log entry a reader may see, or `null` when it may not see it. */
+export type LogEntryAtReach = (entry: BrainLogEntry) => BrainLogEntry | null;
+
 /** Input shape for {@link buildTimelineIndex}. */
 export interface BuildTimelineIndexOptions {
   /**
@@ -64,6 +67,14 @@ export interface BuildTimelineIndexOptions {
    * Only a store-only machine marks events; day files carry no mark.
    */
   readonly withholdsPrivate?: boolean;
+  /**
+   * The form of one log entry the reader of the index may see, or `null`
+   * when it may not see it at all (`logEntryAtReach`). Asked of the entry,
+   * which names every record it is about: an event keeps only its
+   * preference and its artifact, so no later filter can tell the others.
+   * Absent, every entry enters.
+   */
+  readonly entryAtReach?: LogEntryAtReach;
 }
 
 const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -84,7 +95,11 @@ export function buildTimelineIndex(
   const window = resolveWindow(opts);
 
   const events: TemporalEvent[] = [];
-  collectLogEvents(vault, window, events, opts.withholdsPrivate === true);
+  const { entryAtReach } = opts;
+  collectLogEvents(vault, window, events, (entry) => {
+    if (opts.withholdsPrivate === true && entry.fromPrivatePartition === true) return null;
+    return entryAtReach === undefined ? entry : entryAtReach(entry);
+  });
   collectRetiredEvents(vault, window, events);
 
   events.sort(compareEvents);
@@ -180,7 +195,7 @@ function collectLogEvents(
   vault: string,
   window: TimelineWindow,
   out: TemporalEvent[],
-  withholdsPrivate: boolean,
+  shown: LogEntryAtReach,
 ): void {
   const sinceDay = dateKeyFromIso(window.since);
   const untilDay = dateKeyFromIso(window.until);
@@ -193,10 +208,11 @@ function collectLogEvents(
   // names the store's log stream and the event's day.
   if (isStoreOnly({ vault })) {
     const entries = readLogEvents({ from: lowerBound, to: upperBound }, { vault });
-    for (const entry of entries) {
-      if (entry.timestamp < window.since) continue;
-      if (entry.timestamp >= window.until) continue;
-      if (withholdsPrivate && entry.fromPrivatePartition === true) continue;
+    for (const logged of entries) {
+      if (logged.timestamp < window.since) continue;
+      if (logged.timestamp >= window.until) continue;
+      const entry = shown(logged);
+      if (entry === null) continue;
       out.push(
         normaliseLogEntry(entry, {
           path: `${STORE_LOG_POINTER_PREFIX}${dateKeyFromIso(entry.timestamp)}`,
@@ -223,9 +239,11 @@ function collectLogEvents(
     // timeline `Brain\log\...` pointers no other surface uses.
     const vaultPath = vaultRelative(filePath, vault);
     for (let i = 0; i < entries.length; i++) {
-      const entry = entries[i]!;
-      if (entry.timestamp < window.since) continue;
-      if (entry.timestamp >= window.until) continue;
+      const logged = entries[i]!;
+      if (logged.timestamp < window.since) continue;
+      if (logged.timestamp >= window.until) continue;
+      const entry = shown(logged);
+      if (entry === null) continue;
       out.push(
         normaliseLogEntry(entry, {
           path: vaultPath,

@@ -12,7 +12,7 @@
 import { describe, expect, test } from "bun:test";
 
 import * as conceptGap from "../../../../src/core/brain/doctor/health/concept-gap.ts";
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 
 const detectConceptGaps = (
   principles: ReadonlyArray<string>,

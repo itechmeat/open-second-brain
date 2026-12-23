@@ -32,6 +32,7 @@
 
 import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import type { StorePartition } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -184,6 +185,9 @@ export function undoRepairs(
   if (options.dryRun === true || targets.length === 0) {
     return { targets, wrote: 0, dry: options.dryRun === true };
   }
+  assertStoreNativeWrite(
+    options.configPath !== undefined ? { configPath: options.configPath } : {},
+  );
   // One write per partition: an operation never mixes shared and private.
   for (const partition of ["shared", "private"] as const) {
     const part = targets.filter((t) => t.partition === partition);

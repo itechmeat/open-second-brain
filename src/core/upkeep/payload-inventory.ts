@@ -103,7 +103,7 @@ import {
   vaultRelative,
 } from "../brain/paths.ts";
 import { STORE_VAULT_DIR } from "../fs/index.ts";
-import { outsideReferences, type OutsideReferences } from "./payload-store-references.ts";
+import type { OutsideReferences } from "./payload-store-references.ts";
 import { requirePolicyOperations } from "../paths/index.ts";
 import {
   continuityRowIsShareable,
@@ -130,6 +130,11 @@ import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
  * nothing of a `private` one.
  */
 export type ReferencePlace = "vault" | "shared" | "private" | "machine";
+
+/** Whether a caller below local reach may be told of something in `place`. */
+export function isNameablePlace(place: ReferencePlace): boolean {
+  return place === "vault" || place === "shared";
+}
 
 /** A place that may name payloads and could not be read. */
 export interface UnreadReferencePlace {
@@ -187,6 +192,24 @@ export interface PayloadInventory {
   readonly vaultsRead: ReadonlyArray<string>;
 }
 
+/**
+ * What one reader may see of the refs a vault holds. A referrer it leaves
+ * out is asked for before anything is counted, so the inventory names,
+ * orders and counts as the same vault without that referrer.
+ */
+export interface PayloadReaderView {
+  /** Whether the reader may read the page at a vault-relative path. */
+  readonly readable: (rel: string) => boolean;
+  /**
+   * The reader is below local reach: only pages, the shareable rows of the
+   * continuity ledger and the store's shared partition refer, and a payload
+   * reached through one of them. Every other file (a private or summary row,
+   * a log day, a JSON ledger, this machine's own state) can hold the ref of
+   * a private record and carries no visibility of its own to judge it by.
+   */
+  readonly withholdsPrivate: boolean;
+}
+
 /** What a gc pass found and, with `apply`, removed. */
 export interface PayloadGcResult {
   readonly applied: boolean;
@@ -206,6 +229,9 @@ export interface PayloadGcResult {
   /** See {@link PayloadInventory.vaultsRead}: what only another vault names is not known. */
   readonly vaultsRead: ReadonlyArray<string>;
 }
+
+/** The operations the scan calls; the reader of the other places is passed, so its file loads only for a scan. */
+const PAYLOAD_REFERENCES_MEMBERS = ["resolveVault", "outsideReferences"] as const;
 
 const PAYLOAD_FILE_RE = /^([a-f0-9]{64})\.txt$/;
 const TEXT_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -278,7 +304,8 @@ export interface PayloadReferenceScan {
  * brain store is found by. An unread place
  * named in `ignoreUnread`, or below one named there, is not reported; what
  * can be read still counts. With `vaultOnly` neither the store nor the
- * machine's own state is read.
+ * machine's own state is read. With `view`, the refs one reader may see
+ * ({@link PayloadReaderView}).
  */
 export function scanPayloadReferences(
   vault: string,
@@ -286,13 +313,19 @@ export function scanPayloadReferences(
   operations: PayloadReferencesPort,
   ignoreUnread: ReadonlyArray<string> = [],
   vaultOnly = false,
+  view?: PayloadReaderView,
 ): PayloadReferenceScan {
-  requirePolicyOperations(operations, ["resolveVault"], "scanPayloadReferences");
+  requirePolicyOperations(operations, PAYLOAD_REFERENCES_MEMBERS, "scanPayloadReferences");
   const refs = new Map<string, PayloadReferrer[]>();
   const add = (sha256: string, referrer: PayloadReferrer): void => {
     const list = refs.get(sha256);
     if (list === undefined) refs.set(sha256, [referrer]);
     else list.push(referrer);
+  };
+  // A file or a row refers only as far as the reader may see it; a payload
+  // is reached through one that does.
+  const refer = (sha256: string, referrer: PayloadReferrer): void => {
+    if (view === undefined || refersFor(view, referrer)) add(sha256, referrer);
   };
   const unread: UnreadReferencePlace[] = [];
   // An empty value (a shell variable that did not expand) vouches for nothing.
@@ -300,19 +333,17 @@ export function scanPayloadReferences(
     .filter((path) => path.trim() !== "")
     .map((path) => path.replace(/(?<=.)\/+$/, ""));
   let unlisted = 0;
-  const miss = (
-    path: string,
-    reason: string,
-    ignorable = true,
-    place: ReferencePlace = "vault",
-  ): void => {
+  let unlistedNameable = false;
+  const miss = (path: string, reason: string, ignorable: boolean, place: ReferencePlace): void => {
     if (ignorable && ignored.some((at) => path === at || path.startsWith(`${at}/`))) return;
-    if (unread.length >= MAX_UNREAD_LISTED) unlisted++;
-    else unread.push(Object.freeze({ path, reason, ignorable, place }));
+    if (unread.length >= MAX_UNREAD_LISTED) {
+      unlisted++;
+      unlistedNameable ||= isNameablePlace(place);
+    } else unread.push(Object.freeze({ path, reason, ignorable, place }));
   };
   const outside: OutsideReferences = vaultOnly
     ? { folders: [], gaps: [] }
-    : outsideReferences(vault, configPath, operations);
+    : operations.outsideReferences(vault, configPath, operations);
   for (const gap of outside.gaps) {
     miss(gap.path, gap.reason, gap.ignorable === true, gap.partition ?? "machine");
   }
@@ -340,10 +371,12 @@ export function scanPayloadReferences(
     at: "",
     everyFile: false,
     visit: (rel, path, linked) =>
-      scanVaultFile(rel, path, linked, add, (reason) => miss(rel, reason)),
+      scanVaultFile(rel, path, linked, refer, (reason) =>
+        miss(rel, reason, true, vaultFilePlace(rel)),
+      ),
     miss: (rel, reason) => {
       if (rel === "") closed.add(vault);
-      miss(rel === "" ? "." : rel, reason, rel !== "");
+      miss(rel === "" ? "." : rel, reason, rel !== "", vaultFilePlace(rel));
     },
   });
   if (own) opened.push(vault);
@@ -359,7 +392,7 @@ export function scanPayloadReferences(
       everyFile: folder.partition !== null,
       visit: (rel, path) => {
         for (const sha256 of refsInFile(path, (reason) => missed(rel, reason))) {
-          add(sha256, { path: named(rel), place, remoteReadable: false });
+          refer(sha256, { path: named(rel), place, remoteReadable: false });
         }
       },
       miss: missed,
@@ -374,12 +407,13 @@ export function scanPayloadReferences(
   const expanded = new Set<string>();
   const queue = [...refs.keys()];
   const contained = new Map<string, ReadonlyArray<string>>();
+  const unreadPayloads = new Map<string, string>();
   while (queue.length > 0) {
     const sha256 = queue.shift()!;
     if (expanded.has(sha256)) continue;
     expanded.add(sha256);
     const inner = payloadRefsInside(vault, sha256, configPath, (reason) =>
-      miss(posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`), reason),
+      unreadPayloads.set(sha256, reason),
     );
     contained.set(sha256, inner);
     for (const child of inner) if (!expanded.has(child)) queue.push(child);
@@ -395,10 +429,15 @@ export function scanPayloadReferences(
   const remote = spread((r) => r.remoteReadable);
   // A payload may be named below local reach only when a file that may be
   // names it, directly or through such a payload.
-  const nameable = spread((r) => r.place === "vault" || r.place === "shared");
+  const nameable = spread((r) => isNameablePlace(r.place));
+  const payloadPlace = (sha256: string): ReferencePlace =>
+    nameable.has(sha256) ? "vault" : "private";
+  for (const [sha256, reason] of unreadPayloads) {
+    miss(posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`), reason, true, payloadPlace(sha256));
+  }
   for (const [sha256, inner] of contained) {
     const path = posix.join(BRAIN_PAYLOADS_REL, `${sha256}.txt`);
-    const place = nameable.has(sha256) ? "vault" : "private";
+    const place = payloadPlace(sha256);
     for (const child of inner) add(child, { path, place, remoteReadable: remote.has(sha256) });
   }
   if (unlisted > 0) {
@@ -407,7 +446,7 @@ export function scanPayloadReferences(
         path: MORE_UNREAD,
         reason: `${unlisted} more place(s) could not be read either`,
         ignorable: false,
-        place: "machine",
+        place: unlistedNameable ? "vault" : "machine",
       }),
     );
   }
@@ -419,10 +458,29 @@ export function scanPayloadReferences(
   };
 }
 
+/** Whether a file or a ledger row refers to a payload for this reader. */
+function refersFor(view: PayloadReaderView, referrer: PayloadReferrer): boolean {
+  // Neither the private partition nor this machine's own state refers for a
+  // remote caller. A record of the shared partition was judged when written.
+  if (referrer.place !== "vault") return !view.withholdsPrivate || isNameablePlace(referrer.place);
+  // Only a ledger row carries a line. A page's verdict is asked last: it
+  // reads the page's frontmatter.
+  if (referrer.line !== undefined) return !view.withholdsPrivate || referrer.remoteReadable;
+  if (view.withholdsPrivate) {
+    if (!referrer.path.endsWith(".md") || referrer.path.startsWith(`${BRAIN_LOG_REL}/`)) {
+      return false;
+    }
+  }
+  return view.readable(referrer.path);
+}
+
 /**
  * Stored, orphaned and missing payloads in one pass. With `briefWhenEmpty`
  * a payload folder that holds nothing has the vault alone read, and no
  * unread place is reported: the doctor runs often, and no payload is at stake.
+ * With `view`, the referrers are those one reader may see; a payload then
+ * counts as an orphan when only withheld referrers name it, so a caller that
+ * passes a view must not report the orphans.
  */
 export function buildPayloadInventory(
   vault: string,
@@ -430,14 +488,15 @@ export function buildPayloadInventory(
   operations: PayloadReferencesPort,
   ignoreUnread: ReadonlyArray<string> = [],
   briefWhenEmpty = false,
+  view?: PayloadReaderView,
 ): PayloadInventory {
-  requirePolicyOperations(operations, ["resolveVault"], "buildPayloadInventory");
+  requirePolicyOperations(operations, PAYLOAD_REFERENCES_MEMBERS, "buildPayloadInventory");
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
   // the payload store is empty: a ref to a missing payload can live there,
   // and an unread place still leaves that list incomplete.
   const brief = briefWhenEmpty && files.length === 0;
-  const scan = scanPayloadReferences(vault, configPath, operations, ignoreUnread, brief);
+  const scan = scanPayloadReferences(vault, configPath, operations, ignoreUnread, brief, view);
   const { refs } = scan;
   const unread = brief ? Object.freeze([]) : scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));
@@ -492,7 +551,7 @@ export function collectPayloadGarbage(
     readonly ignoreUnread?: ReadonlyArray<string>;
   },
 ): PayloadGcResult {
-  requirePolicyOperations(opts.operations, ["resolveVault"], "collectPayloadGarbage");
+  requirePolicyOperations(opts.operations, PAYLOAD_REFERENCES_MEMBERS, "collectPayloadGarbage");
   const nowMs = (opts.now ?? new Date()).getTime();
   // With nothing stored there is nothing to remove: the gc does not read
   // the store, state or bound vaults, and no unread place withholds it.
@@ -790,6 +849,12 @@ function nearestRoot(roots: ReadonlySet<string>, path: string): string | null {
   }
 }
 
+/** Where a path of the vault folder lies: a store kept there has its private partition too. */
+function vaultFilePlace(rel: string): ReferencePlace {
+  const held = `${STORE_VAULT_DIR}/private`;
+  return rel === held || rel.startsWith(`${held}/`) ? "private" : "vault";
+}
+
 function scanVaultFile(
   rel: string,
   path: string,
@@ -821,11 +886,7 @@ function scanVaultFile(
   // read (see the module docblock). A store in the vault that cannot be
   // opened is met here as plain files. A folder outside may hold anything,
   // a copy of the private partition too, so it is not named below local reach.
-  const place = linked
-    ? "machine"
-    : rel.startsWith(`${STORE_VAULT_DIR}/private/`)
-      ? "private"
-      : "vault";
+  const place = linked ? "machine" : vaultFilePlace(rel);
   for (const sha256 of refsInFile(path, miss)) {
     add(sha256, { path: rel, place, remoteReadable: false });
   }
