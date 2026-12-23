@@ -18,8 +18,14 @@ import { join } from "node:path";
 import { lexSource } from "../../helpers/source-lexer.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-const CALL_RE =
-  /(?<!function\s)(?<![.\w])(?:writeLaneText|writeLanePage|writeFrontmatterAtomic|writeFrontmatter)\(/gu;
+const WRITER_NAMES = [
+  "writeLaneText",
+  "writeLanePage",
+  "writeFrontmatterAtomic",
+  "writeFrontmatter",
+] as const;
+const CALL_RE = new RegExp(`(?<!function\\s)(?<![.\\w])(?:${WRITER_NAMES.join("|")})\\(`, "gu");
+const WRITER_NAME_RE = new RegExp(WRITER_NAMES.join("|"), "u");
 
 /**
  * - `create`: the page did not exist (an exclusive create, or a slot found free).
@@ -97,7 +103,9 @@ test("every page writer says what happens to the fields the page holds", async (
   const found: Record<string, number> = {};
   for await (const file of new Bun.Glob("src/**/*.ts").scan(REPO_ROOT)) {
     const rel = file.replaceAll("\\", "/");
-    const code = lexSource(await Bun.file(join(REPO_ROOT, file)).text()).code;
+    const source = await Bun.file(join(REPO_ROOT, file)).text();
+    if (!WRITER_NAME_RE.test(source)) continue;
+    const code = lexSource(source).code;
     const calls = [...code.matchAll(CALL_RE)].length;
     if (calls > 0) found[rel] = calls;
   }
