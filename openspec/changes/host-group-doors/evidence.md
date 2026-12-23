@@ -122,7 +122,7 @@ The ownership statement has one point where both changes meet. The correction op
 | Serving: a transport without its operations refuses | `tests/mcp/transport-contract.test.ts` |
 | Serving: the door loads no transport | `tests/cli/entry-lazy.test.ts` |
 | Serving: an unknown profile is refused | `tests/cli/mcp-scope-arg.test.ts`; `tests/mcp/profiles.test.ts` holds that the name is reported |
-| Serving: a foreign host and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
+| Serving: a foreign host on a loopback bind and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
 | Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
 
 The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. A malformed configuration is refused by the adapters of JSON hosts only. The files of grok and aider are not judged, because the built-in parsers refuse files these hosts load; the change `index-dates-and-host-config` holds the comparison.

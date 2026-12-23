@@ -65,7 +65,7 @@ The agreed intent stays: host modules of tier 1 in place, no source file moved, 
 | Unit | Edges into units that neighbours declare (M) | Declared when |
 | --- | --- | --- |
 | serving | `shared/watch-module.ts` to two files of `pulse/`, dynamic | at any time: `pulse-board-door` turns this file to its door itself |
-| install | the launcher files to `board/regular-file.ts`; `init.ts` to the creation of a store | after `upkeep-and-diagnostics-doors` has moved that file to `install/init-store.ts` (its slice R), and after Decision 4 has taken its two edges to the dream and the view away |
+| install | the launcher files to `board/regular-file.ts`; `init.ts` to the creation of a store | after `upkeep-and-diagnostics-doors` has moved that file to `install/init-store.ts` (its slice R), and after Decision 4 has taken its edge to the view away; the edge to `dream/owner/create.ts` stays as an exception until `dream-door`, because the owner of that claim has no door yet |
 | runtime, project history | none | when no neighbour adds an edge to an inner file of theirs |
 | pages | 9 files of `board/`, 13 of `pulse/`, 1 of `dream/` by value | after those three have doors (Decision 7) |
 | maintenance | files of `store-migration/`, `dream/`, `view/`, and types of `board/` and `pulse/` | after those have doors, and last |
@@ -99,7 +99,7 @@ The move of the store creation is a relocation and lands as its own pull request
 | A commit id that is not a full one never reaches git | `tests/core/brain/git/reader.test.ts` |
 | The board page is private to its owner, and below local reach nothing is read or written | `tests/core/board/html-publish.test.ts` |
 | The pulse page answers no request without its token | `tests/core/pulse/web-server.test.ts` |
-| A foreign `Host` is refused, and a bind beyond loopback without a credential does not start | `tests/mcp/http-transport.test.ts`, `tests/mcp/http-token-auth.test.ts` |
+| A foreign `Host` is refused on a loopback bind, and a bind beyond loopback without a credential does not start | `tests/mcp/http-transport.test.ts`, `tests/mcp/http-token-auth.test.ts` |
 | The shared process does not inherit the identity of one session | `tests/core/pulse/watch-spawn-env.test.ts` |
 | A program started with a secret gets a minimal environment | `tests/core/brain/secrets/exec.test.ts` |
 | A program is ended with everything it started | `tests/core/process/run-program.test.ts` |
@@ -167,7 +167,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 | Operation | Consumer | Filled from | Reason |
 | --- | --- | --- | --- |
 | `loadInstallBlockSafe`, a member of `InstallEnv` | `install/settings.ts` | the policy group `settingReads` | the reader is synchronous and opening a door is not |
-| `claimViewWriter`, `claimDreamOwnerOnCreate` | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous |
+| `claimViewWriter`; `claimDreamOwnerOnCreate` with `dream-door` | `install/init-store.ts` | their owners, by the callers of the creation | install may keep no edge into the view and the dream once those are declared, and the creation is synchronous. The first pull request passes the claim of the view alone |
 | `loadBrainConfig` | `maintenance/upgrade.ts` | `settingReads` | the plan is synchronous |
 | `readSettingsInStore`, `readBrainSettingsFromStore` | `runtime/quote-check-modes.ts` | `settingReads` | the same |
 | the two paths of the token map | `runtime/device-config.ts` | the secrets door | the runtime needs two paths and no custody |
@@ -195,7 +195,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 ## Decision 5. Refusals
 
 1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requirePolicyOperations`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write.
-2. A catch that would turn the error into another answer rethrows it first.
+2. A catch that would turn the error into another answer rethrows it first. The self-test at the end of `o2b setup --apply` is the exception: it runs after the writes, so its refusal is a failed step that names the member and the report of what was written is kept.
 3. A hook or a worker whose own block is best effort names the member on standard error and keeps its exit code.
 
 | Place | What a missing operation looks like without the rule |
@@ -339,7 +339,7 @@ The edges of the doctor to install, maintenance and project history end with `up
 | Project history | a read changes nothing in the repository; an unsafe commit id is refused before git starts; no history and an empty one differ; a record is stored once; text of the operator in an architecture note survives; a frozen vault gets nothing; vaults do not affect each other |
 | Install | a second apply leaves every file of the host as it was, and the record of installs in the vault may take its time; what the user wrote is kept; a malformed JSON configuration is refused untouched, and a TOML or YAML one is kept and given back; text outside the managed block is kept; a check writes nothing; a frozen vault stops an install before its first host write; a plan shows no secret |
 | Pages | the promises of `board-html-page`, `board-show` and `pulse-page` that its files hold: private to the owner, private partition required, one publisher at a time, no request answered without the token |
-| Serving | a transport without its operations refuses; the door loads no transport; an unknown profile is refused; a foreign host and an open bind without a credential are refused; an unreadable token map is never read as an empty one |
+| Serving | a transport without its operations refuses; the door loads no transport; an unknown profile is refused; a foreign host on a loopback bind and an open bind without a credential are refused; an unreadable token map is never read as an empty one |
 
 ## Decision 9. Tests
 

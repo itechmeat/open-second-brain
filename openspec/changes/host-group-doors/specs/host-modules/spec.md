@@ -70,7 +70,7 @@ The install settings, the two claims at the creation of a store, the configurati
 
 ### Requirement: A missing operation is refused by name
 
-An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. An operation needed only under a condition SHALL be checked where the condition holds, still before the first effect. No catch SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
+An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. An operation needed only under a condition SHALL be checked where the condition holds, still before the first effect. No catch before the last write SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
 
 #### Scenario: Install without the settings reader
 
@@ -79,8 +79,13 @@ An entry of a host module SHALL check every operation its run needs before its f
 
 #### Scenario: A creation without its claims
 
-- **WHEN** `brain init` creates a store without the claim of the view or of the dream
+- **WHEN** `brain init` creates a store without the claim of the view
 - **THEN** it is refused by name and no store exists
+
+#### Scenario: A refusal after the writes
+
+- **WHEN** the store self-test at the end of `o2b setup --apply` misses an operation
+- **THEN** the report of what was written is kept and holds a failed step that names the member
 
 #### Scenario: An installation that asks for no setting
 
@@ -227,7 +232,7 @@ A page file SHALL be readable by its owner only. Without the private partition, 
 
 ### Requirement: Serving fails closed
 
-A transport SHALL refuse to start without its operations. An unknown tool profile SHALL be refused at the start. A foreign `Host` header SHALL be refused, and a server SHALL not listen beyond loopback without a credential.
+A transport SHALL refuse to start without its operations. An unknown tool profile SHALL be refused at the start. A server bound to a loopback address SHALL refuse a foreign `Host` header, and a server SHALL not listen beyond loopback without a credential.
 
 #### Scenario: An open bind
 
@@ -236,5 +241,5 @@ A transport SHALL refuse to start without its operations. An unknown tool profil
 
 #### Scenario: A foreign host
 
-- **WHEN** a request names a host the server does not serve
+- **WHEN** a request to a server on a loopback address names a host the server does not serve
 - **THEN** it is refused before a tool runs
