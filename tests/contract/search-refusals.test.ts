@@ -494,6 +494,7 @@ const PLACES: ReadonlyArray<Place> = [
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>
       buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         ...host,
         policy: testRulePolicy,
         searchOperations,
