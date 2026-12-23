@@ -149,8 +149,10 @@ async function toolBrainMaintenance(
   if (contextReach(ctx) !== TRANSPORT_REACH.local) {
     throw new MCPError(INVALID_PARAMS, MAINTENANCE_RUN_LOCAL_ONLY);
   }
-  const { customTasksOffNotice, buildLaneTasks, dreamPassHostAtStart, runMaintenance } =
-    await upkeep.groups("dreamSteps", "lane", "laneState");
+  const { buildLaneTasks, dreamPassHostAtStart, runMaintenance } = await upkeep.groups(
+    "dreamSteps",
+    "lane",
+  );
   let window: DailyWindow | undefined;
   const startHour = args["window_start_hour"];
   const endHour = args["window_end_hour"];

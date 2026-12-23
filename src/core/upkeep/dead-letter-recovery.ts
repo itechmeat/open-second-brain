@@ -59,7 +59,11 @@ import type {
 } from "../rules/index.ts";
 import type { DeadLetterPort } from "./ports.ts";
 import type { NotesPendingGroup, PendingSignalReads } from "../brain/notes/index.ts";
-import { assertResponseCheck } from "../brain/response-checks.ts";
+import {
+  assertResponseCheck,
+  ResponseCheckError,
+  SEMANTIC_VIOLATION_CODES,
+} from "../brain/response-checks.ts";
 import {
   EXTRACTED_SIGNALS_SHAPE,
   EXTRACTED_SIGNALS_SURFACE,
@@ -178,7 +182,15 @@ function recoverablePayload(record: DeadLetterRecord): {
   try {
     assertResponseShape(EXTRACTED_SIGNALS_SURFACE, EXTRACTED_SIGNALS_SHAPE, payload);
     assertResponseCheck(EXTRACTED_SIGNALS_SURFACE, payload);
-  } catch {
+  } catch (err) {
+    // The check is registered by the file that owns the surface. Without it
+    // nobody judged the payload, which says nothing about the letter.
+    if (
+      err instanceof ResponseCheckError &&
+      err.violations.some(({ code }) => code === SEMANTIC_VIOLATION_CODES.unregistered)
+    ) {
+      throw err;
+    }
     return null;
   }
   return { items: (payload as { items: ReadonlyArray<ExtractedSignalItem> }).items };
@@ -395,6 +407,8 @@ export type ClassifyDeadLetterPort = StagedSignalsPort &
 
 /** The members a classification reads. */
 const CLASSIFY_POLICY_MEMBERS = Object.freeze([
+  // Read by the capture boundary, whose own catch would answer with the default exclusions.
+  "loadBrainConfigDetailedAt",
   "buildCaptureBoundary",
   "classifyDurability",
   "isDeadLetterLane",
@@ -402,7 +416,9 @@ const CLASSIFY_POLICY_MEMBERS = Object.freeze([
   "listPendingLane",
   "parseSignal",
   "parseStoreSignal",
-] as const satisfies ReadonlyArray<keyof ClassifyDeadLetterPort>);
+] as const satisfies ReadonlyArray<
+  keyof (import("../brain/policy/index.ts").RulePolicyPort & ClassifyDeadLetterPort)
+>);
 
 /** The members a forecast reads: those of the classification and the write approval lane. */
 const PLAN_POLICY_MEMBERS = Object.freeze([
@@ -757,7 +773,12 @@ export function applyRecovery(
 ): CommitExtractedSignalsResult {
   requirePolicyOperations(
     opts?.policy,
-    [...CLASSIFY_POLICY_MEMBERS, "commitExtractedSignals"],
+    [
+      ...PLAN_POLICY_MEMBERS,
+      "appendDecisionLedger",
+      "commitExtractedSignals",
+      "loadPermissionsDocumentFor",
+    ],
     "applyRecovery",
   );
   const classification = classifyDeadLetter(vault, record, opts, configPath);

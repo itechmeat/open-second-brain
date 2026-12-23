@@ -14,7 +14,7 @@ The group `vaultMap` holds the vault map readers a note walk takes, and the grou
 
 The read group `preferenceText` holds `preferencePageBody` and `withPreferenceProse` of `preference-body.ts` and loads that file alone. The store migration takes both from its caller, for the preference pages it imports and writes back.
 
-The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load no merge, no extraction and no write gate.
+The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load neither the merge nor the extraction.
 
 ## State
 

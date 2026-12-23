@@ -28,7 +28,9 @@ import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
+import { applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -42,6 +44,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
+  scanPayloadReferences,
 } from "../../../src/core/upkeep/payload-inventory.ts";
 import {
   bindingFilesSetAside,
@@ -734,4 +737,33 @@ test("the gc under another config lists and removes the payloads of that config'
   });
   expect(result.orphans).toEqual([]);
   expect(kept(sha)).toBe(true);
+});
+
+describe("the doctor asks for the upkeep operations of its checks", () => {
+  for (const member of ["memoryFromStore", "outsideReferences", "resolveVault"] as const) {
+    for (const [entry, call] of [
+      ["runDoctor", (opts: never) => runDoctor(env.vault, opts, env.configPath)],
+      ["applyRepair", (opts: never) => applyRepair(env.vault, opts)],
+    ] as const) {
+      test(`${entry} without ${member} is refused by name before any check`, () => {
+        const { [member]: _gone, ...policy } = testRulePolicy;
+        const before = treeSnapshot(env.parent);
+        expect(() => call({ policy } as never)).toThrow(
+          new MissingOperationError(
+            `${entry} requires the policy operation ${member} from the caller`,
+          ),
+        );
+        expect(treeSnapshot(env.parent)).toEqual(before);
+      });
+    }
+  }
+});
+
+test("a scan for references without a member it reads is refused by name", () => {
+  for (const member of ["resolveVault", "outsideReferences"]) {
+    const operations = { ...payloadPort, [member]: undefined } as never;
+    const scan = () => scanPayloadReferences(env.vault, env.configPath, operations);
+    expect(scan).toThrow(MissingOperationError);
+    expect(scan).toThrow(member);
+  }
 });

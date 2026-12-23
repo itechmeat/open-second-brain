@@ -130,11 +130,13 @@ export function refuseWhenVaultExhausted(
     "CAPACITY_GATE_DECISION" | "evaluateCapacityGate" | "loadGateStorageConfig"
   >,
 ): void {
-  const storage = loadGateStorageConfig(vault, defaultConfigPath(), policy);
+  // One configuration decides the limits and the store they are measured in.
+  const config = configPath || defaultConfigPath();
+  const storage = loadGateStorageConfig(vault, config, policy);
   if (storage.cap_bytes === null) return;
   const decision = evaluateCapacityGate(vault, {
     now,
-    configPath: configPath || defaultConfigPath(),
+    configPath: config,
     platformDirsEnv: processDirsEnv(),
     capBytes: storage.cap_bytes,
     warnPercent: storage.warn_percent,

@@ -25,7 +25,7 @@ import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
+import { isoSecondAt, requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
@@ -131,6 +131,37 @@ export interface LaneTaskSet {
   relinkReport(): RelinkAnchorsReport | undefined;
 }
 
+/** What the dream task hands to the rule writers, every member; a pass that lacks one fails late. */
+const DREAM_POLICY_MEMBERS: ReadonlyArray<string> = Object.keys({
+  ClaimWindowRefusal: true,
+  FrontmatterTierConflictError: true,
+  appendClaimEvent: true,
+  appendDecisionLedger: true,
+  buildClaimGraph: true,
+  buildEntityIndex: true,
+  carryOverBrainSetting: true,
+  correctionEndState: true,
+  getBrainSettingAt: true,
+  guardEntityMerge: true,
+  isValidityPoint: true,
+  listDeadEnds: true,
+  loadBrainConfig: true,
+  loadBrainConfigDetailedAt: true,
+  loadGuardrailsConfigSafe: true,
+  loadIntegrityConfigForWrite: true,
+  loadIntegrityConfigSafe: true,
+  loadNotesConfigSafe: true,
+  loadPermissionsDocumentFor: true,
+  loadSchemaPack: true,
+  mergeFrontmatterTiered: true,
+  readClaimEvents: true,
+  resolveLessonsPromotionScopes: true,
+  resolvePermission: true,
+  resolveWriteApprovalLane: true,
+  whatContests: true,
+  whatReplaced: true,
+} satisfies Record<keyof LaneTaskBuildOptions["policy"], true>);
+
 export function buildLaneTasks(
   opts: LaneTaskBuildOptions,
   {
@@ -143,7 +174,22 @@ export function buildLaneTasks(
 ): LaneTaskSet {
   requirePolicyOperations(
     opts,
-    ["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"],
+    [
+      "customTaskRunner",
+      "dreamHost",
+      "maintenanceEmbeddings",
+      "newSnapshotGate",
+      "o2bCommand",
+      "protectToOwner",
+      "safeguardFor",
+    ],
+    "buildLaneTasks",
+  );
+  requireOperationFacts(opts, ["boardHost", "env", "platformDirsEnv"], "buildLaneTasks");
+  requirePolicyOperations(opts.policy, DREAM_POLICY_MEMBERS, "buildLaneTasks");
+  requirePolicyOperations(
+    { semanticCapabilityIsBlocked, resolveSemanticCapability },
+    ["semanticCapabilityIsBlocked", "resolveSemanticCapability"],
     "buildLaneTasks",
   );
   requireRelinkOperations(opts.relinkOperations, "buildLaneTasks");

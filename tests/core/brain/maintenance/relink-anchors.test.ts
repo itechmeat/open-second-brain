@@ -30,7 +30,7 @@ import { brainDirs } from "../../../../src/core/brain/paths.ts";
 import type { ProgressEvent } from "../../../../src/core/brain/progress.ts";
 import { writeSignal, parseSignal } from "../../../../src/core/rules/signal.ts";
 import { parseFrontmatter } from "../../../../src/core/vault.ts";
-import { LANE_TASKS } from "../../../../src/core/paths/index.ts";
+import { LANE_TASKS, MissingOperationError } from "../../../../src/core/paths/index.ts";
 import { LANE_TASK, isLaneTask } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
 import { isOperation } from "../../../../src/core/brain/policy/safeguard.ts";
@@ -1284,4 +1284,18 @@ describe("the relink lane task registration", () => {
     });
     expect(set.relinkReport()).toBeUndefined();
   });
+});
+
+test("a relinking without a member it reads is refused by name", () => {
+  for (const member of [
+    "ENTITY_STATUS_SCOPE",
+    "MIN_ANCHOR_FORM_LENGTH",
+    "parseSignal",
+    "resolveEntityLexicon",
+  ]) {
+    const operations = { ...relinkPort, [member]: undefined } as never;
+    const run = () => runRelinkAnchors(vault, { operations, now: NOW, apply: true });
+    expect(run).toThrow(MissingOperationError);
+    expect(run).toThrow(member);
+  }
 });
