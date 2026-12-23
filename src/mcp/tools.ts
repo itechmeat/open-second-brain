@@ -33,7 +33,7 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { REMOVED_TOOLS } from "../core/removed-surfaces.ts";
-import { computeBrainStatus } from "../core/delivery/status.ts";
+import { computeBrainStatus, logFileShown } from "../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
@@ -45,6 +45,8 @@ import { pageSlice } from "../core/brain/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/delivery/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
+import { readableAtContextReach } from "./brain/reach-readable.ts";
+import { requestRefView } from "./brain/reach-events.ts";
 import { TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
 import {
   composeTools,
@@ -157,10 +159,15 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
     broken === null ? Object.keys(discovery.data).toSorted() : unresolvedField(broken);
   // Safe to call on a vault that has no Brain layer yet — returns
   // `present: false` with zero counts.
+  // Below local reach every count is taken over what the caller may read.
+  const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const refs = restricted && vaultExists ? requestRefView(ctx) : undefined;
   const brain = vaultExists
-    ? computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
-        withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-      })
+    ? computeBrainStatus(
+        ctx.vault,
+        ctx.configPath ?? defaultConfigPath(),
+        refs !== undefined ? { refs } : {},
+      )
     : unexaminable;
   // On the broken branch this gate is unresolvable, so the block is built
   // rather than skipped: `buildSearchStatusBlock` resolves its own config
@@ -188,7 +195,18 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   if (vaultExists) {
     try {
       const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
-      const walk = walkVaultScope(ctx.vault, scope);
+      const readable = refs === undefined ? undefined : readableAtContextReach(ctx);
+      const walk = walkVaultScope(
+        ctx.vault,
+        scope,
+        // Only a page carries a reservation, and a file of the day log
+        // answers by its events; another file is not opened.
+        refs &&
+          readable &&
+          ((rel) =>
+            logFileShown(ctx.vault, rel, refs) &&
+            (!rel.toLowerCase().endsWith(".md") || readable(rel))),
+      );
       vault = {
         ignore_source: scope.source,
         rules: scope.rules.ignore.map((r) => ({ raw: r.raw, kind: r.kind })),

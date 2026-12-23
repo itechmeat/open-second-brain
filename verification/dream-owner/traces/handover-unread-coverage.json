@@ -1,0 +1,276 @@
+{
+  "version": 1,
+  "schedule": "handover-unread-coverage",
+  "row": "handover",
+  "initial": "warm",
+  "maxSteps": 10,
+  "steps": ["setUnreadable", "release", "release", "setUnreadable", "release", "release"],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "warm",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "warm",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "unread0": false,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "setUnreadable",
+      "picks": {
+        "a": 1,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "setUnreadable",
+        "choice": "warm",
+        "idx": 1,
+        "reader": 0,
+        "record": "unreadable",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "unread0": true,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "release",
+        "choice": "warm",
+        "idx": 2,
+        "reader": 0,
+        "record": "release-read",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": true,
+          "unread0": true,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "release",
+        "choice": "warm",
+        "idx": 3,
+        "reader": 0,
+        "record": "release-none",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "unread0": true,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "setUnreadable",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "setUnreadable",
+        "choice": "warm",
+        "idx": 4,
+        "reader": 0,
+        "record": "unreadable",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": false,
+          "unread0": false,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "release",
+        "choice": "warm",
+        "idx": 5,
+        "reader": 0,
+        "record": "release-read",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": -1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": false,
+          "releasing": true,
+          "unread0": false,
+          "wF1": false
+        }
+      }
+    },
+    {
+      "action": "release",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 0
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "release",
+        "choice": "warm",
+        "idx": 6,
+        "reader": 0,
+        "record": "release-append",
+        "st": {
+          "admission0": 1,
+          "admission1": -1,
+          "badWindow": false,
+          "coverage0": 1,
+          "coverage1": -1,
+          "d0F1": false,
+          "d1C0": false,
+          "d1Rel": false,
+          "offset0": 1,
+          "offset1": 0,
+          "releaseCovered": 1,
+          "releaseCrashed": false,
+          "releaseWaitSeen": false,
+          "released": true,
+          "releasing": false,
+          "unread0": false,
+          "wF1": false
+        }
+      }
+    }
+  ]
+}

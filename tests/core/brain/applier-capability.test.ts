@@ -14,7 +14,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * fail on any disagreement in either direction.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,10 +30,10 @@ import {
   requireMechanicalRepair,
   requireRepairCapability,
 } from "../../../src/core/brain/applier-capability.ts";
-import { REPAIR_FIXER_CODES, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
+import { REPAIR_FIXER_KEYS, applyRepair } from "../../../src/core/brain/doctor/repair.ts";
 import { REPAIR_CODE } from "../../../src/core/brain/policy/signals/codes.ts";
 import { PRIVACY_MARKER_UNSTAMPED_CODE } from "../../../src/core/brain/doctor/privacy-marker-check.ts";
-import { LINT_CONSOLIDATE_KIND } from "../../../src/core/brain/policy/signals/lint-kinds.ts";
+import { LINT_CONSOLIDATE_KIND } from "../../../src/core/paths/index.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import {
   UNATTENDED_EXCLUDED_ACTIONS,
@@ -61,8 +61,10 @@ import {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneGate } from "../../helpers/upkeep-ports.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -115,12 +117,13 @@ describe("applier capability table - shape", () => {
 
 describe("applier capability table - cannot disagree with the fixers", () => {
   test("the diagnostics fixer registry and the table name the same codes", () => {
-    expect([...REPAIR_FIXER_CODES].toSorted()).toEqual(codesForSurface(REPAIR_SURFACE.diagnostics));
-    for (const code of REPAIR_FIXER_CODES) {
+    const fixerCodes: ReadonlyArray<string> = REPAIR_FIXER_KEYS.map((key) => REPAIR_CODE[key]);
+    expect(fixerCodes.toSorted()).toEqual(codesForSurface(REPAIR_SURFACE.diagnostics));
+    for (const code of fixerCodes) {
       expect(requireMechanicalRepair(code).code).toBe(code);
     }
-    expect(REPAIR_FIXER_CODES.has(REPAIR_CODE.walGap)).toBe(true);
-    expect(REPAIR_FIXER_CODES.has(REPAIR_CODE.orphanedReference)).toBe(true);
+    expect(fixerCodes).toContain(REPAIR_CODE.walGap);
+    expect(fixerCodes).toContain(REPAIR_CODE.orphanedReference);
   });
 
   test("the remediation planner's classification matches the table verdict", () => {
@@ -271,6 +274,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: true,
@@ -280,6 +284,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     expect(
       (
         await applyHygienePlan(vault, emptyHygienePlan, {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
@@ -292,6 +297,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toBe(true);
     expect(
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: true,
       }).dryRun,
@@ -307,6 +313,7 @@ describe("write-guard placement is identical across the three appliers", () => {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         protectToOwner: restrictToOwner,
         env: process.env,
         dryRun: false,
@@ -315,6 +322,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).toThrow(VaultIdentityMismatchError);
     await expect(
       applyHygienePlan(vault, emptyHygienePlan, {
+        snapshotGate: hygieneGate(defaultConfigPath()),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,
@@ -326,6 +334,7 @@ describe("write-guard placement is identical across the three appliers", () => {
     ).rejects.toThrow(VaultIdentityMismatchError);
     expect(() =>
       applyRemediation(vault, planRemediation(NO_FINDINGS, { stepCap: 1 }), {
+        policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         dryRun: false,
       }),

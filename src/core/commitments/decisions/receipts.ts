@@ -30,10 +30,12 @@ import { join } from "node:path";
 import { resolveDeviceId } from "../../config.ts";
 import {
   JSONL_LEDGER_EXT,
-  jsonlLedgerGrammar,
   parseShardedName,
+  RECEIPT_GRAMMAR,
+  RECEIPT_STEM,
   shardedFileName,
 } from "../../brain/ledger-shards.ts";
+import { BRAIN_TRUTH_REL } from "../../brain/path-constants.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { decodeOffsetCursor, encodeOffsetCursor } from "../../brain/offset-cursor.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
@@ -75,8 +77,7 @@ export const DECISION_CHANGE_REASON = Object.freeze({
 const ISO_UTC_TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
 /** `decision-change.jsonl` or `decision-change.<deviceId>.jsonl`, via the shared ledger-shard grammar. */
-const RECEIPT_STEM = "decision-change";
-export const RECEIPT_GRAMMAR = jsonlLedgerGrammar(RECEIPT_STEM);
+export { RECEIPT_GRAMMAR };
 
 /** Cap on the length of any single string field (mirrors note-text caps). */
 const FIELD_MAX_LEN = 2000;
@@ -170,7 +171,7 @@ const ALLOWED_INPUT_KEYS: ReadonlySet<string> = new Set([
 
 /** Receipt shards live alongside the truth ledger shards. */
 export function receiptsDir(vault: string): string {
-  return join(vault, "Brain", "truth");
+  return join(vault, BRAIN_TRUTH_REL);
 }
 
 /**

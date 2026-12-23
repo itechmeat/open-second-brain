@@ -15,10 +15,7 @@ import {
   STORE_LINE_CAP_BYTES,
 } from "../../../src/core/store/constants.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
-import {
-  BRAIN_YAML_KEYS,
-  importBrainSettings,
-} from "../../../src/core/store-migration/brain-settings.ts";
+import { importBrainSettings } from "../../../src/core/store-migration/brain-settings.ts";
 import { heldRecords } from "../../../src/core/store-migration/journal.ts";
 import { MIGRATION_STEP, runMigration } from "./fixtures/migrate.ts";
 import { isDeviceSwitched } from "../../../src/core/store-migration/migration-records.ts";
@@ -26,7 +23,9 @@ import { blobPath } from "../../../src/core/store/store-paths.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
 
+const { BRAIN_YAML_KEYS } = MIGRATION_HOST.settings;
 const known = brainConfigKnownKeys();
 
 describe("_brain.yaml key census", () => {
@@ -93,7 +92,7 @@ describe("importBrainSettings", () => {
     const store = bench.store();
     const blob = pendingSettingsRecord(bench);
     const before = heldRecords(store).length;
-    expect(() => importBrainSettings(bench.vault, store, "test")).toThrow(
+    expect(() => importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings)).toThrow(
       new RegExp(`cannot be read in full.*${blob.slice(0, 12)}`),
     );
     expect(heldRecords(bench.store()).length).toBe(before);
@@ -148,7 +147,7 @@ describe("importBrainSettings", () => {
 
   test("changed shared keys become human settings records once; device keys are reported", () => {
     const store = bench.store();
-    const first = importBrainSettings(bench.vault, store, "test");
+    const first = importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     expect(first.written.toSorted()).toEqual([
       "brain.decision_model.enabled",
       "brain.dream.candidate_threshold",
@@ -168,14 +167,14 @@ describe("importBrainSettings", () => {
     const seeded = heldRecords(store).filter((r) => r.kind === "setting-set");
     expect(seeded.every((r) => r.body["authority"] === "human")).toBe(true);
 
-    const again = importBrainSettings(bench.vault, store, "test");
+    const again = importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     expect(again.written).toEqual([]);
     expect(again.unchanged).toHaveLength(4);
   });
 
   test("a value the store already holds is never overwritten by a stale file", () => {
     const store = bench.store();
-    importBrainSettings(bench.vault, store, "test");
+    importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     // After the first switch the user changes one setting and unsets
     // another in the store; the synced file keeps the old values.
     const edit = (kind: string, body: Record<string, unknown>) =>
@@ -190,7 +189,7 @@ describe("importBrainSettings", () => {
     edit(SETTING_UNSET_KIND, { key: "brain.primary_agent" });
 
     // A later machine (or a resumed run) imports the same file.
-    const later = importBrainSettings(bench.vault, store, "test");
+    const later = importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     expect(later.written).toEqual([]);
     const fold = foldSettings(heldRecords(store));
     expect(settingValue(fold, "brain.dream.candidate_threshold")).toBe(7);
@@ -201,7 +200,7 @@ describe("importBrainSettings", () => {
     const text = "version: 1\ndefault_action: deny\nagents:\n  claude:\n    write: allow\n";
     bench.fx.write("Brain/_permissions.yaml", text);
     const store = bench.store();
-    const first = importBrainSettings(bench.vault, store, "test");
+    const first = importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     expect(first.written).toContain(PERMISSIONS_DOCUMENT_SETTING);
     const record = heldRecords(store).find(
       (r) => r.kind === SETTING_SET_KIND && r.body["key"] === PERMISSIONS_DOCUMENT_SETTING,
@@ -212,7 +211,7 @@ describe("importBrainSettings", () => {
     // A later run never overwrites what the store holds (the operator may
     // have edited the setting since).
     bench.fx.write("Brain/_permissions.yaml", "version: 1\ndefault_action: allow\n");
-    const again = importBrainSettings(bench.vault, store, "test");
+    const again = importBrainSettings(bench.vault, store, "test", MIGRATION_HOST.settings);
     expect(again.written).not.toContain(PERMISSIONS_DOCUMENT_SETTING);
     expect(again.unchanged).toContain(PERMISSIONS_DOCUMENT_SETTING);
     expect(settingValue(foldSettings(heldRecords(store)), PERMISSIONS_DOCUMENT_SETTING)).toBe(text);

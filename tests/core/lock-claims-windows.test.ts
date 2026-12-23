@@ -27,6 +27,7 @@ import {
   claimAutoMigrationLock,
 } from "../../src/core/store-migration/auto-state.ts";
 import { windowsRefusal } from "../helpers/windows-lock-refusal.ts";
+import { migrationSite } from "../helpers/store-migration-site.ts";
 
 let vault: string;
 
@@ -60,14 +61,14 @@ function refuseExclusiveCreate(path: string): () => number {
 
 describe("a claim another process is releasing on Windows", () => {
   test("the automatic upgrade's worker lock reads as held, not as a crash", () => {
-    const calls = refuseExclusiveCreate(selfHealUpgradeLockPath(vault));
+    const calls = refuseExclusiveCreate(selfHealUpgradeLockPath(vault, migrationSite()));
     expect(claimSelfHealUpgradeLock(vault, new Date())).toBeNull();
     expect(calls()).toBeGreaterThan(0);
   });
 
   test("the store migration's worker lock reads as held, not as a crash", () => {
-    const calls = refuseExclusiveCreate(autoMigrationLockPath(vault));
-    expect(claimAutoMigrationLock(vault, new Date())).toBeNull();
+    const calls = refuseExclusiveCreate(autoMigrationLockPath(vault, migrationSite()));
+    expect(claimAutoMigrationLock(vault, migrationSite(), new Date())).toBeNull();
     expect(calls()).toBeGreaterThan(0);
   });
 
@@ -83,7 +84,7 @@ describe("a claim another process is releasing on Windows", () => {
 
 describe("a claim that is gone by the time it is judged", () => {
   test("the automatic upgrade's worker lock races the create again and removes nothing", () => {
-    const path = selfHealUpgradeLockPath(vault);
+    const path = selfHealUpgradeLockPath(vault, migrationSite());
     const realOpen = fs.openSync;
     let refused = false;
     spyOn(fs, "openSync").mockImplementation(((

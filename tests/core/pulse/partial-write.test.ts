@@ -1,3 +1,5 @@
+import { PULSE_QUOTES } from "../../helpers/pulse-quotes.ts";
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /** Fault injection at the append boundary must report the committed prefix. */
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
@@ -9,13 +11,13 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import { readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { listenPulseWake, type PulseWakeChannel } from "../../../src/core/pages/pulse/web-wake.ts";
 import * as writer from "../../../src/core/store/store-write.ts";
 import { boardStore, type BoardStore } from "./fixtures/board-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { until } from "./fixtures/watch.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 let board: BoardStore;
 let channel: PulseWakeChannel | null = null;
@@ -27,7 +29,12 @@ const caller: PulseCaller = {
 };
 const write = (input: PulseWriteInput) =>
   writeBoard(
-    { caller, view: PULSE_VIEW_OPERATIONS, configPath: defaultConfigPath() },
+    {
+      caller,
+      view: PULSE_VIEW_OPERATIONS,
+      settings: PULSE_SETTINGS,
+      configPath: defaultConfigPath(),
+    },
     withChangeText(input),
     board.handle,
   ).answer;
@@ -174,6 +181,8 @@ test("names deferred until after a failed board append are retried, including th
   const answer = writeBoard(
     {
       view: PULSE_VIEW_OPERATIONS,
+      quotes: PULSE_QUOTES,
+      settings: PULSE_SETTINGS,
       caller: {
         ...caller,
         transcript: {

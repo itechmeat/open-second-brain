@@ -53,7 +53,7 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { BRAIN_ARTIFACTS_DIR } from "../../../src/core/brain/path-constants.ts";
 import { sha256Hex } from "../../../src/core/integrity/digest.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import { listSnapshotArchive } from "../../helpers/snapshot-archive.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";

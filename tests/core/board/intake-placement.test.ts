@@ -17,6 +17,7 @@
  */
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import {
   CARD_CREATE_KIND,
   CARD_EVIDENCE_KIND,
@@ -61,13 +62,15 @@ function setup(prefix: string): StoreEnv {
   return env;
 }
 
-const queue = (over: Partial<IntakeContext> = {}): IntakeContext => ({
-  channel: "queue",
-  agent: "dream-agent",
-  readable: () => true,
-  boardHost: BOARD_HOST,
-  ...over,
-});
+const queue = (over: Partial<IntakeContext> = {}) =>
+  ({
+    source: OWN_STORE,
+    channel: "queue",
+    agent: "dream-agent",
+    readable: () => true,
+    boardHost: BOARD_HOST,
+    ...over,
+  }) as IntakeContext;
 
 async function source(
   e: StoreEnv,
@@ -89,7 +92,7 @@ const intake = (
 ): IntakeAnswer => intakeCandidates(e.vault, src, items, context);
 
 function cardsOf(e: StoreEnv) {
-  const read = readBoardFold(e.vault);
+  const read = readBoardFold(e.vault, { source: OWN_STORE });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()];
 }
@@ -238,6 +241,7 @@ describe("the echo is refused per candidate (review finding 4)", () => {
     const relayed = item("Rewrite the parser", [quote("rewrite the parser", 0, "user")]);
     const echo = item("Sort the photos", [quote("sort the photos", 1, "assistant")]);
     const answer = intake(e, unread, [relayed, echo], {
+      source: OWN_STORE,
       channel: "mcp",
       agent: "agent-a",
       readable: () => true,
@@ -434,7 +438,10 @@ describe("a late promotion moves no card that left Inbox (review test gaps)", ()
         "expired",
         (e, _id, last) => {
           setSystemTime(new Date(last + 31 * DAY));
-          expect(expireInbox(e.vault, last + 31 * DAY).expired.length).toBe(1);
+          expect(
+            expireInbox(e.vault, last + 31 * DAY, { source: OWN_STORE, boardHost: BOARD_HOST })
+              .expired.length,
+          ).toBe(1);
         },
       ],
     ];

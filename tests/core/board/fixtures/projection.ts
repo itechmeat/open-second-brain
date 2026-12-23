@@ -7,6 +7,8 @@
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
+import { openInstall } from "../../../../src/core/install/index.ts";
 import { BOARD_STREAM } from "../../../../src/core/board/constants.ts";
 import {
   buildBoard,
@@ -27,6 +29,8 @@ import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { runTopicAction } from "../../../../src/core/topics/actions.ts";
 import { evidenceEntry } from "./records.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 /** The read's clock: 2026-06-19 12:00 UTC. */
 export const NOW = new Date("2026-06-19T12:00:00Z");
@@ -132,7 +136,11 @@ export function writeBoard(
   writes: ReadonlyArray<BoardWrite>,
   channel: BoardWriteChannel = "cli",
 ): StoreRecord[] {
-  const answer = writeBoardRecords(vault, writes, { channel });
+  const answer = writeBoardRecords(vault, writes, {
+    source: OWN_STORE,
+    channel,
+    boardHost: BOARD_HOST,
+  });
   if (!("written" in answer)) throw new Error(`refused: ${JSON.stringify(answer)}`);
   return answer.written.map((result) => result.record);
 }
@@ -151,6 +159,7 @@ export function localBoard(
   over: Partial<BuildBoardOptions> = {},
 ): BoardAnswer {
   const answer = buildBoard(vault, {
+    source: OWN_STORE,
     audience: "local",
     readable: () => true,
     now: NOW,
@@ -158,7 +167,7 @@ export function localBoard(
     project: null,
     captureProject: null,
     ...over,
-  });
+  } as BuildBoardOptions);
   if ("refused" in answer) throw new Error(`refused: ${answer.refused}`);
   return answer;
 }

@@ -3,7 +3,7 @@
  * "Silent view writer"; task 2.7).
  *
  * Doctor on every machine reports a view writer that has published
- * nothing in the view for {@link VIEW_WRITER_SILENCE_DAYS} days: no render
+ * nothing in the view for `VIEW_WRITER_SILENCE_DAYS` days: no render
  * record and no idle heartbeat (`view-pass`) since the later of its last
  * publication and the record that gave it the role. The view's pages then
  * go stale, though no data is lost, and the finding names the command that
@@ -24,16 +24,31 @@ import { prepareRecords } from "../../store/fold.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { inspectStore } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot, shardMonth } from "../../store/store-paths.ts";
-import {
-  VIEW_PASS_KIND,
-  VIEW_RENDER_KIND,
-  VIEW_WRITER_HERE_COMMAND,
-  VIEW_WRITER_SILENCE_DAYS,
-  VIEW_WRITER_SILENCE_MS,
-} from "../../view/constants.ts";
-import { foldViewWriter, VIEW_WRITER_KINDS } from "../../view/writer-fold.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorFindings,
+  DoctorViewPort,
+  StoreSideCheckContext,
+  StoreSideDoctorCheck,
+} from "./check.ts";
+
+/** Refuse a pass whose caller left out what this check reads the role with; its own run is fail-soft. */
+export function requireViewWriterReads(policy: Partial<DoctorViewPort>, consumer: string): void {
+  requirePolicyOperations(policy, ["foldViewWriter"], consumer);
+  requireOperationFacts(
+    policy,
+    [
+      "VIEW_WRITER_KINDS",
+      "VIEW_PASS_KIND",
+      "VIEW_RENDER_KIND",
+      "VIEW_WRITER_HERE_COMMAND",
+      "VIEW_WRITER_SILENCE_DAYS",
+      "VIEW_WRITER_SILENCE_MS",
+    ],
+    consumer,
+  );
+}
 
 /** The view writer has published nothing in the view for the silence window. */
 export const VIEW_WRITER_SILENT_CODE = "view-writer-silent";
@@ -55,10 +70,10 @@ function writerActivity(
   const store = inspectStore(root.root);
   if (store === null || !store.partitions.has("shared")) return null;
   const settings = readStreamRecords(store.root, "shared", SETTINGS, {
-    keep: (record) => VIEW_WRITER_KINDS.has(record.kind),
+    keep: (record) => ctx.policy.VIEW_WRITER_KINDS.has(record.kind),
   });
   if (settings.unreadable.length > 0) return null;
-  const state = foldViewWriter(prepareRecords(settings.records).records);
+  const state = ctx.policy.foldViewWriter(prepareRecords(settings.records).records);
   if (state.writer === null || state.since === null) return "none";
   const writer = state.writer;
   const since = state.since;
@@ -66,7 +81,8 @@ function writerActivity(
   const log = readStreamRecords(store.root, "shared", LOG, {
     device: writer,
     month: (month) => month >= fromMonth,
-    keep: (record) => record.kind === VIEW_RENDER_KIND || record.kind === VIEW_PASS_KIND,
+    keep: (record) =>
+      record.kind === ctx.policy.VIEW_RENDER_KIND || record.kind === ctx.policy.VIEW_PASS_KIND,
   });
   if (log.unreadable.length > 0) return null;
   const published = prepareRecords(log.records).records.findLast(
@@ -90,15 +106,15 @@ export const viewWriterCheck: StoreSideDoctorCheck = {
     if (activity === null || activity === "none") return;
     const { writer, since, published } = activity;
     const lastMs = parseHlc((published ?? since).hlc)!.physical;
-    if (ctx.now.getTime() - lastMs <= VIEW_WRITER_SILENCE_MS) return;
+    if (ctx.now.getTime() - lastMs <= ctx.policy.VIEW_WRITER_SILENCE_MS) return;
     out.issues.push({
       severity: "warning",
       code: VIEW_WRITER_SILENT_CODE,
       message:
         `the view writer ${writer} has published nothing in the human view since ` +
-        `${new Date(lastMs).toISOString()} (more than ${VIEW_WRITER_SILENCE_DAYS} days), so the ` +
+        `${new Date(lastMs).toISOString()} (more than ${ctx.policy.VIEW_WRITER_SILENCE_DAYS} days), so the ` +
         "view pages are going stale; no data is lost. If that machine should no longer render " +
-        `the view, run \`${VIEW_WRITER_HERE_COMMAND}\` on the one that should (add --force when ` +
+        `the view, run \`${ctx.policy.VIEW_WRITER_HERE_COMMAND}\` on the one that should (add --force when ` +
         `${writer} is unreachable)`,
     } satisfies DoctorIssue);
   },

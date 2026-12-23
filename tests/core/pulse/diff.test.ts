@@ -14,7 +14,6 @@ import { recordMs } from "../../../src/core/pulse/fold.ts";
 import { PULSE_STRINGS } from "../../../src/core/pulse/i18n.ts";
 import type { PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
@@ -40,7 +39,8 @@ import {
   reopenRec,
   slotRec,
 } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);

@@ -1,0 +1,330 @@
+{
+  "layer": "domain",
+  "tier": 2,
+  "allow": [
+    "core/brain/policy",
+    "core/brain/secrets",
+    "core/claims",
+    "core/fs",
+    "core/integrity",
+    "core/paths",
+    "core/rules",
+    "core/search",
+    "core/store-engine",
+    "core/text"
+  ],
+  "exceptions": [
+    {
+      "imports": "core/audit/attestation/store-facts.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/continuity/store.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/continuity/types.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/lineage/ledger.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/audit/metrics.ts",
+      "until": "core/audit claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/freeze-marker.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/idempotency-ledger.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/ledger-shards.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/log-jsonl.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/log.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/path-constants.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/sync-lockfile.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/types.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/vault-identity.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/vault-seed.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/yaml-parse.ts",
+      "until": "core/text claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/fs-atomic.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/fs-lock.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/migration-gate.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/origin-channel.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/path-safety.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/record-path.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/reliability/audit.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/shell-quote.ts",
+      "until": "core/text claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/snapshots/snapshot-gate.ts",
+      "until": "core/snapshots claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/snapshots/snapshot.ts",
+      "until": "core/snapshots claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sqlite-close.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sqlite-file-set.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/layout.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/machine-state-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/machine-state.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/surfaces.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/appender.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/compare.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/constants.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/device-retirement.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/dual-write-records.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/dual-write.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/envelope.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-pinned.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-preferences.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-settings.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold-signals.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fold.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/freeze-gate.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/gc-hint.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/holder-liveness.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/lane-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/lane-raw.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/lane-records.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/legacy-tree.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/local-lock.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/migration-availability.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/newest-records.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/operation-privacy.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/preference-fields.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/private-region.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/process-lock.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/read/signals.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/read/stream-read.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/reference-privacy.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/relocation-target.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/removal-marker.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/seen-shards.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/shard-list.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/state-digest.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-only.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-open.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-relocation.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-write.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/switch-facts.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/strings.ts",
+      "until": "core/text claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/types.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault-adapter/vault-binding.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault-unexaminable.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    }
+  ]
+}

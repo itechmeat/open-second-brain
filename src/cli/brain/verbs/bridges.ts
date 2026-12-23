@@ -62,11 +62,6 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
 
-  const { resolveSearchConfig, Store } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "store");
   try {
     if (action === "accept") {
       const { acceptBridge } = await (
@@ -149,6 +144,11 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
       return 2;
     }
 
+    const { resolveSearchConfig, Store } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "store");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

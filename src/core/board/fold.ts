@@ -74,7 +74,7 @@
 import type { Authority, StorePartition } from "../store/constants.ts";
 import type { RecordBody, StoreRecord } from "../store/envelope.ts";
 import { isAuthority, prepareRecords } from "../store/fold.ts";
-import { foldTopics, type TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import {
   BOARD_CLAIM_STALE_MS,
   BOARD_DONE_KIND,
@@ -157,6 +157,7 @@ import type {
   BoardHistoryEntry,
   BoardPlacedRecord,
   BoardPlacement,
+  BoardTopicFold,
   FoldBoardOptions,
   HistoryOutcome,
 } from "./fold-types.ts";
@@ -172,6 +173,7 @@ export type {
   BoardPlacedRecord,
   BoardPlacement,
   BoardProposal,
+  BoardTopicFold,
   FoldBoardOptions,
   HistoryOutcome,
 } from "./fold-types.ts";
@@ -657,13 +659,26 @@ class BoardFolder implements CardContext {
   }
 }
 
+/** The topics among `placed`; a record of another kind changes nothing in them. */
+export function topicsOfPlaced(
+  placed: ReadonlyArray<BoardPlacedRecord>,
+  foldTopics: BoardTopicFold["foldTopics"],
+): TopicFold {
+  return foldTopics(
+    placed.map((p) => p.record),
+    {
+      privateIds: new Set(placed.filter((p) => p.partition === "private").map((p) => p.record.id)),
+    },
+  );
+}
+
 /**
  * Fold this device's placed `board` records (and the `topics` records of
  * the same read, for a topic's status) into the board (design D1 to D3).
  */
 export function foldBoard(
   placedRecords: Iterable<BoardPlacedRecord>,
-  options: FoldBoardOptions = {},
+  options: FoldBoardOptions,
 ): BoardFold {
   const placed = [...placedRecords];
   const partitionsOf = new Map<string, Set<StorePartition>>();
@@ -672,13 +687,7 @@ export function foldBoard(
     held.add(partition);
     partitionsOf.set(record.id, held);
   }
-  const privateIds = new Set(
-    placed.filter((p) => p.partition === "private").map((p) => p.record.id),
-  );
-  const topics = foldTopics(
-    placed.map((p) => p.record),
-    { privateIds },
-  );
+  const topics = topicsOfPlaced(placed, options.foldTopics);
   const { records } = prepareRecords(placed.map((p) => p.record));
   const folder = new BoardFolder(topics, options);
   for (const record of records) {

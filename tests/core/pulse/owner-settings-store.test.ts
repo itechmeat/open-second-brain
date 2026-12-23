@@ -1,3 +1,4 @@
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The pulse board's owner settings are written to the store the board was
@@ -9,11 +10,19 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * here by the one module the check reads it through: its first answer is
  * the real one, and the configuration names the other store from then on.
  */
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
+import type { PulseSettingsOperations } from "../../../src/core/pulse/settings-operations.ts";
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 
 import { pulseWrite } from "../../../src/core/pulse/handler.ts";
-import { writePulseProjectName } from "../../../src/core/pulse/project-names.ts";
-import { writePulseProjectOrder } from "../../../src/core/pulse/project-order.ts";
+import {
+  clearPulseProjectName,
+  writePulseProjectName,
+} from "../../../src/core/pulse/project-names.ts";
+import {
+  clearPulseProjectOrder,
+  writePulseProjectOrder,
+} from "../../../src/core/pulse/project-order.ts";
 import { refreshPulse } from "../../../src/core/pulse/snapshot.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { readStreamRecords } from "../../../src/core/store/read/stream-read.ts";
@@ -22,7 +31,7 @@ import { withDeviceId } from "../../helpers/device-id.ts";
 import { makeTestStore, type TestStore } from "../../helpers/test-store.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const PROTECTION = "../../../src/core/store/read/protection-store.ts";
 const DEVICE = "dev-a";
@@ -96,7 +105,7 @@ describe("a switch of the configuration between the check and the write", () => 
     await switchAfterTheCheck();
     const written = withDeviceId(DEVICE, () =>
       writePulseProjectOrder(handle, [id], {
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         vault: null,
         agent: "owner",
         configPath: defaultConfigPath(),
@@ -114,12 +123,46 @@ describe("a switch of the configuration between the check and the write", () => 
       writePulseProjectName(handle, "my-app", "My App", {
         vault: null,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         configPath: defaultConfigPath(),
       }),
     );
     expect(written.kind).toBe("saved");
     expect(settingsOf(a.root).map((r) => r.body["entry"])).toEqual(["my-app My App"]);
     expect(settingsOf(b.root)).toEqual([]);
+  });
+});
+
+describe("what a board writer hands the settings writes", () => {
+  test("the operation of dream's day check raises, and no writer of names or order calls it", async () => {
+    const id = boardOfA();
+    const contexts: Array<{ readonly forgetDreamOwnerCheck: () => void }> = [];
+    const settings: PulseSettingsOperations = {
+      ...PULSE_SETTINGS,
+      setBrainSetting: (ctx, name, value) => {
+        contexts.push(ctx);
+        return PULSE_SETTINGS.setBrainSetting(ctx, name, value);
+      },
+      unsetBrainSetting: (ctx, name) => {
+        contexts.push(ctx);
+        return PULSE_SETTINGS.unsetBrainSetting(ctx, name);
+      },
+      writeStoreSettingEntries: (ctx, changes) => {
+        contexts.push(ctx);
+        return PULSE_SETTINGS.writeStoreSettingEntries(ctx, changes);
+      },
+    };
+    const ctx = { vault: null, agent: "owner", configPath: defaultConfigPath(), settings };
+    const kinds = withDeviceId(DEVICE, () => [
+      writePulseProjectOrder(handle, [id], ctx).kind,
+      clearPulseProjectOrder(handle, ctx).kind,
+      writePulseProjectName(handle, "my-app", "My App", ctx).kind,
+      clearPulseProjectName(handle, "my-app", ctx).kind,
+    ]);
+    expect(kinds).toEqual(["saved", "cleared", "saved", "cleared"]);
+    expect(contexts).toHaveLength(4);
+    for (const written of contexts) {
+      expect(written.forgetDreamOwnerCheck).toThrow(MissingOperationError);
+    }
   });
 });

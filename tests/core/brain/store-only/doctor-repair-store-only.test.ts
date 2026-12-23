@@ -12,7 +12,7 @@
  * (`doctor/store-side-pass.ts`) and reports no preference finding to
  * repair.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -26,6 +26,7 @@ import {
   setOriginChannel,
 } from "../../../../src/core/origin-channel.ts";
 import { storeMemoryPageAt } from "../../../../src/core/rules/memory-pages.ts";
+import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
 import {
   loadPreference,
@@ -45,6 +46,7 @@ import {
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let bench: MigrationBench | null = null;
@@ -83,6 +85,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: true,
@@ -101,6 +104,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -115,6 +119,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -170,6 +175,7 @@ test("a held private preference stays private when its evidence is pruned", () =
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -224,6 +230,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -232,6 +239,51 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   });
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+  // The finding stands, so the outcome names the fix it did not make.
+  expect(out.leftForLater?.map((f) => f.target)).toEqual([
+    "Brain/preferences/pref-gamma.md::_evidenced_by::sig-never-existed",
+  ]);
+});
+
+test("a stored preference another process holds is left for a later run", () => {
+  bench = makeMigrationBench("o2b-doctor-repair-held-");
+  const { vault } = bench;
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
+  const ports = { policy: testRulePolicy, platformDirsEnv: processDirsEnv() };
+  writePreference(
+    vault,
+    {
+      slug: "gamma",
+      topic: "gamma",
+      principle: "rule",
+      created_at: "2026-05-14T10:00:00Z",
+      unconfirmed_until: "2026-05-28T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: ["[[sig-never-existed]]"],
+    },
+    { ...ports, configPath: defaultConfigPath() },
+  );
+  const page = preferencePath(vault, "gamma");
+  const lock = acquireLockSync(
+    testRulePolicy.preferenceLockTarget(page, "gamma", true, ports.platformDirsEnv),
+  );
+  try {
+    const out = applyRepair(vault, {
+      ...ports,
+      searchOperations,
+      readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
+    expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
+    expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+  } finally {
+    lock.release();
+  }
 });
 
 const PROSE_RULE = {
@@ -267,6 +319,7 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     env: process.env,
     dryRun: false,
@@ -358,6 +411,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -499,6 +553,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -568,4 +623,106 @@ test("a retired rule keeps its list, prose and Retired section through a rollbac
   // The same page, up to the final newline the file writer adds.
   expect(after.trimEnd()).toBe(before.trimEnd());
   expect(originBullets(after)).toEqual(["- [[sig-a]]"]);
+});
+
+/** The options of an applying repair whose `now` is read once, between the plan and the first write. */
+function repairWithStep(afterPlan: () => void, policy: typeof testRulePolicy = testRulePolicy) {
+  return {
+    searchOperations,
+    policy,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
+    protectToOwner: restrictToOwner,
+    env: process.env,
+    dryRun: false,
+    configPath: defaultConfigPath(),
+    get now() {
+      afterPlan();
+      return new Date("2026-07-18T12:00:00Z");
+    },
+  };
+}
+
+/** A rule whose one evidence link is dead, on a switched machine with a peer's shard. */
+function deadEvidenceBesidePeer(prefix: string): { vault: string; peerShard: string } {
+  bench = makeMigrationBench(prefix);
+  const { vault } = bench;
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
+  writePreference(
+    vault,
+    { ...PROSE_RULE, slug: "gamma", evidenced_by: ["[[sig-never-existed]]"] },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
+  );
+  const peerShard = appendRecord(openStore({ root: bench.storeRoot, device: "dev-b" }), {
+    partition: "shared",
+    stream: "events",
+    kind: SIGNAL_STATE_KIND,
+    agent: "u",
+    body: { authority: "human", signal: "sig-elsewhere", fields: { topic: "elsewhere" } },
+  }).path;
+  readStoreEntities();
+  const preview = applyRepair(vault, {
+    ...repairWithStep(() => {}),
+    dryRun: true,
+  });
+  // The repair is planned: what follows judges the write, not the plan.
+  expect(preview.applied.map((f) => f.target)).toContain(
+    "Brain/preferences/pref-gamma.md::_evidenced_by::sig-never-existed",
+  );
+  return { vault, peerShard };
+}
+
+test("a shard lost between the plan and the write leaves the evidence alone", () => {
+  const { vault, peerShard } = deadEvidenceBesidePeer("o2b-doctor-repair-late-gap-");
+  let steps = 0;
+  const out = applyRepair(
+    vault,
+    repairWithStep(() => {
+      steps += 1;
+      rmSync(peerShard);
+    }),
+  );
+  expect(steps).toBe(1);
+  expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
+  expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
+  expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+});
+
+test("a rule another machine changes while its repair is derived keeps that change", () => {
+  const { vault } = deadEvidenceBesidePeer("o2b-doctor-repair-second-writer-");
+  const theirs = ["[[sig-never-existed]]", "[[sig-elsewhere]]"];
+  let planned = false;
+  let arrived = 0;
+  const policy: typeof testRulePolicy = {
+    ...testRulePolicy,
+    collectAllBasenames: (...args) => {
+      const names = testRulePolicy.collectAllBasenames(...args);
+      if (planned && arrived === 0) {
+        arrived += 1;
+        appendRecord(openStore({ root: bench!.storeRoot, device: "dev-b" }), {
+          partition: "shared",
+          stream: "events",
+          kind: "preference-set",
+          agent: "u",
+          body: { authority: "agent", preference: "pref-gamma", fields: { evidenced_by: theirs } },
+        });
+      }
+      return names;
+    },
+  };
+  const out = applyRepair(
+    vault,
+    repairWithStep(() => {
+      planned = true;
+    }, policy),
+  );
+  expect(arrived).toBe(1);
+  expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
+  expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
+  expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(theirs);
 });

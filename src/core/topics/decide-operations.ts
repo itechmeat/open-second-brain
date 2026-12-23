@@ -14,29 +14,16 @@
  * belong to the executor at take time (`decision-executor.ts`).
  */
 
-import { DREAM_WORK_LIFE_OVER_NOTE } from "../dream/queue/constants.ts";
-import type { DreamWorkItem } from "../dream/queue/fold.ts";
-import {
-  registerDreamWorkOperation,
-  type DreamWorkContext,
-  type DreamWorkInput,
-  type DreamWorkReads,
-} from "../dream/queue/operations.ts";
-import {
-  readDreamWork,
-  readDreamWorkAt,
-  readDreamWorkLater,
-  type ProduceSpec,
-} from "../dream/queue/queue.ts";
-import "../dream/queue/rollup-work.ts";
-import { dreamWorkInputHash } from "../dream/queue/records.ts";
-import type { DreamWorkState } from "../dream/queue/fold.ts";
-import {
-  EVENT_KIND_OPTIONS,
-  TOPIC_DECISION_LIMITS,
-  TOPIC_SAME_QUESTIONS,
-  TOPIC_USE_QUESTION_VERSION,
-} from "../decision-model/questions-topics.ts";
+import type {
+  DreamWorkContext,
+  DreamWorkInput,
+  DreamWorkItem,
+  DreamWorkOperation,
+  DreamWorkReads,
+  ProduceSpec,
+} from "../dream/index.ts";
+import type { ClosedOperation } from "../decision-model/index.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import {
   LOG_EVENT_KIND,
   SETTING_TOPIC_MIN_RECORDS,
@@ -60,9 +47,14 @@ import {
   type CatchUpTails,
   type ViewCatchUp,
 } from "../store/catch-up.ts";
-import { isTopicPlanningInput, topicCandidates, type TopicCandidate } from "./candidates.ts";
+import {
+  isTopicPlanningInput,
+  signalStanding,
+  topicCandidates,
+  type SignalStanding,
+  type TopicCandidate,
+} from "./candidates.ts";
 import { TOPIC_ROUTE_LIFE } from "./constants.ts";
-import { DECIDE_ASKS } from "./decide-questions.ts";
 import { decisionTitlesOfCatchUp } from "./decision-titles.ts";
 import { foldTopics, type TopicFold, type TopicState } from "./fold.ts";
 import {
@@ -72,149 +64,41 @@ import {
   type PlanSettings,
   type TopicPlan,
 } from "./plan.ts";
-import { judgedHistoryNotes } from "./verdict-writes.ts";
 import {
+  closedAnswerRejection,
+  DECIDE_ASKS,
   itemIdOf,
   TOPIC_WORDING_OPERATION,
   TOPIC_WORDING_PROMPT,
+  TOPIC_WORK_MEMBERS,
   wordingInput,
   wordingInputHash,
   wordingRejection,
+  type TopicQuestionOperations,
+  loadTopicWorkOperations,
+  type TopicWorkOperations,
   type WordingGroup,
-} from "./wording-operation.ts";
-import type { TopicVerdictBody, TopicVerdicts } from "./verdicts.ts";
-
-// ----- Names -------------------------------------------------------------
-
-export {
-  CLOSED_OPERATIONS,
-  isClosedOperation,
-  operationOfUse,
-  THRESHOLD_NAME,
-  useOfOperation,
-  type ClosedOperation,
-  type ClosedUse,
-} from "../decision-model/topic-operation-vocabulary.ts";
+} from "./decide-questions.ts";
 import {
-  CLOSED_OPERATIONS,
-  useOfOperation,
-  type ClosedOperation,
-  type ClosedUse,
-} from "../decision-model/topic-operation-vocabulary.ts";
+  judgedHistoryNotes,
+  standingAsVerdicts,
+  standingVerdicts,
+  type StandingVerdicts,
+} from "./verdicts.ts";
 
-/** The effect marker of an answer that decided nothing (design D5). */
-export const ABSTAINED = "abstained";
-/** Effect markers of decisions that write no record of their own (design D2). */
-export const STANDING_MARK = Object.freeze({
-  veto: "veto",
-  /** An approved group that waits for its wording (change `dream-launched-agent`). */
-  approved: "approved",
-  none: "none",
-  same: "same",
-  different: "different",
-});
-
-// ----- Answer values -------------------------------------------------------
-
-/** The value of an answer to a choice question. */
-export interface ChoiceAnswerValue {
-  readonly choice: string;
-  /** The probability of the chosen option; absent when the answerer gave none. */
-  readonly confidence?: number;
-  readonly provider: string;
-  readonly model: string;
-  /** The threshold the answerer's configuration applies to this model (absent: built-in). */
-  readonly threshold?: number;
-}
-
-/** The value of an answer to a yes-or-no question: the probability of yes. */
-export interface ProbabilityAnswerValue {
-  readonly p: number;
-  readonly provider: string;
-  readonly model: string;
-  readonly threshold?: number;
-}
-
-const CHOICE_OPERATIONS: ReadonlySet<string> = new Set([
-  "topic-route",
-  "topic-same",
-  "event-kind",
-  "question-resolved",
-]);
-
-/** Whether `operation` is answered with a choice (else with a probability). */
-export function isChoiceOperation(operation: string): boolean {
-  return CHOICE_OPERATIONS.has(operation);
-}
-
-function isUnit(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
-}
-
-/** Why `value` is not an answer to `item`, or `null`. */
-export function closedAnswerRejection(value: unknown, item: DreamWorkItem): string | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return "the answer must be an object";
-  }
-  const v = value as Record<string, unknown>;
-  if (typeof v["provider"] !== "string" || v["provider"] === "") return "missing provider";
-  if (typeof v["model"] !== "string" || v["model"] === "") return "missing model";
-  if (v["threshold"] !== undefined && !isUnit(v["threshold"])) {
-    return "threshold must be a probability";
-  }
-  if (isChoiceOperation(item.body.operation)) {
-    const options = item.body.answer_schema["options"];
-    if (typeof v["choice"] !== "string") return "missing choice";
-    if (!Array.isArray(options) || !options.includes(v["choice"])) {
-      return `the choice ${v["choice"]} is not one of the item's options`;
-    }
-    if (v["confidence"] !== undefined && !isUnit(v["confidence"])) {
-      return "confidence must be a probability";
-    }
-    return null;
-  }
-  if (!isUnit(v["p"])) return "p must be a probability";
-  return null;
-}
+export type { ClosedOperation, ClosedUse } from "../decision-model/index.ts";
 
 // ----- The state questions are asked about ------------------------------------
 
-/**
- * Verdicts that hold in every later pass with no record of their own
- * (design D2): read from finished items of the queue.
- */
-export interface StandingVerdicts {
-  /** Records a confident `none` route keeps free. */
-  readonly none: ReadonlyMap<string, TopicVerdictBody>;
-  /** Group keys a `topic-new` answer vetoed. */
-  readonly vetoes: ReadonlyMap<string, TopicVerdictBody>;
-  /** Group key to how many members the group had when it was vetoed. */
-  readonly vetoSizes: ReadonlyMap<string, number>;
-  /** Group keys a `topic-new` answer approved, whose topic waits for its wording. */
-  readonly approvals: ReadonlyMap<string, TopicVerdictBody>;
-  /** Pair hints from `topic-same` answers, the newest per pair. */
-  readonly same: TopicVerdicts["sameTopics"];
-  /**
-   * Records whose routing question ended undecided: dropped at the end of
-   * its life, or answered too unsure to decide (abstained).
-   */
-  readonly expired: ReadonlySet<string>;
-}
-
-export const NO_STANDING: StandingVerdicts = {
-  none: new Map(),
-  vetoes: new Map(),
-  vetoSizes: new Map(),
-  approvals: new Map(),
-  same: [],
-  expired: new Set(),
-};
-
 /** What every closed question is built from: one read of the store. */
 export interface TopicQuestionState {
+  /** What the questions of this state are made with. */
+  readonly operations: TopicQuestionOperations;
   readonly fold: TopicFold;
   readonly candidates: ReadonlyArray<TopicCandidate>;
   readonly byId: ReadonlyMap<string, TopicCandidate>;
+  /** How the signal captures of the read stand: an item derived from one follows it. */
+  readonly signals: SignalStanding;
   readonly settings: PlanSettings;
   /** Shared `note` log events no stored history verdict judges yet. */
   readonly notes: ReadonlyArray<{
@@ -227,146 +111,6 @@ export interface TopicQuestionState {
   readonly plan: TopicPlan;
   /** The moment the state is read for: records dated after it are future-dated. */
   readonly nowMs: number;
-}
-
-/** The verdict body of an answer value. */
-export function verdictOfAnswer(
-  use: ClosedUse,
-  value: { readonly provider: string; readonly model: string },
-  confidence: number,
-): TopicVerdictBody {
-  return {
-    use,
-    model: value.model,
-    provider: value.provider,
-    version: TOPIC_USE_QUESTION_VERSION[use],
-    mode: "enforce",
-    confidence,
-  };
-}
-
-/**
- * The standing verdicts of the queue's finished closed items: about each
- * subject the one settled last stands. They are read in the order they
- * were settled, not in the queue's order: an asking again sorts after
- * the bare asking of a later input, so the queue's order would let an
- * older verdict replace a newer one.
- */
-export function standingVerdicts(state: DreamWorkState): StandingVerdicts {
-  const none = new Map<string, TopicVerdictBody>();
-  const vetoes = new Map<string, TopicVerdictBody>();
-  const vetoSizes = new Map<string, number>();
-  const approvals = new Map<string, TopicVerdictBody>();
-  const same = new Map<string, TopicVerdicts["sameTopics"][number]>();
-  const expired = new Set<string>();
-  const settled = [...state.items.values()]
-    .filter((item) => item.settled_seq !== null)
-    .toSorted((a, b) => a.settled_seq! - b.settled_seq!);
-  for (const item of settled) {
-    if (
-      item.state === "closed" &&
-      item.body.operation === "topic-route" &&
-      item.closed?.note === DREAM_WORK_LIFE_OVER_NOTE
-    ) {
-      expired.add(item.body.subject);
-      continue;
-    }
-    if (item.state !== "finished" || item.answer === null || item.applied === null) continue;
-    const mark = item.applied.effects[0];
-    const value = item.answer.value as Record<string, unknown>;
-    const op = item.body.operation;
-    if (op === "topic-route") {
-      // A later answer for the record replaces an earlier one. An answer
-      // too unsure to decide (abstained) ends the question as its life's
-      // end does: the record is free to group, and is not asked again.
-      if (mark === STANDING_MARK.none) {
-        none.set(item.body.subject, verdictOfAnswer("topic_route", value as never, conf(value)));
-        expired.delete(item.body.subject);
-      } else if (mark === ABSTAINED) {
-        expired.add(item.body.subject);
-      } else {
-        none.delete(item.body.subject);
-        expired.delete(item.body.subject);
-      }
-    } else if (op === "topic-new") {
-      vetoes.delete(item.body.subject);
-      approvals.delete(item.body.subject);
-      const verdict = verdictOfAnswer("topic_new", value as never, conf(value));
-      if (mark === STANDING_MARK.veto) {
-        vetoes.set(item.body.subject, verdict);
-        const members = item.body.payload["members"];
-        if (Array.isArray(members)) vetoSizes.set(item.body.subject, members.length);
-      } else if (mark === STANDING_MARK.approved) approvals.set(item.body.subject, verdict);
-    } else if (op === "topic-same") {
-      if (mark !== STANDING_MARK.same && mark !== STANDING_MARK.different) continue;
-      const [a, b] = item.body.subject.split("..") as [string, string];
-      same.set(item.body.subject, {
-        a,
-        b,
-        option: mark,
-        verdict: {
-          ...verdictOfAnswer("topic_same", value as never, conf(value)),
-          version: Number(item.body.prompt_version),
-        },
-      });
-    }
-  }
-  return { none, vetoes, vetoSizes, approvals, same: [...same.values()], expired };
-}
-
-function conf(value: Record<string, unknown>): number {
-  const c = value["confidence"] ?? value["p"];
-  return typeof c === "number" ? c : 0;
-}
-
-/**
- * The merge hints of `topic-same` answers that stand, read from the queue
- * of the store at `root` over `partitions` without writing anything (the
- * topic review, from the brief and from the topic tool).
- */
-export function standingMergeHints(
-  root: string,
-  partitions: ReadonlySet<StorePartition>,
-): TopicVerdicts["sameTopics"] | null {
-  try {
-    const work = readDreamWorkAt(root, partitions);
-    return work.unreadable.length > 0 ? null : standingVerdicts(work).same;
-  } catch {
-    return null;
-  }
-}
-
-/** The standing verdicts as the planner reads them. */
-export function standingAsVerdicts(standing: StandingVerdicts): TopicVerdicts {
-  return {
-    routes: new Map(
-      [...standing.none].map(([record, verdict]) => [
-        record,
-        { topic: null, privateInput: false, verdict },
-      ]),
-    ),
-    kinds: new Map(),
-    vetoes: new Map<
-      string,
-      { readonly verdict: TopicVerdictBody; readonly veto: boolean; readonly members?: number }
-    >([
-      ...[...standing.approvals].map(([key, verdict]) => [key, { verdict, veto: false }] as const),
-      ...[...standing.vetoes].map(([key, verdict]) => {
-        const members = standing.vetoSizes.get(key);
-        return [
-          key,
-          { verdict, veto: true, ...(members !== undefined ? { members } : {}) },
-        ] as const;
-      }),
-    ]),
-    wordings: new Map(),
-    sameTopics: standing.same,
-    resolutions: new Map(),
-    completions: [],
-    hidden: new Map(),
-    kept: new Map(),
-    expiredRoutes: standing.expired,
-  };
 }
 
 /** The shared notes the history question is asked about. */
@@ -401,10 +145,13 @@ function historyNotes(
 /** What a question state holds that depends only on the planning read. */
 type TopicQuestionBase = Pick<
   TopicQuestionState,
-  "fold" | "candidates" | "byId" | "settings" | "notes"
+  "operations" | "fold" | "candidates" | "byId" | "signals" | "settings" | "notes"
 >;
 
-function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
+function topicQuestionBaseOf(
+  planningRead: ViewCatchUp,
+  operations: TopicQuestionOperations,
+): TopicQuestionBase {
   // What a content repair holds in quarantine (a test run's samples) is no
   // candidate, no note and no title: it counts toward no topic.
   const read = withoutQuarantinedRead(planningRead);
@@ -413,7 +160,8 @@ function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
   const fold = foldTopics(records, { privateIds });
   const shared = partitionRecords(read, "shared");
   const settingsFold = foldSettings(shared);
-  const candidates = topicCandidates(records, privateIds, decisionTitlesOfCatchUp(read));
+  const signals = signalStanding(records, privateIds);
+  const candidates = topicCandidates(records, privateIds, decisionTitlesOfCatchUp(read), signals);
   const settings: PlanSettings = {
     minRecords: settingValue(settingsFold, SETTING_TOPIC_MIN_RECORDS) as number,
     minSessions: settingValue(settingsFold, SETTING_TOPIC_MIN_SESSIONS) as number,
@@ -423,9 +171,11 @@ function topicQuestionBaseOf(planningRead: ViewCatchUp): TopicQuestionBase {
     minNoteDays: settingValue(settingsFold, SETTING_TOPIC_MIN_NOTE_DAYS) as number,
   };
   return {
+    operations,
     fold,
     candidates,
     byId: new Map(candidates.map((c) => [c.id, c])),
+    signals,
     settings,
     notes: historyNotes(shared),
   };
@@ -456,6 +206,7 @@ function topicQuestionStateFrom(
         base.settings,
         nowMs,
         standingAsVerdicts(standingNow()),
+        base.signals.captures,
       );
       return kept.plan;
     },
@@ -474,8 +225,9 @@ export function topicQuestionStateOf(
   read: ViewCatchUp,
   nowMs: number,
   standing: StandingVerdicts,
+  operations: TopicQuestionOperations,
 ): TopicQuestionState {
-  return topicQuestionStateFrom(topicQuestionBaseOf(read), nowMs, () => standing);
+  return topicQuestionStateFrom(topicQuestionBaseOf(read, operations), nowMs, () => standing);
 }
 
 /** Whether a planning read is complete: no unreadable shard, no pending body. */
@@ -499,6 +251,7 @@ function completeRead(read: ViewCatchUp): boolean {
  */
 export class TopicQuestionReader {
   readonly #store: StoreHandle;
+  readonly #operations: TopicQuestionOperations;
   readonly #reads: DreamWorkReads | undefined;
   readonly #tails: CatchUpTails = new Map();
   #base: TopicQuestionBase | null = null;
@@ -518,8 +271,9 @@ export class TopicQuestionReader {
   } | null = null;
 
   /** `reads`: the caller's, so the queue fold of each read reads incrementally too. */
-  constructor(store: StoreHandle, reads?: DreamWorkReads) {
+  constructor(store: StoreHandle, operations: TopicQuestionOperations, reads?: DreamWorkReads) {
     this.#store = store;
+    this.#operations = operations;
     this.#reads = reads;
   }
 
@@ -539,7 +293,10 @@ export class TopicQuestionReader {
     // The queue is read now (an incomplete read leaves the state
     // unavailable, as a fresh read does) and folded only when a question
     // reads the standing verdicts: the history question never does.
-    const queue = readDreamWorkLater(this.#store, { now: nowMs, reads: this.#reads });
+    const queue = this.#operations.readDreamWorkLater(this.#store, {
+      now: nowMs,
+      reads: this.#reads,
+    });
     if (queue.unreadable.length > 0) {
       // The planning read is kept, but the base is not built from it: the
       // next read starts afresh, as after an incomplete planning read, so
@@ -547,7 +304,9 @@ export class TopicQuestionReader {
       this.#base = null;
       return null;
     }
-    if (fresh || this.#base === null) this.#base = topicQuestionBaseOf(read);
+    if (fresh || this.#base === null) {
+      this.#base = topicQuestionBaseOf(read, this.#operations);
+    }
     const key = `${queue.finishedKey}/${Math.floor(nowMs / TOPIC_PLAN_KEEP_MS)}`;
     if (this.#kept?.base !== this.#base || this.#kept.key !== key) {
       this.#kept = { base: this.#base, key };
@@ -555,7 +314,7 @@ export class TopicQuestionReader {
     return topicQuestionStateFrom(
       this.#base,
       nowMs,
-      () => standingVerdicts(queue.fold()),
+      () => standingVerdicts(queue.fold(), this.#operations),
       this.#kept,
     );
   }
@@ -576,18 +335,19 @@ function questionReaderKey(store: StoreHandle): string {
 export function readTopicQuestionState(
   store: StoreHandle,
   nowMs: number,
+  operations: TopicQuestionOperations,
   reads?: DreamWorkReads,
 ): TopicQuestionState | null {
   if (reads !== undefined) {
     return reads
-      .memo(questionReaderKey(store), () => new TopicQuestionReader(store, reads))
+      .memo(questionReaderKey(store), () => new TopicQuestionReader(store, operations, reads))
       .read(nowMs);
   }
   const read = catchUpWhere(store, isTopicPlanningInput, () => nowMs);
   if (!completeRead(read)) return null;
-  const queue = readDreamWork(store, { now: nowMs });
+  const queue = operations.readDreamWork(store, { now: nowMs });
   if (queue.unreadable.length > 0) return null;
-  return topicQuestionStateOf(read, nowMs, standingVerdicts(queue));
+  return topicQuestionStateOf(read, nowMs, standingVerdicts(queue, operations), operations);
 }
 
 // ----- Building the questions -----------------------------------------------------
@@ -647,6 +407,7 @@ function holderOf(fold: TopicFold, candidate: TopicCandidate): string | null {
 }
 
 function routeQuestions(state: TopicQuestionState): ClosedQuestion[] {
+  const { TOPIC_DECISION_LIMITS } = state.operations;
   const out: ClosedQuestion[] = [];
   for (const ask of state.plan.asks.routes) {
     const candidate = state.byId.get(ask.record);
@@ -671,6 +432,7 @@ function routeQuestions(state: TopicQuestionState): ClosedQuestion[] {
 }
 
 function newQuestions(state: TopicQuestionState): ClosedQuestion[] {
+  const { TOPIC_DECISION_LIMITS } = state.operations;
   return state.plan.asks.groups.map((group) => {
     const members = group.members.map((id) => state.byId.get(id)!).filter((m) => m !== undefined);
     const oldest = members.reduce((x, y) => (y.at < x.at ? y : x), members[0]!);
@@ -687,6 +449,7 @@ function newQuestions(state: TopicQuestionState): ClosedQuestion[] {
 }
 
 function sameQuestions(state: TopicQuestionState): ClosedQuestion[] {
+  const { TOPIC_SAME_QUESTIONS } = state.operations;
   const active = topicPairsForSame(
     state.fold,
     TOPIC_SAME_QUESTIONS.pairJaccard,
@@ -742,7 +505,7 @@ function kindQuestions(state: TopicQuestionState): ClosedQuestion[] {
       subject: candidate.id,
       occurrence: occurrenceOf(candidate.at, candidate.id),
       input: { text: candidate.text, topic: topicId, title: topic.title },
-      options: [...EVENT_KIND_OPTIONS],
+      options: [...state.operations.EVENT_KIND_OPTIONS],
       private:
         candidate.private ||
         topic.private ||
@@ -761,11 +524,12 @@ export function ownedItemKey(item: { readonly owner: string; readonly id: string
 }
 
 function resolvedQuestions(state: TopicQuestionState): ClosedQuestion[] {
+  const { TOPIC_DECISION_LIMITS } = state.operations;
   const out: ClosedQuestion[] = [];
   // An open question a model derived from a rule (its id is a signal
   // capture's) is a rule re-labelled: the page never shows it, and no
-  // record is asked to resolve it.
-  const rules = new Set(state.candidates.filter((c) => c.kind === "signal").map((c) => c.id));
+  // record is asked to resolve it. A capture the owner rejected counts too.
+  const rules = state.signals.captures;
   for (const candidate of state.candidates) {
     const topicId = holderOf(state.fold, candidate);
     if (topicId === null) continue;
@@ -815,9 +579,13 @@ function milestoneQuestions(state: TopicQuestionState): ClosedQuestion[] {
   for (const topicId of [...state.fold.topics.keys()].toSorted()) {
     const topic = state.fold.topics.get(topicId)!;
     if (topic.mergedInto !== null) continue;
+    // A milestone derived from a signal the owner took back holds its text.
     const milestones = topic.items.filter(
       (item) =>
-        item.kind === "milestone" && item.done === undefined && item.doneProposed === undefined,
+        item.kind === "milestone" &&
+        item.done === undefined &&
+        item.doneProposed === undefined &&
+        !state.signals.forgotten.has(item.id),
     );
     if (milestones.length === 0) continue;
     // Newest first, records dated after the read behind every present one.
@@ -842,6 +610,7 @@ function milestoneQuestions(state: TopicQuestionState): ClosedQuestion[] {
         private:
           topic.private ||
           milestone.private ||
+          state.signals.private.has(milestone.id) ||
           textCarriesPrivateRegion(milestone.text) ||
           shown.some((c) => c.private),
         resources: [],
@@ -877,7 +646,7 @@ const BUILDERS: Readonly<Record<ClosedOperation, (state: TopicQuestionState) => 
 
 /** Every closed question the state asks, in no particular order. */
 export function closedQuestions(state: TopicQuestionState): ClosedQuestion[] {
-  return CLOSED_OPERATIONS.flatMap((op) => BUILDERS[op](state));
+  return state.operations.CLOSED_OPERATIONS.flatMap((op) => BUILDERS[op](state));
 }
 
 /** The question about `subject` the state asks for `operation`, or `null` when none. */
@@ -890,12 +659,21 @@ export function closedQuestion(
 }
 
 /** The hash of a question's input: an item's `input_hash`. */
-export function closedInputHash(question: ClosedQuestion): string {
-  return dreamWorkInputHash(question.input);
+export function closedInputHash(
+  question: ClosedQuestion,
+  operations: Pick<TopicQuestionOperations, "dreamWorkInputHash">,
+): string {
+  return operations.dreamWorkInputHash(question.input);
 }
 
 /** The produce spec of a question. */
-export function closedProduceSpec(question: ClosedQuestion): ProduceSpec {
+export function closedProduceSpec(
+  question: ClosedQuestion,
+  {
+    TOPIC_USE_QUESTION_VERSION,
+    useOfOperation,
+  }: Pick<TopicQuestionOperations, "TOPIC_USE_QUESTION_VERSION" | "useOfOperation">,
+): ProduceSpec {
   const use = useOfOperation(question.operation)!;
   const sources: StorePartition[] = question.private ? ["private"] : ["shared"];
   return {
@@ -925,14 +703,14 @@ export function closedProduceSpec(question: ClosedQuestion): ProduceSpec {
  * the store root and the queue's own snapshot size is not enough to know
  * the store did not change, so the cache lives only for one call stack.
  */
-function currentInput(operation: ClosedOperation) {
+function currentInput(operation: ClosedOperation, operations: TopicQuestionOperations) {
   return (item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null => {
-    const state = readTopicQuestionState(context.store, context.now, context.reads);
+    const state = readTopicQuestionState(context.store, context.now, operations, context.reads);
     if (state === null) return { unavailable: true, input_hash: item.body.input_hash };
     const question = closedQuestion(state, operation, item.body.subject);
     if (question === null) return null;
     return {
-      input_hash: closedInputHash(question),
+      input_hash: closedInputHash(question, operations),
       partition: question.private ? "private" : "shared",
       payload: question.input,
       evidence: question.evidence,
@@ -958,36 +736,46 @@ export function wordingGroups(state: TopicQuestionState): WordingGroup[] {
       group,
       members: members.map((m) => ({ id: m.id, text: m.text })),
       occurrence: occurrenceOf(oldest.at, oldest.id),
-      after: question === undefined ? null : itemIdOf(closedProduceSpec(question)),
+      after:
+        question === undefined
+          ? null
+          : itemIdOf(closedProduceSpec(question, state.operations), state.operations),
     };
   });
 }
 
-registerDreamWorkOperation({
-  name: TOPIC_WORDING_OPERATION,
-  closedPredecessor: "release",
-  appliedBy: "planning",
-  text: true,
-  validate: (answer) => wordingRejection(answer.value),
-  currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
-    const state = readTopicQuestionState(context.store, context.now, context.reads);
-    if (state === null) return { input_hash: item.body.input_hash, partition: "private" };
-    const entry = wordingGroups(state).find((g) => g.group.key === item.body.subject);
-    if (entry === undefined) return null;
-    return {
-      input_hash: wordingInputHash(entry.members),
-      partition: entry.group.private ? "private" : "shared",
-      payload: { ...wordingInput(entry.members), prompt: TOPIC_WORDING_PROMPT },
-      evidence: entry.members.map((m) => m.id).slice(0, 200),
-    };
-  },
-  apply: () => {
-    throw new Error(`${TOPIC_WORDING_OPERATION}: topic planning applies this answer`);
-  },
-});
+/** The wording of a new topic as a work operation. */
+function wordingOperation(operations: TopicQuestionOperations): DreamWorkOperation {
+  return {
+    name: TOPIC_WORDING_OPERATION,
+    closedPredecessor: "release",
+    appliedBy: "planning",
+    text: true,
+    validate: (answer) => wordingRejection(answer.value),
+    currentInput(item: DreamWorkItem, context: DreamWorkContext): DreamWorkInput | null {
+      const state = readTopicQuestionState(context.store, context.now, operations, context.reads);
+      if (state === null) return { unavailable: true, input_hash: item.body.input_hash };
+      const entry = wordingGroups(state).find((g) => g.group.key === item.body.subject);
+      if (entry === undefined) return null;
+      return {
+        input_hash: wordingInputHash(entry.members, operations),
+        partition: entry.group.private ? "private" : "shared",
+        payload: { ...wordingInput(entry.members), prompt: TOPIC_WORDING_PROMPT },
+        evidence: entry.members.map((m) => m.id).slice(0, 200),
+      };
+    },
+    apply: () => {
+      throw new Error(`${TOPIC_WORDING_OPERATION}: topic planning applies this answer`);
+    },
+  };
+}
 
-for (const name of CLOSED_OPERATIONS) {
-  registerDreamWorkOperation({
+/** The closed question `name` as a work operation. */
+function closedOperation(
+  name: ClosedOperation,
+  operations: TopicQuestionOperations,
+): DreamWorkOperation {
+  return {
     name,
     closedPredecessor: "release",
     // A routing question that waits past its life is dropped (spec
@@ -996,9 +784,41 @@ for (const name of CLOSED_OPERATIONS) {
     appliedBy: "planning",
     ask: DECIDE_ASKS[name],
     validate: (answer, item) => closedAnswerRejection(answer.value, item),
-    currentInput: currentInput(name),
+    currentInput: currentInput(name, operations),
     apply: () => {
       throw new Error(`${name}: topic planning applies this answer`);
     },
-  });
+  };
+}
+
+/**
+ * Register the eight operations of the topics, the wording first. Every
+ * surface that reads the work queue calls this before it does; the order
+ * of the registry is the order an executor is offered the operations in,
+ * so a surface registers at the same place among the others each time. An
+ * operation is a function of code alone and takes its store from the
+ * context of the queue, so a name registered already is left as it is and
+ * a server may call this for every request.
+ */
+export function registerTopicWorkOperations(operations: TopicWorkOperations): void {
+  requireOperationFacts(
+    operations,
+    Object.keys(TOPIC_WORK_MEMBERS),
+    "the topic operations of the work queue",
+  );
+  for (const operation of [
+    wordingOperation(operations),
+    ...operations.CLOSED_OPERATIONS.map((name) => closedOperation(name, operations)),
+  ]) {
+    if (operations.dreamWorkOperation(operation.name) === undefined) {
+      operations.registerDreamWorkOperation(operation);
+    }
+  }
+}
+
+/** Load what the topic operations are registered with, and register them. */
+export async function registerTopicWork(): Promise<TopicWorkOperations> {
+  const operations = await loadTopicWorkOperations();
+  registerTopicWorkOperations(operations);
+  return operations;
 }

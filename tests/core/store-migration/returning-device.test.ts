@@ -14,7 +14,7 @@
  * (c, pending again at once while the tree is in the vault, is in
  * cohort-status.test.ts, cohort-doctor.test.ts and removal-silence.test.ts.)
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import {
   afterEach,
@@ -43,6 +43,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
@@ -100,6 +101,7 @@ describe("a device retired by silence comes back on an old release", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

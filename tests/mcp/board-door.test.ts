@@ -6,7 +6,7 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 
-import { BOARD_ACTIONS } from "../../src/core/board/actions.ts";
+import { BOARD_ACTIONS } from "../../src/core/board/constants.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { mcpHarness, type McpHarness } from "../helpers/in-process-mcp.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";

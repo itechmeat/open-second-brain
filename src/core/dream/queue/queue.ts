@@ -22,7 +22,6 @@ import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 
-import { readDeviceId } from "../../config.ts";
 import { appendRecord, appendRecords, type AppendInput } from "../../store/appender.ts";
 import { STORE_PARTITIONS, type StorePartition } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
@@ -39,8 +38,14 @@ import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { DREAM_OWNER_KINDS, type DreamOwner } from "../owner/fold.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { DREAM_OWNER_HERE_COMMAND } from "../owner/constants.ts";
-import type { BoardHost } from "../../paths/index.ts";
-import { assertDreamOwnerOn, recheckDreamOwner } from "../owner/gate.ts";
+import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
+import {
+  assertDreamMayWrite,
+  assertDreamOwnerOn,
+  recheckDreamOwner,
+  requireDreamPlace,
+} from "../owner/gate.ts";
+import type { DreamPlace } from "../place.ts";
 import { withDreamPassLock } from "../owner/owner.ts";
 import {
   DREAM_QUEUE_LOCK,
@@ -71,6 +76,7 @@ import {
   dreamWorkElsewhere,
   dreamWorkOperation,
   dreamWorkTraits,
+  type BoardDreamReads,
   type DreamWorkContext,
   type DreamWorkReads,
 } from "./operations.ts";
@@ -128,7 +134,8 @@ export interface DreamQueue {
   readonly vault: string | null;
   /** Identity written on each record envelope. */
   readonly writer: string;
-  readonly configPath?: string;
+  /** This machine under the config the queue's store was opened with. */
+  readonly place: DreamPlace;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
   /** Owner observed by the live pass; entry points still recheck under their lock. */
@@ -141,6 +148,10 @@ export interface DreamQueue {
   readonly reads?: DreamWorkReads;
   /** The host inputs a board operation needs; absent for a queue that never serves or applies one. */
   readonly boardHost?: BoardHost;
+  /** What a board operation reads of the topics; absent for a queue that never rereads, serves or applies one. */
+  readonly boardTopics?: DreamWorkContext["boardTopics"];
+  /** The prose reader the rollup operation needs; absent for a queue that never serves or applies one. */
+  readonly preferencePageProse?: DreamWorkContext["preferencePageProse"];
 }
 
 /** The queue of `store`; every write passes the owner gate. */
@@ -148,6 +159,7 @@ export function dreamQueueOn(
   store: StoreHandle,
   options: Omit<DreamQueue, "store" | "passOwner">,
 ): DreamQueue {
+  requireDreamPlace(options.place, "dreamQueueOn");
   return { store, ...options };
 }
 
@@ -161,7 +173,25 @@ export function dreamQueueForPass(
   owner: DreamOwner,
   options: Omit<DreamQueue, "store" | "passOwner">,
 ): DreamQueue {
+  requireDreamPlace(options.place, "dreamQueueForPass");
   return { store, ...options, passOwner: owner };
+}
+
+/** What every call of an operation is handed for `queue` at `now`. */
+export function dreamWorkContext(queue: DreamQueue, now: number): DreamWorkContext {
+  return {
+    store: queue.store,
+    vault: queue.vault,
+    now,
+    place: queue.place,
+    work: { dreamWorkInputHash },
+    ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
+    ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
+    ...(queue.boardTopics !== undefined ? { boardTopics: queue.boardTopics } : {}),
+    ...(queue.preferencePageProse !== undefined
+      ? { preferencePageProse: queue.preferencePageProse }
+      : {}),
+  };
 }
 
 // ----- Reading ----------------------------------------------------------
@@ -357,12 +387,15 @@ function entry<T>(
   fn: (step: Step) => T,
   budgetMs: number = DREAM_WORK_LOCK_BUDGET_MS,
 ): T {
+  assertDreamMayWrite(queue.vault);
   const initialOwner = gate(queue);
   const target = join(queue.store.deviceStateDir, DREAM_QUEUE_STATE_DIR, DREAM_QUEUE_LOCK);
   const mutate = () =>
     withQueueLock(
       target,
       () => {
+        // Both may have changed while the locks were waited for.
+        assertDreamMayWrite(queue.vault);
         const owner = recheckDreamOwner(
           {
             status: "owner",
@@ -422,7 +455,8 @@ function gate(queue: DreamQueue): DreamOwner {
     );
   }
   const result = assertDreamOwnerOn(queue.store, {
-    ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
+    vault: queue.vault,
+    place: queue.place,
     ...(queue.now !== undefined ? { now: queue.now } : {}),
   });
   if (result.status !== "owner") throw new DreamQueueUnboundError();
@@ -448,14 +482,7 @@ class Step {
   }
 
   get context(): DreamWorkContext {
-    return {
-      store: this.#queue.store,
-      vault: this.#queue.vault,
-      now: this.now,
-      ...(this.#queue.configPath !== undefined ? { configPath: this.#queue.configPath } : {}),
-      ...(this.#queue.reads !== undefined ? { reads: this.#queue.reads } : {}),
-      ...(this.#queue.boardHost !== undefined ? { boardHost: this.#queue.boardHost } : {}),
-    };
+    return dreamWorkContext(this.#queue, this.now);
   }
 
   get store(): StoreHandle {
@@ -764,13 +791,17 @@ class Step {
   /**
    * Reread the item's input. Returns the item when it still holds; closes
    * it (cancelled when the subject is gone, superseded by a successor
-   * for a changed input) and returns what happened otherwise.
+   * for a changed input) and returns what happened otherwise. A shared
+   * item whose input a private record now stands behind is a changed
+   * input even when its text is the same: the successor is private, so no
+   * executor is handed the text as shared. A device that does not hold
+   * the private partition cancels it.
    */
   recheck(
     item: DreamWorkItem,
   ):
     | { readonly status: "current" }
-    | { readonly status: "cancelled" }
+    | { readonly status: "cancelled"; readonly reason: string }
     | { readonly status: "unavailable" }
     | { readonly status: "superseded"; readonly successor: string } {
     const operation = dreamWorkOperation(item.body.operation);
@@ -778,10 +809,17 @@ class Step {
     const input = operation.currentInput(item, this.context);
     if (input?.unavailable === true) return { status: "unavailable" };
     if (input === null) {
-      this.close(item, "cancelled", "subject gone", null, "agent");
-      return { status: "cancelled" };
+      const reason = "subject gone";
+      this.close(item, "cancelled", reason, null, "agent");
+      return { status: "cancelled", reason };
     }
-    if (input.input_hash === item.body.input_hash) return { status: "current" };
+    const madePrivate = item.partition !== "private" && input.partition === "private";
+    if (madePrivate && !this.store.partitions.has("private")) {
+      const reason = "the input is private now";
+      this.close(item, "cancelled", reason, null, "agent");
+      return { status: "cancelled", reason };
+    }
+    if (input.input_hash === item.body.input_hash && !madePrivate) return { status: "current" };
     const identity = {
       operation: item.body.operation,
       subject: item.body.subject,
@@ -802,7 +840,7 @@ class Step {
     // in one take costs one fold, not one per item. What this step wrote
     // as items is known by id.
     const known = this.#state ?? this.#base();
-    if (known.items.get(successor.id)?.state === "closed") {
+    if (successor.id === item.id || known.items.get(successor.id)?.state === "closed") {
       for (let attempt = 1; ; attempt += 1) {
         const reopened = {
           ...identity,
@@ -815,9 +853,7 @@ class Step {
         }
       }
     }
-    const partition =
-      item.partition === "private" || input.partition === "private" ? "private" : item.partition;
-    this.produce(successor, partition);
+    this.produce(successor, madePrivate ? "private" : item.partition);
     this.close(item, "superseded", "the input changed", successor.id, "agent");
     return { status: "superseded", successor: successor.id };
   }
@@ -1390,9 +1426,7 @@ function answer(step: Step, input: AnswerInput, known?: DreamWorkItem): AnswerRe
       "refused",
       "the input changed while the item was out",
     );
-    return recheck.status === "superseded"
-      ? recheck
-      : { status: "cancelled", reason: "subject gone" };
+    return recheck;
   }
   if (Date.parse(item.lease.expires_at) <= step.now) {
     return refuse("the lease expired before the answer was accepted");
@@ -1418,8 +1452,16 @@ export interface ApplyResult {
   readonly failed: ReadonlyArray<{ readonly item: string; readonly reason: string }>;
 }
 
-/** Apply every accepted answer, in queue order, on the owner's device. */
-export function applyAccepted(queue: DreamQueue): ApplyResult {
+/**
+ * Apply every accepted answer, in queue order, on the owner's device. A
+ * pass hands over what it read of the session logs (`boardReads`), which
+ * each apply finds in its context.
+ */
+export function applyAccepted(
+  queue: DreamQueue,
+  options: { readonly boardReads?: BoardDreamReads } = {},
+): ApplyResult {
+  const { boardReads } = options;
   return entry(queue, (step) => {
     step.settle();
     const applied: string[] = [];
@@ -1436,7 +1478,10 @@ export function applyAccepted(queue: DreamQueue): ApplyResult {
       // Topic planning applies these under its own lock.
       if (operation.appliedBy === "planning") continue;
       try {
-        const effects = operation.apply(item, item.answer, step.context);
+        const effects = operation.apply(item, item.answer, {
+          ...step.context,
+          ...(boardReads !== undefined ? { boardReads } : {}),
+        });
         step.write(item.partition, DREAM_WORK_APPLIED_KIND, {
           item: item.id,
           generation: item.answer.generation,
@@ -1446,6 +1491,7 @@ export function applyAccepted(queue: DreamQueue): ApplyResult {
         });
         applied.push(item.id);
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         failed.push({ item: item.id, reason: err instanceof Error ? err.message : String(err) });
       }
     }
@@ -1932,26 +1978,23 @@ export function queueStatusAt(
 export function queueStatus(
   vault: string | null,
   options: {
-    readonly configPath?: string;
+    readonly place: DreamPlace;
     readonly now?: number;
     readonly withholdPrivate?: boolean;
-  } = {},
+  },
 ): DreamQueueStatus {
-  const context = {
-    vault,
-    ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
-  };
-  if (vault !== null && !isStoreOnly(context)) {
+  const { configPath } = requireDreamPlace(options.place, "queueStatus");
+  if (vault !== null && !isStoreOnly({ vault, configPath })) {
     return {
       available: false,
       reason: "legacy-tree",
       message: "the queue starts when the brain moves to the brain store",
     };
   }
-  const { root } = resolveConfiguredStoreRoot(options.configPath);
+  const { root } = resolveConfiguredStoreRoot(configPath);
   return queueStatusAt(root, {
     ...(options.now !== undefined ? { now: options.now } : {}),
     ...(options.withholdPrivate !== undefined ? { withholdPrivate: options.withholdPrivate } : {}),
-    device: readDeviceId(options.configPath ?? null),
+    device: options.place.readDeviceId(),
   });
 }

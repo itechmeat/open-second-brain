@@ -16,8 +16,11 @@ import { runAutoTransition } from "../../../src/core/store-migration/auto-transi
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { legacyDevices } from "../../../src/core/store-migration/migration-records.ts";
+import { vaultFile } from "../../../src/core/store-migration/transition-watermark.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let fleet: Fleet | null = null;
 afterEach(() => {
@@ -52,6 +55,8 @@ describe("runAutoTransition", () => {
     // Not switched yet: nothing runs.
     expect(
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: c.store(),
         vault: c.vault,
         agent: "t",
@@ -65,6 +70,8 @@ describe("runAutoTransition", () => {
     expect(runMigration(a.vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
     const run = (trigger: "dream" | "session-start") =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -132,6 +139,8 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -163,6 +172,8 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -202,6 +213,8 @@ describe("runAutoTransition", () => {
     }
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -242,6 +255,8 @@ describe("runAutoTransition", () => {
     let clock = Date.UTC(2026, 10, 8, 9, 0, 0);
     const run = (trigger: "dream" | "session-start" = "dream") =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -289,6 +304,8 @@ describe("runAutoTransition", () => {
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",
@@ -317,12 +334,14 @@ describe("runAutoTransition", () => {
       });
     }
     // A machine switched before the migration recorded a watermark.
-    rmSync(join(migrationDir(a.store()), "transition-watermark.json"), { force: true });
+    rmSync(join(migrationDir(a.store()), vaultFile("transition-watermark", a.vault)));
     const rel = "Brain/inbox/2026-11-08-unwatched.md";
     a.write(rel, SIGNAL("sig-unwatched"));
     settle();
     const run = () =>
       runAutoTransition({
+        at: migrationSite(),
+        preferenceText: MIGRATION_HOST.preferenceText,
         store: a.store(),
         vault: a.vault,
         agent: "t",

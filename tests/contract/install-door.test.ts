@@ -116,7 +116,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./init.ts": ["bootstrapBrain"],
   },
   store: {
-    "./init-store.ts": ["ensureBrainStore"],
+    "./init-store.ts": ["ensureBrainStore", "requireNewBrainClaims"],
   },
   boardHost: {
     "./board-host.ts": ["BOARD_HOST"],

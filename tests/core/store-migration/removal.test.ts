@@ -5,7 +5,7 @@
  * closed, the dated device-local archive, the doctor naming devices still
  * on the legacy layout, and a legacy directory that comes back.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawn } from "node:child_process";
@@ -41,12 +41,11 @@ import {
   migrationGatePath,
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { migrateStore, removeLegacy, rollback } from "./fixtures/outcome.ts";
+import { migrateStore, removeLegacy, rollback, removeLegacyTree } from "./fixtures/outcome.ts";
 import { MigrationGateBusyError } from "../../../src/core/store-migration/quiesce.ts";
 import {
   LEGACY_ARCHIVE_DIR,
   readRemovalInProgress,
-  removeLegacyTree,
 } from "../../../src/core/store-migration/removal.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { readRemovalMarker, sameVaultPath } from "../../../src/core/rules/gates/legacy-archive.ts";
@@ -61,7 +60,9 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -106,6 +107,7 @@ function doctorWarningCodes(vault: string): string[] {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -140,6 +142,7 @@ describe("removing the legacy tree", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -173,6 +176,7 @@ describe("removing the legacy tree", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -190,7 +194,10 @@ describe("removing the legacy tree", () => {
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     setSilenceDays(a, 0);
     // dev-c's shard is 60 days old: off the 30-day roster, still in the cohort.
-    const devices = planMigrationDryRun(a.vault).devices;
+    const devices = planMigrationDryRun(a.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    }).devices;
     expect(devices.cohort.map((d) => d.device)).toContain("dev-c");
     expect(devices.roster).not.toContain("dev-c");
     retire(a, "dev-b");
@@ -283,6 +290,7 @@ describe("removing the legacy tree", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -362,7 +370,11 @@ describe("removing the legacy tree", () => {
     a.use();
     expect(runMigration(a.vault, FAST).ok).toBe(true);
     const journal = join(migrationDir(a.store()), "removal.json");
-    const other = { vault: join(fleet.parent, "other-vault"), at: "x", archive: "y" };
+    const other = {
+      vault: join(fleet.parent, "other-vault"),
+      at: "2026-11-08T10:00:00.000Z",
+      archive: join(fleet.parent, "legacy-archive", "2026-11-08T10-00-00-000Z"),
+    };
     writeFileSync(journal, `${JSON.stringify(other)}\n`);
     expect(() => removeLegacy(a.vault, { force: true })).toThrow(/unfinished/);
     expect(readRemovalInProgress(a.store())?.vault).toBe(other.vault);
@@ -669,6 +681,7 @@ describe("two first machines", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -687,6 +700,7 @@ describe("two first machines", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -714,6 +728,7 @@ describe("two first machines", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

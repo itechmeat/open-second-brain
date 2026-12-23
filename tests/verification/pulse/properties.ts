@@ -12,7 +12,7 @@
  */
 import fc from "fast-check";
 
-import type { FoldedItem, PulseFold } from "../../../src/core/pulse/fold.ts";
+import type { FoldedItem, PulseFold } from "../../../src/core/pulse/index.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
   ITEM_IDS,

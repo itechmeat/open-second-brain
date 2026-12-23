@@ -8,16 +8,14 @@
  * its file declares.
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 
-import { tempDirs } from "../helpers/temp-dir.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 
 setDefaultTimeout(60_000);
-const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "rules", "index.ts");
 
 interface Forwarded {
@@ -132,35 +130,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   },
   "./gates/view-guard.ts": {
     values: ["inVault", "isInViewFolder", "viewFolderRefusalFor", "viewFolderRefusalWith"],
-    types: [],
-  },
-  "./gates/view-names.ts": {
-    values: [
-      "VIEW_ABOUT_ME_PAGE",
-      "VIEW_DECISIONS_DIR",
-      "VIEW_DECISIONS_PAGE",
-      "VIEW_HISTORY_DIR",
-      "VIEW_PROJECTS_DIR",
-      "VIEW_PULSE_PAGE",
-      "VIEW_REPORTS_DIR",
-      "VIEW_RULES_PAGE",
-      "VIEW_SOURCES_DIR",
-      "VIEW_TOPIC_ARCHIVE_PAGE",
-      "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED",
-      "VIEW_TOPIC_PAGE",
-    ],
-    types: [],
-  },
-  "./gates/view-paths.ts": {
-    values: [
-      "RESERVED_DEVICE_NAME_RE",
-      "isRetiringPageShape",
-      "isTopicArchivePage",
-      "isTopicMainPage",
-      "pageFileInside",
-      "retiringPageFile",
-      "topicPageNames",
-    ],
     types: [],
   },
   "./lessons-promotion.ts": {
@@ -278,6 +247,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "isRetiredEntry",
       "preferenceLockTarget",
       "preferencesStoreOnly",
+      "storePreferenceEntries",
       "storePreferenceEntry",
     ],
     types: [],
@@ -316,7 +286,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "wouldRewritePreference",
       "writePreference",
     ],
-    types: ["WritePreferenceInput"],
+    types: ["PreferencePlanReads", "WritePreferenceInput"],
   },
   "./preferences-collect.ts": {
     values: [
@@ -532,8 +502,6 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   facts: [
     "./gates/repair-key.ts",
-    "./gates/view-names.ts",
-    "./gates/view-paths.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
     "./trust/assess-rule-quality.ts",
@@ -642,6 +610,16 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesRetrievalGroup",
   "RulesRecordReadsGroup",
   "RulesPinnedReadGroup",
+  "RulesPreferenceTextGroup",
+  "RulesPersonRulesGroup",
+  "RulesDreamPassGroup",
+  "RulesDreamScanGroup",
+  "RulesUpkeepScanGroup",
+  "RulesUpkeepRecordsGroup",
+  "RulesUpkeepWorkGroup",
+  "RulesUpkeepRecoveryGroup",
+  "RulesDiagnosticReadsGroup",
+  "RulesDiagnosticWorkGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -668,11 +646,123 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./expiration.ts": ["filterExpired", "isExpired"],
   },
   pinnedRead: { "./preference.ts": ["parsePinned"] },
+  preferenceText: { "./preference-body.ts": ["preferencePageBody", "withPreferenceProse"] },
+  personRules: {
+    "./rule-subject.ts": ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"],
+  },
+  dreamPass: {
+    "./active.ts": ["regenerateActiveQuiet"],
+    "./confidence.ts": ["BAND_RANK", "computeConfidence", "rebandConfidence"],
+    "./evidence-read.ts": ["privateEvidenceCounts", "readEvidenceDays"],
+    "./evidence.ts": ["matchEvidenceForSlug"],
+    "./expiration.ts": ["isExpired"],
+    "./lessons.ts": ["computeLessons", "regenerateLessonsQuiet"],
+    "./memory-pages.ts": ["storePagesIn"],
+    "./preference-body.ts": ["preferencePageProse"],
+    "./preference-store.ts": [
+      "isRetiredEntry",
+      "preferencesStoreOnly",
+      "storePreferenceEntries",
+      "storePreferenceEntry",
+    ],
+    "./preference-txn.ts": ["writePreferenceTxn"],
+    "./preference.ts": [
+      "loadPreference",
+      "moveToRetired",
+      "preferenceFromStoreEntry",
+      "wouldRewritePreference",
+    ],
+    "./retire-siblings.ts": ["planRetireSiblings", "retireSiblingPool"],
+    "./signal-archive.ts": ["planSignalArchive"],
+    "./signal-state.ts": ["routeSignalState", "signalsStoreOnly", "writeStoreSignalStates"],
+    "./trust/self-approval-guardrail.ts": ["applySelfApprovalGuardrail"],
+  },
+  dreamScan: {
+    "./lifecycle/tombstone-read.ts": ["buildChainLookup"],
+    "./memory-pages.ts": ["legacyMemoryPage", "storeMemoryPages"],
+    "./preference.ts": ["parsePreferenceMeta"],
+    "./signal.ts": ["parseSignalPage"],
+  },
+  upkeepScan: {
+    "./memory-pages.ts": ["memoryFromStore", "storePagesIn"],
+    "./preference.ts": ["parsePreference", "parsePreferenceMeta"],
+    "./merge-candidates.ts": ["findMergeCandidates"],
+    "./rule-subject-store.ts": ["readRuleSubjects"],
+    "./rule-subject-summary.ts": ["ruleSummaryOf"],
+    "./trust/retrieval-gate.ts": ["classifyRetrievalTrust"],
+  },
+  upkeepRecords: {
+    "./memory-pages.ts": ["memoryFromStore"],
+    "./preference.ts": ["parsePreference"],
+    "./memory-page-records.ts": ["storePreferenceRecords"],
+  },
+  upkeepWork: {
+    "./merge.ts": ["MERGE_POLICY_MEMBERS", "mergePreferences"],
+    "./preference-page-write.ts": ["storePreferencePages"],
+    "./preference-store.ts": ["storePreferenceEntry"],
+  },
+  upkeepRecovery: {
+    "./capture-boundary.ts": ["buildCaptureBoundary"],
+    "./dead-letter.ts": ["isDeadLetterLane"],
+    "./extract-signals.ts": ["commitExtractedSignals"],
+    "./gates/durability.ts": ["classifyDurability", "resolveDurabilityDenylist"],
+  },
+  diagnosticReads: {
+    "./active-budget-pressure.ts": ["computeActiveBudgetPressure"],
+    "./capture-boundary.ts": ["buildCaptureBoundary"],
+    "./commitment.ts": ["readCommitmentTier", "validateCommitmentTier"],
+    "./compiled-digest-path.ts": ["compiledDigestPath"],
+    "./gates/legacy-archive.ts": ["readRemovalMarker"],
+    "./lessons-promotion.ts": [
+      "LESSONS_APPROVALS_FILE",
+      "lessonIdsInBlockBody",
+      "lessonsApprovalsPath",
+      "planLessonsBlock",
+      "readLessonApprovals",
+    ],
+    "./memory-page-records.ts": ["storePreferenceRecords", "storeSignalRecords"],
+    "./memory-pages.ts": [
+      "INBOX_FOLDER_STATES",
+      "memoryFromStore",
+      "signalPageRaw",
+      "storeMemoryPage",
+      "storeRecordPages",
+    ],
+    "./preference.ts": [
+      "BrainStatusFolderMismatchError",
+      "parsePreference",
+      "parsePreferenceMeta",
+      "parseRetired",
+      "parseRetiredMeta",
+    ],
+    "./rule-subject-store.ts": ["readRuleSubjects"],
+    "./rule-subject-summary.ts": ["ruleSummaryOf"],
+    "./signal-archive.ts": ["archiveEnabled", "selectArchivableSignals"],
+    "./signal.ts": ["parseSignal", "parseStoreSignal"],
+    "./trust/compute-trust-verdict.ts": ["computeTrustVerdict"],
+    "./trust/compute-verification-delta.ts": ["computeVerificationDelta"],
+    "./trust/instruction-file-ceiling.ts": ["checkInstructionFileCeiling"],
+  },
+  diagnosticWork: {
+    "./memory-page-records.ts": ["storePreferenceRecords"],
+    "./memory-pages.ts": ["memoryFromStore", "storeMemoryPageAt"],
+    "./preference-page-write.ts": ["routePreferencePage"],
+    "./preference-store.ts": ["preferenceLockTarget", "preferencesStoreOnly"],
+    "./preference.ts": [
+      "loadPreference",
+      "parsePreference",
+      "preferencePrivacy",
+      "preferenceStoreRecords",
+      "storeFieldsOf",
+    ],
+  },
 };
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every value of the inventory: the members of the groups, removed from the door's own exports. */
 const memberValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
+/** The one member of a read group no full group repeats: the names a merge asks its caller for. */
+const READ_GROUP_FACT = "MERGE_POLICY_MEMBERS";
 const expectedValues = ["openRules"];
 const expectedTypes = sorted([
   ...Object.values(INVENTORY).flatMap((f) => f.types),
@@ -706,11 +796,6 @@ function doorStatements(path: string): DoorStatements {
     }
   }
   return { values, types, origin };
-}
-
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
 }
 
 /** The handlers of the routes of the change, moved to the door at demand. */
@@ -775,7 +860,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 300;
+const MEMBER_COUNT = 282;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {
@@ -905,7 +990,10 @@ describe("the door of core/rules", () => {
                 name,
                 true,
               ]);
-              expect([name, memberValues.includes(name)]).toEqual([name, true]);
+              expect([name, memberValues.includes(name) || name === READ_GROUP_FACT]).toEqual([
+                name,
+                true,
+              ]);
             }
           }),
         );
@@ -914,7 +1002,7 @@ describe("the door of core/rules", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();
@@ -938,7 +1026,7 @@ describe("the door of core/rules", () => {
 
   test("each moved route handler imports no inner rules file, with the table-time edges pinned by name", () => {
     for (const handler of ROUTE_HANDLERS) {
-      const inner = innerRuleImports(join(REPO, handler));
+      const inner = innerRuleImports(sourcePath(handler));
       const pinned = PINNED_TABLE_EDGES[handler] ?? {};
       const expected = Object.entries(pinned)
         .map(([specifier, names]) => ({ specifier, names: names.toSorted() }))

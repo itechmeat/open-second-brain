@@ -8,7 +8,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +28,14 @@ import {
   parseCeiling,
 } from "../../src/core/search/link-ratchet.ts";
 import { CEILING_FILE, runLinkRatchet } from "../../scripts/link-ratchet.ts";
+import { makeEnvironment } from "../../scripts/scratch-environment.ts";
+import { initStore } from "../../src/core/store/store-init.ts";
 import { writeMd } from "../helpers/search-fixtures.ts";
+import { treeSnapshot } from "../helpers/vault-digest.ts";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+const SCRIPT = join(REPO_ROOT, "scripts", "link-ratchet.ts");
 
 let root: string;
 
@@ -170,6 +183,37 @@ describe("the gate", () => {
     // An incomparable number is never dressed up as a rise or a drop.
     expect(write.out).toContain("REDEFINED:");
     expect(write.out).not.toContain("RISE:");
+  });
+});
+
+describe("the command", () => {
+  test("measures in a home of its own: the store of the person who runs it stays as it was", () => {
+    const home = join(root, "person");
+    const store = join(home, "store");
+    const env = {
+      ...makeEnvironment(realpathSync(root), join(root, "bin"), "bun"),
+      OPEN_SECOND_BRAIN_CONFIG: join(home, "config.yaml"),
+      OPEN_SECOND_BRAIN_STORE_ROOT: store,
+      O2B_DEVICE_ID: "dev-person",
+      // The runtime's own cache of compiled files is no write of the script.
+      BUN_RUNTIME_TRANSPILER_CACHE_PATH: "0",
+    };
+    mkdirSync(home);
+    writeFileSync(env.OPEN_SECOND_BRAIN_CONFIG, `vault: ${join(root, "subject")}\n`);
+    initStore({ root: store });
+    const before = treeSnapshot(root);
+    const child = Bun.spawnSync([process.execPath, SCRIPT, "--check"], {
+      cwd: REPO_ROOT,
+      env,
+      stdin: "ignore",
+    });
+    expect({ exitCode: child.exitCode, stderr: child.stderr.toString() }).toEqual({
+      exitCode: 0,
+      stderr: "",
+    });
+    expect(child.stdout.toString()).toContain("ok:");
+    // Neither a record in the store, nor a file in any folder of the account, nor a home left over.
+    expect(treeSnapshot(root)).toEqual(before);
   });
 });
 

@@ -12,7 +12,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -23,6 +23,8 @@ import {
   stageDream,
   validateDreamBundle,
 } from "../../helpers/dream-stage.ts";
+import { brainFiles } from "../../helpers/dream-tree-brain.ts";
+import { changedPaths } from "../../helpers/vault-digest.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { listMetrics } from "../../../src/core/audit/metrics.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
@@ -183,6 +185,28 @@ describe("applyDreamBundle", () => {
     expect(existsSync(join(vault, "Brain", "preferences", "pref-drift-topic.md"))).toBe(false);
     // Bundle stays staged for inspection.
     expect(existsSync(join(vault, "Brain", "dream", "staged", runId))).toBe(true);
+  });
+
+  test("a bundle applied before a stop kept it from the archive is refused as drifted", () => {
+    for (const slug of ["again-1", "again-2", "again-3"]) seedSignal("again-topic", slug);
+    const opts = {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    };
+    const { runId } = stageDream(vault, { ...opts, now: STAGED_AT });
+    const dreamDir = join(vault, "Brain", "dream");
+    expect(applyDreamBundle(vault, runId, { ...opts, now: LATER }).applied).toBe(true);
+    // The files as a stop between the last write and the archive leaves them.
+    renameSync(join(dreamDir, "applied", runId), join(dreamDir, "staged", runId));
+    const before = brainFiles(vault);
+
+    const again = applyDreamBundle(vault, runId, { ...opts, now: LATER });
+
+    expect(again.applied).toBe(false);
+    expect(again.validation.valid).toBe(false);
+    expect(again.validation.drift.length).toBeGreaterThan(0);
+    expect(changedPaths(before, brainFiles(vault))).toEqual([]);
   });
 });
 

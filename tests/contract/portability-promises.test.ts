@@ -36,6 +36,7 @@ setDefaultTimeout(60_000);
 
 const portability = await openPortability().groups(
   "bank",
+  "bankImport",
   "graph",
   "knowledgePack",
   "okf",
@@ -203,7 +204,13 @@ const install = (p: Place, dir: string) =>
   );
 
 const uninstall = (p: Place, name: string, confirm: boolean) =>
-  portability.uninstallKnowledgePack(p.vault, name, SNAPSHOT_GATE, { policy, confirm, now: NOW });
+  portability.uninstallKnowledgePack(p.vault, name, SNAPSHOT_GATE, {
+    policy,
+    platformDirsEnv: processDirsEnv(),
+    configPath: p.configPath,
+    confirm,
+    now: NOW,
+  });
 
 const installed = (p: Place) =>
   portability
@@ -489,6 +496,9 @@ describe("promise 5: an import refuses damaged input and stages untrusted pages"
     const to = place();
     put(to, "Notes/A.md", "The live text.\n");
     const result = portability.importOkfBundle(to.vault, portability.readOkfBundle(dir), {
+      policy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: to.configPath,
       now: NOW,
     });
     expect(result.mode).toBe("review");

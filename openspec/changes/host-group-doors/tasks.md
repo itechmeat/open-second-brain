@@ -71,7 +71,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 0. Base of the first pull request
 
-- [ ] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged. The branch holds the correction, the search door and the move of `init-store.ts`, and the check is clean. The search door and the correction are not on `main` yet.
+- [ ] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged. The search door and the corrections are on `main`, `init-store.ts` lies in `install/`, and the check is clean. The branch holds the upkeep door as well, which is not on `main` yet.
 - [ ] 0.2 `bun run boundaries:measure -- --save "$T/base1" --base origin/main`. Repeat every count of the design. Trace the routes of Decision 6 and those it calls not traced, each in a fresh process on scratch homes. Correct the design where a figure differs. Saved and traced on the base with the corrections; `evidence.md` has the figures. The shared server and its clients, the installed watch service and the migration workers are not traced.
 - [x] 0.3 Read each catch block of install and serving, and each in their callers around an operation of Decision 4. Sort them by the three rules of Decision 5 and complete its table.
 - [x] 0.4 On scratch homes save what install, a second install, check, uninstall and update print and write for every adapter. They are the comparison of 6.2.
@@ -94,7 +94,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 2.5 Move the install vocabulary and the line of the primary agent into `paths/policy-vocabulary.ts`, and add `BRAIN_CONFIG_SCHEMA_VERSION`, from which the default configuration of policy is built.
 - [x] 2.6 Move the checks of a secret reference and the two errors into `paths/secret-reference.ts`. A test proves that both doors export the same class.
 - [x] 2.7 The importers in install and `runtime/vault-path-field.ts` take the names from the `core/paths` door. Widen the pinned names of the door and its contract page.
-- [ ] 2.8 Move the type importers of `brain/secrets/owner-protection.ts`, then remove it and `brain/policy/errors.ts` if `upkeep-and-diagnostics-doors` has not. A file whose value importers are still there waits for that change. The type importers outside upkeep and the doctor are moved. Both files stay: their last importers belong to `upkeep-and-diagnostics-doors`, which removes them.
+- [ ] 2.8 Move the type importers of `brain/secrets/owner-protection.ts`, then remove it and `brain/policy/errors.ts` if `upkeep-and-diagnostics-doors` has not. A file whose value importers are still there waits for that change. `upkeep-and-diagnostics-doors` removed `brain/policy/errors.ts` and moved the value importers of `owner-protection.ts`. That file stays, with type importers only, in the units that have no door yet.
 - [ ] 2.9 The files Decision 6 names for room take their names from the kernel doors. Remove `project-history/git/repo-root.ts`; `pulse/identity.ts` takes the `core/fs` door, and so does the test of the removed file. The importers of policy, custody, claims, commitments and search are done. `pulse/identity.ts` and `project-history/git/repo-root.ts` stay: `pulse-board-door` changes their lines.
 - [x] 2.10 After each removed or added file run `bun run scripts/pack-manifest.ts --write`.
 
@@ -105,7 +105,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 3.3 `measureDataOwnership` becomes asynchronous and opens the secrets door only for a key that is a reference to the store. The assertions of its tests stay; a test shows that no custody file is loaded without such a key.
 - [x] 3.4 `doctor-readiness.ts` opens the two groups of the decision model inside its probes.
 - [x] 3.5 `token-source.ts` imports its three reads from the secrets door. The two exports of the serving door keep their names; the shim `src/mcp/token-source.ts` keeps its target.
-- [ ] 3.6 `ensureBrainStore` takes the two claims, and `bootstrapBrain` passes them on when it is called without a vault. The three entries pass them from the owners, or from their doors once those exist. The messages and the order of claim and binding stay. The claim of the view writer is passed. The claim of the owner of the dream keeps its recorded edge to `dream/owner/create.ts`, because `dream-door` changes that line.
+- [x] 3.6 `ensureBrainStore` takes the two claims, and `bootstrapBrain` passes them on when it is called without a vault. The entries pass them from the owners, or from their doors once those exist: the claim of the view writer from the view, the claim of the owner of the dream from the group `creation` of the dream door, for a new brain alone. The messages and the order of claim and binding stay.
 
 ## 4. Refusals of the first pull request
 
@@ -116,10 +116,10 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 ## 5. Declarations of the first pull request
 
 - [ ] 5.1 The three launcher files take the pure functions of `core/paths` and the file readers of `core/fs`. `checkLauncher` requires `dirs`; its one caller, `src/core/doctor.ts`, passes them with the home folder the environment names, as the default does today. 1.2 stays green. `launcher-check.ts` and `checkLauncher` are done. `launcher-entry-state.ts` and `launcher-layout.ts` wait for `task-board-door`, which changes their import lines.
-- [x] 5.2 Confirm that `install/init-store.ts` has no edge into the view or the dream. If the file has not moved yet, install is declared in the second pull request and 5.3 moves with it.
+- [x] 5.2 Confirm that `install/init-store.ts` has no edge into the view and none into the dream (3.6). If the file has not moved yet, install is declared in the second pull request and 5.3 moves with it.
 - [x] 5.3 Door test of install first; then `index.ts`, `open.ts`, `module.json`.
 - [x] 5.4 `serving/module.json`; the test of its door pins the names it has today.
-- [x] 5.5 Two contract pages of at most 80 lines; the recorded edges of shipped importers with their dispositions in the door tests; the forms of `until` as `docs/module-graduation.md` gives them; `bun run boundaries:update -- --base origin/main`; `bun run boundaries:catalogue`; `bun run scripts/pack-manifest.ts --write`. The dispositions stand in Decision 7; no door test of an earlier module repeats them.
+- [x] 5.5 Two contract pages of at most 80 lines; the recorded edges of shipped importers with their dispositions in the door tests; the forms of `until` as `docs/module-graduation.md` gives them; `bun run boundaries:update -- --base origin/main`; `bun run boundaries:catalogue`; `bun run scripts/pack-manifest.ts --write`. The door tests of install and serving do not list the edges; Decision 9 says where they stand.
 
 ## 6. Acceptance of the first pull request
 
@@ -157,6 +157,6 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 ## 10. Acceptance of the second pull request
 
 - [ ] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
-- [ ] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of 8.1 in `evidence.md`.
+- [ ] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
 - [ ] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
 - [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`.

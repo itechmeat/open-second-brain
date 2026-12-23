@@ -7,7 +7,7 @@
  * and compared with the model's observation translated by
  * `dictionary.ts`. The adapter only projects and translates.
  */
-import { foldPulse, type PulseFold } from "../../../src/core/pulse/fold.ts";
+import { openPulse, type PulseFold } from "../../../src/core/pulse/index.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
   T,
@@ -18,6 +18,8 @@ import {
   type ModelObs,
 } from "./dictionary.ts";
 import { firstDifference, type Trace } from "./traces.ts";
+
+const { foldPulse } = await openPulse().fold();
 
 /** The fold replay calls: `foldPulse` unless a test substitutes another. */
 export type Fold = (input: Iterable<StoreRecord>, options: { readonly now: number }) => PulseFold;

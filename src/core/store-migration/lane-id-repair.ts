@@ -41,19 +41,19 @@ import {
   laneEntryKey,
   type LaneEntryValue,
 } from "../store/lane-records.ts";
-import { configuredStore } from "../store/read/store-entities.ts";
+import { inspectStore, type StoreInspection } from "../store/store-open.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { withoutSeenRecording } from "../store/seen-shards.ts";
 import { storeWrite } from "../store/store-write.ts";
-import { resolveDeviceId } from "../config.ts";
 import { deviceStateDirFor, partitionDir } from "../store/store-paths.ts";
 import { listShards } from "../store/shard-list.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { migratedMark } from "./migration-records.ts";
+import type { MigrationPlace, StatePlace } from "./place.ts";
+import { requireMembers } from "../paths/index.ts";
 
 const MD = ".md";
 const BRAIN_PREFIX = `${BRAIN_ROOT_REL}/`;
@@ -284,6 +284,21 @@ function sameRecords(a: ReadonlyArray<Located>, b: ReadonlyArray<Located>): bool
   return b.every((r) => ids.has(r.record.id));
 }
 
+/** What the repair reads and writes this machine's store with. */
+export type LaneRepairPlace = Pick<
+  MigrationPlace,
+  "dirs" | "configPath" | "storeLocation" | "device"
+>;
+
+/** The store of this machine, read-only, or null when there is none or it cannot be read. */
+function storeAt(at: Pick<MigrationPlace, "dirs" | "storeLocation">): StoreInspection | null {
+  try {
+    return inspectStore(at.storeLocation().root, at.dirs);
+  } catch {
+    return null;
+  }
+}
+
 /** The device-local marker of a store whose lane ids were repaired on this machine. */
 const REPAIRED_MARKER = "lane-ids-repaired.json";
 
@@ -301,17 +316,25 @@ const REPAIRED_MARKER = "lane-ids-repaired.json";
  * earlier release included), and a pass whose write fails, or that could
  * not read a shard, leaves no marker and runs again.
  */
-export function repairLaneEntryIds(vault: string | null): ReadonlyArray<LaneIdRepair> {
-  const store = configuredStore();
+export function repairLaneEntryIds(
+  vault: string | null,
+  at: LaneRepairPlace,
+): ReadonlyArray<LaneIdRepair> {
+  requireMembers(
+    at,
+    ["dirs", "configPath", "storeLocation", "device"],
+    "the repair of lane entry ids",
+  );
+  const store = storeAt(at);
   if (store === null || !store.partitions.has("private")) return [];
-  const marker = join(deviceStateDirFor(store.storeId, processDirsEnv()), REPAIRED_MARKER);
+  const marker = join(deviceStateDirFor(store.storeId, at.dirs), REPAIRED_MARKER);
   // Stamped before the read, over the shards of the other devices only:
   // a mis-filed record comes from another machine's import, never from
   // this machine, whose own writes (this pass's included) do not re-arm
   // the repair, and a shard that arrives after the read moves the stamp.
-  const stamp = eventsStamp(store);
+  const stamp = eventsStamp(store, at.device());
   if (readMarkerStamp(marker) === stamp) return [];
-  let { all, complete } = laneRecordsOf(store);
+  let { all, complete } = laneRecordsOf(store, at);
   // A read that missed a shard (unreadable, gone since this machine read
   // it, or holding a record whose blob has not arrived) may have missed
   // the file beside a page, or a removal: nothing is written from it, and
@@ -323,14 +346,15 @@ export function repairLaneEntryIds(vault: string | null): ReadonlyArray<LaneIdRe
   // right before the write finds the same lane records, and planned again
   // from that read otherwise, a few times at most.
   for (let attempt = 0; records.length > 0; attempt++) {
-    const again = laneRecordsOf(store);
+    const again = laneRecordsOf(store, at);
     if (!again.complete) return [];
     if (sameRecords(all, again.all)) break;
     if (attempt >= REPLAN_ATTEMPTS) return [];
     ({ all, complete } = again);
     ({ repairs, records } = planLaneIdRepairs(all));
   }
-  if (records.length > 0) storeWrite(() => records, { vault });
+  if (records.length > 0)
+    storeWrite(() => records, { vault, configPath: at.configPath, readFrom: store }, at.dirs);
   mkdirSync(dirname(marker), { recursive: true });
   atomicWriteFileSync(
     marker,
@@ -356,13 +380,7 @@ function readMarkerStamp(marker: string): string | null {
  * record arrives, a late import of a machine still on the earlier release
  * included, and never for this machine's own writes.
  */
-function eventsStamp(store: NonNullable<ReturnType<typeof configuredStore>>): string {
-  let own = "";
-  try {
-    own = resolveDeviceId();
-  } catch {
-    // No device id: every shard counts.
-  }
+function eventsStamp(store: StoreInspection, own: string): string {
   const lines: string[] = [];
   for (const partition of [...store.partitions].toSorted()) {
     for (const shard of listShards(partitionDir(store.root, partition), { stream: "events" })) {
@@ -381,14 +399,17 @@ function eventsStamp(store: NonNullable<ReturnType<typeof configuredStore>>): st
 }
 
 /** The lane records of every held partition, and whether every shard was read in full. */
-function laneRecordsOf(store: NonNullable<ReturnType<typeof configuredStore>>): {
+function laneRecordsOf(
+  store: StoreInspection,
+  at: StatePlace,
+): {
   readonly all: ReadonlyArray<Located>;
   readonly complete: boolean;
 } {
   const all: Located[] = [];
   let complete = true;
   for (const partition of store.partitions) {
-    const read = readStreamRecords(store.root, partition, { stream: "events" });
+    const read = readStreamRecords(store.root, partition, { stream: "events" }, { dirs: at.dirs });
     if (read.unreadable.length > 0 || read.skippedPending) complete = false;
     for (const record of read.records) {
       if (record.kind === LANE_ENTRY_KIND || record.kind === LANE_ENTRY_REMOVE_KIND) {
@@ -407,13 +428,14 @@ function laneRecordsOf(store: NonNullable<ReturnType<typeof configuredStore>>): 
  * a record of the `private` partition takes part in.
  */
 export function misfiledLaneIds(
-  configPath?: string,
+  at: Pick<MigrationPlace, "dirs" | "storeLocation">,
   options: { readonly sharedOnly?: boolean } = {},
 ): ReadonlyArray<LaneIdRepair> {
-  const store = configuredStore(configPath);
+  requireMembers(at, ["dirs", "storeLocation"], "the check of lane entry ids");
+  const store = storeAt(at);
   if (store === null) return [];
   return withoutSeenRecording(() => {
-    const { repairs, privateKeys } = planLaneIdRepairs(laneRecordsOf(store).all);
+    const { repairs, privateKeys } = planLaneIdRepairs(laneRecordsOf(store, at).all);
     // `sharedOnly`: what a caller below local reach may be told, the
     // repairs no record of the `private` partition takes part in.
     return options.sharedOnly === true ? repairs.filter((r) => !privateKeys.has(r.from)) : repairs;

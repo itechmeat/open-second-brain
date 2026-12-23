@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 import { listVaultPages } from "../vault.ts";
 import { hostPathFreeReason } from "../brain/host-path-free.ts";
+import type { BrainLogEntry } from "../brain/log.ts";
 import { brainDirs, vaultRelative } from "../brain/paths.ts";
+import { BRAIN_LOG_EVENT_KIND_SET } from "../brain/types.ts";
 import { memoryFromStore, memorySource } from "../store/read/memory-ids.ts";
 import {
   DEFAULT_SCHEMA_VOCAB,
@@ -137,6 +139,20 @@ export interface SchemaReportReads {
     vault: string,
     configPath: string,
   ) => { readonly schema?: BrainSchemaDeclarations | undefined };
+  /** The reader the report is for. Absent, every page and event counts. */
+  readonly reader?: SchemaReportReader;
+}
+
+/** What a reader who may not read every record lets the report count. */
+export interface SchemaReportReader {
+  /** May the reader see the page at this vault-relative path? */
+  readonly visible: (path: string) => boolean;
+  /** The form of a log entry the reader may see, or `null` for none. */
+  readonly entryAtReach: (entry: BrainLogEntry) => BrainLogEntry | null;
+  /** The parsed log entries of the vault's day files, each with its page. */
+  readonly dayFileEntries: (
+    vault: string,
+  ) => Iterable<{ readonly path: string; readonly entry: BrainLogEntry }>;
 }
 
 const SCHEMA_REPORT_READS_KEYS: ReadonlyArray<keyof SchemaReportReads> = Object.freeze([
@@ -176,8 +192,8 @@ export function buildSchemaReport(
 
   scanPreferences(vault, reads, vocabulary, usageMaps.preference_types, findings);
   scanSignals(vault, reads, vocabulary, usageMaps.signal_types, findings);
-  scanPageTypes(vault, vocabulary, usageMaps.page_types, findings);
-  scanLogEventKinds(vault, vocabulary, usageMaps.log_event_kinds, findings);
+  scanPageTypes(vault, vocabulary, usageMaps.page_types, findings, reads.reader);
+  scanLogEventKinds(vault, vocabulary, usageMaps.log_event_kinds, findings, reads.reader);
   addUnusedDeclarationFindings(cfg.schema ?? {}, usageMaps, findings);
 
   return deepFreezeReport({
@@ -339,10 +355,12 @@ function scanPageTypes(
   vocabulary: BrainSchemaVocabulary,
   counts: Map<string, number>,
   findings: SchemaReportFinding[],
+  reader: SchemaReportReader | undefined,
 ): void {
   for (const page of listVaultPages(vault, { reach: MAINTENANCE_LANE_REACH })) {
     const rel = vaultRelative(page.path, vault);
     if (rel === "Brain" || rel.startsWith("Brain/")) continue;
+    if (reader?.visible(rel) === false) continue;
     const raw = page.metadata["schema_type"];
     if (typeof raw !== "string") continue;
     recordSchemaType(vault, page.path, "page_types", raw, vocabulary, counts, findings);
@@ -360,11 +378,24 @@ function scanLogEventKinds(
   vocabulary: BrainSchemaVocabulary,
   counts: Map<string, number>,
   findings: SchemaReportFinding[],
+  reader: SchemaReportReader | undefined,
 ): void {
   const source = memorySource(vault);
   if (source !== "legacy") {
-    scanStoreLogEventKinds(vault, source, vocabulary, counts, findings);
+    scanStoreLogEventKinds(vault, source, vocabulary, counts, findings, reader);
     return;
+  }
+  // The heading of an event says nothing about the records it names, so a
+  // reader who may not read them all is counted over the parsed entries. The
+  // parser knows the built-in kinds alone: an event of another kind is
+  // judged below by the references its block spells.
+  if (reader !== undefined) {
+    for (const { path, entry } of reader.dayFileEntries(vault)) {
+      const shown = reader.entryAtReach(entry);
+      if (shown === null) continue;
+      const kind = shown.eventType;
+      recordSchemaType(vault, path, "log_event_kinds", kind, vocabulary, counts, findings);
+    }
   }
   for (const path of listMarkdown(brainDirs(vault).log, "")) {
     const text = readArtifact(vault, path, "log_event_kinds", findings, () =>
@@ -379,9 +410,40 @@ function scanLogEventKinds(
       if (fenced[i]) continue;
       const match = LOG_EVENT_HEADER_RE.exec(line.trim());
       if (!match) continue;
-      recordSchemaType(vault, path, "log_event_kinds", match[1]!, vocabulary, counts, findings);
+      const kind = match[1]!;
+      if (reader !== undefined) {
+        if (BRAIN_LOG_EVENT_KIND_SET.has(kind)) continue;
+        const next = lines.findIndex(
+          (l, at) => at > i && !fenced[at] && EVENT_BLOCK_END_RE.test(l.trim()),
+        );
+        const block = lines.slice(i + 1, next === -1 ? undefined : next);
+        if (reader.entryAtReach(unparsedEvent(kind, block)) === null) continue;
+      }
+      recordSchemaType(vault, path, "log_event_kinds", kind, vocabulary, counts, findings);
     }
   }
+}
+
+/** The value a bullet of an event block spells, its key left out. */
+const EVENT_BULLET_VALUE_RE = /^\s*-\s+(?:[\w-]+\s*:\s*)?(.*)$/;
+/** The next heading of the level an event has, spelled as loosely as the event's own. */
+const EVENT_BLOCK_END_RE = /^##\s/;
+const WIKILINK_RE = /\[\[[^\]]+\]\]/g;
+
+/**
+ * An event of a kind the log parser does not know, as far as a reader's view
+ * judges one: every value its block spells, and every wikilink inside them.
+ */
+function unparsedEvent(kind: string, block: ReadonlyArray<string>): BrainLogEntry {
+  const named = block.flatMap((line) => [
+    EVENT_BULLET_VALUE_RE.exec(line)?.[1]?.trim() ?? "",
+    ...(line.match(WIKILINK_RE) ?? []),
+  ]);
+  return {
+    timestamp: "",
+    eventType: kind as BrainLogEntry["eventType"],
+    body: { named: named.filter((ref) => ref !== "") },
+  };
 }
 
 /** The whole stream: a store log read from its first day. */
@@ -402,6 +464,7 @@ function scanStoreLogEventKinds(
   vocabulary: BrainSchemaVocabulary,
   counts: Map<string, number>,
   findings: SchemaReportFinding[],
+  reader: SchemaReportReader | undefined,
 ): void {
   if (source === "none") {
     findings.push({
@@ -430,6 +493,7 @@ function scanStoreLogEventKinds(
   const withheld = privateWithheld();
   for (const { entry, partition } of read.events) {
     if (withheld && partition === "private") continue;
+    if (reader?.entryAtReach(entry) === null) continue;
     const day = entry.timestamp.slice(0, 10);
     recordSchemaType(
       vault,
@@ -498,13 +562,19 @@ function artifactReads<T>(
   parseFile: (path: string) => T,
   parsePage: (page: SchemaReportPage) => T,
 ): ReadonlyArray<{ readonly path: string; readonly read: () => T }> {
+  const { reader } = reads;
+  const shown = ({ path }: { readonly path: string }): boolean =>
+    reader === undefined || reader.visible(vaultRelative(path, vault));
   if (fromStore) {
     return reads
       .storePagesIn(vault, dir)
       .filter((page) => page.id.startsWith(prefix))
-      .map((page) => ({ path: page.path, read: () => parsePage(page) }));
+      .map((page) => ({ path: page.path, read: () => parsePage(page) }))
+      .filter(shown);
   }
-  return listMarkdown(dir, prefix).map((path) => ({ path, read: () => parseFile(path) }));
+  return listMarkdown(dir, prefix)
+    .map((path) => ({ path, read: () => parseFile(path) }))
+    .filter(shown);
 }
 
 function listMarkdown(dir: string, prefix: string): string[] {

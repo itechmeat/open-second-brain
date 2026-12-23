@@ -44,6 +44,7 @@ import { join } from "node:path";
 import { normalizeAgentArgument } from "../../agent-identity.ts";
 import { resolveAgentName } from "../../config.ts";
 import { sanitiseTextField } from "../../redactor.ts";
+import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { parseFrontmatterText, SLUG_MAX_LEN, titleSlug } from "../../vault.ts";
 import { appendLogEvent } from "../../brain/log.ts";
 import { BRAIN_DECISIONS_REL } from "../../brain/path-constants.ts";
@@ -57,8 +58,10 @@ import {
   assertLaneWrite,
   lanePageExists,
   listLaneFiles,
+  parseLanePage,
   readLaneFile,
   readLaneText,
+  rewriteLaneText,
   writeLaneText,
   lanePagesInStore,
   withLaneLock,
@@ -941,6 +944,8 @@ export function resolveOpenDecision(
         ...(input.configPath !== undefined ? { configPath: input.configPath } : {}),
         ...(input.origin !== undefined ? { origin: input.origin } : {}),
         ...(input.readable !== undefined ? { readable: input.readable } : {}),
+        // The page repeats the question's title, so it repeats its reservation.
+        visibility: [...remoteDenyVisibilityTokens(parseLanePage(vault, record.path)[0])],
       });
       decisionId = minted.record.id;
     }
@@ -952,7 +957,7 @@ export function resolveOpenDecision(
       choice,
       decision: `[[${decisionId}]]`,
     });
-    writeLaneText(vault, record.path, renderRecord(stamped));
+    rewriteLaneText(vault, record.path, renderRecord(stamped));
 
     try {
       appendLogEvent(
@@ -1029,7 +1034,7 @@ export function discardOpenDecision(
       discardedAt: isoSecond(now),
       discardReason: reason,
     });
-    writeLaneText(vault, record.path, renderRecord(stamped));
+    rewriteLaneText(vault, record.path, renderRecord(stamped));
 
     try {
       appendLogEvent(

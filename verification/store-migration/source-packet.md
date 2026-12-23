@@ -156,7 +156,8 @@ The migration modules under `src/core/store-migration/` declare the
 public results and options the model names:
 
 - `MigrationResult` and `MigrationOptions` of `migrate.ts`;
-- `MigrateStoreOutcome`, `removeLegacy` and `rollback` of `outcome.ts`;
+- `MigrateStoreOutcome` of `outcome.ts`, `rollback` of
+  `rollback-outcome.ts` and `removeLegacy` of `removal-outcome.ts`;
 - `RollbackResult` and `RollbackHooks` of `rollback.ts`;
 - `RemovalResult` and `RemovalOptions` of `removal.ts`;
 - `AutoTransitionResult` and `AutoTransitionOptions` of `auto-transition.ts`;

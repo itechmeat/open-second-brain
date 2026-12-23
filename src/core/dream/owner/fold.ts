@@ -31,7 +31,7 @@
  * Anything malformed is rejected and listed, never applied.
  */
 
-import { isValidDeviceId } from "../../config.ts";
+import { isValidDeviceId } from "../../paths/index.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
 import { prepareRecords, recordAuthority, type RejectedRecord } from "../../store/fold.ts";
 import { isUlid } from "../../store/ulid.ts";
@@ -69,6 +69,16 @@ export interface DreamOwnerState {
   /** The record that gave the owner's device the role (an agent change keeps it). */
   readonly since: StoreRecord | null;
   readonly via: DreamOwnerVia | null;
+  /**
+   * The last release, whether it named a successor or none, or `null` after a
+   * forced claim, which goes on from what its device holds.
+   */
+  readonly released: StoreRecord | null;
+  /**
+   * Whether the owner's device said by force, taking the role or holding it
+   * already, to go on without what the previous owner covered.
+   */
+  readonly forced: boolean;
   readonly pending: DreamOwnerPending | null;
   /** By device, the latest request that device made and what became of it. */
   readonly requests: ReadonlyMap<
@@ -116,6 +126,8 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
   let owner: DreamOwner | null = null;
   let since: StoreRecord | null = null;
   let via: DreamOwnerVia | null = null;
+  let released: StoreRecord | null = null;
+  let forced = false;
   let pending: DreamOwnerPending | null = null;
   let claims = 0;
   const requests = new Map<string, { id: string; outcome: DreamOwnerRequestOutcome }>();
@@ -128,6 +140,9 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
     owner = { device, agent, revision: record.hlc };
     since = record;
     via = how;
+    forced = how === "force";
+    if (forced) released = null;
+    if (how === "release") released = record;
   };
   for (const record of records) {
     if (!DREAM_OWNER_KINDS.has(record.kind)) continue;
@@ -145,6 +160,11 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
         take(record, record.body["force"] === true ? "force" : "claim", device, agent);
       } else if (current.device === device) {
         if (current.agent !== agent) owner = { device, agent, revision: record.hlc };
+        // The role does not move: only the wait for the last release ends.
+        if (record.body["force"] === true) {
+          released = null;
+          forced = true;
+        }
       } else if (record.body["force"] === true) {
         losePending();
         take(record, "force", device, agent);
@@ -168,6 +188,8 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
         owner = null;
         since = record;
         via = "release";
+        released = record;
+        forced = false;
       } else if (open !== null && record.body["request"] === open.id) {
         take(record, "release", open.device, open.agent);
         requests.set(open.device, { id: open.id, outcome: "granted" });
@@ -175,5 +197,5 @@ export function foldDreamOwner(input: Iterable<StoreRecord>): DreamOwnerState {
       }
     }
   }
-  return { owner, since, via, pending, requests, claims, rejected };
+  return { owner, since, via, released, forced, pending, requests, claims, rejected };
 }

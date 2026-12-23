@@ -32,16 +32,19 @@ import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 import { laneFoldIncomplete, wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
-import { normalizeEntityName } from "../../claims/entities/canonical.ts";
-import { buildEntityIndex } from "../../claims/entities/index-builder.ts";
-import { storePreferencePages } from "../../rules/preference-page-write.ts";
-import { storePreferenceEntry } from "../../rules/preference-store.ts";
 import { planRecompile, type RecompileEntry } from "../../brain/recompile.ts";
 import { detectDocumentDedup } from "./detectors/document-dedup.ts";
 import type { HygieneFinding } from "./types.ts";
+import type { HygieneMembersPort } from "../ports.ts";
+import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 
 /** What the counting pass of a retirement reads from its caller. */
 type RetargetCountPolicy = WikilinkRetargetPolicy & Pick<NotesRetargetGroup, "retargetWikilinks">;
+
+/** The policy an action is judged with: the page plans, the link counts and the members. */
+type ActionPolicy = import("../../brain/policy/index.ts").RulePolicyPort &
+  RetargetCountPolicy &
+  HygieneMembersPort;
 
 /** What one action acts on: lane pages (absolute paths) and preference slugs. */
 interface ActionMembers {
@@ -61,15 +64,20 @@ function absolute(vault: string, path: string): string {
 }
 
 /** The entity records whose name or alias is the claim slot's entity. */
-function supersedeMembers(vault: string, finding: HygieneFinding): ActionMembers {
+function supersedeMembers(
+  vault: string,
+  finding: HygieneFinding,
+  { buildEntityIndex, normalizeEntityName }: HygieneMembersPort,
+): ActionMembers {
   const slot = finding.targets[0] ?? "";
   const separator = slot.indexOf("#");
   if (separator <= 0) return NONE;
   const entity = normalizeEntityName(slot.slice(0, separator));
-  let entities: ReturnType<typeof buildEntityIndex>["entities"] = [];
+  let entities: ReturnType<HygieneMembersPort["buildEntityIndex"]>["entities"] = [];
   try {
     entities = buildEntityIndex(vault).entities;
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // No readable registry: no entity record is touched.
   }
   const named = entities.filter((e) =>
@@ -101,8 +109,7 @@ function retireMembers(
   vault: string,
   configPath: string,
   finding: HygieneFinding,
-  now: Date,
-  policy: RetargetCountPolicy,
+  policy: ActionPolicy,
 ): ActionMembers {
   const canonical = finding.evidence["canonical"];
   const named = [...finding.targets, ...(typeof canonical === "string" ? [canonical] : [])];
@@ -116,7 +123,7 @@ function retireMembers(
       copies.map((copy) => ({ from: linkTarget(copy), to: linkTarget(canonical) })),
       { policy, apply: false },
     );
-    const slugOf = new Map(storePreferencePages(vault).map((page) => [page.rel, page.slug]));
+    const slugOf = new Map(policy.storePreferencePages(vault).map((page) => [page.rel, page.slug]));
     for (const rel of report.matched) {
       const slug = slugOf.get(rel);
       if (slug !== undefined) preferences.add(slug);
@@ -124,7 +131,7 @@ function retireMembers(
     }
   }
   const mine = new Set(named);
-  for (const group of detectDocumentDedup(vault, { now, configPath }, { configPath })) {
+  for (const group of detectDocumentDedup(vault, {}, { configPath })) {
     const groupCanonical = group.evidence["canonical"];
     const members = [
       ...group.targets,
@@ -141,9 +148,8 @@ function retireMembers(
 function findingMembers(
   vault: string,
   finding: HygieneFinding,
-  now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort & RetargetCountPolicy,
+  policy: ActionPolicy,
 ): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
@@ -152,14 +158,14 @@ function findingMembers(
         preferences: finding.targets.slice(0, 2).map((id) => id.replace(/^pref-/, "")),
       };
     case "supersede":
-      return supersedeMembers(vault, finding);
+      return supersedeMembers(vault, finding, policy);
     case "recompile":
       return recompileMembers(vault, configPath, finding.targets[0], policy);
     case "archive":
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
     case "retire":
-      return retireMembers(vault, configPath, finding, now, policy);
+      return retireMembers(vault, configPath, finding, policy);
     default:
       return NONE;
   }
@@ -170,7 +176,12 @@ function findingMembers(
  * of every partition by `list`) include a member held in `private`, or
  * any action while that fold may miss a record.
  */
-function assertMembersAtReach(vault: string, list: () => ActionMembers, configPath: string): void {
+function assertMembersAtReach(
+  vault: string,
+  list: () => ActionMembers,
+  configPath: string,
+  { storePreferenceEntry }: Pick<HygieneMembersPort, "storePreferenceEntry">,
+): void {
   if (!privateWithheld() || !lanePagesInStore(vault, configPath)) return;
   if (laneFoldIncomplete(wholeLaneStoreFold(configPath))) throw new LaneEntryWithheldError();
   const members = withPrivateShown(list);
@@ -192,14 +203,14 @@ function assertMembersAtReach(vault: string, list: () => ActionMembers, configPa
 export function assertHygieneActionAtReach(
   vault: string,
   finding: HygieneFinding,
-  now: Date,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort & RetargetCountPolicy,
+  policy: ActionPolicy,
 ): void {
   assertMembersAtReach(
     vault,
-    () => findingMembers(vault, finding, now, configPath, policy),
+    () => findingMembers(vault, finding, configPath, policy),
     configPath,
+    policy,
   );
 }
 
@@ -212,11 +223,14 @@ export function assertRecompileEntryAtReach(
   vault: string,
   entry: RecompileEntry,
   configPath: string,
-  policy: import("../../brain/policy/index.ts").RulePolicyPort,
+  policy: import("../../brain/policy/index.ts").RulePolicyPort &
+    Pick<HygieneMembersPort, "storePreferenceEntry">,
 ): void {
+  requirePolicyOperations(policy, ["storePreferenceEntry"], "assertRecompileEntryAtReach");
   assertMembersAtReach(
     vault,
     () => recompileMembers(vault, configPath, entry.page, policy),
     configPath,
+    policy,
   );
 }

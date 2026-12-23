@@ -408,14 +408,23 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "every snapshot archive by design.",
     },
     "src/core/brain/secrets/token-store.ts": {
-      calls: ["renameSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the tmp-plus-rename half of the per-agent MCP token store's write, which must " +
         "land at mode 0600 at creation, so no shared writer serves it. The store is " +
         "hash-at-rest by design: the bytes a rotation displaces are the previous hash " +
         "and non-secret prefix, never a credential, and overwriting them is the rotate " +
-        "or revoke doing its job. Custody state sits outside every snapshot archive.",
+        "or revoke doing its job. Custody state sits outside every snapshot archive. " +
+        "The removal drops only the empty new file that could not be restricted.",
+    },
+    "src/core/store-migration/local-state.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the copy of an accepted skill this run just placed in the vault's skills " +
+        "folder when it does not match its source and still holds the bytes this run wrote; " +
+        "the source stays.",
     },
 
     // --- Two-phase accept with a journalled rollback ---------------------
@@ -777,11 +786,17 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "clears the automatic migration state file in the device-local automatic migration folder when the state is removed or cleared; no vault file is touched.",
     },
+    "src/core/store-migration/auto-removal-notice.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "clears the automatic removal state file in the device-local automatic migration folder; the automatic removal state lives outside every vault.",
+    },
     "src/core/store-migration/auto-removal.ts": {
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
-        "replaces its stale lock claim and clears the automatic removal state file in the device-local automatic migration folder; the automatic removal state lives outside every vault.",
+        "replaces its stale lock claim in the device-local automatic migration folder and gives it back at the end; the automatic removal state lives outside every vault.",
     },
     "src/core/store-migration/auto-state.ts": {
       calls: ["renameSync", "rmdirSync", "unlinkSync"],
@@ -790,10 +805,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "maintains the worker lock, state and notice files in the device-local automatic migration folder through atomic renames, stale claim removal and empty folder pruning; no vault file is touched.",
     },
     "src/core/store-migration/backup.ts": {
-      calls: ["renameSync", "rmSync"],
+      calls: ["rmSync"],
       recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
-        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback renames a backed-up file, checked by hash, over its place in the vault; the verified current backup and manifest stay.",
+        "removes the test-restore scratch folder, old backup snapshots beyond the current one and stale sync-copy files in the device-local migration folder; a rollback puts a backed-up file, checked by hash, in its place in the vault through the shared atomic copy; the verified current backup and manifest stay.",
     },
     "src/core/runtime/device-config.ts": {
       calls: ["renameSync", "rmSync"],
@@ -807,13 +822,19 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
       reason:
         "rollback exporters write the legacy tree from the verified store fold and delete only a signal or lane page whose fold removed it; the migration backup and rollback journal stay until rollback completes.",
     },
+    "src/core/store-migration/freeze-carry.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
+      reason:
+        "removes a freeze marker only where the freeze was lifted or its successor is written next: the device-local copy an earlier attempt placed, the marker a rollback restored after the owner lifted it, and the device-local one once the vault holds it.",
+    },
     "src/core/store-migration/journal.ts": {
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "clears the rollback state, restore record and replay journal in the device-local migration folder once a rollback ended; these are machine-local migration records outside every vault.",
     },
-    "src/core/store-migration/move-into-vault.ts": {
+    "src/core/store-migration/relocation-surface.ts": {
       calls: ["rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:

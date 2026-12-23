@@ -15,6 +15,7 @@ import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { appendClaimEvent } from "../../src/core/claims/truth/store.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -46,6 +47,7 @@ test("hygiene apply appends the resolved claim to this device's claim shard", as
     );
   }
   const finding = runHygieneScan(vault, {
+    operations: hygieneScanPort,
     detectors: ["conflicts"],
     now: new Date(),
     configPath: defaultConfigPath(),

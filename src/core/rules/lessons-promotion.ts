@@ -973,10 +973,14 @@ export interface LessonApprovalCounts {
  * how many of the approved rows went STALE - the pinned hash no longer
  * matches the live preference text, or the preference cannot be read at
  * all (a missing or damaged preference cannot be promoted, so its
- * approval holds nothing fresh). Reads only.
+ * approval holds nothing fresh). Reads only. `keep` leaves out the rows
+ * of a preference the reader may not see; absent, every row counts.
  */
-export function lessonApprovalCounts(vault: string): LessonApprovalCounts {
-  const ledger = readLessonApprovals(vault);
+export function lessonApprovalCounts(
+  vault: string,
+  keep: (prefId: string) => boolean = () => true,
+): LessonApprovalCounts {
+  const ledger = readLessonApprovals(vault).filter((row) => keep(row.prefId));
   let approved = 0;
   let denied = 0;
   let stale = 0;

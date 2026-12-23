@@ -40,8 +40,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-
-const STATE_FILE = "incremental-reads.json";
+import { INCREMENTAL_READS_FILE, RUN_RECORD_MODE } from "./journal.ts";
 
 /** What a pass knows of one legacy file it read. */
 export interface KnownFile {
@@ -128,7 +127,7 @@ export class IncrementalReads {
 /** The state an earlier import of `vault` left in the migration folder, or an empty one. */
 export function loadIncrementalReads(migrationDir: string, vault: string): IncrementalReads {
   try {
-    const parsed = JSON.parse(readFileSync(join(migrationDir, STATE_FILE), "utf8")) as {
+    const parsed = JSON.parse(readFileSync(join(migrationDir, INCREMENTAL_READS_FILE), "utf8")) as {
       vault?: unknown;
       files?: Record<string, KnownFile>;
     };
@@ -148,8 +147,9 @@ export function saveIncrementalReads(
 ): void {
   try {
     atomicWriteFileSync(
-      join(migrationDir, STATE_FILE),
+      join(migrationDir, INCREMENTAL_READS_FILE),
       `${JSON.stringify({ vault: resolve(vault), files: Object.fromEntries(reads.files()) })}\n`,
+      { mode: RUN_RECORD_MODE },
     );
   } catch {
     // Only a cost: the next import reads everything.

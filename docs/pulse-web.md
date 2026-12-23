@@ -404,7 +404,7 @@ anything is written:
    the group as the board keys a folder, in any script) is `400`.
 
 Then the board is read: when a part of it cannot be read whole (a sync in
-progress), or the configuration now names another brain store than the
+progress), or the configuration now names another brain store or vault than the
 one the service serves, nothing is written and the answer is `503` with a
 line saying which. Otherwise ids that name nothing on the board are
 dropped, and the rest replaces the order with the owner's authority; the
@@ -548,6 +548,14 @@ and needs the token: with `pulse_web_bind` set and `pulse_web_token` unset,
 the listener is refused (`web` `listener-failed`, its message naming
 `pulse_web_token`), and the service, its polling and the Markdown page keep
 working.
+
+The service belongs to the brain it was started for: its store and the
+vault configured then. When the machine configuration names another store or
+vault, the service takes over none of its web settings, its view folder or
+its change command. Within one check it closes the page (`web`
+`listener-failed`, its message naming the other brain), so the earlier token
+opens nothing either, and it serves again when the configuration names its
+own brain. Restart the service to serve the other one.
 
 ### The access token
 

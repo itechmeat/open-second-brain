@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import {
   ROUTE_NOW_ISO,
@@ -409,27 +410,31 @@ describe("o2b uninstall --target X", () => {
 /**
  * The traced load of the routes that serve the hosts of this machine. Each
  * limit is the figure measured before the host modules took their doors, as
- * `openspec/changes/host-group-doors/evidence.md` records it, and is never
- * raised: a route may load fewer files and not one more.
+ * `openspec/changes/host-group-doors/evidence.md` records it, or a lower one
+ * measured since, and is never raised: a route may load fewer files and not
+ * one more.
  */
 describe("a host route loads at most the files it loaded before the doors", () => {
+  // The fixture config is group-readable; the permission check runs on POSIX only.
+  const DOCTOR_EXIT_CODE = IS_WINDOWS ? 0 : 1;
   const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
-    { args: ["--version"], exitCode: 0, limit: 122 },
-    { args: ["doctor"], exitCode: 1, limit: 252 },
-    { args: ["doctor", "--readiness"], exitCode: 1, limit: 497 },
-    { args: ["install"], exitCode: 0, limit: 500 },
-    { args: ["install", "--check"], exitCode: 0, limit: 500 },
-    { args: ["install", "--target", "cursor"], exitCode: 0, limit: 500 },
-    { args: ["install", "--target", "cursor", "--apply", "--yes"], exitCode: 0, limit: 532 },
-    { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 501 },
-    { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 508 },
-    { args: ["update"], exitCode: 0, limit: 725 },
-    { args: ["onboarding"], exitCode: 0, limit: 575 },
-    { args: ["status"], exitCode: 0, limit: 576 },
-    { args: ["aider", "--help"], exitCode: 0, limit: 293 },
-    { args: ["brain", "settings", "list"], exitCode: 0, limit: 360 },
-    { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 471 },
-    { args: ["brain", "note-history", "absent.md"], exitCode: 0, limit: 310 },
+    { args: ["--version"], exitCode: 0, limit: 9 },
+    { args: ["doctor"], exitCode: DOCTOR_EXIT_CODE, limit: 234 },
+    { args: ["doctor", "--readiness"], exitCode: DOCTOR_EXIT_CODE, limit: 475 },
+    { args: ["install"], exitCode: 0, limit: 428 },
+    { args: ["install", "--check"], exitCode: 0, limit: 428 },
+    { args: ["install", "--target", "cursor"], exitCode: 0, limit: 428 },
+    { args: ["install", "--target", "cursor", "--apply", "--yes"], exitCode: 0, limit: 453 },
+    { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 429 },
+    { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 436 },
+    { args: ["update"], exitCode: 0, limit: 654 },
+    { args: ["init"], exitCode: 0, limit: 508 },
+    { args: ["onboarding"], exitCode: 0, limit: 440 },
+    { args: ["status"], exitCode: 0, limit: 459 },
+    { args: ["aider", "--help"], exitCode: 0, limit: 273 },
+    { args: ["brain", "settings", "list"], exitCode: 0, limit: 333 },
+    { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 375 },
+    { args: ["brain", "note-history", "absent.md"], exitCode: 0, limit: 287 },
   ];
   /** The pulse page server and what only a running page needs. */
   const PAGE_SERVER_FILES = [

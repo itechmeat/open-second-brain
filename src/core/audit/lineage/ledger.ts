@@ -86,6 +86,7 @@ import {
   type ShardedRow,
 } from "../../brain/ledger-shards.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault } from "../../brain/paths.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import {
   acquireLockSync,
@@ -840,9 +841,13 @@ export function readLineageGaps(
  * speak looks new and can be stitched onto an unrelated parallel one.
  * Fail-soft like every read here.
  */
-export function lineageGapSessionIds(vault: string): ReadonlySet<string> {
+export function lineageGapSessionIds(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): ReadonlySet<string> {
   const ids = new Set<string>();
-  for (const gap of readLineageGaps(vault)) ids.add(gap.sessionId);
+  const gaps = withConfigFile(options.configPath, () => readLineageGaps(vault));
+  for (const gap of gaps) ids.add(gap.sessionId);
   return ids;
 }
 
@@ -892,8 +897,18 @@ function buildState(lines: ReadonlyArray<LedgerLine>): Map<string, LineageLedger
  * the lifecycle hook, both of which treat "no lineage" as a normal
  * state and neither of which can handle a throw. Integrity findings
  * belong to `verify.ts`, which reports them to the doctor.
+ *
+ * `configPath` is the machine config the ledger is read under; absent, the
+ * running operation's.
  */
-export function readLineageLedger(vault: string): LineageLedgerState {
+export function readLineageLedger(
+  vault: string,
+  options: { readonly configPath?: string } = {},
+): LineageLedgerState {
+  return withConfigFile(options.configPath, () => readUnderConfig(vault));
+}
+
+function readUnderConfig(vault: string): LineageLedgerState {
   // A store-only machine (design D14 item 1) folds the `lineage` ledger
   // rows: by `at`, with fold order (the order every machine agrees on)
   // breaking ties. Never throws, like the legacy read: a vault this
@@ -945,11 +960,19 @@ export function readLineageLedger(vault: string): LineageLedgerState {
  * the gap sidecar and returned as a named notice, so the absence is
  * attributable instead of being indistinguishable from a session that
  * simply never spoke.
+ *
+ * `configPath` is the machine config the observation is recorded under;
+ * absent, the running operation's.
  */
 export function recordLineageObservation(
   vault: string,
   obs: LineageObservation,
+  options: { readonly configPath?: string } = {},
 ): LineageRecordResult {
+  return withConfigFile(options.configPath, () => recordUnderConfig(vault, obs));
+}
+
+function recordUnderConfig(vault: string, obs: LineageObservation): LineageRecordResult {
   // A store-only machine (design D14 items 1 and 10) appends the
   // observation as one `lineage` ledger row, with no per-line chain: the
   // store's integrity is the record checksums and partition digests. The

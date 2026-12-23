@@ -12,7 +12,7 @@
  *  - late writes of an older process are carried by a later run, and a
  *    carry that fails is recorded and named until a run succeeds.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -29,11 +29,11 @@ import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { deviceStateDirFor, shardLockTarget } from "../../../src/core/store/store-paths.ts";
 import * as storeRelocation from "../../../src/core/store/store-relocation.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
+import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import {
-  moveStoreIntoVault,
   readRelocationState,
   relocationSurface,
-} from "../../../src/core/store-migration/move-into-vault.ts";
+} from "../../../src/core/store-migration/relocation-surface.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import {
@@ -47,8 +47,10 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -140,6 +142,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -186,7 +189,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     expect(a.root()).toBe(a.vaultStore);
     expect(recordIds(a.vaultStore)).toEqual(before);
     // The surfaces have nothing more to say.
-    expect(relocationSurface()).toBeNull();
+    expect(relocationSurface(migrationSite())).toBeNull();
     // A second run has nothing to do.
     const again = await runCli(["store", "move-into-vault"], { env });
     expect(again.returncode).toBe(0);
@@ -199,14 +202,14 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     mkdirSync(join(dir, "dream-owner"), { recursive: true });
     const release = acquireProcessLock(join(dir, "dream-owner", "pass"), { budgetMs: 0 });
     try {
-      const result = moveStoreIntoVault();
+      const result = moveStoreIntoVault({ at: migrationSite() });
       expect(result.kind).toBe("live");
       expect(result.kind === "live" ? result.writers : []).toContain("a dream pass runs");
       expectNotMoved(machine);
     } finally {
       release();
     }
-    expect(moveStoreIntoVault().kind).toBe("moved");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("moved");
   });
 
   test("the command refuses a store root the person set, and a machine with no vault", () => {
@@ -215,7 +218,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     a.use();
     process.env[STORE_ROOT_ENV] = a.externalStore;
     try {
-      const result = moveStoreIntoVault();
+      const result = moveStoreIntoVault({ at: migrationSite() });
       expect(result.kind).toBe("refused");
       expect(result.kind === "refused" ? result.reason : "").toContain("never moved");
     } finally {
@@ -224,7 +227,7 @@ describe("a machine whose store 2.0.0 left outside the vault", () => {
     expectNotMoved(machine);
     const noVault = join(a.home, "config-no-vault.yaml");
     writeFileSync(noVault, "device_id: dev-a\n");
-    const result = moveStoreIntoVault({ configPath: noVault });
+    const result = moveStoreIntoVault({ at: migrationSite(noVault) });
     expect(result.kind).toBe("refused");
     expect(result.kind === "refused" ? result.reason : "").toContain("no vault is configured");
     expectNotMoved(machine);
@@ -236,13 +239,13 @@ describe("what an older process writes to the old root after the move", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(moveStoreIntoVault({ carryOnly: true }).kind).toBe("refused");
-    expect(moveStoreIntoVault().kind).toBe("moved");
+    expect(moveStoreIntoVault({ at: migrationSite(), carryOnly: true }).kind).toBe("refused");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("moved");
     const old = ownEventsShard(a.externalStore);
     const late = "01KZZZZZZZZZZZZZZZZZZZZZZY";
     appendFileSync(old, lateLine(old, late));
     a.use();
-    expect(relocationSurface()?.code).toBe("store_late_writes");
+    expect(relocationSurface(migrationSite())?.code).toBe("store_late_writes");
     const line = collectRuntimeNotices(
       a.vault,
       {
@@ -258,40 +261,42 @@ describe("what an older process writes to the old root after the move", () => {
     // A session start carries nothing.
     expect(recordIds(a.vaultStore)).not.toContain(late);
 
-    const carried = moveStoreIntoVault({ carryOnly: true });
+    const carried = moveStoreIntoVault({ at: migrationSite(), carryOnly: true });
     expect(carried.kind).toBe("carried");
     expect(carried.kind === "carried" ? carried.carry : null).toEqual({ carried: 1, waiting: 0 });
     expect(recordIds(a.vaultStore).filter((id) => id === late)).toHaveLength(1);
-    expect(relocationSurface()).toBeNull();
+    expect(relocationSurface(migrationSite())).toBeNull();
   });
 
   test("a carry that fails is recorded and named until a run succeeds", () => {
     machine = machineOnOldDefault();
     const { a } = machine;
     staleHandle(a);
-    expect(moveStoreIntoVault().kind).toBe("moved");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("moved");
     const old = ownEventsShard(a.externalStore);
     appendFileSync(old, lateLine(old, "01KZZZZZZZZZZZZZZZZZZZZZZX"));
     const spy = spyOn(storeRelocation, "carryLateWrites").mockImplementation(() => {
       throw new Error("the disk refused the write");
     });
     try {
-      const failed = moveStoreIntoVault();
+      const failed = moveStoreIntoVault({ at: migrationSite() });
       expect(failed.kind).toBe("failed");
     } finally {
       spy.mockRestore();
     }
-    expect(readRelocationState()?.kind).toBe("carry-failed");
+    expect(readRelocationState(migrationSite())?.kind).toBe("carry-failed");
     a.use();
-    expect(relocationSurface()?.text).toContain("the disk refused the write");
-    expect(moveStoreIntoVault().kind).toBe("carried");
-    expect(readRelocationState()).toBeNull();
-    expect(relocationSurface()).toBeNull();
+    expect(relocationSurface(migrationSite())?.text).toContain("the disk refused the write");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("carried");
+    expect(readRelocationState(migrationSite())).toBeNull();
+    expect(relocationSurface(migrationSite())).toBeNull();
   });
 });
 
 /** What the command prints on stdout, run in this process; with `carry` standing in for the carry. */
-function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; out: string } {
+async function moveOutput(
+  carry: () => storeRelocation.CarryResult,
+): Promise<{ code: number; out: string }> {
   let out = "";
   const write = spyOn(process.stdout, "write").mockImplementation(((chunk: string | Uint8Array) => {
     out += String(chunk);
@@ -299,7 +304,7 @@ function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; o
   }) as typeof process.stdout.write);
   const carrySpy = spyOn(storeRelocation, "carryLateWrites").mockImplementation(carry);
   try {
-    return { code: cmdStoreMoveIntoVault([]), out };
+    return { code: await cmdStoreMoveIntoVault([]), out };
   } finally {
     carrySpy.mockRestore();
     write.mockRestore();
@@ -307,20 +312,20 @@ function moveOutput(carry: () => storeRelocation.CarryResult): { code: number; o
 }
 
 describe("the recovery copy the move names", () => {
-  test("is kept while late writes wait there; its removal waits for a carry that finds none", () => {
+  test("is kept while late writes wait there; its removal waits for a carry that finds none", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const waiting = moveOutput(() => ({ carried: 0, waiting: 1 }));
+    const waiting = await moveOutput(() => ({ carried: 0, waiting: 1 }));
     expect(waiting.code).toBe(0);
     expect(waiting.out).toContain("Moved the brain store into the vault");
     expect(waiting.out).toContain("Keep it");
     expect(waiting.out).not.toContain("Remove it once");
   });
 
-  test("is kept when the carry at the end of the move fails", () => {
+  test("is kept when the carry at the end of the move fails", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const failed = moveOutput(() => {
+    const failed = await moveOutput(() => {
       throw new Error("the disk refused the write");
     });
     expect(failed.out).toContain("Moved the brain store into the vault");
@@ -328,10 +333,10 @@ describe("the recovery copy the move names", () => {
     expect(failed.out).not.toContain("Remove it once");
   });
 
-  test("may go once sessions from before the move ended and a carry finds nothing", () => {
+  test("may go once sessions from before the move ended and a carry finds nothing", async () => {
     machine = machineOnOldDefault();
     staleHandle(machine.a);
-    const clean = moveOutput(() => ({ carried: 0, waiting: 0 }));
+    const clean = await moveOutput(() => ({ carried: 0, waiting: 0 }));
     expect(clean.out).toContain("Remove it once every agent session that ran before the move");
     expect(clean.out).toContain("o2b store move-into-vault --carry says nothing waits there");
   });

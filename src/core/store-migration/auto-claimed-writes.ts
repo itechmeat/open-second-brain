@@ -35,6 +35,7 @@ import { dirname } from "node:path";
 import { appendLogEvent, type BrainLogEntry } from "../brain/log.ts";
 import { appendMetric, type AppendMetricInput } from "../audit/metrics.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
+import { requireMembers } from "../paths/index.ts";
 import {
   autoMigrationStatePath,
   clearAutoMigrationState,
@@ -53,6 +54,7 @@ import {
   type AutoMigrationWaiting,
 } from "./auto-state.ts";
 import type { StoreMigrationHost } from "./migration-host.ts";
+import type { StatePlace } from "./place.ts";
 
 export { AutoMigrationClaimLostError } from "./auto-state.ts";
 
@@ -86,24 +88,26 @@ export interface ClaimedWrites {
 /** The writes of the worker holding the claim `token` on `vault`'s worker lock. */
 export function claimedWrites(
   vault: string,
+  at: StatePlace,
   token: string,
   host: StoreMigrationHost,
 ): ClaimedWrites {
-  const owned = <T>(write: () => T): T => underOwnAutoMigrationClaim(vault, token, write);
+  requireMembers(at, ["dirs"], "the writes of the automatic migration worker");
+  const owned = <T>(write: () => T): T => underOwnAutoMigrationClaim(vault, at, token, write);
   return {
-    attempt: (now) => owned(() => recordAutoMigrationAttempt(vault, now)),
-    failure: (error, opts) => owned(() => recordAutoMigrationFailure(vault, error, opts)),
-    waiting: (wait, now) => owned(() => recordAutoMigrationWaiting(vault, wait, now)),
+    attempt: (now) => owned(() => recordAutoMigrationAttempt(vault, at, now)),
+    failure: (error, opts) => owned(() => recordAutoMigrationFailure(vault, at, error, opts)),
+    waiting: (wait, now) => owned(() => recordAutoMigrationWaiting(vault, at, wait, now)),
     unfinishedSwitch: (reason, now) =>
-      owned(() => recordAutoMigrationUnfinishedSwitch(vault, reason, now)),
+      owned(() => recordAutoMigrationUnfinishedSwitch(vault, at, reason, now)),
     gateOwed: (runId, reason, now) =>
-      owned(() => recordAutoMigrationGateOwed(vault, runId, reason, now)),
-    settleGateOwed: (runId) => owned(() => settleAutoMigrationGateOwed(vault, runId)),
-    markWritten: (output) => owned(() => markAutoMigrationSuccessWritten(vault, output)),
-    clear: () => owned(() => clearAutoMigrationState(vault)),
+      owned(() => recordAutoMigrationGateOwed(vault, at, runId, reason, now)),
+    settleGateOwed: (runId) => owned(() => settleAutoMigrationGateOwed(vault, at, runId)),
+    markWritten: (output) => owned(() => markAutoMigrationSuccessWritten(vault, at, output)),
+    clear: () => owned(() => clearAutoMigrationState(vault, at)),
     restore: (raw) =>
       owned(() => {
-        const path = autoMigrationStatePath(vault);
+        const path = autoMigrationStatePath(vault, at);
         if (raw === null) {
           try {
             unlinkSync(path);
@@ -115,8 +119,8 @@ export function claimedWrites(
         mkdirSync(dirname(path), { recursive: true });
         atomicWriteFileSync(path, raw);
       }),
-    notice: (notice, now) => owned(() => recordAutoMigrationNotice(vault, notice, now)),
-    dropShownNotice: () => owned(() => dropShownAutoMigrationNotice(vault)),
+    notice: (notice, now) => owned(() => recordAutoMigrationNotice(vault, at, notice, now)),
+    dropShownNotice: () => owned(() => dropShownAutoMigrationNotice(vault, at)),
     metric: (input) => owned(() => appendMetric(vault, input)),
     logEvent: (event) => owned(() => void appendLogEvent(vault, event)),
     createStore: (cfg) => owned(() => host.createStore(cfg)),

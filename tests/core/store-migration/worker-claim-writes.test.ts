@@ -45,6 +45,7 @@ import {
   makeMigrationBench,
   type MigrationBench,
 } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
 
@@ -72,7 +73,7 @@ function tearDown(): void {
 /** Every file and folder under the bench's parent, with its content's hash. */
 function snapshot(): Map<string, string> {
   const out = new Map<string, string>();
-  const claim = autoMigrationLockPath(bench.vault);
+  const claim = autoMigrationLockPath(bench.vault, migrationSite());
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
@@ -134,7 +135,7 @@ function liveGate(vault: string): void {
 }
 
 function failure(): void {
-  recordAutoMigrationFailure(bench.vault, "an earlier attempt failed", {
+  recordAutoMigrationFailure(bench.vault, migrationSite(), "an earlier attempt failed", {
     manualCommand: "o2b brain migrate-store",
     now: new Date(),
   });
@@ -189,6 +190,7 @@ const ROWS: ReadonlyArray<Row> = [
     plant: () =>
       recordAutoMigrationWaiting(
         bench.vault,
+        migrationSite(),
         { missing: [], firstMachines: ["dev-b"], awaitsStore: true },
         new Date(),
       ),
@@ -241,7 +243,7 @@ describe("before its claim the worker writes nothing", () => {
         // ends where dirname stops moving ("/" or a drive root like "D:\\").
         const claimFolders = new Set<string>();
         for (
-          let d = dirname(autoMigrationLockPath(bench.vault));
+          let d = dirname(autoMigrationLockPath(bench.vault, migrationSite()));
           d !== dirname(d);
           d = dirname(d)
         ) {
@@ -264,14 +266,14 @@ describe("before its claim the worker writes nothing", () => {
       settleMs: 0,
       configPath: defaultConfigPath(),
     });
-    expect(readAutoMigrationFailure(bench.vault)).toBeNull();
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())).toBeNull();
   });
 });
 
 /** Another worker takes the claim over and records its own attempt. */
 function takeOver(): void {
   atomicWriteFileSync(
-    autoMigrationLockPath(bench.vault),
+    autoMigrationLockPath(bench.vault, migrationSite()),
     JSON.stringify({
       token: THEIRS,
       pid: process.pid,
@@ -279,7 +281,7 @@ function takeOver(): void {
       since: new Date().toISOString(),
     }),
   );
-  recordAutoMigrationFailure(bench.vault, "their attempt", {
+  recordAutoMigrationFailure(bench.vault, migrationSite(), "their attempt", {
     manualCommand: "o2b brain migrate-store",
     now: new Date(),
   });
@@ -301,7 +303,7 @@ describe("a worker whose claim is taken over writes nothing more", () => {
       configPath: defaultConfigPath(),
     });
     expect(run.outcome).toBe(AUTO_MIGRATION_OUTCOME.running);
-    expect(readAutoMigrationFailure(bench.vault)?.error).toBe("their attempt");
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.error).toBe("their attempt");
   });
 
   test("taken over before the success outputs: no notice, the new holder's record stays", () => {
@@ -315,9 +317,9 @@ describe("a worker whose claim is taken over writes nothing more", () => {
       },
       configPath: defaultConfigPath(),
     });
-    expect(existsSync(autoMigrationNoticePath(bench.vault))).toBe(false);
-    expect(readAutoMigrationFailure(bench.vault)?.error).toBe("their attempt");
-    expect(readAutoMigrationWaiting(bench.vault)).toBeNull();
+    expect(existsSync(autoMigrationNoticePath(bench.vault, migrationSite()))).toBe(false);
+    expect(readAutoMigrationFailure(bench.vault, migrationSite())?.error).toBe("their attempt");
+    expect(readAutoMigrationWaiting(bench.vault, migrationSite())).toBeNull();
   });
 });
 
@@ -330,20 +332,22 @@ describe("a claim taken over between the ownership check and the gate", () => {
     rmSync(vaultIdentityPath(bench.vault), { force: true });
     const real = quiesce.quiesceLegacyWriters;
     let raced = false;
-    const spy = spyOn(quiesce, "quiesceLegacyWriters").mockImplementation((vault, runId, ms) => {
-      if (!raced) {
-        raced = true;
-        // After this worker's last ownership check and before it holds the
-        // gate, another worker takes the claim over, and its own run (which
-        // also found no marker) writes the marker with an id of its own.
-        takeOver();
-        atomicWriteFileSync(
-          vaultIdentityPath(bench.vault),
-          `${JSON.stringify({ schema_version: 1, vault_id: "e".repeat(32), created_at: new Date().toISOString() }, null, 2)}\n`,
-        );
-      }
-      real(vault, runId, ms);
-    });
+    const spy = spyOn(quiesce, "quiesceLegacyWriters").mockImplementation(
+      (vault, at, runId, ms) => {
+        if (!raced) {
+          raced = true;
+          // After this worker's last ownership check and before it holds the
+          // gate, another worker takes the claim over, and its own run (which
+          // also found no marker) writes the marker with an id of its own.
+          takeOver();
+          atomicWriteFileSync(
+            vaultIdentityPath(bench.vault),
+            `${JSON.stringify({ schema_version: 1, vault_id: "e".repeat(32), created_at: new Date().toISOString() }, null, 2)}\n`,
+          );
+        }
+        real(vault, at, runId, ms);
+      },
+    );
     try {
       runAutoStoreMigration(bench.vault, {
         lockToken: AUTO_MIGRATION_SELF_CLAIM,

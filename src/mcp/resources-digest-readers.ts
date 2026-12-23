@@ -1,3 +1,5 @@
+import { boardStoreSource } from "../core/maintenance/board-store.ts";
+import "../core/maintenance/board-dream-work.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
  * The compiled-digest readers of the `o2b://` surface (task 3.19): the
@@ -18,19 +20,19 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest } from "../core/delivery/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import {
-  MERGED_LINK_POLICY_MEMBERS,
-  type MergedLinkPolicy,
-} from "../core/upkeep/lint-consolidate.ts";
+  MAINTENANCE_COLLECT_POLICY_MEMBERS,
+  type MaintenanceCollectPolicy,
+} from "../core/upkeep/maintenance/collect.ts";
 import {
   computeBrainStatus,
   MAINTENANCE_DEBT_STATUS,
   type BrainStatusSnapshot,
 } from "../core/delivery/status.ts";
 import { BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_ROOT_REL } from "../core/brain/paths.ts";
-import { TRANSPORT_REACH, resolvedTransportReach } from "../core/graph/transport-reach.ts";
+import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR } from "../core/serving/index.ts";
 import type { RequestView, ResourceContent, ResourceContext } from "./resources-shared.ts";
@@ -157,20 +159,23 @@ export function readLessons(ctx: ResourceContext, uri: string, view: RequestView
   return { uri, mimeType: MIME_MARKDOWN, text: delivery.shape(text, LESSONS_REL) };
 }
 
-export function readDigestLatest(
+export async function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
-): ResourceContent {
+  topicReview: RenderDigestOptions["topicReview"],
+): Promise<ResourceContent> {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
-  const { MergeChainError, resolveCanonicalId } = ctx.policy;
-  const mergedLinks = { MergeChainError, resolveCanonicalId };
-  requirePolicyOperations(mergedLinks, MERGED_LINK_POLICY_MEMBERS, "readDigestLatest");
+  const mergedLinks = Object.fromEntries(
+    MAINTENANCE_COLLECT_POLICY_MEMBERS.map((member) => [member, ctx.policy[member]]),
+  );
+  requirePolicyOperations(mergedLinks, MAINTENANCE_COLLECT_POLICY_MEMBERS, "readDigestLatest");
   const rendered = renderDigest(
     ctx.vault,
     {
-      policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MergedLinkPolicy) },
+      policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MaintenanceCollectPolicy) },
       storePagesIn,
+      topicReview,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
@@ -180,6 +185,7 @@ export function readDigestLatest(
       // vault-wide sections (the maintenance actions) are scoped by the
       // render itself rather than by which rows an id happens to name.
       ...(view.ownerScope !== null ? { agentScope: view.ownerScope } : {}),
+      boardStore: await boardStoreSource(ctx.configPath ?? undefined),
     },
     defaultConfigPath(),
   );
@@ -198,10 +204,12 @@ export function readDigestLatest(
   };
 }
 
-export function readStatus(ctx: ResourceContext, uri: string): ResourceContent {
-  const snapshot = computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
-    withholdsPrivate: resolvedTransportReach(ctx.reach) !== TRANSPORT_REACH.local,
-  });
+export function readStatus(ctx: ResourceContext, uri: string, view: RequestView): ResourceContent {
+  const snapshot = computeBrainStatus(
+    ctx.vault,
+    ctx.configPath ?? defaultConfigPath(),
+    view.reach === TRANSPORT_REACH.local ? {} : { refs: view.refs },
+  );
   return {
     uri,
     mimeType: MIME_MARKDOWN,

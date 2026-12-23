@@ -68,7 +68,7 @@ import {
   watchedMachine,
   type Watched,
 } from "./fixtures/watch.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];

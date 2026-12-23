@@ -21,17 +21,20 @@
 
 import { readdirSync } from "node:fs";
 
-import { captureHealth } from "../../board/capture-health.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { SETTING_BOARD_VAULT_BOARD } from "../../store/constants.ts";
 import { foldSettings, settingValue } from "../../store/fold-settings.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { inspectStore } from "../../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
-import { chooseBoardFamilyNames, entryTaking } from "../../view/board-names.ts";
-import { VIEW_RENDER_KIND } from "../../view/constants.ts";
-import { resolveViewTarget } from "../../view/target.ts";
-import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import { VIEW_RENDER_KIND } from "../../board/index.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type {
+  DoctorBoardPort,
+  DoctorFindings,
+  StoreSideCheckContext,
+  StoreSideDoctorCheck,
+} from "./check.ts";
 import { withholdsPrivate } from "./store-check.ts";
 
 /** Capture has been silent while sessions ran (design D6.9). */
@@ -39,6 +42,15 @@ export const BOARD_CAPTURE_SILENT_CODE = "board-capture-silent";
 
 /** Every name of the vault board, plain and prefixed, is a file of the user's (design D13). */
 export const BOARD_NAME_TAKEN_CODE = "board-name-taken";
+
+/** Refuse a pass whose caller left out what this check reads the board with; its own run is fail-soft. */
+export function requireBoardReads(policy: Partial<DoctorBoardPort>, consumer: string): void {
+  requirePolicyOperations(
+    policy,
+    ["chooseBoardFamilyNames", "entryTaking", "captureHealth"],
+    consumer,
+  );
+}
 
 /** The names the view folder `dir` holds; none when it cannot be listed. */
 function entriesOf(dir: string): string[] {
@@ -63,7 +75,7 @@ export function boardNameTaken(ctx: StoreSideCheckContext): boolean {
   if (settings.unreadable.length > 0) return false;
   if (settingValue(foldSettings(settings.records), SETTING_BOARD_VAULT_BOARD) !== "on")
     return false;
-  const target = resolveViewTarget(store.root, ctx.configPath, ctx.vault);
+  const target = ctx.host.resolveViewTarget(store.root, ctx.configPath, ctx.vault);
   if (target === null) return false;
   const renders = readStreamRecords(
     store.root,
@@ -76,8 +88,8 @@ export function boardNameTaken(ctx: StoreSideCheckContext): boolean {
     .map((record) => record.body["page"])
     .filter((page): page is string => typeof page === "string");
   // Taken as the family takes it: by the owned-path predicate's comparison.
-  const taking = entryTaking(entriesOf(target.dir));
-  return chooseBoardFamilyNames(pages, (name) => taking(name) !== null) === null;
+  const taking = ctx.policy.entryTaking(entriesOf(target.dir));
+  return ctx.policy.chooseBoardFamilyNames(pages, (name) => taking(name) !== null) === null;
 }
 
 export const boardCheck: StoreSideDoctorCheck = {
@@ -98,10 +110,11 @@ export const boardCheck: StoreSideDoctorCheck = {
           "files of the user's in the view folder. Rename one, then run o2b view render.",
       });
     }
-    const health = captureHealth(ctx.vault, {
+    if (ctx.board === undefined) return;
+    const health = ctx.policy.captureHealth(ctx.vault, {
       reach: TRANSPORT_REACH.local,
       now: ctx.now,
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      source: ctx.board,
     });
     if (!health.silent || health.line === null) return;
     out.uncertain.push({

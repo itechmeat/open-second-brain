@@ -24,6 +24,7 @@ reviews:
     - '!.github/*-test-timings.json'
     - '!tests/contract/snapshots/**'
     - '!tests/fixtures/released-stores/**'
+    - '!tests/fixtures/stopped-migrations/**'
     - '!boundaries/baseline/**'
     - '!boundaries/cycle-cuts.jsonl'
     - '!bun.lock'

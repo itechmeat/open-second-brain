@@ -1,3 +1,4 @@
+import { doctorRulePolicy } from "../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 /**
  * Whom a rule is about, end to end on a store-only machine with invented
@@ -9,7 +10,6 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * later check holds back a person rule that names a project learned since,
  * removes its line at the next render and counts a strike.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,13 +21,16 @@ import { ruleSubjectsCheck } from "../../src/core/brain/doctor/rule-subjects-che
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { claimViewWriter } from "../helpers/view-writer.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import { toolBrainRules } from "../../src/mcp/brain/rules-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -78,7 +81,10 @@ function render(): void {
   for (let i = 0; i < 2; i++) {
     clock += 1000;
     runViewPass(store, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: null,
       agent: "t",
@@ -350,10 +356,14 @@ describe("the doctor and the hygiene report", () => {
       feedback({ topic: "v", principle: "Edit main.ts first.", about: "person", facet: "tone" }),
     );
     const out = { issues: [] as Array<{ code: string; message: string }>, uncertain: [] };
-    ruleSubjectsCheck.run({ configPath: env.configPath, now: new Date() } as never, out as never);
+    ruleSubjectsCheck.run(
+      { policy: doctorRulePolicy, configPath: env.configPath, now: new Date() } as never,
+      out as never,
+    );
     expect(out.issues.map((i) => i.code)).toEqual(["rules-strikes"]);
     expect(out.issues[0]!.message).toContain("agent agent-a has 1 strike(s)");
     const report = runHygieneScan(env.vault, {
+      operations: hygieneScanPort,
       now: new Date(),
       detectors: ["tags"],
       configPath: defaultConfigPath(),

@@ -1,10 +1,12 @@
 /**
- * The adapter between the store migration model and the real code at its
- * current paths (`verification/store-migration/mapping.md`). Every call
- * goes through an exported entry point of `migrate.ts`, `outcome.ts`,
- * `rollback.ts`, `removal.ts` or `auto-transition.ts`; the adapter only
- * builds the host record the production routes build, sets up temporary
- * machines and projects durable facts back into model values.
+ * The adapter between the store migration model and the real code
+ * (`verification/store-migration/mapping.md`). Every operation a route
+ * offers is called through the door of `core/store-migration`, as the
+ * routes call it; the inner files imported below prepare a state no
+ * operation leaves by itself (a held gate, a damaged backup) or read the
+ * durable facts that are projected back into model values. The adapter
+ * itself only builds the host record the production routes build and sets
+ * up temporary machines.
  */
 import {
   existsSync,
@@ -50,11 +52,11 @@ import {
   MigrationBackupError,
   takeMigrationBackups,
 } from "../../../src/core/store-migration/backup.ts";
+import { holdGateFor } from "../../../src/core/store-migration/quiesce.ts";
 import {
-  forceReleaseGate,
-  holdGateFor,
-  MigrationGateBusyError,
-} from "../../../src/core/store-migration/quiesce.ts";
+  openStoreMigration,
+  type MigrateStoreOutcome,
+} from "../../../src/core/store-migration/index.ts";
 import { migrationGatePath, readMigrationGate } from "../../../src/core/migration-gate.ts";
 import { readRemovalMarker } from "../../../src/core/rules/gates/legacy-archive.ts";
 import {
@@ -70,17 +72,25 @@ import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-
 import { makeFleet, type Fleet, type Machine } from "../../core/store-migration/fixtures/fleet.ts";
 import { setSilenceDays } from "../../core/store-migration/fixtures/silence.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
-import { storeMigrationHost } from "../../../src/cli/store-migration-host.ts";
 
-import * as migrateModule from "../../../src/core/store-migration/migrate.ts";
-import * as outcomeModule from "../../../src/core/store-migration/outcome.ts";
-import * as rollbackModule from "../../../src/core/store-migration/rollback.ts";
-import * as removalModule from "../../../src/core/store-migration/removal.ts";
-import * as autoTransitionModule from "../../../src/core/store-migration/auto-transition.ts";
-import type { MigrationOptions } from "../../../src/core/store-migration/migrate.ts";
 import type { Trace, Json } from "./trace-files.ts";
+import { MIGRATION_HOST, UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
-export { migrateModule, outcomeModule, rollbackModule, removalModule, autoTransitionModule };
+const migration = await openStoreMigration().groups(
+  "gate",
+  "removal",
+  "rollback",
+  "run",
+  "transition",
+);
+export const { forceReleaseGate, MigrationGateBusyError } = migration;
+
+type MigrationOptions = Parameters<typeof migration.migrateStore>[1];
+type RollbackOptions = Parameters<typeof migration.rollback>[1];
+type RemovalResult = ReturnType<typeof migration.removeLegacy>;
+type TransitionInput = Parameters<typeof migration.runAutoTransition>[0];
+type TransitionResult = ReturnType<typeof migration.runAutoTransition>;
 
 const ENV_KEYS = [
   STORE_ROOT_ENV,
@@ -98,9 +108,10 @@ const ENV_KEYS = [
 export const FAST = { settleMs: 0 } as const;
 
 /** The transition statuses of a run whose legacy files and partitions did not change. */
-const SETTLED_TRANSITION_STATUSES: ReadonlyArray<
-  autoTransitionModule.AutoTransitionResult["status"]
-> = ["idle", "no-legacy-devices"];
+const SETTLED_TRANSITION_STATUSES: ReadonlyArray<TransitionResult["status"]> = [
+  "idle",
+  "no-legacy-devices",
+];
 
 export function migrationOptions(
   configPath: string,
@@ -108,39 +119,42 @@ export function migrationOptions(
 ): MigrationOptions {
   return {
     ...FAST,
-    configPath,
+    at: migrationSite(configPath),
     agent: "t",
-    host: storeMigrationHost(),
+    host: MIGRATION_HOST,
     ...extra,
   };
 }
 
+/** The migration of a machine that has not switched yet: any other answer is a fault of the setup. */
 export function runMigrationEntry(
   vault: string,
   configPath: string,
   extra: Partial<MigrationOptions> = {},
-): migrateModule.MigrationResult {
-  return migrateModule.runMigration(vault, migrationOptions(configPath, extra));
+): void {
+  const { mode } = migrateStoreEntry(vault, configPath, extra);
+  if (mode !== "migration") throw new Error(`the machine answered with a ${mode}, not a migration`);
 }
 
 export function migrateStoreEntry(
   vault: string,
   configPath: string,
   extra: Partial<MigrationOptions> = {},
-): outcomeModule.MigrateStoreOutcome {
-  return outcomeModule.migrateStore(vault, migrationOptions(configPath, extra));
+): MigrateStoreOutcome {
+  return migration.migrateStore(vault, migrationOptions(configPath, extra));
 }
 
 export function rollbackEntry(
   vault: string,
   configPath: string,
   extra: {
-    readonly hooks?: rollbackModule.RollbackHooks;
+    readonly hooks?: RollbackOptions["hooks"];
     readonly spillAt?: number;
   } = {},
-): rollbackModule.RollbackResult {
-  return outcomeModule.rollback(vault, {
-    configPath,
+): ReturnType<typeof migration.rollback> {
+  return migration.rollback(vault, {
+    at: migrationSite(configPath),
+    ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.hooks !== undefined ? { hooks: extra.hooks } : {}),
     ...(extra.spillAt !== undefined ? { spillAt: extra.spillAt } : {}),
@@ -151,9 +165,10 @@ export function removeLegacyEntry(
   vault: string,
   configPath: string,
   extra: { readonly force?: boolean; readonly now?: Date } = {},
-): removalModule.RemovalResult {
-  return outcomeModule.removeLegacy(vault, {
-    configPath,
+): RemovalResult {
+  return migration.removeLegacy(vault, {
+    at: migrationSite(configPath),
+    ...UNDO_OPERATIONS,
     agent: "t",
     ...(extra.force === true ? { force: true } : {}),
     ...(extra.now !== undefined ? { now: extra.now } : {}),
@@ -166,16 +181,18 @@ export function autoTransitionEntry(
   options: {
     readonly agent?: string;
     readonly vaultId?: string | null;
-    readonly trigger?: autoTransitionModule.AutoTransitionTrigger;
+    readonly trigger?: TransitionInput["trigger"];
     readonly now?: () => number;
   } = {},
-): autoTransitionModule.AutoTransitionResult {
-  return autoTransitionModule.runAutoTransition({
+): TransitionResult {
+  return migration.runAutoTransition({
+    at: migrationSite(),
     store,
     vault,
     agent: options.agent ?? "t",
     vaultId: options.vaultId ?? null,
     trigger: options.trigger ?? "dream",
+    preferenceText: MIGRATION_HOST.preferenceText,
     ...(options.now !== undefined ? { now: options.now } : {}),
   });
 }
@@ -527,7 +544,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               }),
             );
           } else {
-            holdGateFor(b.vault, "migrate-live");
+            holdGateFor(b.vault, migrationSite(), "migrate-live");
           }
           context = { lastAttemptRunning: false, refused: false, released: false };
         }
@@ -536,7 +553,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
         {
           const b = makeSandbox("o2b-sm-runner-", { withStore: false });
           sandbox = b;
-          holdGateFor(b.vault, "migrate-first");
+          holdGateFor(b.vault, migrationSite(), "migrate-first");
           if (initial === "dead") crashGate("dies");
           context = { firstWasRunning: false, refused: false };
         }
@@ -569,7 +586,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
               updated_at: now,
               backed_up: false,
             });
-            holdGateFor(b.vault, "migrate-other");
+            holdGateFor(b.vault, migrationSite(), "migrate-other");
           }
           context = { secondRefused: false };
         }
@@ -688,7 +705,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           sandbox = b;
           b.write(TINY_LOG, logRow(1));
           runMigrationEntry(b.vault, b.configPath);
-          if (initial === "busy") holdGateFor(b.vault, "migrate-busy");
+          if (initial === "busy") holdGateFor(b.vault, migrationSite(), "migrate-busy");
           context = {
             row1Baseline: countRowsInLog(b.vault, "row 1"),
             refused: false,
@@ -759,7 +776,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             processStartIdentity(gate!.pid) === gate!.started;
           context["lastAttemptRunning"] = running;
           try {
-            const result = forceReleaseGate();
+            const result = forceReleaseGate(migrationSite());
             context["refused"] = false;
             context["released"] = result.kind !== "none";
           } catch (error) {
@@ -792,9 +809,9 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
           context["firstWasRunning"] = kind === "migrate" && mayRun;
           try {
             if (choice === "rollback") {
-              holdGateFor(b.vault, "rollback-second");
+              holdGateFor(b.vault, migrationSite(), "rollback-second");
             } else {
-              holdGateFor(b.vault, "remove-legacy-second", {
+              holdGateFor(b.vault, migrationSite(), "remove-legacy-second", {
                 takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX),
               });
             }
@@ -818,13 +835,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
             const dir = migrationDir(store);
             mkdirSync(dir, { recursive: true });
             try {
-              takeMigrationBackups(
-                b.vault,
-                migrationCatalogue(b.vault),
-                dir,
-                null,
-                storeMigrationHost().protectToOwner,
-              );
+              takeMigrationBackups(b.vault, migrationCatalogue(b.vault), dir, null, MIGRATION_HOST);
               context["verified"] = true;
               context["refused"] = false;
             } catch (error) {
@@ -1384,7 +1395,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
         case "removalWaitsForCohort": {
           const a = fleet!.machine("dev-a");
           const seen = context["seen"] as string[];
-          const result = context["result"] as removalModule.RemovalResult | undefined;
+          const result = context["result"] as RemovalResult | undefined;
           const store = a.store();
           const cohort = cohortStatus(store, {
             legacy: legacyDevices(store, seen),
@@ -1436,7 +1447,7 @@ function sandboxScenario(row: string, initial: string): TraceScenario {
         }
         case "lateLinesBeforeRemoval": {
           const a = fleet!.machine("dev-a");
-          const result = context["result"] as removalModule.RemovalResult | undefined;
+          const result = context["result"] as RemovalResult | undefined;
           const refused = result !== undefined && !result.removed && result.reason === "held-back";
           const archiveRoot = join(a.store().deviceStateDir, "legacy-archive");
           const archivePaths = existsSync(archiveRoot) ? filesUnder(archiveRoot) : [];
@@ -1591,7 +1602,7 @@ export function scenarioFor(trace: Trace): TraceScenario {
 }
 
 /** The host record the command line builds, exported for tests that inspect it. */
-export const productionHost = storeMigrationHost;
+export const productionHost = MIGRATION_HOST;
 
 /** Re-exported for property tests that build a synthetic switched store. */
 export { appendRecord, initStore, isDeviceSwitched, MIGRATION_COHORT_KIND, MIGRATION_STREAM };

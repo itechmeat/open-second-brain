@@ -11,13 +11,10 @@
     "core/integrity",
     "core/paths",
     "core/search",
-    "core/text"
+    "core/text",
+    "core/topics"
   ],
   "exceptions": [
-    {
-      "imports": "core/board/regular-file.ts",
-      "until": "core/board claims this file and the import uses its door"
-    },
     {
       "imports": "core/brain/config-template.ts",
       "until": "a module claims this file and the import uses its door"
@@ -63,10 +60,6 @@
       "until": "core/text claims this file and the import uses its door"
     },
     {
-      "imports": "core/dream/owner/create.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
       "imports": "core/egress/provider-vectors.ts",
       "until": "core/egress claims this file and the import uses its door"
     },
@@ -85,6 +78,10 @@
     {
       "imports": "core/path-safety.ts",
       "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/project-history/git/reader.ts",
+      "until": "core/project-history claims this file and the import uses its door"
     },
     {
       "imports": "core/redactor.ts",

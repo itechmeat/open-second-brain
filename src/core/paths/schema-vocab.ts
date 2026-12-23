@@ -218,11 +218,14 @@ export const DEFAULT_TIER_MAP: Readonly<Record<string, Readonly<Record<string, F
  */
 export function resolveFieldTier(pack: TierPack, kind: string, field: string): FrontmatterTier {
   const packKind = pack.frontmatter_tiers[kind];
-  const override = packKind?.[field];
+  const override =
+    packKind !== undefined && Object.hasOwn(packKind, field) ? packKind[field] : undefined;
   if (override !== undefined) return override;
   const isFrameworkKind = DEFAULT_TIER_MAP[kind] !== undefined || packKind !== undefined;
   if (!isFrameworkKind) return "user";
-  const builtin = DEFAULT_TIER_MAP[kind]?.[field];
+  const builtins = DEFAULT_TIER_MAP[kind];
+  const builtin =
+    builtins !== undefined && Object.hasOwn(builtins, field) ? builtins[field] : undefined;
   if (builtin !== undefined) return builtin;
   if (field.startsWith("_")) return "system";
   return "user";

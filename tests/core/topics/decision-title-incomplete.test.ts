@@ -8,7 +8,6 @@
  * decisions are incomplete), the held listing (which names the shard), and
  * the planner's text. The surface falls back to what the event says.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -20,7 +19,6 @@ import { addQuarantine } from "../../../src/core/store/shard-quarantine-write.ts
 import { lineSha256At } from "../../../src/core/store/shard-quarantine.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { isTopicPlanningInput, topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { decisionTitlesOfCatchUp } from "../../../src/core/topics/decision-titles.ts";
 import {
@@ -29,11 +27,13 @@ import {
   partitionRecords,
 } from "../../../src/core/view/catch-up.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimSettled, claimViewWriter } from "../../../src/core/view/writer.ts";
-import { foldViewWriter } from "../../../src/core/view/writer-fold.ts";
+import { claimSettled, claimViewWriter, foldViewWriter } from "../../helpers/view-writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeFleet, type Fleet, type Machine } from "../store-migration/fixtures/fleet.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -198,7 +198,10 @@ describe.each(["unreadable", "pending"] as const)("the newer page version is %s"
     const { a } = machine(loss);
     const view = join(fleet!.parent, "view");
     const report = runViewPass(a.store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: a.vault,
       agent: "t",

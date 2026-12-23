@@ -11,7 +11,7 @@
  * attestations at all is silent - there is no expectation to have missed.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
@@ -53,6 +53,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
@@ -94,6 +95,7 @@ function fixtureContext(now: Date): DoctorCheckContext {
     searchOperations,
     policy: testRulePolicy,
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

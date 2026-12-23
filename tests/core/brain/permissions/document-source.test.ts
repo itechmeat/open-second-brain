@@ -7,7 +7,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * reads the legacy file; and doctor warns when deny rules sit in a legacy
  * file no gate reads.
  */
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,6 +48,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { createPermissionWarningWriter } from "../../../../src/core/runtime/permission-warnings.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
@@ -371,6 +372,7 @@ function doctorContext(e: StoreEnv): DoctorCheckContext {
     policy: testRulePolicy,
     protectToOwner: restrictToOwner,
     readIndexStamp: attestationIndexStamp,
+    host: diagnosticHost,
     platformDirsEnv: processDirsEnv(),
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     vault: e.vault,

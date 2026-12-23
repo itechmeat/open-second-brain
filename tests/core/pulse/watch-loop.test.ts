@@ -13,7 +13,7 @@
  * records of the store and the service's log.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { WINDOWS_RENAME_RETRY_BUDGET_MS } from "../../../src/core/fs-atomic.ts";
@@ -61,7 +61,7 @@ import {
 } from "../../../src/core/pulse/outdated-marks.ts";
 import type { PulseWebBoard } from "../../../src/core/pages/pulse/web-page.ts";
 import { processStartIdentity } from "../../../src/core/runtime/process-identity.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const stores: TestStore[] = [];
@@ -363,7 +363,8 @@ describe("the loop checks at the interval and at every boundary", () => {
       const clock = new TestClock();
       await start(a, clock);
       const checks = (): number => a.log().length + clock.sleeps.length;
-      const lastCheck = () => pulseWatchStatus(a.store, a.config).last_check_at;
+      const lastCheck = () =>
+        pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).last_check_at;
       const first = lastCheck();
       expect(first).not.toBeNull();
       // The loop is in its hour's wait; the write cuts it short.
@@ -397,13 +398,13 @@ describe("a partial sync keeps the last complete page (A11)", () => {
     mkdirSync(shard!.path);
     expect(await until(() => a.log().some((l) => / incomplete: /.test(l)))).toBe(true);
     expect(a.page()).toBe(kept);
-    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("incomplete");
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).snapshot).toBe("incomplete");
 
     // Whole again: the next check writes the page.
     rmSync(shard!.path, { recursive: true });
     deliver(b, a.machine);
     expect(await until(() => (a.page() ?? "").includes("Item three"))).toBe(true);
-    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("complete");
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).snapshot).toBe("complete");
     expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
   });
 });
@@ -425,6 +426,36 @@ describe("a collision that arrives by sync (D2.2, A4)", () => {
     expect(line).toContain("=snb2");
     expect(line).toContain(PULSE_STRINGS.was("snb1"));
     expect(a.log().some((l) => l.includes("renumbered 1 item(s)"))).toBe(true);
+  });
+});
+
+describe("a check of a frozen brain that keeps its pages", () => {
+  test("keeps the page current and leaves the displaced item its number until the freeze ends", () => {
+    const a = writerMachine();
+    const b = other();
+    expect(raiseOn(a.machine, caller, "Raised on a")).toBe("snb1");
+    expect(raiseOn(b, caller, "Raised on b")).toBe("snb1");
+    deliver(b, a.machine);
+    leave.push(enterMachine(a));
+    const vault = mkTemp("o2b-pulse-watch-frozen-");
+    const marker = join(vault, "Brain", ".state", "frozen.json");
+    mkdirSync(join(vault, "Brain", ".state"), { recursive: true });
+    writeFileSync(
+      marker,
+      JSON.stringify({ schema: 1, frozen_at: "2026-06-19T10:00:00Z", by: "a" }),
+    );
+    appendFileSync(a.config, `\nvault: ${vault}\n`);
+    const options = { view: PULSE_VIEW_OPERATIONS, now: Date.now, configPath: a.config };
+    const before = recordsOn(a.machine).length;
+    const frozen = runWatchTick(a.store, options);
+    expect([frozen.renumbered, frozen.incomplete, recordsOn(a.machine).length]).toEqual([
+      0,
+      [],
+      before,
+    ]);
+    expect(a.page()).toContain("Raised on b");
+    rmSync(marker);
+    expect(runWatchTick(a.store, options).renumbered).toBe(1);
   });
 });
 
@@ -479,7 +510,7 @@ describe("a state file that cannot be written", () => {
       outcomes.push(outcome);
     }
     for (const outcome of outcomes) expect(outcome).toContain("state file cannot be written");
-    expect(pulseWatchStatus(a.store, a.config).running).toBe(false);
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).running).toBe(false);
   });
 });
 

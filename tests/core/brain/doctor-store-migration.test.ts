@@ -1,12 +1,14 @@
 /**
- * Two doctor checks of the store migration (task 2.12): another device's
+ * What a whole pass of the doctor leaves behind (nothing), and two doctor
+ * checks of the store migration (task 2.12): this machine's device-local
+ * state (a damaged saved clock of this device), another device's
  * entries in this machine's device-local state directory (it was synced),
  * and a migration this machine has not run yet. Each reports its case,
  * stays silent otherwise, and writes nothing.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +16,8 @@ import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import type { DoctorCheckContext, DoctorFindings } from "../../../src/core/brain/doctor/check.ts";
 import {
   deviceStateCheck,
+  STORE_CLOCK_DAMAGED_CODE,
+  STORE_CLOCK_UNREADABLE_CODE,
   STORE_DEVICE_STATE_FOREIGN_CODE,
 } from "../../../src/core/brain/doctor/device-state-check.ts";
 import {
@@ -30,11 +34,16 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { defaultStoreRoot } from "../../../src/core/store/store-paths.ts";
 import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { treeSnapshot } from "../../helpers/vault-digest.ts";
+import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
+import { switchDevice } from "./store-only/fixtures.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -90,6 +99,7 @@ function doctor(): ReturnType<typeof runDoctor> {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -132,6 +142,45 @@ function append(
     body: input.body ?? { n: 1 },
   });
 }
+
+describe("the saved clock of this device", () => {
+  function clockOf(store: StoreHandle): string {
+    return join(store.deviceStateDir, "clock", `${store.device}.json`);
+  }
+  const errors = (code: string) => doctor().errors.filter((issue) => issue.code === code);
+
+  test("a damaged one is an error that names the file and the command, and changes nothing", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+    writeFileSync(clockOf(own), "half a clo");
+    const found = errors(STORE_CLOCK_DAMAGED_CODE);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.path).toBe(clockOf(own));
+    expect(found[0]!.message).toContain("o2b store clock restore");
+    expect(readFileSync(clockOf(own), "utf8")).toBe("half a clo");
+  });
+
+  test("one that cannot be read is an error of its own", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    rmSync(clockOf(own));
+    mkdirSync(clockOf(own));
+    const found = errors(STORE_CLOCK_UNREADABLE_CODE);
+    expect(found.map((issue) => issue.path)).toEqual([clockOf(own)]);
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+  });
+
+  test("a missing one, and another device's damaged one, are not reported", () => {
+    const own = asDevice("dev-a");
+    append(own, { stream: "events", kind: "note" });
+    append(asDevice("dev-b"), { stream: "events", kind: "note" });
+    rmSync(clockOf(own));
+    writeFileSync(clockOf(asDevice("dev-b")), "half a clo");
+    expect(errors(STORE_CLOCK_DAMAGED_CODE)).toEqual([]);
+    expect(errors(STORE_CLOCK_UNREADABLE_CODE)).toEqual([]);
+  });
+});
 
 describe("another device's entries in the device-local state", () => {
   test("reports every foreign device id, from clocks and shard locks, and says never to sync it", () => {
@@ -259,6 +308,7 @@ describe("both checks are read-only", () => {
       searchOperations,
       policy: testRulePolicy,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -281,5 +331,135 @@ describe("both checks are read-only", () => {
     expect([storeRoot, join(parent, "state"), vault].map((root) => treeSnapshot(root))).toEqual(
       before,
     );
+  });
+});
+
+describe("a whole pass", () => {
+  const snapshotOf = (root: string, mtime: boolean): string[] =>
+    existsSync(root) ? treeSnapshot(root, { mtime }) : [];
+
+  /** Content most checks have something to say about, a dead link and a duplicate among it. */
+  function fill(): void {
+    for (const slug of ["a", "b"]) {
+      writeFileSync(
+        join(vault, "Brain", "preferences", `pref-${slug}.md`),
+        [
+          "---",
+          "kind: brain-preference",
+          `id: pref-${slug}`,
+          "tags: [brain, brain/preference]",
+          "topic: same-topic",
+          "_status: confirmed",
+          "principle: collect metrics before optimizing the code",
+          "created_at: 2026-01-01T00:00:00Z",
+          "unconfirmed_until: 2026-01-15T00:00:00Z",
+          '_evidenced_by: ["[[sig-never-existed]]"]',
+          "---",
+          "",
+        ].join("\n"),
+      );
+    }
+    writeFileSync(join(vault, "Note.md"), "# Note\n\nSee [[pref-a]] and [[nowhere]].\n");
+  }
+
+  const machines: ReadonlyArray<readonly [string, () => void]> = [
+    ["a vault with no store", () => {}],
+    [
+      "a vault beside a store with the shard of a peer",
+      () => {
+        for (const device of ["dev-a", "dev-b"]) {
+          append(asDevice(device), { stream: "events", kind: "note" });
+        }
+      },
+    ],
+    [
+      "a switched machine",
+      () => {
+        ensureStore(storeRoot);
+        switchDevice(storeRoot);
+      },
+    ],
+  ];
+  for (const [name, arrange] of machines) {
+    test(`the doctor and a hygiene scan change no byte of ${name}`, () => {
+      fill();
+      arrange();
+      // The vault and the store, a touch included. In the device-local state
+      // a pass may note where the index belongs and that the machine is
+      // switched, and the scan, a reader like any other, the shards it saw.
+      const content = () => [vault, storeRoot].flatMap((root) => snapshotOf(root, true));
+      const state = () => snapshotOf(join(parent, "state"), false);
+      const newNotes = (before: ReadonlyArray<string>, allowed: RegExp) =>
+        state()
+          .filter((line) => !before.includes(line))
+          .map((line) => line.split(" ")[0]!)
+          .filter((rel) => !allowed.test(rel));
+      const before = content();
+
+      const beforePass = state();
+      const result = doctor();
+      expect(result.warnings.length + result.errors.length).toBeGreaterThan(0);
+      expect(newNotes(beforePass, /\/(index|index\/store-root|store-only\.json)$/)).toEqual([]);
+      expect(content()).toEqual(before);
+
+      const beforeScan = state();
+      const report = runHygieneScan(vault, {
+        operations: hygieneScanPort,
+        detectors: HYGIENE_DETECTOR_IDS,
+        now: new Date(NOW),
+        configPath: defaultConfigPath(),
+      });
+      expect(report.errors).toEqual([]);
+      expect(newNotes(beforeScan, /\/seen-shards-[0-9a-f]+\.json$/)).toEqual([]);
+      expect(content()).toEqual(before);
+    });
+  }
+
+  test("a pass over the vault its caller names leaves the vault of the environment alone", () => {
+    fill();
+    ensureStore(storeRoot);
+    const other = join(parent, "other");
+    mkdirSync(join(other, "vault", "Brain", "preferences"), { recursive: true });
+    writeFileSync(join(other, "vault", "Brain", "_brain.yaml"), "schema_version: 1\n");
+    writeFileSync(join(other, "vault", "Brain", "preferences", "pref-foreign.md"), "broken\n");
+    const configs = [join(parent, "config.yaml"), join(other, "config.yaml")];
+    writeFileSync(configs[0]!, `vault: ${vault}\nstore_root: ${storeRoot}\n`);
+    writeFileSync(
+      configs[1]!,
+      `vault: ${join(other, "vault")}\nstore_root: ${join(other, "store")}\n`,
+    );
+    ensureStore(join(other, "store"));
+    delete process.env[STORE_ROOT_ENV];
+    const saved = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+    const pass = (environment: string) => {
+      process.env["OPEN_SECOND_BRAIN_CONFIG"] = environment;
+      return runDoctor(
+        vault,
+        {
+          searchOperations,
+          policy: testRulePolicy,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
+          configPath: configs[0]!,
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          now: new Date(NOW),
+        },
+        configs[0]!,
+      );
+    };
+    try {
+      const own = pass(configs[0]!);
+      const before = treeSnapshot(other, { mtime: true });
+      const foreign = pass(configs[1]!);
+      expect(foreign).toEqual(own);
+      expect(JSON.stringify(foreign)).not.toContain("foreign");
+      expect(treeSnapshot(other, { mtime: true })).toEqual(before);
+    } finally {
+      if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+      else process.env["OPEN_SECOND_BRAIN_CONFIG"] = saved;
+    }
   });
 });

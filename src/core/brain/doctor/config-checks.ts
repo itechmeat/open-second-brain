@@ -9,31 +9,27 @@
  * which is the single condition this module reports.
  */
 
-import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
-
-import { resolveVaultScope, walkVaultScope } from "../policy/vault-scope/index.ts";
-import { buildCaptureBoundary } from "../../rules/capture-boundary.ts";
-import { brainConfigPath } from "../paths.ts";
-import { brainSettingsFromStore } from "../policy/load.ts";
-import { STORE_SETTINGS_SOURCE } from "../policy/settings-source.ts";
 import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
-  loadBrainConfigDetailed,
-} from "../policy/config-exports.ts";
+  MissingOperationError,
+} from "../../paths/index.ts";
+import { existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { brainConfigPath } from "../paths.ts";
 import type { DoctorCheck } from "./check.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
 export const configCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, configPath }, { issues }) {
+  run({ vault, configPath, policy }, { issues }) {
     // On a store-only machine the settings come from the store, so there
     // is no `_brain.yaml` to miss (design D14 item 3): the folded settings
     // are validated under the store reader's label instead.
-    const fromStore = brainSettingsFromStore(vault, configPath);
-    const cfgPath = fromStore ? STORE_SETTINGS_SOURCE : brainConfigPath(vault);
+    const fromStore = policy.readSettingsInStore(vault, configPath);
+    const cfgPath = fromStore ? policy.STORE_SETTINGS_SOURCE : brainConfigPath(vault);
     // Not `existsSync`: it answers false for a permission denial on the
     // file or on any parent component exactly as it does for a config
     // nobody has written, and this branch advises `o2b brain init` -
@@ -47,7 +43,7 @@ export const configCheck: DoctorCheck = {
       return;
     }
     try {
-      const { config, warnings } = loadBrainConfigDetailed(vault, configPath);
+      const { config, warnings } = policy.loadBrainConfigDetailedAt(vault, configPath);
       if (!BRAIN_CONFIG_SUPPORTED_VERSIONS.includes(config.schema_version)) {
         issues.push({
           severity: "error",
@@ -67,6 +63,7 @@ export const configCheck: DoctorCheck = {
         });
       }
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       if (err instanceof BrainConfigError) {
         issues.push({
           severity: "error",
@@ -140,11 +137,12 @@ function configAbsence(cfgPath: string): DoctorIssue | null {
  */
 export const vaultIgnoreCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, configPath }, { issues }) {
+  run({ vault, configPath, policy }, { issues }) {
     let scope;
     try {
-      scope = resolveVaultScope(vault, configPath);
-    } catch {
+      scope = policy.resolveVaultScopeAt(vault, configPath);
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // `configCheck` already reports the malformed/unreadable _brain.yaml.
       // Do not let this follow-on lint mask the primary config issue.
       return;
@@ -191,7 +189,7 @@ export const vaultIgnoreCheck: DoctorCheck = {
     // measuring the walk rather than inferring from the rules. It is an
     // error because an empty index is not a degraded search, it is no
     // search: nothing is recalled, and nothing says why.
-    if (walkVaultScope(vault, scope).includedFiles === 0) {
+    if (policy.walkVaultScopeAt(vault, scope).includedFiles === 0) {
       issues.push({
         severity: "error",
         code: "vault-include-admits-nothing",
@@ -211,11 +209,11 @@ export const vaultIgnoreCheck: DoctorCheck = {
  */
 export const capturePatternCheck: DoctorCheck = {
   failSoft: true,
-  run({ vault, configPath, platformDirsEnv }, { issues }) {
+  run({ vault, configPath, platformDirsEnv, policy }, { issues }) {
     // The machine-local additions come from the default config, as before.
-    for (const warning of buildCaptureBoundary(
+    for (const warning of policy.buildCaptureBoundary(
       vault,
-      { platformDirsEnv, policy: { loadBrainConfigDetailedAt: loadBrainConfigDetailed } },
+      { platformDirsEnv, policy },
       configPath,
     ).warnings) {
       issues.push({

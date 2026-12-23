@@ -21,17 +21,25 @@ import { existsSync, readdirSync, type Dirent } from "node:fs";
 import { join } from "node:path";
 
 import { readSweptDir, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
-import { memoryFromStore } from "../../rules/memory-pages.ts";
-import { storePreferenceRecords } from "../../rules/memory-page-records.ts";
 import { compareCodeUnits } from "../../store/compare.ts";
-import { requirePolicyOperations } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
+import type { RulesDiagnosticReadsGroup } from "../../rules/index.ts";
 import { brainDirs } from "../paths.ts";
-import { parsePreference } from "../../rules/preference.ts";
 
 export interface PreferenceRecord {
   readonly path: string;
   readonly pref: import("../types.ts").BrainPreference;
 }
+
+/** What the snapshot of the preferences reads of the rules. */
+export type PreferenceRecordReads = Pick<
+  RulesDiagnosticReadsGroup,
+  "memoryFromStore" | "parsePreference" | "storePreferenceRecords"
+>;
 
 /** Filename prefix of a preference file; also its id prefix. */
 const PREFERENCE_FILE_PREFIX = "pref-";
@@ -45,9 +53,15 @@ const MARKDOWN_EXT = ".md";
  */
 export function requireKnownBasenames(policy: unknown, consumer: string): void {
   requirePolicyOperations(policy, ["collectAllBasenames", "storeRecordPages"], consumer);
-  if (!((policy as { readonly UNSTAGED_STATES?: unknown }).UNSTAGED_STATES instanceof Set)) {
-    throw new TypeError(`${consumer} requires the policy value UNSTAGED_STATES from the caller`);
-  }
+  requireOperationFacts(policy, ["UNSTAGED_STATES"], consumer);
+  const { UNSTAGED_STATES: states } = policy as { readonly UNSTAGED_STATES: unknown };
+  requireFactShape(states instanceof Set, "UNSTAGED_STATES", consumer);
+}
+
+/** Refuse by name a constant of another shape than its module gives it: it is no constant of that module. */
+export function requireFactShape(holds: boolean, member: string, consumer: string): void {
+  if (holds) return;
+  throw new MissingOperationError(`${consumer} requires the policy fact ${member} from the caller`);
 }
 
 /**
@@ -78,12 +92,13 @@ function listPreferenceDir(dir: string, swept: SweptPath | undefined): Dirent[] 
  */
 export function readAllPreferenceRecords(
   vault: string,
+  policy: PreferenceRecordReads,
   swept?: SweptPath,
   configPath?: string,
 ): ReadonlyArray<PreferenceRecord> {
-  if (memoryFromStore(vault, configPath)) {
+  if (policy.memoryFromStore(vault, configPath)) {
     const context = configPath !== undefined ? { configPath } : {};
-    return storePreferenceRecords(vault, context).records.map(({ path, pref }) => ({
+    return policy.storePreferenceRecords(vault, context).records.map(({ path, pref }) => ({
       path,
       pref,
     }));
@@ -97,8 +112,9 @@ export function readAllPreferenceRecords(
     if (!name.endsWith(MARKDOWN_EXT) || !name.startsWith(PREFERENCE_FILE_PREFIX)) continue;
     const path = join(dirs.preferences, name);
     try {
-      out.push({ path, pref: parsePreference(path) });
-    } catch {
+      out.push({ path, pref: policy.parsePreference(path) });
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       // schema error — reported by the preference record check
     }
   }

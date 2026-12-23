@@ -1,4 +1,5 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The board's queue operations (task-board WP14 14.1b, 14.1c; design D8,
  * D8.1, D29 I2, L1, L7): the production of `board-candidates` over the
@@ -25,6 +26,8 @@ import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-ledger.ts";
 import { takeDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
+import type { DreamWorkContext } from "../../../src/core/dream/index.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   approveWork,
   applyAccepted,
@@ -64,6 +67,9 @@ import { liveRequest, readsOf } from "./fixtures/dream.ts";
 import { card, topic, topicStatus } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { testDreamStatus } from "../../helpers/dream-operations.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -102,7 +108,9 @@ const answerWith = async (e: OpsEnv, candidates: unknown[]) =>
 
 /** The cards of this device's board, by title. */
 const cardsByTitle = (e: OpsEnv) =>
-  new Map([...readLocal(e.store()).fold.cards.values()].map((c) => [c.title, c]));
+  new Map(
+    [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].map((c) => [c.title, c]),
+  );
 
 describe("the production of board-candidates over the ledger (14.1b)", () => {
   test("one item per admitted log with turns after its completed turn and no open offer: private, naming this device; a log of another workspace gets none and is withheld", async () => {
@@ -357,7 +365,7 @@ describe("every board item is private and of this device (14.1b; design D29 I2, 
     const a = card(e.d.e.vault, "Fix the garden gate latch");
     const b = card(e.d.e.vault, "Fix the garden gate hinge");
     const t = topic("Garden gate repairs", "personal");
-    const fold = readLocal(e.store()).fold;
+    const fold = readLocal(e.store(), BOARD_TOPICS.foldTopics).fold;
     const idOf = (identity: string) =>
       [...fold.cards.values()].find((c) => c.identity === identity)!.id;
     const pair = [idOf(a), idOf(b)].toSorted().join("|");
@@ -365,8 +373,22 @@ describe("every board item is private and of this device (14.1b; design D29 I2, 
     for (let i = 0; i < 2; i++) {
       // oxlint-disable-next-line no-await-in-loop -- one pass after another
       await boardPass(e);
-      produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
-      produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
+      produceBoardItem(e.store(), {
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        operation: SAME,
+        subject: pair,
+      });
+      produceBoardItem(e.store(), {
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        operation: ROUTE,
+        subject: route,
+      });
     }
     // The pass asks about every pair and route too (14.1e): one item a subject.
     const named: Record<string, string> = { [CANDIDATES]: "", [SAME]: pair, [ROUTE]: route };
@@ -404,22 +426,60 @@ function cardsAndTopic(e: OpsEnv) {
   const a = card(e.d.e.vault, "Fix the garden gate latch");
   const b = card(e.d.e.vault, "Fix the garden gate hinge");
   const t = topic("Garden gate repairs", "personal");
-  const fold = readLocal(e.store()).fold;
+  const fold = readLocal(e.store(), BOARD_TOPICS.foldTopics).fold;
   const idOf = (identity: string) =>
     [...fold.cards.values()].find((c) => c.identity === identity)!.id;
   return { a, b, t, pair: [idOf(a), idOf(b)].toSorted().join("|"), route: `${idOf(a)}|${t}` };
 }
 
-const contextOf = (e: OpsEnv) => ({ store: e.store(), vault: e.d.e.vault, now: Date.now() });
+const contextOf = (e: OpsEnv) => ({
+  store: e.store(),
+  place: testPlace(),
+  vault: e.d.e.vault,
+  now: Date.now(),
+  work: TEST_WORK,
+  boardTopics: BOARD_TOPICS,
+});
 
 describe("the recheck, the device rule and the apply of the board operations (14.1c)", () => {
+  test.each(["board-candidates", "board-same", "board-route"])(
+    "a queue made without the topic reads is refused by name before %s reads anything",
+    (operation) => {
+      const e = setup("o2b-ops-no-topics-");
+      const { boardTopics: _left, ...lacking } = contextOf(e);
+      const item = { body: { operation, payload: {} } } as unknown as Parameters<
+        NonNullable<ReturnType<typeof dreamWorkOperation>>["currentInput"]
+      >[0];
+      const reread = (context: DreamWorkContext) =>
+        dreamWorkOperation(operation)!.currentInput(item, context);
+      expect(() => reread(lacking)).toThrow(MissingOperationError);
+      expect(() =>
+        reread({ ...lacking, boardTopics: { foldTopics: BOARD_TOPICS.foldTopics } as never }),
+      ).toThrow("readTopicsOf");
+    },
+  );
+
   test("each operation's currentInput answers the unchanged input while nothing changed and null once its card or its log changed; the take's recheck then cancels each item, subject gone, with no successor", async () => {
     const e = setup("o2b-ops-recheck-");
     const { a, pair, route } = cardsAndTopic(e);
     writeLog(e, "s-1", plainTurns(3));
     await boardPass(e);
-    produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
-    produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
+    produceBoardItem(e.store(), {
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      place: testPlace(),
+      vault: e.d.e.vault,
+      operation: SAME,
+      subject: pair,
+    });
+    produceBoardItem(e.store(), {
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      place: testPlace(),
+      vault: e.d.e.vault,
+      operation: ROUTE,
+      subject: route,
+    });
     // The pass also asks about card b's route (14.1e): this test's items are named by subject.
     const of = (op: string, s: string) => itemsOf(e, op).find((i) => i.body.subject === s)!;
     const items = [itemsOf(e, CANDIDATES)[0]!, of(SAME, pair), of(ROUTE, route)];
@@ -455,6 +515,10 @@ describe("the recheck, the device rule and the apply of the board operations (14
     // The second log's item is produced by the step alone: the first stays accepted.
     writeLog(e, "s-2", plainTurns(3));
     runBoardDreamStep({
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      boardHost: BOARD_HOST,
+      place: testPlace(),
       vault: e.d.e.vault,
       store: e.store(),
       nowMs: Date.now(),
@@ -499,19 +563,30 @@ describe("the recheck, the device rule and the apply of the board operations (14
   test("finding 1 of the first post-cut check, end to end: a board-same and a board-route item are waiting for the agent in the status view, never no-executor; the fake agent answers them through the MCP dream executor, and the next pass applies them: a merge proposal on both cards, the card's topic set by rule", async () => {
     const e = setup("o2b-ops-questions-");
     const { a, b, t, pair, route } = cardsAndTopic(e);
-    produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
-    produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
+    produceBoardItem(e.store(), {
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      place: testPlace(),
+      vault: e.d.e.vault,
+      operation: SAME,
+      subject: pair,
+    });
+    produceBoardItem(e.store(), {
+      topics: BOARD_TOPICS,
+      dream: TEST_DREAM,
+      place: testPlace(),
+      vault: e.d.e.vault,
+      operation: ROUTE,
+      subject: route,
+    });
     const status = queueStatusAt(e.d.e.storeRoot, { device: e.store().device });
-    const groups = waitingByOperation(
-      status,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        configPath: e.d.e.configPath,
-        env: {},
-      },
-      defaultConfigPath(),
-    );
+    const groups = waitingByOperation(status, {
+      decisions: testDreamStatus.decisions,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      place: testPlace(e.d.e.configPath),
+      env: {},
+    });
     for (const op of [SAME, ROUTE]) {
       const group = groups.find((g) => g.operation === op)!;
       expect({ use: group.use, reasons: group.reasons }).toEqual({
@@ -526,7 +601,10 @@ describe("the recheck, the device rule and the apply of the board operations (14
     expect(answered.map((r) => r.result?.["status"])).toEqual(["accepted", "accepted"]);
     await boardPass(e);
     const cards = new Map(
-      [...readLocal(e.store()).fold.cards.values()].map((c) => [c.identity, c]),
+      [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].map((c) => [
+        c.identity,
+        c,
+      ]),
     );
     for (const id of [a, b]) {
       expect(cards.get(id)!.proposals.map((p) => p.proposal)).toContain("merge");
@@ -570,8 +648,8 @@ describe("the recheck, the device rule and the apply of the board operations (14
     expect(filesText(join(e.d.e.storeRoot, "shared"))).not.toContain("birthday");
     await applyWithReads(e);
     expect(itemsOf(e)[0]!.applied?.effects).not.toContain("rejected:quote-missing");
-    const cards = [...readLocal(e.store()).fold.cards.values()].filter((c) =>
-      c.title.includes("birthday present"),
+    const cards = [...readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values()].filter(
+      (c) => c.title.includes("birthday present"),
     );
     const checked = cards.flatMap((c) =>
       c.evidence.filter((ev) => ev.entry.checked && ev.entry.session === "s-app"),
@@ -592,7 +670,13 @@ describe("the recheck, the device rule and the apply of the board operations (14
     // The same store as a machine sees it that holds the shared partition only.
     const shared = { ...e.store(), partitions: new Set(["shared"] as const) };
     const result = applyAccepted(
-      dreamQueueOn(shared, { vault: e.d.e.vault, writer: "o2b", boardHost: BOARD_HOST }),
+      dreamQueueOn(shared, {
+        place: testPlace(),
+        vault: e.d.e.vault,
+        writer: "o2b",
+        boardHost: BOARD_HOST,
+        boardTopics: BOARD_TOPICS,
+      }),
     );
     expect(result).toEqual({ applied: [], failed: [] });
     expect(itemsOf(e)[0]!.state).toBe("accepted");
@@ -612,7 +696,13 @@ describe("the recheck, the device rule and the apply of the board operations (14
     takeDreamOwner(e.store(), "claude", { writer: "o2b", authority: "human", force: true });
     expect([e.store().device, e.store().partitions.has("private")]).toEqual([other, true]);
     const there = applyAccepted(
-      dreamQueueOn(e.store(), { vault: e.d.e.vault, writer: "o2b", boardHost: BOARD_HOST }),
+      dreamQueueOn(e.store(), {
+        place: testPlace(),
+        vault: e.d.e.vault,
+        writer: "o2b",
+        boardHost: BOARD_HOST,
+        boardTopics: BOARD_TOPICS,
+      }),
     );
     expect(there).toEqual({ applied: [], failed: [] });
     expect([itemsOf(e)[0]!.state, itemsOf(e)[0]!.attempts]).toEqual(["accepted", 0]);
@@ -622,11 +712,35 @@ describe("the recheck, the device rule and the apply of the board operations (14
     expect(itemsOf(e)[0]!.state).toBe("finished");
   });
 
+  test("reads made for one store are not applied to an item of another: the item stays accepted and nothing is written, until reads of its own store are given", async () => {
+    const e = setup("o2b-ops-other-store-");
+    writeLog(e, "s-1", elevenTurns());
+    await boardPass(e);
+    await answerWith(e, [RENEW]);
+    const [item] = itemsOf(e);
+    expect(item!.state).toBe("accepted");
+    const reads = await readsOf(e.d);
+    expect(reads.applied?.has(item!.id)).toBe(true);
+    applyAccepted(queueOf(e), { boardReads: { ...reads, storeId: "another-store" } });
+    expect(itemsOf(e)[0]!.state).toBe("accepted");
+    expect(cardsByTitle(e).has("Renew the passport")).toBe(false);
+    applyAccepted(queueOf(e), { boardReads: reads });
+    expect(itemsOf(e)[0]!.state).toBe("finished");
+    expect(cardsByTitle(e).has("Renew the passport")).toBe(true);
+  });
+
   test("a stale board-route answer ends rejected:stale with nothing written: the card retitled between the answer and the apply, or the topic closed", async () => {
     for (const change of ["retitle", "close"] as const) {
       const e = setup(`o2b-ops-stale-${change}-`);
       const { a, t, route } = cardsAndTopic(e);
-      produceBoardItem(e.store(), { vault: e.d.e.vault, operation: ROUTE, subject: route });
+      produceBoardItem(e.store(), {
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        operation: ROUTE,
+        subject: route,
+      });
       // oxlint-disable-next-line no-await-in-loop -- each change on its own store, one after the other
       await fakeAgent(e, () => "yes", [ROUTE]);
       if (change === "retitle") {
@@ -636,7 +750,7 @@ describe("the recheck, the device rule and the apply of the board operations (14
       }
       applyAccepted(queueOf(e));
       expect(itemsOf(e, ROUTE)[0]!.applied?.effects).toEqual(["rejected:stale"]);
-      const fold = readLocal(e.store()).fold;
+      const fold = readLocal(e.store(), BOARD_TOPICS.foldTopics).fold;
       expect([...fold.cards.values()].find((c) => c.identity === a)!.topic).toBeNull();
       setSystemTime();
       env?.d.e.cleanup();
@@ -679,7 +793,14 @@ describe("the recheck, the device rule and the apply of the board operations (14
       const { pair } = cardsAndTopic(e);
       const path = writeLog(e, "s-1", plainTurns(3));
       await boardPass(e);
-      produceBoardItem(e.store(), { vault: e.d.e.vault, operation: SAME, subject: pair });
+      produceBoardItem(e.store(), {
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        operation: SAME,
+        subject: pair,
+      });
       const dir = join(e.d.e.storeRoot, "private", "board", e.store().device);
       const shard = join(dir, readdirSync(dir)[0]!);
       chmodSync(shard, 0o000);

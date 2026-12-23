@@ -19,12 +19,13 @@ import { join } from "node:path";
 
 import {
   BANK_BUNDLE_SCHEMA_VERSION,
-  BankImportError,
   exportBankBundle,
-  importBankBundle,
 } from "../../../../src/core/brain/portability/bundle.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 import { digestVaultTree } from "../../../helpers/vault-digest.ts";
+
+const { BankImportError, importBankBundle } = await openPortability().bankImport();
 
 let vault: string;
 beforeEach(() => {

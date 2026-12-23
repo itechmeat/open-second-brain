@@ -23,7 +23,7 @@ import {
   type StoreInitRefusalReason,
 } from "../store-engine/index.ts";
 import { STORE_PARTITIONS, type StorePartition } from "./constants.ts";
-import { nativeStorePath, storesStateDir } from "./store-paths.ts";
+import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
 import { isUlid, newUlid } from "./ulid.ts";
 
 /** The store engine's error class, re-exported by name so both interfaces share one constructor. */
@@ -39,6 +39,8 @@ export interface InitStoreOptions {
    * partition already names the store.
    */
   readonly storeId?: string;
+  /** The state folders of the machine (default: this process's). */
+  readonly dirs?: StateDirs;
 }
 
 export interface InitStoreResult {
@@ -84,7 +86,7 @@ export function initStore(options: InitStoreOptions): InitStoreResult {
   // id prevails over a supplied one either way.
   const storeId = preflight.storeId ?? options.storeId;
   const result = initStoreEngine(
-    { root: nativeStorePath(root), storesStateDir: nativeStorePath(storesStateDir()) },
+    { root: nativeStorePath(root), storesStateDir: nativeStorePath(storesStateDir(options.dirs)) },
     {
       ...(options.partitions !== undefined ? { partitions: options.partitions } : {}),
       ...(storeId !== undefined ? { storeId } : {}),

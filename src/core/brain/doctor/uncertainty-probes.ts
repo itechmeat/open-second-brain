@@ -11,11 +11,6 @@
  */
 
 import { basename, dirname, resolve } from "node:path";
-import {
-  readSelfHealUpgradeLock,
-  selfHealUpgradeLockAdvice,
-  selfHealUpgradeLockPath,
-} from "../../maintenance/self-heal-upgrade-state.ts";
 import { existsSync } from "node:fs";
 
 import type { DegradationNotice } from "../../integrity/index.ts";
@@ -151,7 +146,7 @@ const STALE_LOCK_CODE = "stale-lock";
  */
 export const staleLockProbe: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { uncertain }) {
+  run({ vault, host, policy, configPath }, { uncertain }) {
     // On a store-only machine this path resolves under the device-local
     // state root, which the scan does not walk, and that is deliberate: no
     // writer of this release claims the upgrade lock there. The upgrade
@@ -162,7 +157,8 @@ export const staleLockProbe: DoctorCheck = {
     // the one-time seed of a bare vault's folder (`machine-state.ts`) can
     // only copy a dead claim of a vault that never ran the upgrade. So
     // nothing at the relocated path can hold or block anything.
-    const upgradeLock = selfHealUpgradeLockPath(vault);
+    const here = host.migrationSite(configPath);
+    const upgradeLock = policy.selfHealUpgradeLockPath(vault, here);
     for (const lockPath of scanStaleLocks(vault)) {
       // The automatic upgrade's own claim names its machine and process:
       // the doctor says who holds it, in the words the migration's status
@@ -171,7 +167,9 @@ export const staleLockProbe: DoctorCheck = {
         pushUncertain(uncertain, {
           code: STALE_LOCK_CODE,
           path: lockPath,
-          message: selfHealUpgradeLockAdvice(readSelfHealUpgradeLock(vault, new Date())),
+          message: host.selfHealUpgradeLockAdvice(
+            policy.readSelfHealUpgradeLock(vault, here, new Date()),
+          ),
         });
         continue;
       }

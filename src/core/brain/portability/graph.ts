@@ -24,6 +24,7 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   FrontmatterEditError,
+  isFrontmatterKey,
   listVaultPages,
   matchFrontmatterBlock,
   parseFrontmatter,
@@ -41,7 +42,8 @@ import {
 import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
-import { realVaultRelative } from "../../path-safety.ts";
+import { isViewPageFile } from "../../fs-atomic.ts";
+import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
 import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
@@ -50,7 +52,7 @@ import {
   requirePolicyOperations,
   type PlatformDirsEnv,
 } from "../../paths/index.ts";
-import type { RuleCallerPort, RulesVaultMapGroup } from "../../rules/index.ts";
+import type { RuleCallerPort, RulesGatesGroup, RulesVaultMapGroup } from "../../rules/index.ts";
 
 export const GRAPH_VERSION = "1";
 
@@ -97,15 +99,21 @@ function collectRelations(meta: FrontmatterMap): Record<string, ReadonlyArray<st
 
 /**
  * Export every user vault page (Brain machinery excluded) as a stable,
- * sorted graph. Pure and read-only.
+ * sorted graph. Pure and read-only. A page of the human view is left out,
+ * since an import refuses it, and named to `onViewPage`.
  */
-export function exportVaultGraph(vault: string): VaultGraph {
+export function exportVaultGraph(vault: string, onViewPage?: (path: string) => void): VaultGraph {
   const pages = listVaultPages(vault, {
     skipDirs: [...EXCLUDED_DIRS, BRAIN_ROOT_REL],
     reach: MAINTENANCE_LANE_REACH,
   });
   const nodes: VaultGraphNode[] = [];
   for (const page of pages) {
+    const path = relative(vault, page.path).split(/[\\/]/).join(posix.sep);
+    if (isViewPageFile(page.path)) {
+      onViewPage?.(path);
+      continue;
+    }
     let body: string;
     let meta: FrontmatterMap;
     try {
@@ -122,7 +130,7 @@ export function exportVaultGraph(vault: string): VaultGraph {
     );
     nodes.push({
       id: stem(page.path),
-      path: relative(vault, page.path).split(/[\\/]/).join(posix.sep),
+      path,
       title: page.title,
       links,
       relations: collectRelations(meta),
@@ -149,6 +157,10 @@ export interface GraphImportResult {
    * the redactor's placeholder (see {@link hasRedactedIdentity}).
    */
   readonly rejected: string[];
+  /** Those of `rejected` that are pages of the human view, each with why. */
+  readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
+  /** Those of `rejected` whose page an overwrite could not read or change without a loss, each with why. */
+  readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
 /** Shape the importer reads from a graph node (loosely typed for JSON input). */
@@ -310,9 +322,52 @@ function normalizedTargets(targets: ReadonlyArray<string>): string[] {
   );
 }
 
-/** The vault map readers and the settings operations the import reads from its caller. */
+/**
+ * Give the page at `path` the title, relations and text of the graph, in its
+ * own text: every other field stays as written, block text, nested values and
+ * comments included. Relation names come from the bundle, so one outside the
+ * known vocabulary never replaces a field the page holds.
+ */
+function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
+  const raw = readPageForEdit(path);
+  const [held] = parseFrontmatterText(raw);
+  const isRelation = (key: string): boolean => relationFromFrontmatterField(key) !== null;
+  const gone = Object.keys(held).filter(isRelation);
+  const [given, text] = relationsAsLinks(
+    stub,
+    body,
+    (key) => isRelation(key) || !Object.hasOwn(held, key),
+  );
+  const changes = { ...Object.fromEntries(gone.map((key) => [key, null])), ...given };
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true));
+}
+
+/**
+ * The stub with every relation that cannot be a field of the page turned
+ * into a link in the text: one `asField` refuses, or one whose name is no
+ * frontmatter key.
+ */
+function relationsAsLinks(
+  stub: FrontmatterMap,
+  body: string,
+  asField: (key: string) => boolean,
+): [FrontmatterMap, string] {
+  const fields: FrontmatterMap = {};
+  const lines = new Set<string>();
+  for (const [key, value] of Object.entries(stub)) {
+    if (key === "title" || (isFrontmatterKey(key) && asField(key))) fields[key] = value;
+    else lines.add(`- ${String(value)}\n`);
+  }
+  return [fields, body + [...lines].filter((line) => !body.includes(line)).join("")];
+}
+
+/** The view folder guard the imports and the pack uninstall read from their caller. */
+export type ViewFolderGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
+
+/** The vault map readers, the settings operations and the view folder guard the import reads from its caller. */
 export type GraphImportPolicy = Pick<RulesVaultMapGroup, "loadVaultMap" | "resolveTokens"> &
-  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting">;
+  Pick<RuleCallerPort, "getBrainSettingAt" | "carryOverBrainSetting"> &
+  ViewFolderGuardPort;
 
 /** Every member of {@link GraphImportPolicy}, checked before the first read or write. */
 export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Object.freeze([
@@ -320,6 +375,7 @@ export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Obje
   "resolveTokens",
   "getBrainSettingAt",
   "carryOverBrainSetting",
+  "viewFolderRefusalWith",
 ]);
 
 /**
@@ -353,8 +409,14 @@ export function importVaultGraph(
     overwritten: [],
     merged: [],
     rejected: [],
+    viewPages: [],
+    unreadablePages: [],
   };
 
+  const viewRefusalOf = (rel: string): string | null =>
+    opts.policy.viewFolderRefusalWith(vault, rel, "a graph import", opts.platformDirsEnv, {
+      configPath: opts.configPath,
+    });
   const vaultMap = opts.policy.loadVaultMap(
     vault,
     opts.platformDirsEnv,
@@ -422,6 +484,19 @@ export function importVaultGraph(
       result.rejected.push(node.path);
       continue;
     }
+    // A page of the human view is the view writer's, a missing one too: the
+    // view would read an imported page as the owner's edit.
+    const named = toPosix(relative(vault, path));
+    let viewRefusal: string | null = null;
+    for (const rel of new Set([named, landsAt])) viewRefusal ??= viewRefusalOf(rel);
+    if (viewRefusal === null && mode !== "skip" && isViewPageFile(path)) {
+      viewRefusal = `a page of the human view, written by the view writer only: ${named}`;
+    }
+    if (viewRefusal !== null) {
+      result.rejected.push(node.path);
+      result.viewPages.push({ path: node.path, reason: viewRefusal });
+      continue;
+    }
     const title = node.title ?? node.path;
     const incomingLinks = node.links ?? [];
     const incomingRelations = node.relations ?? {};
@@ -443,12 +518,30 @@ export function importVaultGraph(
       continue;
     }
 
-    const [meta, body] = renderStub(title, incomingLinks, incomingRelations);
+    const [stub, body] = renderStub(title, incomingLinks, incomingRelations);
+    // A graph node carries links and relations only: what the page itself
+    // declares (its reservation, owner and own keys) is not the graph's to
+    // drop when it is overwritten either.
+    if (exists) {
+      try {
+        overwritePage(path, stub, body);
+        result.overwritten.push(node.path);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        result.rejected.push(node.path);
+        result.unreadablePages.push({
+          path: node.path,
+          reason: `${err.message}, so it was left as it is`,
+        });
+      }
+      continue;
+    }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
-
-    if (!exists) result.created.push(node.path);
-    else result.overwritten.push(node.path);
+    writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
+      overwrite: true,
+      vaultForRelativePath: vault,
+    });
+    result.created.push(node.path);
   }
 
   return result;

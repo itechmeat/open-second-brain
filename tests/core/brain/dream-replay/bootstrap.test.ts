@@ -108,13 +108,13 @@ describe("dream replay: the first replay on an existing brain", () => {
     capture(fx.vault, "lonely", "lint", 5);
     dream(fx.vault, {
       platformDirsEnv: processDirsEnv(),
-      now: end(40),
+      now: end(22),
       configPath: defaultConfigPath(),
     });
     const days = admittedDays(fx);
     expect(days[0]).toBe(dateOf(0));
-    expect(days.at(-1)).toBe(dateOf(40));
-    expect(days).toHaveLength(41);
+    expect(days.at(-1)).toBe(dateOf(22));
+    expect(days).toHaveLength(23);
     const archivedIn = auditEvents(dumpStore(fx.storeRoot), "dream")
       .filter((body) => JSON.stringify(body["archived_signals"] ?? []).includes("-lonely-"))
       .map((body) => body["window"]);

@@ -10,11 +10,8 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * live process is unambiguous and refuses.
  */
 
-import {
-  refuseDocumentDenyWithTestPolicy,
-  testMarkerGrammar,
-  testRulePolicy,
-} from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
+import { refuseDocumentDenyWithTestPolicy, testMarkerGrammar } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
@@ -53,7 +50,7 @@ import {
 } from "../../../src/core/search/gaps/gap-loop.ts";
 import { writeHandoffNote } from "../../../src/core/delivery/handoff.ts";
 import { appendEditHistory } from "../../../src/core/rules/lifecycle/edit-history.ts";
-import { recordThesis } from "../../../src/core/brain/doctor/health/thesis.ts";
+import { recordThesis } from "../../helpers/theses.ts";
 import { exportSecretBundle, importSecretBundle } from "../../../src/core/brain/secrets/bundle.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import type { HygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
@@ -124,12 +121,14 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneGate, machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -542,7 +541,12 @@ describe("the guard fires on Brain write paths", () => {
       // so the probe form is a write path too - not only the remediating
       // one, which also creates and replaces directories.
       name: "runBrainWatchdog",
-      write: (v) => void runBrainWatchdog(v, defaultConfigPath(), { remediate: true }),
+      write: (v) =>
+        void runBrainWatchdog(v, defaultConfigPath(), {
+          policy: settingsPort,
+          ...machinePlaces(),
+          remediate: true,
+        }),
     },
 
     // ----- Writers that reach the tree through a `paths.ts` builder -----
@@ -874,6 +878,7 @@ describe("the guard fires on Brain write paths", () => {
       seed: (v) => void writeGuardPage(v),
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,
@@ -1168,6 +1173,7 @@ describe("the guard stays off read paths", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

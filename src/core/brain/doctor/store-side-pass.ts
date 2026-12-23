@@ -12,27 +12,79 @@
  * here exactly as they run in the vault pass.
  */
 
-import { MissingOperationError } from "../../paths/index.ts";
-import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
+import {
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
 import type { TrustVerdict } from "../types.ts";
-import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorDreamPort,
+  DoctorFindings,
+  DoctorPolicy,
+  DoctorTopicsPort,
+  InstallationChecks,
+  StoreSideDoctorCheck,
+} from "./check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
 import { laneIdMisfiledCheck } from "./lane-id-check.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
 import { legacyLocalFilesCheck } from "./migration-check.ts";
 import type { RunDoctorOptions, RunDoctorResult } from "./report.ts";
 import { storeCheck } from "./store-check.ts";
-import { viewWriterCheck } from "./view-writer-check.ts";
+import { requireViewWriterReads, viewWriterCheck } from "./view-writer-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamReplayCheck } from "./dream-replay-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
-import { boardCheck } from "./board-check.ts";
+import { boardCheck, requireBoardReads } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
+
+/** What the store-side checks call of the dream and the topics. */
+const STORE_SIDE_READ_MEMBERS = Object.freeze([
+  "configuredAgentName",
+  "dreamOwnerStatus",
+  "resolveDreamAgentConfig",
+  "dreamAgentStateDir",
+  "dreamAgentVerification",
+  "readDreamAgentLastRun",
+  "describeWaitingGroup",
+  "queueStatus",
+  "requireDecisionReads",
+  "waitingByOperation",
+  "daysBehind",
+  "readConfiguredReplay",
+  "DreamReplayUnreadableError",
+  "policyDigest",
+  "replayWaitsForSync",
+  "dreamDayStatus",
+  "isDecisionPageInput",
+  "pageReadComplete",
+  "privateDecisionTitlesOf",
+] as const satisfies ReadonlyArray<keyof (DoctorDreamPort & DoctorTopicsPort)>);
+
+/** The constants they read of the dream. */
+const STORE_SIDE_READ_FACTS = Object.freeze([
+  "DREAM_OWNER_COMMAND",
+  "DREAM_OWNER_HERE_COMMAND",
+  "DREAM_QUEUE_COMMAND",
+  "DREAM_WORK_BACKLOG_MS",
+  "DREAM_REPLAY_COMMAND",
+  "DREAM_AUTO_ENV",
+] as const satisfies ReadonlyArray<keyof DoctorDreamPort>);
+
+/** Refuse by name, before any read, a policy value without what the store-side checks take of the dream, the topics and the task board. */
+export function requireStoreSideReads(policy: DoctorPolicy, consumer: string): void {
+  requirePolicyOperations(policy, STORE_SIDE_READ_MEMBERS, consumer);
+  requireOperationFacts(policy, STORE_SIDE_READ_FACTS, consumer);
+  requireViewWriterReads(policy, consumer);
+  requireBoardReads(policy, consumer);
+  policy.requireDecisionReads(policy, consumer);
+}
 
 /**
  * The store-side checks, in the order the vault pass runs them, with the
@@ -76,19 +128,25 @@ export function runStoreSideDoctor(
   opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode">,
   vault: string | null = null,
 ): RunDoctorResult {
+  requireStoreSideReads(opts.policy, "runStoreSideDoctor");
+  requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
+    policy: opts.policy,
     vault,
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
     ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
+    ...(opts.issuesOnly === true ? { issuesOnly: true } : {}),
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
     readIndexStamp: opts.readIndexStamp,
+    host: opts.host,
     searchOperations: opts.searchOperations,
   };
   for (const check of storeSideChecks(opts.installationChecks ?? installationChecks())) {
@@ -105,7 +163,7 @@ export function runStoreSideDoctor(
   }
   const warnings = findings.issues.filter((i) => i.severity === "warning");
   const errors = findings.issues.filter((i) => i.severity === "error");
-  const trustVerdict: TrustVerdict = computeTrustVerdict({
+  const trustVerdict: TrustVerdict = opts.policy.computeTrustVerdict({
     doctorWarnings: warnings,
     doctorErrors: errors,
     dreamWarnings: [],

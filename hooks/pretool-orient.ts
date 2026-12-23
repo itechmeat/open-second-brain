@@ -26,14 +26,7 @@
  */
 
 import { resolveHookStrictEnabled } from "../src/core/config.ts";
-import { appendAuditRecord } from "../src/core/reliability/audit.ts";
-import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
-import { decideOrient, type OrientDecision } from "../src/core/install/pretool-orient.ts";
-import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
-import { readHookStamp, writeHookStamp } from "./lib/session-state.ts";
-import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookVault } from "./lib/hook-vault.ts";
+import type { OrientDecision } from "../src/core/install/pretool-orient.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** Namespaced stamps (binding D2 convention). */
@@ -47,7 +40,41 @@ const ORIENT_BLOCKED_TTL_MS = 24 * 60 * 60_000;
 
 const PRE_TOOL_USE_EVENT = "PreToolUse";
 
-function auditDecision(vault: string, toolName: string, decision: OrientDecision): void {
+/**
+ * What the gate needs once strict mode is on. The hook runs on every tool
+ * call and is off by default, so none of it is loaded before the flag.
+ */
+async function loadGate() {
+  const [audit, statePaths, orient, ceiling, detect, state, stdin, hookVault] = await Promise.all([
+    import("../src/core/reliability/audit.ts"),
+    import("../src/core/state/machine-state-paths.ts"),
+    import("../src/core/install/pretool-orient.ts"),
+    import("./lib/process-ceiling.ts"),
+    import("./lib/detect.ts"),
+    import("./lib/session-state.ts"),
+    import("./lib/stdin.ts"),
+    import("./lib/hook-vault.ts"),
+  ]);
+  return {
+    ...audit,
+    ...statePaths,
+    ...orient,
+    ...ceiling,
+    ...detect,
+    ...state,
+    ...stdin,
+    ...hookVault,
+  };
+}
+
+type Gate = Awaited<ReturnType<typeof loadGate>>;
+
+function auditDecision(
+  { appendAuditRecord, hookAuditDir }: Gate,
+  vault: string,
+  toolName: string,
+  decision: OrientDecision,
+): void {
   // A plain allow is the overwhelming majority of tool calls; skip it so the
   // audit log records only the meaningful strict-mode decisions.
   if (decision.kind === "allow") return;
@@ -68,8 +95,21 @@ function auditDecision(vault: string, toolName: string, decision: OrientDecision
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no process
-  // ceiling armed, no payload read, no output - byte-identical to before.
+  // ceiling armed, no payload read, no output, nothing of the gate loaded.
   if (!resolveHookStrictEnabled()) return;
+
+  const gate = await loadGate();
+  const {
+    armProcessCeiling,
+    resolveHookCeilingMs,
+    readHookInput,
+    asHookPayload,
+    detectHookRuntimeOnDemand,
+    resolveHookVault,
+    readHookStamp,
+    writeHookStamp,
+    decideOrient,
+  } = gate;
 
   const disarm = armProcessCeiling({ ceilingMs: resolveHookCeilingMs() });
   try {
@@ -80,7 +120,7 @@ async function main(): Promise<void> {
       return; // unreadable payload -> fail open
     }
     const payload = asHookPayload(raw);
-    const runtime = detectHookRuntime(raw);
+    const runtime = await detectHookRuntimeOnDemand(raw);
 
     const vault = resolveHookVault();
     if (vault === null) return; // no vault root to compare against -> fail open
@@ -100,7 +140,7 @@ async function main(): Promise<void> {
       isOriented,
       alreadyBlocked,
     });
-    auditDecision(vault, toolName, decision);
+    auditDecision(gate, vault, toolName, decision);
 
     if (decision.kind === "refresh_orientation") {
       writeHookStamp(vault, sessionId, ORIENTED_RECENT_KEY, {

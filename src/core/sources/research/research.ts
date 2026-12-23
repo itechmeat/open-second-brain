@@ -20,10 +20,11 @@
 import { createHash } from "node:crypto";
 import { relative } from "node:path";
 
+import { retiredPageKeys } from "../../paths/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { canonicalNotePath } from "../../path-safety.ts";
 import { SLUG_MAX_LEN, slugify } from "../../vault.ts";
-import { isoDate, isoSecond } from "../../brain/time.ts";
+import { isoDateAt, isoSecondAt } from "../../paths/index.ts";
 import { reportPagePath } from "../../brain/paths.ts";
 import {
   RESEARCH_REPORT_SHAPE,
@@ -35,6 +36,7 @@ import { renderProvenanceSection, type Provenance } from "../provenance/provenan
 import { CONTENT_CLASS, CONTENT_CLASS_FIELD } from "../provenance/content-class.ts";
 import {
   CAPTURE_SCOPE,
+  CAPTURE_SCOPES_KEY,
   captureScopesFrontmatter,
   resolveCaptureScope,
   type CaptureScope,
@@ -60,6 +62,7 @@ import {
   assertLaneWrite,
   lanePageExists,
   readLanePage,
+  withHeldFields,
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
@@ -305,8 +308,8 @@ export function writeResearchReport(
   assertLaneWrite(vault);
   validate(input);
 
-  const date = isoDate(opts.now);
-  const stamp = isoSecond(opts.now);
+  const date = isoDateAt({ nowMs: opts.now.getTime() });
+  const stamp = isoSecondAt({ nowMs: opts.now.getTime() });
   const title = input.title.trim();
 
   const findingLines = input.findings.map((f) => {
@@ -364,7 +367,16 @@ export function writeResearchReport(
   const { absPath, created } = withLocalLock(reportSlotLockTarget(vault, date), () => {
     const path = reportPathFor(vault, date, title);
     const isNew = !lanePageExists(vault, path);
-    writeLanePage(vault, path, meta, body, { overwrite: true });
+    writeLanePage(
+      vault,
+      path,
+      withHeldFields(vault, path, meta, (held) => [
+        CAPTURE_SCOPES_KEY,
+        ...retiredPageKeys(held, opts.now),
+      ]),
+      body,
+      { overwrite: true },
+    );
     return { absPath: path, created: isNew };
   });
 

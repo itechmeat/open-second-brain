@@ -1,5 +1,5 @@
 import { defaultConfigPath } from "../../src/core/config.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -476,6 +476,34 @@ describe("runReadinessProbes", () => {
     expect(report.probes[0]!.status).toBe(READINESS_STATUS.unknown);
     expect(report.failed).toBe(0);
     expect(report.unknown).toBe(1);
+  });
+
+  test("the blocking check of the installed runtimes ends before the budget of a later probe starts", async () => {
+    // The check of an adapter asks the host's own tool synchronously: once a
+    // later budget runs, a slow tool spends it, and that probe reads as timed out.
+    writeConfig("");
+    const order: string[] = [];
+    const adapter = registerAllAdapters().get("cursor")!;
+    const verify = adapter.verify.bind(adapter);
+    const checked = spyOn(adapter, "verify").mockImplementation((env) => {
+      order.push("a host was checked");
+      return verify(env);
+    });
+    try {
+      await runReadinessProbes(installedRuntimeOpts(), [
+        { name: READINESS_PROBE.installedRuntimes, fn: probeInstalledRuntimes },
+        {
+          name: "later_unit_probe",
+          fn: async () => {
+            order.push("the later probe started");
+            return { status: READINESS_STATUS.pass, detail: "answered" };
+          },
+        },
+      ]);
+      expect(order).toEqual(["a host was checked", "the later probe started"]);
+    } finally {
+      checked.mockRestore();
+    }
   });
 
   test("a probe that exceeds the per-check timeout does not hang, and is not a failure", async () => {

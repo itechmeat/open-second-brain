@@ -5,6 +5,7 @@
  * parked", "An item that lost its subject is closed", "One live lease per
  * item").
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { renameSync, rmSync } from "node:fs";
 
@@ -57,6 +58,7 @@ import {
   FIXTURE_TEXT,
   registerFixtureOperations,
   type FixtureOperations,
+  TEST_WORK,
 } from "../../../helpers/dream-queue-fixtures.ts";
 import { makeMachines, type Machines } from "../../view/fixtures/machines.ts";
 
@@ -107,7 +109,7 @@ beforeEach(() => {
   ops = registerFixtureOperations();
   a = m.open("dev-a");
   bindOwner(a);
-  q = dreamQueueOn(a, { vault: null, writer: "o2b", now });
+  q = dreamQueueOn(a, { place: testPlace(), vault: null, writer: "o2b", now });
 });
 
 afterEach(() => {
@@ -194,7 +196,7 @@ describe("takeWork", () => {
     produceWork(q, spec("s1"));
     m.sync();
     const b = m.open("dev-b");
-    const qb = dreamQueueOn(b, { vault: null, writer: "o2b", now });
+    const qb = dreamQueueOn(b, { place: testPlace(), vault: null, writer: "o2b", now });
     expect(() => takeWork(qb, { run: "r" })).toThrow(DreamNotOwnerError);
     expect(workRecords(b).filter((r) => r.device === "dev-b")).toEqual([]);
   });
@@ -303,7 +305,12 @@ describe("takeWork", () => {
     expect(takeDreamOwner(b, "codex", { ...human, force: false }).status).toBe("requested");
     m.sync();
     const owner = readDreamOwner(a, now).owner!;
-    const passQueue = dreamQueueForPass(a, owner, { vault: null, writer: "o2b", now });
+    const passQueue = dreamQueueForPass(a, owner, {
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+      now,
+    });
     withDreamPassLock(a, () => produceWork(passQueue, spec("during-pass")));
     expect(readDreamOwner(a, now).owner?.device).toBe("dev-a");
     expect(readDreamOwner(a, now).pending?.device).toBe("dev-b");
@@ -539,6 +546,27 @@ describe("answerWork", () => {
     expect(after.generation).toBe(2);
   });
 
+  test("the live generation under another lease token is refused and changes nothing", () => {
+    const { id } = produceWork(q, spec("another-token"));
+    const lease = takeWork(q, { run: "r1" }).item!;
+    const answer = (lease_token: string) =>
+      answerWork(q, {
+        item: id,
+        generation: lease.generation,
+        lease_token,
+        value: "yes",
+        agent: "a",
+        model: "m",
+      });
+    const records = workRecords(a).length;
+    expect(answer(crypto.randomUUID())).toEqual({
+      status: "refused",
+      reason: "the lease token was replaced",
+    });
+    expect([stateOf(id).state, workRecords(a).length]).toEqual(["leased", records]);
+    expect(answer(lease.lease_token).status).toBe("accepted");
+  });
+
   test("a mismatched generation is refused without recording an attempt", () => {
     const { id } = produceWork(q, spec("mismatched-generation"));
     const first = takeWork(q, { run: "r1" }).item!;
@@ -697,7 +725,12 @@ describe("applyAccepted", () => {
     });
     expect(stateOf(id).state).toBe("accepted");
     // The process ends here; a fresh queue handle is the next pass.
-    const next = dreamQueueOn(m.open("dev-a"), { vault: null, writer: "o2b", now });
+    const next = dreamQueueOn(m.open("dev-a"), {
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+      now,
+    });
     expect(applyAccepted(next).applied).toEqual([id]);
     expect(applyAccepted(next).applied).toEqual([]);
     expect(stateOf(id).state).toBe("finished");
@@ -717,7 +750,13 @@ describe("applyAccepted", () => {
     });
     const folded = stateOf(id);
     const op = dreamWorkOperation(FIXTURE_CLOSED)!;
-    const context = { store: a, vault: null, now: Date.now() };
+    const context = {
+      store: a,
+      place: testPlace(),
+      vault: null,
+      now: Date.now(),
+      work: TEST_WORK,
+    };
     const first = op.apply(folded, folded.answer!, context);
     const second = op.apply(folded, folded.answer!, context);
     expect(second).toEqual(first);

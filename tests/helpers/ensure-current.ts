@@ -26,6 +26,6 @@ export function ensureVaultCurrent(
 ): ReturnType<typeof real.ensureVaultCurrent> {
   return real.ensureVaultCurrent(vault, {
     ...options,
-    storeMigrationHost: options.storeMigrationHost ?? storeMigrationHost(),
+    storeMigrationHost: options.storeMigrationHost ?? storeMigrationHost,
   });
 }

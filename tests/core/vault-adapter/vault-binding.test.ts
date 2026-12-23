@@ -25,6 +25,8 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { assertNoteVaultForWrite } from "../../../src/core/vault-adapter/index.ts";
 import {
   bindingFilesSetAside,
+  realPathOf,
+  vaultsBoundToStore,
   bindVaultToStore,
   vaultBindingPath,
   vaultBindingStatus,
@@ -127,6 +129,27 @@ describe("binding a store-only vault", () => {
       n.startsWith(`${VAULT_BINDING_FILE}.unreadable-`),
     );
     expect(kept).toHaveLength(1);
+  });
+
+  test("the vaults bound to a store are read below the folders the caller names", () => {
+    const e = fresh("o2b-vbind-place-");
+    const here = bindVaultToStore(e.vault, { configPath: e.configPath })!;
+    const env = { ...process.env, XDG_STATE_HOME: join(e.parent, "elsewhere") };
+    const dirs = { platform: process.platform, env, home: join(e.parent, "elsewhere") };
+    expect(vaultsBoundToStore(e.storeRoot, here.store_id, dirs)).toEqual([]);
+    const store = { root: e.storeRoot, storeId: here.store_id, device: "dev-there" };
+    const first = join(e.parent, "first-vault");
+    mkdirSync(first);
+    bindVaultToStore(first, { store, dirs });
+    expect(bindVaultToStore(e.vault, { store, dirs })!.earlier?.map((one) => one.vault)).toEqual([
+      realPathOf(first),
+    ]);
+    const bound = vaultsBoundToStore(e.storeRoot, here.store_id, dirs).map((one) => one.vault);
+    expect(bound.toSorted()).toEqual([realPathOf(e.vault), realPathOf(first)].toSorted());
+    // The process's own list knows nothing of the other place.
+    expect(vaultsBoundToStore(e.storeRoot, here.store_id).map((one) => one.vault)).toEqual([
+      here.vault,
+    ]);
   });
 
   test("a bind that drops a damaged entry keeps a copy of the file", () => {

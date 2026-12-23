@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bun
+import { RUNNING_PROCESS } from "../src/core/runtime/process-alive.ts";
 import { defaultConfigPath } from "../src/core/config.ts";
 /**
  * SessionStart / PostCompact hook: inject the current `Brain/active.md`
@@ -63,7 +64,6 @@ import { defaultConfigPath } from "../src/core/config.ts";
  */
 
 import { resolveAnswerQuoteCheckModes } from "../src/core/runtime/quote-check-modes.ts";
-import { storeMigrationHost } from "../src/cli/store-migration-host.ts";
 import {
   resolveQuoteCheckEnabled,
   resolveRecallInjectEnabled,
@@ -74,7 +74,7 @@ import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
-import { sessionBoardSource } from "../src/core/board/session-block.ts";
+import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
@@ -100,6 +100,7 @@ import {
   blocksForDelivery,
   boardPayloadParts,
   recordNoticeDelivered,
+  sessionStartBoard,
 } from "./lib/board-session.ts";
 import {
   agentContextLimits,
@@ -125,7 +126,6 @@ import {
   withOutdatedLine,
   writeOutdatedLineAlone,
 } from "./lib/outdated-session.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
 import { splitRegroundParts } from "../src/core/delivery/reground-parts.ts";
 import { isContextEventName } from "./lib/context-events.ts";
 import { emitContextReceipt } from "../src/core/audit/context-receipts.ts";
@@ -134,10 +134,13 @@ import type { InjectContextSource } from "../src/core/delivery/inject-failopen.t
 import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
-import { dreamDayCheck } from "../src/core/dream/trigger/check.ts";
+import { dreamDayLook } from "../src/core/dream/trigger/check.ts";
+import type { DreamDayCheckResult, DreamDayLook } from "../src/core/dream/index.ts";
+import type { ConfigDiscovery } from "../src/core/types.ts";
 import { hostDetachedLauncher } from "../src/core/maintenance/detached-launcher.ts";
 import { DREAM_DAY_NOTICE_CODE } from "../src/core/dream/trigger/constants.ts";
 import {
+  detectHookRuntime,
   fitHostContext,
   HOST_CONTEXT_CEILING_CHARS,
   hostMeasureFor,
@@ -153,7 +156,7 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import { resolveAgentName } from "../src/core/config.ts";
+import { machinePlace, resolveAgentName } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
@@ -215,6 +218,47 @@ function auditHook(vault: string | null, action: string, details: Record<string,
   }
 }
 
+/** Name why the dream day check could not run on standard error; the injection goes on. */
+function reportDayCheckFailure(err: unknown): null {
+  try {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`open-second-brain: the dream day check failed: ${message}\n`);
+  } catch {
+    // a closed stream: nothing more to say
+  }
+  return null;
+}
+
+/**
+ * The dream day check of a session start: the look, and the due step only
+ * when the look asks for it. Each in a block of its own, so an operation
+ * this hook left out never costs the session its rules.
+ */
+async function sessionDayCheck(
+  config: ConfigDiscovery | null,
+): Promise<DreamDayCheckResult | null> {
+  let look: DreamDayLook;
+  try {
+    look = dreamDayLook(config, {
+      place: machinePlace(config?.path),
+      process: RUNNING_PROCESS,
+      launcher: hostDetachedLauncher(),
+      notes: true,
+    });
+  } catch (err) {
+    return reportDayCheckFailure(err);
+  }
+  if (!("due" in look)) return look.result;
+  try {
+    const { openDream } = await import("../src/core/dream/index.ts");
+    const { openStoreMigration } = await import("../src/core/store-migration/index.ts");
+    const { runDueDreamDay } = await openDream().dayDue();
+    return runDueDreamDay(look.due, await openStoreMigration().workerLog());
+  } catch (err) {
+    return reportDayCheckFailure(err);
+  }
+}
+
 async function main(): Promise<void> {
   armHookLockWait();
   const hookStartedAtMs = Date.now();
@@ -271,7 +315,7 @@ async function main(): Promise<void> {
     // and does not wait for it. It opens no tab. Before the vault is
     // resolved: a store-only machine needs the service as well. Never throws.
     if (hookEventName === "SessionStart") {
-      startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
+      await startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
     }
 
     // The line to an outdated session (design D4.2): first at every
@@ -311,7 +355,8 @@ async function main(): Promise<void> {
       // Fire-and-forget: never put maintenance on the hook's critical path.
       // background:true spawns the reindex detached; we do not await the result.
       void ensureVaultCurrent(vault, {
-        storeMigrationHost: storeMigrationHost(),
+        storeMigrationHost: async () =>
+          (await import("../src/cli/store-migration-host.ts")).storeMigrationHost(),
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
@@ -327,13 +372,10 @@ async function main(): Promise<void> {
     // compact), from the config the target was resolved from. On a closed
     // day it reads one small record and returns; when a pass is due on the
     // owner's device it starts a detached worker and returns at once. It
-    // never throws. Its note, when one is due, rides the runtime notices;
+    // never fails the hook. Its note, when one is due, rides the runtime notices;
     // a note that does not reach the session is marked not shown again
     // (`unshowDayNote`), so a later session of the day shows it.
-    const dayCheck =
-      hookEventName === "SessionStart"
-        ? dreamDayCheck(target.config, { launcher: hostDetachedLauncher(), notes: true })
-        : null;
+    const dayCheck = hookEventName === "SessionStart" ? await sessionDayCheck(target.config) : null;
     const dayNote = dayCheck?.note ?? null;
     const unshowDayNote = (delivered: string): void => {
       if (dayNote !== null && !delivered.includes(dayNote)) dayCheck?.unshow?.();
@@ -381,7 +423,10 @@ async function main(): Promise<void> {
     const startsEpoch = hookEventName === "SessionStart";
     const splits = startsEpoch && regroundSplitApplies(payload);
     // This device's board, read once and only where the notice or the block can show it.
-    const sessionBoard = startsEpoch ? sessionBoardSource(vault) : undefined;
+    const startBoard = startsEpoch
+      ? await sessionStartBoard(vault, await boardStoreSource(target.config?.path))
+      : null;
+    const sessionBoard = startBoard?.board;
     const pendingDigest = startsEpoch
       ? pendingDreamDigest(vault, undefined, TRANSPORT_REACH.local, sessionBoard)
       : null;
@@ -445,7 +490,7 @@ async function main(): Promise<void> {
     // only when it fits beside the standing rules, the scoped rules and the
     // notices under the ceiling, and charged before the heads and the
     // pinned context are sized, so they shrink to make room for it.
-    const pulseCandidate = buildPulseBlock({ vault, workspaceDir, measure });
+    const pulseCandidate = await buildPulseBlock({ vault, workspaceDir, measure });
     const pulseBlock =
       pulseCandidate.length > 0 &&
       (hostRoom === null ||
@@ -663,7 +708,12 @@ async function main(): Promise<void> {
     };
     process.stdout.write(JSON.stringify(out) + "\n");
     unshowDayNote(first);
-    recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, first);
+    recordNoticeDelivered(
+      vault,
+      digestBlock.length > 0 ? pendingDigest : null,
+      first,
+      startBoard?.session ?? null,
+    );
     if (startsEpoch) markRepairNoticesDelivered(target.config?.path, first);
 
     // After stdout, like the meter: the ledger serves later hooks in this

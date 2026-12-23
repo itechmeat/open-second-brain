@@ -15,19 +15,19 @@
 import { basename, dirname, join } from "node:path";
 
 import { CONTINUITY_GRAMMAR } from "../audit/continuity/store.ts";
-import { RECEIPT_GRAMMAR } from "../commitments/decisions/receipts.ts";
 import {
+  DECISIONS_GRAMMAR,
   jsonlLedgerGrammar,
   JSONL_LEDGER_EXT,
+  RECEIPT_GRAMMAR,
   type LedgerShardGrammar,
 } from "../brain/ledger-shards.ts";
+import { FRESHEN_CLAIM_FILE, FRESHEN_PENDING_FILE } from "../brain/path-constants.ts";
 import { LINEAGE_STATE_GRAMMARS } from "../audit/lineage/ledger.ts";
 import { LOG_HEAD_GRAMMAR } from "../brain/log.ts";
 import { ANY_SURFACE_GRAMMAR } from "../audit/metrics.ts";
-import { DECISIONS_GRAMMAR } from "../brain/policy/permissions/ledger.ts";
-import { PREF_AUDIT_GRAMMAR } from "../rules/pref-audit.ts";
+import { PREF_AUDIT_GRAMMAR } from "../audit/attestation/store-facts.ts";
 import { AUDIT_WEEK_SHARD_GRAMMAR } from "../reliability/audit.ts";
-import { FRESHEN_CLAIM_FILE, FRESHEN_PENDING_FILE } from "../search/freshen.ts";
 import { STATE_SURFACE_ID, type StateSurfaceId } from "../state/surfaces.ts";
 import { LEDGER_ROW_KIND, LEDGER_STREAM, LOG_EVENT_KIND } from "../store/constants.ts";
 import { DUAL_WRITE_LEDGERS, type RowPartition } from "../store/dual-write-records.ts";
@@ -336,11 +336,14 @@ export const SURFACE_MAP: Readonly<Record<StateSurfaceId, SurfaceMapping>> = Obj
     privateWhenHeld(DUAL_WRITE_LEDGERS.lineage),
     (vault, primary) => shardsIn(...LINEAGE_STATE_GRAMMARS)(vault, dirname(primary)),
   ),
-  [STATE_SURFACE_ID.freezeMarker]: plain(
-    drop,
-    "a stop signal for legacy writers, not data; the migration quiesces through its own " +
-      "device-local gate (design D11 step 2)",
-  ),
+  [STATE_SURFACE_ID.freezeMarker]: {
+    ...plain(
+      deviceLocal,
+      "the operator's stop signal; the switch carries it to this machine's own state, a rollback " +
+        "takes it back, and only `o2b brain unfreeze` ends it",
+    ),
+    atSwitch: true,
+  },
   [STATE_SURFACE_ID.repairCandidates]: plain(
     deviceLocal,
     MOVED + "pending hub proposals; the next drain stages them again",

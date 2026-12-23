@@ -69,6 +69,7 @@ export const EXCLUDED_DIRECTORIES: ReadonlyArray<string> = [
   "openspec/changes",
   "plugins/codex/skills",
   "tests/fixtures/released-stores",
+  "tests/fixtures/stopped-migrations",
 ];
 
 /** Files never edited: generated outputs. */

@@ -15,6 +15,7 @@ import { dirname, join } from "node:path";
 import {
   FileAlreadyExistsError,
   FileDriftError,
+  ViewPageWriteError,
   atomicCreateFileSyncExclusive,
   atomicWriteFileSync,
   atomicWriteText,
@@ -32,6 +33,47 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
+});
+
+describe("a note that cannot be read may be a page of the human view", () => {
+  const PAGE = "<!-- open-second-brain-view store=s page=rules -->\n# Rules\n";
+
+  test("one another process holds past the wait on Windows stops the write", () => {
+    const target = join(tmp, "rules.md");
+    writeFileSync(target, PAGE);
+    const spy = spyOn(fs, "readFileSync").mockImplementation((() => {
+      throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+    }) as never);
+    try {
+      expect(() =>
+        atomicWriteFileSync(target, "other", { retry: { platform: "win32", budgetMs: 0 } }),
+      ).toThrow(/EBUSY/);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readFileSync(target, "utf8")).toBe(PAGE);
+  });
+
+  test("one another process holds for a moment on Windows is read again", () => {
+    const target = join(tmp, "rules.md");
+    writeFileSync(target, PAGE);
+    const real = fs.readFileSync;
+    let held = 1;
+    const spy = spyOn(fs, "readFileSync").mockImplementation(((...args: unknown[]) => {
+      if (args[0] === target && held-- > 0) {
+        throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
+      }
+      return (real as (...a: unknown[]) => unknown)(...args);
+    }) as never);
+    try {
+      expect(() =>
+        atomicWriteFileSync(target, "other", { retry: { platform: "win32", sleep: () => {} } }),
+      ).toThrow(ViewPageWriteError);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readFileSync(target, "utf8")).toBe(PAGE);
+  });
 });
 
 describe("atomicWriteFileSync", () => {

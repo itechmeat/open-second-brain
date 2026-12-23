@@ -27,11 +27,12 @@
 import { listObligations, obligationStemRel } from "../commitments/obligations.ts";
 import { listPledges } from "../commitments/pledges.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { normaliseTitle } from "./normalise.ts";
 import type { BoardItem } from "./projection.ts";
 import { scopeProject, type ProjectionWindows } from "./projection-rows.ts";
+import { configPathOption } from "./read.ts";
 import type { BoardEvidenceEntry } from "./records.ts";
 
 /** What `explainItem` reads: the fold, the projection and the topics of one read. */
@@ -42,6 +43,8 @@ export interface ExplainSource {
   readonly windows: ProjectionWindows;
   readonly readable: (rel: string) => boolean;
   readonly now: Date;
+  /** The configuration the pledges and obligations are read under. */
+  readonly configPath: string | undefined;
 }
 
 /** The `why` answer; `found: false` when the board holds no such item. */
@@ -150,6 +153,7 @@ function explainPledge(identity: string, source: ExplainSource, vault: string | 
     now: source.now,
     readable: source.readable,
     includeFulfilled: true,
+    ...configPathOption(source.configPath),
   }).find((p) => p.slug === slug);
   if (pledge === undefined) return { found: false, identity };
   return {
@@ -182,7 +186,10 @@ function explainObligation(
   const slug = rest.slice(0, at);
   const due = rest.slice(at + 1);
   // The caller's predicate, as the projection applies it (review of WP3 and WP5, finding 2).
-  const page = listObligations(laneVaultRoot(vault), { now: source.now })
+  const page = listObligations(laneVaultRoot(vault), {
+    now: source.now,
+    ...configPathOption(source.configPath),
+  })
     .filter((o) => source.readable(obligationStemRel(o.slug)))
     .find((o) => o.slug === slug);
   if (page === undefined) return { found: false, identity };

@@ -53,16 +53,10 @@
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
-import { resolveSearchConfig } from "../../search/search-config.ts";
-import { chunkHoldExclusion } from "../../search/embedding-spend.ts";
-import { readPendingVectorCensus } from "../../search/indexer.ts";
-import { staleBaseline } from "../../search/store/counts.ts";
-import { LAST_INDEXED_AT_STATE_KEY, withReadonlyIndex } from "../../search/store/state.ts";
-import { staleEmbeddings } from "../../search/store/vectors.ts";
 import type { ChunkHoldExclusion } from "../../search/index.ts";
 import type { PendingVectorCensus, ResolvedEmbeddingConfig } from "../../search/index.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import type { DoctorCheck, DoctorCheckContext, DoctorFindings, DoctorPolicy } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 
 /** Indexed chunks wait for vectors, or stored vectors no longer match. */
@@ -98,6 +92,16 @@ export type EmbeddingsHealthSemantic = Pick<
   "provider" | "model" | "dimension"
 >;
 
+/** The index reads the probe of this check calls. */
+type EmbeddingsHealthReads = Pick<
+  DoctorPolicy,
+  | "LAST_INDEXED_AT_STATE_KEY"
+  | "readPendingVectorCensus"
+  | "staleBaseline"
+  | "staleEmbeddings"
+  | "withReadonlyIndex"
+>;
+
 /**
  * The seam the check reads its facts through.
  *
@@ -114,6 +118,7 @@ export type EmbeddingsHealthProbe = (
   dbPath: string,
   semantic: EmbeddingsHealthSemantic,
   hold: ChunkHoldExclusion | null,
+  policy: EmbeddingsHealthReads,
 ) => EmbeddingsHealthProbeSnapshot;
 
 /**
@@ -133,16 +138,17 @@ function indexProbe(
   dbPath: string,
   semantic: EmbeddingsHealthSemantic,
   hold: ChunkHoldExclusion | null,
+  policy: EmbeddingsHealthReads,
 ): EmbeddingsHealthProbeSnapshot {
-  const census = readPendingVectorCensus(dbPath, hold ?? undefined);
+  const census = policy.readPendingVectorCensus(dbPath, hold ?? undefined);
   if (census.verdict !== "measured") {
     return { census, staleEmbeddings: null, lastIndexedAt: null };
   }
-  const counts = withReadonlyIndex(dbPath, (read, db) => {
-    const baseline = staleBaseline(db, semantic);
+  const counts = policy.withReadonlyIndex(dbPath, (read, db) => {
+    const baseline = policy.staleBaseline(db, semantic);
     return {
-      stale: staleEmbeddings(db, baseline.model, baseline.dimension),
-      last: read(LAST_INDEXED_AT_STATE_KEY),
+      stale: policy.staleEmbeddings(db, baseline.model, baseline.dimension),
+      last: read(policy.LAST_INDEXED_AT_STATE_KEY),
     };
   });
   return {
@@ -211,7 +217,7 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
     run(ctx: DoctorCheckContext, out: DoctorFindings): void {
       let search;
       try {
-        search = resolveSearchConfig({
+        search = ctx.policy.resolveSearchConfig({
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
@@ -260,8 +266,9 @@ export function makeEmbeddingsHealthCheck(probe: EmbeddingsHealthProbe = indexPr
       }
       let snap;
       try {
-        snap = probe(dbPath, search.semantic, chunkHoldExclusion(search));
+        snap = probe(dbPath, search.semantic, ctx.policy.chunkHoldExclusion(search), ctx.policy);
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
           code: EMBEDDINGS_HEALTH_UNMEASURED_CODE,
           path: dbPath,

@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, nine operation groups loaded on demand
+ * The policy handle: one context, thirteen operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -84,6 +84,10 @@ export interface PolicySettingsGroup {
     configPath: string,
     name: string,
   ) => ReturnType<typeof import("./settings-write.ts").getBrainSetting>;
+  /** Explicit-context setting write; the context names the vault, the authority and the agent. */
+  setBrainSettingAt: typeof import("./settings-write.ts").setBrainSetting;
+  /** Explicit-context removal of a setting. */
+  unsetBrainSettingAt: typeof import("./settings-write.ts").unsetBrainSetting;
   /** Explicit-context carry-over of a legacy setting. */
   carryOverBrainSetting: typeof import("./settings-write.ts").carryOverBrainSetting;
   /** The explicit promotion scope resolution of the lessons block. */
@@ -95,7 +99,7 @@ export interface PolicySettingsGroup {
   /** The health block defaults. */
   BRAIN_HEALTH_DEFAULTS: typeof import("./blocks/health.ts").BRAIN_HEALTH_DEFAULTS;
   /** The settings failure class. */
-  BrainConfigError: typeof import("./errors.ts").BrainConfigError;
+  BrainConfigError: typeof import("../../paths/index.ts").BrainConfigError;
   /** The review lanes of the write gate. */
   REVIEW_LANE: typeof import("./write-gate.ts").REVIEW_LANE;
   /** The resolved link graph block of a settings value. */
@@ -187,6 +191,8 @@ export interface PolicyScopeGroup {
   resolveVaultScopeAt: typeof import("./vault-scope/index.ts").resolveVaultScope;
   /** Inspect one path against a resolved scope of an explicit vault. */
   inspectPathAt: typeof import("./vault-scope/index.ts").inspectPath;
+  /** The vault-relative paths of the pages a resolved scope of an explicit vault includes. */
+  walkVaultScopePaths: typeof import("./vault-scope/index.ts").walkVaultScopePaths;
   /** Whether the index admits a vault-relative path, and why not. */
   admitToIndex: typeof import("./vault-scope/index-admission.ts").admitToIndex;
 }
@@ -208,10 +214,89 @@ export interface PolicySettingReadsGroup {
   readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
 }
 
+/**
+ * What the import of a vault's `_brain.yaml` and `_permissions.yaml` into
+ * the store reads: the shipped defaults, the home of each key and the
+ * permissions document. A read group that loads no settings writer.
+ */
+export interface PolicySettingsImportGroup
+  extends
+    Pick<typeof import("./defaults.ts"), "DEFAULT_BRAIN_CONFIG">,
+    Pick<
+      typeof import("./permissions/document.ts"),
+      "PERMISSIONS_DOCUMENT_REL" | "PERMISSIONS_DOCUMENT_SETTING"
+    >,
+    Pick<
+      typeof import("./settings-keys.ts"),
+      "BRAIN_YAML_KEYS" | "brainConfigKey" | "brainKeyHome"
+    >,
+    Pick<typeof import("./permissions/legacy-conflict.ts"), "legacyPermissionsConflict">,
+    Pick<typeof import("./permissions/document-source.ts"), "storedPermissionsText"> {}
+
+/**
+ * What a dream pass reads of the settings: a read group that loads no
+ * settings writer.
+ */
+export interface PolicyDreamSettingsGroup {
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The resolved guardrails block of a settings value. */
+  resolveGuardrails: typeof import("./blocks/guardrails.ts").resolveGuardrails;
+}
+
 /** The cancellation check of a running operation. */
 export interface PolicyCheckpointGroup {
   /** Throw when the signal is aborted, naming the operation. */
   throwIfAborted: typeof import("./safeguard.ts").throwIfAborted;
+}
+
+/** What upkeep reads of the settings: a read group that loads no settings writer. */
+export interface PolicyUpkeepSettingsGroup {
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
+  loadMaintenanceConfigSafe: typeof import("./load.ts").loadMaintenanceConfigSafe;
+  loadStorageConfigSafe: typeof import("./load.ts").loadStorageConfigSafe;
+  readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
+  MachineConfigUnreadableError: typeof import("./settings-source.ts").MachineConfigUnreadableError;
+  STORE_SETTINGS_SOURCE: typeof import("./settings-source.ts").STORE_SETTINGS_SOURCE;
+  readRawBrainSettingsFromStore: typeof import("./settings-source.ts").readRawBrainSettingsFromStore;
+  KeyIndexCollector: typeof import("./key-index.ts").KeyIndexCollector;
+  BRAIN_STORAGE_DEFAULTS: typeof import("./blocks/storage.ts").BRAIN_STORAGE_DEFAULTS;
+  parseStorageBlock: typeof import("./blocks/storage.ts").parseStorageBlock;
+  resolveStorage: typeof import("./blocks/storage.ts").resolveStorage;
+  resolveHealth: typeof import("./blocks/health.ts").resolveHealth;
+  capOutput: typeof import("./safeguard.ts").capOutput;
+}
+
+/** What the checks of a brain read of the settings, the permissions and the signals. */
+export interface PolicyDiagnosticSettingsGroup {
+  brainConfigExists: typeof import("./load.ts").brainConfigExists;
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
+  readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
+  STORE_SETTINGS_SOURCE: typeof import("./settings-source.ts").STORE_SETTINGS_SOURCE;
+  resolveHealth: typeof import("./blocks/health.ts").resolveHealth;
+  resolveStorage: typeof import("./blocks/storage.ts").resolveStorage;
+  INJECT_BUDGET_CHARS_DEFAULT: typeof import("./blocks/active.ts").INJECT_BUDGET_CHARS_DEFAULT;
+  BRAIN_SESSION_PAYLOAD_DEFAULTS: typeof import("./blocks/sessions.ts").BRAIN_SESSION_PAYLOAD_DEFAULTS;
+  resolveLessonsPromotionScopes: typeof import("./blocks/lessons.ts").resolveLessonsPromotionScopes;
+  resolveSessionPayloadPolicy: typeof import("./blocks/sessions.ts").resolveSessionPayloadPolicy;
+  resolveEmbeddingSunsetDeclaration: typeof import("./blocks/embeddings.ts").resolveEmbeddingSunsetDeclaration;
+  PERMISSIONS_SETTING_LABEL: typeof import("./permissions/document-source.ts").PERMISSIONS_SETTING_LABEL;
+  loadPermissionsDocumentForAt: typeof import("./permissions/document-source.ts").loadPermissionsDocumentFor;
+  storedPermissionsText: typeof import("./permissions/document-source.ts").storedPermissionsText;
+  PERMISSIONS_DOCUMENT_REL: typeof import("./permissions/document.ts").PERMISSIONS_DOCUMENT_REL;
+  PermissionsDocumentError: typeof import("./permissions/document.ts").PermissionsDocumentError;
+  loadPermissionsDocument: typeof import("./permissions/document.ts").loadPermissionsDocument;
+  denyRulesOutside: typeof import("./permissions/legacy-conflict.ts").denyRulesOutside;
+  resolveVaultScopeAt: typeof import("./vault-scope/index.ts").resolveVaultScope;
+  walkVaultScopeAt: typeof import("./vault-scope/index.ts").walkVaultScope;
+}
+
+/** The signals operation group: the names of the repairs and the next step of a finding. */
+export interface PolicyDiagnosticSignalsGroup {
+  REPAIR_CODE: typeof import("./signals/codes.ts").REPAIR_CODE;
+  resolveSignal: typeof import("./signals/registry.ts").resolveSignal;
 }
 
 /** The write binding operation group. */
@@ -243,6 +328,21 @@ export interface RulePolicyPort {
   readonly loadNotesConfigSafe: PolicySettingsGroup["loadNotesConfigSafe"];
 }
 
+/**
+ * The settings writes bound to a store the caller read: each takes the
+ * whole write context, the store included, and writes to that store only.
+ * The group holds no raw commit.
+ */
+export interface PolicyBoardSettingsGroup {
+  setBrainSetting: typeof import("./settings-write.ts").setStoreBrainSetting;
+  unsetBrainSetting: typeof import("./settings-write.ts").unsetStoreBrainSetting;
+  /** Write entries of list settings to the given store, as one operation. */
+  writeStoreSettingEntries: typeof import("./settings-write.ts").writeStoreSettingEntries;
+  /** Whether those entries would be refused as private. */
+  storeSettingEntriesPrivate: typeof import("./settings-write.ts").storeSettingEntriesPrivate;
+  BrainSettingError: typeof BrainSettingError;
+}
+
 /** The operation groups of the handle, by name. */
 export interface PolicyGroupMap {
   settings: PolicySettingsGroup;
@@ -253,7 +353,13 @@ export interface PolicyGroupMap {
   scope: PolicyScopeGroup;
   binding: PolicyBindingGroup;
   settingReads: PolicySettingReadsGroup;
+  settingsImport: PolicySettingsImportGroup;
   checkpoint: PolicyCheckpointGroup;
+  dreamSettings: PolicyDreamSettingsGroup;
+  boardSettings: PolicyBoardSettingsGroup;
+  upkeepSettings: PolicyUpkeepSettingsGroup;
+  diagnosticSettings: PolicyDiagnosticSettingsGroup;
+  diagnosticSignals: PolicyDiagnosticSignalsGroup;
 }
 
 /** The name of one operation group. */
@@ -266,7 +372,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: nine operation groups and close. */
+/** The policy handle: thirteen operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -276,7 +382,13 @@ export interface PolicyHandle {
   scope(): Promise<PolicyScopeGroup>;
   binding(): Promise<PolicyBindingGroup>;
   settingReads(): Promise<PolicySettingReadsGroup>;
+  settingsImport(): Promise<PolicySettingsImportGroup>;
   checkpoint(): Promise<PolicyCheckpointGroup>;
+  dreamSettings(): Promise<PolicyDreamSettingsGroup>;
+  boardSettings(): Promise<PolicyBoardSettingsGroup>;
+  upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
+  diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
+  diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -355,12 +467,12 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           import("./blocks/lessons.ts"),
           import("./write-gate.ts"),
           import("./blocks/health.ts"),
-          import("./errors.ts"),
           import("./blocks/link-graph.ts"),
+          import("../../paths/index.ts"),
         ]);
       return load(
         loadModule,
-        ([loadOps, writeOps, names, defaults, lessons, writeGate, health, errors, linkGraph]) => {
+        ([loadOps, writeOps, names, defaults, lessons, writeGate, health, linkGraph, paths]) => {
           const writeContext = (
             write: Omit<
               import("./settings-write.ts").BrainSettingsWriteContext,
@@ -392,22 +504,40 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               return writeOps.unsetBrainSetting(prepared, name);
             }),
             BrainSettingError: names.BrainSettingError,
-            loadBrainConfig: guard(loadOps.loadBrainConfig),
-            loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+            // The explicit-context reads reuse the handle's settings fold too: its
+            // slot names the store and config path it was read from and is
+            // compared with their stamps on every call, so a read for another
+            // context, or after a change, folds again.
+            loadBrainConfig: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfig(vault, configPath, own),
+            ),
+            loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+            ),
             writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
             DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
-            loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
-            loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
-            loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+            loadBrainConfigDetailedAt: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfigDetailed(vault, configPath, own),
+            ),
+            loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+            ),
+            loadIntegrityConfigForWrite: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigForWrite(vault, configPath, own),
+            ),
             getBrainSettingAt: guard((vault, configPath, name) =>
               writeOps.getBrainSetting({ vault, configPath }, name),
             ),
+            setBrainSettingAt: guard(writeOps.setBrainSetting),
+            unsetBrainSettingAt: guard(writeOps.unsetBrainSetting),
             carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
             resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
             resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
-            loadNotesConfigSafe: guard(loadOps.loadNotesConfigSafe),
+            loadNotesConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadNotesConfigSafe(vault, configPath, own),
+            ),
             BRAIN_HEALTH_DEFAULTS: health.BRAIN_HEALTH_DEFAULTS,
-            BrainConfigError: errors.BrainConfigError,
+            BrainConfigError: paths.BrainConfigError,
             REVIEW_LANE: writeGate.REVIEW_LANE,
             resolveLinkGraph: guard(linkGraph.resolveLinkGraph),
             BRAIN_LINK_GRAPH_DEFAULTS: linkGraph.BRAIN_LINK_GRAPH_DEFAULTS,
@@ -451,34 +581,45 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
     },
 
     async freeze(): Promise<PolicyFreezeGroup> {
-      const loadModule = () => Promise.all([import("./freeze.ts"), import("../freeze-marker.ts")]);
-      return load(loadModule, ([freeze, marker]) => {
+      const loadModule = () =>
+        Promise.all([
+          import("./freeze.ts"),
+          import("../freeze-marker.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([freeze, marker, { withConfigFile }]) => {
+        // The marker and the log entry of a change lie in the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
           freezeVault: guard((opts) => {
             const vault = requireVault(ctx, "freezeVault");
             const deviceProvider = requireDeviceProvider(ctx);
             const now = opts.now ?? ctx.clock?.();
-            return freeze.freezeVault(vault, {
-              ...opts,
-              deviceProvider,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.freezeVault(vault, {
+                ...opts,
+                deviceProvider,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           unfreezeVault: guard((opts) => {
             const vault = requireVault(ctx, "unfreezeVault");
             const now = opts.now ?? ctx.clock?.();
-            return freeze.unfreezeVault(vault, {
-              ...opts,
-              ...(now !== undefined ? { now } : {}),
-            });
+            return given(() =>
+              freeze.unfreezeVault(vault, {
+                ...opts,
+                ...(now !== undefined ? { now } : {}),
+              }),
+            );
           }),
           readFreezeMarker: guard(() => {
             const vault = requireVault(ctx, "readFreezeMarker");
-            return marker.readFreezeMarker(vault);
+            return given(() => marker.readFreezeMarker(vault));
           }),
           assertVaultNotFrozen: guard(() => {
             const vault = requireVault(ctx, "assertVaultNotFrozen");
-            marker.assertVaultNotFrozen(vault);
+            given(() => marker.assertVaultNotFrozen(vault));
           }),
         };
       });
@@ -486,18 +627,28 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
 
     async protection(): Promise<PolicyProtectionGroup> {
       const loadModule = () =>
-        Promise.all([import("./protect.ts"), import("./safety/context-guard.ts")]);
-      return load(loadModule, ([protect, contextGuard]) => {
+        Promise.all([
+          import("./protect.ts"),
+          import("./safety/context-guard.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([protect, contextGuard, { withConfigFile }]) => {
         const base = () => ({
           vault: requireVault(ctx, "policy protection"),
           ...(ctx.home !== undefined ? { home: ctx.home } : {}),
         });
+        // Whether the vault is set up is asked of the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
-          printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
-          computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
-          applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
-          computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
-          unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+          printSnippet: guard((opts) => given(() => protect.printSnippet({ ...base(), ...opts }))),
+          computeProtect: guard((opts) =>
+            given(() => protect.computeProtect({ ...base(), ...opts })),
+          ),
+          applyProtect: guard((opts) => given(() => protect.applyProtect({ ...base(), ...opts }))),
+          computeUnprotect: guard((opts) =>
+            given(() => protect.computeUnprotect({ ...base(), ...opts })),
+          ),
+          unprotect: guard((opts) => given(() => protect.unprotect({ ...base(), ...opts }))),
           BrainProtectError: protect.BrainProtectError,
           guardBrainContextSnippet: guard(contextGuard.guardBrainContextSnippet),
         };
@@ -530,6 +681,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           pathCovers: guard(defaults.pathCovers),
           resolveVaultScopeAt: guard(scope.resolveVaultScope),
           inspectPathAt: guard(scope.inspectPath),
+          walkVaultScopePaths: guard(scope.walkVaultScopePaths),
           admitToIndex: guard(admission.admitToIndex),
         };
       });
@@ -558,11 +710,39 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       const loadModule = () => Promise.all([import("./load.ts"), import("./settings-source.ts")]);
       return load(loadModule, ([loadOps, source]) => {
         return {
-          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          // As in the group `settings`: the reads share the handle's settings fold.
+          loadBrainConfig: guard((vault, configPath, own = memo) =>
+            loadOps.loadBrainConfig(vault, configPath, own),
+          ),
           loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
-          loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
+          loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+          ),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),
+        };
+      });
+    },
+
+    async settingsImport(): Promise<PolicySettingsImportGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./defaults.ts"),
+          import("./settings-keys.ts"),
+          import("./permissions/document.ts"),
+          import("./permissions/legacy-conflict.ts"),
+          import("./permissions/document-source.ts"),
+        ]);
+      return load(loadModule, ([defaults, keys, document, legacy, source]) => {
+        return {
+          DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
+          PERMISSIONS_DOCUMENT_REL: document.PERMISSIONS_DOCUMENT_REL,
+          PERMISSIONS_DOCUMENT_SETTING: document.PERMISSIONS_DOCUMENT_SETTING,
+          BRAIN_YAML_KEYS: keys.BRAIN_YAML_KEYS,
+          brainConfigKey: guard(keys.brainConfigKey),
+          brainKeyHome: guard(keys.brainKeyHome),
+          legacyPermissionsConflict: guard(legacy.legacyPermissionsConflict),
+          storedPermissionsText: guard(source.storedPermissionsText),
         };
       });
     },
@@ -572,6 +752,140 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         () => import("./safeguard.ts"),
         (safeguard) => ({ throwIfAborted: guard(safeguard.throwIfAborted) }),
       );
+    },
+
+    async dreamSettings(): Promise<PolicyDreamSettingsGroup> {
+      const loadModule = () => Promise.all([import("./load.ts"), import("./blocks/guardrails.ts")]);
+      return load(loadModule, ([loadOps, guardrails]) => {
+        return {
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          resolveGuardrails: guard(guardrails.resolveGuardrails),
+        };
+      });
+    },
+
+    async boardSettings(): Promise<PolicyBoardSettingsGroup> {
+      const loadModule = () =>
+        Promise.all([import("./settings-write.ts"), import("./settings-names.ts")]);
+      return load(loadModule, ([writeOps, names]) => ({
+        setBrainSetting: guard(writeOps.setStoreBrainSetting),
+        unsetBrainSetting: guard(writeOps.unsetStoreBrainSetting),
+        writeStoreSettingEntries: guard(writeOps.writeStoreSettingEntries),
+        storeSettingEntriesPrivate: guard(writeOps.storeSettingEntriesPrivate),
+        BrainSettingError: names.BrainSettingError,
+      }));
+    },
+
+    async upkeepSettings(): Promise<PolicyUpkeepSettingsGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./load.ts"),
+          import("./settings-source.ts"),
+          import("./key-index.ts"),
+          import("./blocks/storage.ts"),
+          import("./blocks/health.ts"),
+          import("./safeguard.ts"),
+        ]);
+      return load(
+        loadModule,
+        ([load, settingsSource, keyIndex, blocksStorage, blocksHealth, safeguard]) => {
+          return {
+            loadBrainConfig: guard(load.loadBrainConfig),
+            loadBrainConfigDetailedAt: guard(load.loadBrainConfigDetailed),
+            loadMaintenanceConfigSafe: guard(load.loadMaintenanceConfigSafe),
+            loadStorageConfigSafe: guard(load.loadStorageConfigSafe),
+            readSettingsInStore: guard(load.brainSettingsFromStore),
+            MachineConfigUnreadableError: settingsSource.MachineConfigUnreadableError,
+            STORE_SETTINGS_SOURCE: settingsSource.STORE_SETTINGS_SOURCE,
+            readRawBrainSettingsFromStore: guard(settingsSource.readRawBrainSettingsFromStore),
+            KeyIndexCollector: keyIndex.KeyIndexCollector,
+            BRAIN_STORAGE_DEFAULTS: blocksStorage.BRAIN_STORAGE_DEFAULTS,
+            parseStorageBlock: guard(blocksStorage.parseStorageBlock),
+            resolveStorage: guard(blocksStorage.resolveStorage),
+            resolveHealth: guard(blocksHealth.resolveHealth),
+            capOutput: guard(safeguard.capOutput),
+          };
+        },
+      );
+    },
+
+    async diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup> {
+      const loadModule = () =>
+        Promise.all([
+          import("./load.ts"),
+          import("./settings-source.ts"),
+          import("./blocks/health.ts"),
+          import("./blocks/storage.ts"),
+          import("./blocks/active.ts"),
+          import("./blocks/lessons.ts"),
+          import("./blocks/sessions.ts"),
+          import("./blocks/embeddings.ts"),
+          import("./permissions/document-source.ts"),
+          import("./permissions/document.ts"),
+          import("./permissions/legacy-conflict.ts"),
+          import("./vault-scope/index.ts"),
+        ]);
+      return load(
+        loadModule,
+        ([
+          load,
+          settingsSource,
+          blocksHealth,
+          blocksStorage,
+          blocksActive,
+          blocksLessons,
+          blocksSessions,
+          blocksEmbeddings,
+          permissionsDocumentSource,
+          permissionsDocument,
+          permissionsLegacyConflict,
+          vaultScopeIndex,
+        ]) => {
+          return {
+            brainConfigExists: guard(load.brainConfigExists),
+            // One look at the settings serves the pass, as in the settings group.
+            loadBrainConfig: guard((vault, configPath, own = memo) =>
+              load.loadBrainConfig(vault, configPath, own),
+            ),
+            loadBrainConfigDetailedAt: guard((vault, configPath, own = memo) =>
+              load.loadBrainConfigDetailed(vault, configPath, own),
+            ),
+            readSettingsInStore: guard(load.brainSettingsFromStore),
+            STORE_SETTINGS_SOURCE: settingsSource.STORE_SETTINGS_SOURCE,
+            resolveHealth: guard(blocksHealth.resolveHealth),
+            resolveStorage: guard(blocksStorage.resolveStorage),
+            INJECT_BUDGET_CHARS_DEFAULT: blocksActive.INJECT_BUDGET_CHARS_DEFAULT,
+            BRAIN_SESSION_PAYLOAD_DEFAULTS: blocksSessions.BRAIN_SESSION_PAYLOAD_DEFAULTS,
+            resolveLessonsPromotionScopes: guard(blocksLessons.resolveLessonsPromotionScopes),
+            resolveSessionPayloadPolicy: guard(blocksSessions.resolveSessionPayloadPolicy),
+            resolveEmbeddingSunsetDeclaration: guard(
+              blocksEmbeddings.resolveEmbeddingSunsetDeclaration,
+            ),
+            PERMISSIONS_SETTING_LABEL: permissionsDocumentSource.PERMISSIONS_SETTING_LABEL,
+            loadPermissionsDocumentForAt: guard(
+              permissionsDocumentSource.loadPermissionsDocumentFor,
+            ),
+            storedPermissionsText: guard(permissionsDocumentSource.storedPermissionsText),
+            PERMISSIONS_DOCUMENT_REL: permissionsDocument.PERMISSIONS_DOCUMENT_REL,
+            PermissionsDocumentError: permissionsDocument.PermissionsDocumentError,
+            loadPermissionsDocument: guard(permissionsDocument.loadPermissionsDocument),
+            denyRulesOutside: guard(permissionsLegacyConflict.denyRulesOutside),
+            resolveVaultScopeAt: guard(vaultScopeIndex.resolveVaultScope),
+            walkVaultScopeAt: guard(vaultScopeIndex.walkVaultScope),
+          };
+        },
+      );
+    },
+
+    async diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup> {
+      const loadModule = () =>
+        Promise.all([import("./signals/codes.ts"), import("./signals/registry.ts")]);
+      return load(loadModule, ([codes, registry]) => {
+        return {
+          REPAIR_CODE: codes.REPAIR_CODE,
+          resolveSignal: guard(registry.resolveSignal),
+        };
+      });
     },
 
     async rulePolicy(): Promise<RulePolicyPort> {

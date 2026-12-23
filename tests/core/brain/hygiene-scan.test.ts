@@ -25,6 +25,7 @@ import {
 } from "../../../src/core/brain/freshness.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -87,6 +88,7 @@ describe("conflicts detector", () => {
       { resolveDeviceId },
     );
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["conflicts"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -101,6 +103,7 @@ describe("conflicts detector", () => {
 
   test("no conflicts means no findings", () => {
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["conflicts"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -124,6 +127,7 @@ describe("usefulness detector", () => {
       topArtifacts: [{ id: "pref-recalled" }],
     });
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["usefulness"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -155,6 +159,7 @@ describe("freshness detector", () => {
     writeFileSync(join(vault, "notes-src.md"), "alpha CHANGED", "utf8");
 
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["freshness"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -167,7 +172,11 @@ describe("freshness detector", () => {
 
 describe("scan composition", () => {
   test("runs every requested detector, freezes the digest, reports counts", () => {
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).toEqual([
       "conflicts",
       "dedup",
@@ -190,6 +199,7 @@ describe("scan composition", () => {
       "utf8",
     );
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["tags", "frontmatter-tags"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -204,11 +214,13 @@ describe("scan composition", () => {
   test("finding ids are deterministic across runs", () => {
     writePref("never-recalled", "2026-01-01T00:00:00Z");
     const first = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["usefulness"],
       now: NOW,
       configPath: defaultConfigPath(),
     });
     const second = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["usefulness"],
       now: NOW,
       configPath: defaultConfigPath(),

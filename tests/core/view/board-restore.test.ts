@@ -9,13 +9,16 @@
  * the board's state and the edited bytes are listed by `o2b view recover`.
  */
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { BOARD_RECORD_KINDS } from "../../../src/core/board/constants.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
-import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
+import { heldEditsDir } from "./fixtures/held-edits.ts";
+import { sha256Hex } from "../../../src/core/integrity/index.ts";
+import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
+import { DAY_MS, isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 
 let bed: BoardBed | undefined;
 afterEach(() => {
@@ -122,6 +125,69 @@ describe("15.5a plain edits and conflict copies", () => {
     ).toBe(1);
   });
 
+  test("the same text typed again later is kept again, and recover lists it", () => {
+    const b = rendered("o2b-board-restore-later-");
+    const edited = `${b.read("board.md")}\n- [ ] typed\n`;
+    const listed = (text: string) =>
+      listReplacedVersions(b.a, "board.md", b.now).filter((v) => v.text === text).length;
+    const typeInto = (text: string): void => {
+      writeFileSync(pageOf(b), text);
+      b.pass();
+    };
+    typeInto(edited);
+    // Past the days recover lists.
+    b.tick(40 * DAY_MS);
+    b.pass();
+    expect(listed(edited)).toBe(0);
+    typeInto(edited);
+    expect(listed(edited)).toBe(1);
+    // After another edit, on the same day.
+    typeInto("another text\n");
+    typeInto(edited);
+    expect(listed(edited)).toBe(2);
+    expect(listReplacedVersions(b.a, "board.md", b.now)[0]!.text).toBe(edited);
+  });
+
+  test("a text kept from a conflict copy is kept again when typed after recover dropped it", () => {
+    const b = rendered("o2b-board-restore-copied-");
+    const edited = `${b.read("board.md")}\n- [ ] typed\n`;
+    const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
+    const listed = () =>
+      listReplacedVersions(b.a, "board.md", b.now).filter((v) => v.text === edited).length;
+    // The copy goes and the board is rendered no more: no render after it.
+    writeFileSync(copy, edited);
+    b.pass();
+    expect(listed()).toBe(1);
+    b.tick(40 * DAY_MS);
+    expect(listed()).toBe(0);
+    writeFileSync(pageOf(b), edited);
+    b.pass();
+    expect(listed()).toBe(1);
+  });
+
+  test("an old copy of an edit already kept is no new edit", () => {
+    const b = rendered("o2b-board-restore-old-copy-");
+    const old = `${b.read("board.md")}\n- [ ] typed\n`;
+    for (const text of [old, "another text\n"]) {
+      writeFileSync(pageOf(b), text);
+      b.pass();
+    }
+    const copy = join(b.view(), "board.sync-conflict-20260619-120000-ABCDEFG.md");
+    writeFileSync(copy, old);
+    b.pass();
+    expect(existsSync(copy)).toBe(false);
+    const texts = listReplacedVersions(b.a, "board.md", b.now).map((v) => v.text);
+    expect(texts).toEqual(["another text\n", old]);
+
+    // The version came from another machine and its text has not arrived: the copy brings it.
+    const kept = allRecords(catchUp(b.a, b.now)).find((r) => r.body["sum"] === sha256Hex(old))!;
+    unlinkSync(blobPath(partitionDir(b.a.root, "shared"), kept.body["blob"] as string));
+    writeFileSync(copy, old);
+    b.pass();
+    expect(existsSync(copy)).toBe(false);
+    expect(listReplacedVersions(b.a, "board.md", b.now).map((v) => v.text)).toEqual(texts);
+  });
+
   test("an edited project page is written again, nothing derived from it", () => {
     const b = rendered("o2b-board-restore-agent-");
     const page = b.files().find((rel) => rel.startsWith("board-projects/"))!;
@@ -153,6 +219,54 @@ describe("15.5b privacy, the refused writer and the unknown file", () => {
     expect(line?.detail).toContain("private partition");
     expect(b.files().some((rel) => rel.startsWith("board-projects/web-"))).toBe(true);
     expect(listReplacedVersions(b.a, "board.md", b.now)).toEqual([]);
+  });
+
+  test("without the private partition a private edit saved while the page is replaced is put back", () => {
+    const b = rendered("o2b-board-restore-raced-", { sharedOnly: true });
+    const edited = privateEdit(b.read("board.md"));
+    b.pledge("call", { title: "Call the bank", due: "2026-06-26" });
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page === pageOf(b)) writeFileSync(page, edited);
+        },
+      },
+    });
+    expect(b.read("board.md")).toBe(edited);
+    const line =
+      report.status === "rendered" ? report.pages.find((p) => p.page === "board.md") : undefined;
+    expect(line?.status).toBe("refused");
+    expect(b.files().filter((rel) => rel.includes("-old") || rel.includes("conflict"))).toEqual([]);
+  });
+
+  test("without the private partition a private edit a newer save replaced is kept on this device alone", () => {
+    const b = rendered("o2b-board-restore-aside-", { sharedOnly: true });
+    const edited = privateEdit(b.read("board.md"));
+    const newer = b.read("board.md").replace("Send the draft", "Send it");
+    b.pledge("call", { title: "Call the bank", due: "2026-06-26" });
+    let saves = 0;
+    const report = b.pass({
+      hooks: {
+        beforeCapture: (page) => {
+          if (page !== pageOf(b)) return;
+          saves += 1;
+          writeFileSync(page, saves === 1 ? edited : newer);
+        },
+      },
+    });
+    const [held] = readdirSync(heldEditsDir(b.a));
+    const file = join(heldEditsDir(b.a), held!);
+    expect(readFileSync(file, "utf8")).toBe(edited);
+    expect(report.status === "rendered" && report.notice).toContain(file);
+    expect(b.read("board.md")).toBe(newer);
+    expect(b.files().filter((rel) => rel.includes("-old") || rel.includes("conflict"))).toEqual([]);
+
+    const later = b.pass();
+    expect(later).not.toHaveProperty("notice");
+    expect(
+      later.status === "rendered" && later.pages.filter((p) => p.status === "refused"),
+    ).toEqual([]);
+    expect(b.read("board.md")).toContain("Call the bank");
   });
 
   test("with the private partition held the private edit goes to private, and the shared partition holds none of it", () => {

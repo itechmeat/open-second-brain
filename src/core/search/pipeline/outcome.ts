@@ -42,7 +42,7 @@ import {
   isPathReadableAtReach,
   type FrontmatterCache,
 } from "../result-filters.ts";
-import { admitIndexRefs, resolvePoolFilters } from "./pool-filters.ts";
+import { admitIndexRefs, resolvePoolFilters, type FilterContext } from "./pool-filters.ts";
 import type { RelationalReach } from "./relational-arm.ts";
 import type {
   CoverageIndexSnapshot,
@@ -97,13 +97,16 @@ function unionAdmission(
   vault: string | null,
   opts: SearchOptionsBase,
   frontmatterCache: FrontmatterCache,
+  snapshot: FilterContext["snapshot"],
 ): UnionAdmission {
   const filters = resolvePoolFilters(opts);
-  const ctx = { vault, store, frontmatterCache };
+  const ctx: FilterContext = { vault, store, frontmatterCache, snapshot };
   return (refs) => admitIndexRefs(refs, filters, ctx);
 }
 
 export interface EmptyOutcomeInput {
+  /** The graph snapshot reads of the search, for a degree predicate. */
+  readonly operations: FilterContext["snapshot"];
   readonly store: Store;
   /** The vault the frontmatter-reading filters resolve paths against. */
   readonly vault: string | null;
@@ -146,7 +149,13 @@ export function emptyOutcome(input: EmptyOutcomeInput): SearchOutcome {
             input.store,
             input.pathPrefix,
             coverage,
-            unionAdmission(input.store, input.vault, input.opts, input.frontmatterCache),
+            unionAdmission(
+              input.store,
+              input.vault,
+              input.opts,
+              input.frontmatterCache,
+              input.operations,
+            ),
           ),
         )
       : undefined;
@@ -171,6 +180,8 @@ export function emptyOutcome(input: EmptyOutcomeInput): SearchOutcome {
 }
 
 export interface OutcomeInput {
+  /** The graph snapshot reads of the search, for a degree predicate. */
+  readonly operations: FilterContext["snapshot"];
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly opts: SearchOptionsBase;
@@ -262,7 +273,7 @@ export function buildSearchOutcome(input: OutcomeInput): SearchOutcome {
           input.store,
           input.pathPrefix,
           coverage,
-          unionAdmission(input.store, config.vault, opts, input.frontmatterCache),
+          unionAdmission(input.store, config.vault, opts, input.frontmatterCache, input.operations),
         ),
         terminalPaths,
       )

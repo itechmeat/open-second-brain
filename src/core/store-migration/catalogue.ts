@@ -9,6 +9,7 @@
  * is given the others' locators to exclude here, once.
  */
 
+import type { PreferenceBodies } from "./destinations.ts";
 import { relative, sep } from "node:path";
 
 import { STATE_SURFACES } from "../state/surfaces.ts";
@@ -94,8 +95,9 @@ export function itemRecords(
   vault: string,
   destination: RecordDestination,
   item: LegacyItem,
+  bodies: PreferenceBodies,
 ): ReadonlyArray<DualWriteRecord> {
-  const built = destination.record(vault, item);
+  const built = destination.record(vault, item, bodies);
   let records: ReadonlyArray<DualWriteRecord> = [];
   if (Array.isArray(built)) records = built;
   else if (built !== null) records = [built as DualWriteRecord];

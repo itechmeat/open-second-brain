@@ -61,17 +61,25 @@
 
 import { legacyVaultOf } from "../brain/no-vault.ts";
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix, relative } from "node:path";
 
 import { memorySource, signalPageRaw, storePagesIn } from "../rules/memory-pages.ts";
+import { posixRel } from "../path-safety.ts";
 import { parseFrontmatter } from "../vault.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { snapshotsDir } from "../state/machine-state-paths.ts";
+import { BRAIN_LOG_REL } from "../brain/path-constants.ts";
 import type { BrainLogEntry } from "../brain/log.ts";
 import { storeLogDays, withLogReadPass } from "../brain/log-days.ts";
-import { withoutPrivateEntries } from "../brain/log-events-at-reach.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
+import { logEntriesAtReach, recordRefs } from "../brain/log-events-at-reach.ts";
 import { readStoreLogEvents } from "../store/read/log-events.ts";
-import { listLogDates, readLogDay } from "../brain/log-jsonl.ts";
+import {
+  listLogDates,
+  listLogShardFiles,
+  parseLogFileName,
+  readLogDay,
+} from "../brain/log-jsonl.ts";
 import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { parseSignal, parseStoreSignal } from "../rules/signal.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_PREFERENCE_STATUS } from "../brain/types.ts";
@@ -177,11 +185,16 @@ const LESSONS_LEDGER_READ_ERROR =
  * itself, because an MCP consumer must not lose the whole brain block
  * over one unreadable file.
  */
-function lessonsCountsSafe(vault: string): LessonApprovalCounts & {
+function lessonsCountsSafe(
+  vault: string,
+  refs: ArtifactRefView | undefined,
+): LessonApprovalCounts & {
   readonly read_error?: string;
 } {
   try {
-    return lessonApprovalCounts(vault);
+    return refs === undefined
+      ? lessonApprovalCounts(vault)
+      : lessonApprovalCounts(vault, (prefId) => refs.row(...recordRefs(prefId)));
   } catch {
     return { ...LESSONS_COUNTS_ABSENT, read_error: LESSONS_LEDGER_READ_ERROR };
   }
@@ -191,11 +204,20 @@ export interface ComputeBrainStatusOptions {
   /** Wall clock for staleness math. Defaults to `new Date()`. */
   readonly now?: Date;
   /**
-   * The caller is below local reach: the log days, the last dream and
-   * apply-evidence times and the maintenance debt are computed as if the
-   * events of the store's `private` partition did not exist. Default false.
+   * What a caller below local reach may read: every count, time and debt
+   * is taken as if a record the view withholds, and every log event naming
+   * one or held in the store's `private` partition, did not exist. Absent:
+   * everything is counted.
    */
-  readonly withholdsPrivate?: boolean;
+  readonly refs?: ArtifactRefView;
+}
+
+/** May the reader see the memory page at `path`? Its vault-relative form is asked. */
+type PageKeep = (path: string) => boolean;
+
+function pageKeep(vault: string, refs: ArtifactRefView | undefined): PageKeep {
+  if (refs === undefined || refs.filtersNothing) return () => true;
+  return (path) => refs.visible(posixRel(relative(vault, path)));
 }
 
 // ----- Public API ----------------------------------------------------------
@@ -241,21 +263,24 @@ function computeBrainStatusInPass(
     });
   }
 
-  const withholds = opts.withholdsPrivate === true;
-  const counts = source === "store" ? countStoreArtifacts(vault, withholds) : countArtifacts(vault);
-  const { lastDreamAt, lastApplyEvidenceAt } = scanLogTimestamps(vault, withholds);
+  const { refs } = opts;
+  const keep = pageKeep(vault, refs);
+  const counts =
+    source === "store" ? countStoreArtifacts(vault, keep, refs) : countArtifacts(vault, keep, refs);
+  const { lastDreamAt, lastApplyEvidenceAt } = scanLogTimestamps(vault, refs);
   const signalsAwaitingDream = countSignalsAwaitingDream(
     vault,
     opts.now ?? new Date(),
     source === "store",
     configPath,
+    keep,
   );
-  const maintenanceDebt = computeMaintenanceDebt(vault, lastDreamAt, withholds);
+  const maintenanceDebt = computeMaintenanceDebt(vault, lastDreamAt, refs);
 
   return Object.freeze({
     present: true,
     counts,
-    lessons: lessonsCountsSafe(vault),
+    lessons: lessonsCountsSafe(vault, refs),
     last_dream_at: lastDreamAt,
     last_apply_evidence_at: lastApplyEvidenceAt,
     maintenance_debt: maintenanceDebt,
@@ -270,7 +295,8 @@ function computeBrainStatusInPass(
  * Cost bound: at most one {@link listLogDates} call (a `readdirSync` of
  * `Brain/log/` plus filename parsing — no file content is read) and, if
  * any date exists, one {@link readLogDay} call for the SINGLE newest
- * date. That is O(1) in the number of log days regardless of how much
+ * date, and below local reach one more for each newer day whose every
+ * event is withheld from the caller. That does not grow with how much
  * history the vault holds — `computeMaintenanceDebt` below, in
  * contrast, walks every day at or after `last_dream_at` (all of them,
  * for a never-dreamed vault) and MUST NOT run on this path.
@@ -290,21 +316,24 @@ function computeBrainStatusInPass(
  */
 export function computeMaintenanceOverdueFlag(
   vault: string | null,
-  opts: { readonly withholdsPrivate?: boolean } = {},
+  opts: { readonly refs?: ArtifactRefView } = {},
 ): boolean | null {
-  const withholds = opts.withholdsPrivate === true;
-  const log = recentStatusLog(vault, withholds) ?? statusLog(vault, withholds);
+  const log = recentStatusLog(vault, opts.refs) ?? statusLog(vault, opts.refs);
   if (log === null) return null;
-  const newest = log.dates.at(-1);
-  if (newest === undefined) return null;
-  let day;
-  try {
-    day = log.day(newest);
-  } catch {
-    // Same tolerance as `scanLogTimestamps`: an unreadable day is
-    // reported as unknown, not silently folded into a boolean answer.
-    return null;
+  let day: StatusLogDay | undefined;
+  for (const date of log.dates.toReversed()) {
+    try {
+      day = log.day(date);
+    } catch {
+      // Same tolerance as `scanLogTimestamps`: an unreadable day is
+      // reported as unknown, not silently folded into a boolean answer.
+      return null;
+    }
+    // A day the caller may read nothing of is no log day to it.
+    if (!day.withheld) break;
+    day = undefined;
   }
+  if (day === undefined) return null;
   if (day.entries.some((e) => e.eventType === BRAIN_LOG_EVENT_KIND.dream)) return false;
   // No dream event among the events that were read. That is only an
   // answer when the read was whole and had something in it: an empty day
@@ -317,14 +346,18 @@ export function computeMaintenanceOverdueFlag(
 
 // ----- Implementation ------------------------------------------------------
 
-function countArtifacts(vault: string): BrainStatusCounts {
+function countArtifacts(
+  vault: string,
+  keep: PageKeep,
+  refs: ArtifactRefView | undefined,
+): BrainStatusCounts {
   const dirs = brainDirs(vault);
-  const inbox = countMd(dirs.inbox);
-  const inbox_processed = countMd(dirs.processed);
-  const inbox_archived = countMd(dirs.archived);
-  const retired = countMd(dirs.retired);
+  const inbox = countMd(dirs.inbox, keep);
+  const inbox_processed = countMd(dirs.processed, keep);
+  const inbox_archived = countMd(dirs.archived, keep);
+  const retired = countMd(dirs.retired, keep);
   // Shard-aware: count distinct DAYS, not files (several shards share a day).
-  const log_days = listLogDates(vault).length;
+  const log_days = refs === undefined ? listLogDates(vault).length : countLogDays(vault, refs);
   const snapshots = countZst(snapshotsDir(vault));
 
   // Per-status preference counts: read frontmatter line `status:` only
@@ -336,6 +369,7 @@ function countArtifacts(vault: string): BrainStatusCounts {
     for (const name of readdirSync(dirs.preferences)) {
       if (!name.endsWith(".md")) continue;
       if (!name.startsWith("pref-")) continue;
+      if (!keep(join(dirs.preferences, name))) continue;
       preferences++;
       const status = readFrontmatterStatus(join(dirs.preferences, name));
       preferences_by_status[status] = (preferences_by_status[status] ?? 0) + 1;
@@ -365,13 +399,18 @@ function countArtifacts(vault: string): BrainStatusCounts {
  * their status. The log days and the snapshots are not memory records
  * and are counted where they are.
  */
-function countStoreArtifacts(vault: string, withholdsPrivate: boolean): BrainStatusCounts {
+function countStoreArtifacts(
+  vault: string,
+  keep: PageKeep,
+  refs: ArtifactRefView | undefined,
+): BrainStatusCounts {
   const dirs = brainDirs(vault);
-  const inFolder = (dir: string): number => storePagesIn(vault, dir).length;
+  const inFolder = (dir: string): number =>
+    storePagesIn(vault, dir).filter((page) => keep(page.path)).length;
   const preferences_by_status: Record<string, number> = {};
   let preferences = 0;
   for (const page of storePagesIn(vault, dirs.preferences)) {
-    if (!page.id.startsWith("pref-")) continue;
+    if (!page.id.startsWith("pref-") || !keep(page.path)) continue;
     preferences++;
     const value = page.meta["_status"];
     const status = typeof value === "string" && value.trim() !== "" ? value.trim() : "unknown";
@@ -387,19 +426,64 @@ function countStoreArtifacts(vault: string, withholdsPrivate: boolean): BrainSta
     preferences,
     preferences_by_status: Object.freeze(preferences_by_status),
     retired: inFolder(dirs.retired),
-    log_days: statusLog(vault, withholdsPrivate)?.dates.length ?? 0,
+    log_days: statusLog(vault, refs)?.dates.length ?? 0,
     // The snapshot module's folder: the device-local state once switched.
     snapshots: countZst(snapshotsDir(vault)),
   };
 }
 
+interface StatusLogDay {
+  readonly entries: ReadonlyArray<BrainLogEntry>;
+  readonly warnings: ReadonlyArray<unknown>;
+  /** The day holds events and the caller may read none of them. */
+  readonly withheld?: boolean;
+}
+
 /** The log as the status readers walk it: dates, and one day's events with its warnings. */
 interface StatusLog {
   readonly dates: ReadonlyArray<string>;
-  day(date: string): {
-    readonly entries: ReadonlyArray<BrainLogEntry>;
-    readonly warnings: ReadonlyArray<unknown>;
-  };
+  day(date: string): StatusLogDay;
+}
+
+/** The entries the reader may see; all of them when nothing is withheld. */
+function shownEntries(
+  entries: ReadonlyArray<BrainLogEntry>,
+  refs: ArtifactRefView | undefined,
+): ReadonlyArray<BrainLogEntry> {
+  return refs === undefined ? entries : logEntriesAtReach(refs, entries);
+}
+
+/** The days of a day-file log the reader sees something of; an unreadable day counts. */
+function countLogDays(vault: string, refs: ArtifactRefView): number {
+  const log = statusLog(vault, refs);
+  if (log === null) return 0;
+  return log.dates.filter((date) => {
+    try {
+      return !log.day(date).withheld;
+    } catch {
+      return true;
+    }
+  }).length;
+}
+
+/**
+ * Whether the file at `rel` shows the reader something: a file of the
+ * day log that holds events counts by the events the reader may see, and
+ * any other file is not the log's to judge. A file that cannot be read,
+ * or holds a line the reader cannot parse, counts.
+ */
+export function logFileShown(vault: string, rel: string, refs: ArtifactRefView): boolean {
+  if (posix.dirname(rel) !== BRAIN_LOG_REL) return true;
+  const name = posix.basename(rel);
+  const parsed = parseLogFileName(name);
+  if (parsed === null) return true;
+  try {
+    const file = { ...parsed, name, path: join(vault, rel) };
+    const { entries, warnings } = readLogDay(vault, parsed.date, [file]);
+    return entries.length === 0 || warnings.length > 0 || shownEntries(entries, refs).length > 0;
+  } catch {
+    return true;
+  }
 }
 
 /** Days of the store log the overdue flag looks at before it reads the whole log. */
@@ -414,7 +498,10 @@ const RECENT_LOG_DAYS = 31;
  * own timestamp spells, and one a device whose clock runs ahead wrote can
  * already name tomorrow; the whole-log read has no upper bound either.
  */
-function recentStatusLog(vault: string | null, withholdsPrivate: boolean): StatusLog | null {
+function recentStatusLog(
+  vault: string | null,
+  refs: ArtifactRefView | undefined,
+): StatusLog | null {
   const now = new Date();
   const from = new Date(now.getTime() - RECENT_LOG_DAYS * 86_400_000);
   const to = new Date(now.getTime() + 86_400_000);
@@ -425,9 +512,9 @@ function recentStatusLog(vault: string | null, withholdsPrivate: boolean): Statu
   if (stored === null) return null;
   // Below local reach a private event is not there, and a day it alone
   // filled is not a log day.
-  const shown = withoutPrivateEntries(
+  const shown = shownEntries(
     stored.map((s) => s.entry),
-    withholdsPrivate,
+    refs,
   );
   if (shown.length === 0) return null;
   const byDate = new Map<string, BrainLogEntry[]>();
@@ -448,14 +535,14 @@ function recentStatusLog(vault: string | null, withholdsPrivate: boolean): Statu
  * `Brain/log/` is absent), the store's `log-event` records on a store-only
  * one (task 2.10), where a day carries no read warning.
  */
-function statusLog(vault: string | null, withholdsPrivate = false): StatusLog | null {
+function statusLog(vault: string | null, refs?: ArtifactRefView): StatusLog | null {
   const stored = storeLogDays(vault);
   if (stored !== null) {
-    // Below local reach a private event is not there, and a day it alone
-    // filled is not a log day. Day files carry no mark.
+    // Below local reach a withheld event is not there, and a day it alone
+    // filled is not a log day.
     const days = stored
-      .map((d) => ({ date: d.date, entries: withoutPrivateEntries(d.entries, withholdsPrivate) }))
-      .filter((d) => d.entries.length > 0 || !withholdsPrivate);
+      .map((d) => ({ date: d.date, entries: shownEntries(d.entries, refs) }))
+      .filter((d) => d.entries.length > 0 || refs === undefined);
     const byDate = new Map(days.map((d) => [d.date, d.entries] as const));
     return {
       dates: days.map((d) => d.date),
@@ -464,14 +551,24 @@ function statusLog(vault: string | null, withholdsPrivate = false): StatusLog | 
   }
   const root = legacyVaultOf(vault, "statusLog");
   if (!existsSync(brainDirs(root).log)) return null;
-  return { dates: listLogDates(root), day: (date) => readLogDay(root, date) };
+  // Listed once: a reader of many days would list the folder again for each.
+  const shards = listLogShardFiles(root);
+  return {
+    dates: [...new Set(shards.map((shard) => shard.date))].toSorted(),
+    day: (date) => {
+      const { entries, warnings } = readLogDay(root, date, shards);
+      const shown = shownEntries(entries, refs);
+      const withheld = entries.length > 0 && shown.length === 0 && warnings.length === 0;
+      return { entries: shown, warnings, withheld };
+    },
+  };
 }
 
-function countMd(dir: string): number {
+function countMd(dir: string, keep: PageKeep): number {
   if (!existsSync(dir)) return 0;
   let n = 0;
   for (const name of readdirSync(dir)) {
-    if (name.endsWith(".md")) n++;
+    if (name.endsWith(".md") && keep(join(dir, name))) n++;
   }
   return n;
 }
@@ -503,12 +600,12 @@ function readFrontmatterStatus(path: string): string {
 
 function scanLogTimestamps(
   vault: string,
-  withholdsPrivate: boolean,
+  refs: ArtifactRefView | undefined,
 ): {
   lastDreamAt: string | null;
   lastApplyEvidenceAt: string | null;
 } {
-  const log = statusLog(vault, withholdsPrivate);
+  const log = statusLog(vault, refs);
   if (log === null) return { lastDreamAt: null, lastApplyEvidenceAt: null };
   const days = log.dates.toReversed(); // newest day first
 
@@ -559,9 +656,9 @@ function scanLogTimestamps(
 function computeMaintenanceDebt(
   vault: string,
   lastDreamAt: string | null,
-  withholdsPrivate: boolean,
+  refs: ArtifactRefView | undefined,
 ): MaintenanceDebt {
-  const log = statusLog(vault, withholdsPrivate);
+  const log = statusLog(vault, refs);
   if (log === null) return NEVER_DREAMED_DEBT;
 
   const cutoffMs = lastDreamAt !== null ? Date.parse(lastDreamAt) : null;
@@ -614,6 +711,7 @@ function countSignalsAwaitingDream(
   now: Date,
   fromStore: boolean,
   configPath: string,
+  keep: PageKeep,
 ): number {
   const dirs = brainDirs(vault);
   if (!fromStore && !existsSync(dirs.inbox)) return 0;
@@ -627,7 +725,7 @@ function countSignalsAwaitingDream(
   let stale = 0;
   if (fromStore) {
     for (const page of storePagesIn(vault, dirs.inbox)) {
-      if (!page.id.startsWith("sig-")) continue;
+      if (!page.id.startsWith("sig-") || !keep(page.path)) continue;
       let createdAtMs: number;
       try {
         createdAtMs = Date.parse(
@@ -642,7 +740,7 @@ function countSignalsAwaitingDream(
   }
   for (const name of readdirSync(dirs.inbox)) {
     if (!name.endsWith(".md")) continue;
-    if (!name.startsWith("sig-")) continue;
+    if (!name.startsWith("sig-") || !keep(join(dirs.inbox, name))) continue;
     // Read the authoritative `created_at` from frontmatter — filename
     // is a hint but the timestamp is the source of truth (slug
     // collisions and manual `mv` operations can desync the two).

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9079936 bytes
-# Maximum unpacked size: 31088610 bytes
+# Maximum packed size: 9368768 bytes
+# Maximum unpacked size: 32251749 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -33,6 +33,7 @@ hooks/lib/board-receipt.ts
 hooks/lib/board-session.ts
 hooks/lib/context-events.ts
 hooks/lib/detect.ts
+hooks/lib/device-audit-dir.ts
 hooks/lib/hook-vault.ts
 hooks/lib/host-context-ceiling.ts
 hooks/lib/hygiene-digest-state.ts
@@ -407,6 +408,7 @@ src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts
 src/cli/stdout-guard.ts
+src/cli/store-clock.ts
 src/cli/store-device.ts
 src/cli/store-migration-host.ts
 src/cli/store-move.ts
@@ -492,7 +494,6 @@ src/core/board/capture.ts
 src/core/board/check.ts
 src/core/board/constants.ts
 src/core/board/departure.ts
-src/core/board/dream-operations.ts
 src/core/board/dream-reads.ts
 src/core/board/dream-step.ts
 src/core/board/expire.ts
@@ -502,11 +503,14 @@ src/core/board/fold-index.ts
 src/core/board/fold-types.ts
 src/core/board/fold.ts
 src/core/board/heads.ts
+src/core/board/index.ts
 src/core/board/intake-join.ts
 src/core/board/intake.ts
 src/core/board/machine-settings.ts
+src/core/board/module.json
 src/core/board/normalise.ts
 src/core/board/obsidian.ts
+src/core/board/open.ts
 src/core/board/permissions.ts
 src/core/board/project-resolver.ts
 src/core/board/project.ts
@@ -518,7 +522,6 @@ src/core/board/quiet-notice-day.ts
 src/core/board/read.ts
 src/core/board/ready.ts
 src/core/board/records.ts
-src/core/board/regular-file.ts
 src/core/board/render-text.ts
 src/core/board/route-candidates.ts
 src/core/board/route-completion.ts
@@ -529,7 +532,6 @@ src/core/board/session-paths.ts
 src/core/board/show-answer.ts
 src/core/board/show.ts
 src/core/board/slices.ts
-src/core/board/state-destination.ts
 src/core/board/triggers.ts
 src/core/board/why.ts
 src/core/board/write.ts
@@ -567,7 +569,6 @@ src/core/brain/doctor/check.ts
 src/core/brain/doctor/chunk-holds-check.ts
 src/core/brain/doctor/config-checks.ts
 src/core/brain/doctor/delivery-provenance-check.ts
-src/core/brain/doctor/device-retire-check.ts
 src/core/brain/doctor/device-state-check.ts
 src/core/brain/doctor/discipline-check.ts
 src/core/brain/doctor/dream-owner-check.ts
@@ -584,12 +585,13 @@ src/core/brain/doctor/git-tracked-state-check.ts
 src/core/brain/doctor/health/batch-inflation.ts
 src/core/brain/doctor/health/concept-gap.ts
 src/core/brain/doctor/health/contradiction.ts
-src/core/brain/doctor/health/iso-time.ts
 src/core/brain/doctor/health/reconcile.ts
 src/core/brain/doctor/health/remediation.ts
 src/core/brain/doctor/health/stale-claim.ts
 src/core/brain/doctor/health/thesis.ts
+src/core/brain/doctor/host.ts
 src/core/brain/doctor/inbox-archive-check.ts
+src/core/brain/doctor/index.ts
 src/core/brain/doctor/installation-checks.ts
 src/core/brain/doctor/lane-id-check.ts
 src/core/brain/doctor/lessons-block-check.ts
@@ -599,6 +601,8 @@ src/core/brain/doctor/log-checks.ts
 src/core/brain/doctor/mcp-token-agent-check.ts
 src/core/brain/doctor/merge-chain-check.ts
 src/core/brain/doctor/migration-check.ts
+src/core/brain/doctor/module.json
+src/core/brain/doctor/open.ts
 src/core/brain/doctor/orphan-session-check.ts
 src/core/brain/doctor/payload-checks.ts
 src/core/brain/doctor/permissions-check.ts
@@ -624,6 +628,7 @@ src/core/brain/doctor/secrets-sync-check.ts
 src/core/brain/doctor/semantic-health-check.ts
 src/core/brain/doctor/session-identity-check.ts
 src/core/brain/doctor/stale-dependency-check.ts
+src/core/brain/doctor/state-digest.ts
 src/core/brain/doctor/storage-capacity.ts
 src/core/brain/doctor/store-check.ts
 src/core/brain/doctor/store-gap-check.ts
@@ -774,12 +779,10 @@ src/core/brain/policy/blocks/storage.ts
 src/core/brain/policy/blocks/temporal.ts
 src/core/brain/policy/blocks/vault-scope.ts
 src/core/brain/policy/blocks/write-binding.ts
-src/core/brain/policy/board-settings.ts
 src/core/brain/policy/config-exports.ts
 src/core/brain/policy/defaults.ts
 src/core/brain/policy/destructive-sites.ts
 src/core/brain/policy/embedding-sunset.ts
-src/core/brain/policy/errors.ts
 src/core/brain/policy/field-checks.ts
 src/core/brain/policy/freeze.ts
 src/core/brain/policy/index.ts
@@ -807,10 +810,8 @@ src/core/brain/policy/settings-source.ts
 src/core/brain/policy/settings-store-commit.ts
 src/core/brain/policy/settings-write.ts
 src/core/brain/policy/settings-yaml-edit.ts
-src/core/brain/policy/signals/check-codes.ts
 src/core/brain/policy/signals/codes.ts
 src/core/brain/policy/signals/consent.ts
-src/core/brain/policy/signals/lint-kinds.ts
 src/core/brain/policy/signals/naming.ts
 src/core/brain/policy/signals/registry.ts
 src/core/brain/policy/signals/signal.ts
@@ -827,6 +828,7 @@ src/core/brain/policy/write-binding/index.ts
 src/core/brain/policy/write-binding/prefix.ts
 src/core/brain/policy/write-gate.ts
 src/core/brain/policy/write-refusal-exit.ts
+src/core/brain/portability/bundle-import.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/export.ts
 src/core/brain/portability/graph.ts
@@ -873,7 +875,6 @@ src/core/brain/secrets/exec.ts
 src/core/brain/secrets/index.ts
 src/core/brain/secrets/module.json
 src/core/brain/secrets/owner-copy.ts
-src/core/brain/secrets/owner-only-copy.ts
 src/core/brain/secrets/owner-protection.ts
 src/core/brain/secrets/secret-ref.ts
 src/core/brain/secrets/secret-resolver.ts
@@ -917,7 +918,6 @@ src/core/brain/temporal/citations.ts
 src/core/brain/temporal/daily-brief.ts
 src/core/brain/temporal/event-at-reach.ts
 src/core/brain/temporal/foresight.ts
-src/core/brain/temporal/freshness-trend.ts
 src/core/brain/temporal/monthly-review.ts
 src/core/brain/temporal/morning-brief.ts
 src/core/brain/temporal/operator-snapshot.ts
@@ -1068,7 +1068,6 @@ src/core/decision-model/state.ts
 src/core/decision-model/systemone.ts
 src/core/decision-model/thresholds-fit.ts
 src/core/decision-model/thresholds.ts
-src/core/decision-model/topic-operation-vocabulary.ts
 src/core/decision-model/transport.ts
 src/core/decision-model/use-thresholds.ts
 src/core/decision-model/vercel-evaluate.ts
@@ -1152,7 +1151,9 @@ src/core/dream/dream-summary.ts
 src/core/dream/dream-types.ts
 src/core/dream/dream-workrun.ts
 src/core/dream/dream.ts
-src/core/dream/freshness-trend.ts
+src/core/dream/index.ts
+src/core/dream/module.json
+src/core/dream/open.ts
 src/core/dream/owner/constants.ts
 src/core/dream/owner/create.ts
 src/core/dream/owner/fold.ts
@@ -1160,7 +1161,9 @@ src/core/dream/owner/gate.ts
 src/core/dream/owner/owner.ts
 src/core/dream/owner/pass-record.ts
 src/core/dream/owner/status.ts
+src/core/dream/pass-operations.ts
 src/core/dream/pin.ts
+src/core/dream/place.ts
 src/core/dream/queue/agent-check.ts
 src/core/dream/queue/agent-config.ts
 src/core/dream/queue/agent-executor.ts
@@ -1194,6 +1197,7 @@ src/core/dream/replay/reconcile.ts
 src/core/dream/replay/records.ts
 src/core/dream/replay/status-view.ts
 src/core/dream/replay/transfer.ts
+src/core/dream/replay/window-ledgers.ts
 src/core/dream/replay/window.ts
 src/core/dream/rollup-ladder.ts
 src/core/dream/salience-gate.ts
@@ -1303,6 +1307,8 @@ src/core/integrity/safeguard.ts
 src/core/integrity/stamp.ts
 src/core/integrity/swept-read.ts
 src/core/lock-wait-allowance.ts
+src/core/maintenance/board-dream-work.ts
+src/core/maintenance/board-store.ts
 src/core/maintenance/dependency-tree.ts
 src/core/maintenance/detached-launcher.ts
 src/core/maintenance/ensure-current.ts
@@ -1312,6 +1318,7 @@ src/core/maintenance/self-heal-reindex.ts
 src/core/maintenance/self-heal-upgrade-state.ts
 src/core/maintenance/self-heal-upgrade.ts
 src/core/maintenance/upgrade.ts
+src/core/maintenance/view-pass-steps.ts
 src/core/markdown-fence.ts
 src/core/math.ts
 src/core/migration-gate.ts
@@ -1407,14 +1414,19 @@ src/core/pulse/change-values.ts
 src/core/pulse/checkpoint-plan.ts
 src/core/pulse/constants.ts
 src/core/pulse/details-blocks.ts
+src/core/pulse/dispatcher-host.ts
 src/core/pulse/fold.ts
 src/core/pulse/format.ts
 src/core/pulse/group-order.ts
 src/core/pulse/handler.ts
+src/core/pulse/host-facts.ts
 src/core/pulse/i18n.ts
 src/core/pulse/identity.ts
+src/core/pulse/index.ts
 src/core/pulse/language-rule.ts
 src/core/pulse/listing.ts
+src/core/pulse/model-operations.ts
+src/core/pulse/module.json
 src/core/pulse/move-fold.ts
 src/core/pulse/move-plan.ts
 src/core/pulse/move.ts
@@ -1423,6 +1435,7 @@ src/core/pulse/name-rule.ts
 src/core/pulse/notice-rule.ts
 src/core/pulse/notice-rules.ts
 src/core/pulse/numbers.ts
+src/core/pulse/open.ts
 src/core/pulse/outcomes.ts
 src/core/pulse/outdated-facts.ts
 src/core/pulse/outdated-marks.ts
@@ -1432,6 +1445,7 @@ src/core/pulse/project-name-read.ts
 src/core/pulse/project-names.ts
 src/core/pulse/project-order.ts
 src/core/pulse/projects.ts
+src/core/pulse/quote-operations.ts
 src/core/pulse/read.ts
 src/core/pulse/records.ts
 src/core/pulse/rename.ts
@@ -1443,6 +1457,7 @@ src/core/pulse/seen-plan.ts
 src/core/pulse/seen.ts
 src/core/pulse/sentences.ts
 src/core/pulse/session-block.ts
+src/core/pulse/settings-operations.ts
 src/core/pulse/snapshot.ts
 src/core/pulse/text-shape.ts
 src/core/pulse/tokens.ts
@@ -1457,7 +1472,6 @@ src/core/redactor.ts
 src/core/reliability/audit.ts
 src/core/reliability/command-bridge.ts
 src/core/reliability/lock.ts
-src/core/reliability/probe.ts
 src/core/removed-surfaces.ts
 src/core/repairs/batches.ts
 src/core/repairs/fingerprint.ts
@@ -1465,7 +1479,6 @@ src/core/repairs/kill-switch.ts
 src/core/repairs/local-state.ts
 src/core/repairs/records.ts
 src/core/repairs/registry.ts
-src/core/repairs/requirement-gate.ts
 src/core/repairs/requirements.ts
 src/core/repairs/rules/leaked-test-samples.ts
 src/core/repairs/rules/obsolete-local-files.ts
@@ -1502,8 +1515,6 @@ src/core/rules/gates/repair-key.ts
 src/core/rules/gates/role-tokens.ts
 src/core/rules/gates/view-board.ts
 src/core/rules/gates/view-guard.ts
-src/core/rules/gates/view-names.ts
-src/core/rules/gates/view-paths.ts
 src/core/rules/index.ts
 src/core/rules/lessons-promotion.ts
 src/core/rules/lessons.ts
@@ -1572,6 +1583,7 @@ src/core/rules/trust/untrusted-provenance.ts
 src/core/rules/write-disposition.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
+src/core/runtime/custom-task-host.ts
 src/core/runtime/device-config.ts
 src/core/runtime/host-facts.ts
 src/core/runtime/markdown-neutralize-mode.ts
@@ -1580,6 +1592,7 @@ src/core/runtime/permission-warnings.ts
 src/core/runtime/platform-dirs.ts
 src/core/runtime/process-alive.ts
 src/core/runtime/process-identity.ts
+src/core/runtime/pulse-command.ts
 src/core/runtime/quote-check-modes.ts
 src/core/runtime/run-program.ts
 src/core/runtime/secret-invocation.ts
@@ -1615,7 +1628,6 @@ src/core/search/brain-store/entity-filter.ts
 src/core/search/brain-store/forgotten.ts
 src/core/search/brain-store/index-summary.ts
 src/core/search/brain-store/ingest.ts
-src/core/search/brain-store/location.ts
 src/core/search/brain-store/orphans.ts
 src/core/search/brain-store/prefix-hash.ts
 src/core/search/brain-store/record-text.ts
@@ -1663,7 +1675,6 @@ src/core/search/feedback-capture.ts
 src/core/search/feedback.ts
 src/core/search/file-recall.ts
 src/core/search/freshen.ts
-src/core/search/freshness-trend.ts
 src/core/search/fts-match-mode.ts
 src/core/search/fts-safety.ts
 src/core/search/fts.ts
@@ -1690,7 +1701,6 @@ src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
 src/core/search/parked-set-aside.ts
-src/core/search/paths.ts
 src/core/search/pipeline/assemble.ts
 src/core/search/pipeline/attribution.ts
 src/core/search/pipeline/cache-slot.ts
@@ -1759,7 +1769,6 @@ src/core/search/serialize.ts
 src/core/search/session-focus.ts
 src/core/search/snippet-window.ts
 src/core/search/store-exit.ts
-src/core/search/store-family.ts
 src/core/search/store.ts
 src/core/search/store/aliases.ts
 src/core/search/store/atomic.ts
@@ -1808,6 +1817,7 @@ src/core/search/vocabulary.ts
 src/core/search/walker.ts
 src/core/search/watch-runner.ts
 src/core/search/with-timeout.ts
+src/core/serving/diagnostic-host.ts
 src/core/serving/drain-state.ts
 src/core/serving/drain.ts
 src/core/serving/http.ts
@@ -1938,6 +1948,7 @@ src/core/store-engine/types.ts
 src/core/store-engine/write-fs.ts
 src/core/store-migration/auto-claimed-writes.ts
 src/core/store-migration/auto-probe.ts
+src/core/store-migration/auto-removal-notice.ts
 src/core/store-migration/auto-removal.ts
 src/core/store-migration/auto-report.ts
 src/core/store-migration/auto-state.ts
@@ -1955,13 +1966,14 @@ src/core/store-migration/detached-launcher.ts
 src/core/store-migration/device-evidence.ts
 src/core/store-migration/device-silence.ts
 src/core/store-migration/device-state-layout.ts
-src/core/store-migration/dream-owner-state.ts
 src/core/store-migration/dry-run.ts
 src/core/store-migration/exporters.ts
+src/core/store-migration/freeze-carry.ts
 src/core/store-migration/gate-decision.ts
 src/core/store-migration/gate-state.ts
 src/core/store-migration/import-batch.ts
 src/core/store-migration/incremental-reads.ts
+src/core/store-migration/index.ts
 src/core/store-migration/journal-scope.ts
 src/core/store-migration/journal.ts
 src/core/store-migration/lane-entry-records.ts
@@ -1974,11 +1986,18 @@ src/core/store-migration/local-state.ts
 src/core/store-migration/migrate.ts
 src/core/store-migration/migration-host.ts
 src/core/store-migration/migration-records.ts
+src/core/store-migration/module.json
 src/core/store-migration/move-into-vault.ts
+src/core/store-migration/open-store.ts
+src/core/store-migration/open.ts
 src/core/store-migration/outcome.ts
+src/core/store-migration/place.ts
 src/core/store-migration/quiesce.ts
+src/core/store-migration/relocation-surface.ts
+src/core/store-migration/removal-outcome.ts
 src/core/store-migration/removal.ts
 src/core/store-migration/retire-adopted.ts
+src/core/store-migration/rollback-outcome.ts
 src/core/store-migration/rollback.ts
 src/core/store-migration/row-records.ts
 src/core/store-migration/sizes.ts
@@ -1998,6 +2017,7 @@ src/core/store/blobs.ts
 src/core/store/caller-reach.ts
 src/core/store/catch-up.ts
 src/core/store/clock-floor.ts
+src/core/store/clock-restore.ts
 src/core/store/clock-store.ts
 src/core/store/compare.ts
 src/core/store/constants.ts
@@ -2023,6 +2043,7 @@ src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
 src/core/store/holder-liveness.ts
+src/core/store/index-location.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
 src/core/store/lane-entry-store.ts
@@ -2076,7 +2097,6 @@ src/core/store/setting-grammar.ts
 src/core/store/shard-list.ts
 src/core/store/shard-quarantine-write.ts
 src/core/store/shard-quarantine.ts
-src/core/store/state-digest-check.ts
 src/core/store/state-digest-compare.ts
 src/core/store/state-digest.ts
 src/core/store/store-handle.ts
@@ -2147,7 +2167,6 @@ src/core/topics/candidates.ts
 src/core/topics/constants.ts
 src/core/topics/decide-auto.ts
 src/core/topics/decide-operations.ts
-src/core/topics/decide-produce.ts
 src/core/topics/decide-questions.ts
 src/core/topics/decision-titles.ts
 src/core/topics/digest-contributor.ts
@@ -2155,20 +2174,18 @@ src/core/topics/dream-topic-step.ts
 src/core/topics/fold.ts
 src/core/topics/held-decisions.ts
 src/core/topics/held-records.ts
-src/core/topics/named-topic.ts
+src/core/topics/index.ts
+src/core/topics/module.json
 src/core/topics/note-topic.ts
+src/core/topics/open.ts
 src/core/topics/plan-outcome.ts
 src/core/topics/plan.ts
 src/core/topics/planning.ts
 src/core/topics/read.ts
 src/core/topics/records.ts
 src/core/topics/review.ts
-src/core/topics/settings.ts
 src/core/topics/topic-names.ts
-src/core/topics/undo-fold.ts
-src/core/topics/verdict-writes.ts
 src/core/topics/verdicts.ts
-src/core/topics/wording-operation.ts
 src/core/topics/write.ts
 src/core/topics/writer-state.ts
 src/core/types.ts
@@ -2198,6 +2215,7 @@ src/core/upkeep/hygiene/scan.ts
 src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
+src/core/upkeep/index.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
 src/core/upkeep/maintenance/collect.ts
@@ -2211,14 +2229,17 @@ src/core/upkeep/maintenance/lane.ts
 src/core/upkeep/maintenance/lease.ts
 src/core/upkeep/maintenance/reindex-task.ts
 src/core/upkeep/maintenance/relink-anchors-task.ts
+src/core/upkeep/module.json
+src/core/upkeep/open.ts
 src/core/upkeep/page-dedup.ts
 src/core/upkeep/page-lint-widening.ts
 src/core/upkeep/page-lint.ts
 src/core/upkeep/payload-inventory.ts
+src/core/upkeep/payload-reach.ts
 src/core/upkeep/payload-store-references.ts
+src/core/upkeep/ports.ts
 src/core/upkeep/stale-dependency.ts
 src/core/upkeep/staleness.ts
-src/core/upkeep/storage/capacity-error.ts
 src/core/upkeep/storage/forecast.ts
 src/core/upkeep/storage/gate-config.ts
 src/core/upkeep/storage/gate.ts
@@ -2240,7 +2261,6 @@ src/core/view/auto-render.ts
 src/core/view/board-base.ts
 src/core/view/board-escape.ts
 src/core/view/board-family.ts
-src/core/view/board-names.ts
 src/core/view/board-notes.ts
 src/core/view/board-page.ts
 src/core/view/catch-up.ts
@@ -2252,12 +2272,15 @@ src/core/view/dream-view-step.ts
 src/core/view/edit-merge.ts
 src/core/view/edit-record.ts
 src/core/view/i18n.ts
+src/core/view/index.ts
 src/core/view/lane-view-pages.ts
 src/core/view/line-diff.ts
+src/core/view/module.json
+src/core/view/open.ts
 src/core/view/page-io.ts
-src/core/view/page-path.ts
 src/core/view/page-stats.ts
 src/core/view/pages.ts
+src/core/view/ports.ts
 src/core/view/project-hubs.ts
 src/core/view/pulse-page.ts
 src/core/view/pulse-render.ts
@@ -2265,15 +2288,12 @@ src/core/view/recover.ts
 src/core/view/render.ts
 src/core/view/retire.ts
 src/core/view/rule-pages.ts
-src/core/view/target.ts
 src/core/view/topic-edits.ts
 src/core/view/topic-held.ts
 src/core/view/topic-pages.ts
 src/core/view/topic-show.ts
-src/core/view/vault-guard.ts
 src/core/view/view-links.ts
 src/core/view/view-records.ts
-src/core/view/writer-fold.ts
 src/core/view/writer.ts
 src/mcp/argument-guard.ts
 src/mcp/artifact-store.ts

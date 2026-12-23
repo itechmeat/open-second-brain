@@ -14,9 +14,13 @@
  *    default to private"),
  *  - any topic the batch names already lives in `private` (records never
  *    move between partitions, so a private topic's events stay there),
+ *  - an event other than an `undo` is written under a topic that was
+ *    merged into a private one (what is typed on the private topic stays
+ *    private, also for an item the merged topic owns),
  *  - an event edits, completes or resolves an item that has a record in
  *    `private` (a private item on a shared topic: its new text or state
- *    stays private too),
+ *    stays private too), unless the caller is below local reach and sees
+ *    the item, whose change then stays shared,
  *  - an `undo` in the batch names a record that sits in `private` (an
  *    undone create takes its topic out of the fold, so the topic alone
  *    cannot tell; the undo of that undo still names the private topic),
@@ -32,6 +36,7 @@
 import type { AppendResult } from "../store/appender.ts";
 import { privateWithheld, withPrivateShown } from "../store/caller-reach.ts";
 import { AUTHORITY_FIELD, type Authority } from "../store/constants.ts";
+import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
 import type { DualWriteContext, DualWriteRecord } from "../store/dual-write.ts";
 import { storeWrite } from "../store/store-write.ts";
 import { newUlid } from "../store/ulid.ts";
@@ -48,6 +53,7 @@ import {
   TOPIC_UNDO_KIND,
   type TopicRecordKind,
 } from "./constants.ts";
+import type { TopicItem } from "./fold.ts";
 import { readTopics, type TopicRead } from "./read.ts";
 import { canonicalTopicScope, isTopicItemKind, topicBodyRejection } from "./records.ts";
 
@@ -78,7 +84,7 @@ export function topicRefusalCode(reason: TopicWriteFailure): TopicRefusalCode {
   return `topic_${reason}`;
 }
 
-/** A topic write refused before anything was written. */
+/** A topic write refused before anything was written, or a topic that could not be read. */
 export class TopicWriteError extends Error {
   readonly reason: TopicWriteFailure;
   constructor(reason: TopicWriteFailure, message: string) {
@@ -88,9 +94,28 @@ export class TopicWriteError extends Error {
   }
 }
 
+/**
+ * The refusal of a topic whose stream could not be read in full: what the
+ * read did not find is unknown, not absent. Below local reach the shards
+ * are not named, since they may be private ones.
+ */
+export function topicsUnreadable(unreadable: ReadonlyArray<string>): TopicWriteError {
+  const named = privateWithheld() ? "" : ` (${unreadable.join(", ")})`;
+  return new TopicWriteError(
+    "unreadable",
+    `the topics stream cannot be read in full${named}; run ` +
+      "`o2b brain doctor` and retry once sync has delivered it",
+  );
+}
+
 export interface WriteTopicOptions extends DualWriteContext {
   /** Force the partition: `true` private, `false` shared unless a named topic is private. */
   readonly private?: boolean;
+  /**
+   * The vault the caller serves (`null`: none), when that may be another
+   * than the configured one: its freeze or migration stops the write too.
+   */
+  readonly servedVault?: string | null;
 }
 
 /** A fresh topic id. */
@@ -161,8 +186,22 @@ function movesPrivateRecord(read: TopicRead, event: TopicEvent): boolean {
   return ids.some((id) => typeof id === "string" && read.privateHeld.has(id));
 }
 
-/** Whether an event changes an item that has a record in `private`. */
-function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
+/**
+ * Whether an event is written under a topic that was merged into a private
+ * one: the merged topic keeps its id and owns its items, but its content is
+ * read and typed on the private topic. An undo carries no text and stays
+ * beside the record it undoes. A caller below local reach sees no such
+ * merge and is not judged by it.
+ */
+export function resolvesToPrivate(read: TopicRead, event: TopicEvent): boolean {
+  if (privateWithheld()) return false;
+  if (event.kind === TOPIC_UNDO_KIND) return false;
+  const home = read.fold.canonical(event.topic);
+  return home !== null && read.fold.topics.get(home)?.private === true;
+}
+
+/** The item an event changes, as `read` holds it. */
+function changedItem(read: TopicRead, event: TopicEvent): TopicItem | undefined {
   const body = event.body;
   const id = isTopicItemKind(event.kind)
     ? body["item"]
@@ -171,10 +210,35 @@ function touchesPrivateItem(read: TopicRead, event: TopicEvent): boolean {
       : event.kind === TOPIC_QUESTION_RESOLVED_KIND
         ? body["question"]
         : undefined;
-  if (typeof id !== "string") return false;
+  if (typeof id !== "string") return undefined;
   const home = read.fold.canonical(event.topic);
   const topic = home === null ? undefined : read.fold.topics.get(home);
-  return topic?.items.some((i) => i.id === id && i.owner === event.topic && i.private) === true;
+  return topic?.items.find((i) => i.id === id && i.owner === event.topic);
+}
+
+/**
+ * Whether an event changes an item that has a record in `private`. A caller
+ * below local reach that sees the item (`seen`, its own read) changes what
+ * it sees: its change stays where it can read it.
+ */
+export function touchesPrivateItem(
+  read: TopicRead,
+  seen: TopicRead | null,
+  event: TopicEvent,
+): boolean {
+  if (changedItem(read, event)?.private !== true) return false;
+  return seen === null || changedItem(seen, event) === undefined;
+}
+
+/**
+ * Refuse a topic write while the vault of the caller, configured or served,
+ * is frozen or a migration holds it (`assertStoreNativeWrite`).
+ */
+export function assertTopicWriteAllowed(options: WriteTopicOptions): void {
+  assertStoreNativeWrite(options);
+  if (typeof options.servedVault === "string") {
+    assertStoreNativeWrite({ ...options, vault: options.servedVault });
+  }
 }
 
 /** The store record of one event, after its shape is checked. */
@@ -198,27 +262,23 @@ function recordOf(event: TopicEvent): DualWriteRecord {
  * Append `events` as one store operation. Throws {@link TopicWriteError}
  * for an invalid event, a topic that does not exist, or a topic shard this
  * machine cannot read in full (the privacy of the topics named cannot be
- * judged then), and `StoreWriteError` when the store refuses the write.
+ * judged then), and `StoreWriteError` when the store refuses the write. A
+ * frozen vault or one a migration holds is refused first, by the errors the
+ * vault guard refuses with (`assertStoreNativeWrite`).
  */
 export function writeTopicEvents(
   events: ReadonlyArray<TopicEvent>,
   options: WriteTopicOptions = {},
 ): AppendResult[] {
   if (events.length === 0) return [];
+  assertTopicWriteAllowed(options);
   const records = events.map(recordOf);
   // The writer judges privacy from every partition this machine holds,
   // whatever the caller's reach: a remote caller's event for a private
   // topic still belongs in `private`.
   const read = withPrivateShown(() => readTopics(options.configPath));
-  if (read.unreadable.length > 0) {
-    // Below local reach the shards are not named: they may be private ones.
-    const named = privateWithheld() ? "" : ` (${read.unreadable.join(", ")})`;
-    throw new TopicWriteError(
-      "unreadable",
-      `the topics stream cannot be read in full${named}; run ` +
-        "`o2b brain doctor` and retry once sync has delivered it",
-    );
-  }
+  if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
+  const seen = privateWithheld() ? readTopics(options.configPath) : null;
   const created = new Map(
     events.filter((e) => e.kind === TOPIC_CREATE_KIND).map((e) => [e.topic, e] as const),
   );
@@ -242,8 +302,9 @@ export function writeTopicEvents(
     options.private === true ||
     (options.private === undefined && personal) ||
     named.some((id) => read.fold.topics.get(id)?.private === true) ||
+    events.some((e) => resolvesToPrivate(read, e)) ||
     events.some((e) => e.kind === TOPIC_UNDO_KIND && undoesPrivate(read, e)) ||
-    events.some((e) => touchesPrivateItem(read, e)) ||
+    events.some((e) => touchesPrivateItem(read, seen, e)) ||
     events.some((e) => movesPrivateRecord(read, e));
   return storeWrite(() => records.map((r) => (isPrivate ? { ...r, private: true } : r)), options);
 }

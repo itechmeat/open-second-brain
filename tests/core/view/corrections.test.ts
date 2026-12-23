@@ -10,14 +10,34 @@ import { describe, expect, test } from "bun:test";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import {
   additionTopics,
-  editRecords,
   foldCorrections,
   pageLines,
-  reviewedEdits,
   withEarlierPages,
   withFixedLinesRestored,
   withinTopics,
 } from "../../../src/core/view/corrections.ts";
+import * as viewCorrections from "../../../src/core/view/corrections.ts";
+import { VIEW_TOPICS } from "../../helpers/view-ports.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function editRecords(
+  page: string,
+  base: ReadonlyArray<string>,
+  keys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+): ReturnType<typeof viewCorrections.editRecords> {
+  return viewCorrections.editRecords(page, base, keys, edited, VIEW_TOPICS);
+}
+
+function reviewedEdits(
+  page: string,
+  base: ReadonlyArray<string>,
+  keys: ReadonlyArray<string | null>,
+  edited: ReadonlyArray<string>,
+  options?: Parameters<typeof viewCorrections.reviewedEdits>[5],
+): ReturnType<typeof viewCorrections.reviewedEdits> {
+  return viewCorrections.reviewedEdits(page, base, keys, edited, VIEW_TOPICS, options);
+}
 
 const BASE = [
   "<!-- open-second-brain-view store=s page=about-me.md -->",

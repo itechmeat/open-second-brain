@@ -23,8 +23,8 @@
  *    (default ten) rows and a last row of hidden counts.
  */
 
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
-import { BOARD_COLUMNS, columnLabel, type BoardColumn } from "./constants.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
+import { BOARD_COLUMNS, columnLabel, type BoardColumn, BOARD_FENCE_ORIGIN } from "./constants.ts";
 
 export type BoardLayout = "lists" | "table";
 
@@ -34,8 +34,6 @@ export interface RenderOptions {
   readonly cap?: number;
 }
 
-/** The fence's origin label for the board's card text. */
-export const BOARD_FENCE_ORIGIN = "brain_board";
 /** The capture-health line of an answer that carries none (`captureHealth`, WP10, fills it). */
 export const CAPTURE_HEALTH_PLACEHOLDER = "capture health: not computed yet";
 /** How to see what a capped text hides. */

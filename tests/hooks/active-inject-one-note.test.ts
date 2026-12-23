@@ -18,8 +18,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { HOST_CONTEXT_CEILING_CHARS, utf8Bytes } from "../../hooks/lib/host-context-ceiling.ts";
-import { detectHookRuntime } from "../../hooks/lib/detect.ts";
+import {
+  detectHookRuntime,
+  HOST_CONTEXT_CEILING_CHARS,
+  utf8Bytes,
+} from "../../hooks/lib/host-context-ceiling.ts";
 import { readActiveEmittedPaths } from "../../hooks/lib/injection-ledger.ts";
 import { readInjectCache, writeInjectCache } from "../../src/core/delivery/inject-failopen.ts";
 import { homeEnv } from "../helpers/platform.ts";

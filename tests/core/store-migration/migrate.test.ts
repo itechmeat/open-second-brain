@@ -49,7 +49,7 @@ import {
   readVaultBindings,
   vaultBindingPath,
 } from "../../../src/core/vault-adapter/vault-binding.ts";
-import { readViewWriter } from "../../../src/core/view/writer.ts";
+import { readViewWriter } from "../../helpers/view-writer.ts";
 import { readDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { UNCONFIGURED_AGENT_NAME } from "../../../src/core/config.ts";
 import { BENCH_DEVICE, makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";

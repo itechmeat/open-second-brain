@@ -24,9 +24,10 @@
  * tables, four times the size of the legacy index of the same content.
  */
 
+import { MIGRATED_FIELD } from "../../store/constants.ts";
 import type { StoreRecord } from "../../store/envelope.ts";
-/** The body field an imported record names its legacy item in. */
-export const MIGRATED_FIELD = "migrated";
+
+export { MIGRATED_FIELD } from "../../store/constants.ts";
 
 /** Body fields tried, in order, for the record's title. */
 const TITLE_FIELDS = ["title", "summary", "principle", "decision", "text", "message"] as const;

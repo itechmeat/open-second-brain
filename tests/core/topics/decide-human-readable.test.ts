@@ -17,10 +17,21 @@ import { listDecisionModelCalls } from "../../../src/core/decision-model/record.
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";
-import { buildPages } from "../../../src/core/view/render.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewRender from "../../../src/core/view/render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function buildPages(
+  store: Parameters<typeof viewRender.buildPages>[0],
+  read: Parameters<typeof viewRender.buildPages>[1],
+  now?: number,
+): ReturnType<typeof viewRender.buildPages> {
+  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, VIEW_PULSE, now);
+}
 
 let f: ClosedFixture;
 

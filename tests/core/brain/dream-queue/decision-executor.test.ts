@@ -1,4 +1,8 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The decision model chain as an executor of the closed questions
  * (change `dream-closed-questions`, design D4; spec "The decision model
@@ -22,8 +26,6 @@ import {
   resetThresholdsStoreCache,
   writeThresholdEntry,
 } from "../../../../src/core/decision-model/thresholds.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { startFakeSystemOne } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
@@ -69,19 +71,15 @@ function routeAnswer(probability = 0.9, extra: Record<string, unknown> = {}) {
 }
 
 function run(provider: FakeDecisionProvider, uses: string, extraEnv: Record<string, string> = {}) {
-  return runDecisionExecutor(
-    f.queue,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      provider,
-      env: { ...f.env(uses), ...extraEnv },
-    },
-    defaultConfigPath(),
-  );
+  return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    provider,
+    env: { ...f.env(uses), ...extraEnv },
+  });
 }
 
 describe("runDecisionExecutor", () => {
@@ -179,35 +177,27 @@ describe("runDecisionExecutor", () => {
         OPEN_SECOND_BRAIN_DECISION_MODEL_PROVIDERS: "compatible,typesafe",
         OPEN_SECOND_BRAIN_DECISION_MODEL_BASE_URL: "http://127.0.0.1:1",
       };
-      const result = await runDecisionExecutor(
-        f.queue,
-        {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          until: Number.POSITIVE_INFINITY,
-          clock: f.still,
-          configPath: f.configPath,
-          env,
-        },
-        defaultConfigPath(),
-      );
+      const result = await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        until: Number.POSITIVE_INFINITY,
+        clock: f.still,
+        place: testPlace(f.configPath),
+        env,
+      });
       expect(server.requests).toHaveLength(2);
       expect(result.status === "ran" && result.failed).toBe(2);
       expect(
         f.items("topic-route").every((item) => item.attempts === 1 && item.retry_at !== null),
       ).toBe(true);
-      await runDecisionExecutor(
-        f.queue,
-        {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          until: Number.POSITIVE_INFINITY,
-          clock: f.still,
-          configPath: f.configPath,
-          env,
-        },
-        defaultConfigPath(),
-      );
+      await runDecisionExecutor(f.queue, {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        until: Number.POSITIVE_INFINITY,
+        clock: f.still,
+        place: testPlace(f.configPath),
+        env,
+      });
       expect(server.requests).toHaveLength(2);
     } finally {
       await server.close();
@@ -229,19 +219,15 @@ describe("runDecisionExecutor", () => {
   test("not configured: nothing is taken", async () => {
     twoRouteItems();
     const fake = routeAnswer();
-    const result = await runDecisionExecutor(
-      f.queue,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        until: Number.POSITIVE_INFINITY,
-        clock: f.still,
-        configPath: f.configPath,
-        provider: fake,
-        env: { OPEN_SECOND_BRAIN_CONFIG: f.configPath },
-      },
-      defaultConfigPath(),
-    );
+    const result = await runDecisionExecutor(f.queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      until: Number.POSITIVE_INFINITY,
+      clock: f.still,
+      place: testPlace(f.configPath),
+      provider: fake,
+      env: { OPEN_SECOND_BRAIN_CONFIG: f.configPath },
+    });
     expect(result).toEqual({ status: "not-configured" });
     expect(fake.requests).toEqual([]);
     for (const item of f.items("topic-route")) expect(item.generation).toBe(0);
@@ -370,19 +356,15 @@ describe("runDecisionExecutor", () => {
     resetThresholdsStoreCache();
     const queue = { ...f.queue, vault: queueVault };
     const provider = routeAnswer(0.9, { model: "decide-model" });
-    const result = await runDecisionExecutor(
-      queue,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        until: Number.POSITIVE_INFINITY,
-        clock: f.still,
-        configPath: f.configPath,
-        provider,
-        env: f.env("topic_route:enforce"),
-      },
-      defaultConfigPath(),
-    );
+    const result = await runDecisionExecutor(queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      until: Number.POSITIVE_INFINITY,
+      clock: f.still,
+      place: testPlace(f.configPath),
+      provider,
+      env: f.env("topic_route:enforce"),
+    });
     expect(provider.requests).toHaveLength(2);
     expect(f.items("topic-route")[0]?.answer?.value).toMatchObject({ threshold: 0.99 });
     expect(result.status === "ran" && result.answered).toBe(2);
@@ -396,19 +378,15 @@ describe("runDecisionExecutor", () => {
     twoRouteItems();
     f.tune("topic_route", { route_min: 0.6 });
     const fake = routeAnswer();
-    const result = await runDecisionExecutor(
-      f.queue,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        until: 0,
-        clock: f.still,
-        configPath: f.configPath,
-        provider: fake,
-        env: f.env("topic_route:enforce"),
-      },
-      defaultConfigPath(),
-    );
+    const result = await runDecisionExecutor(f.queue, {
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      until: 0,
+      clock: f.still,
+      place: testPlace(f.configPath),
+      provider: fake,
+      env: f.env("topic_route:enforce"),
+    });
     expect(fake.requests).toEqual([]);
     expect(result.status === "ran" && result.stopped).toBe("deadline");
     for (const item of f.items("topic-route")) {
@@ -433,17 +411,16 @@ describe("runDecisionExecutor", () => {
         model: "enforce-model-3",
       });
       const result = await runDecisionExecutor(
-        dreamQueueOn(b, { vault: null, writer: "o2b", now: f.still }),
+        dreamQueueOn(b, { place: testPlace(), vault: null, writer: "o2b", now: f.still }),
         {
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           until: Number.POSITIVE_INFINITY,
           clock: f.still,
-          configPath: f.configPath,
+          place: testPlace(f.configPath),
           provider: there,
           env: f.env("topic_route:enforce"),
         },
-        defaultConfigPath(),
       );
       expect(there.requests).toEqual([]);
       expect(result.status === "ran" && [result.answered, result.stopped]).toEqual([0, "empty"]);

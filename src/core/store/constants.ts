@@ -13,6 +13,11 @@
 /** Format version written into every record envelope (`v`). */
 export const STORE_FORMAT_VERSION = 1;
 
+/** Whether an identity file's `format` is one this release knows; an absent one is the present format. */
+export function isKnownStoreFormat(format: unknown): boolean {
+  return format === undefined || format === STORE_FORMAT_VERSION;
+}
+
 /** The format document shipped into the store root and every partition. */
 export const STORE_FORMAT_FILE = "FORMAT.md";
 
@@ -171,6 +176,9 @@ export const AUTHORITY_FIELD = "authority";
  * has no identity marker or the caller named no vault.
  */
 export const VAULT_ID_FIELD = "vault_id";
+
+/** The body field an imported record names its legacy item in. */
+export const MIGRATED_FIELD = "migrated";
 
 /**
  * The field of a preference or signal record carrying the caller-supplied
@@ -462,3 +470,6 @@ export const STORE_TMP_DIR = "tmp";
  * names that start with a dot.
  */
 export const BLOB_TEMP_PREFIX = ".tmp-";
+
+/** The agent a store operation of a person names when no agent name resolves. */
+export const FALLBACK_AGENT_NAME = "o2b-migrate-store";

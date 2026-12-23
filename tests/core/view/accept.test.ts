@@ -6,19 +6,28 @@
  * stores exactly that edit as the owner's records, so the next render
  * shows the page as edited. A truncated file stays refused.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../../../src/core/view/accept.ts";
+import { isLargeEdit } from "../../../src/core/view/accept.ts";
 import { catchUp, partitionRecords } from "../../../src/core/view/catch-up.ts";
 import { sharedPreferences } from "../../../src/core/view/pages.ts";
-import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import {
+  runViewPass,
+  type ViewPassOptions,
+  type ViewPassReport,
+} from "../../../src/core/view/render.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { applyLargeEdit, keptLargeEdit } from "../../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 5 * 86_400_000;
@@ -42,14 +51,18 @@ beforeEach(() => {
 });
 afterEach(() => m.cleanup());
 
-function pass(): ViewPassReport {
+function pass(hooks?: ViewPassOptions["hooks"]): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
     now,
+    ...(hooks !== undefined ? { hooks } : {}),
   });
 }
 
@@ -125,6 +138,22 @@ describe("a kept large edit is accepted once", () => {
     ).toThrow();
   });
 
+  test("over a damaged clock it is refused by name before its text is stored, and applies once the clock reads again", () => {
+    deleteMost();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    const clockPath = clockFilePath(a.deviceStateDir, a.device);
+    const saved = readFileSync(clockPath, "utf8");
+    writeFileSync(clockPath, "half a clo");
+    const before = treeEntries(m.root("dev-a"));
+    const apply = () =>
+      applyLargeEdit(a, "about-me.md", found.id, { agent: "owner", vault: null, now });
+    expect(apply).toThrow(StoreClockDamagedError);
+    expect(treeEntries(m.root("dev-a"))).toEqual(before);
+    writeFileSync(clockPath, saved);
+    expect(apply().id).toBe(found.id);
+  });
+
   test("a newer edit of the page since makes the refused one stale", () => {
     deleteMost();
     // The render put the page back; the owner then rewords one line.
@@ -133,5 +162,76 @@ describe("a kept large edit is accepted once", () => {
     pass();
     const found = keptLargeEdit(a, "about-me.md", now);
     expect(isLargeEdit(found)).toBe(false);
+  });
+
+  /** The text of the page without eight of its rules. */
+  function large(): string {
+    const lines = readFileSync(path(), "utf8").split("\n");
+    return lines.filter((l) => !/^- (?:Invented|Reworded) rule [1-8] /u.test(l)).join("\n");
+  }
+
+  test("made again after a newer edit it is offered again, over the page as it is now", () => {
+    const wanted = large();
+    writeFileSync(path(), wanted);
+    pass();
+    const first = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(first)) throw new Error(first.reason);
+    const text = readFileSync(path(), "utf8");
+    writeFileSync(path(), text.replace("Invented rule 5 ", "Reworded rule 5 "));
+    pass();
+    expect(large()).toBe(wanted);
+    writeFileSync(path(), wanted);
+    pass();
+    const again = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(again)) throw new Error(again.reason);
+    expect(again.id).not.toBe(first.id);
+    expect(again.counts).toEqual({ retired: 8, hidden: 0, reworded: 0, added: 0 });
+    // Still never read by itself: only the owner's command applies it.
+    expect(status("pref-r5")).toBe("confirmed");
+    applyLargeEdit(a, "about-me.md", again.id, { agent: "owner", vault: null, now });
+    pass();
+    expect(status("pref-r5")).toBe("retired");
+  });
+
+  test("made again with no render in between, the newest edit is the one offered", () => {
+    const wanted = large();
+    // Another program holds the page: each pass keeps the edit and cannot replace it.
+    const beforeCapture = (): void => {
+      throw Object.assign(new Error("the page is held"), { code: "EBUSY" });
+    };
+    for (const text of [wanted, `${wanted}\n- My own line.\n`, wanted]) {
+      writeFileSync(path(), text);
+      pass({ beforeCapture });
+    }
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    expect(found.counts).toEqual({ retired: 8, hidden: 0, reworded: 0, added: 0 });
+  });
+
+  test("made again after the days it was kept, it is offered again", () => {
+    const wanted = large();
+    writeFileSync(path(), wanted);
+    pass();
+    clock += 40 * 86_400_000;
+    pass();
+    expect(isLargeEdit(keptLargeEdit(a, "about-me.md", now))).toBe(false);
+    writeFileSync(path(), wanted);
+    pass();
+    expect(isLargeEdit(keptLargeEdit(a, "about-me.md", now))).toBe(true);
+  });
+
+  test("an old copy a sync tool brings back does not take the place of a newer kept edit", () => {
+    const old = large();
+    writeFileSync(path(), old);
+    pass();
+    writeFileSync(path(), `${old}\n- My own line.\n`);
+    pass();
+    const newer = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(newer)) throw new Error(newer.reason);
+    writeFileSync(join(m.view("dev-a"), "about-me.sync-conflict-20261107-120000-ABCDEFG.md"), old);
+    pass();
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    expect(found.id).toBe(newer.id);
   });
 });

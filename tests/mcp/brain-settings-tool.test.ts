@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { setBrainSetting } from "../../src/core/brain/policy/settings-write.ts";
-import { BOARD_SETTINGS } from "../../src/core/board/constants.ts";
+import { BOARD_SETTINGS } from "../../src/core/paths/index.ts";
 import { BOARD_LOCAL_REACH_ONLY } from "../../src/mcp/brain/board-tools.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { SETTING_SET_KIND } from "../../src/core/store/constants.ts";

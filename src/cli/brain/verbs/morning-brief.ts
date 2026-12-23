@@ -1,3 +1,4 @@
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { buildMorningBrief } from "../../../core/brain/temporal/morning-brief.ts";
@@ -63,7 +64,7 @@ export async function cmdBrainMorningBrief(argv: string[]): Promise<number> {
         ...(perMemFlag.value !== null ? { maxCharsPerMemory: perMemFlag.value } : {}),
         ...(totalFlag.value !== null ? { maxTotalChars: totalFlag.value } : {}),
         // A CLI verb runs at local reach (change task-board, design L4.4), read by a person.
-        includePrivateBoard: true,
+        privateBoard: await boardStoreSource(config),
         boardReader: "person",
       },
       defaultConfigPath(),

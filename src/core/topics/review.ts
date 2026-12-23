@@ -10,38 +10,62 @@
 
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
 import { settingValue } from "../store/fold-settings.ts";
-import { sharedSettingsOf } from "./settings.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { reviewTopics, type TopicReview } from "./plan.ts";
 import { readTopicsOf } from "./read.ts";
-import { standingMergeHints } from "./decide-operations.ts";
+import {
+  standingMergeHints,
+  TOPIC_REVIEW_MEMBERS,
+  type TopicReviewOperations,
+  sharedSettingsOf,
+} from "./verdicts.ts";
 import type { TopicFold } from "./fold.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { plainText } from "../text/index.ts";
 
 export interface TopicReviewRead {
   readonly review: TopicReview;
   readonly fold: TopicFold;
+  /** The topics or the hints about them could not be read in full: nothing is asked. */
+  readonly incomplete?: true;
 }
 
 /** The review of the store the machine config at `configPath` names; `null` without one. */
-export function readTopicReview(nowMs: number, configPath?: string): TopicReviewRead | null {
+export function readTopicReview(
+  nowMs: number,
+  configPath: string | undefined,
+  operations: TopicReviewOperations,
+): TopicReviewRead | null {
+  requireOperationFacts(operations, TOPIC_REVIEW_MEMBERS, "the topic review");
   const store = configuredStore(configPath);
   if (store === null || !store.partitions.has("shared")) return null;
   const read = readTopicsOf(store);
   const { fold, unreadable } = read;
   // A fold over a partial read may miss topics: nothing is asked from it.
-  if (unreadable.length > 0) return null;
+  const unasked = { review: { merges: [], quiet: [] }, fold, incomplete: true } as const;
+  if (unreadable.length > 0) return unasked;
   const quietDays = settingValue(sharedSettingsOf(store), SETTING_TOPIC_QUIET_DAYS) as number;
   // The merge hints that stand in the dream work queue (`topic-same`).
-  const hints = standingMergeHints(store.root, read.partitions);
-  if (hints === null) return null;
+  const hints = standingMergeHints(store.root, read.partitions, operations);
+  if (hints === null) return unasked;
   return { review: reviewTopics(fold, nowMs, quietDays, hints), fold };
 }
 
-/** The `## Topics` section of a digest or brief; empty when there is nothing to ask. */
+/**
+ * The `## Topics` section of a digest or brief; empty when there is nothing to ask,
+ * and one line when the topics or the hints about them could not be read in full.
+ */
 export function renderTopicReview(read: TopicReviewRead | null): string {
   if (read === null) return "";
   const { review, fold } = read;
+  if (read.incomplete === true) {
+    return [
+      "## Topics",
+      "",
+      "- The topics or the merge hints about them could not be read in full, so nothing is asked about them. Run `o2b brain doctor`.",
+      "",
+    ].join("\n");
+  }
   if (review.merges.length === 0 && review.quiet.length === 0) return "";
   // One line per title: a title is caller text and must not open a new block.
   const title = (id: string): string => plainText(fold.topics.get(id)?.title ?? id);

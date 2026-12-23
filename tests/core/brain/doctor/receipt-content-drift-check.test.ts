@@ -16,6 +16,7 @@
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../../helpers/diagnostic-host.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,7 +30,7 @@ import {
   RECEIPT_CONTENT_DRIFT_WINDOW,
   receiptContentDriftCheck,
 } from "../../../../src/core/brain/doctor/receipt-content-drift-check.ts";
-import { RECEIPT_CONTENT_DRIFT_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { RECEIPT_CONTENT_DRIFT_CODE } from "../../../../src/core/paths/index.ts";
 import type { DoctorUncertainEntry } from "../../../../src/core/brain/doctor/report.ts";
 import type { DoctorIssue } from "../../../../src/core/brain/types.ts";
 
@@ -95,6 +96,7 @@ function run(): RunResult {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       vault,
       now: NOW,
     } as unknown as DoctorCheckContext,
@@ -114,6 +116,7 @@ function runWithReadable(readable: (rel: string) => boolean): RunResult {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       vault,
       now: NOW,
       readable,

@@ -23,11 +23,46 @@
  *     `board-receipt.ts` the notices block without the questions.
  */
 
-import { recordQuietNoticeDay } from "../../src/core/board/quiet-notice-day.ts";
+import {
+  openBoard,
+  type BoardSessionGroup,
+  type BoardStoreSource,
+  type SessionBoardSource,
+} from "../../src/core/board/index.ts";
+import { MissingOperationError, requirePolicyOperations } from "../../src/core/paths/index.ts";
 import {
   recordDreamDigestDelivered,
   type DreamDigestBrief,
 } from "../../src/core/delivery/digest-brief.ts";
+
+/** Say an operation the hook did not hand over; any other failure leaves its part out in silence. */
+export function sayMissingOperation(err: unknown): void {
+  if (err instanceof MissingOperationError) process.stderr.write(`o2b-hook: ${err.message}\n`);
+}
+
+/** The board of a session start: its one read, and what keeps the day of its quiet questions. */
+export interface SessionStartBoard {
+  readonly board: SessionBoardSource | null;
+  readonly session: Pick<BoardSessionGroup, "recordQuietNoticeDay"> | null;
+}
+
+/**
+ * This device's board for the notice and the block of a session start,
+ * nothing of it read yet. Never throws: a hook that lacks an operation says
+ * so and goes on without the board.
+ */
+export async function sessionStartBoard(
+  vault: string,
+  source: BoardStoreSource,
+): Promise<SessionStartBoard> {
+  try {
+    const session = await openBoard().session();
+    return { board: session.sessionBoardSource(vault, source), session };
+  } catch (err) {
+    sayMissingOperation(err);
+    return { board: null, session: null };
+  }
+}
 
 /** The board's content in one payload, and the notices block without it. */
 export interface BoardPayloadParts {
@@ -91,33 +126,37 @@ export function blocksForDelivery(
   });
 }
 
-/** Keep the UTC day of `now` as the quiet notice's day state of the store (`quiet-notice-day.ts`). */
-export { recordQuietNoticeDay };
-
 /**
  * Record what of `notice` the delivered text `delivered` carried: the
  * dream digest's key in the delivered digests, and, for a notice holding
  * quiet questions, the day they were shown. A notice delivered without its
- * quiet questions records its dream digest only. Never throws.
+ * quiet questions records its dream digest only. `session` keeps the day of
+ * the quiet questions; without it a notice that holds them says so on the
+ * error output. Never throws.
  */
 export function recordNoticeDelivered(
   vault: string,
   notice: DreamDigestBrief | null,
   delivered: string,
+  session: SessionStartBoard["session"],
   now: Date = new Date(),
 ): void {
   try {
     if (notice === null) return;
+    if (notice.quiet !== undefined) {
+      requirePolicyOperations(session, ["recordQuietNoticeDay"], "recordNoticeDelivered");
+    }
     if (delivered.includes(notice.text)) {
       recordDreamDigestDelivered(vault, notice.key);
-      if (notice.quiet !== undefined) recordQuietNoticeDay(notice.quiet.storeId, now);
+      if (notice.quiet !== undefined) session?.recordQuietNoticeDay(notice.quiet.storeId, now);
       return;
     }
     const without = notice.quiet?.without ?? null;
     if (without !== null && delivered.includes(without.text)) {
       recordDreamDigestDelivered(vault, without.key);
     }
-  } catch {
+  } catch (err) {
+    sayMissingOperation(err);
     // What was delivered is on stdout already; a record that fails changes nothing.
   }
 }

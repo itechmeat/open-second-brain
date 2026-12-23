@@ -16,6 +16,8 @@ import { SCRATCH_DIR } from "../../../src/core/store-migration/spill-map.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { homeEnv } from "../../helpers/platform.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { MIGRATION_HOST } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 let bench: MigrationBench;
 beforeEach(() => {
@@ -29,12 +31,14 @@ test("an import killed while it held the lock is taken over at once, and its scr
   const dir = migrationDir(store);
   // A session takes the import lock and is killed: it never releases it.
   const transition = join(import.meta.dir, "../../../src/core/store-migration/transition.ts");
+  const site = join(import.meta.dir, "../../helpers/store-migration-site.ts");
   const child = Bun.spawnSync({
     cmd: [
       process.execPath,
       "-e",
       `const t = await import(${JSON.stringify(transition)}); ` +
-        `t.acquireTransitionImportLock(${JSON.stringify(dir)}); process.kill(process.pid, "SIGKILL");`,
+        `const { migrationSite } = await import(${JSON.stringify(site)}); ` +
+        `t.acquireTransitionImportLock(${JSON.stringify(dir)}, migrationSite()); process.kill(process.pid, "SIGKILL");`,
     ],
     env: { ...process.env, ...homeEnv(bench.storeRoot) },
     stdout: "pipe",
@@ -49,7 +53,10 @@ test("an import killed while it held the lock is taken over at once, and its scr
   mkdirSync(join(dir, SCRATCH_DIR), { recursive: true });
   writeFileSync(scratch, "left by the killed import");
 
-  const result = importLateLegacyWrites(bench.vault, store, "test-agent", null, { waitMs: 0 });
+  const result = importLateLegacyWrites(bench.vault, migrationSite(), store, "test-agent", null, {
+    preferenceText: MIGRATION_HOST.preferenceText,
+    waitMs: 0,
+  });
   expect(result.converged).toBe(true);
   expect(existsSync(scratch)).toBe(false);
 });

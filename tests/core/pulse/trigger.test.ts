@@ -32,6 +32,7 @@ import {
   PULSE_STREAM,
   PULSE_TRIGGER_SCHEMA,
 } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
 import { recordMs } from "../../../src/core/pulse/fold.ts";
 import {
@@ -89,7 +90,8 @@ import {
 import { putRecords } from "./fixtures/machines.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
 import { repoProject } from "./fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -174,7 +176,12 @@ const boardRecords = () =>
   );
 
 const dispatch = (): Promise<number> =>
-  runPulseDispatcher(handle, { configPath: config, now: Date.now });
+  runPulseDispatcher(handle, {
+    configPath: config,
+    now: Date.now,
+    host: pulseDispatcherHost(),
+    settings: PULSE_HOST_FACTS,
+  });
 
 /** With a command that records to `out`, after one seeding write: the baseline. */
 function withCommand(extra: Readonly<Record<string, string>> = {}): void {
@@ -1714,7 +1721,12 @@ describe("the time limit", () => {
         pulse_command_timeout_ms: "300",
       });
       const started = Date.now();
-      const tested = await testPulseCommand(handle, config);
+      const tested = await testPulseCommand(
+        handle,
+        config,
+        pulseDispatcherHost(),
+        PULSE_HOST_FACTS,
+      );
       expect(Date.now() - started).toBeLessThan(5000);
       expect(tested).toMatchObject({ kind: "ran", run: { timedOut: true }, timeoutMs: 300 });
       const child = Number(readFileSync(pidFile, "utf8").trim());
@@ -1736,7 +1748,12 @@ describe("the time limit", () => {
       });
       const started = Date.now();
       try {
-        const tested = await testPulseCommand(handle, config);
+        const tested = await testPulseCommand(
+          handle,
+          config,
+          pulseDispatcherHost(),
+          PULSE_HOST_FACTS,
+        );
         expect(Date.now() - started).toBeLessThan(5000);
         expect(tested).toMatchObject({
           kind: "ran",
@@ -1759,7 +1776,7 @@ describe("the time limit", () => {
       pulse_command_timeout_ms: "300",
     });
     const started = Date.now();
-    const tested = await testPulseCommand(handle, config);
+    const tested = await testPulseCommand(handle, config, pulseDispatcherHost(), PULSE_HOST_FACTS);
     expect(Date.now() - started).toBeLessThan(5000);
     expect(tested).toMatchObject({ kind: "ran", run: { timedOut: true, status: null } });
   });
@@ -1780,7 +1797,7 @@ describe("the sample change of `trigger test` (change pulse-spoken-name)", () =>
     holdDispatcher();
     raise("Another question");
     writeMachineConfig(config, { pulse_command: commandLine(out) });
-    const tested = await testPulseCommand(handle, config);
+    const tested = await testPulseCommand(handle, config, pulseDispatcherHost(), PULSE_HOST_FACTS);
     expect(tested.kind).toBe("ran");
     const [payload] = commandCalls(out);
     expect(payload!.event).toBe("pulse-test");
@@ -1806,7 +1823,7 @@ describe("captured output past its bound", () => {
 
   test.skipIf(!posix)("is reported as cut, never as a failure to start", async () => {
     writeMachineConfig(config, { pulse_command: "head -c 1100000 /dev/zero" });
-    const tested = await testPulseCommand(handle, config);
+    const tested = await testPulseCommand(handle, config, pulseDispatcherHost(), PULSE_HOST_FACTS);
     expect(tested).toMatchObject({
       kind: "ran",
       run: { status: 0, timedOut: false, error: null, truncated: true },
@@ -1815,7 +1832,7 @@ describe("captured output past its bound", () => {
 
     // A run a signal ended after its output was cut is named by the signal.
     writeMachineConfig(config, { pulse_command: "head -c 1100000 /dev/zero; kill -KILL $$" });
-    const killed = await testPulseCommand(handle, config);
+    const killed = await testPulseCommand(handle, config, pulseDispatcherHost(), PULSE_HOST_FACTS);
     expect(killed).toMatchObject({ kind: "ran", run: { status: null, truncated: true } });
     if (killed.kind === "ran") {
       expect(pulseCommandFailure(killed.run, 1000)).toBe("pulse command stopped by signal SIGKILL");

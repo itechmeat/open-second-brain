@@ -22,6 +22,7 @@ import {
   SELF_HEAL_SPAWN,
 } from "../../src/core/maintenance/self-heal-reindex.ts";
 import { selfHealUpgradeLockPath } from "../../src/core/maintenance/self-heal-upgrade-state.ts";
+import { migrationSite } from "./store-migration-site.ts";
 
 /** A cold Bun start plus a rebuild of a near-empty vault, with headroom for a slow runner. */
 const CHILD_BUDGET_MS = 60_000;
@@ -69,7 +70,7 @@ export async function waitForSelfHealUpgradeWorker(
   budgetMs = CHILD_BUDGET_MS,
 ): Promise<void> {
   const deadline = Date.now() + budgetMs;
-  const lock = selfHealUpgradeLockPath(vault);
+  const lock = selfHealUpgradeLockPath(vault, migrationSite());
   while (existsSync(lock) && Date.now() < deadline) {
     // eslint-disable-next-line no-await-in-loop
     await Bun.sleep(POLL_INTERVAL_MS);

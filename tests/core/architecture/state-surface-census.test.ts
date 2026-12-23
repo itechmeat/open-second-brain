@@ -128,7 +128,9 @@ const STORE_DIR_IDENTIFIER = "DERIVED_STORE_DIR";
 // (`src/core/store-migration/upgrade-state.ts`) takes the worker lock path
 // from the marker module, answered by the `self_heal_upgrade_lock` row's
 // `sources`.
-const SWEPT_POPULATION_SIZE = 36;
+// 36 -> 37: the migration's owner-only copy door joins, excused: it names the
+// secret and signing key folders a state move or a restore copies owner-only.
+const SWEPT_POPULATION_SIZE = 37;
 
 /** Declared surfaces today. Pinned for the same reason. */
 // 50: the source-archives row (answer-trust Task C1) joins the population,

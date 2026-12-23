@@ -87,9 +87,15 @@ export function planRecompile(
     includeActiveDigest?: boolean;
     configPath: string;
     policy: import("../brain/policy/index.ts").RulePolicyPort;
+    /**
+     * May the caller read this vault file? A recorded source it may not read
+     * is planned as a missing one, so such a plan is for showing: an entry
+     * runs only where the plan over every source holds it too.
+     */
+    readable?: (rel: string) => boolean;
   },
 ): RecompilePlan {
-  const freshness = scanFreshness(vault);
+  const freshness = scanFreshness(vault, options.readable);
   const entries: RecompileEntry[] = [];
   // Comparing the shared digest reads preferences from the whole vault.
   // Only the operator's CLI refresh opts in; scoped planners keep their existing scope.

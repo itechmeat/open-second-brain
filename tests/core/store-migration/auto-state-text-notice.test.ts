@@ -20,6 +20,7 @@ import {
   reportableTextFor,
 } from "../../../src/core/store-migration/auto-state.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 describe("a home directory in a kept reason", () => {
   // The platform and the known homes are inputs, so each platform's rule
@@ -73,14 +74,24 @@ describe("a notice cleared twice while its attempt is unfinished", () => {
 
   test("keeps the mark of the shown notice, so it is not published again", () => {
     const now = new Date();
-    recordAutoMigrationAttempt(bench.vault, now);
-    recordAutoMigrationNotice(bench.vault, { snapshot: "snap-1", runId: "run-1" }, now);
-    expect(readAutoMigrationNotice(bench.vault)).not.toBeNull();
+    recordAutoMigrationAttempt(bench.vault, migrationSite(), now);
+    recordAutoMigrationNotice(
+      bench.vault,
+      migrationSite(),
+      { snapshot: "snap-1", runId: "run-1" },
+      now,
+    );
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).not.toBeNull();
     // Two sessions read the notice, then each clears it.
-    clearAutoMigrationNotice(bench.vault);
-    clearAutoMigrationNotice(bench.vault);
+    clearAutoMigrationNotice(bench.vault, migrationSite());
+    clearAutoMigrationNotice(bench.vault, migrationSite());
     // The pass that finishes the attempt writes its notice again.
-    recordAutoMigrationNotice(bench.vault, { snapshot: "snap-1", runId: "run-1" }, now);
-    expect(readAutoMigrationNotice(bench.vault)).toBeNull();
+    recordAutoMigrationNotice(
+      bench.vault,
+      migrationSite(),
+      { snapshot: "snap-1", runId: "run-1" },
+      now,
+    );
+    expect(readAutoMigrationNotice(bench.vault, migrationSite())).toBeNull();
   });
 });

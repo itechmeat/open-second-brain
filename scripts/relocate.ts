@@ -4,8 +4,10 @@
  *
  *   bun scripts/relocate.ts <move|rewrite|remove|check> --plan <file>
  *     [--other <file>]... [--root <dir>] [--dry-run] [--json]
- *   bun scripts/relocate.ts doors [--from <path>]... [--within <path>]...
- *     [--root <dir>] [--dry-run] [--json]
+ *   bun scripts/relocate.ts doors [--by-load-points] [--from <path>]...
+ *     [--within <path>]... [--root <dir>] [--dry-run] [--json]
+ *   bun scripts/relocate.ts verify-doors --base <ref> --scope <file>
+ *     [--report <file>] [--root <dir>] [--json]
  *
  * `move` writes the file at its new path, leaves the exact shim at the
  * old one, retargets earlier shims and updates references that are not
@@ -30,7 +32,14 @@
  *
  * `doors` retargets every statement whose door can serve it to that
  * door and keeps every other statement with a reason, after verifying
- * the combined result in memory. It needs no plan.
+ * the combined result in memory. It needs no plan. With
+ * `--by-load-points` it follows each name to its declaration, splits a
+ * statement whose names have several homes, judges the whole rewrite by
+ * what each load point loads and maintains the `allow` and `exceptions`
+ * lists of the declarations.
+ *
+ * `verify-doors` compares a rewritten tree with its base and knows
+ * nothing of the rules that made it.
  */
 
 import { resolve } from "node:path";
@@ -38,6 +47,7 @@ import { resolve } from "node:path";
 import { runDerive } from "./relocation/derive.ts";
 import { runDirect } from "./relocation/direct.ts";
 import { runCommand, type RunResult } from "./relocation/run.ts";
+import { runVerifyDoors } from "./relocation/verify-doors.ts";
 import { runVerify } from "./relocation/verify.ts";
 import { COMMANDS, EXIT_INPUT, type Command, type Report } from "./relocation/types.ts";
 
@@ -55,6 +65,8 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
   let baseRef: string | null = null;
   let reportFile: string | null = null;
   let root = cwd;
+  let scopeFile: string | null = null;
+  let byLoadPoints = false;
   let dryRun = false;
   const others: string[] = [];
   const fromPaths: string[] = [];
@@ -95,6 +107,11 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
     } else if (argument === "--report") {
       if (reportFile !== null) error = "--report is given twice";
       else reportFile = value();
+    } else if (argument === "--scope" && command === "verify-doors") {
+      if (scopeFile !== null) error = "--scope is given twice";
+      else scopeFile = value();
+    } else if (argument === "--by-load-points" && command === "doors") {
+      byLoadPoints = true;
     } else if (argument === "--from" && command === "doors") {
       const path = value();
       if (path !== null) fromPaths.push(path);
@@ -135,6 +152,19 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
       dryRun
     ) {
       error = "verify takes no --rules, --out, --check, --other or --dry-run";
+    }
+  } else if (error === null && command === "verify-doors") {
+    if (baseRef === null) error = "--base is required";
+    else if (scopeFile === null) error = "--scope is required";
+    else if (
+      planFile !== null ||
+      rulesFile !== null ||
+      outFile !== null ||
+      checkFile !== null ||
+      others.length > 0 ||
+      dryRun
+    ) {
+      error = "verify-doors takes no --plan, --rules, --out, --check, --other or --dry-run";
     }
   } else if (error === null && command === "doors") {
     if (
@@ -216,6 +246,14 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
       reportFile: reportFile === null ? null : resolve(cwd, reportFile),
     });
   }
+  if (command === "verify-doors") {
+    return runVerifyDoors({
+      root,
+      base: baseRef!,
+      scopeFile: resolve(cwd, scopeFile!),
+      reportFile: reportFile === null ? null : resolve(cwd, reportFile),
+    });
+  }
   return runCommand({
     command: command!,
     root,
@@ -224,6 +262,7 @@ export function relocate(argv: ReadonlyArray<string>, cwd: string = process.cwd(
     dryRun,
     fromPaths,
     withinPaths,
+    byLoadPoints,
   });
 }
 
@@ -248,11 +287,13 @@ export function formatReport(report: Report): string {
     );
   }
   for (const entry of report.retargeted ?? []) {
-    lines.push(`retarget ${entry.importer}:${entry.line} ${entry.oldTarget} -> ${entry.door}`);
+    lines.push(
+      `retarget ${entry.importer}:${entry.line} ${entry.oldTarget} -> ${entry.door}${entry.names === undefined ? "" : ` ${entry.names.join(", ")}`}`,
+    );
   }
   for (const entry of report.kept ?? []) {
     lines.push(
-      `kept ${entry.importer}:${entry.line} ${entry.oldTarget} ${entry.reason}${entry.names.length > 0 ? ` ${entry.names.join(", ")}` : ""}`,
+      `kept ${entry.importer}:${entry.line} ${entry.oldTarget} ${entry.reason}${entry.names.length > 0 ? ` ${entry.names.join(", ")}` : ""}${entry.detail === undefined ? "" : `: ${entry.detail}`}`,
     );
   }
   for (const entry of report.mocks ?? []) {
@@ -276,6 +317,7 @@ if (import.meta.main) {
   const output = argv.includes("--json")
     ? `${JSON.stringify(report, null, 2)}\n`
     : formatReport(report);
+  // The exit waits for the output: a report longer than a pipe holds would lose its end otherwise.
+  process.exitCode = exitCode;
   process.stdout.write(output);
-  process.exit(exitCode);
 }

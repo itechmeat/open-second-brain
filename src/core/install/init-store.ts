@@ -22,6 +22,8 @@ import {
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  machinePlace,
+  type MachinePlace,
 } from "../config.ts";
 import { ulidFromSeed } from "../store/ulid.ts";
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
@@ -33,8 +35,17 @@ import { initStore, StoreInitRefusal } from "../store/store-init.ts";
 import { bindStoreIdentity } from "../store/store-identity.ts";
 import { inspectStore, openStore, StoreOpenError } from "../store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import type { TopicsViewWriterGroup } from "../topics/index.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { claimDreamOwnerOnCreate } from "../dream/owner/create.ts";
+
+/** What the claim of the view writer role calls: members of the group `viewWriter` of the topics. */
+const VIEW_WRITER_ROLE_MEMBERS = ["appendSetting", "assertClockShape", "readViewWriter"] as const;
+
+/** The operations of the view writer role, which the caller supplies with the claim. */
+export type ViewWriterRoleOperations = Pick<
+  TopicsViewWriterGroup,
+  (typeof VIEW_WRITER_ROLE_MEMBERS)[number]
+>;
 
 /**
  * The claim of the view writer role (`claimViewWriter` of the view), which
@@ -43,14 +54,55 @@ import { claimDreamOwnerOnCreate } from "../dream/owner/create.ts";
  */
 export type ViewWriterClaim = (
   store: ReturnType<typeof openStore>,
-  options: { readonly agent: string },
+  options: { readonly agent: string; readonly role: ViewWriterRoleOperations },
 ) => { readonly claimed: true } | { readonly claimed: false; readonly writer: string | null };
+
+/**
+ * The claim of the dream owner role on a store just created
+ * (`claimDreamOwnerOnCreate` of the dream), which the caller supplies for
+ * the same two reasons.
+ */
+export type DreamOwnerClaim = (
+  root: string,
+  place: MachinePlace,
+) => { readonly claimed: boolean; readonly message: string };
+
+/** Refuse by name a caller that left out the claim of the view writer or an operation of its role. */
+function requireViewWriterClaim(
+  options: {
+    readonly claimViewWriter?: ViewWriterClaim;
+    readonly viewWriterRole?: ViewWriterRoleOperations;
+  },
+  entry: string,
+): void {
+  requirePolicyOperations(options, ["claimViewWriter"], entry);
+  requirePolicyOperations(
+    options.viewWriterRole,
+    VIEW_WRITER_ROLE_MEMBERS,
+    `${entry} (viewWriterRole)`,
+  );
+}
+
+/** Refuse by name an entry that creates a new brain without a claim its store needs, before it writes. */
+export function requireNewBrainClaims(
+  options: {
+    readonly claimViewWriter?: ViewWriterClaim;
+    readonly viewWriterRole?: ViewWriterRoleOperations;
+    readonly claimDreamOwnerOnCreate?: DreamOwnerClaim;
+  },
+  entry: string,
+): void {
+  requireViewWriterClaim(options, entry);
+  requirePolicyOperations(options, ["claimDreamOwnerOnCreate"], entry);
+}
 
 export interface EnsureBrainStoreOptions {
   /** Claims the view writer role for the machine that creates the store. */
   readonly claimViewWriter: ViewWriterClaim;
   /** The machine config the store root and the device id come from. */
   readonly configPath?: string;
+  /** The operations of the view writer role, group `viewWriter` of the topics door. */
+  readonly viewWriterRole: ViewWriterRoleOperations;
   /**
    * Set by the commands that create a brain (`o2b init`, `o2b brain
    * init`): a store this call creates for `vault` claims the dream owner
@@ -59,7 +111,10 @@ export interface EnsureBrainStoreOptions {
    * moving an existing brain to the store binds no owner. A vault that
    * still holds a legacy `Brain/` tree is an existing brain too.
    */
-  readonly dreamOwnerFor?: { readonly vault: string | null };
+  readonly dreamOwnerFor?: {
+    readonly vault: string | null;
+    readonly claimDreamOwnerOnCreate: DreamOwnerClaim;
+  };
 }
 
 export interface EnsureBrainStoreResult {
@@ -83,8 +138,15 @@ export interface EnsureBrainStoreResult {
  * config, a store that cannot be read, a filesystem error.
  */
 export function ensureBrainStore(options: EnsureBrainStoreOptions): EnsureBrainStoreResult {
-  // Named before anything is read, so a store is never made without its writer.
-  requirePolicyOperations(options, ["claimViewWriter"], "the creation of a brain store");
+  // Named before anything is read, so a store is never made without its writer or its dream owner.
+  requireViewWriterClaim(options, "the creation of a brain store");
+  if (options.dreamOwnerFor !== undefined) {
+    requirePolicyOperations(
+      options.dreamOwnerFor,
+      ["claimDreamOwnerOnCreate"],
+      "the creation of a brain store for a new brain",
+    );
+  }
   // One reading of the vault for the root and the id it seeds.
   const vault = resolveVault(options.configPath);
   const resolved = resolveConfiguredStoreRoot(options.configPath, vault);
@@ -110,7 +172,7 @@ export function ensureBrainStore(options: EnsureBrainStoreOptions): EnsureBrainS
   const dreamOwner =
     options.dreamOwnerFor !== undefined &&
     isNewBrain(options.dreamOwnerFor.vault, options.configPath)
-      ? claimDreamOwnerOnCreate(root, options.configPath)
+      ? options.dreamOwnerFor.claimDreamOwnerOnCreate(root, machinePlace(options.configPath))
       : null;
   bindThisDevice(root, created.storeId, options.configPath);
   return {
@@ -183,12 +245,13 @@ function isNewBrain(vault: string | null, configPath: string | undefined): boole
 
 function claimOnCreate(
   root: string,
-  { claimViewWriter, configPath }: EnsureBrainStoreOptions,
+  { claimViewWriter, viewWriterRole, configPath }: EnsureBrainStoreOptions,
 ): { claimed: boolean; message: string } {
   try {
     const device = resolveDeviceId(configPath);
     const claim = claimViewWriter(openStore({ root, device }), {
       agent: resolveAgentName(configPath),
+      role: viewWriterRole,
     });
     return claim.claimed
       ? { claimed: true, message: `This machine (${device}) renders the human view.` }

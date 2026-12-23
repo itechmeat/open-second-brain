@@ -38,14 +38,12 @@ import {
   exportPreferencesLlmsTxt,
   exportPreferencesLlmsTxtDetailed,
 } from "./portability/export.ts";
+import { type BankBundle, type BankExportPolicy, exportBankBundle } from "./portability/bundle.ts";
 import {
-  type BankBundle,
-  type BankExportPolicy,
+  openPortability,
   type BankImportPolicy,
   type BankImportResult,
-  exportBankBundle,
-  importBankBundle,
-} from "./portability/bundle.ts";
+} from "./portability/index.ts";
 import {
   type GraphImportMode,
   type GraphImportResult,
@@ -124,7 +122,10 @@ export interface BrainSdk {
   buildOkfBundle(): OkfBundle;
   writeOkfBundle(dir: string, bundle: OkfBundle, opts?: { force?: boolean }): void;
   readOkfBundle(dir: string): ParsedOkfBundle;
-  importOkf(bundle: ParsedOkfBundle, opts?: OkfImportOptions): OkfImportResult;
+  importOkf(
+    bundle: ParsedOkfBundle,
+    opts?: Omit<HostOptional<OkfImportOptions>, "policy" | "configPath">,
+  ): OkfImportResult;
 
   // Source-backed writes + reads.
   ingestSource(
@@ -179,6 +180,9 @@ const PRODUCT_OPERATIONS: BrainSdkOperations = Object.freeze(await productOperat
 
 /** The note writer, loaded with this file so that the method stays synchronous. */
 const { createNote } = await openNotes().create();
+
+/** The bank import, loaded with this file for the same reason. */
+const { importBankBundle } = await openPortability().bankImport();
 
 /**
  * Build an in-process Brain facade bound to one vault. Each method
@@ -235,7 +239,13 @@ export function createBrain(
     buildOkfBundle: () => buildOkfBundle(vault),
     writeOkfBundle: (dir, bundle, opts) => writeOkfBundle(dir, bundle, opts ?? {}),
     readOkfBundle: (dir) => readOkfBundle(dir),
-    importOkf: (bundle, opts) => importOkfBundle(vault, bundle, opts ?? {}),
+    importOkf: (bundle, opts) =>
+      importOkfBundle(vault, bundle, {
+        platformDirsEnv: processDirsEnv(),
+        ...opts,
+        policy: operations,
+        configPath,
+      }),
 
     // Options left out altogether stay left out: the core function refuses them by name.
     ingestSource: (input, opts) =>

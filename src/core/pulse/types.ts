@@ -1,7 +1,7 @@
 /**
  * The device-local snapshot of the pulse board, the index of spellings
  * written beside it, and the changes taken between two snapshots (design
- * D5, D7).
+ * D5, D7), and what a check of the outdated servers found.
  *
  * A leaf: it imports nothing of the board but `constants.ts`, and
  * nothing of the human view, so the snapshot module, the resolver of
@@ -785,4 +785,48 @@ export interface PulseResult {
    */
   readonly kind?: PulseItemKind;
   readonly state?: PulseState;
+}
+
+/** What the page names of one outdated server besides its versions. */
+export interface OutdatedServerFacts {
+  /** The host that runs the server ("Claude Code", "Codex"), `null` when unknown. */
+  readonly host: string | null;
+  /** The project of its working folder as the board names projects, `null` when none. */
+  readonly project: string | null;
+  /** The last part of its working folder, `~` for the home folder, `null` when unknown. */
+  readonly folder: string | null;
+  /** When its process started, an ISO instant, `null` when unknown. */
+  readonly started: string | null;
+}
+
+/**
+ * One server a check counted, as the page names it: what its mark holds,
+ * and for a mark of an earlier release, which holds none of the facts,
+ * what the process table tells (`outdated-facts.ts`).
+ */
+export interface OutdatedServerRow extends OutdatedServerFacts {
+  readonly pid: number;
+  /** The version the server runs. */
+  readonly running: string;
+  /** The version installed when it was refused. */
+  readonly installed: string;
+  /** When it was first refused, an ISO instant: the mark's time. */
+  readonly refused_at: string;
+}
+
+/** What a check found: the live refused servers, and whether the count is exact. */
+export interface OutdatedServerCount {
+  /** The marks that count, the unjudged live ones by their time. */
+  readonly count: number;
+  /**
+   * The servers counted, at most `OUTDATED_SERVERS_NAMED_MAX`, by
+   * project, folder and process id; fewer than {@link count} past that.
+   */
+  readonly servers: ReadonlyArray<OutdatedServerRow>;
+  /**
+   * True unless the check read the whole folder within its entry cap,
+   * judged every mark and met no deadline: the servers are then at least
+   * {@link count}, and unknown at zero.
+   */
+  readonly atLeast: boolean;
 }

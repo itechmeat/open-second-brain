@@ -36,7 +36,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter, readPageToReplace } from "../vault.ts";
 import { readGeneratedAt } from "./active.ts";
 import { readerRefView, type ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { storeRecordRefView } from "./store-record-visibility.ts";
@@ -62,7 +62,7 @@ import {
   BRAIN_PREFERENCE_STATUS,
   type BrainPreference,
 } from "../brain/types.ts";
-import { isoSecondAt } from "../paths/index.ts";
+import { isoSecondAt, withConfigFile } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import type { DeadEndEntry } from "../claims/index.ts";
 import type { RuleClaimsPort } from "./claims-port.ts";
@@ -426,6 +426,15 @@ function renderLessons(
   opts: RenderLessonsOptions,
   configPath: string,
 ): LessonsRender {
+  // Everything the render reads below follows the given configuration too.
+  return withConfigFile(configPath, () => renderUnderConfig(vault, opts, configPath));
+}
+
+function renderUnderConfig(
+  vault: string | null,
+  opts: RenderLessonsOptions,
+  configPath: string,
+): LessonsRender {
   // With no vault every memory path is vault-relative already, and the
   // events are judged against the store's records (design D14): a reader
   // with a scope never scores an event it could not see.
@@ -520,7 +529,7 @@ export function regenerateLessons(
     throw new TypeError("regenerateLessons requires the config path from host or entry code");
   }
   const now = opts.now ?? new Date();
-  const path = compiledDigestPath(vault, "lessons");
+  const path = compiledDigestPath(vault, "lessons", configPath);
   const rendered = renderLessons(
     vault,
     { now, generatedAt: isoSecondAt({ nowMs: now.getTime() }), policy: opts.policy },
@@ -530,8 +539,11 @@ export function regenerateLessons(
   const changed = existingBody === null || existingBody !== rendered.body.trim();
   if (changed) {
     // The device-local cache directory of a store-only machine may not exist yet.
-    if (digestsRenderedOnDemand(vault)) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, rendered.document);
+    const cached = vault === null || digestsRenderedOnDemand(vault, configPath);
+    if (cached) mkdirSync(dirname(path), { recursive: true });
+    // An unreadable cache is replaced, a page of the vault never (`regenerateActive`).
+    const [held] = cached ? parseFrontmatter(path) : readPageToReplace(path);
+    atomicWriteFileSync(path, keepHeldFieldsInText(held, rendered.document));
   }
   return { path, changed, counts: rendered.counts };
 }
@@ -548,7 +560,7 @@ export function renderLessonsForReader(
   opts: LessonsReaderOptions,
   configPath: string,
 ): LessonsRender {
-  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "lessons"));
+  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "lessons", configPath));
   const stampMs = generatedAt === null ? Number.NaN : Date.parse(generatedAt);
   const now = Number.isNaN(stampMs) ? new Date() : new Date(stampMs);
   return renderLessons(
@@ -573,10 +585,10 @@ export function lessonsDigestPathForRead(
   configPath: string,
   opts: RegenerateLessonsOptions,
 ): string {
-  if (vault !== null && !digestsRenderedOnDemand(vault)) return brainLessonsPath(vault);
+  if (vault !== null && !digestsRenderedOnDemand(vault, configPath)) return brainLessonsPath(vault);
   // The cached generation stands while a render at its own instant still
   // gives its body (see `activeDigestPathForRead`).
-  const path = compiledDigestPath(vault, "lessons");
+  const path = compiledDigestPath(vault, "lessons", configPath);
   const stamp = readGeneratedAt(path);
   const stampMs = stamp === null ? Number.NaN : Date.parse(stamp);
   // One read pass: the check render and a regeneration share one log read.

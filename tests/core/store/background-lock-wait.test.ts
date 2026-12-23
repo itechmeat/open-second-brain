@@ -42,7 +42,7 @@ import {
  */
 function tickClock(root: string, device: string, now: () => number = () => Date.now()): Hlc {
   const local = readClock(root, device) ?? HLC_ZERO;
-  return observeClock(root, device, sendHlc(local, now()), now);
+  return observeClock(root, device, sendHlc(local, now()), now)!;
 }
 import {
   acquireDirLock,

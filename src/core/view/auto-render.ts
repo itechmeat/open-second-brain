@@ -22,36 +22,34 @@
  *  - **Fail open.** Every failure of the pass is returned as
  *    `{ status: "error" }`, never thrown: a dream pass or a session start
  *    must not fail because the view could not be rendered. A caller that
- *    passes no pulse operations is refused by name before anything runs
- *    (`PulseViewOperationsError`): a missing host input is a wiring fault,
+ *    leaves out an operation the pass needs is refused by name before
+ *    anything runs (`ports.ts`): a missing host input is a wiring fault,
  *    not a render failure.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { readDeviceId, resolveAgentName, resolveVault, VIEW_TARGET_HOST } from "../config.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
-import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { purgeLostBoardHtml } from "../store/partition-leave.ts";
 import { inspectStore, openStore, type StoreHandle } from "../store/store-open.ts";
-import { runAutoTransition } from "../store-migration/auto-transition.ts";
-import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
+import { VIEW_AUTO_PASS_FILE, VIEW_AUTO_PASS_INTERVAL_MS, VIEW_STATE_DIR } from "./constants.ts";
+import type { BoardPageStep } from "../pulse/index.ts";
 import {
-  DEVICE_HOOK_AUDIT_DIR,
-  VIEW_AUTO_PASS_FILE,
-  VIEW_AUTO_PASS_INTERVAL_MS,
-  VIEW_STATE_DIR,
-} from "./constants.ts";
-import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
-import { requirePulseViewOperations } from "../pulse/view-operations.ts";
+  isMissingOperation,
+  requireBoardPageMembers,
+  requireViewAutoPorts,
+  type ViewAutoPorts,
+  type ViewPassHost,
+} from "./ports.ts";
 import { runViewPass, type ViewPassReport } from "./render.ts";
-import { resolveViewTarget } from "./target.ts";
 
 /** What started the pass. */
 export type AutoViewTrigger = "dream" | "session-start" | "worker";
 
-interface AutoViewPassOptions {
+interface AutoViewPassOptions extends ViewAutoPorts {
   readonly configPath?: string;
   /** Wall clock (default `Date.now`). */
   readonly now?: () => number;
@@ -63,8 +61,6 @@ interface AutoViewPassOptions {
    * progress stage there.
    */
   readonly onStart?: () => void;
-  /** The pulse board's view and launch operations, supplied by host or entry code. */
-  readonly pulse: PulseViewOperations;
 }
 
 /**
@@ -109,17 +105,26 @@ function throttled(store: StoreHandle, nowMs: number): boolean {
 }
 
 /** The opened store, or `null` when this machine does not use one. */
-function storeInUse(configPath: string | undefined): StoreHandle | null {
+function storeInUse(host: ViewPassHost, configPath: string | undefined): StoreHandle | null {
   const { root } = resolveConfiguredStoreRoot(configPath);
   if (inspectStore(root) === null) return null;
-  const device = readDeviceId(configPath);
+  const device = host.deviceId(configPath);
   if (device === null) return null;
   return openStore({ root, device });
 }
 
-/** One render pass for `options.trigger`; `null` when the store is not in use here. */
+/**
+ * One render pass for `options.trigger`; `null` when the store is not in use
+ * here. Every step runs under the config file the pass was given, those that
+ * ask for the default one included.
+ */
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
-  const pulse = requirePulseViewOperations(options.pulse, "runAutoViewPass");
+  return withConfigFile(options.configPath, () => autoViewPass(options));
+}
+
+function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
+  requireViewAutoPorts(options, "runAutoViewPass");
+  const { pulse, board, host, steps, rules, topics } = options;
   if (
     options.trigger !== "session-start" &&
     (options.boardPage as BoardPageStep | null | undefined) === undefined
@@ -129,16 +134,17 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
         "starts it, loaded when the page exists, or null when there is no page",
     );
   }
+  requireBoardPageMembers(options.boardPage ?? null, "runAutoViewPass");
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the
     // store is looked for: no store opens then (task-board, design D20.7).
     purgeLostBoardHtml(
       resolveConfiguredStoreRoot(options.configPath).root,
-      resolveVault(options.configPath),
-      VIEW_TARGET_HOST,
+      host.vault(options.configPath),
+      host.viewTargetHost,
     );
-    const store = storeInUse(options.configPath);
+    const store = storeInUse(host, options.configPath);
     if (store === null) return null;
     if (options.trigger === "session-start" && throttled(store, now())) {
       return { status: "throttled" };
@@ -148,12 +154,12 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     // stop it inside the hook's ceiling. Measured on the pass's own clock.
     options.onStart?.();
     const started = now();
-    const vault = resolveVault(options.configPath);
-    const agent = resolveAgentName(options.configPath);
+    const vault = host.vault(options.configPath);
+    const agent = host.agent(options.configPath);
     // A switched machine first imports late legacy writes of machines still
     // on an old release (task 2.4), so the view renders them too. It has
     // its own hourly throttle and never fails the render.
-    runAutoTransition({
+    steps.importLateWrites({
       store,
       vault,
       agent,
@@ -164,8 +170,8 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     // The import reads the whole store, shard by shard, and keeps little of
     // it; its garbage is collected before the render reads the store again,
     // or the pass's peak memory is the two reads together.
-    collectBetweenSteps();
-    const target = resolveViewTarget(store.root, options.configPath, vault);
+    steps.collectGarbage();
+    const target = host.viewTarget(store.root, options.configPath, vault);
     const budget = options.budgetMs;
     const report = runViewPass(store, {
       target: target?.dir ?? null,
@@ -173,6 +179,9 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
       vault,
       agent,
       pulse,
+      board,
+      rules,
+      topics,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
       ...(options.now !== undefined ? { now: options.now } : {}),
       ...(budget !== undefined
@@ -202,21 +211,8 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
     }
     return report;
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     return { status: "error", error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-/**
- * The device-local hook audit of this machine's store
- * (`<device state>/hook-audit`, design D14 item 1), or `null` when no
- * store is in use here. Never synced.
- */
-export function deviceHookAuditDir(configPath?: string): string | null {
-  try {
-    const store = inspectStore(resolveConfiguredStoreRoot(configPath).root);
-    return store === null ? null : join(deviceStateDirFor(store.storeId), DEVICE_HOOK_AUDIT_DIR);
-  } catch {
-    return null;
   }
 }
 

@@ -35,7 +35,7 @@ export interface TokenFootprintReport {
   readonly exceeded: boolean;
 }
 
-function sumDir(dir: string): { tokens: number; files: number } {
+function sumDir(dir: string, keep: (path: string) => boolean): { tokens: number; files: number } {
   // Non-recursive: each Brain bucket is structurally flat, and
   // counting recursively would double-count nested subdirs (e.g.
   // `inbox/processed/` is its own bucket and must not roll into
@@ -58,7 +58,7 @@ function sumDir(dir: string): { tokens: number; files: number } {
     } catch {
       continue;
     }
-    if (info.isDirectory()) continue;
+    if (info.isDirectory() || !keep(full)) continue;
     let raw: string;
     try {
       raw = readFileSync(full, "utf8");
@@ -76,8 +76,9 @@ function sumStorePages(
   vault: string,
   dir: string,
   storePagesIn: ComputeTokenFootprintOptions["storePagesIn"],
+  keep: (path: string) => boolean,
 ): { tokens: number; files: number } {
-  const pages = storePagesIn(vault, dir);
+  const pages = storePagesIn(vault, dir).filter((page) => keep(page.path));
   return {
     tokens: pages.reduce((sum, page) => sum + estimateTokens(page.text), 0),
     files: pages.length,
@@ -117,17 +118,24 @@ function resolveWarnThreshold(envValue: string | undefined): number {
   return TOKEN_WARN_THRESHOLD_DEFAULT;
 }
 
+/** The store pages that would sit in one legacy folder, each with the path it would have. */
+export type FootprintStorePages = (
+  vault: string,
+  dir: string,
+) => ReadonlyArray<{ readonly text: string; readonly path: string }>;
+
 export interface ComputeTokenFootprintOptions {
   readonly warnThreshold?: number;
   readonly envWarnThreshold?: string;
   /**
    * The caller is below local reach: the log bucket leaves out the events
-   * of the store's `private` partition. The page buckets are page
-   * aggregates and count every page. Default false.
+   * of the store's `private` partition. Default false.
    */
   readonly withholdsPrivate?: boolean;
+  /** May the caller see the page at this path? A refused page is not measured. Absent: all are. */
+  readonly pageVisible?: (path: string) => boolean;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: FootprintStorePages;
 }
 
 export function computeTokenFootprint(
@@ -144,6 +152,7 @@ export function computeTokenFootprint(
     ["log", dirs.log],
   ];
 
+  const keep = opts.pageVisible ?? (() => true);
   const byCategory: TokenFootprintCategory[] = [];
   let total = 0;
   let totalFiles = 0;
@@ -152,9 +161,9 @@ export function computeTokenFootprint(
   const fromStore = memoryFromStore(vault);
   for (const [name, path] of tracked) {
     let measured: { tokens: number; files: number };
-    if (!fromStore) measured = sumDir(path);
+    if (!fromStore) measured = sumDir(path, keep);
     else if (name === "log") measured = sumStoreLog(vault, opts.withholdsPrivate === true);
-    else measured = sumStorePages(vault, path, opts.storePagesIn);
+    else measured = sumStorePages(vault, path, opts.storePagesIn, keep);
     const { tokens, files } = measured;
     byCategory.push({ name, tokens, files });
     total += tokens;
@@ -180,7 +189,7 @@ export function computeTokenFootprint(
         continue;
       }
       if (info.isDirectory()) continue;
-      if (!name.endsWith(".md")) continue;
+      if (!name.endsWith(".md") || !keep(full)) continue;
       let raw: string;
       try {
         raw = readFileSync(full, "utf8");

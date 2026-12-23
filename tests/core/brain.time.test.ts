@@ -6,7 +6,8 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStamp, isoDate, isoSecond, relativeAge } from "../../src/core/brain/time.ts";
+import { compactRunStampAt, isoDateAt, isoSecondAt } from "../../src/core/paths/index.ts";
 import { lexCode } from "../helpers/source-lexer.ts";
 import { SOURCE_SCAN_BUDGET_MS } from "../helpers/source-scan-timeout.ts";
 
@@ -64,6 +65,17 @@ describe("isoSecond", () => {
     expect(isoSecond()).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
 
+  test("agrees with the form that takes the observation time, for every instant a run may start at", () => {
+    for (const text of [
+      "2026-05-29T12:00:00Z",
+      "2026-12-31T23:59:59.999Z",
+      "1970-01-01T00:00:00.001Z",
+    ]) {
+      const at = new Date(text);
+      expect(isoSecondAt({ nowMs: at.getTime() })).toBe(isoSecond(at));
+    }
+  });
+
   /**
    * a-label-is-not-a-boundary, U12: the secret-custody store carried its
    * own character-identical copy of this function. Two copies of a
@@ -76,4 +88,13 @@ describe("isoSecond", () => {
   test("is the tree's only definition", () => {
     expect(declarationSites("isoSecond")).toEqual([join("core", "paths", "time.ts")]);
   });
+});
+
+test("the forms of a supplied instant equal the forms that take a date", () => {
+  for (const nowMs of [0, 1, 999, Date.UTC(2024, 1, 29, 23, 59, 59, 999), Date.UTC(2026, 11, 31)]) {
+    const date = new Date(nowMs);
+    expect(isoSecondAt({ nowMs })).toBe(isoSecond(date));
+    expect(isoDateAt({ nowMs })).toBe(isoDate(date));
+    expect(compactRunStampAt({ nowMs })).toBe(compactRunStamp(date));
+  }
 });

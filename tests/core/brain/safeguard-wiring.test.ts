@@ -25,6 +25,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
+import { laneRunPlaces } from "../../helpers/upkeep-ports.ts";
 
 const { discoverBridges, detectCommunities } = await openLinkGraph().groups(
   "bridges",
@@ -117,6 +118,7 @@ describe("maintenance lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: new Date("2026-06-05T03:00:00Z"),
         holder: "test@1",
         force: true,
@@ -149,6 +151,7 @@ describe("maintenance lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: new Date("2026-06-05T03:00:00Z"),
         holder: "test@1",
         force: true,

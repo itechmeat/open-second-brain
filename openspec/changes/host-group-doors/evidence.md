@@ -4,7 +4,7 @@ Runs on scratch homes and vaults only. A disabled-behaviour run changes the name
 
 ## Loads of the base
 
-Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows are the limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised.
+Files under `src/` that one fresh process resolves, traced on the base of the first pull request before its first change. The first fourteen rows were the first limits of the load test in `tests/cli/install-verb.test.ts`; the test stands there because that file starts the command line already. A limit is never raised. The limits are now the lower figures of the head in "Loads beside the doors of the dream and the topics".
 
 | Route | Files | Exit |
 | --- | --- | --- |
@@ -70,9 +70,75 @@ Every command, tool and transport of Decision 6, on the base that holds the merg
 | `o2b setup --apply` of one target | 1570 | 1552 |
 | `o2b doctor selftest` | 391 | 376 |
 
-The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the twelve that the load comparison asks for.
+The files a route loads now and did not load before are doors and openers, the four files of the policy door, and at a transport over HTTP the files of the secrets door with `core/strings.ts`. All are in the table of Decision 6. `accepted-loads.json` holds the thirteen that the load comparison asks for.
 
 The comparison of what the installer writes ran for all ten adapters in this order: plan, apply, second apply, check of one target, check of all, update, plan of the removal, removal. Printed text, bytes, modes and links are the same on both sides.
+
+## Loads beside the upkeep door
+
+Traced again after the search module and the upkeep door were joined. The base is the tree with both and without this change. Each route ran in a fresh process on its own copy of one scratch vault. No route grew. The limits of the host routes, the commands, the tools and the hooks were set to the figures of the head.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version`, `setup --help` | 122 | 122 |
+| `o2b doctor` | 244 | 238 |
+| `o2b doctor --readiness` | 485 | 480 |
+| `o2b doctor selftest` | 376 | 371 |
+| `o2b install`, its check, one target | 489 | 474 |
+| `o2b install --target cursor --apply --yes` | 519 | 499 |
+| `o2b uninstall --target cursor` without an installation | 490 | 475 |
+| `o2b setup` of one target, plan | 497 | 482 |
+| `o2b setup --apply` of one target | 1484 | 1472 |
+| `o2b update` | 719 | 708 |
+| `o2b onboarding` | 564 | 555 |
+| `o2b status` | 561 | 553 |
+| `o2b aider --help` | 281 | 276 |
+| `o2b brain settings list` | 347 | 341 |
+| `o2b brain pulse --json` | 459 | 453 |
+| `o2b brain note-history` of an absent note | 296 | 290 |
+| `o2b brain init` of an existing store | 505 | 496 |
+| `o2b brain upgrade`, plan | 504 | 494 |
+| `o2b brain board` | 473 | 465 |
+| `o2b mcp token list` | 355 | 277 |
+| MCP over standard input | 1496 | 1488 |
+| the same, writer scope | 1471 | 1463 |
+| the tool `brain_note_history` | 1414 | 1409 |
+| the tool `brain_codegraph_report` | 1413 | 1411 |
+| the tool `brain_status` | 1461 | 1456 |
+
+The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged. The routes over HTTP and the watch were not traced again.
+
+The ownership statement has one point where both changes meet. The correction opens what the statement needs before the first write, and the statement itself now opens the secrets door for a key that is a reference. That late load cannot lose the receipt of an install: a failure is reported as a check that could not run.
+
+## Loads beside the doors of the dream and the topics
+
+Traced again after both doors were joined with this change. The base is the tree with the two doors and without this change. Each route ran in a fresh process on its own copy of one scratch vault. Of the 333 routes, hooks and tools that the load tests trace, none loads more files than on the base or than on this change before the join, and the limits are set to the figures of the head.
+
+| Route | Base | Head |
+| --- | --- | --- |
+| `o2b --version` | 122 | 122 |
+| `o2b doctor` | 244 | 238 |
+| `o2b doctor --readiness` | 485 | 480 |
+| `o2b install`, its check, one target | 484 | 469 |
+| `o2b install --target cursor --apply --yes` | 514 | 494 |
+| `o2b uninstall --target cursor` without an installation | 485 | 470 |
+| `o2b setup` of one target, plan | 492 | 477 |
+| `o2b update` | 710 | 693 |
+| `o2b onboarding` | 563 | 554 |
+| `o2b status` | 560 | 552 |
+| `o2b aider --help` | 281 | 276 |
+| `o2b brain settings list` | 343 | 337 |
+| `o2b brain pulse --json` | 454 | 448 |
+| `o2b brain note-history` of an absent note | 296 | 290 |
+| `o2b init` without a vault, a new store or an existing one | 562 | 557 |
+| `o2b init` with a vault, a new store or an existing one | 612 | 607 |
+| `o2b brain init` without a vault | 500 | 493 |
+| `o2b brain init` with a vault | 500 | 478 |
+| `o2b store init` | 519 | 511 |
+
+The claim of the dream now comes from the door of the dream. `o2b brain init` opens it only without a vault, because only then does it create a store. The text the six forms of the last five rows print is the same on both sides.
+
+The comparison of the load points against that base reports nothing beyond `accepted-loads.json`, which is unchanged.
 
 ## Promises and the tests that hold them
 
@@ -87,8 +153,8 @@ The comparison of what the installer writes ran for all ten adapters in this ord
 | Install: a second apply, a check, the user's entries, a malformed configuration | `tests/contract/install-promises.test.ts`, which names the tests of the other promises |
 | Serving: a transport without its operations refuses | `tests/mcp/transport-contract.test.ts` |
 | Serving: the door loads no transport | `tests/cli/entry-lazy.test.ts` |
-| Serving: an unknown profile is refused | `tests/mcp/profiles.test.ts` |
-| Serving: a foreign host and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
+| Serving: an unknown profile is refused | `tests/cli/mcp-scope-arg.test.ts`; `tests/mcp/profiles.test.ts` holds that the name is reported |
+| Serving: a foreign host on a loopback bind and an open bind without a credential are refused | `tests/mcp/http-transport.test.ts` |
 | Serving: an unreadable token map refuses callers and the shared key still answers; a token of one vault is none for another | `tests/mcp/http-token-auth.test.ts` |
 
 The record of installs in the vault takes the time of a second run for aider, generic, grok and pi; the specification says so. A malformed configuration is refused by the adapters of JSON hosts only. The files of grok and aider are not judged, because the built-in parsers refuse files these hosts load; the change `index-dates-and-host-config` holds the comparison.

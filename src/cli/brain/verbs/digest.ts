@@ -1,7 +1,14 @@
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
+import "../../../core/maintenance/board-dream-work.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
-import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";
+import {
+  captureReportDelta,
+  renderReportDelta,
+  reportSnapshotsEnabled,
+} from "../../../core/brain/report-snapshot.ts";
 import { isoDate } from "../../../core/brain/time.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { renderDigest, type RenderDigestOptions } from "../../../core/delivery/digest.ts";
 import {
   brainVerbContext,
@@ -52,6 +59,11 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     const until = untilDate ?? new Date();
     sinceDate = new Date(until.getTime() - windowDays * 24 * 60 * 60 * 1000);
   }
+  const { openTopics } = await import("../../../core/topics/index.ts");
+  const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
+    await openTopics().review();
+  const { openDream } = await import("../../../core/dream/index.ts");
+  const { dreamWorkOperation } = await openDream().queue();
   const opts: RenderDigestOptions = {
     policy: {
       ...(await openRulePolicy()),
@@ -59,6 +71,12 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
       ...(await mergedLinkOperations()),
     },
     storePagesIn,
+    topicReview: {
+      readTopicReview,
+      renderTopicReview,
+      dreamWorkOperation,
+      ...(await loadTopicReviewOperations()),
+    },
     ...(sinceDate ? { since: sinceDate } : {}),
     ...(untilDate ? { until: untilDate } : {}),
     format: flags["json"] ? "json" : "markdown",
@@ -66,12 +84,14 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
     ...(config !== undefined ? { configPath: config } : {}),
     // The CLI's text is read by a person (change task-board, review of WP12, ruling 4).
     boardReader: "person",
+    boardStore: await boardStoreSource(config),
   };
 
   let result;
   try {
     result = renderDigest(vault, opts, defaultConfigPath());
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return fail(`digest failed: ${(exc as Error).message ?? exc}`);
   }
 
@@ -80,20 +100,24 @@ export async function cmdBrainDigest(argv: string[]): Promise<number> {
   // Dual-output (t_00eece5d): snapshot the structured JSON digest and
   // report the run-over-run delta when report snapshots are enabled.
   let delta = null;
-  const digestDate = isoDate(untilDate ?? new Date());
-  const jsonContent = flags["json"]
-    ? result.content
-    : renderDigest(vault, { ...opts, format: "json" }, defaultConfigPath()).content;
-  try {
-    delta = captureReportDelta(
-      vault,
-      "digest",
-      digestDate,
-      JSON.parse(jsonContent),
-      config ? { configPath: config } : {},
-    );
-  } catch {
-    // Snapshots are observability, not correctness.
+  // The structured form is a second digest of the same window, so it is
+  // built only for a snapshot that will be written.
+  if (reportSnapshotsEnabled(config)) {
+    const digestDate = isoDate(untilDate ?? new Date());
+    const jsonContent = flags["json"]
+      ? result.content
+      : renderDigest(vault, { ...opts, format: "json" }, defaultConfigPath()).content;
+    try {
+      delta = captureReportDelta(
+        vault,
+        "digest",
+        digestDate,
+        JSON.parse(jsonContent),
+        config ? { configPath: config } : {},
+      );
+    } catch {
+      // Snapshots are observability, not correctness.
+    }
   }
 
   if (flags["json"] && delta !== null) {

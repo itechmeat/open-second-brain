@@ -35,7 +35,7 @@ import {
   type StoreResources,
 } from "../store-engine/index.ts";
 import { storeIdsAt } from "./relocation-target.ts";
-import { nativeStorePath, storesStateDir } from "./store-paths.ts";
+import { nativeStorePath, storesStateDir, type StateDirs } from "./store-paths.ts";
 
 /** The legacy default resource object: floors and the verified-prefix memory of this process. */
 let legacyResources: StoreResources = createStoreResources();
@@ -58,16 +58,21 @@ export function renewLegacyStoreResources(): void {
   rootFloors = new Map();
 }
 
-/** The store a floor of the store at `storeRoot` belongs to, or `null` when it names no one id. */
+/**
+ * The store a floor of the store at `storeRoot` belongs to, or `null` when it
+ * names no one id. `dirs` names the state folders (default: this process's),
+ * here and below.
+ */
 export function legacyFloorStore(
   storeRoot: string,
+  dirs?: StateDirs,
 ): { readonly root: string; readonly storesStateDir: string; readonly storeId: string } | null {
   const root = nativeStorePath(storeRoot);
   const ids = [...storeIdsAt(root)];
   if (ids.length !== 1 || !isUlid(ids[0])) return null;
   return {
     root,
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(dirs)),
     storeId: ids[0],
   };
 }
@@ -84,9 +89,9 @@ export function noteRootClock(root: string, clock: Hlc): void {
 }
 
 /** Record that a record stamped `clock` was read from the store at `storeRoot`. */
-export function noteObservedClock(storeRoot: string, clock: Hlc): void {
+export function noteObservedClock(storeRoot: string, clock: Hlc, dirs?: StateDirs): void {
   noteRootClock(nativeStorePath(storeRoot), clock);
-  const store = legacyFloorStore(storeRoot);
+  const store = legacyFloorStore(storeRoot, dirs);
   if (store !== null) noteEngineFloor(legacyResources, store, clock);
 }
 
@@ -95,9 +100,9 @@ export function noteObservedClock(storeRoot: string, clock: Hlc): void {
  * null: the newer of the floor kept by root and the floor the legacy
  * default resource object holds for the store the root names now.
  */
-export function observedClockFloor(storeRoot: string): Hlc | null {
+export function observedClockFloor(storeRoot: string, dirs?: StateDirs): Hlc | null {
   const byRoot = rootFloors.get(nativeStorePath(storeRoot)) ?? null;
-  const store = legacyFloorStore(storeRoot);
+  const store = legacyFloorStore(storeRoot, dirs);
   const byStore = store === null ? null : engineFloor(legacyResources, store);
   if (byRoot === null) return byStore;
   return byStore === null ? byRoot : maxHlc(byRoot, byStore);

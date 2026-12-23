@@ -244,7 +244,14 @@ const FIXTURE_OPENERS = {
   "brain/link-graph": "openLinkGraph",
   "decision-model": "openDecisionModel",
   search: "openSearch",
+  board: "openBoard",
+  dream: "openDream",
+  topics: "openTopics",
+  upkeep: "openUpkeep",
   "project-history": "openProjectHistory",
+  "store-migration": "openStoreMigration",
+  "brain/doctor": "openDoctor",
+  install: "openInstall",
 } as const;
 /** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
 const FIXTURE_DOORS = [
@@ -255,7 +262,14 @@ const FIXTURE_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "board",
+  "dream",
+  "topics",
+  "upkeep",
   "project-history",
+  "store-migration",
+  "brain/doctor",
+  "install",
 ] as const;
 /** The doors whose groups the census follows once a reachable module loads them. */
 const BY_GROUP_DOORS = [
@@ -264,7 +278,14 @@ const BY_GROUP_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "board",
+  "dream",
+  "topics",
+  "upkeep",
   "project-history",
+  "store-migration",
+  "brain/doctor",
+  "install",
 ] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
 /** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */
@@ -1595,6 +1616,65 @@ await helper(vault, rules);`),
         "the link graph ports name RulesSignalsGroup in a form the census does not follow",
       );
     }
+  });
+
+  test("an operation named by the upkeep ports, on the name operations too, is the function its door forwards", () => {
+    const scan = (ports: string, beside: Record<string, string> = {}): CensusSite[] =>
+      scanCensus(
+        tree({
+          ...beside,
+          ...rulesTree(
+            [
+              'import { save } from "../core/upkeep/save.ts";',
+              handleBody(
+                [
+                  'const rules = await (await import("../core/rules/index.ts")).openRules().signals();',
+                  "rules.storeSignal();",
+                  "save(vault, {});",
+                ].join("\n"),
+              ),
+            ].join("\n"),
+          ),
+          "src/core/upkeep/ports.ts": ports,
+          "src/core/upkeep/save.ts": [
+            "export function save(vault: string, opts: { operations: any }): void {",
+            "  opts.operations.writeSignal(vault);",
+            "  const { mirrorSignal } = opts.operations;",
+            "  mirrorSignal(vault);",
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      );
+    const named = scan(
+      [
+        'export type SavePort = Pick<RulesGroupsOf<"signals">, "writeSignal"> &',
+        '  Pick<RulesMirrorGroup, "mirrorSignal">;',
+        "",
+      ].join("\n"),
+    );
+    const unnamed = scan("export type SavePort = object;\n");
+    for (const key of [SIGNAL_KEY, MIRROR_KEY]) {
+      expect([key, handlersIn(named, key)]).toEqual([key, ["handle"]]);
+      expect([key, handlersIn(unnamed, key)]).toEqual([key, []]);
+    }
+    expect(() => scan('export type SavePort = Pick<RulesSignalsGroup, "absent">;\n')).toThrow(
+      'the upkeep port member "absent" names nothing its door forwards',
+    );
+    // A whole group is read from its declaration in the opener; one it does not hold is refused.
+    expect(() => scan("export type SavePort = RulesAbsentGroup;\n")).toThrow(
+      "the opener of rules declares RulesAbsentGroup in a form the census does not follow",
+    );
+    expect(() => scan('export type SavePort = RulesGroupsOf<"signals" | "mirror">;\n')).toThrow(
+      "the upkeep ports name RulesGroupsOf in a form the census does not follow",
+    );
+    // A port declared beside its operation counts as one of `ports.ts` does.
+    const beside = scan("export type SavePort = object;\n", {
+      "src/core/upkeep/hygiene/port.ts":
+        'export type NearPort = Pick<RulesSignalsGroup, "writeSignal">;\n',
+    });
+    expect(handlersIn(beside, SIGNAL_KEY)).toEqual(["handle"]);
+    expect(handlersIn(beside, MIRROR_KEY)).toEqual([]);
   });
 
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {

@@ -49,6 +49,9 @@ import {
 } from "../../../src/core/snapshots/snapshot.ts";
 import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { dream } from "../../helpers/dream.ts";
+import { brainFiles, makeTreeBrain, memoryPages, PASS_AT } from "../../helpers/dream-tree-brain.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
+import { changedPaths } from "../../helpers/vault-digest.ts";
 import { isFileAlreadyExists } from "../../../src/core/fs-atomic.ts";
 import { brainDirs, validateRunId } from "../../../src/core/brain/paths.ts";
 import { snapshotPath } from "../../../src/core/state/machine-state-paths.ts";
@@ -486,6 +489,55 @@ describe("an unusable Brain/.snapshots is diagnosed, not laddered past", () => {
     expect(thrown).toBeDefined();
     expect((thrown as Error).message).toContain(path);
     expect((thrown as Error).message).not.toMatch(/could not reserve a unique snapshot run id/);
+  });
+});
+
+describe("a pass whose snapshot fails changes no rule and no signal", () => {
+  /** Run a pass that has a rule to write and whose snapshot fails in `breakIt`. */
+  function failedPass(breakIt: (snapshots: string) => () => void): void {
+    const brain = makeTreeBrain("unsnapped");
+    const pages = memoryPages(brain.vault);
+    const before = brainFiles(brain.vault);
+    const target = brainDirs(brain.vault).snapshots;
+    rmSync(target, { recursive: true, force: true });
+    const mend = breakIt(target);
+    try {
+      expect(() => dream(brain.vault, { now: PASS_AT, configPath: brain.configPath })).toThrow();
+    } finally {
+      mend();
+    }
+    try {
+      expect(memoryPages(brain.vault)).toEqual(pages);
+      expect(changedPaths(before, brainFiles(brain.vault))).toEqual([]);
+      // The brain was fit for a pass: only the snapshot stood in its way.
+      const run = dream(brain.vault, { now: PASS_AT, configPath: brain.configPath });
+      expect(run.new_unconfirmed).toEqual(["pref-unsnapped"]);
+    } finally {
+      brain.cleanup();
+    }
+  }
+
+  test("the folder of the snapshots cannot be made", () => {
+    failedPass((snapshots) => {
+      writeFileSync(snapshots, "not a directory\n");
+      return () => rmSync(snapshots);
+    });
+  });
+
+  // On Windows the archive is written in process and starts no `tar`.
+  test.skipIf(IS_WINDOWS)("the archive breaks off part way", () => {
+    failedPass(() => {
+      const bin = mkdtempSync(join(tmpdir(), "o2b-broken-tar-"));
+      writeFileSync(join(bin, "tar"), "#!/bin/sh\nprintf 'half an archive'\nexit 2\n", {
+        mode: 0o755,
+      });
+      const savedPath = process.env["PATH"];
+      process.env["PATH"] = `${bin}:${savedPath}`;
+      return () => {
+        process.env["PATH"] = savedPath;
+        rmSync(bin, { recursive: true, force: true });
+      };
+    });
   });
 });
 

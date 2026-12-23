@@ -41,13 +41,12 @@ import {
   readSelfHealUpgradeFailure,
   recordSelfHealUpgradeFailure,
   releaseSelfHealUpgradeLock,
+  upgradePlace,
   selfHealUpgradeBackoffActive,
   stampSelfHealUpgradeLock,
 } from "./self-heal-upgrade-state.ts";
-import {
-  SELF_HEAL_UPGRADE_OUTCOME,
-  type SelfHealUpgradeOutcome,
-} from "../store-migration/upgrade-state.ts";
+import type { SelfHealUpgradeOutcome } from "../store-migration/index.ts";
+import { SELF_HEAL_UPGRADE_OUTCOME } from "../store-migration/upgrade-state.ts";
 
 /** Metrics surface the worker's applied and failed attempts go to. */
 export const SELF_HEAL_UPGRADE_SURFACE = "self_heal_upgrade";
@@ -162,7 +161,7 @@ function vaultGone(vault: string): boolean {
 
 function attempt(vault: string, now: Date, configPath: string | undefined): SelfHealUpgradeRun {
   if (vaultGone(vault)) return run(SELF_HEAL_UPGRADE_OUTCOME.notInitialized);
-  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault), now)) {
+  if (selfHealUpgradeBackoffActive(readSelfHealUpgradeFailure(vault, upgradePlace()), now)) {
     return run(SELF_HEAL_UPGRADE_OUTCOME.backoff);
   }
   const started = performance.now();

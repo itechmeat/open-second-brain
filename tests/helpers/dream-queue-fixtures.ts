@@ -14,12 +14,19 @@
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
 import {
+  dreamWorkOperation,
   registerDreamWorkOperation,
   type DreamWorkContext,
   type DreamWorkOperation,
 } from "../../src/core/dream/queue/operations.ts";
 import { dreamWorkInputHash } from "../../src/core/dream/queue/records.ts";
 import type { DreamWorkItem } from "../../src/core/dream/queue/fold.ts";
+
+/** The functions of the queue a hand-made context of an operation carries, as the queue fills them. */
+export const TEST_WORK: DreamWorkContext["work"] = { dreamWorkInputHash };
+
+/** The registered operation of a name, for a test that calls one by hand. */
+export { dreamWorkOperation };
 
 export const FIXTURE_CLOSED = "fixture-closed";
 export const FIXTURE_TEXT = "fixture-text";

@@ -8,8 +8,8 @@
  * them. Every case pins the edges measured on the base, edge for edge, so
  * the suite is green on the base and a case goes red as soon as an edge is
  * added or comes back; each cut shrinks the list of its case until the list
- * is empty. Case 6 also characterises the move of `device-config.ts`: no
- * file outside the migration unit imports it, and since
+ * is empty. Case 6 also characterises the move of `device-config.ts`: the
+ * composer of the migration's operations alone imports it, and since
  * `core/store-migration` already reaches `core/machine`, moving it to the
  * host row adds no direction proposal.
  */
@@ -58,7 +58,7 @@ const PULSE_PAGE_FILES: ReadonlyArray<string> = [
 
 const REMOVAL_MARKER = "src/core/store/removal-marker.ts";
 const LEGACY_KEPT = "src/core/store/legacy-kept.ts";
-const OWNER_ONLY_COPY = "src/core/brain/secrets/owner-only-copy.ts";
+const OWNER_ONLY_COPY = "src/core/brain/secrets/owner-copy.ts";
 const DEVICE_CONFIG = "src/core/runtime/device-config.ts";
 
 /** The one list of the twenty-two paths the combined relocation moves. */
@@ -92,9 +92,7 @@ const valueEdge = (from: string, to: string): SeamEdge => ({
  * edges of `buildGraph` and the `require()` literal. An
  * edge that is added or comes back fails its case; a cut that removes an
  * edge takes it out of its list here, and the list of a finished case is
- * `[]`. Cases 1 to 5 are empty after the board, pulse board, view and
- * migration cuts; case 6 keeps its three edges by design, since
- * `device-config.ts` is not cut.
+ * `[]`. Every case is empty.
  */
 const KNOWN = {
   /** Case 1: empty, the five edges of the board are cut. */
@@ -109,12 +107,8 @@ const KNOWN = {
   >,
   /** Case 5: no owner-only copy edge to a host row file remains. */
   ownerCopy: [] as Array<SeamEdge & { readonly module: string | null }>,
-  /** Case 6: the three migration files that import the device configuration. */
-  deviceConfig: [
-    valueEdge("src/core/store-migration/migrate.ts", DEVICE_CONFIG),
-    valueEdge("src/core/store-migration/outcome.ts", DEVICE_CONFIG),
-    valueEdge("src/core/store-migration/rollback.ts", DEVICE_CONFIG),
-  ],
+  /** Case 6: no migration file imports the device configuration, the caller hands its operation in. */
+  deviceConfig: [] as SeamEdge[],
 };
 
 /**
@@ -288,12 +282,12 @@ describe("the relocation seams on the source tree", () => {
     expect(bad).toEqual(KNOWN.ownerCopy);
   });
 
-  test("case 6: the three migration files that import device-config.ts stay pinned, no file outside the unit imports it, and moving it to the host row adds no direction proposal", () => {
+  test("case 6: no migration file imports device-config.ts, the composer of the operations alone does, and moving it to the host row adds no direction proposal", () => {
     expect(REAL.edges.filter(isDeviceConfigSeam)).toEqual(KNOWN.deviceConfig);
     const outside = REAL.edges.filter(
       (edge) => edge.to === DEVICE_CONFIG && !edge.from.startsWith("src/core/store-migration/"),
     );
-    expect(outside).toEqual([]);
+    expect(outside).toEqual([valueEdge("src/cli/store-migration-host.ts", DEVICE_CONFIG)]);
     const moved = "src/core/runtime/device-config.ts";
     const mapPath = (path: string): string => (path === DEVICE_CONFIG ? moved : path);
     const movedGraph: ModuleGraph = {

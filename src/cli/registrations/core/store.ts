@@ -128,4 +128,18 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
       ],
     ),
   },
+  {
+    parent: "store",
+    position: 6,
+    node: command(
+      "clock",
+      "Set this device's saved clock again when its file is damaged",
+      [flag("config", "string"), flag("json", "boolean")],
+      [
+        command("restore", "Set a damaged saved clock from the records on this machine", [
+          flag("force", "boolean"),
+        ]),
+      ],
+    ),
+  },
 ];

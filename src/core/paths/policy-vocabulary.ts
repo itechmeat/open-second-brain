@@ -680,3 +680,251 @@ export const MINED_KEY_MAX_LENGTH = 200;
 
 /** The refusal code every vault-adapter surface uses without a vault. */
 export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";
+
+// ----- Settings of the task board -------------------------------------------
+
+// The board, the settings registry of policy and the settings tool read this
+// table. An integer setting without a stated range is a positive integer.
+
+/** One shared setting of the board. */
+export interface BoardSetting {
+  readonly key: string;
+  readonly default: string | number;
+  /** The allowed values of a switch. */
+  readonly values?: ReadonlyArray<string>;
+  /** The inclusive range of an integer. */
+  readonly min?: number;
+  readonly max?: number;
+}
+
+const BOARD_SWITCH = Object.freeze(["on", "off"]);
+
+/** The eleven shared settings of design D14 with their defaults and ranges. */
+export const BOARD_SETTINGS: ReadonlyArray<BoardSetting> = Object.freeze([
+  { key: "board.capture", default: "on", values: BOARD_SWITCH },
+  { key: "board.session_cards", default: 3, min: 0, max: 3 },
+  { key: "board.vault_board", default: "off", values: BOARD_SWITCH },
+  { key: "board.vault_notes", default: "on", values: BOARD_SWITCH },
+  { key: "board.vault_cap", default: 300, min: 50, max: 1000 },
+  { key: "board.obligation_lead_days", default: 7, min: 1 },
+  { key: "board.due_soon_days", default: 3, min: 1 },
+  { key: "board.inbox_expiry_days", default: 30, min: 1 },
+  { key: "board.quiet_days", default: 30, min: 1 },
+  { key: "board.done_window_days", default: 14, min: 1 },
+  { key: "board.trigger_daily_cap", default: 3, min: 1 },
+]);
+
+/** The default of `board.inbox_expiry_days`, the fold's expiry threshold when none is given. */
+export const BOARD_INBOX_EXPIRY_DAYS_DEFAULT = 30;
+
+// ----- Daily pass ------------------------------------------------------------
+
+/** The units of dream work that are provably runnable on their own. */
+export const DREAM_STEP = Object.freeze({
+  scan: "scan",
+  healEnrich: "heal-enrich",
+} as const);
+
+export type DreamStep = (typeof DREAM_STEP)[keyof typeof DREAM_STEP];
+
+/** Canonical order the refusal message lists the runnable steps in. */
+export const DREAM_STEP_RUNNABLE: ReadonlyArray<DreamStep> = Object.freeze([
+  DREAM_STEP.scan,
+  DREAM_STEP.healEnrich,
+]);
+
+/**
+ * Gate names an operator may override, keyed by the field they set on
+ * the overrides of one run. Deliberately closed: a general config
+ * overlay would let any resolved key be replaced for one run, which is
+ * far more surface than the single boolean switch that motivated this.
+ */
+export const DREAM_GATE = Object.freeze({
+  healEnrich: "heal_enrich",
+} as const);
+
+export type DreamGateName = (typeof DREAM_GATE)[keyof typeof DREAM_GATE];
+
+/** Canonical order every refusal lists the known gates in. */
+export const DREAM_GATE_NAMES: ReadonlyArray<DreamGateName> = Object.freeze([
+  DREAM_GATE.healEnrich,
+]);
+
+/** The error code of a live pass refused on a device that is not the owner. */
+export const DREAM_NOT_OWNER_CODE = "dream_not_owner";
+
+/** The code a staged action answers with while windows are behind. */
+export const DREAM_REPLAY_BEHIND_CODE = "dream_replay_behind";
+
+/** New facts since the last rollup that trigger a fact -> rollup step. */
+export const DEFAULT_FACT_ROLLUP_THRESHOLD = 20;
+/** New fact-rollups since the last rollup that trigger a rollup -> identity step. */
+export const DEFAULT_ROLLUP_IDENTITY_THRESHOLD = 5;
+
+/** How alike two rules read before the digest suggests to merge them, and the floor of a cross-topic promotion. */
+export const JACCARD_MERGE_SUGGEST_THRESHOLD = 0.6;
+
+// ----- Brain settings --------------------------------------------------------
+
+/** Schema versions this build understands. Bump on incompatible changes. */
+export const BRAIN_CONFIG_SUPPORTED_VERSIONS: ReadonlyArray<number> = [1];
+
+// ----- Hygiene detectors -----------------------------------------------------
+
+/** Every hygiene detector a scan knows, in the order a scan runs them. */
+export const HYGIENE_DETECTOR_IDS = [
+  "conflicts",
+  "dedup",
+  "document-dedup",
+  "freshness",
+  "usefulness",
+  "slug-collisions",
+  "tags",
+  "frontmatter-tags",
+  "capture-scope",
+] as const;
+
+export type HygieneDetectorId = (typeof HYGIENE_DETECTOR_IDS)[number];
+
+/**
+ * Detectors included when a scan requests NO explicit subset - the
+ * default sweep. Distinct from {@link HYGIENE_DETECTOR_IDS}: a detector
+ * can be registered (valid subset member, wired into the scan) yet kept
+ * OUT of the default sweep when it is too noisy to run uninvited. One
+ * mechanism, two explicit policies: `slug-collisions` is default-on
+ * (fires only on actual same-stem groups), `tags` is opt-in (noisy on
+ * vaults that tag loosely), `frontmatter-tags` is opt-in for the same
+ * reason (legacy vaults with hand-written frontmatter are exactly the
+ * vaults that hold malformed entries), and further noisy detectors
+ * register as opt-in by staying out of this list. `capture-scope` is
+ * default-on: it fires only on retrievable knowledge whose every
+ * source is url-only. `document-dedup` is opt-in: its remediation is
+ * the destructive-class `retire` action, so a vault asks for it
+ * explicitly rather than finding retirement candidates in every
+ * uninvited sweep.
+ *
+ * Members are compile-checked against the registered tuple; a registered
+ * id missing here is simply default-off, never an error.
+ */
+export const DEFAULT_SCAN_IDS: ReadonlyArray<HygieneDetectorId> = Object.freeze([
+  "conflicts",
+  "dedup",
+  "freshness",
+  "usefulness",
+  "slug-collisions",
+  "capture-scope",
+]);
+
+export function isHygieneDetectorId(value: unknown): value is HygieneDetectorId {
+  return (
+    typeof value === "string" && (HYGIENE_DETECTOR_IDS as ReadonlyArray<string>).includes(value)
+  );
+}
+
+// ----- Maintenance lane ------------------------------------------------------
+
+/**
+ * The names of the heavy passes the maintenance lane dispatches, in the
+ * order the surfaces register their tasks and the order a refusal lists
+ * them. The lane itself runs them stale-first, so this is a vocabulary,
+ * not a schedule. Each is also the name of an operation with a safeguard
+ * budget, which `LANE_TASK` of the lane binds and
+ * `tests/mcp/maintenance-parity-census.test.ts` compares.
+ */
+export const LANE_TASKS = Object.freeze([
+  "dream",
+  "reindex",
+  "bridges",
+  "clusters",
+  "relink",
+] as const);
+
+export type LaneTask = (typeof LANE_TASKS)[number];
+
+/** Default busy gate: this many queries in the window means busy. */
+export const MAINTENANCE_BUSY_THRESHOLD = 5;
+/** Default busy lookback window in minutes. */
+export const MAINTENANCE_BUSY_MINUTES = 10;
+/**
+ * Ceilings for the two busy-gate knobs, beside the defaults they bound
+ * rather than in whichever surface first needed them.
+ *
+ * A day is the longest lookback that still describes "recent interactive
+ * use"; past that the gate answers a different question than the one it
+ * was built for. Ten thousand queries in that day is well past any real
+ * traffic and is the point at which a number stops being a threshold and
+ * starts being a typo.
+ *
+ * They live here because BOTH front doors have to refuse the same
+ * values. They were an MCP-only constant, so `--busy-minutes 100000` was
+ * accepted on the CLI and refused over MCP - one lane, two contracts.
+ */
+export const MAINTENANCE_BUSY_MINUTES_MAX = 24 * 60;
+export const MAINTENANCE_BUSY_THRESHOLD_MAX = 10_000;
+
+/** Rows the lane's journal keeps. */
+export const MAINTENANCE_JOURNAL_CAP = 500;
+
+/** Each declared task adds a journal row per pass against {@link MAINTENANCE_JOURNAL_CAP}. */
+export const CUSTOM_TASK_MAX = 8;
+
+/**
+ * The cap on a caller-raised preview limit of the dead-weight report: both
+ * surfaces (the MCP `dead_weight` op and the CLI subcommand) clamp their
+ * limit here, so the full list is reachable in bounded pages without one
+ * unbounded request. Shared, so the two surfaces cannot drift.
+ */
+export const DEAD_WEIGHT_MAX_LIMIT = 500;
+
+/**
+ * The two structural repairs the lint consolidation pass performs, spelled
+ * once. They are also the codes the applier capability table publishes for
+ * that pass and the codes the diagnostic signal registry registers, and
+ * the capability test binds the two together.
+ */
+export const LINT_CONSOLIDATE_KIND = Object.freeze({
+  mergedLink: "fix-merged-link",
+  staleStableDemotion: "demote-stale-stable",
+} as const);
+
+// ----- Codes of the doctor checks --------------------------------------------
+//
+// The codes a reader outside the doctor names (the diagnostic signal
+// registry, or a surface that points to a finding's next command). The check
+// that spells the code on its finding and its readers take the one
+// definition here, and no reader imports a check. The exit census
+// (`tests/core/brain/doctor-exit-census.test.ts`) reads each code a check
+// imports from here, so a code no check emits does not belong in this section.
+
+/** The one code every finding of the attestation check carries. */
+export const ATTESTATION_CHECK_CODE = "attestation-stale-or-diverged";
+
+/** A recent receipt re-verifies with changed content. */
+export const RECEIPT_CONTENT_DRIFT_CODE = "receipt-content-drift";
+
+/** Derived brain state git is already carrying. */
+export const GIT_TRACKED_DERIVED_STATE_CODE = "git-tracked-derived-state";
+
+/** A bad line in the middle of a held shard. */
+export const STORE_SHARD_CORRUPT_LINE_CODE = "store-shard-corrupt-line";
+
+/**
+ * The code of a quote-variant collision in the entity registry, which the
+ * doctor's entity check spells on the finding for a collision the fold
+ * created. The entity registry's own refusals name the command that
+ * resolves it from `ENTITY_QUOTE_VARIANT_COLLISION_COMMAND`, the same
+ * constant the registration is built from, so the two cannot drift.
+ */
+export const ENTITY_QUOTE_VARIANT_COLLISION_CODE = "entity-quote-variant-collision";
+
+/** The newest reading is past the warn band of the configured storage cap. */
+export const STORAGE_CAPACITY_WARN_CODE = "storage-capacity-warn";
+
+/** The newest reading is past the critical band: writes get refused. */
+export const STORAGE_CAPACITY_CRITICAL_CODE = "storage-capacity-critical";
+
+/** The storage census could not read every surface, so fullness is unknown. */
+export const STORAGE_CAPACITY_UNMEASURED_CODE = "storage-capacity-unmeasured";
+
+/** No store exists at the root; `o2b store init` creates one. */
+export const STORE_MISSING_CODE = "store-missing";

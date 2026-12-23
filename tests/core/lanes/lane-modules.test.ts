@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and a machine with no vault write lane-entry records, change nothing in
  * the vault, and read back what they wrote.
  */
-import { testMarkerGrammar, testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testMarkerGrammar, testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -27,7 +27,7 @@ import {
   recordThesis,
   recordThesisSupport,
   showThesis,
-} from "../../../src/core/brain/doctor/health/thesis.ts";
+} from "../../helpers/theses.ts";
 import {
   confirmTension,
   listTensions,
@@ -733,7 +733,10 @@ describe.each(LANE_MODES)("record lanes (%s)", (mode) => {
     expect(listPendingLane(vault, "ingest", testRulePolicy).entries.map((e) => e.id)).toEqual([
       staged.pendingId,
     ]);
-    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, { policy: testRulePolicy });
+    applyPendingLane(vault, staged.pendingId, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      viewGuard: testViewGuard(),
+    });
     expect(listPendingLane(vault, "ingest", testRulePolicy).entries).toEqual([]);
     expect(readLanePage(vault, join(vault, "Brain", "sources", "src-paper.md"))?.body).toContain(
       "Paper.",

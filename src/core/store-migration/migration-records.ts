@@ -23,11 +23,11 @@
  *
  * The recorded switch and device facts (the cohort, switch and unswitch
  * kinds, which devices switched and which stay on the legacy layout) are
- * storage's (`../store/switch-facts.ts`); this module consumes the same
- * interpretation and takes those names from there.
+ * storage's (`../store/switch-facts.ts`), and so is the reading of the
+ * `migrated` mark; this module consumes the same interpretation and takes
+ * those names from there.
  */
 
-import { isRecordRelPath } from "../record-path.ts";
 import {
   AUTHORITY_FIELD,
   SETTING_SILENT_DEVICE_DAYS,
@@ -40,7 +40,14 @@ import { compareRecords, type StoreRecord } from "../store/envelope.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
-import { partitionDir } from "../store/store-paths.ts";
+import { partitionDir, stateDirsOf } from "../store/store-paths.ts";
+import {
+  LEGACY_DEVICE_FIELD,
+  migratedMark,
+  parseJournalVault,
+  type JournalVault,
+  type MigratedMark,
+} from "../store/lane-records.ts";
 import {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
@@ -59,14 +66,17 @@ import {
 export {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
+  LEGACY_DEVICE_FIELD,
   MIGRATION_COHORT_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
   legacyDevices,
+  migratedMark,
+  parseJournalVault,
   switchedDevices,
 };
-export type { PartitionCut };
+export type { JournalVault, MigratedMark, PartitionCut };
 
 export const MIGRATION_DONE_KIND = "migration-done";
 /** The legacy tree left the vault into a device-local archive (task 2.5). */
@@ -81,62 +91,9 @@ export const MIGRATION_RECORD_KINDS = Object.freeze([
   LEGACY_TREE_REMOVED_KIND,
 ] as const);
 
-import { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
+import type { HeldStore } from "./place.ts";
 
-export { MIGRATED_FIELD } from "../search/brain-store/record-text.ts";
-
-/** The body field naming the device whose legacy shard an item came from. */
-export const LEGACY_DEVICE_FIELD = "legacy_device";
-
-/** A vault as the journal and a `migrated` mark record it (`journal-scope.ts`). */
-export interface JournalVault {
-  readonly vault_id: string | null;
-  readonly path_sum: string;
-}
-
-/** A journal identity read from untrusted JSON, or null. */
-export function parseJournalVault(value: unknown): JournalVault | null {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const { vault_id, path_sum } = value as Record<string, unknown>;
-  if (typeof path_sum !== "string") return null;
-  return { vault_id: typeof vault_id === "string" ? vault_id : null, path_sum };
-}
-
-/**
- * The `migrated` field of an imported record: the item key, its content
- * checksum, and which of the item's records this is (`part` of `parts`),
- * so an item whose records were only partly written is completed.
- */
-export interface MigratedMark {
-  readonly key: string;
-  readonly sum: string;
-  readonly part: number;
-  readonly parts: number;
-  /** The vault the item came from (`journal-scope.ts`); null in a mark written before it was recorded. */
-  readonly vault: JournalVault | null;
-}
-
-/**
- * The legacy item an imported record came from, or null. A key that is no
- * record path (`record-path.ts`: `..`, absolute, backslashes and the rest)
- * is no mark: the rollback writes an imported record back at its key, and
- * a synced peer can write any key.
- */
-export function migratedMark(record: StoreRecord): MigratedMark | null {
-  const mark = record.body[MIGRATED_FIELD];
-  if (mark === null || typeof mark !== "object" || Array.isArray(mark)) return null;
-  const { key, sum, part, parts, vault } = mark as Record<string, unknown>;
-  if (!isRecordRelPath(key) || typeof sum !== "string") return null;
-  const count = Number.isInteger(parts) && (parts as number) > 0 ? (parts as number) : 1;
-  const index = Number.isInteger(part) && (part as number) >= 0 ? (part as number) : 0;
-  return {
-    key,
-    sum,
-    part: Math.min(index, count - 1),
-    parts: count,
-    vault: parseJournalVault(vault),
-  };
-}
+export { MIGRATED_FIELD } from "../store/constants.ts";
 
 /** The `settings` shards of `shared` whose records this machine cannot all see. */
 export interface UnseenSettingsShards {
@@ -159,9 +116,7 @@ export interface UnseenSettingsShards {
  * a decision that would lose data when such a record is missed (the
  * removal of the legacy tree) refuses while any is listed.
  */
-export function unseenSettingsShards(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): UnseenSettingsShards {
+export function unseenSettingsShards(store: HeldStore): UnseenSettingsShards {
   if (!store.partitions.has("shared")) return { unreadable: [], partial: [] };
   const unreadable: string[] = [];
   const partial: string[] = [];
@@ -169,6 +124,7 @@ export function unseenSettingsShards(
   forEachPartitionRecord(
     partitionDir(store.root, "shared"),
     {
+      dirs: stateDirsOf(store),
       onUnreadable: ({ rel, incomplete }) => {
         if (rel.split("/")[0] !== MIGRATION_STREAM) return;
         (incomplete === true ? partial : unreadable).push(`shared/${rel}`);
@@ -186,9 +142,7 @@ export function unseenSettingsShards(
  * record written while switched is native to the store, never a
  * dual-written copy of a legacy item.
  */
-export function writtenWhileSwitched(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): (record: StoreRecord) => boolean {
+export function writtenWhileSwitched(store: HeldStore): (record: StoreRecord) => boolean {
   const marks = new Map<string, StoreRecord[]>();
   for (const record of sharedSettings(store)) {
     if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
@@ -213,9 +167,7 @@ export function writtenWhileSwitched(
  * mark found in the legacy log is a question of age (`cohort-in-flight.ts`):
  * a record older than the mark is of an earlier migration of the device.
  */
-export function newestSwitchRecords(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<string, StoreRecord> {
+export function newestSwitchRecords(store: HeldStore): Map<string, StoreRecord> {
   const out = new Map<string, StoreRecord>();
   for (const record of sharedSettings(store)) {
     if (record.kind !== DEVICE_SWITCHED_KIND && record.kind !== DEVICE_UNSWITCHED_KIND) continue;
@@ -237,7 +189,7 @@ export function hasCohortRecord(store: StoreHandle): boolean {
 }
 
 /** Every device a human `migration-cohort` record names. */
-export function cohortDevices(store: Pick<StoreHandle, "root" | "partitions">): string[] {
+export function cohortDevices(store: HeldStore): string[] {
   return [...cohortFirstSeen(store).keys()].toSorted();
 }
 
@@ -246,9 +198,7 @@ export function cohortDevices(store: Pick<StoreHandle, "root" | "partitions">): 
  * naming each device: the stand-in evidence of a device that left no dated
  * trace (change stale-device-retirement, design D2).
  */
-export function cohortFirstSeen(
-  store: Pick<StoreHandle, "root" | "partitions">,
-): Map<string, number> {
+export function cohortFirstSeen(store: HeldStore): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of sharedSettings(store)) {
     if (r.kind !== MIGRATION_COHORT_KIND || !isHuman(r)) continue;
@@ -265,12 +215,12 @@ export function cohortFirstSeen(
 }
 
 /** The shared silence threshold in days (`migration.silent_device_days`; 0 is off). */
-export function silenceThresholdDays(store: Pick<StoreHandle, "root" | "partitions">): number {
+export function silenceThresholdDays(store: HeldStore): number {
   return settingValue(foldSettings(sharedSettings(store)), SETTING_SILENT_DEVICE_DAYS) as number;
 }
 
 /** The devices `records` show as switched, read from this machine's store. */
-export function switchedDeviceIds(store: Pick<StoreHandle, "root" | "partitions">): Set<string> {
+export function switchedDeviceIds(store: HeldStore): Set<string> {
   return switchedDevices(sharedSettings(store));
 }
 
@@ -351,7 +301,7 @@ function lacksCutEvidence(settings: ReadonlyArray<StoreRecord>, device: string):
  * `recordOwnSwitchCut`, which asks {@link ownSwitchLacksCut}).
  */
 export function devicesSwitchedWithoutCut(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   waitedOn: (device: string) => boolean = deviceStillWaitedOn(store),
 ): Set<string> {
   const settings = sharedSettings(store);
@@ -387,7 +337,7 @@ export function ownSwitchLacksCut(store: StoreHandle): boolean {
  * retirement to judge.
  */
 export function deviceStillWaitedOn(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: HeldStore,
   read?: NewestRecords,
 ): (device: string) => boolean {
   const settings = sharedSettings(store);

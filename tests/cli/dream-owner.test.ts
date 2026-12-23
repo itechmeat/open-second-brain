@@ -139,7 +139,24 @@ describe("o2b dream owner", () => {
     expect(res.returncode).toBe(0);
     expect(res.stderr).toContain("warning:");
     expect(res.stderr).toContain("until its first catch-up");
+    expect(res.stdout).toContain("without a release");
     expect(await status("dev-a")).toMatchObject({ owner: { device: "dev-b" }, is_owner: false });
+  });
+
+  test("--force after a release to nobody does not say that there was no release", async () => {
+    await owner("dev-a", "--here");
+    await owner("dev-a", "--release");
+    const res = await owner("dev-b", "--here", "--force");
+    expect(res.stdout).toContain("(dev-b) is the dream owner now, with agent claude.");
+    expect(res.stdout).not.toContain("without a release");
+    expect(res.stderr).toContain("goes on from the windows this device holds");
+  });
+
+  test("--force on a brain that never had an owner says that nothing was forced", async () => {
+    const res = await owner("dev-a", "--here", "--force");
+    expect(res.returncode).toBe(0);
+    expect(res.stdout).toContain("waits one catch-up");
+    expect(res.stderr).toContain("warning: this brain never had a dream owner");
   });
 
   test("a transfer by an agent after one made on the command line succeeds", async () => {

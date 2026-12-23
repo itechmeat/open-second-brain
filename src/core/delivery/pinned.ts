@@ -54,6 +54,7 @@ import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { textCarriesPrivateRegion } from "../store/private-region.ts";
 import { pinnedTextIsPrivate } from "../store/reference-privacy.ts";
 import { sanitiseTextField } from "../redactor.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { brainPinnedPath } from "../brain/paths.ts";
 import { acquireLockSyncWithRetry } from "../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
@@ -66,7 +67,15 @@ export interface PinnedContext {
   readonly content: string;
 }
 
-export function readPinnedContext(vault: string | null): PinnedContext {
+/**
+ * The pinned text of the brain `configPath` names; without one, that of
+ * the running operation or the process, as for every operation here.
+ */
+export function readPinnedContext(vault: string | null, configPath?: string | null): PinnedContext {
+  return withConfigFile(configPath, () => readUnderConfig(vault));
+}
+
+function readUnderConfig(vault: string | null): PinnedContext {
   if (pinnedStoreOnly(vault)) {
     const read = readStorePinned();
     return {
@@ -247,7 +256,15 @@ function withPinnedLock<T>(vault: string | null, fn: () => T): T {
   }
 }
 
-export function writePinnedContext(vault: string | null, content: unknown): PinnedContext {
+export function writePinnedContext(
+  vault: string | null,
+  content: unknown,
+  configPath?: string | null,
+): PinnedContext {
+  return withConfigFile(configPath, () => writeUnderConfig(vault, content));
+}
+
+function writeUnderConfig(vault: string | null, content: unknown): PinnedContext {
   const normalised = normalisePinnedContentNoTruncate(content);
   // Vault-identity write guard (Unit J) BEFORE the lock, as clear and the
   // batch path do: a refused vault gets no lock file and no lock wait.
@@ -259,7 +276,15 @@ export function writePinnedContext(vault: string | null, content: unknown): Pinn
   });
 }
 
-export function appendPinnedContext(vault: string | null, content: unknown): PinnedContext {
+export function appendPinnedContext(
+  vault: string | null,
+  content: unknown,
+  configPath?: string | null,
+): PinnedContext {
+  return withConfigFile(configPath, () => appendUnderConfig(vault, content));
+}
+
+function appendUnderConfig(vault: string | null, content: unknown): PinnedContext {
   const incoming = normalisePinnedContentNoTruncate(content);
   assertPinnedWritableAtReach(vault);
   if (incoming.length === 0) return readPinnedContext(vault);
@@ -298,7 +323,14 @@ function commitPinnedContent(
   return { path, present: true, content: normalised };
 }
 
-export function clearPinnedContext(vault: string | null): PinnedContext {
+export function clearPinnedContext(
+  vault: string | null,
+  configPath?: string | null,
+): PinnedContext {
+  return withConfigFile(configPath, () => clearUnderConfig(vault));
+}
+
+function clearUnderConfig(vault: string | null): PinnedContext {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   guardPinnedWrite(vault);
   assertPinnedWritableAtReach(vault);
@@ -433,6 +465,14 @@ export interface PinnedBatchResult extends PinnedContext {
  * the guard a property of the argument shape rather than of the vault.
  */
 export function applyPinnedOperations(
+  vault: string | null,
+  operations: ReadonlyArray<PinnedOperation>,
+  configPath?: string | null,
+): PinnedBatchResult {
+  return withConfigFile(configPath, () => applyUnderConfig(vault, operations));
+}
+
+function applyUnderConfig(
   vault: string | null,
   operations: ReadonlyArray<PinnedOperation>,
 ): PinnedBatchResult {

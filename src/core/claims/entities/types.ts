@@ -70,6 +70,8 @@ export interface BrainEntity {
   readonly updated_at: string;
   /** Present only while `status` is `archived`. */
   readonly archived_at?: string;
+  /** Present when the page's frontmatter reserves it against remote reads. */
+  readonly reserved?: true;
   /** Typed relation edges from the entity's frontmatter (relation-vocab). */
   readonly relations: ReadonlyArray<RelationEdge>;
   /** Absolute file path. */

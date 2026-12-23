@@ -100,7 +100,6 @@ const NON_CHECK_PARTS: Readonly<Record<string, string>> = Object.freeze({
   "src/core/brain/doctor/health/batch-inflation.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/concept-gap.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/contradiction.ts": HEALTH_FEEDER_ROLE,
-  "src/core/brain/doctor/health/iso-time.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/reconcile.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/remediation.ts": HEALTH_FEEDER_ROLE,
   "src/core/brain/doctor/health/stale-claim.ts": HEALTH_FEEDER_ROLE,
@@ -125,6 +124,8 @@ const NON_CHECK_PATHS: ReadonlySet<string> = new Set(
   Object.keys(NON_CHECK_PARTS).map((path) => join(REPO_ROOT, ...path.split("/"))),
 );
 
+const PATHS_DOOR = join(REPO_ROOT, "src", "core", "paths", "index.ts");
+
 /**
  * An import statement that pulls a `*_CODE` identifier in from another
  * module, capturing that module's relative path so the scan can follow it.
@@ -145,10 +146,33 @@ function codeConstantSources(paths: ReadonlyArray<string>): ReadonlyArray<string
     const source = readFileSync(path, "utf8");
     for (const match of source.matchAll(IMPORTED_CODE_RE)) {
       const resolved = join(dirname(path), match[1]!);
-      if (existsSync(resolved)) followed.add(resolved);
+      if (existsSync(resolved) && resolved !== PATHS_DOOR) followed.add(resolved);
     }
   }
   return [...followed].toSorted();
+}
+
+/**
+ * The declarations of the codes the checks take from the paths door, one by
+ * one: the file that holds them also holds codes no check emits.
+ */
+function codeDeclarationsOfTheDoor(paths: ReadonlyArray<string>): string {
+  const names = new Set<string>();
+  for (const path of paths) {
+    for (const match of readFileSync(path, "utf8").matchAll(IMPORTED_CODE_RE)) {
+      if (join(dirname(path), match[1]!) !== PATHS_DOOR) continue;
+      for (const name of match[0]!.match(/\b[A-Z0-9_]*CODE[A-Z0-9_]*\b/g) ?? []) names.add(name);
+    }
+  }
+  const lines = readFileSync(join(dirname(PATHS_DOOR), "policy-vocabulary.ts"), "utf8").split("\n");
+  return [...names]
+    .toSorted()
+    .map((name) => {
+      const line = lines.find((l) => l.startsWith(`export const ${name} = `));
+      if (line === undefined) throw new Error(`the paths kernel declares no ${name}`);
+      return line;
+    })
+    .join("\n");
 }
 
 /** The registry plus every check module it runs, enumerated from disk. */
@@ -162,7 +186,10 @@ const DOCTOR_SOURCE_PATHS: ReadonlyArray<string> = [
   ...codeConstantSources(DOCTOR_CHECK_PATHS),
 ];
 
-const DOCTOR_SOURCE = DOCTOR_SOURCE_PATHS.map((path) => readFileSync(path, "utf8")).join("\n");
+const DOCTOR_SOURCE = [
+  ...DOCTOR_SOURCE_PATHS.map((path) => readFileSync(path, "utf8")),
+  codeDeclarationsOfTheDoor(DOCTOR_CHECK_PATHS),
+].join("\n");
 
 /** `code: "<literal>"` - the shape most of the doctor's codes take. */
 const LITERAL_CODE_RE = /\bcode: "([^"]+)"/g;
@@ -280,6 +307,7 @@ const DOCTOR_REGISTERED_CODES: ReadonlyArray<string> = [
   "stale-dependency",
   "storage-capacity-critical",
   "storage-capacity-warn",
+  "store-clock-damaged",
   "store-late-writes",
   "store-migration-failed",
   "store-missing",

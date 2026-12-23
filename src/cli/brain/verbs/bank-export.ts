@@ -12,7 +12,14 @@ import {
   egressContentClassSplit,
   redactForEgress,
 } from "../../../core/egress/guard.ts";
-import { bankExportOperations, brainVerbContext, fail, parse } from "../helpers.ts";
+import {
+  assertDestinationOutsideView,
+  bankExportOperations,
+  brainVerbContext,
+  fail,
+  parse,
+} from "../helpers.ts";
+import { viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -101,6 +108,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   )
     .openPortability()
     .groups("bank", "preferences");
+  const viewPages: string[] = [];
 
   let json: string;
   let redacted: boolean;
@@ -112,6 +120,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     const { bundle, reserved } = exportBankBundleDetailed(vault, {
       policy: await bankExportOperations(),
       includeReserved,
+      onViewPage: (path) => viewPages.push(path),
     });
     reservedCarried = includeReserved ? reserved : [];
     const nodeSplit = egressContentClassSplit(bundle.graph.nodes, classPolicy, {
@@ -175,6 +184,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   try {
     if (typeof flags["out"] === "string") {
       assertDestinationOutsideGatedVault(flags["out"]);
+      await assertDestinationOutsideView(flags["out"]);
       atomicWriteFileSync(flags["out"], json);
       process.stdout.write(`wrote ${flags["out"]}\n`);
     } else {
@@ -198,6 +208,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     if (omitted.length > 0) process.stderr.write(contentClassOmissionNotice(omitted));
     if (droppedReferences > 0) process.stderr.write(referenceOmissionNotice(droppedReferences));
   }
+  if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
   if (redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
   return 0;
 }

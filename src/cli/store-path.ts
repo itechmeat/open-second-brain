@@ -12,7 +12,7 @@
  * used as configured is a refusal (1); a broken argv is 2.
  */
 
-import { STORE_MISSING_CODE } from "../core/brain/policy/signals/check-codes.ts";
+import { STORE_MISSING_CODE } from "../core/paths/index.ts";
 import { nextCommandField } from "../core/brain/next-step.ts";
 import { ConfigReadError } from "../core/config.ts";
 import {
@@ -24,6 +24,10 @@ import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 
 export const STORE_PATH_USAGE = "usage: o2b store path [--config <file>] [--json]";
+
+/** Usage of `o2b store move-into-vault`, kept here so `o2b store` prints it without loading the move. */
+export const STORE_MOVE_USAGE =
+  "usage: o2b store move-into-vault [--dry-run] [--carry] [--config <file>] [--json]";
 
 const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 

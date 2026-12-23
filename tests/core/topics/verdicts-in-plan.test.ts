@@ -8,6 +8,7 @@
  * changed, is ignored and the subject waits.
  */
 
+import { runTopicPlanning, testTopicOperations } from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -24,14 +25,15 @@ import {
 } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { planTopics, type TopicPlan } from "../../../src/core/topics/plan.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import {
   emptyTopicVerdicts,
+  STANDING_MARK,
+  standingVerdicts,
   topicGroupKey,
   type TopicVerdictBody,
   type TopicVerdicts,
 } from "../../../src/core/topics/verdicts.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { seedTopicRecord } from "../view/fixtures/seed.ts";
@@ -290,6 +292,36 @@ describe("planTopics with verdicts", () => {
     expect(approved.creates[0]!.verdict?.use).toBe("topic_new");
     expect(approved.creates[0]!.verdict?.model).toBe("test-model-1");
   });
+});
+
+test("a standing verdict names the version of the question that was asked", () => {
+  const settled = (operation: string, subject: string, mark: string, seq: number) => ({
+    state: "finished",
+    settled_seq: seq,
+    body: { operation, subject, prompt_version: "43", payload: {} },
+    answer: { value: { confidence: 0.9, provider: "p", model: "m" } },
+    applied: { effects: [mark] },
+  });
+  const items = [
+    settled("topic-route", "record", STANDING_MARK.none, 1),
+    settled("topic-new", "group", STANDING_MARK.approved, 2),
+    settled("topic-same", "a..b", STANDING_MARK.same, 3),
+  ];
+  const standing = standingVerdicts(
+    { items: new Map(items.map((item) => [item.body.subject, item])) } as never,
+    {
+      ...testTopicOperations,
+      TOPIC_USE_QUESTION_VERSION: {
+        ...testTopicOperations.TOPIC_USE_QUESTION_VERSION,
+        topic_route: 41,
+        topic_new: 42,
+      },
+    },
+  );
+  expect(standing.none.get("record")?.version).toBe(41);
+  expect(standing.approvals.get("group")?.version).toBe(42);
+  // The hint names the version its own item asked, not the current one.
+  expect(standing.same.map((hint) => hint.verdict.version)).toEqual([43]);
 });
 
 describe("the planning write path stores verdicts", () => {

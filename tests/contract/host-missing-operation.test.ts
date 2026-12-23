@@ -4,13 +4,13 @@
  * no catch on the way turns the refusal into another answer
  * (`docs/modules/core/install.md`).
  *
- * The entries open the policy door and the view themselves, so the doors
- * are stood in for here with the one member missing. The entries run in
- * this process on a scratch home, in the form that writes nothing where a
- * form of the command has one.
+ * The entries open the policy door, the dream door and the view themselves,
+ * so the doors are stood in for here with the one member missing. The
+ * entries run in this process on a scratch home, in the form that writes
+ * nothing where a form of the command has one.
  */
-import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
@@ -28,8 +28,11 @@ const realOs = { ...os };
 mock.module("node:os", () => ({ ...realOs, default: realOs, homedir: () => home }));
 
 const policy = { ...(await import("../../src/core/brain/policy/index.ts")) };
-const view = { ...(await import("../../src/core/view/writer.ts")) };
+const dream = { ...(await import("../../src/core/dream/index.ts")) };
+const view = { ...(await import("../../src/core/view/index.ts")) };
+const topics = { ...(await import("../../src/core/topics/index.ts")) };
 const fixture = await import("../helpers/host-install-fixture.ts");
+const { VIEW_WRITER_ON_CREATE, VIEW_WRITER_ROLE } = await import("../helpers/view-writer.ts");
 
 /** The policy door whose `settingReads` lack the read of the install settings. */
 function withholdInstallRead(): void {
@@ -72,7 +75,9 @@ beforeAll(() => {
 
 afterAll(() => {
   mock.module("../../src/core/brain/policy/index.ts", () => policy);
-  mock.module("../../src/core/view/writer.ts", () => view);
+  mock.module("../../src/core/dream/index.ts", () => dream);
+  mock.module("../../src/core/view/index.ts", () => view);
+  mock.module("../../src/core/topics/index.ts", () => topics);
   mock.module("node:os", () => ({ ...realOs, default: realOs }));
   for (const [name, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[name];
@@ -229,6 +234,15 @@ describe("an entry of install without the read of the install settings", () => {
     );
   });
 
+  test("the check of a written fallback file is refused, never a report on the file", async () => {
+    const run = fixture.hostRun(join(root, "copilot"));
+    const { defaultRegistry } = await import("../../src/core/install/registry.ts");
+    const copilot = defaultRegistry.get("copilot-cli")!;
+    fixture.install(copilot, run);
+    const { loadInstallBlockSafe: _left, ...env } = run.env;
+    expectMissing(await refusalOf(() => copilot.verify(env)), "loadInstallBlockSafe");
+  });
+
   test("a setting that cannot be read is still the error of its target", async () => {
     const run = fixture.hostRun(join(root, "broken"));
     const { runUpdate } = await import("../../src/core/install/update.ts");
@@ -261,10 +275,169 @@ describe("the creation of a store without the claim of the view writer", () => {
     ]) {
       expectMissing(await refusalOf(call), "claimViewWriter");
     }
-    mock.module("../../src/core/view/writer.ts", () => ({ ...view, claimViewWriter: undefined }));
+    // The claim of the dream owner is held the same way, before the store is made.
+    const { claimViewWriter } = await view.openView().writer();
+    for (const call of [
+      () =>
+        ensureBrainStore({
+          configPath: bare,
+          claimViewWriter,
+          viewWriterRole: VIEW_WRITER_ROLE,
+          dreamOwnerFor: { vault: null },
+        } as never),
+      () => bootstrapBrain(null, { configPath: bare, ...VIEW_WRITER_ON_CREATE }),
+      // Asked before the configuration is looked for.
+      () =>
+        bootstrapBrain(null, { configPath: join(root, "absent.yaml"), ...VIEW_WRITER_ON_CREATE }),
+    ]) {
+      expectMissing(await refusalOf(call), "claimDreamOwnerOnCreate");
+    }
+    mock.module("../../src/core/view/index.ts", () => ({
+      ...view,
+      openView: () => ({
+        ...view.openView(),
+        writer: async () => ({ claimViewWriter: undefined }),
+      }),
+    }));
     const { cmdBrainInit } = await import("../../src/cli/brain/verbs/init.ts");
     expectMissing(await refusalOf(() => cmdBrainInit(["--config", bare])), "claimViewWriter");
   });
+});
+
+describe("the creation of a store without an operation of the view writer role", () => {
+  test.each(["appendSetting", "assertClockShape", "readViewWriter"] as const)(
+    "the creation itself, an init with no vault and the command refuse %s by name and make nothing",
+    async (member) => {
+      const bare = join(root, "bare.yaml");
+      writeFileSync(bare, 'agent_name: "claude-vps"\ndevice_id: "scratch"\n');
+      // The test before this one leaves the view without its member.
+      mock.module("../../src/core/view/index.ts", () => view);
+      const { ensureBrainStore } = await import("../../src/core/install/init-store.ts");
+      const { bootstrapBrain } = await import("../../src/core/install/init.ts");
+      const { claimViewWriter } = await view.openView().writer();
+      const { claimDreamOwnerOnCreate } = await dream.openDream().creation();
+      const viewWriterRole = {
+        ...(await topics.openTopics().viewWriter()),
+        [member]: undefined as never,
+      };
+      const creation = { configPath: bare, claimViewWriter, viewWriterRole };
+      for (const call of [
+        () => ensureBrainStore(creation),
+        () => bootstrapBrain(null, { ...creation, claimDreamOwnerOnCreate }),
+      ]) {
+        expectMissing(await refusalOf(call), member);
+      }
+      mock.module("../../src/core/topics/index.ts", () => ({
+        ...topics,
+        openTopics: () => ({ ...topics.openTopics(), viewWriter: async () => viewWriterRole }),
+      }));
+      const { cmdBrainInit } = await import("../../src/cli/brain/verbs/init.ts");
+      expectMissing(await refusalOf(() => cmdBrainInit(["--config", bare])), member);
+      const { viewWriterRole: _left, ...without } = creation;
+      expectMissing(await refusalOf(() => ensureBrainStore(without as never)), "viewWriterRole");
+    },
+  );
+});
+
+describe("the creation of a store without the claim of the dream owner", () => {
+  test("the creation itself, an init with no vault and the command refuse it by name", async () => {
+    const bare = join(root, "bare.yaml");
+    writeFileSync(bare, 'agent_name: "claude-vps"\ndevice_id: "scratch"\n');
+    const { claimViewWriter } = await view.openView().writer();
+    const viewWriterRole = await topics.openTopics().viewWriter();
+    // The test before this one leaves the topics without a member of the role.
+    mock.module("../../src/core/topics/index.ts", () => topics);
+    const { ensureBrainStore } = await import("../../src/core/install/init-store.ts");
+    const { bootstrapBrain } = await import("../../src/core/install/init.ts");
+    const creation = { configPath: bare, claimViewWriter, viewWriterRole };
+    for (const call of [
+      () => ensureBrainStore({ ...creation, dreamOwnerFor: { vault: null } } as never),
+      () => bootstrapBrain(null, creation),
+    ]) {
+      expectMissing(await refusalOf(call), "claimDreamOwnerOnCreate");
+    }
+    mock.module("../../src/core/dream/index.ts", () => ({
+      ...dream,
+      openDream: () => ({
+        ...dream.openDream(),
+        creation: async () => ({ claimDreamOwnerOnCreate: undefined }),
+      }),
+    }));
+    const { cmdBrainInit } = await import("../../src/cli/brain/verbs/init.ts");
+    expectMissing(
+      await refusalOf(() => cmdBrainInit(["--config", bare])),
+      "claimDreamOwnerOnCreate",
+    );
+  });
+});
+
+/** The doors of `o2b init` with one operation missing from the group that holds it. */
+const INIT_GAPS: ReadonlyArray<{ readonly member: string; readonly withhold: () => void }> = [
+  {
+    member: "claimViewWriter",
+    withhold: () =>
+      mock.module("../../src/core/view/index.ts", () => ({
+        ...view,
+        openView: () => ({
+          ...view.openView(),
+          writer: async () => ({ claimViewWriter: undefined }),
+        }),
+      })),
+  },
+  {
+    member: "readViewWriter",
+    withhold: () =>
+      mock.module("../../src/core/topics/index.ts", () => ({
+        ...topics,
+        openTopics: () => ({
+          ...topics.openTopics(),
+          viewWriter: async () => ({
+            ...(await topics.openTopics().viewWriter()),
+            readViewWriter: undefined,
+          }),
+        }),
+      })),
+  },
+  {
+    member: "claimDreamOwnerOnCreate",
+    withhold: () =>
+      mock.module("../../src/core/dream/index.ts", () => ({
+        ...dream,
+        openDream: () => ({
+          ...dream.openDream(),
+          creation: async () => ({ claimDreamOwnerOnCreate: undefined }),
+        }),
+      })),
+  },
+];
+
+describe("`o2b init` without an operation the creation of its store needs", () => {
+  beforeEach(() => {
+    mock.module("../../src/core/view/index.ts", () => view);
+    mock.module("../../src/core/topics/index.ts", () => topics);
+    mock.module("../../src/core/dream/index.ts", () => dream);
+  });
+
+  for (const { member, withhold } of INIT_GAPS) {
+    for (const [form, vaultArgs] of [
+      ["with a new vault", ["--vault", join(root, "new-vault")]],
+      ["with no vault", []],
+    ] as const) {
+      for (const held of [true, false]) {
+        test(`${form} refuses ${member} before it ${held ? "changes" : "makes"} the machine config`, async () => {
+          withhold();
+          const config = join(root, held ? "held.yaml" : "absent.yaml");
+          if (held) writeFileSync(config, 'agent_name: "before"\ndevice_id: "scratch"\n');
+          const { cmdInit } = await import("../../src/cli/dispatch.ts");
+          const argv = [...vaultArgs, "--agent-name", "after", "--timezone", "UTC"];
+          const call = () => cmdInit([...argv, "--config", config], neverCalled);
+          expectMissing(await refusalOf(call), member);
+          expect(existsSync(config)).toBe(held);
+          if (held) expect(readFileSync(config, "utf8")).toContain('agent_name: "before"');
+        });
+      }
+    }
+  }
 });
 
 /** The members of the object handed to each call of `callee` in the shipped sources, by file. */
@@ -328,6 +501,19 @@ describe("every caller", () => {
     ]);
     for (const { path, members } of callers) {
       expect([path, members.has("claimViewWriter")]).toEqual([path, true]);
+      expect([path, members.has("viewWriterRole")]).toEqual([path, true]);
+    }
+    // The migration moves a brain that exists, so it asks for no dream owner.
+    const newBrains = callers.filter(({ members }) => members.has("dreamOwnerFor"));
+    expect(newBrains.map(({ path }) => path).toSorted()).toEqual([
+      "src/cli/dispatch.ts",
+      "src/core/install/init.ts",
+    ]);
+    for (const { path, members } of newBrains) {
+      expect([path, members.get("dreamOwnerFor")]).toEqual([
+        path,
+        expect.stringContaining("claimDreamOwnerOnCreate"),
+      ]);
     }
   });
 });

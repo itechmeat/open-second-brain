@@ -556,7 +556,7 @@ o2b state - In-vault state surface verbs:
   state migrate   Plan (or, with --apply --yes, perform) a digest-bound move of the vault's state to another directory
       flags: --to --vault --config --dry-run --apply --yes --json
   state rollback  Restore a migration's manifest-bound files whose digests still match, refusing anything changed since
-      flags: --from --to --dry-run --apply --yes --json
+      flags: --from --to --config --dry-run --apply --yes --json
 
 o2b store - Brain store verbs:
   store init             Create the brain store (both partitions, or --partitions shared), or complete a half-created one
@@ -571,6 +571,8 @@ o2b store - Brain store verbs:
       flags: --config --json
   store move-into-vault  Move a store that 2.0.0 left outside the vault into the vault's hidden store folder (close the agent sessions first; --dry-run plans it, --carry only carries late writes)
       flags: --dry-run --carry --config --json
+  store clock            Set this device's saved clock again when its file is damaged
+      flags: --config --json
 
 o2b store device - List the devices the store knows, or retire one that is gone:
   store device list    List each device with its last record and state
@@ -587,6 +589,10 @@ o2b store shard - Skip one bad line of a held shard on this machine, list the sk
   store shard list        List the quarantined lines with their state
   store shard release     Read a quarantined line again
       flags: --offset
+
+o2b store clock - Set this device's saved clock again when its file is damaged:
+  store clock restore  Set a damaged saved clock from the records on this machine
+      flags: --force
 
 o2b view - Human view verbs:
   view writer   Show the view writer, or make this machine the view writer (--here, --force without a release)

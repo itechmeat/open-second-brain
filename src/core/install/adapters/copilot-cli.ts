@@ -519,10 +519,11 @@ export const copilotCliAdapter: InstallAdapter = {
         fix_hint: "o2b install --target copilot-cli --apply",
       };
     }
+    // Outside the try: a setting that cannot be read is no fault of the file.
+    const expected = expectedPayloadFromEnv(env, TARGET);
     try {
       const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
       const block = (parsed["mcpServers"] ?? {}) as Record<string, unknown>;
-      const expected = expectedPayloadFromEnv(env, TARGET);
       if (
         payloadKeyEquals(
           block[O2B_KEY_FULL] as Record<string, unknown> | undefined,

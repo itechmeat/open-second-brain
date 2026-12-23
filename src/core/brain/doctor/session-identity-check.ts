@@ -41,11 +41,17 @@
  * quiet, the same absent/failed split every doctor sweep draws.
  */
 
-import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
+import {
+  continuityLogDir,
+  continuityRecordIsPrivate,
+  listContinuityRecords,
+} from "../../audit/continuity/store.ts";
+import { rowPrivacyJudge } from "../../store/reference-privacy.ts";
 import type { ContinuityRecord, ContinuityRecordKind } from "../../audit/continuity/types.ts";
-import { sessionIdOf } from "../session-recall.ts";
+import { sessionIdOf } from "../../audit/continuity/types.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 
 /** A continuity record names no session where the writers stamped one conditionally. */
@@ -123,9 +129,13 @@ export const sessionIdentityCheck: DoctorCheck = {
       return;
     }
     const counts = new Map<string, number>();
+    const belowLocal = withholdsPrivate(ctx);
+    const judge = rowPrivacyJudge(ctx.vault);
     for (const record of records) {
+      // The count names no record, so a private one is left out of it.
       if (!CHECKED_KINDS.has(record.kind)) continue;
       if (sessionIdOf(record.payload) !== undefined) continue;
+      if (belowLocal && continuityRecordIsPrivate(record, judge)) continue;
       counts.set(record.kind, (counts.get(record.kind) ?? 0) + 1);
     }
     const dir = continuityLogDir(ctx.vault);

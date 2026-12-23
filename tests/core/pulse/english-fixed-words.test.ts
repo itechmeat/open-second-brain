@@ -28,7 +28,6 @@ import {
   spokenTextProblem,
   textProblem,
 } from "../../../src/core/pulse/text-shape.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { boardStore } from "./fixtures/board-store.ts";
 import { at, claimAndItem, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 import {
@@ -40,7 +39,8 @@ import {
   sentenceTerminalsBeyondAscii,
   wordsOutsideLatin,
 } from "../../helpers/unicode-samples.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 /**
  * Sample texts an owner or an agent writes, built from Unicode properties:

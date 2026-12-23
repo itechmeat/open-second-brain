@@ -1,0 +1,7 @@
+{"file":"hooks/active-inject.ts","target":"src/cli/install-cli.ts"}
+{"file":"hooks/active-inject.ts","target":"src/cli/store-migration-host.ts"}
+{"file":"hooks/lib/hook-vault.ts","form":"require","count":1}
+{"file":"hooks/lib/pulse-watch-start.ts","form":"require","count":2}
+{"file":"src/cli/brain/verbs/post-compact-audit.ts","target":"hooks/lib/stdin.ts"}
+{"file":"src/cli/brain/verbs/session-hook.ts","target":"hooks/lib/stdin.ts"}
+{"file":"src/cli/deps-bootstrap.ts","form":"import()","count":2}

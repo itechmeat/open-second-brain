@@ -15,12 +15,12 @@ import ts from "typescript";
 
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { PORTABILITY_GROUP_FILES } from "../helpers/portability-groups.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "portability", "index.ts");
 
 interface Forwarded {
@@ -30,8 +30,12 @@ interface Forwarded {
 
 const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./bundle.ts": {
-    values: ["BankImportError", "exportBankBundleDetailed", "importBankBundle"],
-    types: ["BankExportPolicy", "BankImportPolicy"],
+    values: ["exportBankBundleDetailed"],
+    types: ["BankExportPolicy"],
+  },
+  "./bundle-import.ts": {
+    values: ["BankImportError", "importBankBundle"],
+    types: ["BankImportPolicy", "BankImportResult"],
   },
   "./export.ts": {
     values: [
@@ -64,12 +68,19 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "selectKnowledgePack",
       "uninstallKnowledgePack",
     ],
-    types: ["InstalledPackPort", "KnowledgePackPreview", "PackInstallPolicy", "PackReadPort"],
+    types: [
+      "InstalledPackPort",
+      "KnowledgePackPreview",
+      "PackInstallPolicy",
+      "PackReadPort",
+      "PackUninstallPolicy",
+    ],
   },
   "./okf.ts": {
     values: [
       "OKF_INDEX_FILENAME",
       "OKF_MANIFEST_FILENAME",
+      "OKF_PAGE_DIRS",
       "buildLog",
       "buildOkfBundleFromPages",
       "collectOkfPages",
@@ -132,8 +143,8 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
 };
 
-const MEMBER_COUNT = 44;
-const TYPE_COUNT = 18;
+const MEMBER_COUNT = 45;
+const TYPE_COUNT = 20;
 /** Names only tests take from a module file. */
 const PRIVATE_NAMES = ["probeOriginReach", "stripOkfMachinery"] as const;
 /** The compiler codes of an import of a name a module does not export. */
@@ -172,11 +183,6 @@ function doorStatements(path: string): DoorStatements {
     }
   }
   return { values, types, origin };
-}
-
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
 }
 
 /** The handlers of the commands and tools portability owns, and the other files that reach its code. */
@@ -285,7 +291,7 @@ describe("the door of core/brain/portability", () => {
 
   test("no group holds a fact a kernel door declares, and that door exports it", async () => {
     for (const [door, names] of Object.entries(KERNEL_NAMES)) {
-      const kernel = (await import(join(REPO, door))) as Record<string, unknown>;
+      const kernel = (await import(sourcePath(door))) as Record<string, unknown>;
       for (const name of names) {
         expect([name, name in kernel, memberValues.includes(name)]).toEqual([name, true, false]);
       }
@@ -298,7 +304,7 @@ describe("the door of core/brain/portability", () => {
       const dir = mkTemp("o2b-portability-door-private-");
       const file = join(dir, "case.ts");
       writeFileSync(file, `${source}\n`);
-      const program = ts.createProgram([file], compilerOptions());
+      const program = sourceProgram([file]);
       const sourceFile = program.getSourceFile(file)!;
       return [
         ...program.getSyntacticDiagnostics(sourceFile),
@@ -318,7 +324,7 @@ describe("the door of core/brain/portability", () => {
 
   test("every handler reaches the module only through the door", () => {
     for (const handler of HANDLER_FILES) {
-      const file = join(REPO, handler);
+      const file = sourcePath(handler);
       const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
       const inner: string[] = [];
       const visit = (node: ts.Node): void => {

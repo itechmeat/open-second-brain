@@ -24,7 +24,7 @@ import { parseHlc } from "../../../../src/core/store-engine/index.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../../src/core/store/store-paths.ts";
 import { makeTestStore } from "../../../helpers/test-store.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../helpers/pulse-operations.ts";
 
 /** The device the refreshing machine is. */
 export const BOARD_DEVICE = "dev-a";

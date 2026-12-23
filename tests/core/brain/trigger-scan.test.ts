@@ -2,7 +2,7 @@
  * Trigger scan + report adapters (Workspace Insight Suite, t_cd1fee79).
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
@@ -24,11 +24,13 @@ import {
 } from "../../../src/core/commitments/triggers/store.ts";
 import type { SemanticHealthReport } from "../../../src/core/brain/doctor/health/reconcile.ts";
 import type { RetentionReviewReport } from "../../../src/core/rules/retention.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-03T10:00:00Z");
@@ -140,6 +142,7 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -164,6 +167,7 @@ test("scanTriggers is fail-soft on a bare vault and persists extra candidates", 
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -230,6 +234,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -258,6 +263,7 @@ test("two scans at different reach resolve one batch to one cooldown entry", () 
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -290,6 +296,7 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           ...options,
@@ -302,4 +309,17 @@ test("a narrowed first scan still writes the narrowed batch when no twin exists"
   });
   expect(narrowed.created).toHaveLength(1);
   expect(narrowed.created[0]!.kind).toBe("batch_inflation");
+});
+
+test("a doctor pass that fails is a skipped source, one that misses an operation leaves by name", () => {
+  const scan = (error: Error) =>
+    scanTriggers(vault, {
+      doctorPass: () => {
+        throw error;
+      },
+      now: NOW,
+    });
+  expect(() => scan(new Error("the report cannot run"))).not.toThrow();
+  const missing = new MissingOperationError("the doctor requires the operation example");
+  expect(() => scan(missing)).toThrow(missing);
 });

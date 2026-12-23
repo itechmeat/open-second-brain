@@ -9,6 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * and its ledgers move with another package). Unswitched, the same calls keep the legacy
  * tree and dual-write the same records.
  */
+import { doctorRulePolicy } from "../../helpers/doctor-policy.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
@@ -337,7 +338,7 @@ describe("preference page writers once switched", () => {
     // The canonical lives in the fold, with no page file: not dangling.
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault, policy: testRulePolicy } as unknown as Parameters<
+      { vault: env.vault, policy: doctorRulePolicy } as unknown as Parameters<
         typeof mergeChainDanglingCheck.run
       >[0],
       { issues, uncertain: [] },
@@ -393,7 +394,7 @@ describe("preference page writers once switched", () => {
     writeFileSync(explicit, `vault: ${env.vault}\ndevice_id: dev-a\n`);
     const issues: DoctorIssue[] = [];
     mergeChainDanglingCheck.run(
-      { vault: env.vault, configPath: explicit, policy: testRulePolicy } as unknown as Parameters<
+      { vault: env.vault, configPath: explicit, policy: doctorRulePolicy } as unknown as Parameters<
         typeof mergeChainDanglingCheck.run
       >[0],
       { issues, uncertain: [] },

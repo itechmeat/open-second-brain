@@ -13,16 +13,26 @@ import { join } from "node:path";
 import {
   inspectStore as inspectEngineStore,
   LinkedVaultStoreFolderError,
+  StoreFormatError,
   StoreIdentityError,
   StoreOpenError,
   type StoreInspection,
 } from "../store-engine/index.ts";
-import { STORE_IDENTITY_FILE, STORE_PARTITIONS, type StorePartition } from "./constants.ts";
+import {
+  isKnownStoreFormat,
+  STORE_IDENTITY_FILE,
+  STORE_PARTITIONS,
+  type StorePartition,
+} from "./constants.ts";
 import { firstLinkedFolder, vaultStoreFolders } from "./safe-fs.ts";
-import { nativeStorePath, partitionDir, storesStateDir } from "./store-paths.ts";
+import { nativeStorePath, partitionDir, storesStateDir, type StateDirs } from "./store-paths.ts";
 import { isUlid } from "./ulid.ts";
 
-/** The store id in a partition's identity file; `null` when the partition is not held. */
+/**
+ * The store id in a partition's identity file; `null` when the partition is
+ * not held. A format this release does not know is refused, as the engine
+ * refuses it (`store-engine/identity.ts`).
+ */
 export function readStoreId(dir: string): string | null {
   let text: string;
   try {
@@ -31,16 +41,24 @@ export function readStoreId(dir: string): string | null {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
-  let parsed: { store_id?: unknown };
+  let parsed: { store_id?: unknown; format?: unknown } | null;
   try {
-    parsed = JSON.parse(text) as { store_id?: unknown };
+    parsed = JSON.parse(text) as { store_id?: unknown; format?: unknown } | null;
   } catch {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} is not valid JSON`);
   }
-  if (!isUlid(parsed.store_id)) {
+  const id = parsed?.store_id;
+  if (!isKnownStoreFormat(parsed?.format)) {
+    throw new StoreFormatError(
+      join(dir, STORE_IDENTITY_FILE),
+      parsed?.format,
+      isUlid(id) ? id : null,
+    );
+  }
+  if (!isUlid(id)) {
     throw new StoreIdentityError(`${join(dir, STORE_IDENTITY_FILE)} carries no valid store_id`);
   }
-  return parsed.store_id;
+  return id;
 }
 
 /**
@@ -94,11 +112,12 @@ export function heldPartitions(root: string): {
  * {@link StoreOpenError} when the partitions belong to different stores,
  * or a partition this machine has held lost its identity file. For
  * read-only callers (doctor); writers use the writable open. The store
- * engine inspects, with this process's stores state directory.
+ * engine inspects, with the stores state directory of `dirs` (default:
+ * this process's).
  */
-export function inspectStore(root: string): StoreInspection | null {
+export function inspectStore(root: string, dirs?: StateDirs): StoreInspection | null {
   return inspectEngineStore({
     root: nativeStorePath(root),
-    storesStateDir: nativeStorePath(storesStateDir()),
+    storesStateDir: nativeStorePath(storesStateDir(dirs)),
   });
 }

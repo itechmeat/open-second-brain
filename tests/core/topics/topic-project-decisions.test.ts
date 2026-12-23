@@ -24,7 +24,6 @@ import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.t
 import type { MCPServer } from "../../../src/mcp/server.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { topicCandidates } from "../../../src/core/topics/candidates.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isToolErrorCode } from "../../../src/mcp/tool-error-codes.ts";
@@ -33,6 +32,7 @@ import { lowestTopicBar } from "../../helpers/topic-bar.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

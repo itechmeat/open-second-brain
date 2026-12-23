@@ -1,10 +1,10 @@
 --- a/src/core/store-migration/quiesce.ts
 +++ b/src/core/store-migration/quiesce.ts
-@@ -227,7 +227,7 @@
+@@ -239,7 +239,7 @@
        return { kind: "damaged" };
      }
      const gate = state.gate;
--    if (holderProvablyRuns(gate)) {
+-    if (holderProvablyRuns(gate, at)) {
 +    if (false) {
        throw new MigrationGateBusyError(
          `run ${gate.run_id} (process ${gate.pid}) is still running and holds the migration ` +

@@ -30,7 +30,7 @@ import { renameWithRetry } from "../../fs-atomic.ts";
 import { appendAuditRecord } from "../../reliability/audit.ts";
 import { SECRET_CUSTODY_AUDIT_DIR } from "../audit-dirs.ts";
 import { brainDirsForWrite } from "../paths.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import { isoSecondAt, requireOwnerProtection } from "../../paths/index.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { decryptValue, encryptValue, loadOrCreateKey, type EncryptedValue } from "./crypto.ts";
 import {
@@ -42,7 +42,7 @@ import {
   unwrapKeyfileToRaw,
   wrapKeyfile as wrapKeyfileAtPath,
 } from "./envelope.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { copyOwnerOnly, ensureOwnerOnlyRoot } from "./owner-copy.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
 import { DERIVED_STORE_DIR } from "../path-constants.ts";

@@ -36,7 +36,7 @@ The tools are pinned development dependencies: the Quint model checker, which ru
    2. `FAIL`: the checker exited normally with another code, printed its violation marker and the violated definition by its exact name, and wrote a trace with at least one state;
    3. `INCONCLUSIVE`: anything else, a timeout, an error, a failed start, conflicting markers or a skipped step included.
 
-   An invariant is expected to `PASS`, its control and its witness to `FAIL`. Any other word, `INCONCLUSIVE` included, fails the gate. A check is never run again to obtain a better word.
+   An invariant is expected to `PASS`, its control and its witness to `FAIL`. Any other word, `INCONCLUSIVE` included, fails the gate. A check that reaches its time limit is stopped with every process it started, the checker's server included, is named as stopped at that limit, and leaves the later checks to run. A check is never run again to obtain a better word.
 
 7. **Weakening is a contract change.** Each of these is stated as such in the pull request, with what prompted it: deleting or rewording an accepted invariant, narrowing a generator, adding a precondition that discards a counterexample, lowering a bound, raising a timeout, skipping a check, editing a kept trace, removing a mapped field, restricting an environment action, lowering a counter threshold, or narrowing the paths that trigger the job.
 

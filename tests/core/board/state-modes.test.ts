@@ -17,7 +17,7 @@ import { scanLedgerPath, writeScanLedger } from "../../../src/core/board/scan-le
 import * as showAnswer from "../../../src/core/board/show-answer.ts";
 import { LOCK_HOLDER_SUFFIX } from "../../../src/core/store/local-lock.ts";
 import { BOARD_HTML_LOCK_MARK } from "../../../src/core/store/partition-leave.ts";
-import { recordQuietNoticeDay } from "../../../hooks/lib/board-session.ts";
+import { recordQuietNoticeDay } from "../../../src/core/board/quiet-notice-day.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { handle, pagePaths, stampAt, writeAlways } from "./fixtures/html-publish.ts";

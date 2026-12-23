@@ -1,4 +1,8 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The pin of the seven topic operations' executors (change task-board,
  * lead ruling on the report of WP14's second part, part A point 4): what
@@ -23,7 +27,7 @@ import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { queueStatusAt } from "../../../../src/core/dream/queue/queue.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { executorFor, waitingByOperation } from "../../../../src/core/dream/queue/status-view.ts";
@@ -32,13 +36,17 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../../src/core/topics/constants.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import {
+  testDreamStatus,
+  testDreamExecutor,
+  testDreamOperations,
+} from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const SEVEN = [
   "topic-route",
@@ -113,7 +121,7 @@ function sevenItems(): void {
 /** The variable of a run's credential beside its id. */
 const CREDENTIAL_ENV = String(
   Object.entries(dreamSession).find(
-    ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+    ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
   )?.[1],
 );
 
@@ -130,6 +138,9 @@ function servedItems(): Array<Record<string, unknown>> {
     now: f.still(),
   });
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
+    dream: testDreamExecutor,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [CREDENTIAL_ENV]: String(Object.values(credential)[0]),
@@ -170,43 +181,40 @@ function served(): Record<string, { question: unknown; shape: unknown; options: 
 /** The uses the decision executor asked under `env` (sorted, once each), or its status. */
 async function decided(env: Record<string, string | undefined>): Promise<string[] | string> {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
-  const result = await runDecisionExecutor(
-    f.queue,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      provider,
-      env,
-    },
-    defaultConfigPath(),
-  );
+  const result = await runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    provider,
+    env,
+  });
   if (result.status !== "ran") return result.status;
   return [...new Set(provider.requests.map((r) => r.use as string))].toSorted();
 }
 
 /** The seven, as `agentOperations` offers them under `env`. */
 function offered(env: Record<string, string | undefined>): string[] {
-  return agentOperations(f.configPath, env, restrictToOwner, processDirsEnv()).filter((op) =>
-    (SEVEN as readonly string[]).includes(op),
-  );
+  return agentOperations(
+    testPlace(f.configPath),
+    env,
+    restrictToOwner,
+    processDirsEnv(),
+    testDreamStatus.decisions,
+  ).filter((op) => (SEVEN as readonly string[]).includes(op));
 }
 
 /** The status view of the seven under `env`: use, reasons and executor per operation. */
 function viewed(env: Record<string, string | undefined>): Record<string, unknown> {
-  const groups = waitingByOperation(
-    queueStatusAt(f.m.root("dev-a"), { now: f.still() }),
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      configPath: f.configPath,
-      env,
-      now: f.still(),
-    },
-    defaultConfigPath(),
-  );
+  const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    decisions: testDreamStatus.decisions,
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    place: testPlace(f.configPath),
+    env,
+    now: f.still(),
+  });
   return Object.fromEntries(
     groups
       .filter((g) => (SEVEN as readonly string[]).includes(g.operation))
@@ -216,16 +224,13 @@ function viewed(env: Record<string, string | undefined>): Record<string, unknown
           use: g.use,
           count: g.count,
           reasons: g.reasons,
-          executor: executorFor(
-            g.operation,
-            {
-              platformDirsEnv: processDirsEnv(),
-              protectToOwner: restrictToOwner,
-              configPath: f.configPath,
-              env,
-            },
-            defaultConfigPath(),
-          ),
+          executor: executorFor(g.operation, {
+            decisions: testDreamStatus.decisions,
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            place: testPlace(f.configPath),
+            env,
+          }),
         },
       ]),
   );
@@ -238,7 +243,11 @@ function verifiedAgent(): Record<string, string> {
     OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND: JSON.stringify(["fake-agent"]),
   };
   const { command } = resolveDreamAgentConfig({ config: {}, env });
-  recordDreamAgentVerification(command!, { agent: "custom", model: "m", programVersion: null });
+  recordDreamAgentVerification(
+    command!,
+    { agent: "custom", model: "m", programVersion: null },
+    testAgentStateDir(),
+  );
   return env;
 }
 

@@ -13,6 +13,12 @@ import {
   summarizeIngestDedup,
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
+import { reachView } from "../../core/brain/reach-view.ts";
+import {
+  type FrontmatterCache,
+  isPathReadableAtReach,
+} from "../../core/sources/provenance/reach-read.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
 import { selectEvents } from "../../core/brain/temporal/select-events.ts";
@@ -27,7 +33,7 @@ import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
@@ -40,7 +46,18 @@ import {
 } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import type { ArtifactRef } from "../../core/brain/artifact-ref-view.ts";
-import { eventsAtReach, recordReadable, recordRefs, requestRefView } from "./reach-events.ts";
+import {
+  eventsAtReach,
+  logEntriesFor,
+  recordReadable,
+  recordRefs,
+  requestRefView,
+} from "./reach-events.ts";
+import {
+  readableAtContextReachOrUndefined,
+  recordedRefShown,
+  sourceReach,
+} from "./reach-readable.ts";
 
 function coerceEventKind(tool: string, raw: unknown): BrainLogEventKind | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -69,7 +86,9 @@ async function toolBrainTimeline(
   const until = coerceIsoTimestampOrDate("brain_timeline", "until", args["until"]);
   const limit = coercePositiveInteger("brain_timeline", "limit", args["limit"]);
 
+  const refs = requestRefView(ctx);
   const index = buildTimelineIndex(ctx.vault, {
+    ...logEntriesFor(refs),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
   });
@@ -97,7 +116,7 @@ async function toolBrainTimeline(
     OWNER_SCOPE_DELIVERY_POLICY,
   );
   const visible = eventsAtReach(
-    requestRefView(ctx),
+    refs,
     view.keep(events, (ev) => [ev.source.path, ev.prefId, ev.artifact]),
   );
   // The page is cut here over the full visible set, so `total` stays the
@@ -153,7 +172,7 @@ async function toolBrainBeliefEvolution(
   // so below local reach a private event must not enter the index at all:
   // its evidence row or transition would name only readable records.
   const refs = requestRefView(ctx);
-  const index = buildTimelineIndex(ctx.vault, { withholdsPrivate: refs.withholdsPrivate === true });
+  const index = buildTimelineIndex(ctx.vault, logEntriesFor(refs));
   const evo = buildBeliefEvolution(index, ctx.vault, target);
   // A topic target fans out to every pref/ret carrying that topic, so
   // one `topic` argument reaches artifacts the caller never named
@@ -280,20 +299,25 @@ async function toolBrainAttentionFlows(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const operation = requiredStringArg("brain_attention_flows", args, "operation");
+  const readable = readableAtContextReachOrUndefined(ctx);
+  const atReach = {
+    ...(readable === undefined ? {} : { readable }),
+    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+  };
   if (operation === "list") {
-    const flows = listAttentionFlows(ctx.vault);
+    const flows = listAttentionFlows(ctx.vault, readable);
     return { total: flows.length, flows };
   }
   if (operation === "evaluate") {
     const flowId = requiredStringArg("brain_attention_flows", args, "flow_id");
-    const report = evaluateAttentionFlow(ctx.vault, flowId);
+    const report = evaluateAttentionFlow(ctx.vault, flowId, atReach);
     return { ...report };
   }
   if (operation === "render") {
     const flowId = requiredStringArg("brain_attention_flows", args, "flow_id");
     return {
       flow_id: flowId,
-      text: renderAttentionFlow(ctx.vault, flowId),
+      text: renderAttentionFlow(ctx.vault, flowId, atReach),
     };
   }
   throw unknownOperationError(
@@ -327,17 +351,29 @@ async function toolBrainDedup(
   }
   const since = coerceIsoTimestampOrDate("brain_analytics", "since", args["since"]);
   const until = coerceIsoTimestampOrDate("brain_analytics", "until", args["until"]);
+  const atReach = reachView(ctx.vault, contextReach(ctx));
+  const pages: FrontmatterCache = new Map();
   const summary = summarizeIngestDedup(ctx.vault, {
     ...(typeof surface === "string" ? { surface: surface as IngestDedupSurface } : {}),
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),
+    ...(atReach.filtersNothing
+      ? {}
+      : {
+          readable: recordedRefShown(
+            ctx.vault,
+            (rel) => isPathReadableAtReach(ctx.vault, rel, contextReach(ctx), pages),
+            atReach,
+            sourceReach(ctx),
+          ),
+        }),
   });
   // `by_source[].ref` is the one field here with a per-artifact subject:
   // "a session id, or a vault-relative note path - whatever the run keys
   // provenance by" (`dedup-telemetry.ts`), and a note path is
-  // owner-taggable (a-label-is-not-a-boundary, U3). The totals and the
-  // per-run trend beside it are folds over ingest RUNS with no artifact
-  // in them, so they stay as measured.
+  // owner-taggable (a-label-is-not-a-boundary, U3). The owner rule leaves
+  // the totals and the per-run trend beside it as measured; the reach
+  // rule above bounds them by the sources the caller may read.
   const view = gatedOwnerScopeView(
     ctx.vault,
     ctx.agentName,

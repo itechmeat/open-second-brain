@@ -6,6 +6,7 @@
  * "Hosts without hooks follow the rule from the instructions"), through
  * the MCP server in-process.
  */
+import { PULSE_SETTINGS } from "../helpers/pulse-settings.ts";
 import {
   type RuntimeCapabilityWindow,
   TOOL_SCOPE,
@@ -1293,6 +1294,31 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
     },
   );
 
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a call of a name alone whose entry cannot be appended fails instead of answering recorded",
+    async () => {
+      await call(raise("alpha's"));
+      const settings = join(env.storeRoot, "shared", "settings");
+      mkdirSync(settings, { recursive: true });
+      const before = records().length;
+      chmodSync(settings, 0o555);
+      let failure: unknown = null;
+      try {
+        await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      } catch (err) {
+        failure = err;
+      } finally {
+        chmodSync(settings, 0o755);
+      }
+      expect(failure).toBeInstanceOf(Error);
+      expect(records()).toHaveLength(before);
+      expect(nameRecords()).toEqual([]);
+      const again = await relayed([["user", OWNER_TURN]], [nameChange("My App")]);
+      expect(again).toMatchObject({ status: "ok", results: [{ outcome: "recorded" }] });
+      expect(nameRecords()).toHaveLength(1);
+    },
+  );
+
   test("a name the owner said early is recorded when relayed after the owner set another (the accepted remainder)", async () => {
     await call(raise("alpha's"));
     const store = openStore({ root: env.storeRoot, device: "dev-a" });
@@ -1306,7 +1332,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
         vault: env.vault,
         configPath: env.configPath,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
       }),
     ).toMatchObject({ kind: "saved" });
     const answer = await relayed(turns, [nameChange("My App")]);
@@ -1365,7 +1391,7 @@ describe("the relayed display name (change pulse-project-names, D8)", () => {
             vault: env.vault,
             configPath: env.configPath,
             agent: "owner",
-            forgetDreamOwnerCheck: () => {},
+            settings: PULSE_SETTINGS,
           });
           if (arrived.kind !== "saved") throw new Error(JSON.stringify(arrived));
           return original(store, key, names, ctx);

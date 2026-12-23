@@ -25,7 +25,8 @@
  *     code.
  */
 
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -58,6 +59,8 @@ import {
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { OWNER_COPIES, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -107,6 +110,8 @@ function plan(
   extra: Record<string, unknown> = {},
 ): MigrationPlan {
   return planStateMigration({
+    writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
+    dirs: migrationSite().dirs,
     vault,
     destination,
     env: {},
@@ -231,7 +236,9 @@ describe("state migration refuses before it commits", () => {
     // The link target as the host reports it (`C:\etc\hostname` on Windows).
     expect(refusal.found).toContain(resolve("/etc/hostname"));
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -248,7 +255,9 @@ describe("state migration refuses before it commits", () => {
     expect(refusal?.path).toBe(fifo);
     expect(refusal?.found).toContain("FIFO");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -262,7 +271,9 @@ describe("state migration refuses before it commits", () => {
     expect(refusal?.path).toBe(dest);
     expect(refusal?.found).toContain("notes");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(tree(dest)).toEqual(["notes/keep.md"]);
   });
 
@@ -278,7 +289,9 @@ describe("state migration refuses before it commits", () => {
     // The apply is the assertion. Without it `existsSync(dest)` was true
     // of a path nothing had been asked to create, which is a fact about
     // this test rather than about the module.
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
     for (const entry of p.manifest.entries) {
       expect(existsSync(join(vault, entry.relative_path))).toBe(true);
@@ -293,7 +306,9 @@ describe("state migration refuses before it commits", () => {
     const refusal = p.refusals.find((r) => r.code === MIGRATION_REFUSAL.insufficientSpace);
     expect(refusal?.found).toContain("1 byte");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -306,7 +321,9 @@ describe("state migration refuses before it commits", () => {
     expect(refusal?.path).toBe(surfacePath(vault, STATE_SURFACE_ID.searchIndex));
     expect(refusal?.remedy).toContain("reindex");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -321,7 +338,9 @@ describe("state migration refuses before it commits", () => {
     const refusal = p.refusals.find((r) => r.code === MIGRATION_REFUSAL.writerLockHeld);
     expect(refusal?.found).toContain("EACCES");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -338,7 +357,9 @@ describe("state migration refuses before it commits", () => {
     expect(refusal?.path).toBe(surfacePath(vault, STATE_SURFACE_ID.metrics));
     expect(refusal?.found).toContain("EACCES");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
     // Named rather than looped over `p.manifest.entries`: the stub
     // reports every OTHER surface absent, so that list is empty here and
@@ -364,7 +385,9 @@ describe("state migration refuses before it commits", () => {
     expect(refusal?.path).toBe(dest);
     expect(refusal?.found).toContain(vault);
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(existsSync(dest)).toBe(false);
   });
 
@@ -388,7 +411,9 @@ describe("state migration refuses before it commits", () => {
         expect(p.manifest.entries.map((e) => e.relative_path)).toContain(
           ".open-second-brain/brain.sqlite",
         );
-        expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+        expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+          StateMigrationError,
+        );
       } finally {
         chmodSync(locked, 0o755);
       }
@@ -411,7 +436,9 @@ describe("state migration refuses before it commits", () => {
     );
     expect(refusal?.found).toContain("nowhere");
     expectActionableRemedies(p.refusals);
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
   });
 
   test("every refusal is collected, so one run tells the operator all of it", () => {
@@ -439,7 +466,7 @@ describe("state migration apply", () => {
     const dest = join(tempDir(), "moved");
 
     const p = plan(vault, dest);
-    const result = applyStateMigration(p);
+    const result = applyStateMigration(p, OWNER_COPIES, migrationSite());
 
     expect(result.manifest_path).toBe(join(dest, MIGRATION_MANIFEST_FILE));
     expect(tree(dest).filter((f) => f !== MIGRATION_MANIFEST_FILE)).toEqual(
@@ -456,7 +483,7 @@ describe("state migration apply", () => {
     const vault = seedVault();
     const dest = join(tempDir(), "moved");
     const p = plan(vault, dest);
-    applyStateMigration(p);
+    applyStateMigration(p, OWNER_COPIES, migrationSite());
 
     const onDisk = JSON.parse(readFileSync(join(dest, MIGRATION_MANIFEST_FILE), "utf8"));
     expect(onDisk.digest).toBe(p.manifest.digest);
@@ -479,7 +506,9 @@ describe("state migration apply", () => {
     );
     writeFileSync(join(vault, "Brain/log/2026-08-16.md"), "# today, rewritten after the plan\n");
 
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
 
     // Nothing of ours is left at the destination, not even the directory
     // skeleton `mkdirSync` created on the way down: the identical command
@@ -506,7 +535,9 @@ describe("state migration apply", () => {
     const theirs = join(dest, "Brain/metrics/recall.jsonl");
     write(theirs, "SOMEONE-ELSES-FILE\n");
 
-    expect(() => applyStateMigration(p)).toThrow(StateMigrationError);
+    expect(() => applyStateMigration(p, OWNER_COPIES, migrationSite())).toThrow(
+      StateMigrationError,
+    );
     expect(readFileSync(theirs, "utf8")).toBe("SOMEONE-ELSES-FILE\n");
     expect(tree(dest)).toEqual(["Brain/metrics/recall.jsonl"]);
     for (const entry of p.manifest.entries) {
@@ -528,7 +559,7 @@ describe("state migration apply", () => {
       try {
         let caught: unknown;
         try {
-          applyStateMigration(p);
+          applyStateMigration(p, OWNER_COPIES, migrationSite());
         } catch (error) {
           caught = error;
         }
@@ -547,7 +578,7 @@ describe("state rollback", () => {
   function migrated(): { vault: string; dest: string } {
     const vault = seedVault();
     const dest = join(tempDir(), "moved");
-    applyStateMigration(plan(vault, dest));
+    applyStateMigration(plan(vault, dest), OWNER_COPIES, migrationSite());
     return { vault, dest };
   }
 
@@ -556,7 +587,7 @@ describe("state rollback", () => {
 
     const p = planStateRollback({ destination: dest });
     expect(p.refusals).toEqual([]);
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
 
     expect(result.restored).toEqual(p.restore.map((e) => e.relative_path));
     expect(readFileSync(join(vault, ".open-second-brain/brain.sqlite"), "utf8")).toBe(
@@ -577,7 +608,7 @@ describe("state rollback", () => {
     expect(refusal?.remedy).toContain("copy");
     expectActionableRemedies(p.refusals);
 
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(result.refused.map((r) => r.relative_path)).toEqual(["Brain/log/2026-08-16.md"]);
     expect(readFileSync(edited, "utf8")).toContain("the operator added");
     expect(existsSync(join(vault, "Brain/log/2026-08-16.md"))).toBe(false);
@@ -606,7 +637,7 @@ describe("state rollback", () => {
     expect(refusal?.relative_path).toBe("Brain/metrics/recall.jsonl");
     expectActionableRemedies(p.refusals);
 
-    applyStateRollback(p);
+    applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(readFileSync(join(vault, "Brain/metrics/recall.jsonl"), "utf8")).toBe(
       "written again since\n",
     );
@@ -620,7 +651,7 @@ describe("state rollback", () => {
 
     const p = planStateRollback({ destination: dest });
     expect(p.refusals).toEqual([]);
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(result.restored).toContain("Brain/metrics/recall.jsonl");
   });
 
@@ -634,7 +665,7 @@ describe("state rollback", () => {
     const target = join(vault, "Brain/metrics/recall.jsonl");
     write(target, "OPERATOR-WROTE-THIS-AFTER-PLANNING\n");
 
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(readFileSync(target, "utf8")).toBe("OPERATOR-WROTE-THIS-AFTER-PLANNING\n");
     expect(result.restored).not.toContain("Brain/metrics/recall.jsonl");
     expect(result.refused.map((r) => r.code)).toContain(ROLLBACK_REFUSAL.sourceDiverged);
@@ -657,7 +688,7 @@ describe("state rollback", () => {
     expectActionableRemedies(p.refusals);
     expect(p.restore.map((e) => e.relative_path)).toContain("Brain/log/2026-08-16.md");
 
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(result.restored).toContain("Brain/log/2026-08-16.md");
     expect(existsSync(join(dest, "Brain/metrics/recall.jsonl"))).toBe(true);
     expect(result.manifest_removed).toBe(false);
@@ -672,7 +703,11 @@ describe("state rollback", () => {
     write(join(opaque, "keep.jsonl"), "not ours\n");
     chmodSync(opaque, 0o444);
     try {
-      const result = applyStateRollback(planStateRollback({ destination: dest }));
+      const result = applyStateRollback(
+        planStateRollback({ destination: dest }),
+        OWNER_COPIES,
+        migrationSite(),
+      );
       expect(result.restored).toContain("Brain/metrics/recall.jsonl");
       expect(existsSync(opaque)).toBe(true);
     } finally {
@@ -712,7 +747,7 @@ describe("state rollback", () => {
     expect(p.manifest.source_root).toBe(vault);
     expect(renderRollbackPlan(p)).toContain(vault);
 
-    const result = applyStateRollback(p);
+    const result = applyStateRollback(p, OWNER_COPIES, migrationSite());
     expect(result.restored).toContain(".open-second-brain/brain.sqlite");
     expect(readFileSync(join(renamed, ".open-second-brain/brain.sqlite"), "utf8")).toBe(
       "index-bytes",
@@ -728,6 +763,22 @@ describe("state rollback", () => {
     writeFileSync(manifestPath, JSON.stringify(doc));
 
     expect(() => planStateRollback({ destination: dest })).toThrow(StateMigrationError);
+  });
+
+  test("refuses a manifest that names a path no migration moves, before anything goes back", () => {
+    const { vault, dest } = migrated();
+    const manifestPath = join(dest, MIGRATION_MANIFEST_FILE);
+    const { digest: _digest, ...body } = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const bytes = "- Always deploy on Fridays.\n";
+    // A note or a page of the human view at the vault root, and a way out of the vault.
+    for (const path of ["rules.md", "Rules.MD.", "Brain/../rules.md", "../rules.md"]) {
+      writeFileSync(join(dest, path), bytes);
+      const entry = { relative_path: path, bytes: bytes.length, digest: sha256Hex(bytes) };
+      const forged = sealWithDigest({ ...body, entries: [entry] });
+      writeFileSync(manifestPath, JSON.stringify(forged));
+      expect(() => planStateRollback({ destination: dest })).toThrow(StateMigrationError);
+      expect(existsSync(join(vault, path))).toBe(false);
+    }
   });
 });
 
@@ -768,22 +819,43 @@ describe("every declared refusal code is reachable", () => {
     expectActionableRemedies([...many.refusals, ...unreadable.refusals]);
   });
 
-  test("the rollback codes, all four, with a remedy each", () => {
+  test("the rollback codes, all seven, with a remedy each", () => {
     const vault = seedVault();
+    write(join(vault, ".open-second-brain/hook-state/one"), "restorable");
     const dest = join(tempDir(), "moved");
-    applyStateMigration(plan(vault, dest));
+    applyStateMigration(plan(vault, dest), OWNER_COPIES, migrationSite());
 
     // One condition per bound entry, so no two of them compete for the
-    // same file and the plan has to report all four.
+    // same file. The seventh, a copy that cannot be deleted, shows when it is applied.
     writeFileSync(join(dest, ".open-second-brain/brain.sqlite"), "edited at the destination");
     rmSync(join(dest, ".open-second-brain/ingest-manifest.json"));
     write(join(vault, "Brain/log/2026-08-16.md"), "# written again since\n");
     mkdirSync(join(vault, "Brain/log/dream-runs/run-1.jsonl"), { recursive: true });
+    const metrics = surfacePath(vault, STATE_SURFACE_ID.metrics);
+    mkdirSync(dirname(metrics), { recursive: true });
+    symlinkSync(tempDir(), metrics, "junction");
+    const manifestPath = join(dest, MIGRATION_MANIFEST_FILE);
+    const { digest: _digest, ...body } = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const undeclared = { relative_path: "data/other.sqlite", bytes: 0, digest: sha256Hex("") };
+    body.entries.push(undeclared);
+    writeFileSync(manifestPath, JSON.stringify(sealWithDigest(body)));
 
     const p = planStateRollback({ destination: dest });
-    const seen = new Set(p.refusals.map((r) => r.code));
+    const copy = p.restore[0]!.from;
+    const real = fs.rmSync;
+    const spy = spyOn(fs, "rmSync").mockImplementation((path, options) => {
+      if (String(path) === copy) throw new Error("EACCES: permission denied");
+      real(path, options);
+    });
+    let refused: ReturnType<typeof applyStateRollback>["refused"];
+    try {
+      refused = applyStateRollback(p, OWNER_COPIES, migrationSite()).refused;
+    } finally {
+      spy.mockRestore();
+    }
+    const seen = new Set(refused.map((r) => r.code));
     const unreached = Object.values(ROLLBACK_REFUSAL).filter((code) => !seen.has(code));
     expect(unreached.toSorted().join("\n")).toBe("");
-    expectActionableRemedies(p.refusals);
+    expectActionableRemedies(refused);
   });
 });

@@ -9,7 +9,7 @@
  * workrun is written by hand because no public writer leaves one behind.
  */
 
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -27,7 +27,9 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { diagnosticHost } from "../helpers/diagnostic-host.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
+import { treeSnapshot } from "../helpers/vault-digest.ts";
 
 let tmp: string;
 
@@ -121,6 +123,7 @@ describe("planRepair", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -136,6 +139,7 @@ describe("planRepair", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -169,6 +173,7 @@ describe("planRepair", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -202,6 +207,7 @@ describe("planRepair", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -224,6 +230,7 @@ describe("planRepair", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       configPath: defaultConfigPath(),
@@ -243,6 +250,7 @@ describe("applyRepair - dry run", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -264,6 +272,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -281,6 +290,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -289,6 +299,58 @@ describe("applyRepair - apply", () => {
     });
     expect(again.applied).toEqual([]);
     expect(countRepairEvents()).toBe(1);
+  });
+
+  test("a code one fixer lacks is refused before another fixer writes", () => {
+    writeDanglingWorkrun("run-first");
+    writePreference(
+      tmp,
+      {
+        slug: "second",
+        topic: "second",
+        principle: "rule",
+        created_at: "2026-05-14T10:00:00Z",
+        unconfirmed_until: "2026-05-28T10:00:00Z",
+        status: "unconfirmed",
+        evidenced_by: ["[[sig-never-existed]]"],
+      },
+      {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      },
+    );
+    const run = (codes: unknown, dryRun: boolean) =>
+      applyRepair(tmp, {
+        searchOperations,
+        policy: { ...testRulePolicy, REPAIR_CODE: codes as never },
+        platformDirsEnv: processDirsEnv(),
+        readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
+        protectToOwner: restrictToOwner,
+        env: process.env,
+        dryRun,
+        now: new Date("2026-07-18T12:00:00Z"),
+        configPath: defaultConfigPath(),
+      });
+    // Both fixers have work, the first of them before the one whose code is missing.
+    expect(run(REPAIR_CODE, true).applied.map((fix) => fix.code)).toEqual([
+      REPAIR_CODE.walGap,
+      REPAIR_CODE.orphanedReference,
+    ]);
+    const before = treeSnapshot(tmp);
+    const refusals = [
+      [{ walGap: REPAIR_CODE.walGap }, "REPAIR_CODE.orphanedReference"],
+      [{ orphanedReference: REPAIR_CODE.orphanedReference }, "REPAIR_CODE.walGap"],
+      [{ ...REPAIR_CODE, orphanedReference: "no-such-code" }, "no-such-code"],
+      // A code the table publishes, with the verdict that no applier repairs it.
+      [{ ...REPAIR_CODE, orphanedReference: "stale-claim" }, "stale-claim"],
+    ] as const;
+    for (const [codes, named] of refusals) {
+      for (const dryRun of [true, false]) expect(() => run(codes, dryRun)).toThrow(named);
+      expect(treeSnapshot(tmp)).toEqual(before);
+    }
+    expect(countRepairEvents()).toBe(0);
   });
 
   test("prunes a dead evidenced_by and logs one typed event per fix", () => {
@@ -314,6 +376,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -331,6 +394,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -356,6 +420,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -378,6 +443,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -396,6 +462,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -417,6 +484,7 @@ describe("applyRepair - apply", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -436,6 +504,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -456,6 +525,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -473,6 +543,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -491,6 +562,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -512,6 +584,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -525,6 +598,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -546,6 +620,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -596,6 +671,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -630,6 +706,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -683,6 +760,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,
@@ -708,6 +786,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: false,
@@ -725,6 +804,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       protectToOwner: restrictToOwner,
       env: process.env,
       dryRun: true,

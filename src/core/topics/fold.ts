@@ -83,15 +83,15 @@ import {
   type TopicShownStatus,
   type TopicStatus,
 } from "./constants.ts";
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../text/index.ts";
 import { isUlid } from "../store/ulid.ts";
 import {
   canonicalTopicScope,
   isTopicItemKind,
   isTopicRecordKind,
   topicBodyRejection,
+  voidedRecords,
 } from "./records.ts";
-import { voidedRecords } from "./undo-fold.ts";
 
 /** Who wrote a record, for attribution on the page. */
 export interface TopicAuthor {

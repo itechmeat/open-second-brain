@@ -10,7 +10,11 @@ import { dirname, join } from "node:path";
 import { dreamTriggerRecordPath } from "../../src/core/dream/trigger/record.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { openRules } from "../../src/core/rules/index.ts";
-import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
+import {
+  STORE_ROOT_CONFIG_KEY,
+  STORE_ROOT_ENV,
+  type StorePartition,
+} from "../../src/core/store/constants.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { makeStoreEnv } from "../core/store/fixtures/store-env.ts";
@@ -37,7 +41,12 @@ export interface TwoBrains {
 /** The day the seeded signals were written. */
 const DAY = "2026-05-14";
 
-function makeBrain(parent: string, name: string, isPrivate: boolean): Brain {
+function makeBrain(
+  parent: string,
+  name: string,
+  isPrivate: boolean,
+  partitions: ReadonlyArray<StorePartition> = ["shared", "private"],
+): Brain {
   const root = join(parent, name);
   const brain = {
     configPath: join(root, "config.yaml"),
@@ -50,7 +59,7 @@ function makeBrain(parent: string, name: string, isPrivate: boolean): Brain {
     brain.configPath,
     `vault: ${brain.vault}\n${STORE_ROOT_CONFIG_KEY}: ${brain.store}\nagent_name: tester\n`,
   );
-  initStore({ root: brain.store, partitions: ["shared", "private"] });
+  initStore({ root: brain.store, partitions });
   switchDevice(brain.store);
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = brain.configPath;
   for (const slug of ["a", "b", "c"]) {
@@ -72,8 +81,17 @@ function makeBrain(parent: string, name: string, isPrivate: boolean): Brain {
   return brain;
 }
 
-/** The two brains, the environment naming the other one; `private` makes the signals of one brain private. */
-export function makeTwoBrains(options: { readonly private?: "given" | "other" } = {}): TwoBrains {
+/**
+ * The two brains, the environment naming the other one; `private` makes the
+ * signals of one brain private, `partitions` names what a store holds when
+ * it is not both.
+ */
+export function makeTwoBrains(
+  options: {
+    readonly private?: "given" | "other";
+    readonly partitions?: Partial<Record<"given" | "other", ReadonlyArray<StorePartition>>>;
+  } = {},
+): TwoBrains {
   const env = makeStoreEnv("two-brains-", {
     legacyTree: false,
     partitions: [],
@@ -82,8 +100,18 @@ export function makeTwoBrains(options: { readonly private?: "given" | "other" } 
   delete process.env[STORE_ROOT_ENV];
   // A setup step that throws leaves the caller no handle to clean up with.
   try {
-    const given = makeBrain(env.parent, "given", options.private === "given");
-    const other = makeBrain(env.parent, "other", options.private === "other");
+    const given = makeBrain(
+      env.parent,
+      "given",
+      options.private === "given",
+      options.partitions?.given,
+    );
+    const other = makeBrain(
+      env.parent,
+      "other",
+      options.private === "other",
+      options.partitions?.other,
+    );
     return { given, other, cleanup: () => env.cleanup() };
   } catch (err) {
     env.cleanup();
@@ -99,7 +127,7 @@ export function brainEntries(brain: Brain): Record<string, string> {
     if (!existsSync(root)) continue;
     for (const [rel, digest] of treeEntries(root)) out[`${name}/${rel}`] = digest;
   }
-  const trigger = dreamTriggerRecordPath(brain.store);
+  const trigger = dreamTriggerRecordPath(brain.store, processDirsEnv());
   if (existsSync(trigger)) out["trigger"] = readFileSync(trigger, "utf8");
   return out;
 }

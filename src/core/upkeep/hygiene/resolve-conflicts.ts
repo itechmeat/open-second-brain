@@ -17,10 +17,23 @@
  * | "flag", "winner_value"?, "rationale"? } } }` on stdout.
  */
 
-import { runJsonCommandBridge } from "../../reliability/command-bridge.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type {
+  JsonCommandBridgeOptions,
+  JsonCommandBridgeResult,
+} from "../../reliability/command-bridge.ts";
 import type { HygieneFinding, HygieneProposedAction } from "./types.ts";
 
+/** The call of the configured resolver command, which host code runs. */
+export type ResolveConflictCommand = (
+  command: string,
+  payload: unknown,
+  options: JsonCommandBridgeOptions,
+) => JsonCommandBridgeResult;
+
 export interface ResolveConflictOptions {
+  /** Runs the resolver command and returns its answer. */
+  readonly resolveConflict: ResolveConflictCommand;
   /** External resolver command (`hygiene.resolver_cmd`). Absent = flag-for-review. */
   readonly resolverCmd?: string;
   readonly timeoutMs?: number;
@@ -64,19 +77,21 @@ function withResolverEvidence(
 /**
  * Attach resolver verdicts to conflict findings. Non-conflict findings
  * pass through by reference; conflicts without a usable verdict stay
- * `review`. Never throws.
+ * `review`. A failure of the command is evidence on the finding; only a
+ * caller that gives no `resolveConflict` is refused.
  */
 export function resolveConflictFindings(
   _vault: string,
   findings: ReadonlyArray<HygieneFinding>,
   opts: ResolveConflictOptions,
 ): ReadonlyArray<HygieneFinding> {
+  requirePolicyOperations(opts, ["resolveConflict"], "resolveConflictFindings");
   const conflicts = findings.filter((finding) => finding.detector === "conflicts");
   if (conflicts.length === 0 || opts.resolverCmd === undefined || opts.resolverCmd.trim() === "") {
     return findings;
   }
 
-  const result = runJsonCommandBridge(
+  const result = opts.resolveConflict(
     opts.resolverCmd,
     { conflicts },
     {

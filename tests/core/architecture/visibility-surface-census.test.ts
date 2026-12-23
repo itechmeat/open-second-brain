@@ -205,7 +205,7 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   // walk with `MAINTENANCE_LANE_REACH` and both hand paths and titles to
   // an MCP caller, so neither was counted in the denominator the
   // operator-facing honesty line reports.
-  { specifierIncludes: "/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
+  { specifierIncludes: "/upkeep/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
   { specifierIncludes: "/skill-page-drafts.ts", identifiers: ["planSkillPageDrafts"] },
   { specifierIncludes: "/search/search.ts", identifiers: ["search"] },
   { specifierIncludes: "/search/search-config.ts", identifiers: ["search", "expandHit"] },
@@ -405,6 +405,11 @@ const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
 const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
 const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
 const SEARCH_DOOR = doorOf("search", "openSearch");
+const BOARD_DOOR = doorOf("board", "openBoard");
+const DREAM_DOOR = doorOf("dream", "openDream");
+const TOPICS_DOOR = doorOf("topics", "openTopics");
+const UPKEEP_DOOR = doorOf("upkeep", "openUpkeep");
+const STORE_MIGRATION_DOOR = doorOf("store-migration", "openStoreMigration");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -414,6 +419,11 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   LINK_GRAPH_DOOR,
   DECISION_MODEL_DOOR,
   SEARCH_DOOR,
+  BOARD_DOOR,
+  DREAM_DOOR,
+  TOPICS_DOOR,
+  UPKEEP_DOOR,
+  STORE_MIGRATION_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
@@ -777,8 +787,12 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  * configuration from the composer file that also binds page readers for
  * other tools, so the file-level sweep now sees it. It answers record ids
  * and counts at local reach only and is classified excluded.
+ *
+ * 90 -> 91: `brain_design_note` takes the tensions its caller may not see
+ * from the tension tools, which walk the notes a tension quotes, so the
+ * file-level sweep now sees it. It is classified covered.
  */
-const MCP_TOOL_POPULATION_SIZE = 90;
+const MCP_TOOL_POPULATION_SIZE = 91;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**
@@ -855,6 +869,7 @@ describe("visibility surface census", () => {
         "brain_deep_synthesis",
         "brain_delete_by_source",
         "brain_derive_fact",
+        "brain_design_note",
         "brain_diarize",
         "brain_doctor",
         "brain_dream",
@@ -863,6 +878,7 @@ describe("visibility surface census", () => {
         "brain_expire",
         "brain_feedback",
         "brain_file_context",
+        "brain_foresight",
         "brain_health",
         "brain_hygiene",
         "brain_idea_discovery",
@@ -1040,12 +1056,14 @@ const CLAIMS_HANDLE = handleTextOf(CLAIMS_DOOR, "ledger", "tensions");
 const NOTES_HANDLE = handleTextOf(NOTES_DOOR, "scaffold", "advisories");
 const PORTABILITY_HANDLE = handleTextOf(PORTABILITY_DOOR, "sources", "okf");
 const LINK_GRAPH_HANDLE = handleTextOf(LINK_GRAPH_DOOR, "backlinks", "bridges");
+const UPKEEP_HANDLE = handleTextOf(UPKEEP_DOOR, "pageLint", "hygieneScan");
 const HANDLES: ReadonlyArray<HandleText> = [
   RULES_HANDLE,
   CLAIMS_HANDLE,
   NOTES_HANDLE,
   PORTABILITY_HANDLE,
   LINK_GRAPH_HANDLE,
+  UPKEEP_HANDLE,
 ];
 
 /**
@@ -1539,8 +1557,11 @@ const DIRECT_VAULT_READERS = directVaultReadFiles(SURFACE_SOURCE_TREE);
  * lane page store (task 2.10 WP6), asking the store-aware reach rule.
  * 3 -> 2: the clusters verb's staleness check lists its pages through the
  * lane page store in both modes too.
+ * 2 -> 3: the judge of recorded sources (`src/mcp/brain/reach-readable.ts`)
+ * lists the links in `Brain/` and asks whether a folder is there; it opens
+ * no page.
  */
-const DIRECT_VAULT_READ_POPULATION_SIZE = 2;
+const DIRECT_VAULT_READ_POPULATION_SIZE = 3;
 
 /**
  * ## What this sweep cannot see, stated rather than implied

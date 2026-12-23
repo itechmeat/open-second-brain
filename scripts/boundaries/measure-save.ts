@@ -84,6 +84,7 @@ export function saveMeasurement(
     store: inputs.store,
     modules: modules.figures,
     cuts: cutFigures(inputs.cuts!.proposals, inputs.cuts!.tree),
+    callers: inputs.callers,
   });
   const cuts = inputs.cuts!.tree.entries.map(serializeCut);
   mkdirSync(dir, { recursive: true });

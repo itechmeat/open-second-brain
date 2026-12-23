@@ -24,6 +24,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import {
+  keepHeldFieldsInText,
   claimedTitleSlot,
   identitySuffixedStemsOf,
   IDENTITY_SUFFIX_HEX_LENGTH,
@@ -35,6 +36,7 @@ import {
   type TitledPageLookup,
 } from "../vault.ts";
 import { BRAIN_OBLIGATIONS_REL } from "../brain/path-constants.ts";
+import { withConfigFile } from "../paths/index.ts";
 import {
   obligationPath,
   obligationsArchiveDir,
@@ -54,6 +56,7 @@ import {
   readLaneBase,
   readLaneFile,
   removeLanePage,
+  rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
@@ -145,6 +148,8 @@ export interface AddObligationInput {
    * slot a page occupies.
    */
   readonly slot?: string;
+  /** The reservation of the record the obligation comes from. */
+  readonly visibility?: ReadonlyArray<string>;
 }
 
 /**
@@ -167,6 +172,8 @@ export interface CompleteObligationInput {
   readonly now?: Date;
   /** The due date of the occurrence completed; absent, the page's current `next_due`. */
   readonly occurrence?: string;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 export interface RemoveObligationResult {
@@ -458,7 +465,14 @@ export function addObligation(vault: string, input: AddObligationInput): Obligat
         `obligation already exists: ${found.slug} (remove it first to recreate)`,
       );
     }
-    writeLaneText(vault, path, render(page));
+    const visibility = input.visibility ?? [];
+    writeLaneText(
+      vault,
+      path,
+      visibility.length > 0
+        ? keepHeldFieldsInText({ visibility: [...visibility] }, render(page))
+        : render(page),
+    );
   } finally {
     handle.release();
   }
@@ -572,6 +586,10 @@ function targetPage(
 
 /** Record a completion and advance next-due by one cadence interval. */
 export function completeObligation(vault: string, input: CompleteObligationInput): ObligationPage {
+  return withConfigFile(input.configPath, () => completeUnderConfig(vault, input));
+}
+
+function completeUnderConfig(vault: string, input: CompleteObligationInput): ObligationPage {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const target =
@@ -605,7 +623,7 @@ export function completeObligation(vault: string, input: CompleteObligationInput
       completions: Object.freeze([date, ...prior.completions]),
       notes: prior.notes,
     };
-    writeLaneText(vault, prior.path, render(page), { replaces: base });
+    rewriteLaneText(vault, prior.path, render(page), { replaces: base });
     return Object.freeze({ ...page, path: prior.path });
   } finally {
     handle.release();
@@ -731,11 +749,23 @@ export interface ObligationListItem extends ObligationPage {
   readonly daysUntilDue: number;
 }
 
+/** The input of one obligation listing. */
+export interface ListObligationsOptions {
+  readonly now?: Date;
+  readonly overdueOnly?: boolean;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
+}
+
 /** Active obligations sorted by next-due (earliest first), then slug. */
 export function listObligations(
   vault: string,
-  options: { now?: Date; overdueOnly?: boolean } = {},
+  options: ListObligationsOptions = {},
 ): ObligationListItem[] {
+  return withConfigFile(options.configPath, () => listUnderConfig(vault, options));
+}
+
+function listUnderConfig(vault: string, options: ListObligationsOptions): ObligationListItem[] {
   const dir = obligationsDir(vault);
   if (!lanePageExists(vault, dir)) return [];
   const today = isoDate(options.now ?? new Date());

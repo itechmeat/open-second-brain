@@ -287,12 +287,12 @@ function bridgeFloor(store: StoreHandle, handle: EngineStoreHandle): void {
   const followed = followRelocation(handle.root, handle.storeId);
   if (followed.kind === "moved") roots.add(nativeStorePath(followed.to));
   let floor: Hlc | null = null;
+  const storesDir = storesDirOf(store);
   for (const root of roots) {
-    const seen = legacyObservedClockFloor(root);
+    const seen = legacyObservedClockFloor(root, { storesStateDir: storesDir });
     if (seen !== null) floor = floor === null ? seen : maxHlc(floor, seen);
   }
   if (floor === null) return;
-  const storesDir = storesDirOf(store);
   for (const root of roots) {
     noteEngineFloor(
       legacyStoreResources(),

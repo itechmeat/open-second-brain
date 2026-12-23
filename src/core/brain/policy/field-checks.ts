@@ -8,15 +8,8 @@
  * from the operator never having set it.
  */
 
-import { BrainConfigError } from "./errors.ts";
-
-export function describe(value: unknown): string {
-  if (value === null) return "null";
-  if (value === undefined) return "undefined";
-  if (Array.isArray(value)) return `array(${value.length})`;
-  if (typeof value === "object") return "object";
-  return `${typeof value}(${JSON.stringify(value)})`;
-}
+import { BrainConfigError } from "../../paths/index.ts";
+import { describe } from "../../text/index.ts";
 
 /** The check of the characters `_brain.yaml` cannot carry is a fact of the kernel. */
 export { assertNoYamlUnsafeChars } from "../../paths/index.ts";

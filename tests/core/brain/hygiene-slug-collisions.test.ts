@@ -18,11 +18,12 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { hygieneFindingId } from "../../../src/core/upkeep/hygiene/detectors/id.ts";
 import { detectSlugCollisions } from "../../../src/core/upkeep/hygiene/detectors/slug-collisions.ts";
 import { capitalised, wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -166,7 +167,11 @@ describe("slug-collisions scan integration", () => {
   test("the default sweep includes slug-collisions", () => {
     writeNote("Brain/captures/topic.md");
     writeNote("Brain/captures/topic-2.md");
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).toContain("slug-collisions");
     expect(report.counts["slug-collisions"]).toBe(1);
     const finding = report.findings.find((f) => f.detector === "slug-collisions");
@@ -178,6 +183,7 @@ describe("slug-collisions scan integration", () => {
     writeNote("Brain/captures/topic.md");
     writeNote("Brain/captures/topic-2.md");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["slug-collisions"],
       now: NOW,
       configPath: defaultConfigPath(),

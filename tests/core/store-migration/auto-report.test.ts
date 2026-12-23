@@ -5,7 +5,7 @@
  * the store status block, `o2b brain upgrade --dry-run` and the session
  * start notices all word their answer from it.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -43,7 +43,9 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 const AUTO_ENV = "OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION";
 /** A fixed clock: the report reads it, never advances it. */
@@ -63,7 +65,7 @@ afterEach(() => {
   else process.env[AUTO_ENV] = savedAuto;
 });
 
-const report = () => autoMigrationReport({ vault: bench.vault, now: NOW });
+const report = () => autoMigrationReport({ at: migrationSite(), vault: bench.vault, now: NOW });
 
 describe("autoMigrationReport", () => {
   test("pending: the next start runs it", () => {
@@ -86,14 +88,14 @@ describe("autoMigrationReport", () => {
     // Staleness compares the clock with the lock file's own mtime, so this
     // test reads the wall clock once and hands the same instant to both.
     const claimedAt = new Date();
-    const token = claimAutoMigrationLock(bench.vault, claimedAt);
+    const token = claimAutoMigrationLock(bench.vault, migrationSite(), claimedAt);
     try {
-      const r = autoMigrationReport({ vault: bench.vault, now: claimedAt });
+      const r = autoMigrationReport({ at: migrationSite(), vault: bench.vault, now: claimedAt });
       expect(r.state).toBe(AUTO_MIGRATION_STATE.running);
       expect(r.pid).toBe(process.pid);
       expect(r.since).toBe(claimedAt.toISOString());
     } finally {
-      releaseAutoMigrationLock(bench.vault, token!);
+      releaseAutoMigrationLock(bench.vault, migrationSite(), token!);
     }
   });
 
@@ -104,10 +106,14 @@ describe("autoMigrationReport", () => {
       hooks: {
         beforeVerify: () => {
           const claimedAt = new Date();
-          const token = claimAutoMigrationLock(bench.vault, claimedAt);
+          const token = claimAutoMigrationLock(bench.vault, migrationSite(), claimedAt);
           try {
             seen = {
-              report: autoMigrationReport({ vault: bench.vault, now: claimedAt }),
+              report: autoMigrationReport({
+                at: migrationSite(),
+                vault: bench.vault,
+                now: claimedAt,
+              }),
               doctor: JSON.stringify(
                 runDoctor(
                   bench.vault,
@@ -117,6 +123,7 @@ describe("autoMigrationReport", () => {
                     protectToOwner: restrictToOwner,
                     platformDirsEnv: processDirsEnv(),
                     readIndexStamp: attestationIndexStamp,
+                    host: diagnosticHost,
                     configPath: defaultConfigPath(),
                     env: process.env,
                     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -127,7 +134,7 @@ describe("autoMigrationReport", () => {
               ),
             };
           } finally {
-            releaseAutoMigrationLock(bench.vault, token!);
+            releaseAutoMigrationLock(bench.vault, migrationSite(), token!);
           }
         },
       },
@@ -147,6 +154,7 @@ describe("autoMigrationReport", () => {
   test("waiting: for another device's cut", () => {
     recordAutoMigrationWaiting(
       bench.vault,
+      migrationSite(),
       { missing: ["shared/events/dev-b/2026-11.jsonl"], firstMachines: ["dev-b"] },
       NOW,
     );
@@ -160,7 +168,7 @@ describe("autoMigrationReport", () => {
   });
 
   test("failed: the reason, the next automatic attempt and the manual command", () => {
-    recordAutoMigrationFailure(bench.vault, "the disk is full", {
+    recordAutoMigrationFailure(bench.vault, migrationSite(), "the disk is full", {
       manualCommand: "o2b brain migrate-store",
       now: NOW,
     });
@@ -173,7 +181,7 @@ describe("autoMigrationReport", () => {
   });
 
   test("failed, then the opt-out: the failure stays reported, with no retry promised", () => {
-    recordAutoMigrationFailure(bench.vault, "the disk is full", {
+    recordAutoMigrationFailure(bench.vault, migrationSite(), "the disk is full", {
       manualCommand: "o2b brain migrate-store",
       now: NOW,
     });
@@ -199,7 +207,7 @@ describe("autoMigrationReport", () => {
     const root = mkdtempSync(join(tmpdir(), "o2b-auto-report-fresh-"));
     try {
       mkdirSync(join(root, "Brain"), { recursive: true });
-      const r = autoMigrationReport({ vault: root, now: NOW });
+      const r = autoMigrationReport({ at: migrationSite(), vault: root, now: NOW });
       expect(r.state).toBe(AUTO_MIGRATION_STATE.notNeeded);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -230,6 +238,7 @@ const doctorFindings = () => {
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       configPath: defaultConfigPath(),
       env: process.env,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -262,7 +271,7 @@ describe("a switched machine whose vault is not bound", () => {
     for (const step of ["switch-marker", "view-writer"]) {
       stopAfterSwitch(step);
       // The finishing itself failed: a failure record of its own.
-      recordAutoMigrationFailure(bench.vault, "the disk is full", {
+      recordAutoMigrationFailure(bench.vault, migrationSite(), "the disk is full", {
         manualCommand: "o2b brain migrate-store",
         now: NOW,
       });
@@ -274,6 +283,7 @@ describe("a switched machine whose vault is not bound", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

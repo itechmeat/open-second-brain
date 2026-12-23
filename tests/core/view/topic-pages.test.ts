@@ -7,7 +7,6 @@
  * `sources/` pages from their lane entries. Snapshots in English, also
  * under a `view.language` an earlier release stored.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,10 +16,13 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { topicSlug } from "../../../src/core/view/topic-pages.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { topicFolders } from "../../helpers/view-topics.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { rec as foldRecord } from "../store/fixtures/fold-records.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -64,7 +66,10 @@ function render(passes = 2): void {
   for (let i = 0; i < passes; i++) {
     clock += 1000;
     runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -295,7 +300,10 @@ describe("topic pages", () => {
     );
     clock += 1000;
     const report = runViewPass(a, {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -408,8 +416,19 @@ describe("topic pages", () => {
 
   test("a private region of a title gives the page name no word", () => {
     // Such a record never reaches the view; a local caller's read of the topic names it so.
-    expect(topicSlug("Plan <private>Dr. X</private> visit")).toBe("plan-visit");
-    expect(topicSlug("<private>Dr. X</private>")).toBe("untitled");
+    const folderOf = (title: string): string | undefined =>
+      topicFolders(
+        foldTopics([
+          foldRecord({
+            physical: T0,
+            kind: "topic-create",
+            topic,
+            body: { authority: "human", title, scope: "personal" },
+          }),
+        ]),
+      ).get(topic);
+    expect(folderOf("Plan <private>Dr. X</private> visit")).toBe("topics/plan-visit");
+    expect(folderOf("<private>Dr. X</private>")).toMatch(/^topics\/untitled(?:-[0-9a-z]+)?$/u);
   });
 
   test("a private topic and a shared record carrying a private region stay off the view", () => {

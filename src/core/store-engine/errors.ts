@@ -6,6 +6,7 @@
  */
 
 import {
+  STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_LINE_CAP_BYTES,
   type StorePartition,
@@ -44,6 +45,31 @@ export class LinkedVaultStoreFolderError extends StoreOpenError {
   constructor(readonly path: string) {
     super(`${path} ${VAULT_STORE_LINK_WHY}. To use the store, ${VAULT_STORE_LINK_REMEDY}`);
     this.name = "LinkedVaultStoreFolderError";
+  }
+}
+
+/**
+ * The identity file names a store format this release does not know:
+ * appending to it, or folding it without the records this release cannot
+ * read, would damage a store a newer release keeps.
+ */
+export class StoreFormatError extends StoreOpenError {
+  constructor(
+    /** The identity file. */
+    readonly path: string,
+    format: unknown,
+    /**
+     * The store id the file names, `null` when it names no valid one: what a
+     * reader needs to find this machine's state of a store it does not open.
+     */
+    readonly storeId: string | null,
+  ) {
+    super(
+      `${path} names store format ${JSON.stringify(format)}, which this release does not know ` +
+        `(it knows format ${STORE_FORMAT_VERSION}), so the store is not opened and nothing was ` +
+        "written to it; update Open Second Brain on this machine",
+    );
+    this.name = "StoreFormatError";
   }
 }
 
@@ -145,6 +171,26 @@ export class LockBusyError extends Error {
     this.name = "LockBusyError";
     this.path = path;
     this.holder = holder;
+  }
+}
+
+/**
+ * The saved clock of a device is there and does not read as a clock. The
+ * stamps it had issued are not known, so no stamp is issued over it: a
+ * later write could order before an earlier one.
+ */
+export class StoreClockDamagedError extends Error {
+  /** The clock file. */
+  readonly path: string;
+
+  constructor(path: string) {
+    super(
+      `the saved clock of this device is damaged (${path} does not read as a clock), so no new ` +
+        "record is stamped: it could order before an earlier one. Run `o2b store clock " +
+        "restore` to set it again from the records on this machine",
+    );
+    this.name = "StoreClockDamagedError";
+    this.path = path;
   }
 }
 

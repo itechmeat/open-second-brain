@@ -24,7 +24,7 @@ import { at, projectRec, raiseRec, ref } from "./fixtures/records.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 describe("proposeLetters", () => {
   test.each([

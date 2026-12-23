@@ -46,6 +46,7 @@ import { dirname } from "node:path";
 
 import { resolveLockWaitBudgetMs } from "../brain/sync-lockfile.ts";
 import { sleepSync } from "../fs-atomic.ts";
+import { requireMembers } from "../paths/index.ts";
 import {
   holdMigrationGate,
   type MigrationGate,
@@ -54,16 +55,18 @@ import {
   releaseMigrationGate,
 } from "../migration-gate.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS } from "../store/local-lock.ts";
-import { processAlive } from "../runtime/process-alive.ts";
-import { processStartIdentity } from "../runtime/process-identity.ts";
 import { gateHolderLiveness, type HolderProbes } from "../store/holder-liveness.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
+import { sameVaultPath } from "../state/layout.ts";
+import type { ClaimPlace, GatePlace, HolderLooks, StatePlace } from "./place.ts";
 
 /** The two looks at a running process the liveness rule of storage judges a holder with. */
-const HOLDER_PROBES: HolderProbes = {
-  alive: (pid) => processAlive(pid),
-  identity: (pid, timeoutMs) => processStartIdentity(pid, timeoutMs),
-};
+const probesOf = (at: HolderLooks): HolderProbes => ({
+  alive: at.processAlive,
+  identity: at.processStartIdentity,
+});
+
+const GATE_CONSUMER = "the gate of the store migration";
+const GATE_MEMBERS = ["pid", "dirs", "processAlive", "processStartIdentity"];
 
 /** The default settle period, in milliseconds. */
 export const MIGRATION_SETTLE_MS = 2000;
@@ -87,8 +90,9 @@ export function migrationRunGate(gate: MigrationGate): boolean {
  * machine that has not switched pass it to {@link releaseStoppedRunGate},
  * which opens it only when its holder is gone.
  */
-export function migrationGateOn(vault: string): string | null {
-  const state = readMigrationGateState();
+export function migrationGateOn(vault: string, at: StatePlace): string | null {
+  requireMembers(at, ["dirs"], GATE_CONSUMER);
+  const state = readMigrationGateState(at.dirs);
   if (state.kind !== "held" || !sameVaultPath(state.gate.vault, vault)) return null;
   return migrationRunGate(state.gate) ? state.gate.run_id : null;
 }
@@ -103,13 +107,13 @@ export class MigrationGateBusyError extends Error {
  * when the gate recorded a start identity that can be read again, it is the
  * same process. A pid reused by another process is not the holder.
  */
-export function holderMayRun(gate: MigrationGate): boolean {
-  return gateHolderLiveness(gate, "exact", HOLDER_PROBES) !== "dead";
+export function holderMayRun(gate: MigrationGate, at: HolderLooks): boolean {
+  return gateHolderLiveness(gate, "exact", probesOf(at)) !== "dead";
 }
 
 /** Whether the process that took `gate` is running: pid alive, same start identity. */
-function holderProvablyRuns(gate: MigrationGate): boolean {
-  return gateHolderLiveness(gate, "exact", HOLDER_PROBES) === "alive";
+function holderProvablyRuns(gate: MigrationGate, at: HolderLooks): boolean {
+  return gateHolderLiveness(gate, "exact", probesOf(at)) === "alive";
 }
 
 /** How {@link holdGateFor} treats a same-vault gate whose holder has died. */
@@ -128,21 +132,27 @@ export interface HoldGateOptions {
  * it (see the module header); re-holding this run's own gate in the same
  * process is a no-op.
  */
-export function holdGateFor(vault: string, runId: string, options: HoldGateOptions = {}): void {
+export function holdGateFor(
+  vault: string,
+  at: GatePlace,
+  runId: string,
+  options: HoldGateOptions = {},
+): void {
+  requireMembers(at, GATE_MEMBERS, GATE_CONSUMER);
   // Read before the lock: on Windows it is a PowerShell query.
-  const started = processStartIdentity(process.pid);
-  withGateLock(() => holdUnderLock(vault, runId, started, options));
+  const started = at.processStartIdentity(at.pid);
+  withGateLock(at, () => holdUnderLock(vault, at, runId, started, options));
 }
 
 /** Run `fn` holding the lock that makes a gate's check and write one step. */
-function withGateLock<T>(fn: () => T): T {
-  const target = migrationGatePath();
+function withGateLock<T>(at: StatePlace, fn: () => T): T {
+  const target = migrationGatePath(at.dirs);
   mkdirSync(dirname(target), { recursive: true });
   let release: () => void;
   try {
     release = acquireDirLock(target, {
       staleMs: STORE_LOCK_STALE_MS,
-      budgetMs: resolveLockWaitBudgetMs(),
+      budgetMs: resolveLockWaitBudgetMs(at.dirs.env),
       label: "migration gate lock",
       remedy: "another run is taking the migration gate of this machine; try again in a moment",
     });
@@ -159,11 +169,12 @@ function withGateLock<T>(fn: () => T): T {
 
 function holdUnderLock(
   vault: string,
+  at: GatePlace,
   runId: string,
   started: string | null,
   options: HoldGateOptions,
 ): void {
-  const state = readMigrationGateState();
+  const state = readMigrationGateState(at.dirs);
   if (state.kind === "unreadable") {
     throw new MigrationGateBusyError(
       `the migration gate of this machine cannot be read (${state.code}); nothing was changed. ` +
@@ -180,9 +191,9 @@ function holdUnderLock(
     }
     const ownProcess =
       gate.run_id === runId &&
-      gate.pid === process.pid &&
+      gate.pid === at.pid &&
       (gate.started === undefined || gate.started === started);
-    if (!ownProcess && holderMayRun(gate)) {
+    if (!ownProcess && holderMayRun(gate, at)) {
       throw new MigrationGateBusyError(
         `run ${gate.run_id} (process ${gate.pid}) holds the migration gate of this vault; ` +
           "wait for it to finish",
@@ -195,7 +206,7 @@ function holdUnderLock(
       );
     }
   }
-  holdMigrationGate(vault, runId, started);
+  holdMigrationGate(vault, runId, started, { pid: at.pid, dirs: at.dirs });
 }
 
 /** What {@link forceReleaseGate} found and did. */
@@ -212,9 +223,10 @@ export type ForcedGateRelease =
  * query that failed) is released: the operator vouches the run is gone.
  * The interrupted run itself still needs `--resume` or `--rollback`.
  */
-export function forceReleaseGate(): ForcedGateRelease {
-  return withGateLock((): ForcedGateRelease => {
-    const state = readMigrationGateState();
+export function forceReleaseGate(at: GatePlace): ForcedGateRelease {
+  requireMembers(at, GATE_MEMBERS, GATE_CONSUMER);
+  return withGateLock(at, (): ForcedGateRelease => {
+    const state = readMigrationGateState(at.dirs);
     if (state.kind === "none") return { kind: "none" };
     if (state.kind === "unreadable") {
       throw new MigrationGateBusyError(
@@ -223,17 +235,17 @@ export function forceReleaseGate(): ForcedGateRelease {
       );
     }
     if (state.kind === "damaged") {
-      releaseMigrationGate("", "");
+      releaseMigrationGate("", "", at.dirs);
       return { kind: "damaged" };
     }
     const gate = state.gate;
-    if (holderProvablyRuns(gate)) {
+    if (holderProvablyRuns(gate, at)) {
       throw new MigrationGateBusyError(
         `run ${gate.run_id} (process ${gate.pid}) is still running and holds the migration ` +
           `gate of ${gate.vault}; nothing was changed. Let it finish`,
       );
     }
-    releaseMigrationGate(gate.vault, gate.run_id);
+    releaseMigrationGate(gate.vault, gate.run_id, at.dirs);
     return { kind: "released", gate };
   });
 }
@@ -255,19 +267,20 @@ export function forceReleaseGate(): ForcedGateRelease {
  * removal: a removal the file system refused (a sharing violation on
  * Windows) answers false, so the caller keeps the cleanup owed.
  */
-export function releaseStoppedRunGate(vault: string, runId: string): boolean {
-  const state = readMigrationGateState();
+export function releaseStoppedRunGate(vault: string, at: GatePlace, runId: string): boolean {
+  requireMembers(at, GATE_MEMBERS, GATE_CONSUMER);
+  const state = readMigrationGateState(at.dirs);
   if (state.kind !== "held") return false;
   if (!sameVaultPath(state.gate.vault, vault) || state.gate.run_id !== runId) return false;
-  return withGateLock((): boolean => {
-    const now = readMigrationGateState();
+  return withGateLock(at, (): boolean => {
+    const now = readMigrationGateState(at.dirs);
     if (now.kind !== "held") return false;
     const gate = now.gate;
-    if (!sameVaultPath(gate.vault, vault) || gate.run_id !== runId || holderMayRun(gate)) {
+    if (!sameVaultPath(gate.vault, vault) || gate.run_id !== runId || holderMayRun(gate, at)) {
       return false;
     }
-    releaseMigrationGate(gate.vault, gate.run_id);
-    return readMigrationGateState().kind === "none";
+    releaseMigrationGate(gate.vault, gate.run_id, at.dirs);
+    return readMigrationGateState(at.dirs).kind === "none";
   });
 }
 
@@ -277,11 +290,12 @@ export function releaseStoppedRunGate(vault: string, runId: string): boolean {
  * when {@link releaseStoppedRunGate} answered false, to tell a gate it
  * could not open from one that was not its to open.
  */
-export function stoppedRunGateRemains(vault: string, runId: string): boolean {
-  const state = readMigrationGateState();
+export function stoppedRunGateRemains(vault: string, at: ClaimPlace, runId: string): boolean {
+  requireMembers(at, GATE_MEMBERS.slice(1), GATE_CONSUMER);
+  const state = readMigrationGateState(at.dirs);
   if (state.kind !== "held") return state.kind === "unreadable";
   const gate = state.gate;
-  return sameVaultPath(gate.vault, vault) && gate.run_id === runId && !holderMayRun(gate);
+  return sameVaultPath(gate.vault, vault) && gate.run_id === runId && !holderMayRun(gate, at);
 }
 
 /**
@@ -295,12 +309,13 @@ export function stoppedRunGateRemains(vault: string, runId: string): boolean {
  * run's gate opens it (`gate-decision.ts`), or the operator's forced
  * release once this process has ended.
  */
-export function releaseGateFor(vault: string, runId: string): void {
-  const started = processStartIdentity(process.pid);
+export function releaseGateFor(vault: string, at: GatePlace, runId: string): void {
+  requireMembers(at, GATE_MEMBERS, GATE_CONSUMER);
+  const started = at.processStartIdentity(at.pid);
   const release = (): void => {
-    const state = readMigrationGateState();
+    const state = readMigrationGateState(at.dirs);
     if (state.kind === "damaged") {
-      releaseMigrationGate("", "");
+      releaseMigrationGate("", "", at.dirs);
       return;
     }
     if (state.kind !== "held") return;
@@ -309,12 +324,12 @@ export function releaseGateFor(vault: string, runId: string): void {
     // The vault and the run id are not enough: two processes resume the
     // same run, and the one refused at the gate must not open the other's.
     const ownProcess =
-      gate.pid === process.pid && (gate.started === undefined || gate.started === started);
-    if (!ownProcess && holderMayRun(gate)) return;
-    releaseMigrationGate(gate.vault, gate.run_id);
+      gate.pid === at.pid && (gate.started === undefined || gate.started === started);
+    if (!ownProcess && holderMayRun(gate, at)) return;
+    releaseMigrationGate(gate.vault, gate.run_id, at.dirs);
   };
   try {
-    withGateLock(release);
+    withGateLock(at, release);
   } catch (error) {
     if (!(error instanceof MigrationGateBusyError)) throw error;
     throw new MigrationGateBusyError(
@@ -335,11 +350,12 @@ export function releaseGateFor(vault: string, runId: string): void {
  */
 export function releaseGateAfter(
   vault: string,
+  at: GatePlace,
   runId: string,
   failure: { readonly error: unknown } | null,
 ): void {
   try {
-    releaseGateFor(vault, runId);
+    releaseGateFor(vault, at, runId);
   } catch (cleanup) {
     if (failure === null) throw cleanup;
     if (failure.error instanceof Error) failure.error.message += `; ${(cleanup as Error).message}`;
@@ -349,11 +365,12 @@ export function releaseGateAfter(
 /** Close the gate on `vault` for the run `runId`, then wait `settleMs`. */
 export function quiesceLegacyWriters(
   vault: string,
+  at: GatePlace,
   runId: string,
   settleMs: number,
   onHeld?: () => void,
 ): void {
-  holdGateFor(vault, runId);
+  holdGateFor(vault, at, runId);
   // Called once the gate is this run's, before the settle wait: what the
   // run says from here on (its progress) is read under its own gate only.
   onHeld?.();
@@ -361,6 +378,6 @@ export function quiesceLegacyWriters(
 }
 
 /** Open the gate the run `runId` holds ({@link releaseGateFor}). */
-export function liftQuiesce(vault: string, runId: string): void {
-  releaseGateFor(vault, runId);
+export function liftQuiesce(vault: string, at: GatePlace, runId: string): void {
+  releaseGateFor(vault, at, runId);
 }

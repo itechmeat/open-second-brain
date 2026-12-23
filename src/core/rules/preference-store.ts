@@ -22,9 +22,13 @@ import { join } from "node:path";
 
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import { canonicalJson } from "../integrity/index.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { readStoreEntities, type StorePreference } from "../store/read/store-entities.ts";
 import { isStoreOnly } from "../store/store-only.ts";
 import { storesStateDir } from "../store/store-paths.ts";
+
+/** The fold field a page body travels in; its definition is storage's. */
+export { PREFERENCE_TEXT_FIELD };
 
 /** Fields the preference writer writes as booleans. */
 const BOOLEAN_FIELDS: ReadonlySet<string> = new Set(["pinned"]);
@@ -106,27 +110,19 @@ export function preferenceLockTarget(
   return join(storesStateDir(platformDirsEnv), "preference-locks", `pref-${slug}`);
 }
 
-/** Slugs of every preference the store's fold holds, active and retired, sorted. */
-export function storePreferenceSlugs(configPath?: string): string[] {
-  const entities = readStoreEntities(configPath);
-  if (entities === null) return [];
-  const out: string[] = [];
-  for (const [id, entry] of entities.preferences) {
-    if (entry.state.exists && id.startsWith("pref-")) out.push(id.slice("pref-".length));
-  }
-  return out.toSorted();
-}
-
 /**
- * The fold field that carries a preference page's body (FORMAT.md,
- * "Preferences"): the Markdown below the frontmatter, as the writer wrote
- * it, when it holds prose the fields do not render (an imported memory's
- * text, a human's notes under the page's headings, a writer's "How to
- * apply" guidance). The page view renders it as the body. It is no
- * frontmatter key: a page rebuilt from the fold carries it below the
- * frontmatter.
+ * Every preference the store's fold holds, active and retired, by slug in
+ * sorted order. The store is looked at once, so the entries describe one
+ * state of it: a reader of many preferences asks this, not
+ * {@link storePreferenceEntry} for each.
  */
-export const PREFERENCE_TEXT_FIELD = "text";
+export function storePreferenceEntries(configPath?: string): ReadonlyMap<string, StorePreference> {
+  const found = new Map<string, StorePreference>();
+  for (const [id, entry] of readStoreEntities(configPath)?.preferences ?? []) {
+    if (entry.state.exists && id.startsWith("pref-")) found.set(id.slice("pref-".length), entry);
+  }
+  return new Map([...found.keys()].toSorted().map((slug) => [slug, found.get(slug)!]));
+}
 
 /** A page body as the {@link PREFERENCE_TEXT_FIELD} value carries it. */
 export function pageText(body: string): string {

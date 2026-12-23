@@ -18,7 +18,7 @@
  * The crash at every relocation boundary is `store-relocation.test.ts`;
  * the command's refusals are `move-into-vault.test.ts`.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -37,12 +37,9 @@ import { deviceSwitchedHere } from "../../../src/core/store/store-only.ts";
 import { inspectStore } from "../../../src/core/store/store-open.ts";
 import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
 import { readAutoMigrationWaiting } from "../../../src/core/store-migration/auto-state.ts";
-import { migrateStore } from "./fixtures/outcome.ts";
+import { migrateStore, runAutoLegacyRemoval } from "./fixtures/outcome.ts";
 import { cohortRecordsInFlight } from "../../../src/core/store-migration/cohort-in-flight.ts";
-import {
-  runAutoLegacyRemoval,
-  takeAutoRemovalNotice,
-} from "../../../src/core/store-migration/auto-removal.ts";
+import { takeAutoRemovalNotice } from "./fixtures/auto-removal-notice.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { moveStoreIntoVault } from "../../../src/core/store-migration/move-into-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
@@ -50,8 +47,10 @@ import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/v
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -177,8 +176,10 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     fleet.syncVault("dev-a", "dev-b");
     const waiting = start(b);
     expect(waiting.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
-    expect(readAutoMigrationWaiting(b.vault)?.awaitsStore).toBe(true);
-    expect(readAutoMigrationWaiting(b.vault)?.reason).toContain("o2b store move-into-vault");
+    expect(readAutoMigrationWaiting(b.vault, migrationSite())?.awaitsStore).toBe(true);
+    expect(readAutoMigrationWaiting(b.vault, migrationSite())?.reason).toContain(
+      "o2b store move-into-vault",
+    );
     capture(b, "b-while-waiting");
 
     // A starts on the new release: nothing moves.
@@ -190,7 +191,7 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     expect(existsSync(join(a.externalStore, STORE_RELOCATED_FILE))).toBe(false);
 
     // A person runs the command on A, with the agent sessions closed.
-    const moved = moveStoreIntoVault();
+    const moved = moveStoreIntoVault({ at: migrationSite() });
     expect(moved.kind).toBe("moved");
     a.use();
     expect(a.root()).toBe(a.vaultStore);
@@ -223,7 +224,8 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     // Nothing is in flight any more, so the legacy removal may go on.
     a.use();
     expect(
-      cohortRecordsInFlight(a.vault, openStore({ root: a.vaultStore, device: "dev-a" })).reasons,
+      cohortRecordsInFlight(a.vault, openStore({ root: a.vaultStore, device: "dev-a" }), "dev-a")
+        .reasons,
     ).toEqual([]);
     expectNoDeviceLocalState(a);
     expectNoDeviceLocalState(b);
@@ -234,7 +236,7 @@ describe("the owner's state: A switched on 2.0.0 outside the vault, B still lega
     const [a, b] = [fleet.machine("dev-a"), fleet.machine("dev-b")];
     switchedOn200(a);
     a.use();
-    expect(moveStoreIntoVault().kind).toBe("moved");
+    expect(moveStoreIntoVault({ at: migrationSite() }).kind).toBe("moved");
     // Only the legacy log reaches B; the store folder does not.
     fleet.syncVault("dev-a", "dev-b", { dropHidden: true });
     b.use();
@@ -269,7 +271,7 @@ describe("the automatic removal and records in flight", () => {
     expect(waiting?.in_flight).toBe(true);
     expect(waiting?.pending?.map((d) => d.device)).toEqual(["dev-b"]);
     expect(existsSync(join(a.vault, "Brain"))).toBe(true);
-    const line = takeAutoRemovalNotice(a.vault, undefined, now);
+    const line = takeAutoRemovalNotice(a.vault, now);
     expect(line?.message).toContain("until the records of device dev-b have arrived");
     expect(line?.message).toContain(".open-second-brain-store/");
 
@@ -373,6 +375,7 @@ describe("a transport that drops hidden folders", () => {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,

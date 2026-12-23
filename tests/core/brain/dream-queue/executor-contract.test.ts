@@ -1,4 +1,11 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import {
+  CLOSED_OPERATIONS,
+  readTopicQuestionState,
+  useOfOperation,
+  produceTopicQuestions,
+} from "../../../helpers/topic-operations.ts";
+import { lexSource } from "../../../helpers/source-lexer.ts";
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 /**
  * The executor contract (change task-board, WP13 13.1; design D8 "The
  * executor contract"; spec board-dream "Every board operation has an
@@ -24,7 +31,7 @@ import { agentOperations } from "../../../helpers/dream-assembly.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
 import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import {
   askedOperationNames,
   dreamWorkAsk,
@@ -45,15 +52,8 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../../src/core/topics/constants.ts";
-import {
-  CLOSED_OPERATIONS,
-  isChoiceOperation,
-  readTopicQuestionState,
-  useOfOperation,
-} from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
 import { DAY_MS } from "../../../../src/core/store/constants.ts";
-import { DECIDE_ASKS } from "../../../../src/core/topics/decide-questions.ts";
+import { DECIDE_ASKS, isChoiceOperation } from "../../../../src/core/topics/decide-questions.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp/dream-executor.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import {
@@ -65,13 +65,25 @@ import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import {
+  testDreamStatus,
+  testDreamExecutor,
+  testDreamOperations,
+} from "../../../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
 
 /** `agentOperations` with the host inputs supplied. */
 const operationsFor = (configPath: string, env: Parameters<typeof agentOperations>[1]) =>
-  agentOperations(configPath, env, restrictToOwner, processDirsEnv());
+  agentOperations(
+    testPlace(configPath),
+    env,
+    restrictToOwner,
+    processDirsEnv(),
+    testDreamStatus.decisions,
+  );
 
 const SEVEN = [
   "topic-route",
@@ -199,12 +211,12 @@ function produce(): void {
 }
 
 /**
- * The variable of a run's credential beside its id: the `_ENV` export of
- * `dream-session.ts` other than the run id's.
+ * The variable of a run's credential beside its id: the `DREAM_*_ENV` export of
+ * the paths door other than the run id's.
  */
 const CREDENTIAL_ENV = String(
   Object.entries(dreamSession).find(
-    ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+    ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
   )?.[1],
 );
 
@@ -237,6 +249,9 @@ function newRun(operations: ReadonlyArray<string>, now: number = f.still()) {
 function serverFor(operations: ReadonlyArray<string>): DreamExecutorServer {
   const run = newRun(operations);
   const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
+    dream: testDreamExecutor,
     env: runEnv(run),
     configPath: f.configPath,
     vault: null,
@@ -269,27 +284,25 @@ function takeAll(server: DreamExecutorServer): Array<Record<string, unknown>> {
 
 /** The status view's groups under `env`: operation to its use, reasons and executor. */
 function view(env: Record<string, string | undefined>) {
-  const groups = waitingByOperation(
-    queueStatusAt(f.m.root("dev-a"), { now: f.still() }),
-    {
-      ...host(),
-      configPath: f.configPath,
-      env,
-      now: f.still(),
-    },
-    defaultConfigPath(),
-  );
+  const groups = waitingByOperation(queueStatusAt(f.m.root("dev-a"), { now: f.still() }), {
+    ...host(),
+    decisions: testDreamStatus.decisions,
+    place: testPlace(f.configPath),
+    env,
+    now: f.still(),
+  });
   return new Map(
     groups.map((g) => [
       g.operation,
       {
         use: g.use as string | null,
         reasons: g.reasons,
-        executor: executorFor(
-          g.operation,
-          { ...host(), configPath: f.configPath, env },
-          defaultConfigPath(),
-        ),
+        executor: executorFor(g.operation, {
+          ...host(),
+          decisions: testDreamStatus.decisions,
+          place: testPlace(f.configPath),
+          env,
+        }),
       },
     ]),
   );
@@ -302,25 +315,25 @@ function verifiedAgent(): Record<string, string> {
     OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND: JSON.stringify(["fake-agent"]),
   };
   const { command } = resolveDreamAgentConfig({ config: {}, env });
-  recordDreamAgentVerification(command!, { agent: "custom", model: "m", programVersion: null });
+  recordDreamAgentVerification(
+    command!,
+    { agent: "custom", model: "m", programVersion: null },
+    testAgentStateDir(),
+  );
   return env;
 }
 
 /** The decision executor's run under `env`, with a provider that answers nothing usable. */
 async function decide(env: Record<string, string | undefined>) {
   const provider = new FakeDecisionProvider({ answer: () => ({ invalid: true }) });
-  const result = await runDecisionExecutor(
-    f.queue,
-    {
-      ...host(),
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      provider,
-      env,
-    },
-    defaultConfigPath(),
-  );
+  const result = await runDecisionExecutor(f.queue, {
+    ...host(),
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    provider,
+    env,
+  });
   return { result, uses: provider.requests.map((r) => r.use) };
 }
 
@@ -634,7 +647,7 @@ describe("a closed operation with neither ask nor text (13.1)", () => {
 });
 
 describe("the executors read the ask, not the topic lists (13.1, closing review part 3 finding 12)", () => {
-  test("no module of the dream queue, and not the MCP dream executor, imports a topic list name from decide-operations.ts", () => {
+  test("no module of the dream queue, and not the MCP dream executor, names a topic list of the topics", () => {
     const root = join(import.meta.dir, "..", "..", "..", "..");
     const queueDir = join(root, "src", "core", "dream", "queue");
     const files = [
@@ -643,28 +656,13 @@ describe("the executors read the ask, not the topic lists (13.1, closing review 
         .map((name) => join(queueDir, name)),
       join(root, "src", "mcp", "dream-executor.ts"),
     ];
-    const banned = new Set([
-      "CLOSED_OPERATIONS",
-      "useOfOperation",
-      "isClosedOperation",
-      "isChoiceOperation",
-    ]);
-    const found: string[] = [];
-    const importRe =
-      /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*["'][^"']*decide-operations\.ts["']/gu;
-    for (const file of files) {
-      const text = readFileSync(file, "utf8");
-      for (const match of text.matchAll(importRe)) {
-        for (const raw of match[1]!.split(",")) {
-          const name = raw
-            .trim()
-            .replace(/^type\s+/u, "")
-            .split(/\s+as\s+/u)[0]!
-            .trim();
-          if (banned.has(name)) found.push(`${file.slice(root.length + 1)}: ${name}`);
-        }
-      }
-    }
+    const banned = /\b(?:CLOSED_OPERATIONS|useOfOperation|isClosedOperation|isChoiceOperation)\b/gu;
+    // Wherever the name comes from: an import, or a member of a loaded group.
+    const found = files.flatMap((file) =>
+      [...lexSource(readFileSync(file, "utf8")).withoutComments.matchAll(banned)].map(
+        ([name]) => `${file.slice(root.length + 1)}: ${name}`,
+      ),
+    );
     expect(found).toEqual([]);
   });
 

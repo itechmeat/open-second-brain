@@ -26,10 +26,10 @@ import {
 } from "../../../src/core/store-migration/backup.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";
 import { moveDeviceLocalState } from "../../../src/core/store-migration/local-state.ts";
-import {
-  copyOwnerOnly,
-  ensureOwnerOnlyRoot,
-} from "../../../src/core/brain/secrets/owner-only-copy.ts";
+import { copyOwnerOnly, ensureOwnerOnlyRoot } from "../../../src/core/brain/secrets/index.ts";
+import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
+import { UNDO_OPERATIONS } from "../../helpers/store-migration-operations.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 import { runMigration } from "./fixtures/migrate.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
@@ -48,6 +48,57 @@ function modesBelow(dir: string, out: Array<{ path: string; mode: number; dir: b
 }
 
 describe("owner-only migration copies", () => {
+  test.skipIf(IS_WINDOWS)("a resumed run closes the journal an earlier release left open", () => {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    expect(() =>
+      runMigration(a.vault, {
+        settleMs: 0,
+        hooks: {
+          beforeVerify: () => {
+            throw new Error("stopped by the test");
+          },
+        },
+      }),
+    ).toThrow("stopped by the test");
+    const journal = join(migrationDir(a.store()), "journal.jsonl");
+    chmodSync(journal, 0o644);
+    let mode = 0;
+    const atStep = (): void => {
+      mode ||= lstatSync(journal).mode & 0o777;
+    };
+    expect(runMigration(a.vault, { settleMs: 0, resume: true, hooks: { atStep } }).ok).toBe(true);
+    expect(mode).toBe(0o600);
+  });
+
+  // The journal names private pages, the unreadable items hold their raw lines.
+  test.skipIf(IS_WINDOWS)("the journal and the unreadable items are their owner's alone", () => {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    a.write("Brain/log/2026-11-01.dev-a.jsonl", "not a record\n");
+    expect(runMigration(a.vault, { settleMs: 0 }).ok).toBe(true);
+    const dir = migrationDir(a.store());
+    const files = [join(dir, "journal.jsonl"), join(dir, "backup", "unparseable.jsonl")];
+    for (const file of files) {
+      expect(lstatSync(file).size).toBeGreaterThan(0);
+      expect(lstatSync(file).mode & 0o777).toBe(0o600);
+      // As an earlier release left them.
+      chmodSync(file, 0o664);
+    }
+    a.use();
+    a.write(
+      "Brain/preferences/pref-late.md",
+      "---\nid: pref-late\nprinciple: Late rule\nstatus: active\n---\nBody.\n",
+    );
+    const late = importLateLegacyWrites(a.vault, migrationSite(), a.store(), "tester", null, {
+      preferenceText: UNDO_OPERATIONS.preferenceText,
+    });
+    expect(late.imported).toBeGreaterThan(0);
+    for (const file of files) expect(lstatSync(file).mode & 0o777).toBe(0o600);
+  });
+
   test("a copy and a root without protection are refused before any byte is copied", () => {
     const parent = mkdtempSync(join(tmpdir(), "o2b-owner-only-copy-"));
     try {

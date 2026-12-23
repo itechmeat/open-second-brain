@@ -206,6 +206,8 @@ export async function toolBrainContextPack(
   );
   const receipt = receiptOptionsFromArgs("brain_context_pack", args, "context_pack", "mcp");
   const telemetry = telemetryOptionsFromArgs("brain_context_pack", args, "mcp");
+  // Every group the pack reads, loaded before the demand log and the paid
+  // query embed: a failed load costs nothing.
   const {
     assessRecallAdequacy,
     recordRecallAdequacyDemand,
@@ -214,11 +216,16 @@ export async function toolBrainContextPack(
     loadBeliefSemanticRelevance,
     discloseSpentQuery,
     spentQueryDisclosure,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
   } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
-    .groups("config", "focus", "telemetry", "stamp");
+    .groups("config", "focus", "telemetry", "stamp", "recallTelemetry", "packStamp");
   // The pairing coercions themselves ran above the budget derivation, so
   // an incomplete pair is refused by name; only the ASSESSMENT waits for
   // this point, beside the receipt and telemetry options it rides with.
@@ -340,17 +347,6 @@ export async function toolBrainContextPack(
         })
       : null;
   let report: Awaited<ReturnType<typeof packContext>>;
-  const {
-    sessionFocusIsActive,
-    scoreSessionFocusTarget,
-    buildPackStamp,
-    emitRecallTelemetry,
-    recallTelemetryEnvelope,
-  } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("recallTelemetry", "focus", "packStamp");
   try {
     report = await withSearchErrorsOnWire(
       async () =>

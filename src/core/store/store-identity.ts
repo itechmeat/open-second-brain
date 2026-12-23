@@ -32,7 +32,7 @@ import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { withLocalLock } from "./local-lock.ts";
-import { storesStateDir } from "./store-paths.ts";
+import { storesStateDir, type StateDirs } from "./store-paths.ts";
 
 /** Device-local file holding the store bindings. */
 export const STORE_IDENTITY_FILE = "identity.json";
@@ -57,8 +57,8 @@ export class StoreIdentityMismatchError extends Error {
 }
 
 /** The binding file of this machine. */
-export function storeIdentityPath(): string {
-  return join(storesStateDir(processDirsEnv()), STORE_IDENTITY_FILE);
+export function storeIdentityPath(dirs: StateDirs = processDirsEnv()): string {
+  return join(storesStateDir(dirs), STORE_IDENTITY_FILE);
 }
 
 function isBinding(value: unknown): value is StoreBinding {
@@ -115,8 +115,13 @@ function unreadableBindings(root: string, path: string): StoreIdentityMismatchEr
  * lock; a binding file that cannot be read is replaced only by `o2b init`
  * (`repair`), never by a write that would drop the other roots' bindings.
  */
-function writeBinding(root: string, storeId: string, device: string, repair = false): void {
-  const path = storeIdentityPath();
+function writeBinding(
+  path: string,
+  root: string,
+  storeId: string,
+  device: string,
+  repair = false,
+): void {
   mkdirSync(dirname(path), { recursive: true });
   withLocalLock(path, () => writeBindingLocked(path, root, storeId, device, repair));
 }
@@ -141,11 +146,11 @@ function writeBindingLocked(
 /** Store ids pinned by this process, per root. */
 const pinned = new Map<string, string>();
 
-/** (root, store id, device) triples this process has checked against the binding. */
+/** (binding file, root, store id, device) this process has checked against the binding. */
 const verified = new Set<string>();
 
-function verifiedKey(root: string, storeId: string, device: string): string {
-  return `${root}\u0000${storeId}\u0000${device}`;
+function verifiedKey(path: string, root: string, storeId: string, device: string): string {
+  return `${path}\u0000${root}\u0000${storeId}\u0000${device}`;
 }
 
 /**
@@ -153,7 +158,7 @@ function verifiedKey(root: string, storeId: string, device: string): string {
  * earlier binding of the root. Run by `o2b init`.
  */
 export function bindStoreIdentity(root: string, storeId: string, device: string): void {
-  writeBinding(root, storeId, device, true);
+  writeBinding(storeIdentityPath(), root, storeId, device, true);
   pinned.set(root, storeId);
   verified.clear();
 }
@@ -162,15 +167,17 @@ export function bindStoreIdentity(root: string, storeId: string, device: string)
  * Bind the root `to` a store was relocated to (`store-relocation.ts`) as
  * `from` is bound: the same store id and device. Never repairs an
  * unreadable binding file (that stays `o2b init`'s), and leaves the
- * binding of `from` as it is.
+ * binding of `from` as it is. The binding file is that of `dirs` (default:
+ * this process's platform folders).
  */
 export function bindRelocatedStoreIdentity(
   from: string,
   to: string,
   storeId: string,
   device: string,
+  dirs?: StateDirs,
 ): void {
-  const path = storeIdentityPath();
+  const path = storeIdentityPath(dirs);
   const bindings = readBindingsStrict(path);
   if (bindings === null) throw unreadableBindings(from, path);
   const old = bindings.find((b) => b.root === from);
@@ -181,16 +188,22 @@ export function bindRelocatedStoreIdentity(
         `${storeId} and ${device}; it is not moved`,
     );
   }
-  writeBinding(to, storeId, device);
+  writeBinding(path, to, storeId, device);
   verified.clear();
 }
 
 /**
  * Refuse a store write to the store `storeId` at `root` by `device` when
  * this machine is bound to another store or another device. See the
- * module docblock. The first write binds.
+ * module docblock. The first write binds. The binding file is that of
+ * `dirs` (default: this process's platform folders).
  */
-export function assertStoreIdentityForWrite(root: string, storeId: string, device: string): void {
+export function assertStoreIdentityForWrite(
+  root: string,
+  storeId: string,
+  device: string,
+  dirs?: StateDirs,
+): void {
   const pin = pinned.get(root);
   if (pin !== undefined && pin !== storeId) {
     throw new StoreIdentityMismatchError(
@@ -199,9 +212,9 @@ export function assertStoreIdentityForWrite(root: string, storeId: string, devic
         `opened ${pin})`,
     );
   }
-  const key = verifiedKey(root, storeId, device);
+  const path = storeIdentityPath(dirs);
+  const key = verifiedKey(path, root, storeId, device);
   if (verified.has(key)) return;
-  const path = storeIdentityPath();
   const bindings = readBindingsStrict(path);
   if (bindings === null) throw unreadableBindings(root, path);
   let binding = bindings.find((b) => b.root === root);

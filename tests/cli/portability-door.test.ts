@@ -52,6 +52,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 const portability = await openPortability().groups(
   "bank",
+  "bankImport",
   "graph",
   "knowledgePack",
   "okf",
@@ -166,7 +167,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "json"],
     opens: true,
-    pin: 348,
+    pin: 325,
     base: 367,
   },
   {
@@ -177,7 +178,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "llms-txt"],
     opens: true,
-    pin: 348,
+    pin: 325,
     base: 367,
   },
   {
@@ -188,7 +189,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 362,
+    pin: 338,
     base: 410,
   },
   {
@@ -222,7 +223,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 429,
+    pin: 405,
     base: 448,
   },
   {
@@ -234,7 +235,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "graph-export"],
     opens: true,
-    pin: 314,
+    pin: 291,
     base: 327,
   },
   {
@@ -263,7 +264,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "graph-import", under(f, "graph.json"), "--json"];
     },
     opens: true,
-    pin: 366,
+    pin: 347,
     base: 406,
   },
   {
@@ -279,7 +280,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "okf-export", "--out", under(f, "okf")],
     opens: true,
-    pin: 330,
+    pin: 307,
     base: 342,
   },
   {
@@ -289,7 +290,12 @@ const ROUTES: ReadonlyArray<Route> = [
       await inEnv(() => portability.writeOkfBundle(dir, okfBundleOf(f), {}));
       const stdout = await run(["brain", "okf-import", dir]);
       const door = await inEnv(
-        () => portability.importOkfBundle(twin.vault, portability.readOkfBundle(dir)),
+        () =>
+          portability.importOkfBundle(twin.vault, portability.readOkfBundle(dir), {
+            policy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: twin.configPath,
+          }),
         twin,
       );
       expect(door.written.length).toBeGreaterThan(0);
@@ -304,7 +310,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "okf-import", under(f, "okf")];
     },
     opens: true,
-    pin: 330,
+    pin: 314,
     base: 342,
   },
   {
@@ -318,7 +324,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "knowledge-pack", "list", "--json"],
     opens: true,
-    pin: 399,
+    pin: 377,
     base: 488,
   },
   {
@@ -353,7 +359,7 @@ const ROUTES: ReadonlyArray<Route> = [
       ...["--out", under(f, "pack"), "--json"],
     ],
     opens: true,
-    pin: 414,
+    pin: 392,
     base: 488,
   },
   {
@@ -368,7 +374,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "preview", await packOf(f, run)],
     opens: true,
-    pin: 414,
+    pin: 392,
     base: 488,
   },
   {
@@ -383,7 +389,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "install", await packOf(f, run)],
     opens: true,
-    pin: 473,
+    pin: 452,
     base: 513,
   },
   {
@@ -398,6 +404,8 @@ const ROUTES: ReadonlyArray<Route> = [
         () =>
           portability.uninstallKnowledgePack(twin.vault, "demo", defaultConfigSnapshotGate(), {
             policy,
+            platformDirsEnv: processDirsEnv(),
+            configPath: twin.configPath,
             confirm: true,
             agent: AGENT,
           }),
@@ -416,7 +424,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 461,
+    pin: 440,
     base: 488,
   },
   {
@@ -434,7 +442,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "list", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 319,
   },
   {
@@ -458,7 +466,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "status", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 319,
   },
   {
@@ -474,7 +482,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "source", "list", "--json"],
     opens: true,
-    pin: 310,
+    pin: 287,
     base: 320,
   },
   {
@@ -486,7 +494,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "sources", "--json"],
     opens: true,
-    pin: 337,
+    pin: 314,
     base: 347,
   },
   {
@@ -501,7 +509,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 1018,
+    pin: 415,
     base: 1111,
   },
   {
@@ -518,7 +526,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "codec", "--compress", "--in", under(f, "codec.txt")];
     },
     opens: false,
-    pin: 308,
+    pin: 285,
     base: 320,
   },
   {
@@ -531,7 +539,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "profile", "list", "--json"],
     opens: true,
-    pin: 315,
+    pin: 292,
     base: 327,
   },
   {
@@ -545,7 +553,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "map", "--json"],
     opens: false,
-    pin: 365,
+    pin: 346,
     base: 409,
   },
 ];

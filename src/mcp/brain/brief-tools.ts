@@ -10,13 +10,12 @@ import { defaultConfigPath } from "../../core/config.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { MCPError } from "../protocol.ts";
-import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import { type ServerContext, type ToolDefinition, openRulePolicy } from "../tool-contract.ts";
+import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
+import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { AGENT_SCOPE_ARG_NAME, AGENT_SCOPE_SCHEMA } from "../coerce.ts";
 import { dispatchByView, localizeEnvelope } from "./shared.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
-import { runDoctor } from "../../core/brain/doctor/run.ts";
 import {
   toolBrainDailyBrief,
   toolBrainDigest,
@@ -47,16 +46,20 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   monthly: toolBrainMonthlyReview,
   // The operator view runs the doctor pass, bound here beside the view.
   operator: async (ctx, args, onProgress) => {
-    const policy = {
-      ...(await openRulePolicy()),
-      ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),
-    };
+    const { doctorReadOperations } = await import("../rule-claims-operations.ts");
+    const policy = await doctorReadOperations();
     const searchOperations = await searchConfigOperations(defaultConfigPath());
+    const diagnosticHost = await loadDiagnosticHost();
     const { attestationIndexStampReader } = await (
       await import("../../core/search/index.ts")
     )
       .openSearch()
       .stamp();
+    const { runDoctor } = await (
+      await import("../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     return toolBrainOperatorSummary(
       (target, options) =>
         runDoctor(
@@ -66,10 +69,12 @@ const BRIEF_VIEW_HANDLERS: Readonly<
             policy,
             env: callerEnv(),
             ...options,
+            issuesOnly: true,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+            host: diagnosticHost,
             searchOperations,
           },
           defaultConfigPath(),

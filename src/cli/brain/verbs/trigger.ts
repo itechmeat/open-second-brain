@@ -29,12 +29,11 @@ import {
   okJson,
   parse,
   resolveBrainVault,
-  openRulePolicy,
   doctorReadOperations,
 } from "../helpers.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * Verb to lifecycle action, stated exhaustively.
@@ -121,18 +120,24 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
   const json = flags["json"] === true;
   const now = new Date();
 
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
     if (action === "scan") {
+      const diagnosticHost = await loadDiagnosticHost();
+      const { attestationIndexStampReader } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .stamp();
       const cooldownDays = resolveTriggerCooldownDays(config);
-      const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
+      const policy = await doctorReadOperations();
       const searchOperations = await searchConfigOperations(defaultConfigPath());
+      const { runDoctor } = await (
+        await import("../../../core/brain/doctor/index.ts")
+      )
+        .openDoctor()
+        .pass();
       const result = scanTriggers(vault, {
         now,
         cooldownDays,
@@ -144,10 +149,12 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
               policy,
               env: process.env,
               ...options,
+              issuesOnly: true,
               readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
               readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+              host: diagnosticHost,
               searchOperations,
             },
             defaultConfigPath(),

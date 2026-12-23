@@ -4,8 +4,8 @@
  * vault's hidden `.open-second-brain-store/` folder, where the vault's
  * sync carries it to the other machines. A person runs it with the agent
  * sessions of this machine closed; nothing runs it by itself. The work
- * lives in `core/store-migration/move-into-vault.ts`; this file parses
- * flags and renders.
+ * lives in the `relocation` group of `core/store-migration`; this file
+ * parses flags and renders.
  *
  * `--dry-run` prints the plan and writes nothing. `--carry` only carries
  * over what a process of an older release wrote to the old folder after
@@ -17,17 +17,17 @@
  */
 
 import {
-  moveStoreIntoVault,
-  planMoveIntoVault,
+  openStoreMigration,
   type MoveIntoVaultPlan,
   type MoveIntoVaultResult,
-} from "../core/store-migration/move-into-vault.ts";
+} from "../core/store-migration/index.ts";
 import { MOVE_INTO_VAULT_COMMAND, STORE_VAULT_DIR } from "../core/store/constants.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
-
-export const STORE_MOVE_USAGE =
-  "usage: o2b store move-into-vault [--dry-run] [--carry] [--config <file>] [--json]";
+import { STORE_MOVE_USAGE } from "./store-path.ts";
+import { storeMachinePlace } from "../core/config.ts";
+import { resolveConfiguredStoreRoot } from "../core/store/store-paths.ts";
+import { processFacts } from "../core/runtime/process-identity.ts";
 
 const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 } as const);
 
@@ -181,7 +181,7 @@ function failureText(result: MoveIntoVaultResult): string | null {
   }
 }
 
-export function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): number {
+export async function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): Promise<number> {
   let configPath: string | undefined;
   let dryRun: boolean;
   let carry: boolean;
@@ -204,10 +204,11 @@ export function cmdStoreMoveIntoVault(argv: ReadonlyArray<string>): number {
     return EXIT.usage;
   }
   const opts = {
-    ...(configPath !== undefined ? { configPath } : {}),
+    at: { ...storeMachinePlace(resolveConfiguredStoreRoot, configPath), ...processFacts() },
     carryOnly: carry,
   };
 
+  const { moveStoreIntoVault, planMoveIntoVault } = await openStoreMigration().relocation();
   if (dryRun) {
     const plan = planMoveIntoVault(opts);
     process.stdout.write(

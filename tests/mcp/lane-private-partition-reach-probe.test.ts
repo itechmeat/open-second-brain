@@ -34,7 +34,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 import * as pathConstants from "../../src/core/brain/path-constants.ts";
@@ -55,8 +55,7 @@ import {
 } from "./lane-private-partition-reach-probe-read-plan.ts";
 import {
   buildProjections,
-  PROBE_SOURCE,
-  PROBE_SOURCE_TEXT,
+  writeProbeNotes,
   WRITERS,
   type SeededEntry,
 } from "./lane-private-partition-reach-probe-writers.ts";
@@ -383,8 +382,7 @@ describe("registry-wide probe of private-partition lane entries", () => {
     const started = Date.now();
     lane = makeLaneEnv("store", "o2b-lane-probe-");
     const vault = lane.vault;
-    mkdirSync(join(vault, "Notes"), { recursive: true });
-    writeFileSync(join(vault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");
+    writeProbeNotes(vault);
     const local = server(lane, TRANSPORT_REACH.local);
     const byWriter = await seedWriters(lane, local);
     // A lane folder a writer seeds (by its top folder) is not seeded again.
@@ -435,8 +433,7 @@ describe("registry-wide probe of private-partition lane entries", () => {
     lane.cleanup();
     lane = makeLaneEnv("store", "o2b-lane-probe-twin-");
     const twinVault = lane.vault;
-    mkdirSync(join(twinVault, "Notes"), { recursive: true });
-    writeFileSync(join(twinVault, PROBE_SOURCE), PROBE_SOURCE_TEXT, "utf8");
+    writeProbeNotes(twinVault);
     const twinLocal = server(lane, TRANSPORT_REACH.local);
     const twinWriters = await seedWriters(lane, twinLocal, true);
     seedText(twinVault, textFolders, 0, true);

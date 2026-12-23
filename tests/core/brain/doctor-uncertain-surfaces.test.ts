@@ -14,7 +14,7 @@
  * deleting it - which requires something to name it first.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -35,7 +35,9 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runti
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -68,6 +70,7 @@ function codes(): string[] {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
+        host: diagnosticHost,
         configPath: defaultConfigPath(),
         env: process.env,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -88,6 +91,7 @@ describe("runDoctor — the vault identity marker", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -119,6 +123,7 @@ describe("runDoctor — the vault identity marker", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -139,6 +144,7 @@ describe("runDoctor — the vault identity marker", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -165,6 +171,7 @@ describe("runDoctor — writer locks left on disk", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -202,6 +209,7 @@ describe("runDoctor — writer locks left on disk", () => {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStamp,
+            host: diagnosticHost,
             configPath: defaultConfigPath(),
             env: process.env,
             readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -218,7 +226,7 @@ describe("runDoctor — writer locks left on disk", () => {
 
   test("a sync-conflict copy of the upgrade lock is named as a copy, not as a held lock", () => {
     writeVaultIdentity(vault);
-    const lock = selfHealUpgradeLockPath(vault);
+    const lock = selfHealUpgradeLockPath(vault, migrationSite());
     mkdirSync(dirname(lock), { recursive: true });
     const copy = lock.replace(/\.lock$/, ".sync-conflict-20261120-101500-ABCDEFG.lock");
     writeFileSync(copy, JSON.stringify({ token: "t", pid: 1, host: "other", since: "x" }));
@@ -231,6 +239,7 @@ describe("runDoctor — writer locks left on disk", () => {
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
           configPath: defaultConfigPath(),
           env: process.env,
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
@@ -242,6 +251,36 @@ describe("runDoctor — writer locks left on disk", () => {
     expect(entry!.message).toContain("sync-conflict copy of the automatic Brain upgrade's lock");
     expect(entry!.message).toContain("delete the copy");
     expect(entry!.message).not.toContain("remove the file by hand");
+  });
+
+  test("the upgrade lock a running process holds is named with its process, and nothing is to do", () => {
+    writeVaultIdentity(vault);
+    const lock = selfHealUpgradeLockPath(vault, migrationSite());
+    mkdirSync(dirname(lock), { recursive: true });
+    const since = new Date().toISOString();
+    writeFileSync(
+      lock,
+      JSON.stringify({ token: "t", pid: process.pid, host: migrationSite().hostName(), since }),
+    );
+    const entry = (
+      runDoctor(
+        vault,
+        {
+          searchOperations,
+          policy: testRulePolicy,
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          readIndexStamp: attestationIndexStamp,
+          host: diagnosticHost,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        },
+        defaultConfigPath(),
+      ).uncertain ?? []
+    ).find((u) => u.code === "stale-lock" && u.path === lock);
+    expect(entry?.message).toContain(`process ${process.pid}`);
+    expect(entry?.message).toContain("Nothing to do");
   });
 
   test("a vault with no locks reports none", () => {

@@ -36,7 +36,7 @@
  * switched use {@link deviceSwitchedHere}, which reads the same marker.
  */
 
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { BRAIN_ROOT_REL } from "../brain/path-constants.ts";
@@ -50,9 +50,14 @@ import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { lookAtDirectory, VaultUnexaminableError } from "../vault-unexaminable.ts";
 import { withLocalLock } from "./local-lock.ts";
 import { inspectStore } from "./store-inspect.ts";
-import type { StoreHandle } from "./store-handle.ts";
+import type { ReadableStore } from "./store-handle.ts";
 import type { StoreInspection } from "../store-engine/index.ts";
-import { resolveConfiguredStoreRoot, storesStateDir } from "./store-paths.ts";
+import {
+  resolveConfiguredStoreRoot,
+  stateDirsOf,
+  storesStateDir,
+  type StateDirs,
+} from "./store-paths.ts";
 
 /** Kind of the record that switches the device that wrote it (D11, D14 item 1). */
 export const DEVICE_SWITCHED_KIND = MIGRATION_DEVICE_SWITCHED_KIND;
@@ -157,18 +162,40 @@ export function hasLegacyTree(vault: string | null): boolean {
   return look === "present";
 }
 
-function markerPath(): string {
-  return join(storesStateDir(processDirsEnv()), SWITCH_MARKER_FILE);
+function markerPath(dirs: StateDirs = processDirsEnv()): string {
+  return join(storesStateDir(dirs), SWITCH_MARKER_FILE);
+}
+
+/** How {@link switchMarkerStamp} ends when no marker can be seen. */
+const ABSENT_STAMP = "\u0000absent";
+
+/**
+ * The sticky marker as it is now: what a memory of this machine's switch is
+ * checked against. The marker is only ever replaced through a rename, so a
+ * change always shows in these fields.
+ */
+export function switchMarkerStamp(dirs?: StateDirs): string {
+  const path = markerPath(dirs);
+  try {
+    const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
+    if (stat !== undefined) {
+      return `${path}\u0000${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    }
+  } catch {
+    // Said as absent: a marker that cannot be read takes no switch back.
+  }
+  return `${path}${ABSENT_STAMP}`;
 }
 
 function markerKey(root: string, device: string): string {
   return `${root}\u0000${device}`;
 }
 
-function readMarker(): Set<string> {
+/** What the marker holding `text` names, or null when it is no marker. */
+function parseMarker(text: string): Set<string> | null {
   try {
-    const parsed = JSON.parse(readFileSync(markerPath(), "utf8")) as { switched?: unknown };
-    if (!Array.isArray(parsed.switched)) return new Set();
+    const parsed = JSON.parse(text) as { switched?: unknown };
+    if (!Array.isArray(parsed.switched)) return null;
     return new Set(
       parsed.switched
         .filter(
@@ -181,9 +208,41 @@ function readMarker(): Set<string> {
         .map((e) => markerKey(e.root, e.device)),
     );
   } catch {
-    return new Set();
+    return null;
   }
 }
+
+/** What the marker names, or null when it is absent or cannot be read. */
+function readMarkerFile(path: string = markerPath()): Set<string> | null {
+  try {
+    return parseMarker(readFileSync(path, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function readMarker(path: string = markerPath()): Set<string> {
+  return readMarkerFile(path) ?? new Set();
+}
+
+/**
+ * What the marker names, for a change that writes it whole. Throws when a
+ * marker that is there cannot be read: the change would drop the switches of
+ * other stores. One that holds no marker names nothing that could be kept.
+ */
+function readMarkerForChange(path: string): Set<string> {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return new Set();
+    throw err;
+  }
+  return parseMarker(text) ?? new Set();
+}
+
+/** The marker as last parsed, for {@link markedKey}. */
+let markerRead: { readonly stamp: string; readonly named: Set<string> | null } | null = null;
 
 /**
  * Change the marker under its device-local lock, so two processes never
@@ -191,17 +250,22 @@ function readMarker(): Set<string> {
  * survive an unreadable store, and the switch record in the store stays
  * the source of truth.
  */
-function updateMarker(change: (known: Set<string>) => boolean, strict = false): void {
+function updateMarker(
+  change: (known: Set<string>) => boolean,
+  strict = false,
+  dirs?: StateDirs,
+): void {
   try {
-    mkdirSync(dirname(markerPath()), { recursive: true });
-    withLocalLock(markerPath(), () => {
-      const known = readMarker();
+    const path = markerPath(dirs);
+    mkdirSync(dirname(path), { recursive: true });
+    withLocalLock(path, () => {
+      const known = readMarkerForChange(path);
       if (!change(known)) return;
       const switched = [...known].map((key) => {
         const [r, d] = key.split("\u0000") as [string, string];
         return { root: r, device: d };
       });
-      atomicWriteFileSync(markerPath(), `${JSON.stringify({ switched }, null, 2)}\n`);
+      atomicWriteFileSync(path, `${JSON.stringify({ switched }, null, 2)}\n`);
     });
   } catch (err) {
     // see above; a strict update (a clear) reports its failure
@@ -209,27 +273,44 @@ function updateMarker(change: (known: Set<string>) => boolean, strict = false): 
   }
 }
 
-/** Switches seen in this process, so a switched machine reads its store once. */
-const seenSwitched = new Set<string>();
+/**
+/**
+ * Switches seen in this process, so a switched machine reads its store once,
+ * each with the marker's stamp when it was last known to hold. Kept per marker
+ * file: a switch recorded in one state folder is no answer for another.
+ */
+const seenSwitched = new Map<string, string>();
 
-function writeMarker(root: string, device: string, strict = false): void {
+function seenKey(key: string, dirs?: StateDirs): string {
+  return `${markerPath(dirs)}\u0000${key}`;
+}
+
+function writeMarker(root: string, device: string, strict = false, dirs?: StateDirs): void {
   const key = markerKey(root, device);
-  updateMarker((known) => {
-    if (known.has(key)) return false;
-    known.add(key);
-    return true;
-  }, strict);
+  updateMarker(
+    (known) => {
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    },
+    strict,
+    dirs,
+  );
 }
 
 /**
  * Record on this machine that `device` switched to the store at `root`
  * (the sticky marker). The migration calls it as it switches the device;
  * it throws when the marker cannot be written, so a run that cannot make
- * its switch durable is finished by the next `migrate-store`.
+ * its switch durable is finished by the next `migrate-store`. The marker
+ * lies in the state folder of `dirs` (default: this process's), here and in
+ * the two functions below that take it.
  */
-export function recordSwitchMarker(root: string, device: string): void {
-  writeMarker(root, device, true);
-  seenSwitched.add(markerKey(root, device));
+export function recordSwitchMarker(root: string, device: string, dirs?: StateDirs): void {
+  // As in `isSwitched`: taken before the write.
+  const stamp = switchMarkerStamp(dirs);
+  writeMarker(root, device, true, dirs);
+  seenSwitched.set(seenKey(markerKey(root, device), dirs), stamp);
 }
 
 /**
@@ -240,16 +321,28 @@ export function recordSwitchMarker(root: string, device: string): void {
  * where the marker says otherwise.
  */
 export function deviceSwitchedHere(
-  store: Pick<StoreHandle, "root" | "partitions">,
+  store: ReadableStore,
   device: string,
+  dirs: StateDirs | undefined = stateDirsOf(store),
 ): boolean {
-  return readMarker().has(markerKey(store.root, device)) || isDeviceSwitched(store, device);
+  return (
+    readMarker(markerPath(dirs)).has(markerKey(store.root, device)) ||
+    isDeviceSwitched(store, device, dirs)
+  );
+}
+
+/**
+ * The vault `context` names: the one given, else the configured one. Throws
+ * what resolving the configured one throws, for a caller that must not take
+ * a config it cannot read for a machine without a vault.
+ */
+export function namedVault(context: StoreOnlyContext): string | null {
+  return context.vault !== undefined ? context.vault : resolveVault(context.configPath);
 }
 
 function vaultOf(context: StoreOnlyContext): string | null {
-  if (context.vault !== undefined) return context.vault;
   try {
-    return resolveVault(context.configPath);
+    return namedVault(context);
   } catch {
     return null;
   }
@@ -266,12 +359,25 @@ function configuredSwitchKey(configPath?: string): { root: string; device: strin
   }
 }
 
-/** Whether the sticky marker (or this process) names `key` switched. */
+/**
+ * Whether the sticky marker (or this process) names `key` switched. The
+ * memory of this process yields to a marker that changed since and does not
+ * name it: another process rolled the machine back. An absent or unreadable
+ * marker takes nothing back, and neither does one this process could not
+ * write its switch to.
+ */
 function markedKey(key: string): boolean {
-  if (seenSwitched.has(key)) return true;
-  if (!readMarker().has(key)) return false;
-  seenSwitched.add(key);
-  return true;
+  const stamp = switchMarkerStamp();
+  // A failed read of a marker that is there is not kept: the next one may succeed.
+  const retry = markerRead?.named === null && !stamp.endsWith(ABSENT_STAMP);
+  if (markerRead?.stamp !== stamp || retry) {
+    markerRead = { stamp, named: readMarkerFile() };
+  }
+  const { named } = markerRead;
+  const seen = seenKey(key);
+  if (named?.has(key) === true) seenSwitched.set(seen, stamp);
+  else if (named !== null && seenSwitched.get(seen) !== stamp) seenSwitched.delete(seen);
+  return seenSwitched.has(seen);
 }
 
 /**
@@ -296,6 +402,10 @@ function isSwitched(context: StoreOnlyContext, options: StoreOnlyOptions): boole
   // absent or unreadable `settings` shard) takes it back to the legacy
   // tree. Only a rollback clears it.
   if (markedKey(key)) return true;
+  // Taken before the store is read: a rollback after that read changes the
+  // marker, and the memory below yields to it. A write of the marker names
+  // the switch, so the next look takes the new stamp.
+  const stamp = switchMarkerStamp();
   let store: StoreInspection | null;
   try {
     store = inspectStore(root);
@@ -310,8 +420,8 @@ function isSwitched(context: StoreOnlyContext, options: StoreOnlyOptions): boole
     switched = false;
   }
   if (switched && options.persistSwitch !== false) {
-    seenSwitched.add(key);
     writeMarker(root, device);
+    seenSwitched.set(seenKey(key), stamp);
   }
   return switched;
 }
@@ -499,11 +609,20 @@ export function isStoreOnly(
  * memory of switches: a rollback took the device back to the legacy
  * layout (design D11 "Rollback"), so an unreadable store must no longer
  * answer store-only for it. Unlike a write of the marker, a clear that
- * fails throws (a lock that stays busy, a failed write): a rollback must
- * not report success while the marker still names the device.
+ * fails throws (a lock that stays busy, a failed read or write): a rollback must
+ * not report success while the marker still names the device. The marker is
+ * written also when it does not name the device, so that another process
+ * that knows the switch from the store alone sees a change and looks again.
  */
-export function clearSwitchMarker(root: string, device: string): void {
+export function clearSwitchMarker(root: string, device: string, dirs?: StateDirs): void {
   const key = markerKey(root, device);
-  seenSwitched.delete(key);
-  updateMarker((known) => known.delete(key), true);
+  seenSwitched.delete(seenKey(key, dirs));
+  updateMarker(
+    (known) => {
+      known.delete(key);
+      return true;
+    },
+    true,
+    dirs,
+  );
 }

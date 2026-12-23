@@ -112,6 +112,103 @@
       "name": "crashUnreached",
       "maxSteps": 10,
       "guards": "handoverContinuity"
+    },
+    {
+      "id": "localGate-start-control",
+      "kind": "control",
+      "file": "rows/gate.qnt",
+      "main": "gateStartControl",
+      "name": "localGateSound",
+      "maxSteps": 10,
+      "guards": "localGate"
+    },
+    {
+      "id": "localGate-start-witness",
+      "kind": "witness",
+      "file": "rows/gate.qnt",
+      "main": "gateStartWitness",
+      "name": "startRefusedUnreached",
+      "maxSteps": 10,
+      "guards": "localGate"
+    },
+    {
+      "id": "quiescentAgreement-split",
+      "kind": "witness",
+      "file": "rows/quiescence.qnt",
+      "main": "quiescenceSplitWitness",
+      "name": "supersededUnreached",
+      "maxSteps": 10,
+      "guards": "quiescentAgreement"
+    },
+    {
+      "id": "handoverContinuity-admission",
+      "kind": "witness",
+      "file": "rows/handover.qnt",
+      "main": "handoverAdmissionWitness",
+      "name": "admissionWaitUnreached",
+      "maxSteps": 10,
+      "guards": "handoverContinuity"
+    },
+    {
+      "id": "convergenceArrival",
+      "kind": "invariant",
+      "file": "rows/arrival.qnt",
+      "main": "arrivalModel",
+      "name": "convergenceArrival",
+      "maxSteps": 10
+    },
+    {
+      "id": "convergenceArrival-control",
+      "kind": "control",
+      "file": "rows/arrival.qnt",
+      "main": "arrivalControl",
+      "name": "convergenceArrival",
+      "maxSteps": 10,
+      "guards": "convergenceArrival"
+    },
+    {
+      "id": "convergenceArrival-witness",
+      "kind": "witness",
+      "file": "rows/arrival.qnt",
+      "main": "arrivalModel",
+      "name": "arrivalUnreached",
+      "maxSteps": 10,
+      "guards": "convergenceArrival"
+    },
+    {
+      "id": "releaseSound",
+      "kind": "invariant",
+      "file": "rows/handover.qnt",
+      "main": "handoverReleaseModel",
+      "name": "releaseSound",
+      "maxSteps": 10
+    },
+    {
+      "id": "releaseSound-control",
+      "kind": "control",
+      "file": "rows/handover.qnt",
+      "main": "handoverReleaseControl",
+      "name": "releaseSound",
+      "maxSteps": 10,
+      "guards": "releaseSound"
+    },
+    {
+      "id": "releaseSound-witness",
+      "kind": "witness",
+      "file": "rows/handover.qnt",
+      "main": "handoverReleaseModel",
+      "name": "releaseNoneUnreached",
+      "maxSteps": 10,
+      "guards": "releaseSound"
+    },
+    {
+      "id": "releaseSound-unread",
+      "kind": "witness",
+      "file": "rows/handover.qnt",
+      "main": "handoverReleaseModel",
+      "name": "releaseUnreadUnreached",
+      "maxSteps": 10,
+      "guards": "releaseSound"
     }
   ]
 }

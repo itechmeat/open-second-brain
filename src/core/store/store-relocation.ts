@@ -84,9 +84,8 @@ import {
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { readDeviceId, resolveVault } from "../config.ts";
 import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requireMembers } from "../paths/index.ts";
 import {
   MOVE_INTO_VAULT_COMMAND,
   STORE_FORMAT_FILE,
@@ -113,9 +112,9 @@ import {
   defaultStoreRoot,
   deviceStateDirFor,
   partitionDir,
-  resolveConfiguredStoreRoot,
   shardLockTarget,
   vaultStoreRoot,
+  type MachinePlace,
 } from "./store-paths.ts";
 import {
   readRelocatedMarker,
@@ -139,6 +138,7 @@ import {
   bindingNamesVault,
   bindVaultToStore,
   readVaultBindings,
+  vaultBindingPath,
 } from "../vault-adapter/vault-binding.ts";
 
 /** The relocation's step boundaries, in order (module docblock). */
@@ -183,8 +183,28 @@ export type RelocationOutcome =
   /** Another relocation of this store runs on this machine. */
   | { readonly kind: "busy" };
 
+/**
+ * This machine as a relocation needs it, handed in by the caller: its
+ * folders, the configured vault, the store root and the recorded device.
+ * Nothing here reads the configuration or the environment for itself.
+ */
+export type RelocationPlace = Pick<
+  MachinePlace,
+  "dirs" | "vault" | "storeLocation" | "recordedDevice"
+>;
+
+/** What every entry below refuses to work without. */
+export const RELOCATION_MEMBERS: ReadonlyArray<string> = [
+  "dirs",
+  "vault",
+  "storeLocation",
+  "recordedDevice",
+] satisfies ReadonlyArray<keyof RelocationPlace>;
+
+const RELOCATION_CONSUMER = "the move of the brain store";
+
 export interface RelocationOptions {
-  readonly configPath?: string;
+  readonly place: RelocationPlace;
   /**
    * Writers of this store the caller can see that hold no shard lock now
    * (a dream pass, a migration worker), one description each; asked once,
@@ -222,11 +242,12 @@ export interface PendingRelocation {
  * root's eligibility and the destination are judged against the same
  * vault. Cheap: two `stat`s when nothing is owed. Never throws.
  */
-export function pendingRelocation(configPath?: string): PendingRelocation | null {
+export function pendingRelocation(at: RelocationPlace): PendingRelocation | null {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
   try {
-    const vault = resolveVault(configPath);
+    const vault = at.vault();
     if (vault === null || vault.trim() === "") return null;
-    const resolved = resolveConfiguredStoreRoot(configPath, vault);
+    const resolved = at.storeLocation(vault);
     if (!resolved.relocationPending) return null;
     const abs = resolve(vault.trim());
     return { from: resolved.root, to: vaultStoreRoot(abs), vault: abs };
@@ -235,10 +256,11 @@ export function pendingRelocation(configPath?: string): PendingRelocation | null
   }
 }
 
-function deviceOf(configPath: string | undefined): string {
-  const fromEnv = process.env["O2B_DEVICE_ID"]?.trim();
+/** The device id the moved shards are named by: the one of the environment, else the recorded one. */
+function deviceOf(at: RelocationPlace): string {
+  const fromEnv = at.dirs.env["O2B_DEVICE_ID"]?.trim();
   if (fromEnv) return fromEnv;
-  return readDeviceId(configPath ?? null) ?? "";
+  return at.recordedDevice() ?? "";
 }
 
 /** Every regular file below `dir`, as paths relative to it with `/` separators. */
@@ -653,12 +675,13 @@ function verifyCopy(input: {
  * a refusal is an outcome that names its reason. A failure of the file
  * system throws, and leaves the old root active for the next run.
  */
-export function relocateStore(options: RelocationOptions = {}): RelocationOutcome {
-  const pending = pendingRelocation(options.configPath);
+export function relocateStore(options: RelocationOptions): RelocationOutcome {
+  const pending = pendingRelocation(options?.place);
   if (pending === null) return { kind: "not-needed" };
+  const { dirs } = options.place;
+  const device = deviceOf(options.place);
   const { from, to } = pending;
   const refused = (reason: string): RelocationOutcome => ({ kind: "refused", from, to, reason });
-  const device = deviceOf(options.configPath);
   if (device === "") {
     return refused("this machine has no device id; set device_id in the machine config");
   }
@@ -667,13 +690,13 @@ export function relocateStore(options: RelocationOptions = {}): RelocationOutcom
     // The open's own rule: a partition this machine has held whose
     // identity file is gone refuses the move, as it refuses the open, so
     // the vault folder never becomes a store without that partition.
-    source = heldPartitionsChecked(from);
+    source = heldPartitionsChecked(from, dirs);
   } catch (err) {
     return refused(err instanceof Error ? err.message : String(err));
   }
   const storeId = source.storeId;
   if (storeId === null) return { kind: "not-needed" };
-  const deviceStateDir = deviceStateDirFor(storeId, processDirsEnv());
+  const deviceStateDir = deviceStateDirFor(storeId, dirs);
   let release: () => void;
   try {
     mkdirSync(deviceStateDir, { recursive: true });
@@ -757,20 +780,20 @@ export function relocateStore(options: RelocationOptions = {}): RelocationOutcom
     verify();
     options.atStep?.(RELOCATION_STEP.verified);
 
-    bindRelocatedStoreIdentity(from, to, storeId, device);
-    recordHeldPartitions(to, held);
+    bindRelocatedStoreIdentity(from, to, storeId, device, dirs);
+    recordHeldPartitions(to, held, dirs);
     // The vault binding moves only when it names the vault the store now
     // rides: one bound to another vault would otherwise vouch for this
     // vault's settings having been imported, and skip their migration.
     if (
-      readVaultBindings().some(
+      readVaultBindings(vaultBindingPath(dirs)).some(
         (b) => b.root === from && b.store_id === storeId && bindingNamesVault(b, pending.vault),
       )
     ) {
-      bindVaultToStore(pending.vault, { store: { root: to, storeId, device } });
+      bindVaultToStore(pending.vault, { store: { root: to, storeId, device }, dirs });
     }
-    if (deviceSwitchedHere({ root: from, partitions: source.held }, device)) {
-      recordSwitchMarker(to, device);
+    if (deviceSwitchedHere({ root: from, partitions: source.held }, device, dirs)) {
+      recordSwitchMarker(to, device, dirs);
     }
     options.atStep?.(RELOCATION_STEP.bound);
 
@@ -822,25 +845,33 @@ function saveCarried(path: string, rel: string, size: number): void {
   });
 }
 
+/** A store that moved into the vault: its old root, the marker there, its device-local state. */
+interface MovedStore {
+  readonly from: string;
+  readonly marker: RelocatedMarker;
+  readonly deviceStateDir: string;
+}
+
 /** The old root this machine's store moved away from, with its marker, when it moved here. */
-function movedHere(configPath?: string): { from: string; marker: RelocatedMarker } | null {
+function movedHere(at: RelocationPlace): MovedStore | null {
+  const { dirs } = at;
   let root: string;
   try {
-    const resolved = resolveConfiguredStoreRoot(configPath);
+    const resolved = at.storeLocation();
     if (resolved.placement !== "vault" || resolved.origin !== "default") return null;
     root = resolved.root;
   } catch {
     return null;
   }
-  const from = defaultStoreRoot(processDirsEnv());
+  const from = defaultStoreRoot(dirs);
   const marker = readRelocatedMarker(from);
   if (marker === null || resolve(marker.to) !== resolve(root)) return null;
-  if (marker.device !== deviceOf(configPath)) return null;
+  if (marker.device !== deviceOf(at)) return null;
   // Lines are carried only into the store they belong to: a destination
   // that holds no store or another one now (removed, replaced, not synced
   // back yet) receives nothing, and the lines wait in the old root.
   if (relocationOf(from, marker.store_id).kind !== "moved") return null;
-  return { from, marker };
+  return { from, marker, deviceStateDir: deviceStateDirFor(marker.store_id, dirs) };
 }
 
 /** Whether the file at `path` holds a newline in its bytes from `start` to `end`. */
@@ -890,8 +921,7 @@ function carriedStillThere(
  * is not owed), or a file whose carried bytes the new root no longer holds
  * ({@link carriedStillThere}).
  */
-function lateFiles(from: string, marker: RelocatedMarker): Array<{ rel: string }> {
-  const deviceStateDir = deviceStateDirFor(marker.store_id, processDirsEnv());
+function lateFiles({ from, marker, deviceStateDir }: MovedStore): Array<{ rel: string }> {
   const carried = readCarried(carriedPath(deviceStateDir));
   const out: Array<{ rel: string }> = [];
   for (const partition of STORE_PARTITIONS) {
@@ -921,10 +951,11 @@ function lateFiles(from: string, marker: RelocatedMarker): Array<{ rel: string }
  * the relocation, so {@link carryLateWrites} has lines or blobs to bring
  * over. A walk of this device's own folders in the old root; never throws.
  */
-export function lateWritesPending(configPath?: string): boolean {
+export function lateWritesPending(at: RelocationPlace): boolean {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
   try {
-    const moved = movedHere(configPath);
-    return moved !== null && lateFiles(moved.from, moved.marker).length > 0;
+    const moved = movedHere(at);
+    return moved !== null && lateFiles(moved).length > 0;
   } catch {
     return false;
   }
@@ -1019,15 +1050,15 @@ function appendPayload(present: Buffer, missing: ReadonlyArray<Buffer>): Buffer 
  * not (removed or replaced by a sync) receives nothing, and the file's
  * offset stays where it was for a later run.
  */
-export function carryLateWrites(configPath?: string): CarryResult {
-  const moved = movedHere(configPath);
+export function carryLateWrites(at: RelocationPlace): CarryResult {
+  requireMembers(at, RELOCATION_MEMBERS, RELOCATION_CONSUMER);
+  const moved = movedHere(at);
   if (moved === null) return { carried: 0, waiting: 0 };
-  const { from, marker } = moved;
-  const deviceStateDir = deviceStateDirFor(marker.store_id, processDirsEnv());
+  const { from, marker, deviceStateDir } = moved;
   const path = carriedPath(deviceStateDir);
   let carried = 0;
   let waiting = 0;
-  for (const file of lateFiles(from, marker)) {
+  for (const file of lateFiles(moved)) {
     const origin = join(from, ...file.rel.split("/"));
     const dest = join(marker.to, ...file.rel.split("/"));
     const slash = file.rel.indexOf("/");

@@ -5,6 +5,7 @@
  * base so a started server opens the same store, a fixture text
  * operation, and the fake agent's command.
  */
+import { testAgentStateDir } from "../../../helpers/dream-place.ts";
 import { join } from "node:path";
 
 import type { DreamAgentCommand } from "../../../../src/core/dream/queue/agent-config.ts";
@@ -107,11 +108,15 @@ export function agentFixture(): AgentFixture {
       };
     },
     verify(command) {
-      recordDreamAgentVerification(command, {
-        agent: command.label,
-        model: "fake-model-1",
-        programVersion: null,
-      });
+      recordDreamAgentVerification(
+        command,
+        {
+          agent: command.label,
+          model: "fake-model-1",
+          programVersion: null,
+        },
+        testAgentStateDir(),
+      );
     },
     cleanup() {
       for (const k of PINNED) {

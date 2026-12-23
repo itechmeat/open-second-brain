@@ -8,6 +8,14 @@
  * their corpus and turns their findings into doctor warnings.
  */
 
+import {
+  BRAIN_HEALTH_DEFAULTS,
+  MissingOperationError,
+  requireOperationFacts,
+  requirePolicyOperations,
+} from "../../paths/index.ts";
+import type { DoctorPolicy } from "./check.ts";
+import type { EntityExtraction } from "./health/concept-gap.ts";
 import { existsSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -16,18 +24,38 @@ import {
   type PreferenceForHealth,
   type SemanticHealthReport,
 } from "./health/reconcile.ts";
+import { withConfigFile } from "../../paths/index.ts";
 import { toPosix } from "../../path-safety.ts";
-import { INBOX_FOLDER_STATES, memoryFromStore } from "../../rules/memory-pages.ts";
-import { storeSignalRecords } from "../../rules/memory-page-records.ts";
 import { brainDirs } from "../paths.ts";
-import {
-  BRAIN_HEALTH_DEFAULTS,
-  loadBrainConfigDetailed,
-  resolveHealth,
-} from "../policy/config-exports.ts";
-import { parseSignal } from "../../rules/signal.ts";
 import type { DoctorIssue, ResolvedBrainHealthConfig } from "../types.ts";
-import { readAllPreferenceRecords, type PreferenceRecord } from "./records.ts";
+import {
+  readAllPreferenceRecords,
+  type PreferenceRecord,
+  type PreferenceRecordReads,
+} from "./records.ts";
+
+/** What reads the signals of a brain with their signs. */
+type SignalRecordReads = Pick<
+  DoctorPolicy,
+  "INBOX_FOLDER_STATES" | "memoryFromStore" | "parseSignal" | "storeSignalRecords"
+>;
+
+/** What the semantic report reads from its caller when no pass runs. */
+export type SemanticHealthPolicy = SignalRecordReads &
+  PreferenceRecordReads &
+  EntityExtraction &
+  Pick<DoctorPolicy, "loadBrainConfigDetailedAt" | "resolveHealth">;
+
+const SEMANTIC_MEMBERS = Object.freeze([
+  "extractEntities",
+  "loadBrainConfigDetailedAt",
+  "memoryFromStore",
+  "parsePreference",
+  "parseSignal",
+  "resolveHealth",
+  "storePreferenceRecords",
+  "storeSignalRecords",
+] as const satisfies ReadonlyArray<keyof SemanticHealthPolicy>);
 
 /**
  * Compute only the semantic-health report, skipping the structural
@@ -48,20 +76,34 @@ import { readAllPreferenceRecords, type PreferenceRecord } from "./records.ts";
 export function computeSemanticHealth(
   vault: string,
   configPath: string,
-  opts: { readonly now?: Date } = {},
+  opts: { readonly now?: Date; readonly policy: SemanticHealthPolicy },
 ): SemanticHealthReport | undefined {
+  requirePolicyOperations(opts?.policy, SEMANTIC_MEMBERS, "computeSemanticHealth");
+  requireOperationFacts(opts?.policy, ["INBOX_FOLDER_STATES"], "computeSemanticHealth");
+  // The records are read from the brain of the given configuration too.
+  return withConfigFile(configPath, () => semanticHealthUnderConfig(vault, configPath, opts));
+}
+
+function semanticHealthUnderConfig(
+  vault: string,
+  configPath: string,
+  opts: { readonly now?: Date; readonly policy: SemanticHealthPolicy },
+): SemanticHealthReport | undefined {
+  const policy = opts.policy;
   const now = opts.now ?? new Date();
   let cfg;
   try {
-    cfg = loadBrainConfigDetailed(vault, configPath).config;
-  } catch {
+    cfg = policy.loadBrainConfigDetailedAt(vault, configPath).config;
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     cfg = undefined;
   }
   try {
-    const prefRecords = readAllPreferenceRecords(vault);
-    const health = cfg ? resolveHealth(cfg) : BRAIN_HEALTH_DEFAULTS;
-    return checkSemanticHealth(vault, prefRecords, [], health, now);
-  } catch {
+    const prefRecords = readAllPreferenceRecords(vault, policy);
+    const health = cfg ? policy.resolveHealth(cfg) : BRAIN_HEALTH_DEFAULTS;
+    return checkSemanticHealth(vault, prefRecords, [], health, now, policy);
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return undefined;
   }
 }
@@ -80,20 +122,24 @@ interface SignalSignRecord {
  * each to its id, sign, and principle. Files that fail to parse are
  * skipped (their schema errors surface through the signal record check).
  */
-function readAllSignalRecords(vault: string, configPath?: string): ReadonlyArray<SignalSignRecord> {
-  if (memoryFromStore(vault, configPath)) {
+function readAllSignalRecords(
+  vault: string,
+  policy: SignalRecordReads,
+  configPath?: string,
+): ReadonlyArray<SignalSignRecord> {
+  if (policy.memoryFromStore(vault, configPath)) {
     // Store-only (task 2.10): the signal fold, in the states the three
     // inbox folders held.
     const context = configPath !== undefined ? { configPath } : {};
-    return storeSignalRecords(vault, INBOX_FOLDER_STATES, context).records.map(
-      ({ path, signal }) => ({
+    return policy
+      .storeSignalRecords(vault, policy.INBOX_FOLDER_STATES, context)
+      .records.map(({ path, signal }) => ({
         path,
         id: signal.id,
         sign: signal.signal,
         principle: signal.principle,
         created_at: signal.created_at,
-      }),
-    );
+      }));
   }
   const dirs = brainDirs(vault);
   const out: SignalSignRecord[] = [];
@@ -102,7 +148,7 @@ function readAllSignalRecords(vault: string, configPath?: string): ReadonlyArray
     for (const name of readdirSync(dir)) {
       if (!name.endsWith(".md") || !name.startsWith("sig-")) continue;
       try {
-        const sig = parseSignal(join(dir, name));
+        const sig = policy.parseSignal(join(dir, name));
         out.push({
           path: join(dir, name),
           id: sig.id,
@@ -110,7 +156,8 @@ function readAllSignalRecords(vault: string, configPath?: string): ReadonlyArray
           principle: sig.principle,
           created_at: sig.created_at,
         });
-      } catch {
+      } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         // schema error - reported by the signal record check
       }
     }
@@ -136,12 +183,13 @@ export function checkSemanticHealth(
   issues: DoctorIssue[],
   health: ResolvedBrainHealthConfig,
   now: Date,
+  policy: SignalRecordReads & EntityExtraction,
   readable?: (rel: string) => boolean,
   configPath?: string,
 ): SemanticHealthReport {
   const isReadable = (path: string): boolean =>
     readable === undefined || readable(toPosix(relative(vault, path)));
-  const allSignals = readAllSignalRecords(vault, configPath);
+  const allSignals = readAllSignalRecords(vault, policy, configPath);
   const signals =
     readable === undefined ? allSignals : allSignals.filter((s) => isReadable(s.path));
   const prefRecords =
@@ -170,6 +218,7 @@ export function checkSemanticHealth(
       ...(health.silence_before !== null ? { silenceBefore: health.silence_before } : {}),
       now,
     },
+    policy,
   );
 
   for (const c of report.contradictions) {

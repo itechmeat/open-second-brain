@@ -5,6 +5,7 @@
  * asks no model; every preview still answers there; and a device that
  * holds the role through an unsettled claim is refused once, then passes.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
@@ -26,6 +27,7 @@ import {
   releaseDreamOwner,
   takeDreamOwner,
 } from "../../../../src/core/dream/owner/owner.ts";
+import { holdMigrationGate, releaseMigrationGate } from "../../../../src/core/migration-gate.ts";
 import * as ownerModule from "../../../../src/core/dream/owner/owner.ts";
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
 import { DREAM_STEP, buildLaneTasks, runDreamStep } from "../../../helpers/dream-assembly.ts";
@@ -50,6 +52,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
+import { laneRunPlaces } from "../../../helpers/upkeep-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -80,7 +83,7 @@ beforeEach(() => {
   });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -257,6 +260,7 @@ describe("a device that is not the owner", () => {
       const result = await runMaintenance(
         vault,
         {
+          ...laneRunPlaces(),
           holder: "test",
           now: new Date(),
           force: true,
@@ -323,12 +327,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
       const dreamTask = set.tasks.find((t) => t.name === LANE_TASK.dream)!;
       const result = await runMaintenance(
         vault,
-        {
-          holder: "test",
-          now: new Date(),
-          force: true,
-          tasks: [dreamTask],
-        },
+        { ...laneRunPlaces(), holder: "test", now: new Date(), force: true, tasks: [dreamTask] },
         configPath,
       );
       expect(spy).toHaveBeenCalledTimes(1);
@@ -357,9 +356,9 @@ describe("the heal-enrich writing step", () => {
       return original(...args);
     });
     try {
-      expect(() => runDreamStep(vault, DREAM_STEP.healEnrich, { configPath })).toThrow(
-        expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }),
-      );
+      expect(() =>
+        runDreamStep(vault, DREAM_STEP.healEnrich, { place: testPlace(configPath) }),
+      ).toThrow(expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }));
     } finally {
       spy.mockRestore();
       process.env["O2B_DEVICE_ID"] = "dev-b";
@@ -457,11 +456,67 @@ describe("the staged dream lifecycle lock", () => {
           now: new Date(),
           configPath,
         }),
-      ).toThrow(expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }));
+      ).toThrow(
+        expect.objectContaining({
+          reason: "ownership-changed",
+          code: "dream_not_owner",
+          // The pass ran, so the refusal is of the archiving alone.
+          message: expect.stringMatching(
+            /was applied.*Do not apply it again.*discard \S+` on dev-b/,
+          ),
+        }),
+      );
     } finally {
       spy.mockRestore();
     }
   });
+});
+
+test("a bundle whose archiving alone is stopped is reported as applied, by the tool too", async () => {
+  const RUN_ID = "rollback-20261201T120000000Z";
+  process.env["O2B_DEVICE_ID"] = "dev-a";
+  const options = {
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    now: new Date(),
+    configPath,
+  };
+  const staged = stageDream(vault, options);
+  const original = ownerModule.withDreamPassLock;
+  let locks = 0;
+  const stopArchive = () => {
+    locks = 0;
+    return spyOn(ownerModule, "withDreamPassLock").mockImplementation((...args) => {
+      locks += 1;
+      // The pass took the first lock; the archive takes the second.
+      if (locks === 2) holdMigrationGate(vault, RUN_ID);
+      return original(...args);
+    });
+  };
+  let spy = stopArchive();
+  let message = "";
+  try {
+    applyDreamBundle(vault, staged.runId, options);
+  } catch (err) {
+    message = (err as Error).message;
+  } finally {
+    spy.mockRestore();
+    releaseMigrationGate(vault, RUN_ID);
+  }
+  expect(message).toContain("was applied");
+  expect(message).toContain(`o2b brain dream discard ${staged.runId}`);
+  expect(message).not.toContain("nothing was written");
+
+  spy = stopArchive();
+  let answer = "";
+  try {
+    answer = JSON.stringify(await tool({ action: "apply", run_id: staged.runId }));
+  } finally {
+    spy.mockRestore();
+    releaseMigrationGate(vault, RUN_ID);
+  }
+  expect(answer).toContain("was applied and its changes stay");
+  expect(answer).not.toContain("nothing was written");
 });
 
 describe("previews on a device that is not the owner", () => {

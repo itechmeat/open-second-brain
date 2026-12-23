@@ -37,6 +37,7 @@ import { resolveAgentName } from "../../src/core/config.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
 import { governWritePath, writeSharedSettingEntries } from "../helpers/policy-capabilities.ts";
+import { laneRunPlaces } from "../helpers/upkeep-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -217,6 +218,7 @@ test("the suite composes end to end on one vault", async () => {
   const lane = await runMaintenance(
     vault,
     {
+      ...laneRunPlaces(),
       now: NOW,
       holder: "e2e@1",
       tasks: [

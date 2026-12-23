@@ -16,7 +16,7 @@ import { storeRecordPath } from "../../../src/core/search/brain-store/ingest.ts"
 import { searchAcrossVaults } from "../../../src/core/search/cross-vault.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";

@@ -41,7 +41,7 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCreateFileSyncExclusive, FileAlreadyExistsError } from "../../../fs-atomic.ts";
 import { ensureInsideVault } from "../../../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
+import { parseFrontmatter, readPageToReplace, writeFrontmatterAtomic } from "../../../vault.ts";
 import type { FrontmatterMap } from "../../../types.ts";
 import type { PermissionSubject } from "../../policy/index.ts";
 import type { BrainDirs } from "../../paths.ts";
@@ -68,6 +68,7 @@ import {
   lanePagesInStore,
   listLaneFiles,
   parseLanePage,
+  readLanePageToReplace,
   readLaneFile,
   moveLanePage,
   removeLanePage,
@@ -618,7 +619,11 @@ function signalWrites(
   throw new TypeError("a resolved signal requires the policy operation routeSignalState");
 }
 
-export type PendingLaneApplyOptions = PendingResolutionWrites & PendingResolver;
+export type PendingLaneApplyOptions = PendingResolutionWrites &
+  PendingResolver & {
+    /** What an applied note asks before it is published, a preview included. */
+    readonly viewGuard?: PendingViewGuard;
+  };
 
 /** Who resolves the entry. */
 interface PendingResolver {
@@ -633,6 +638,23 @@ interface PendingResolver {
   readonly via?: PermissionSubject["via"];
   /** Where a warning about the resolution row goes; the standard error of the process when absent. */
   readonly warn?: NotesWarningSink;
+}
+
+/** The view folder guard of the caller, which knows the machine config it judges by. */
+export interface PendingViewGuard {
+  /** Why `relPath` is not `surface`'s to write, or `null` when it is free. */
+  viewFolderRefusal(vault: string, relPath: string, surface: string): string | null;
+}
+
+/** Refuse a note whose publish target is a page of the human view, a missing one too. */
+function assertTargetOutsideView(
+  vault: string,
+  target: string,
+  guard: PendingViewGuard | undefined,
+): void {
+  requirePolicyOperations(guard, ["viewFolderRefusal"], "applyPendingLane");
+  const refusal = guard!.viewFolderRefusal(vault, target, "the review queue");
+  if (refusal !== null) throw new PendingTargetPathError(refusal, target);
 }
 
 export interface PendingLaneApplyResult {
@@ -651,7 +673,8 @@ export type PendingLaneRejectOptions = PendingResolutionWrites &
 /**
  * The staged page's frontmatter and body: none for a store-only signal
  * (its fields are the fold's), the lane page of a staged note or ingest
- * page, the file of a staged signal on an unswitched machine.
+ * page, the file of a staged signal on an unswitched machine. One that
+ * cannot be read throws: the retired copy replaces it.
  */
 function readStaged(
   vault: string,
@@ -660,8 +683,7 @@ function readStaged(
   asLanePage: boolean,
 ): readonly [FrontmatterMap, string] {
   if (storeOnly) return [{}, ""];
-  if (asLanePage) return parseLanePage(vault, src);
-  return parseFrontmatter(src);
+  return asLanePage ? readLanePageToReplace(vault, src) : readPageToReplace(src);
 }
 
 export interface PendingLaneRejectResult {
@@ -772,6 +794,8 @@ export function applyPendingLane(
       target,
     );
   }
+  // Only a note names its target: the other lanes publish under `Brain/`.
+  if (laneOfId(id) === REVIEW_LANE.notes) assertTargetOutsideView(vault, target, opts.viewGuard);
   if (lanePageExists(vault, dest)) throw new PendingApplyConflictError(id, dest);
   if (dryRun) return { id, path: dest, dryRun: true };
 

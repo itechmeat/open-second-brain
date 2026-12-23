@@ -42,6 +42,8 @@ interface Route {
   readonly args: ReadonlyArray<string>;
   readonly opens: boolean;
   readonly pin: number;
+  /** Files the command must not load, when it needs only a part of a module. */
+  readonly without?: RegExp;
   readonly base: number;
   /** What the JSON answer holds; absent for a command that answers in text. */
   readonly answer?: Record<string, unknown>;
@@ -109,73 +111,73 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["capture", "buy milk", "--guidance", "sort it", "--json"],
     opens: true,
-    pin: 328,
+    pin: 306,
     base: 340,
     answer: { ok: true, body: "buy milk", guidance: "sort it" },
   },
   {
     args: ["distill", "source.md", "--claims", '[{"text":"The sky is blue."}]', "--json"],
     opens: true,
-    pin: 341,
+    pin: 318,
     base: 353,
     answer: { ok: true, created: true, claim_count: 1 },
   },
   {
     args: ["today", "--json"],
     opens: true,
-    pin: 449,
+    pin: 424,
     base: 462,
     answer: { errors: [] },
   },
   {
     args: ["scan-citations", "--path", "Notes", "--json"],
     opens: true,
-    pin: 403,
+    pin: 378,
     base: 415,
     answer: { ok: true, scanned: 1, found: 1, promoted: 1 },
   },
   {
     args: ["lint", "--consolidate", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 340,
+    pin: 321,
     base: 351,
     answer: { ok: true, applied: true, files_written: 1 },
   },
-  { args: ["actions", "--json"], opens: true, pin: 352, base: 365, answer: { ok: true } },
-  { args: ["page-dedup", "--json"], opens: false, pin: 314, base: 329, answer: { ok: true } },
+  { args: ["actions", "--json"], opens: true, pin: 333, base: 365, answer: { ok: true } },
+  { args: ["page-dedup", "--json"], opens: false, pin: 295, base: 329, answer: { ok: true } },
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 570,
+    pin: 507,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 1003,
+    pin: 884,
     base: 1088,
     answer: { ok: true },
   },
-  { args: ["hygiene", "scan", "--json"], opens: false, pin: 558, base: 743, answer: {} },
+  { args: ["hygiene", "scan", "--json"], opens: false, pin: 507, base: 743, answer: {} },
   {
     args: ["hygiene", "apply", "--ids", "absent", "--json"],
     opens: true,
-    pin: 586,
+    pin: 561,
     base: 762,
     answer: { result: { applied: [], errors: [] } },
   },
   {
     args: ["lifecycle", "correct", "Brain/preferences/pref-pin-a.md", "--value", "x", "--json"],
     opens: true,
-    pin: 455,
+    pin: 430,
     base: 472,
     answer: { ok: true, dry_run: true },
   },
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 993,
+    pin: 906,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -183,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 993,
+    pin: 900,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 958,
+    pin: 877,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -198,30 +200,41 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 1038,
+    pin: 972,
     base: 1114,
+    answer: {},
+  },
+  {
+    // Only a scan opens the doctor.
+    args: ["trigger", "list", "--json"],
+    opens: false,
+    pin: 339,
+    base: 939,
+    without: /^src\/core\/brain\/doctor\//u,
     answer: {},
   },
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 966,
+    pin: 888,
     base: 1046,
     answer: {},
   },
   {
     args: ["explorer"],
-    // The fixture holds a page the graph refuses, so the live view stops before it serves.
+    // The fixture holds a page the graph refuses, so the live view stops before it
+    // serves, and before it loads the diagnosis it would serve.
     exitCode: 1,
-    opens: true,
-    pin: 1034,
+    opens: false,
+    without: /^src\/core\/(?:brain\/doctor\/|store-migration\/(?:index|open)\.ts)/u,
+    pin: 413,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
   {
     args: ["validate", "--paths", "Notes/route-pin.md", "--json"],
     opens: true,
-    pin: 374,
+    pin: 334,
     base: 382,
     answer: {
       ok: false,
@@ -233,21 +246,23 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 926,
+    pin: 531,
+    // The scorecard reads the semantic report, not a pass.
+    without: /^src\/core\/brain\/doctor\/(?:run|repair|installation-checks)\.ts$/u,
     base: 1015,
     answer: {},
   },
   {
     args: ["inbox-drain", "--json"],
     opens: true,
-    pin: 542,
+    pin: 501,
     base: 549,
     answer: {},
   },
   {
     args: ["dead-letters", "--json"],
     opens: true,
-    pin: 431,
+    pin: 409,
     base: 440,
     answer: {},
   },
@@ -255,14 +270,14 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["dead-letters", "recover", "--json"],
     seed: recoverableLetter,
     opens: true,
-    pin: 431,
+    pin: 409,
     base: 440,
     answer: { ok: true, mode: "dry-run", items: [{ topic: "route-pin", verdict: "write" }] },
   },
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 993,
+    pin: 900,
     base: 1068,
     answer: {},
   },
@@ -270,7 +285,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 593,
+    pin: 558,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },
@@ -347,6 +362,7 @@ describe("the commands that hand notes operations to other modules", () => {
         `brain ${route.args.join(" ")}: ${trace.files.length} files (before ${route.base})`,
       );
       expect(trace.files.includes(NOTES_OPENER)).toBe(route.opens);
+      expect(trace.files.filter((file) => route.without?.test(file) === true)).toEqual([]);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(route.pin).toBeLessThanOrEqual(route.base);
     });

@@ -1,17 +1,11 @@
+import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
-import { runDoctor } from "../../../core/brain/doctor/run.ts";
-import {
-  brainVerbContext,
-  fail,
-  ok,
-  parse,
-  openRulePolicy,
-  doctorReadOperations,
-} from "../helpers.ts";
+import { brainVerbContext, fail, ok, parse, doctorReadOperations } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
+import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
  * `o2b brain health` - print the semantic-health report (contradictory
@@ -26,22 +20,31 @@ export async function cmdBrainHealth(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
 
   let result;
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
+    const diagnosticHost = await loadDiagnosticHost();
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
+    const { runDoctor } = await (
+      await import("../../../core/brain/doctor/index.ts")
+    )
+      .openDoctor()
+      .pass();
     result = runDoctor(
       vault,
       {
         configPath: defaultConfigPath(),
-        policy: { ...(await openRulePolicy()), ...(await doctorReadOperations()) },
+        board: await boardStoreSource(defaultConfigPath()),
+        policy: await doctorReadOperations(),
         env: process.env,
+        issuesOnly: true,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+        host: diagnosticHost,
         searchOperations: await searchConfigOperations(defaultConfigPath()),
       },
       defaultConfigPath(),

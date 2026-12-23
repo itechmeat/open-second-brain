@@ -9,9 +9,8 @@
  *    run's, the model is the session's statement.
  *  - `dream_work_finish {}`: every lease the run still holds is released.
  *
- * No capability tool, no resource, no prompt: the resource methods answer
- * an empty list and a read is refused; initialize advertises tools only
- * and gives the fixed task as its instructions.
+ * No capability tool, no resource, no prompt: a list is empty, a read is
+ * refused, and initialize gives the fixed task as its instructions.
  *
  * The profile is not a value of the `tool_profile` setting and not an
  * install profile: it is reachable only as `o2b mcp --tool-profile
@@ -21,12 +20,21 @@
  * live run appends one line to the run's call log.
  */
 
+import { machinePlace } from "../core/config.ts";
 import { createInterface } from "node:readline";
 import type { Readable, Writable } from "node:stream";
-
-import { openDreamOwnerStore } from "../core/dream/owner/gate.ts";
 import { withBackgroundLockWait } from "../core/store/local-lock.ts";
-import { readDreamOwner } from "../core/dream/owner/owner.ts";
+import type {
+  AnswerInput,
+  DreamExecutorGroup,
+  DreamQueue,
+  DreamRunLease,
+  DreamRunRecord,
+  DreamWorkContext,
+  DreamWorkItem,
+  DreamWorkReads,
+  TakenItem,
+} from "../core/dream/index.ts";
 import {
   DREAM_EXECUTOR_SERVER_NAME,
   DREAM_EXECUTOR_TOOLS,
@@ -35,44 +43,11 @@ import {
   DREAM_WORK_ANSWER,
   DREAM_WORK_FINISH,
   DREAM_WORK_TAKE,
-  dreamSessionTask,
-} from "../core/dream/queue/dream-session.ts";
-import type { DreamWorkItem } from "../core/dream/queue/fold.ts";
-import {
-  dreamWorkAsk,
-  dreamWorkReads,
-  dreamWorkServe,
-  type DreamWorkReads,
-} from "../core/dream/queue/operations.ts";
-import {
-  answerWork,
-  answerWorkBatch,
-  dreamQueueOn,
-  readDreamWork,
-  releaseRunWork,
-  takeWork,
-  takeWorkBatch,
-  type AnswerInput,
-  type DreamQueue,
-  type TakenItem,
-} from "../core/dream/queue/queue.ts";
-import {
-  appendDreamRunCallUnderLock,
-  checkDreamRun,
-  readDreamRunCalls,
-  withAuthorizedDreamRun,
-  type DreamRunRecord,
-  type DreamRunLease,
-} from "../core/dream/queue/run-record.ts";
-import * as serving from "../core/dream/queue/serve.ts";
+  MissingOperationError,
+  requirePolicyOperations,
+} from "../core/paths/index.ts";
 import type { StoreHandle } from "../core/store/store-open.ts";
-// The operations a session may answer register at module load.
-import "../core/dream/queue/rollup-work.ts";
-import "../core/dream/queue/agent-check.ts";
 import { BOARD_HOST } from "../core/install/board-host.ts";
-// The only load of the topic operations in this process.
-import "../core/topics/decide-operations.ts";
-import "../core/board/dream-operations.ts";
 import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
@@ -82,7 +57,6 @@ export {
   DREAM_WORK_ANSWER,
   DREAM_WORK_FINISH,
   DREAM_WORK_TAKE,
-  dreamSessionTask,
 };
 
 const TOOLS = [
@@ -177,18 +151,22 @@ function toolsFor(batch: number): ReadonlyArray<(typeof TOOLS)[number] | Record<
  * What an item asks: its own prompt, else the question registered with its
  * operation (its ask, design D8 "The executor contract").
  */
-function questionOf(item: {
-  operation: string;
-  payload: Readonly<Record<string, unknown>>;
-}): string {
+function questionOf(
+  dream: DreamExecutorGroup,
+  item: { operation: string; payload: Readonly<Record<string, unknown>> },
+): string {
   const prompt = item.payload["prompt"];
   if (typeof prompt === "string" && prompt !== "") return prompt;
-  return dreamWorkAsk(item.operation)?.question ?? "Answer the item in its answer shape.";
+  return dream.dreamWorkAsk(item.operation)?.question ?? "Answer the item in its answer shape.";
 }
 
 /** The answer shape of an item: the one its operation's ask registers, else its own schema. */
-function answerShape(operation: string, schema: Readonly<Record<string, unknown>>): unknown {
-  const ask = dreamWorkAsk(operation);
+function answerShape(
+  dream: DreamExecutorGroup,
+  operation: string,
+  schema: Readonly<Record<string, unknown>>,
+): unknown {
+  const ask = dream.dreamWorkAsk(operation);
   if (ask === null) {
     return { ...schema, answer_with: schema["type"] === "text" ? "text" : "value" };
   }
@@ -204,11 +182,17 @@ function answerShape(operation: string, schema: Readonly<Record<string, unknown>
 }
 
 export interface DreamExecutorOptions {
+  /** The operations of the dream module the server serves with, loaded before it opens. */
+  readonly dream: DreamExecutorGroup;
   readonly env: Readonly<Record<string, string | undefined>>;
   /** The machine config the store is resolved from. */
   readonly configPath?: string;
   /** The vault the run's brain is served from (null: none). */
   readonly vault: string | null;
+  /** The prose reader an item of rule pages is reread with. */
+  readonly preferencePageProse: NonNullable<DreamWorkContext["preferencePageProse"]>;
+  /** What an item of the board is reread, served and applied with. */
+  readonly boardTopics: NonNullable<DreamWorkContext["boardTopics"]>;
   readonly now?: () => number;
 }
 
@@ -218,6 +202,8 @@ export type DreamExecutorOpen =
 
 /** Open the server of the run named in `options.env`, or say why it may not start. */
 export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorOpen {
+  requirePolicyOperations(options, ["preferencePageProse"], "openDreamExecutor");
+  requirePolicyOperations(options.boardTopics, ["foldTopics", "readTopicsOf"], "openDreamExecutor");
   const run = options.env[DREAM_RUN_ENV];
   const token = options.env[DREAM_TOKEN_ENV];
   if (run === undefined || run === "" || token === undefined || token === "") {
@@ -226,7 +212,7 @@ export function openDreamExecutor(options: DreamExecutorOptions): DreamExecutorO
       reason: "no dream run: this profile starts only for a run the worker made",
     };
   }
-  const opened = openDreamOwnerStore(options.vault, options.configPath);
+  const opened = options.dream.openDreamOwnerStore(options.vault, machinePlace(options.configPath));
   if (opened.store === null) return { ok: false, reason: `no brain store (${opened.reason})` };
   const server = new DreamExecutorServer(opened.store, run, token, options);
   const check = server.check();
@@ -261,12 +247,13 @@ export class DreamExecutorServer {
   readonly #run: string;
   readonly #token: string;
   readonly #options: DreamExecutorOptions;
+  readonly #dream: DreamExecutorGroup;
   /**
    * The reads the server keeps for the life of the session: every take
    * and answer rechecks its item's input, and through these only what was
    * written since the previous call is read.
    */
-  readonly #reads: DreamWorkReads = dreamWorkReads();
+  readonly #reads: DreamWorkReads;
   /** What the serve of the take being handled built, by item id (`handleAsync`, `serve.ts`). */
   #served: ReadonlyMap<string, Readonly<Record<string, unknown>>> | null = null;
 
@@ -275,6 +262,8 @@ export class DreamExecutorServer {
     this.#run = run;
     this.#token = token;
     this.#options = options;
+    this.#dream = options.dream;
+    this.#reads = options.dream.dreamWorkReads();
   }
 
   #now(): number {
@@ -282,7 +271,7 @@ export class DreamExecutorServer {
   }
 
   #ownerRevision(): string | null {
-    const owner = readDreamOwner(this.#store).owner;
+    const owner = this.#dream.readDreamOwner(this.#store).owner;
     return owner !== null && owner.device === this.#store.device ? owner.revision : null;
   }
 
@@ -294,7 +283,7 @@ export class DreamExecutorServer {
 
   /** The run, checked against its record, the token and the owner's revision now. */
   check(): { ok: true; record: DreamRunRecord } | { ok: false; reason: string } {
-    return checkDreamRun(this.#store.deviceStateDir, {
+    return this.#dream.checkDreamRun(this.#store.deviceStateDir, {
       run: this.#run,
       token: this.#token,
       ownerRevision: this.#ownerRevision(),
@@ -303,12 +292,14 @@ export class DreamExecutorServer {
   }
 
   #queue(record: DreamRunRecord): DreamQueue {
-    return dreamQueueOn(this.#store, {
+    return this.#dream.dreamQueueOn(this.#store, {
       vault: this.#options.vault,
       writer: record.agent,
       reads: this.#reads,
       boardHost: BOARD_HOST,
-      ...(this.#options.configPath !== undefined ? { configPath: this.#options.configPath } : {}),
+      boardTopics: this.#options.boardTopics,
+      place: machinePlace(this.#options.configPath),
+      preferencePageProse: this.#options.preferencePageProse,
       ...(this.#options.now !== undefined ? { now: this.#options.now } : {}),
     });
   }
@@ -317,7 +308,7 @@ export class DreamExecutorServer {
   #callStarted: number | null = null;
 
   #log(tool: string, outcome: string, model?: string): void {
-    appendDreamRunCallUnderLock(this.#store.deviceStateDir, this.#run, {
+    this.#dream.appendDreamRunCallUnderLock(this.#store.deviceStateDir, this.#run, {
       tool,
       outcome,
       ...(model !== undefined ? { model } : {}),
@@ -336,7 +327,7 @@ export class DreamExecutorServer {
 
   /** Log a protocol step while the run is live (a refused run logs nothing). */
   #logIfLive(step: string, outcome = "ok"): void {
-    withAuthorizedDreamRun(
+    this.#dream.withAuthorizedDreamRun(
       this.#store.deviceStateDir,
       {
         run: this.#run,
@@ -350,13 +341,13 @@ export class DreamExecutorServer {
 
   /** {@link handle} for the stdio server: a take first serves what it may hand (`serve.ts`). */
   async handleAsync(message: unknown): Promise<Record<string, unknown> | null> {
-    const check = serving.isTakeCall(message) ? this.check() : null;
+    const check = this.#dream.isTakeCall(message) ? this.check() : null;
     if (check?.ok === true) {
-      this.#served = await serving.serveTake(this.#queue(check.record), {
-        admits: serving.runAdmits(check.record, this.#store.device),
+      this.#served = await this.#dream.serveTake(this.#queue(check.record), {
+        admits: this.#dream.runAdmits(check.record, this.#store.device),
         want: check.record.batch,
         now: this.#now(),
-        failed: () => this.#logIfLive(DREAM_WORK_TAKE, serving.DREAM_WORK_SERVE_FAILED),
+        failed: () => this.#logIfLive(DREAM_WORK_TAKE, this.#dream.DREAM_WORK_SERVE_FAILED),
         share: { run: this.#run, ...runShare(check.record) },
       });
     }
@@ -389,7 +380,7 @@ export class DreamExecutorServer {
           protocolVersion: typeof requested === "string" ? requested : PROTOCOL_VERSION,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: DREAM_EXECUTOR_SERVER_NAME, version: SERVER_VERSION },
-          instructions: dreamSessionTask(this.#run, this.#batch()),
+          instructions: this.#dream.dreamSessionTask(this.#run, this.#batch()),
         });
       }
       case "ping":
@@ -423,7 +414,7 @@ export class DreamExecutorServer {
     }
     this.#callStarted = performance.now();
     try {
-      const called = withAuthorizedDreamRun(
+      const called = this.#dream.withAuthorizedDreamRun(
         this.#store.deviceStateDir,
         {
           run: this.#run,
@@ -443,6 +434,7 @@ export class DreamExecutorServer {
               return this.#finish(record, leases);
             });
           } catch (err) {
+            if (err instanceof MissingOperationError) throw err;
             this.#log(name, "error");
             return result({ refused: err instanceof Error ? err.message : String(err) }, true);
           }
@@ -450,6 +442,7 @@ export class DreamExecutorServer {
       );
       return called.ok ? called.value : result({ refused: called.reason }, true);
     } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       return result({ refused: err instanceof Error ? err.message : String(err) }, true);
     } finally {
       this.#callStarted = null;
@@ -467,9 +460,9 @@ export class DreamExecutorServer {
     leases: Map<string, DreamRunLease>,
     args: Record<string, unknown>,
   ): ToolResult {
-    let taken = readDreamRunCalls(this.#store.deviceStateDir, this.#run).filter(
-      (c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item",
-    ).length;
+    let taken = this.#dream
+      .readDreamRunCalls(this.#store.deviceStateDir, this.#run)
+      .filter((c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item").length;
     const max = args["max"];
     const want =
       record.batch <= 1
@@ -478,10 +471,10 @@ export class DreamExecutorServer {
           ? Math.min(max, record.batch)
           : record.batch;
     // An item of an operation that serves is handed only with what its serve built now.
-    const admits = serving.runAdmits(record, this.#store.device);
+    const admits = this.#dream.runAdmits(record, this.#store.device);
     const filter = (item: DreamWorkItem): boolean =>
       admits(item) &&
-      (dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
+      (this.#dream.dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
     const items: Array<Record<string, unknown>> = [];
     let reason: string | null = null;
     const keep = (item: TakenItem): void => {
@@ -492,16 +485,16 @@ export class DreamExecutorServer {
         id: item.id,
         generation: item.generation,
         operation: item.operation,
-        question: questionOf(item),
+        question: questionOf(this.#dream, item),
         payload: this.#served?.get(item.id) ?? item.payload,
         evidence: item.evidence,
-        answer_shape: answerShape(item.operation, item.answer_schema),
+        answer_shape: answerShape(this.#dream, item.operation, item.answer_schema),
       });
     };
     if (taken >= record.item_budget) {
       reason = "item-budget";
     } else if (record.batch <= 1) {
-      const got = takeWork(this.#queue(record), {
+      const got = this.#dream.takeWork(this.#queue(record), {
         run: this.#run,
         filter,
         share: runShare(record),
@@ -510,7 +503,7 @@ export class DreamExecutorServer {
       else keep(got.item);
     } else {
       // The batch under one queue entry: each item taken as one take takes it.
-      const got = takeWorkBatch(this.#queue(record), {
+      const got = this.#dream.takeWorkBatch(this.#queue(record), {
         run: this.#run,
         max: Math.min(want, record.item_budget - taken),
         filter,
@@ -565,7 +558,7 @@ export class DreamExecutorServer {
         passed.push({ at, input: prepared.input });
       }
     });
-    const outcomes = answerWorkBatch(
+    const outcomes = this.#dream.answerWorkBatch(
       this.#queue(record),
       passed.map((p) => p.input),
     );
@@ -581,9 +574,10 @@ export class DreamExecutorServer {
   }
 
   /** The queue as this session's reads hold it now, folded once, on first use. */
-  #workOnce(): () => ReturnType<typeof readDreamWork> {
-    let state: ReturnType<typeof readDreamWork> | undefined;
-    return () => (state ??= readDreamWork(this.#store, { now: this.#now(), reads: this.#reads }));
+  #workOnce(): () => ReturnType<DreamExecutorGroup["readDreamWork"]> {
+    let state: ReturnType<DreamExecutorGroup["readDreamWork"]> | undefined;
+    return () =>
+      (state ??= this.#dream.readDreamWork(this.#store, { now: this.#now(), reads: this.#reads }));
   }
 
   /**
@@ -596,7 +590,7 @@ export class DreamExecutorServer {
     record: DreamRunRecord,
     leases: Map<string, DreamRunLease>,
     args: Record<string, unknown>,
-    work: () => ReturnType<typeof readDreamWork>,
+    work: () => ReturnType<DreamExecutorGroup["readDreamWork"]>,
   ): { readonly refusal: Record<string, unknown> } | { readonly input: AnswerInput } {
     const id = args["id"];
     const generation = args["generation"];
@@ -629,8 +623,8 @@ export class DreamExecutorServer {
     }
     const operation = item.body.operation;
     let answer: { value?: unknown; text?: string };
-    if (dreamWorkAsk(operation) !== null) {
-      answer = { value: closedValue(operation, args, record.agent, model) };
+    if (this.#dream.dreamWorkAsk(operation) !== null) {
+      answer = { value: closedValue(this.#dream, operation, args, record.agent, model) };
     } else if (typeof args["text"] === "string") {
       answer = { text: args["text"] };
     } else {
@@ -655,7 +649,7 @@ export class DreamExecutorServer {
   ): ToolResult {
     const prepared = this.#prepareAnswer(record, leases, args, this.#workOnce());
     if ("refusal" in prepared) return result(prepared.refusal, true);
-    const outcome = answerWork(this.#queue(record), prepared.input);
+    const outcome = this.#dream.answerWork(this.#queue(record), prepared.input);
     this.#log(DREAM_WORK_ANSWER, outcome.status, String(args["model"]));
     return result(outcome, outcome.status !== "accepted");
   }
@@ -663,7 +657,7 @@ export class DreamExecutorServer {
   #finish(record: DreamRunRecord, leases: Map<string, DreamRunLease>): ToolResult {
     let released: number;
     try {
-      released = releaseRunWork(this.#queue(record), this.#run);
+      released = this.#dream.releaseRunWork(this.#queue(record), this.#run);
     } finally {
       leases.clear();
     }
@@ -674,6 +668,7 @@ export class DreamExecutorServer {
 
 /** The value of a closed answer as the queue's operation checks it. */
 function closedValue(
+  dream: DreamExecutorGroup,
   operation: string,
   args: Record<string, unknown>,
   agent: string,
@@ -685,7 +680,7 @@ function closedValue(
       ? (raw as Record<string, unknown>)
       : {};
   const confidence = args["confidence"] ?? obj["confidence"];
-  if (dreamWorkAsk(operation)?.answer === "choice") {
+  if (dream.dreamWorkAsk(operation)?.answer === "choice") {
     const choice = typeof raw === "string" ? raw : obj["choice"];
     return {
       choice,
@@ -700,7 +695,7 @@ function closedValue(
 
 /** Serve the profile over newline-delimited JSON on stdio until the input ends. */
 export async function serveDreamExecutor(
-  options: DreamExecutorOptions & {
+  options: Omit<DreamExecutorOptions, "preferencePageProse" | "boardTopics" | "dream"> & {
     readonly stdin?: Readable;
     readonly stdout?: Writable;
     readonly stderr?: Writable;
@@ -708,7 +703,52 @@ export async function serveDreamExecutor(
 ): Promise<number> {
   const stderr = options.stderr ?? process.stderr;
   const stdout = options.stdout ?? process.stdout;
-  const opened = openDreamExecutor(options);
+  const { openRules } = await import("../core/rules/index.ts");
+  const { openDream } = await import("../core/dream/index.ts");
+  const { preferencePageProse } = await openRules().dreamPass();
+  // Registered in the order a session is offered them: rollup, topics, board, agent check.
+  const serving = await openDream().executor();
+  const { openTopics } = await import("../core/topics/index.ts");
+  const topics = await openTopics().groups("work", "fold", "reads");
+  await topics.registerTopicWork();
+  const { foldTopics, readTopicsOf } = topics;
+  const { BOARD_DREAM_WORK } = await import("../core/maintenance/board-dream-work.ts");
+  // Without it a session would fold a board item with the traits of no operation.
+  if (serving.dreamWorkAsk(BOARD_DREAM_WORK) === null)
+    throw new MissingOperationError(
+      "serveDreamExecutor: the work operations of the board must be registered",
+    );
+  serving.registerAgentCheckWork();
+  const dream: DreamExecutorGroup = {
+    openDreamOwnerStore: serving.openDreamOwnerStore,
+    readDreamOwner: serving.readDreamOwner,
+    dreamSessionTask: serving.dreamSessionTask,
+    registerAgentCheckWork: serving.registerAgentCheckWork,
+    dreamWorkAsk: serving.dreamWorkAsk,
+    dreamWorkReads: serving.dreamWorkReads,
+    dreamWorkServe: serving.dreamWorkServe,
+    answerWork: serving.answerWork,
+    answerWorkBatch: serving.answerWorkBatch,
+    dreamQueueOn: serving.dreamQueueOn,
+    readDreamWork: serving.readDreamWork,
+    releaseRunWork: serving.releaseRunWork,
+    takeWork: serving.takeWork,
+    takeWorkBatch: serving.takeWorkBatch,
+    appendDreamRunCallUnderLock: serving.appendDreamRunCallUnderLock,
+    checkDreamRun: serving.checkDreamRun,
+    readDreamRunCalls: serving.readDreamRunCalls,
+    withAuthorizedDreamRun: serving.withAuthorizedDreamRun,
+    DREAM_WORK_SERVE_FAILED: serving.DREAM_WORK_SERVE_FAILED,
+    isTakeCall: serving.isTakeCall,
+    runAdmits: serving.runAdmits,
+    serveTake: serving.serveTake,
+  };
+  const opened = openDreamExecutor({
+    ...options,
+    dream,
+    preferencePageProse,
+    boardTopics: { foldTopics, readTopicsOf },
+  });
   if (!opened.ok) {
     stderr.write(
       `o2b mcp: the ${DREAM_EXECUTOR_PROFILE} profile refuses to start: ${opened.reason}\n`,

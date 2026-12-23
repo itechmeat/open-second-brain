@@ -8,10 +8,14 @@
  * pending and holds nothing of the card; a server on a loopback transport
  * announces the digest.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import {
@@ -26,6 +30,9 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { runBoardHook } from "../../hooks/fixtures/board-hook.ts";
 import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "./fixtures/dream.ts";
 import { card, writeSource } from "./fixtures/projection.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -42,6 +49,10 @@ function quietQuestion(prefix: string): { d: DreamEnv; identity: string } {
   writeSource(d.e.vault);
   const identity = card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),
@@ -90,7 +101,9 @@ const ANNOUNCEMENT = "A dream digest is available";
 describe("the quiet question in the digest notice (12.2)", () => {
   test("pendingDreamDigest names the question with its keep command at local reach; at remote reach and with no reach, nothing", () => {
     const { d, identity } = quietQuestion("o2b-dream-notice-digest-");
-    const local = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local);
+    const local = pendingDreamDigest(d.e.vault, undefined, TRANSPORT_REACH.local, {
+      source: OWN_STORE,
+    });
     expect(local?.text).toContain(`o2b brain board ack ${identity}`);
     expect(local?.text).toContain(DREAM_MARKER);
     expect(local?.text.endsWith("full: o2b brain digest")).toBe(true);

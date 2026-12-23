@@ -146,7 +146,7 @@ function levels(): ReadonlyArray<Level> {
   return [
     {
       label: "o2b",
-      dispatcherVerbs: switchCaseLabels("dispatch.ts", "export async function dispatchCommand"),
+      dispatcherVerbs: switchCaseLabels("dispatch.ts", "async function routeCommand"),
       manifestVerbs: CLI_COMMAND_MANIFEST.commands.map((c) => c.name),
       unlisted: TOP_LEVEL_UNLISTED,
     },

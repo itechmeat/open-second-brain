@@ -36,7 +36,7 @@
  */
 
 import { parseFlags } from "../argparse.ts";
-import { searchConfigOperations } from "../helpers.ts";
+import { assertDestinationOutsideView, searchConfigOperations } from "../helpers.ts";
 import { ok } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import type { LaneConsentVerdict } from "../../core/brain/policy/index.ts";
@@ -220,13 +220,16 @@ async function installEnvForArgs(args: ParsedInstallArgs): Promise<InstallEnv> {
   });
 }
 
-function buildApplyOpts(
+async function buildApplyOpts(
   args: ParsedInstallArgs,
   stdout: NodeJS.WriteStream,
   stderr: NodeJS.WriteStream,
-): ApplyOpts {
+): Promise<ApplyOpts> {
   // A destination the caller names is no way past a migration gate.
-  if (args.out !== null) assertDestinationOutsideGatedVault(args.out);
+  if (args.out !== null) {
+    assertDestinationOutsideGatedVault(args.out);
+    await assertDestinationOutsideView(args.out, "file", [], args.config);
+  }
   return {
     dryRun: args.dryRun,
     force: args.force,
@@ -276,23 +279,27 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * function. This verb supplies only what it alone owns: the resolved vault
  * and the live adapter registry.
  */
-async function ownershipFor(env: InstallEnv, configPath: string): Promise<DataOwnership> {
+async function ownershipMeasure(
+  configPath: string,
+): Promise<(env: InstallEnv) => Promise<DataOwnership>> {
   const { resolveSearchConfig } = await (
     await import("../../core/search/index.ts")
   )
     .openSearch()
     .config();
-  return measureDataOwnership(
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      vault: env.vault,
-      configPath,
-      adapterTargets: defaultRegistry.targets(),
-      searchOperations: await searchConfigOperations(configPath),
-    },
-    { resolveSearchConfig },
-  );
+  const searchOperations = await searchConfigOperations(configPath);
+  return (env) =>
+    measureDataOwnership(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: env.vault,
+        configPath,
+        adapterTargets: defaultRegistry.targets(),
+        searchOperations,
+      },
+      { resolveSearchConfig },
+    );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {
@@ -504,7 +511,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     throw e;
   }
 
-  const opts = buildApplyOpts(
+  const opts = await buildApplyOpts(
     args,
     process.stdout as NodeJS.WriteStream,
     process.stderr as NodeJS.WriteStream,
@@ -539,7 +546,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   // that names its config with --config leaves the unit alone.
   const unitPlan = args.configExplicit
     ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
-    : planPulseWatchUnit(args.config);
+    : await planPulseWatchUnit(args.config);
   const renderedPlan: InstallPlan = {
     ...withInstruction,
     steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
@@ -607,6 +614,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
   try {
+    // Loaded before anything is written: a failed load leaves the machine
+    // untouched instead of losing the receipt of a finished install.
+    const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
@@ -627,11 +637,11 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // dry run writes and runs nothing.
     const watchUnit = args.configExplicit
       ? pulseWatchUnitLeftAlone()
-      : pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
+      : await pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
-    const ownership = await ownershipFor(env, args.config);
+    const ownership = await measureOwnership(env);
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -732,16 +742,27 @@ async function runCheck(args: ParsedInstallArgs): Promise<number> {
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
-  const ownership = results.some((r) => r.status === "ok")
-    ? await ownershipFor(env, args.config)
-    : null;
+  let ownership: DataOwnership | null = null;
+  let unmeasured = false;
+  if (results.some((r) => r.status === "ok")) {
+    try {
+      ownership = await (await ownershipMeasure(args.config))(env);
+    } catch (exc) {
+      // The verify results stand on their own: they are still shown.
+      unmeasured = true;
+      process.stderr.write(
+        `error: the data ownership could not be measured: ${(exc as Error).message ?? exc}\n`,
+      );
+    }
+  }
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));
   } else {
     process.stdout.write(renderVerifyTable(results));
     if (ownership !== null) process.stdout.write(renderDataOwnership(ownership));
   }
-  return exitCodeForVerify(results);
+  const code = exitCodeForVerify(results);
+  return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
 /**

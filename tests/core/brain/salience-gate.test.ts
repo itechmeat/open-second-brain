@@ -1,3 +1,4 @@
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Deterministic salience gate over the dream rollup fold set
@@ -245,6 +246,7 @@ test("every collected component equals what the source module returns", () => {
   const pref = parsePreference(path);
   const cfg = cfgWith(0.1);
   const items = collectSalienceFoldSet({
+    operations: testDreamOperations,
     vault,
     preferences: [{ path, pref }],
     cfg,
@@ -267,6 +269,7 @@ test("every collected component equals what the source module returns", () => {
 test("a preference with no evidence anywhere collects a zero score, not an absent one", () => {
   const path = seedPreference("silent", 0, 0);
   const items = collectSalienceFoldSet({
+    operations: testDreamOperations,
     vault,
     preferences: [{ path, pref: parsePreference(path) }],
     cfg: cfgWith(0.1),
@@ -280,6 +283,7 @@ test("applySalienceGate scores nothing when no threshold is configured", () => {
   const path = seedPreference("loud", 4, 0);
   seedApplyEvidence("pref-loud", "2026-05-29T00:00:00Z", BRAIN_APPLY_RESULT.applied);
   const verdict = applySalienceGate({
+    operations: testDreamOperations,
     vault,
     preferences: [{ path, pref: parsePreference(path) }],
     cfg: cfgWith(),
@@ -302,6 +306,7 @@ test("applySalienceGate excludes the quiet preference once a threshold is set", 
     { path: quiet, pref: parsePreference(quiet) },
   ];
   const verdict = applySalienceGate({
+    operations: testDreamOperations,
     vault,
     preferences,
     cfg: cfgWith(0.2),

@@ -5,6 +5,7 @@
  * every unmapped entry, and it writes nothing.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { STATE_SURFACE_ID } from "../../../src/core/state/surfaces.ts";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,6 +17,7 @@ import {
 import { makeLegacyVault, type LegacyVaultFixture } from "./fixtures/legacy-vault.ts";
 import { makeMigrationBench, type MigrationBench } from "./fixtures/migration-env.ts";
 import { digestVaultTree } from "../../helpers/vault-digest.ts";
+import { MIGRATION_HOST, SEARCH_READS } from "../../helpers/store-migration-operations.ts";
 
 let fx: LegacyVaultFixture;
 let plan: MigrationDryRun;
@@ -29,7 +31,10 @@ function surface(id: string): SurfaceReport {
 describe("planMigrationDryRun", () => {
   beforeEach(() => {
     fx = makeLegacyVault();
-    plan = planMigrationDryRun(fx.vault);
+    plan = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
   });
   afterEach(() => fx.cleanup());
 
@@ -100,7 +105,10 @@ describe("planMigrationDryRun", () => {
         h: "1".repeat(64),
       })}\n`,
     );
-    plan = planMigrationDryRun(fx.vault);
+    plan = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
     expect(plan.sync_copies.store_records_imported).toBe(1);
     expect(plan.sync_copies.searchable_documents_imported).toBe(1);
     expect(plan.search_index_estimate.store_records).toBe(before.store_records + 1);
@@ -136,7 +144,12 @@ describe("planMigrationDryRun", () => {
     ]) {
       fx.write(rel, "meta");
     }
-    expect(planMigrationDryRun(fx.vault).unmapped.map((u) => u.path)).toEqual([
+    expect(
+      planMigrationDryRun(fx.vault, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+        search: SEARCH_READS,
+      }).unmapped.map((u) => u.path),
+    ).toEqual([
       "Brain/log/stray.sync-conflict-20261101-120000-ABC.txt",
       "Brain/log/stray.txt",
       "Brain/procedures/index.bin",
@@ -147,7 +160,12 @@ describe("planMigrationDryRun", () => {
     // `.<target>.<pid>.<ms>.<hex>.tmp`: an atomic write in flight while the
     // migration walks the tree; the delta pass imports what it becomes.
     fx.write("Brain/inbox/.sig-2026-11-06-wc-15.md.5662.1794166644414.b6642d26b8a8f8.tmp", "x");
-    expect(planMigrationDryRun(fx.vault).unmapped.map((u) => u.path)).toEqual([
+    expect(
+      planMigrationDryRun(fx.vault, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+        search: SEARCH_READS,
+      }).unmapped.map((u) => u.path),
+    ).toEqual([
       "Brain/log/stray.sync-conflict-20261101-120000-ABC.txt",
       "Brain/log/stray.txt",
       "Brain/procedures/index.bin",
@@ -164,7 +182,10 @@ describe("planMigrationDryRun", () => {
       ]) {
         rmSync(join(clean.vault, ...rel.split("/")), { recursive: true });
       }
-      const result = planMigrationDryRun(clean.vault);
+      const result = planMigrationDryRun(clean.vault, {
+        preferenceText: MIGRATION_HOST.preferenceText,
+        search: SEARCH_READS,
+      });
       expect(result.unmapped).toEqual([]);
       expect(result.ok).toBe(true);
     } finally {
@@ -181,11 +202,36 @@ describe("planMigrationDryRun", () => {
     expect(surface("exact_state").items).toBe(1);
   });
 
+  test("finds the ledgers of claims, decisions and commits by the names their writers use", () => {
+    const row = `${JSON.stringify({ ts: "2026-11-05T10:00:00Z", id: "row" })}\n`;
+    fx.write("Brain/truth/claims.dev-a.jsonl", row);
+    fx.write("Brain/truth/decision-change.dev-a.jsonl", row);
+    fx.write("Brain/logs/decisions/2026-11.dev-a.jsonl", row);
+    fx.write("Brain/projects/git/a-repo/commits.dev-a.jsonl", row);
+    const before = plan.unmapped;
+    plan = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
+    expect(plan.unmapped).toEqual(before);
+    for (const id of [
+      "truth_claims",
+      STATE_SURFACE_ID.decisionReceipts,
+      STATE_SURFACE_ID.decisionLedger,
+      "git_commits",
+    ]) {
+      expect([id, surface(id).items + surface(id).unparseable]).toEqual([id, 1]);
+    }
+  });
+
   test("two user folders that take one lane are listed, the one spelled as the lane imported", () => {
     fx.write("Brain/my-notes/a.md", "---\nkind: note\n---\nA.\n");
     fx.write("Brain/My Notes/b.md", "---\nkind: note\n---\nB.\n");
     fx.write("Brain/Lone Folder/c.md", "---\nkind: note\n---\nC.\n");
-    const result = planMigrationDryRun(fx.vault);
+    const result = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
     expect(result.unparseable).toContainEqual(
       expect.objectContaining({
         path: "Brain/My Notes/b.md",
@@ -201,14 +247,20 @@ describe("planMigrationDryRun", () => {
   test("a respelled folder beside a dot-folder of the same name has no rival", () => {
     fx.write("Brain/.archives/src.txt", "redacted source\n");
     fx.write("Brain/Archives/a.md", "---\nkind: note\n---\nA.\n");
-    const listed = planMigrationDryRun(fx.vault).unparseable.map((u) => u.path);
+    const listed = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    }).unparseable.map((u) => u.path);
     expect(listed).not.toContain("Brain/Archives/a.md");
   });
 
   test("a lane page whose name does not map to an entry and back is listed, not filed", () => {
     // `exact-state` is the lane of `state/`, so its entry would name another path.
     fx.write("Brain/exact-state/x.md", "---\nkind: note\n---\nBody.\n");
-    const result = planMigrationDryRun(fx.vault);
+    const result = planMigrationDryRun(fx.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
     expect(result.unparseable).toContainEqual(
       expect.objectContaining({
         surface: "record_lanes",
@@ -232,7 +284,10 @@ describe("the dry run writes nothing", () => {
   test("the vault, the device-local state, the data dir, the config and the store are unchanged", () => {
     // Hashed before the FIRST call: nothing a first run creates is in it.
     const before = digestVaultTree(bench.fx.parent, { mtime: true });
-    const first = planMigrationDryRun(bench.vault);
+    const first = planMigrationDryRun(bench.vault, {
+      preferenceText: MIGRATION_HOST.preferenceText,
+      search: SEARCH_READS,
+    });
     expect(first.ok).toBe(true);
     expect(first.surfaces.length).toBeGreaterThan(0);
     expect(digestVaultTree(bench.fx.parent, { mtime: true })).toBe(before);

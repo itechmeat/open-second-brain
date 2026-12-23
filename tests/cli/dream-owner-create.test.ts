@@ -8,6 +8,7 @@
  * `--here` adopts; a legacy-tree brain reports that ownership starts with
  * the store.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -74,6 +75,13 @@ describe("creation claims the dream owner", () => {
     const r = await cli("dev-a", ["init", "--vault", vault, "--agent-name", "codex"]);
     expect(r.returncode).toBe(0);
     expect(owner()).toMatchObject({ device: "dev-a", agent: "codex" });
+  });
+
+  test("o2b brain init that creates the brain claims", async () => {
+    writeFileSync(configPath, "agent_name: claude\n");
+    const r = await cli("dev-a", ["brain", "init"]);
+    expect(r.returncode).toBe(0);
+    expect(owner()).toMatchObject({ device: "dev-a", agent: "claude" });
   });
 
   test("creating with no agent name claims nothing and prints how to choose", async () => {
@@ -153,7 +161,7 @@ describe("a claim that fails after the store was created", () => {
       const shared = join(storeRoot, "shared");
       chmodSync(shared, 0o500);
       try {
-        const result = claimDreamOwnerOnCreate(storeRoot, configPath);
+        const result = claimDreamOwnerOnCreate(storeRoot, testPlace(configPath));
         expect(result.claimed).toBe(false);
         expect(result.message).toContain("No dream owner was bound");
         expect(result.message).toContain("EACCES");

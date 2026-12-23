@@ -110,13 +110,23 @@ import {
   vaultRelativePath,
   type SourceTurn,
 } from "./provenance.ts";
-import { boardHeld, configuredBoardStore } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  boardTopicFoldOf,
+  boardTargetOf,
+  configPathOption,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 import type { BoardEvidenceEntry } from "./records.ts";
 import {
   writeBoardRecords,
   type BoardWrite,
   type BoardWriteChannel,
   type BoardWriteRefused,
+  type BoardWriterName,
 } from "./write.ts";
 
 /** A quote not found in the turn and role it claims, or in a source that could not be read. */
@@ -198,15 +208,13 @@ export interface IntakeItem {
   readonly confidence?: number;
 }
 
-export interface IntakeContext {
+export type IntakeContext = BoardStoreTarget & {
   readonly channel: BoardWriteChannel;
   readonly agent?: string;
   /** Whether the caller's reach admits a vault path (a note source). */
   readonly readable: (rel: string) => boolean;
-  readonly store?: StoreHandle;
-  readonly configPath?: string;
   readonly boardHost: BoardHost;
-}
+};
 
 export interface IntakeRefusal {
   /** The item refused; `null` when the source or the whole batch was refused. */
@@ -442,7 +450,7 @@ const isEntry = (
 export type SessionIntakeSource = Extract<IntakeSource, { readonly kind: "session" }>;
 
 /** `source` with the adapter detected from its file in place of the caller's word (ruling 3). */
-const fileAdapter = (source: SessionIntakeSource, sessions?: SessionHost): SessionIntakeSource => ({
+const fileAdapter = (source: SessionIntakeSource, sessions: SessionHost): SessionIntakeSource => ({
   ...source,
   adapter: detectedSessionAdapter(source.path, sessions),
 });
@@ -473,9 +481,24 @@ export function checkCaptureQuote(
   q: IntakeQuote,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions: SessionHost | undefined = undefined,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
   return checkQuote(q, fileAdapter(source, sessions), sessionText(source), channel);
+}
+
+/**
+ * {@link checkCaptureQuote} for turns the caller read itself and names no
+ * file of: no adapter is detected, so the lineage root stays unknown, and
+ * no session host is asked. The relayed quotes of a pass and the owner's
+ * words on the pulse board are checked so.
+ */
+export function checkTurnsQuote(
+  q: IntakeQuote,
+  source: Omit<SessionIntakeSource, "path">,
+  channel: BoardWriteChannel,
+): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
+  const read: SessionIntakeSource = { ...source, path: undefined, adapter: null };
+  return checkQuote(q, read, sessionText(read), channel);
 }
 
 /**
@@ -490,7 +513,7 @@ export function checkCheckpointStepQuote(
   quote: string,
   source: SessionIntakeSource,
   channel: BoardWriteChannel,
-  sessions?: SessionHost,
+  sessions: SessionHost,
 ): BoardEvidenceEntry | { readonly reason: string; readonly message: string } {
   const q: IntakeQuote = { quote, turn: null, role: "assistant" };
   const unread = { ...fileAdapter(source, sessions), turns: null };
@@ -509,13 +532,19 @@ export function intakeCandidates(
   items: ReadonlyArray<IntakeItem>,
   context: IntakeContext,
 ): IntakeAnswer {
-  const boardHost = requireBoardHost(context.boardHost, "intakeCandidates");
+  const boardHost = requireBoardHost(context.boardHost, "intakeCandidates", [
+    "agentName",
+    "sessions.detectAdapterFromHead",
+    "view.configuredViewTargetDir",
+  ]);
+  requireBoardStoreTarget(context, "intakeCandidates", ["look", "openWriter"]);
   if (privateWithheld()) return refusedWith(REFUSAL_LOCAL_ONLY, LOCAL_ONLY_MESSAGE);
   // The held check before anything else is read (L2; review of WP8, finding
   // 5): no view setting, device state, session source or note is touched
   // on a machine without the private partition. A store that exists and
   // cannot be inspected throws its own error.
-  const store = context.store ?? configuredBoardStore(context.configPath);
+  const store = boardStoreOf(context);
+  const foldTopics = boardTopicFoldOf(context);
   if (store === null || !boardHeld(store)) {
     return refusedWith(REFUSAL_NEEDS_PRIVATE, BOARD_NEEDS_PRIVATE);
   }
@@ -536,7 +565,7 @@ export function intakeCandidates(
             : { path: source.path },
         {
           vault,
-          ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+          ...configPathOption(boardConfigPath(context)),
           deviceStateDir: store.deviceStateDir,
         },
         boardHost.view,
@@ -584,7 +613,7 @@ export function intakeCandidates(
   }
   if (verified.length === 0) return nothing();
 
-  const before = readLocal(store);
+  const before = readLocal(store, foldTopics);
   // An echo is refused per candidate (review of WP8, finding 4): named in
   // `skipped`, and the others are placed as if it were absent. Under a
   // model's authority only a checked quote of the user's turn exempts one.
@@ -617,9 +646,9 @@ export function intakeCandidates(
   );
 
   const options = {
+    ...boardTargetOf(context),
+    boardHost,
     ...(context.agent !== undefined ? { agent: context.agent } : {}),
-    ...(context.store !== undefined ? { store: context.store } : {}),
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
   };
   let records: ReadonlyArray<string> = [];
   if (writes.length > 0) {
@@ -635,7 +664,7 @@ export function intakeCandidates(
   // What was done is read from the fold after the writes, never from the
   // records this call meant to write; each placed entry names the card's
   // state (lead rulings 2 and 4 on the review of the WP8 fixes).
-  const settled = settlePlacements(readLocal(store).fold, pending, records);
+  const settled = settlePlacements(readLocal(store, foldTopics).fold, pending, records);
   for (const { item, reason } of settled.notApplied) {
     skipped.push({
       item,
@@ -667,9 +696,9 @@ function promote(
   vault: string | null,
   store: StoreHandle,
   cards: ReadonlyArray<string>,
-  options: { readonly agent?: string; readonly store?: StoreHandle; readonly configPath?: string },
+  options: BoardWriterName & BoardStoreTarget,
 ): BoardWriteRefused | null {
-  const local: LocalRead = readLocal(store);
+  const local: LocalRead = readLocal(store, boardTopicFoldOf(options));
   const moves: BoardWrite[] = [];
   for (const id of new Set(cards)) {
     const card = local.fold.cards.get(id);

@@ -22,16 +22,18 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
+import { openDoctor } from "../../../src/core/brain/doctor/index.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
-import { searchOperations } from "../../helpers/search-ports.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -42,6 +44,7 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import {
   buildPayloadInventory,
   collectPayloadGarbage,
+  scanPayloadReferences,
 } from "../../../src/core/upkeep/payload-inventory.ts";
 import {
   bindingFilesSetAside,
@@ -50,6 +53,10 @@ import {
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { payloadPort } from "../../helpers/upkeep-ports.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
+
+const { applyRepair, runDoctor } = await openDoctor().groups("pass", "repair");
 
 let env: StoreEnv;
 
@@ -84,7 +91,7 @@ function age(sha: string): void {
 }
 
 const gc = (apply = true) =>
-  collectPayloadGarbage(env.vault, { apply, configPath: env.configPath });
+  collectPayloadGarbage(env.vault, { operations: payloadPort, apply, configPath: env.configPath });
 const kept = (sha: string): boolean => existsSync(payloadPath(env.vault, sha));
 
 function append(partition: "shared" | "private", sha: string): void {
@@ -119,6 +126,7 @@ function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
       platformDirsEnv: processDirsEnv(),
       searchOperations,
       readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       ...opts,
@@ -230,7 +238,7 @@ describe("payload gc on a machine that keeps its memory in the store", () => {
       append("shared", missing);
       symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
 
-      const inventory = buildPayloadInventory(env.vault, env.configPath);
+      const inventory = buildPayloadInventory(env.vault, env.configPath, payloadPort);
 
       expect(inventory.stored).toEqual([]);
       expect(inventory.missing.map((entry) => entry.sha256)).toEqual([missing]);
@@ -277,6 +285,7 @@ test("below local reach a gap in the private partition changes no finding", () =
   const remote = (): unknown => [doctor({ reach: "remote" }), doctor({ withholdsPrivate: true })];
   const before = remote();
   expect(doctor().map((i) => i.code)).toContain("payload-orphan");
+  expect(JSON.stringify(before)).not.toContain("payload-orphan");
 
   breakShards("private");
 
@@ -323,7 +332,7 @@ test.skipIf(process.platform === "win32")(
 
     symlinkSync(join(env.parent, "gone"), join(env.vault, "Away.md"));
     // The private gaps fill the list, so the page is only counted in its last row.
-    const { unread } = buildPayloadInventory(env.vault, env.configPath);
+    const { unread } = buildPayloadInventory(env.vault, env.configPath, payloadPort);
     expect(unread.at(-1)!.path).toBe("...");
     expect(incomplete()).toHaveLength(1);
   },
@@ -334,9 +343,26 @@ test("with no payload stored the doctor and the gc read no store and report no g
   append("shared", "d".repeat(64));
   breakShards("shared");
 
-  expect(buildPayloadInventory(env.vault, env.configPath).unread).not.toEqual([]);
+  expect(buildPayloadInventory(env.vault, env.configPath, payloadPort).unread).not.toEqual([]);
   expect(doctor()).toEqual([]);
   expect(gc()).toMatchObject({ orphans: [], removed: [], unread: [], vaultsRead: [] });
+});
+
+test("on a machine that keeps its memory in the store, the vault the environment names keeps a payload", () => {
+  switchMachine();
+  const sha = storePayload("QUJD");
+  const other = join(env.parent, "other");
+  mkdirSync(other);
+  writeFileSync(join(other, "Page.md"), `osb-payload://${sha}\n`);
+  const before = treeSnapshot(other);
+
+  process.env["VAULT_DIR"] = other;
+  expect(gc()).toMatchObject({ orphans: [], removed: [] });
+  expect(kept(sha)).toBe(true);
+  expect(treeSnapshot(other)).toEqual(before);
+
+  delete process.env["VAULT_DIR"];
+  expect(gc().removed).toHaveLength(1);
 });
 
 test("below local reach a payload named only through a machine-local file is not reported", () => {
@@ -443,7 +469,7 @@ describe("payload gc with a place it cannot read", () => {
     symlinkSync(env.vault, join(further, "Vault"));
     symlinkSync(further, join(outside, "Further"));
 
-    const inventory = buildPayloadInventory(env.vault, env.configPath);
+    const inventory = buildPayloadInventory(env.vault, env.configPath, payloadPort);
     expect(inventory.unread).toEqual([]);
     const count = (sha: string) => inventory.stored.find((p) => p.sha256 === sha)?.referrers;
     expect([count(named), count(deeper), count(orphan)]).toEqual([1, 1, 0]);
@@ -482,7 +508,12 @@ describe("payload gc with a place it cannot read", () => {
     writeFileSync(join(env.vault, "Page.md"), `osb-payload://${named}\n`);
     symlinkSync(join(env.parent, "gone"), join(env.vault, "Away"));
     const run = (ignoreUnread: string[]) =>
-      collectPayloadGarbage(env.vault, { apply: true, configPath: env.configPath, ignoreUnread });
+      collectPayloadGarbage(env.vault, {
+        operations: payloadPort,
+        apply: true,
+        configPath: env.configPath,
+        ignoreUnread,
+      });
 
     expect(run(["", " "]).unread.map((gap) => gap.path)).toEqual(["Away"]);
     expect(run(["Awa"]).unread.map((gap) => gap.path)).toEqual(["Away"]);
@@ -497,6 +528,7 @@ describe("payload gc with a place it cannot read", () => {
     append("private", sha);
     writeFileSync(shardsOf("private")[0]!, "{ not a record }\n{ nor this }\n");
     const result = collectPayloadGarbage(env.vault, {
+      operations: payloadPort,
       apply: true,
       configPath: env.configPath,
       ignoreUnread: ["store", "store/private"],
@@ -517,7 +549,11 @@ describe("payload gc with several vaults on one store", () => {
     expect(bindVaultToStore(vault, { configPath: env.configPath })).not.toBeNull();
   };
   const gcOf = (vault: string) =>
-    collectPayloadGarbage(vault, { apply: true, configPath: env.configPath });
+    collectPayloadGarbage(vault, {
+      operations: payloadPort,
+      apply: true,
+      configPath: env.configPath,
+    });
 
   test("a payload only a third bound vault names stays", () => {
     switchMachine();
@@ -541,7 +577,12 @@ describe("payload gc with several vaults on one store", () => {
     for (const vault of [env.vault, third, second]) bind(vault);
     const place = realpathSync(third);
     const read = (apply: boolean, ignoreUnread: string[] = []) =>
-      collectPayloadGarbage(second, { apply, configPath: env.configPath, ignoreUnread });
+      collectPayloadGarbage(second, {
+        operations: payloadPort,
+        apply,
+        configPath: env.configPath,
+        ignoreUnread,
+      });
     const all = [second, env.vault, third].map((vault) => realpathSync(vault)).toSorted();
     const named = (result: ReturnType<typeof read>) =>
       result.vaultsRead.map((vault) => realpathSync(vault)).toSorted();
@@ -579,6 +620,7 @@ describe("payload gc with several vaults on one store", () => {
     writeFileSync(join(third, "Note.md"), `osb-payload://${sha}\n`);
 
     const result = collectPayloadGarbage(second, {
+      operations: payloadPort,
       apply: true,
       configPath: env.configPath,
       ignoreUnread: [place],
@@ -691,7 +733,40 @@ test("the gc under another config lists and removes the payloads of that config'
   forgetMachineStateCache();
   expect(kept(sha)).toBe(true);
 
-  const result = collectPayloadGarbage(env.vault, { apply: true, configPath: other });
+  const result = collectPayloadGarbage(env.vault, {
+    operations: payloadPort,
+    apply: true,
+    configPath: other,
+  });
   expect(result.orphans).toEqual([]);
   expect(kept(sha)).toBe(true);
+});
+
+describe("the doctor asks for the upkeep operations of its checks", () => {
+  for (const member of ["memoryFromStore", "outsideReferences", "resolveVault"] as const) {
+    for (const [entry, call] of [
+      ["runDoctor", (opts: never) => runDoctor(env.vault, opts, env.configPath)],
+      ["applyRepair", (opts: never) => applyRepair(env.vault, opts)],
+    ] as const) {
+      test(`${entry} without ${member} is refused by name before any check`, () => {
+        const { [member]: _gone, ...policy } = testRulePolicy;
+        const before = treeSnapshot(env.parent);
+        expect(() => call({ policy } as never)).toThrow(
+          new MissingOperationError(
+            `${entry} requires the policy operation ${member} from the caller`,
+          ),
+        );
+        expect(treeSnapshot(env.parent)).toEqual(before);
+      });
+    }
+  }
+});
+
+test("a scan for references without a member it reads is refused by name", () => {
+  for (const member of ["resolveVault", "outsideReferences"]) {
+    const operations = { ...payloadPort, [member]: undefined } as never;
+    const scan = () => scanPayloadReferences(env.vault, env.configPath, operations);
+    expect(scan).toThrow(MissingOperationError);
+    expect(scan).toThrow(member);
+  }
 });

@@ -37,7 +37,7 @@ Ranking, results, warnings, exit codes, tool schemas and stored bytes do not cha
 
 - `kernel-doors`: the paths door gains the error class of a missing operation.
 - `decision-model-module`: the door holds an opener and types.
-- `rules-light-door`: two read groups are added, and five members move to search.
+- `rules-light-door`: three read groups are added, and five members move to search.
 - `claims-light-door`: one read group is added.
 - `policy-module`: two read groups are added, and the scope group gains one member.
 - `link-graph-module`: one read group is added.

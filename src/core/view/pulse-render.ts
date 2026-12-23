@@ -59,11 +59,19 @@
  * the rule of the board family's pages.
  */
 
-import { PULSE_LINE_BREAK_CHARS } from "../pulse/constants.ts";
-import { pulseDetailsBlocks } from "../pulse/details-blocks.ts";
+import type { ViewPulseOperations } from "./ports.ts";
 
 /** The kind of a record field: one line, or details of several lines. */
 export type PulseTextKind = "single-line" | "details";
+
+/** What a field takes from the pulse board: its line breaks and the blocks of its details. */
+export type PulseTextOperations = Pick<
+  ViewPulseOperations,
+  "PULSE_LINE_BREAK_CHARS" | "pulseDetailsBlocks"
+>;
+
+/** The render of one field ({@link pulseTextRenderer}). */
+export type PulseTextRenderer = (value: string, kind?: PulseTextKind) => string;
 
 /**
  * The fragments of a line (design D8, F1 to F16), each anchored where it
@@ -130,7 +138,7 @@ const LINE_START: ReadonlyArray<RegExp> = [
  * that reads a line with one, as the CommonMark reference does for a fence,
  * would see the line end there), so none stays inside a written line.
  */
-const LINE_BREAKS = new RegExp(`\\r\\n|[${PULSE_LINE_BREAK_CHARS}]`, "gu");
+const lineBreaks = (chars: string): RegExp => new RegExp(`\\r\\n|[${chars}]`, "gu");
 const WHITE_SPACE = /\s+/gu;
 
 /** The longest run of backticks in `fragment`, zero when it holds none. */
@@ -206,9 +214,9 @@ function itemLines(marker: string, lines: ReadonlyArray<string>): string[] {
 }
 
 /** The details `value` as the quote block of its item, block by block. */
-function renderDetails(value: string): string {
+function renderDetails(value: string, pulse: PulseTextOperations): string {
   const out: string[] = [];
-  for (const block of pulseDetailsBlocks(value)) {
+  for (const block of pulse.pulseDetailsBlocks(value)) {
     if (out.length > 0) out.push(">");
     if (block.kind === "paragraph") {
       for (const line of block.lines) out.push(`> ${renderLine(line)}`);
@@ -222,12 +230,16 @@ function renderDetails(value: string): string {
 }
 
 /**
- * `value`, a field a record holds, as the page shows it. A single-line
+ * The render of a field by the rules of the pulse board `pulse`: `value`,
+ * a field a record holds, as the page shows it. A single-line
  * field comes back on one line; details come back as the quote block of
  * the item, every line under `> ` and `>` alone between two blocks, and
  * as an empty string when nothing is left of them.
  */
-export function renderPulseText(value: string, kind: PulseTextKind = "single-line"): string {
-  if (kind === "details") return renderDetails(value);
-  return renderLine(value.replace(LINE_BREAKS, "\n").replace(WHITE_SPACE, " ").trim());
+export function pulseTextRenderer(pulse: PulseTextOperations): PulseTextRenderer {
+  const breaks = lineBreaks(pulse.PULSE_LINE_BREAK_CHARS);
+  return (value, kind = "single-line") =>
+    kind === "details"
+      ? renderDetails(value, pulse)
+      : renderLine(value.replace(breaks, "\n").replace(WHITE_SPACE, " ").trim());
 }

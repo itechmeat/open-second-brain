@@ -44,7 +44,7 @@ import { dirname, join, relative } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { canonicalJson } from "../integrity/index.ts";
-import { realpathInsideVault } from "../path-safety.ts";
+import { linkBelow, realpathInsideVault } from "../path-safety.ts";
 import { containedRecordPath } from "../record-path.ts";
 
 import { LOG_CHAIN_FIELDS, logChainHash } from "../brain/log.ts";
@@ -54,13 +54,14 @@ import {
   BRAIN_LOG_REL,
   BRAIN_PENDING_REL,
   BRAIN_PINNED_FILE,
+  BRAIN_PREFERENCES_REL,
   BRAIN_PROCESSED_REL,
   BRAIN_RETIRED_REL,
   BRAIN_ROOT_REL,
 } from "../brain/path-constants.ts";
 import { preferencePath, retiredPath, validateSlug } from "../brain/paths.ts";
-import { preferencePageBody } from "../rules/preference.ts";
-import { PREFERENCE_TEXT_FIELD } from "../rules/preference-store.ts";
+import type { PreferenceBodies } from "./destinations.ts";
+import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
 import { brainRelOfEntry, lanePlaceOf } from "../store/lane-paths.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
 import { signalPagePath } from "../store/read/signals.ts";
@@ -152,6 +153,19 @@ function brainPath(vault: string, rel: unknown): string | null {
 }
 
 /**
+ * Stop when a folder of `path` leads out of `<vault>/Brain/` by a link at the
+ * moment it is written to: sync can put one there after the path was judged.
+ */
+function refuseLeaving(vault: string, path: string): void {
+  const brain = join(vault, BRAIN_ROOT_REL);
+  if (!linkBelow(brain, vault) && realpathInsideVault(dirname(path), brain)) return;
+  throw new Error(
+    `${path} is reached through a link that leads out of ${brain}; nothing was written ` +
+      "there. Put a plain folder in place of the link, then roll back again",
+  );
+}
+
+/**
  * Called before a page that stands in the tree is overwritten with `next`,
  * or removed (null): a resumed rollback keeps a page edited in between.
  */
@@ -163,6 +177,7 @@ export type BeforeReplace = (path: string, next: string | null) => void;
  * any other link (its file gone, or outside the vault) gives way to the page.
  */
 function write(vault: string, path: string, text: string, before?: BeforeReplace): void {
+  refuseLeaving(vault, path);
   const linked = lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
   const followed = linked && existsSync(path) && realpathInsideVault(path, vault);
   const target = followed ? realpathSync(path) : path;
@@ -177,7 +192,8 @@ function write(vault: string, path: string, text: string, before?: BeforeReplace
   );
 }
 
-function remove(path: string, before: BeforeReplace | undefined): void {
+function remove(vault: string, path: string, before: BeforeReplace | undefined): void {
+  refuseLeaving(vault, path);
   before?.(path, null);
   rmSync(path, { force: true });
 }
@@ -191,9 +207,16 @@ function asFrontmatter(value: unknown): FrontmatterMap {
 
 /**
  * Remove the page of a forgotten signal from the restored tree, wherever
- * its state moved it. A path that leaves `Brain/` removes nothing.
+ * its state moved it. A path that leaves `Brain/` removes nothing, and a page
+ * of `live`, the place of a signal the fold holds (one captured again after it
+ * was forgotten), stays: it is written over when the plan writes that signal.
  */
-function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeReplace): void {
+function forgetSignalPage(
+  vault: string,
+  record: StoreRecord,
+  live: ReadonlySet<string>,
+  before?: BeforeReplace,
+): void {
   const rel = record.body["path"];
   const page = brainPath(vault, rel);
   if (page === null) return;
@@ -201,9 +224,11 @@ function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeRep
   const id = signalIdOf(record);
   for (const dir of SIGNAL_PAGE_DIRS) {
     const moved = brainPath(vault, `${dir}/${name}`);
-    if (moved !== null && moved !== page) removeSignalPageOf(moved, id, before);
+    if (moved !== null && moved !== page && !live.has(moved)) {
+      removeSignalPageOf(vault, moved, id, before);
+    }
   }
-  remove(page, before);
+  if (!live.has(page)) remove(vault, page, before);
 }
 
 /**
@@ -211,10 +236,15 @@ function forgetSignalPage(vault: string, record: StoreRecord, before?: BeforeRep
  * signal's page may share the file name in another lifecycle folder, and
  * is never removed for this one. A page that cannot be read stays.
  */
-function removeSignalPageOf(path: string, id: unknown, before?: BeforeReplace): void {
+function removeSignalPageOf(
+  vault: string,
+  path: string,
+  id: unknown,
+  before?: BeforeReplace,
+): void {
   if (!existsSync(path)) return;
   const own = parseFrontmatterWithNotices(path)[0]["id"];
-  if (own !== undefined && own === id) remove(path, before);
+  if (own !== undefined && own === id) remove(vault, path, before);
 }
 
 /** Every folder a signal page can sit in, by its lifecycle. */
@@ -274,10 +304,10 @@ function exportSignals(
       typeof entry.signal.body["raw"] === "string" ? (entry.signal.body["raw"] as string) : "";
     for (const dir of SIGNAL_PAGE_DIRS) {
       const other = brainPath(vault, `${dir}/${target.name}`);
-      if (other !== null && other !== target.path) removeSignalPageOf(other, id, before);
+      if (other !== null && other !== target.path) removeSignalPageOf(vault, other, id, before);
     }
     const capture = brainPath(vault, entry.signal.body["path"]);
-    if (capture !== null && capture !== target.path) remove(capture, before);
+    if (capture !== null && capture !== target.path) remove(vault, capture, before);
     write(vault, target.path, formatFrontmatter(asFrontmatter(entry.frontmatter), raw), before);
   }
 }
@@ -286,6 +316,8 @@ function exportSignals(
 interface ShardTail {
   readonly h: string | null;
   readonly row: Readonly<Record<string, unknown>> | null;
+  /** The shard ends in a line without its newline: a writer was killed in it. */
+  readonly cut?: boolean;
 }
 
 /** The last chained row of the shard at `path`, read once per export run. */
@@ -294,15 +326,16 @@ function shardTail(tails: Map<string, ShardTail>, path: string): ShardTail {
   if (known !== undefined) return known;
   let tail: ShardTail = { h: null, row: null };
   if (existsSync(path)) {
-    const lines = readFileSync(path, "utf8")
-      .split("\n")
-      .filter((l) => l.trim() !== "");
+    const text = readFileSync(path, "utf8");
+    const cut = text !== "" && !text.endsWith("\n");
+    const lines = text.split("\n").filter((l) => l.trim() !== "");
+    tail = { h: null, row: null, cut };
     for (const line of lines.toReversed()) {
       try {
         const row = JSON.parse(line) as Record<string, unknown>;
         const h = row[LOG_CHAIN_FIELDS.h];
         if (typeof h === "string") {
-          tail = { h, row };
+          tail = { h, row, cut };
           break;
         }
       } catch {
@@ -361,19 +394,23 @@ function exportLogEvent(
   const payload = inner as Record<string, string | ReadonlyArray<string>>;
   const day = ts.slice(0, 10);
   const path = brainPath(vault, `${BRAIN_LOG_REL}/${day}.${device}.jsonl`);
-  if (path === null) return "log shard path leaves the brain tree";
+  // An append follows a link, and makes the file when it is gone.
+  const linked = path !== null && !existsSync(path) && lstatSync(path, { throwIfNoEntry: false });
+  if (path === null || linked) return "log shard path leaves the brain tree";
   const tail = shardTail(tails, path);
   if (started !== undefined && sameLogRow(tail.row, ts, kind, payload)) {
     const chainsOnStart =
       started.tail === undefined || tail.row?.[LOG_CHAIN_FIELDS.prev] === started.tail;
     if (chainsOnStart) return null;
   }
+  refuseLeaving(vault, path);
   onStart(tail.h);
   const prev = tail.h;
   const h = logChainHash(prev, ts, kind, payload);
   const row = { ts, kind, payload, [LOG_CHAIN_FIELDS.prev]: prev, [LOG_CHAIN_FIELDS.h]: h };
   mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, `${JSON.stringify(row)}\n`);
+  // On a line of its own, whatever a killed writer left at the end of the shard.
+  appendFileSync(path, `${tail.cut === true ? "\n" : ""}${JSON.stringify(row)}\n`);
   tails.set(path, { h, row });
   return null;
 }
@@ -388,11 +425,15 @@ function preferenceBody(
   text: unknown,
   isRetired: boolean,
   keepBody: string | undefined,
+  { preferencePageBody }: PreferenceBodies,
 ): string {
   if (typeof text === "string") return preferencePageBody(frontmatter, text, isRetired);
   if (keepBody !== undefined) return parseFrontmatterWithNotices(keepBody)[1];
   return preferencePageBody(frontmatter, null, isRetired);
 }
+
+/** The folders {@link exportPreferences} writes to. */
+const PREFERENCE_PAGE_DIRS = [BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL];
 
 /** Rewrite every preference `ids` names from the fold of `all`. */
 function exportPreferences(
@@ -400,6 +441,7 @@ function exportPreferences(
   ids: ReadonlySet<string>,
   all: ReadonlyArray<StoreRecord>,
   before: BeforeReplace | undefined,
+  bodies: PreferenceBodies,
 ): void {
   const fold = foldPreferences(all);
   for (const id of ids) {
@@ -409,7 +451,7 @@ function exportPreferences(
     const active = preferencePath(vault, slug);
     const retired = retiredPath(vault, slug);
     if (!state.exists) {
-      for (const path of [active, retired]) remove(path, before);
+      for (const path of [active, retired]) remove(vault, path, before);
       continue;
     }
     const isRetired = state.fields["status"] === "retired";
@@ -421,9 +463,9 @@ function exportPreferences(
     const { [PREFERENCE_TEXT_FIELD]: text, ...fields } = state.fields;
     const frontmatter = { ...fields, ...state.counters } as FrontmatterMap;
     const keepBody = [target, other].find((p) => existsSync(p));
-    const body = preferenceBody(frontmatter, text, isRetired, keepBody);
+    const body = preferenceBody(frontmatter, text, isRetired, keepBody, bodies);
     write(vault, target, formatFrontmatter(frontmatter, body), before);
-    if (existsSync(other)) remove(other, before);
+    if (existsSync(other)) remove(vault, other, before);
   }
 }
 
@@ -500,7 +542,7 @@ function exportLaneEntries(
     const state = fold.entries.get(key);
     if (state === undefined) continue;
     if (state.removed || state.value === null) {
-      remove(path, before);
+      remove(vault, path, before);
       continue;
     }
     write(vault, path, laneEntryText(path, state.value), before);
@@ -556,6 +598,7 @@ export function exportRecords(
   device: string,
   plan: ExportPlan,
   journal: ExportJournal,
+  bodies: PreferenceBodies,
 ): RefusedRecord[] {
   const { done, beforeReplace } = journal;
   const refused: RefusedRecord[] = [];
@@ -568,9 +611,16 @@ export function exportRecords(
   // the restored tree may still hold is removed: the rollback must not
   // bring back what a user asked to forget.
   const signals = foldSignals(plan.all.filter((r) => SIGNAL_FAMILY.has(r.kind)));
+  const live = new Set<string>();
+  if (signals.voided.size > 0) {
+    for (const id of signals.signals.keys()) {
+      const target = signalTarget(vault, signals, id);
+      if (target !== null && "path" in target) live.add(target.path);
+    }
+  }
   for (const record of plan.all) {
     if (record.kind === SIGNAL_KIND && signals.voided.has(record.id)) {
-      forgetSignalPage(vault, record, beforeReplace);
+      forgetSignalPage(vault, record, live, beforeReplace);
     }
   }
   const signalTargets = new Map<string, { readonly path: string; readonly name: string }>();
@@ -586,8 +636,10 @@ export function exportRecords(
       else if (target !== null) signalTargets.set(id as string, target);
     } else if (PREFERENCE_KINDS.has(record.kind)) {
       const id = String(record.body["preference"]);
-      if (isPreferenceSlug(id)) prefs.add(id);
-      else reason = "preference id is no slug";
+      if (!isPreferenceSlug(id)) reason = "preference id is no slug";
+      else if (PREFERENCE_PAGE_DIRS.some((dir) => brainPath(vault, dir) === null)) {
+        reason = "preference path leaves the brain tree";
+      } else prefs.add(id);
     } else if (PINNED_KINDS.has(record.kind)) pinned.push(record);
     else if (LANE_KINDS.has(record.kind)) {
       const { lane, entry } = record.body;
@@ -613,7 +665,7 @@ export function exportRecords(
     else if (!done.has(record.id)) journal.onRecord(record);
   }
   if (signalTargets.size > 0) exportSignals(vault, signals, signalTargets, beforeReplace);
-  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace);
+  if (prefs.size > 0) exportPreferences(vault, prefs, plan.all, beforeReplace, bodies);
   if (pinned.length > 0) {
     exportPinned(
       vault,

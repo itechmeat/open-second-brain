@@ -18,7 +18,8 @@
  *
  * The reading is a whole-vault byte figure: it moves when a page the
  * caller may not read appears or goes, and no filtered form of it exists.
- * Below local reach (`ctx.reach`) it is therefore not reported - the same
+ * Below local reach (`withholdsPrivate`: the reach a caller named, or the
+ * mark of a pass that names none, such as the repair preview) it is therefore not reported - the same
  * local-reach rule `brain_storage` refuses its census under - and the
  * check lands the UNCERTAIN entry naming the reach instead, never a
  * quiet pass and never the figures. The check's own shell callers pass
@@ -31,22 +32,16 @@
  * gate does: the aggregate is advisory, the census is the fact.
  */
 
-import { resolveStorage } from "../policy/config-exports.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
-import {
-  STORAGE_FORECAST_TIER,
-  forecastStorageUsage,
-  type StorageForecastTier,
-} from "../../upkeep/storage/forecast.ts";
-import { measureStorageUsage } from "../../upkeep/storage/usage.ts";
+import type { StorageForecastTier } from "../../upkeep/index.ts";
 import { brainDirs } from "../paths.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,
   STORAGE_CAPACITY_WARN_CODE,
-} from "../policy/signals/check-codes.ts";
+} from "../../paths/index.ts";
 
 /** The command both issue codes point at: the report surface. */
 const STORAGE_NEXT_COMMAND = "o2b brain storage";
@@ -68,7 +63,7 @@ export const storageCapacityCheck: DoctorCheck = {
   failSoft: true,
   run(ctx: DoctorCheckContext, out: DoctorFindings): void {
     if (ctx.config === undefined) return;
-    const storage = resolveStorage(ctx.config);
+    const storage = ctx.policy.resolveStorage(ctx.config);
     if (storage.cap_bytes === null) return;
 
     // The whole-vault reading is a local-reach fact (`brain_storage`'s
@@ -77,7 +72,7 @@ export const storageCapacityCheck: DoctorCheck = {
     // code - fullness unknown, stated by name, no figures - and the warn
     // and critical issues are never emitted, because either would carry
     // the census in its message.
-    if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {
+    if (withholdsPrivate(ctx)) {
       pushUncertain(out.uncertain, {
         code: STORAGE_CAPACITY_UNMEASURED_CODE,
         path: brainDirs(ctx.vault).brain,
@@ -88,10 +83,11 @@ export const storageCapacityCheck: DoctorCheck = {
       return;
     }
 
-    const usage = measureStorageUsage(ctx.vault, {
+    const usage = ctx.policy.measureStorageUsage(ctx.vault, {
       now: ctx.now,
       ...(ctx.dbPath !== undefined ? { storePath: ctx.dbPath } : {}),
-      ...(ctx.configPath !== undefined ? { configPath: ctx.configPath } : {}),
+      configPath: ctx.configPath,
+      platformDirsEnv: ctx.platformDirsEnv,
     });
     if (!usage.complete) {
       pushUncertain(out.uncertain, {
@@ -105,7 +101,7 @@ export const storageCapacityCheck: DoctorCheck = {
       return;
     }
 
-    const forecast = forecastStorageUsage(ctx.vault, {
+    const forecast = ctx.policy.forecastStorageUsage(ctx.vault, {
       capBytes: storage.cap_bytes,
       latestUsage: usage,
       warnPercent: storage.warn_percent,
@@ -113,7 +109,7 @@ export const storageCapacityCheck: DoctorCheck = {
       warnDays: storage.warn_days,
       criticalDays: storage.critical_days,
     });
-    if (forecast.tier === STORAGE_FORECAST_TIER.critical) {
+    if (forecast.tier === ctx.policy.STORAGE_FORECAST_TIER.critical) {
       out.issues.push({
         severity: "error",
         code: STORAGE_CAPACITY_CRITICAL_CODE,
@@ -124,7 +120,7 @@ export const storageCapacityCheck: DoctorCheck = {
       });
       return;
     }
-    if (forecast.tier === STORAGE_FORECAST_TIER.warn) {
+    if (forecast.tier === ctx.policy.STORAGE_FORECAST_TIER.warn) {
       out.issues.push({
         severity: "warning",
         code: STORAGE_CAPACITY_WARN_CODE,

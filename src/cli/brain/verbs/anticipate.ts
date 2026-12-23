@@ -44,33 +44,34 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
     // defaults apply
   }
   const now = new Date();
-  const stampReads = await packStampOperations();
-  const searchOperations = await searchConfigOperations(defaultConfigPath());
-  if (flags["refresh"]) {
-    const signal = flags["signal"] as string | undefined;
-    await refreshAnticipatoryCache(
-      vault,
-      {
-        stampReads,
-        searchOperations,
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        sessionId,
-        ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
-        now,
-        ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
-      },
-      defaultConfigPath(),
-    );
-  }
   // The live-bundle fallback builds a context pack, which reads the
   // guardrail block and raises on a `_brain.yaml` the operator wrote and
   // broke. Without this boundary that raise left the verb as a stack
   // trace naming this repo's files instead of theirs; every sibling verb
   // on the same path already reports `<verb> failed: <cause>`.
+  // The loads and the refresh sit behind it too.
   let result;
   try {
+    const stampReads = await packStampOperations();
+    const searchOperations = await searchConfigOperations(defaultConfigPath());
+    if (flags["refresh"]) {
+      const signal = flags["signal"] as string | undefined;
+      await refreshAnticipatoryCache(
+        vault,
+        {
+          stampReads,
+          searchOperations,
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          sessionId,
+          ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
+          now,
+          ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+        },
+        defaultConfigPath(),
+      );
+    }
     result = await readAnticipatoryContext(
       vault,
       {

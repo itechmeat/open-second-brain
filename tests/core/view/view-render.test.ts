@@ -4,7 +4,6 @@
  * before the replacement, conflict copies are ingested and removed, and
  * only changed bytes are written. Human edits become human records.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import {
@@ -31,12 +30,14 @@ import { readPageStats } from "../../../src/core/view/page-stats.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import type { ReplaceHooks } from "../../../src/core/view/page-io.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -67,7 +68,10 @@ afterEach(() => {
 function pass(hooks?: ReplaceHooks, store: StoreHandle = a): ViewPassReport {
   clock += 1000;
   return runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: VIEW_PULSE,
+    board: VIEW_BOARD,
+    rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view(store.device),
     vault: null,
     agent: "t",
@@ -175,7 +179,16 @@ describe("render protocol", () => {
     clock += 2 * 86_400_000;
     const before = records("view-pass").length;
     clock += 1000;
-    runViewPass(a, { pulse: PULSE_VIEW_OPERATIONS, target: null, vault: null, agent: "t", now });
+    runViewPass(a, {
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
+      target: null,
+      vault: null,
+      agent: "t",
+      now,
+    });
     expect(records("view-pass")).toHaveLength(before);
     pass();
     expect(records("view-pass")).toHaveLength(before + 1);

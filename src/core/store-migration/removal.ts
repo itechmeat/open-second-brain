@@ -73,15 +73,30 @@ import { compareRecords } from "../store/envelope.ts";
 import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store/constants.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { legacyRootNames, migrationCatalogue } from "./catalogue.ts";
-import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import {
+  BRAIN_ROOT_REL,
+  DERIVED_STORE_DIR,
+  SECRET_FOLDERS,
+  secretFolderOf,
+} from "../brain/path-constants.ts";
 import { treeBytes } from "./sizes.ts";
 import { describeUnseen, migrationDir, unseenHeldShards } from "./journal.ts";
 import { claims } from "./legacy-claims.ts";
 import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
-import { entriesOf, filesCutShort, readMigrationBackup, sameEntry, treeWithin } from "./backup.ts";
-import { sameVaultPath } from "../rules/gates/legacy-archive.ts";
+import {
+  entriesOf,
+  entryAt,
+  filesCutShort,
+  prepareCopiesFolder,
+  readMigrationBackup,
+  sameEntry,
+  treeWithin,
+} from "./backup.ts";
+import { type OwnerCopies } from "./destinations.ts";
+import { requireRemovalOperations, type RemovalOperations } from "./migration-host.ts";
 import { writeRemovalMarker } from "../store/removal-marker.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import {
   isDeviceSwitched,
   legacyDevices,
@@ -91,7 +106,7 @@ import {
   MIGRATION_STREAM,
 } from "./migration-records.ts";
 import type { ConvertHooks } from "./convert.ts";
-import { retireAdoptedLaneEntries } from "./retire-adopted.ts";
+import { requireProceduralReader, retireAdoptedLaneEntries } from "./retire-adopted.ts";
 import {
   cohortStatus,
   legacyEvidenceInput,
@@ -100,19 +115,8 @@ import {
 } from "./cohort-status.ts";
 import { GATED_IMPORT_WAIT_MS, importLateLegacyWrites } from "./transition.ts";
 import { cohortRecordsInFlight } from "./cohort-in-flight.ts";
-
-/**
- * Whether a legacy root is in the vault: `Brain/`, or this machine's
- * `.open-second-brain/` the sync never carried. Two `stat`s; a root that
- * cannot be examined counts as present. What a start reads before it asks
- * for the automatic removal (`auto-removal.ts`).
- */
-export function legacyRootPresent(vault: string): boolean {
-  return (
-    pathPresent(vault, join(vault, BRAIN_ROOT_REL)) ||
-    pathPresent(vault, join(vault, DERIVED_STORE_DIR))
-  );
-}
+import type { GatePlace, MigrationPlace } from "./place.ts";
+import { MissingOperationError, requireMembers } from "../paths/index.ts";
 
 /** Whether `dir` holds no file at any depth: only folders, every one empty of files. */
 function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => false): boolean {
@@ -122,6 +126,15 @@ function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => fal
     if (!lstatSync(path).isDirectory() || !holdsNoFile(path, ignored)) return false;
   }
   return true;
+}
+
+/** Whether `path` is a folder that holds no file; not a link to one, nor one that cannot be read. */
+function isEmptyRoot(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory() && holdsNoFile(path);
+  } catch {
+    return false;
+  }
 }
 
 /** Remove the empty folder `dir` bottom-up; `rmdir` refuses a folder a file appeared in. */
@@ -144,7 +157,7 @@ export function removeEmptyLegacyRoots(vault: string): string[] {
   for (const top of [BRAIN_ROOT_REL, DERIVED_STORE_DIR]) {
     const path = join(vault, top);
     try {
-      if (!lstatSync(path).isDirectory() || !holdsNoFile(path)) continue;
+      if (!isEmptyRoot(path)) continue;
       removeEmptyFolders(path);
       removed.push(top);
     } catch {
@@ -301,29 +314,51 @@ export function freeName(path: string): string {
  *
  * `staging` is a free path on the file system of `to`. An entry `to` holds
  * otherwise than `from` is an earlier version, or half a copy an earlier
- * release left: it goes to the same path below `replaced`, never away.
+ * release left: it goes to the same path below the folder beside `archive`
+ * ({@link replacedBeside}), never away.
+ *
+ * A folder of secrets is restricted to its owner before a file is copied
+ * into it, and its files are staged inside it: on Windows a file takes its
+ * access from the folder it is made in and keeps it through a rename.
  */
-function moveAcross(from: string, to: string, staging: string, replaced: string): void {
-  rmSync(staging, { recursive: true, force: true });
+function moveAcross(
+  from: string,
+  to: string,
+  archive: string,
+  staging: string,
+  owner: OwnerCopies,
+): void {
+  const replaced = join(replacedBeside(archive), basename(to));
   for (const rel of entriesOf(from)) {
     const [source, target] = [join(from, rel), join(to, rel)];
-    if (sameEntry(source, target)) continue;
+    const inVault = [basename(to), ...rel.split(sep)].join("/");
+    const secrets = SECRET_FOLDERS.includes(inVault) && lstatSync(source).isDirectory();
+    if (sameEntry(source, target)) {
+      if (secrets) prepareCopiesFolder(target, owner);
+      continue;
+    }
     if (lstatSync(target, { throwIfNoEntry: false }) !== undefined) {
       const aside = freeName(join(replaced, rel));
-      mkdirSync(dirname(aside), { recursive: true });
+      // The replaced version may be a secret whose folder is its owner's alone.
+      mkdirSync(dirname(aside), { recursive: true, mode: 0o700 });
       renameWithRetry(target, aside);
     }
     const stat = lstatSync(source);
     if (stat.isDirectory()) {
-      mkdirSync(target, { recursive: true, mode: stat.mode | 0o700 });
+      if (secrets) prepareCopiesFolder(target, owner);
+      else mkdirSync(target, { recursive: true, mode: stat.mode | 0o700 });
       continue;
     }
-    cpSync(source, staging, { preserveTimestamps: true, verbatimSymlinks: true });
-    if (!sameEntry(source, staging)) {
-      rmSync(staging, { force: true });
+    const folder = secretFolderOf(inVault);
+    const staged = folder === null ? staging : secretStaging(dirname(to), folder, archive);
+    // Never through a link that stands there; a folder of that name refuses.
+    rmSync(staged, { force: true });
+    cpSync(source, staged, { preserveTimestamps: true, verbatimSymlinks: true });
+    if (!sameEntry(source, staged)) {
+      rmSync(staged, { force: true });
       throw new Error(`the copy of ${source} does not match it; nothing was removed`);
     }
-    renameWithRetry(staging, target);
+    renameWithRetry(staged, target);
   }
   removeMoved(from, to);
 }
@@ -434,22 +469,38 @@ export class RemovalStoppedError extends Error {
  * there: what a stopped move left is completed, never deleted, and a
  * rename onto it would fail on every run.
  */
-function moveTree(from: string, to: string, archive: string, staging: string): void {
-  const replaced = join(replacedBeside(archive), basename(to));
+function moveTree(
+  from: string,
+  to: string,
+  archive: string,
+  staging: string,
+  owner: OwnerCopies,
+): void {
   if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) {
-    moveAcross(from, to, staging, replaced);
+    moveAcross(from, to, archive, staging, owner);
     return;
   }
   try {
     renameWithRetry(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    moveAcross(from, to, staging, replaced);
+    moveAcross(from, to, archive, staging, owner);
   }
 }
 
-/** Where a file put back into the vault from another file system is copied first. */
-const putBackStaging = (vault: string): string => join(vault, ".open-second-brain-put-back.tmp");
+/** Where a file put back into the vault from `archive` on another file system is copied first. */
+const putBackStaging = (vault: string, archive: string): string =>
+  join(vault, `.open-second-brain-put-back.${basename(archive)}.tmp`);
+
+/**
+ * The same for a secret, inside its own folder: there it takes the folder's
+ * restriction. Both names carry the archive's own, which the removal journal
+ * records: a resumed run deletes only the half copies of its own removal.
+ */
+export const secretStagingName = (archive: string): string =>
+  `.being-moved.${basename(archive)}.tmp`;
+const secretStaging = (root: string, folder: string, archive: string): string =>
+  join(root, ...folder.split("/"), secretStagingName(archive));
 
 /** Where a file moved into `archive` from another file system is copied first. */
 const archiveStaging = (archive: string): string => `${archive}.partial`;
@@ -488,6 +539,34 @@ function refuseCutShort(
 
 const REMOVAL_JOURNAL = "removal.json";
 
+/** The folder name of the archive of a removal begun at `at`. */
+const archiveName = (at: string): string => at.replace(/[:.]/g, "-");
+
+/**
+ * Refuse a resumed removal when a root it began to move is neither in the
+ * vault nor in the archive: the archive was deleted or moved, or its drive is
+ * not there. Going on would record a removal whose archive holds nothing.
+ */
+function refuseLostRoots(vault: string, store: StoreHandle, resumed: RemovalInProgress): void {
+  const began = resumed.roots ?? (resumed.tree_already_left === true ? [] : [BRAIN_ROOT_REL]);
+  const missing = began.filter(
+    // Not `existsSync`: a relative link dangles in the archive and is there.
+    (top) =>
+      !pathPresent(vault, join(vault, top)) && entryAt(join(resumed.archive, top)) === undefined,
+  );
+  if (missing.length === 0) return;
+  // Taken out by another machine's removal, which holds an archive of its own.
+  const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
+  if (removedByAnotherMachine(store, vaultId)) return;
+  throw new Error(
+    `an interrupted removal moved ${missing.join(", ")} into ${resumed.archive}, and it is no ` +
+      "longer there; nothing was moved. Put the archive back in its place (connect its drive or " +
+      "restore the folder), then run the removal again. If it is gone for good, copy " +
+      `${missing.join(", ")} into the vault from another copy, or rename ` +
+      `${join(migrationDir(store), REMOVAL_JOURNAL)} to ${REMOVAL_JOURNAL}.lost to go on without it`,
+  );
+}
+
 /** The refusal for items held back for a partition this machine lacks. */
 function heldBackRefusal(
   store: StoreHandle,
@@ -516,16 +595,17 @@ function putBack(
   archive: string,
   journal: string,
   catalogue: ReturnType<typeof migrationCatalogue>,
+  owner: OwnerCopies,
 ): void {
   const blocked: string[] = [];
-  const staging = putBackStaging(vault);
+  const staging = putBackStaging(vault, archive);
   for (const top of readdirSync(archive).toSorted()) {
     const [from, to] = [join(archive, top), join(vault, top)];
     // With the root there, an earlier put back across file systems stopped
     // here when one side still holds all of the other: finishing it
     // overwrites nothing.
     if (!pathPresent(vault, to) || treeWithin(to, from) || treeWithin(from, to)) {
-      moveTree(from, to, archive, staging);
+      moveTree(from, to, archive, staging, owner);
     } else blocked.push(top);
   }
   if (blocked.length > 0) {
@@ -554,30 +634,54 @@ export interface RemovalInProgress {
    * an older release, read as false).
    */
   readonly tree_already_left?: boolean;
+  /**
+   * The legacy roots it began to move that held a file (absent in a journal of
+   * an older release): an empty one may be tidied away with nothing lost.
+   */
+  readonly roots?: ReadonlyArray<string>;
 }
 
-/** The removal of a legacy tree this machine began and did not finish, or null. */
+/** A removal journal that is there and cannot be read: a removal began, and only it knew where. */
+export class RemovalJournalError extends Error {
+  override readonly name = "RemovalJournalError";
+}
+
+/**
+ * The removal of a legacy tree this machine began and did not finish, or
+ * null. Throws {@link RemovalJournalError} when its journal cannot be read:
+ * taken for "none", a second removal would leave the first one's archive
+ * unimported and unnamed.
+ */
 export function readRemovalInProgress(store: StoreHandle): RemovalInProgress | null {
+  const path = join(migrationDir(store), REMOVAL_JOURNAL);
+  let parsed: Partial<RemovalInProgress> | null = null;
   try {
-    const parsed = JSON.parse(
-      readFileSync(join(migrationDir(store), REMOVAL_JOURNAL), "utf8"),
-    ) as Partial<RemovalInProgress>;
-    if (
-      typeof parsed.vault === "string" &&
-      typeof parsed.at === "string" &&
-      typeof parsed.archive === "string"
-    ) {
-      return {
-        vault: parsed.vault,
-        at: parsed.at,
-        archive: parsed.archive,
-        tree_already_left: parsed.tree_already_left === true,
-      };
-    }
-  } catch {
-    // none
+    parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<RemovalInProgress> | null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
   }
-  return null;
+  if (
+    typeof parsed?.vault === "string" &&
+    typeof parsed.at === "string" &&
+    typeof parsed.archive === "string" &&
+    // Every release names the archive so; moves and deletions follow this path.
+    basename(parsed.archive) === archiveName(parsed.at) &&
+    basename(dirname(parsed.archive)) === LEGACY_ARCHIVE_DIR
+  ) {
+    return {
+      vault: parsed.vault,
+      at: parsed.at,
+      archive: parsed.archive,
+      tree_already_left: parsed.tree_already_left === true,
+      ...(Array.isArray(parsed.roots) ? { roots: parsed.roots } : {}),
+    };
+  }
+  throw new RemovalJournalError(
+    `the record of an unfinished removal of the legacy tree cannot be read (${path}); nothing ` +
+      `was moved. Look at the newest folder in ${join(store.deviceStateDir, LEGACY_ARCHIVE_DIR)}: ` +
+      "if it holds files the vault lacks, move them back into the vault. Then rename the record " +
+      `to ${REMOVAL_JOURNAL}.unreadable (it may be another vault's) and run the command again`,
+  );
 }
 
 /**
@@ -592,6 +696,8 @@ function withReplacedFolder(
   error: unknown,
 ): unknown {
   if (error instanceof RemovalStoppedError) return error;
+  // A missing operation leaves by its own name: the folder is added to its message.
+  const missing = error instanceof MissingOperationError;
   let replaced: string | undefined;
   try {
     replaced =
@@ -603,11 +709,17 @@ function withReplacedFolder(
     return error;
   }
   if (replaced === undefined) return error;
+  if (missing) {
+    error.message += replacedFolderClause(replaced);
+    return error;
+  }
   return new RemovalStoppedError(errorMessage(error), replaced, error);
 }
 
-export interface RemovalOptions {
+export interface RemovalOptions extends RemovalOperations {
   readonly force?: boolean;
+  /** This machine and this process, for the gate, the locks and the scratch files of the removal. */
+  readonly at: GatePlace & Pick<MigrationPlace, "stateRoot">;
   readonly agent: string;
   readonly now?: Date;
   /** Convert hooks of the final import from the archive (crash and race tests). */
@@ -692,6 +804,12 @@ export function removeLegacyTree(
   store: StoreHandle,
   options: RemovalOptions,
 ): RemovalResult {
+  requireRemovalOperations(options);
+  requireMembers(
+    options.at,
+    ["dirs", "pid", "processAlive", "processStartIdentity", "stateRoot"],
+    "the removal of the legacy tree",
+  );
   const runId = `${REMOVAL_RUN_PREFIX}${(options.now ?? new Date()).toISOString()}`;
   try {
     const refused = removalChecks(store, options);
@@ -703,11 +821,18 @@ export function removeLegacyTree(
     // removal on this machine is refused while the first runs, and one that
     // comes after it sees what the first left, never a stale list of roots.
     options.beforeGate?.();
-    holdGateFor(vault, runId, { takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX) });
+    holdGateFor(vault, options.at, runId, {
+      takeOver: (held) => held.startsWith(REMOVAL_RUN_PREFIX),
+    });
   } catch (error) {
     throw withReplacedFolder(vault, store, undefined, error);
   }
-  recordMigrationGateProgress(runId, "moving the legacy tree out of the vault into its archive");
+  recordMigrationGateProgress(
+    runId,
+    "moving the legacy tree out of the vault into its archive",
+    undefined,
+    options.at.dirs,
+  );
   let failure: { readonly error: unknown } | null = null;
   const progress: { archive?: string } = {};
   try {
@@ -744,7 +869,7 @@ export function removeLegacyTree(
     failure = { error: stopped };
     throw stopped;
   } finally {
-    releaseGateAfter(vault, runId, failure);
+    releaseGateAfter(vault, options.at, runId, failure);
   }
 }
 
@@ -760,17 +885,27 @@ function removeUnderGate(
   },
 ): RemovalResult {
   const { catalogue, roots, resumed, progress } = plan;
+  requireProceduralReader(vault, options.readProceduralState);
   if (resumed !== null) {
+    refuseLostRoots(vault, store, resumed);
     refuseCutShort(vault, resumed.archive, roots, catalogue);
     // Half a copy of a file, when the stopped run was in the middle of one.
-    for (const staging of [putBackStaging(vault), archiveStaging(resumed.archive)]) {
+    const secrets = [vault, resumed.archive].flatMap((root) =>
+      SECRET_FOLDERS.map((folder) => secretStaging(root, folder, resumed.archive)),
+    );
+    for (const staging of [
+      putBackStaging(vault, resumed.archive),
+      archiveStaging(resumed.archive),
+      ...secrets,
+    ]) {
       rmSync(staging, { force: true });
     }
   }
   // The tree's marker, or, once the tree left with it, the id this
   // machine's migration backup recorded of this same vault.
   const vaultId = readVaultIdentity(vault)?.vault_id ?? backedUpVaultId(store, vault);
-  const transition = importLateLegacyWrites(vault, store, options.agent, vaultId, {
+  const transition = importLateLegacyWrites(vault, options.at, store, options.agent, vaultId, {
+    preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
   });
   // Devices retired by silence are not pending (`cohort-status.ts`); the
@@ -828,7 +963,7 @@ function removeUnderGate(
   // Held back: the item is in no store this machine writes, and the tree
   // would be its only copy. A resumed removal puts back what it moved.
   if (transition.held_back > 0) {
-    if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue);
+    if (resumed !== null) putBack(vault, resumed.archive, journal, catalogue, options);
     return heldBackRefusal(
       store,
       transition.held_back,
@@ -839,34 +974,47 @@ function removeUnderGate(
 
   const at = resumed?.at ?? (options.now ?? new Date()).toISOString();
   const archive =
-    resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, at.replace(/[:.]/g, "-"));
+    resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, archiveName(at));
   progress.archive = archive;
   mkdirSync(archive, { recursive: true });
-  if (resumed === null) {
+  let entry = resumed;
+  if (entry === null) {
     mkdirSync(migrationDir(store), { recursive: true });
-    const entry: RemovalInProgress = {
+    entry = {
       vault: resolve(vault),
       at,
       archive,
       tree_already_left: treeLeft,
+      roots: roots.filter((top) => !isEmptyRoot(join(vault, top))),
     };
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
-    moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive));
+    // One that took a file since the journal was written is no longer an empty one;
+    // one that is gone since was never moved.
+    if (
+      entry.roots?.includes(top) === false &&
+      pathPresent(vault, join(vault, top)) &&
+      !isEmptyRoot(join(vault, top))
+    ) {
+      entry = { ...entry, roots: [...entry.roots, top] };
+      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
+    }
+    moveTree(join(vault, top), join(archive, top), archive, archiveStaging(archive), options);
   }
   // Every root in the archive, a resumed run's earlier moves included.
   const moved = readdirSync(archive).toSorted();
   // What sync delivered between the import above and the moves is in the
   // archive now; the journal skips everything already imported.
-  const final = importLateLegacyWrites(archive, store, options.agent, vaultId, {
+  const final = importLateLegacyWrites(archive, options.at, store, options.agent, vaultId, {
+    preferenceText: options.preferenceText,
     waitMs: GATED_IMPORT_WAIT_MS,
     // The archive holds the vault's items: they are journaled as the vault's.
     identityOf: vault,
     ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
   });
   if (final.held_back > 0) {
-    putBack(vault, archive, journal, catalogue);
+    putBack(vault, archive, journal, catalogue, options);
     return heldBackRefusal(
       store,
       final.held_back,
@@ -879,7 +1027,7 @@ function removeUnderGate(
   // the removal now would leave what it wrote after the last pass only in
   // this machine's archive: the tree goes back, and the next run retries.
   if (!final.converged) {
-    putBack(vault, archive, journal, catalogue);
+    putBack(vault, archive, journal, catalogue, options);
     throw new RemovalStoppedError(
       `the moved legacy tree kept changing through ${final.passes} import passes; it was put ` +
         "back. Run the removal again once the machines on the old release are quiet",
@@ -921,8 +1069,9 @@ function removeUnderGate(
   // machine state now are retired (`retire-adopted.ts`). Best effort: a
   // record left live is only read by a machine without its own copy yet.
   try {
-    retireAdoptedLaneEntries(store, vault, options.agent);
-  } catch {
+    retireAdoptedLaneEntries(store, vault, options.at, options.agent, options.readProceduralState);
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // see above
   }
   return {

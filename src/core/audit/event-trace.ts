@@ -34,12 +34,7 @@
  * are dropped unless explicitly kept. It never writes to either surface.
  */
 
-import {
-  UNFILTERED_ARTIFACT_REFS,
-  everyArtifactRefView,
-  type ArtifactRefView,
-} from "../brain/artifact-ref-view.ts";
-import { ownerScopeView } from "../brain/owner-scope-view.ts";
+import type { ArtifactRefView } from "../brain/artifact-ref-view.ts";
 import { logEntryAtReach } from "../brain/log-events-at-reach.ts";
 import type { BrainLogEntry, BrainLogEntryPayload } from "../brain/log.ts";
 import { loadNormalizedContinuityRecords } from "./continuity/read-model.ts";
@@ -93,8 +88,8 @@ export interface EventTraceSelector {
   /** Keep continuity records flagged `private` (default: drop them). */
   readonly keepPrivate?: boolean;
   /**
-   * Owner scope the trace is filtered against
-   * (a-label-is-not-a-boundary, U3). Absent / `null` filters nothing.
+   * The visibility rule of the caller, always stated: a caller that reads
+   * unfiltered hands over `UNFILTERED_ARTIFACT_REFS`.
    *
    * An event's `body` is echoed VERBATIM, so no allowlist of payload keys
    * can bound what it discloses - `path` alone is outside
@@ -102,17 +97,11 @@ export interface EventTraceSelector {
    * that found this. Every string in the body is therefore asked about,
    * and one hidden reference drops the whole event: a log line about an
    * artifact this caller may not see is a log line about that artifact.
+   * The rule is asked BEFORE the cap, so a withheld event is never counted
+   * and never takes a slot an absent one would leave free. An attached
+   * trace whose `handoffRef` it hides is dropped from that event.
    */
-  readonly ownerScope?: string | null;
-  /**
-   * A second reference view every event must also pass, typically the
-   * caller's reach (`reachView`). Asked over the same references as the
-   * owner scope, BEFORE the cap, so a withheld event is never counted and
-   * never takes a slot an absent one would leave free. An attached trace
-   * whose `handoffRef` the view hides is dropped from that event. Absent
-   * filters nothing.
-   */
-  readonly view?: ArtifactRefView;
+  readonly view: ArtifactRefView;
 }
 
 /** One continuity record attached to a log event, with the join provenance. */
@@ -210,11 +199,16 @@ export function attachTracesToEvent(
  * shard/line) after filtering; an event with no attached records is
  * still returned with an empty `traces` list so the operator sees that
  * the join produced nothing rather than that the event is missing.
+ * A call without `view` is refused before any log is read.
  */
 export function resolveLogEventTraces(
   vault: string,
-  selector: EventTraceSelector = {},
+  selector: EventTraceSelector,
 ): ReadonlyArray<LogEventTrace> {
+  const view = (selector as Partial<EventTraceSelector> | undefined)?.view;
+  if (view === undefined) {
+    throw new TypeError("event-trace: the input 'view' is missing; state the visibility rule");
+  }
   const date = selector.date !== undefined ? validateSelectorDate(selector.date) : todayUtc();
   if (selector.at !== undefined && !/^\d{2}:\d{2}:\d{2}$/.test(selector.at)) {
     throw new EventTraceSelectorError(
@@ -227,10 +221,6 @@ export function resolveLogEventTraces(
 
   // The day file, or the store's log events of that day once switched.
   const { entries } = logDayReader(vault).day(date);
-  const view = everyArtifactRefView(
-    ownerScopeView(vault, selector.ownerScope ?? null),
-    selector.view ?? UNFILTERED_ARTIFACT_REFS,
-  );
   const records = loadNormalizedContinuityRecords(
     vault,
     selector.keepPrivate === true ? { keepPrivate: true } : {},

@@ -104,7 +104,11 @@ export interface InitStoreOptions {
    * disk access; a held id always prevails over it.
    */
   readonly storeId?: string;
-  /** Draws a fresh candidate id when `storeId` is absent; called once, before any disk access. */
+  /**
+   * Draws a fresh candidate id when `storeId` is absent; called once, before
+   * any disk access. Required in every case, and refused by name when it is
+   * no function.
+   */
   readonly newStoreId: () => string;
 }
 
