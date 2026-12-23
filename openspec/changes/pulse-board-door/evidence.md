@@ -63,7 +63,7 @@ G2, that a write under a held migration gate changes no vault file, has no guard
 
 `src/core/pulse/fold.ts` and every file of `verification/pulse` except `mapping.md` are byte-identical to the base. The files under `tests/contract/snapshots/` are unchanged.
 
-## Loads
+## Loads of this module alone
 
 The totals stand in Decision 6 of the design. No traced route is above its base. Lowered pins: the reply hook 525, the active inject hook 835 and 837, the view render hook 486, the stop hook 490 and the session end hook 515. `tests/cli/pulse-routes.test.ts` pins 423 and 427 for commands that loaded 471.
 
@@ -75,7 +75,7 @@ The totals stand in Decision 6 of the design. No traced route is above its base.
 
 ## Level
 
-`bun run boundaries:measure -- --module core/pulse` prints the level `declared`, with condition 2 unmet by 30 exceptions of the declaration and condition 3 unmet by 70 recorded edges into inner files. Each exception names the module whose declaration ends it, and the edges end with the change named by their disposition in Decision 7. No `inner` and no `host` line is left.
+`bun run boundaries:measure -- --module core/pulse` prints the level `declared`, with condition 2 unmet by 26 exceptions of the declaration and condition 3 unmet by 70 recorded edges into inner files. Each exception names the module whose declaration ends it, and the edges end with the change named by their disposition in Decision 7. No `inner` and no `host` line is left.
 
 ## Whole suite
 
@@ -84,3 +84,33 @@ Four shards, one after another: 44388 tests pass and 71 are skipped. Six fail:
 - Three fail on the development machine before this change too: the two cases of `HEAD` of the board's web page and `an idle open connection`.
 - Two belonged to `tests/mcp/lane-private-partition-reach-census.test.ts`. The watch module opens the door, so the search now finds the adoption, the move and the cleanup of the dispatcher, which no tool calls. Their rows are added, and the file passes.
 - One remains: `tests/scripts/test-selection-real.test.ts`, the case of an isolated test edit. It must select below 12 % of the inventory. The base selects 389 of 3223 tests (12.07 %) and is over the bound already; this change selects 393 of 3233 (12.16 %), with the door test, the direction test, the route pins and the hook runs that lack a member. The bound is not raised here.
+
+## Together with the task board, the topics and the dream
+
+The merged tree was measured against the tree before the doors of the dream, the topics, the task board and the pulse board, in fresh processes on one fixture with a card. No point loads more than before.
+
+| Point | Before | With both boards |
+| --- | --- | --- |
+| hook `pulse-reply` | 533 | 510 |
+| hook `pulse-session-end` | 525 | 500 |
+| hook `active-inject` | 841 | 821 |
+| hook `stop-log-guardrail` | 511 | 486 |
+| hook `view-render` | 487 | 482 |
+| hook `session-capture` | 497 | 490 |
+| hooks `pulse-gate`, `post-write-reminder` | 76; 84 | 76; 84 |
+| `brain board show`, `check`, `export` | 476 | 471 |
+| `brain pulse list`, `show`, `watch status` | 462 | 389 |
+| `brain pulse trigger run`, `trigger test` | 462 | 393 |
+| `brain dream --dry-run` | 820 | 807 |
+| `brain today`; `brain digest`; `brain morning-brief` | 439; 541; 508 | 439; 522; 476 |
+| `topic list`; `view render`; `status` | 413; 424; 566 | 351; 419; 565 |
+| tools `brain_board`, `brain_pulse`, `brain_topic` | 1496 | 1422 |
+| tool `brain_context` | 1503 | 1429 |
+| tool `brain_dream` | 1503 | 1481 |
+| tool `brain_note` | 1499 | 1425 |
+
+The figures of 39 hook routes were read again, and 312 readings of commands and tools; every pin equals its measured figure, and no pin stands above the one before.
+
+The comparison of the 724 load points, with the accepted lists of the four changes, names no file of the two boards that is not listed. Its remaining findings belong to the list of `dream-door`: one entry names the old place of `init-store.ts`, and eleven list a file that no longer arrives; one more of that kind stands in the list of `topics-door`.
+
+What the join changed in this module is held by tests: `missing-operation.test.ts` refuses a call without `viewWriterOf` and a relayed word without its operations; `renumber-store.test.ts` shows that a service whose configuration names another store goes on checking the brain it holds, holds a renumber back by the freeze of that brain's vault, and leaves its page for later.

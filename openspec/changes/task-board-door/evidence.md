@@ -109,3 +109,29 @@ Each was made alone in a disposable copy, and the named test or the gate failed.
 - The whole suite in four shards on the bun of the build: 44494 pass, 73 skip, 3 fail. The three were an importer list that did not know the door, a preview of the door tool that two constant imports held back, and a source of the dream the ownership list had not named. They are repaired, and their files with every test of the board, the pages, the view and the hooks pass: 4614, then the register of forwarding paths alone. The suite was not run again as a whole.
 - Types, lint, pack list, boundaries, load comparison, format, paths, catalog, links, mirrors and this specification: no finding. The bundle does not change.
 - No description or schema of a tool changed, so the Python plugin tests were not run.
+
+## Together with the pulse board, the topics and the dream
+
+The merged tree was measured against the tree before the four doors, in fresh processes on one fixture with a card. No point loads more than before.
+
+| Point | Before | With both boards |
+| --- | --- | --- |
+| hook `pulse-reply` | 533 | 510 |
+| hook `pulse-session-end` | 525 | 500 |
+| hook `active-inject` | 841 | 821 |
+| hook `stop-log-guardrail` | 511 | 486 |
+| hook `view-render` | 487 | 482 |
+| hook `session-capture` | 497 | 490 |
+| hooks `pulse-gate`, `post-write-reminder` | 76; 84 | 76; 84 |
+| `brain board show`, `check`, `export` | 476 | 471 |
+| `brain pulse list`, `show`, `watch status` | 462 | 389 |
+| `brain pulse trigger run`, `trigger test` | 462 | 393 |
+| `brain dream --dry-run` | 820 | 807 |
+| `brain today`; `brain digest`; `brain morning-brief` | 439; 541; 508 | 439; 522; 476 |
+| `topic list`; `view render`; `status` | 413; 424; 566 | 351; 419; 565 |
+| tools `brain_board`, `brain_pulse`, `brain_topic` | 1496 | 1422 |
+| tool `brain_context` | 1503 | 1429 |
+| tool `brain_dream` | 1503 | 1481 |
+| tool `brain_note` | 1499 | 1425 |
+
+The board gives the pulse board the group `quotes`, and the door test pins its two files and three members. `board-dream-work.ts` no longer arrives at eight points of `accepted-loads.json`, so their entries are gone; the opener of the topics arrives at the command of the board, which loads the operations of a milestone before the action.

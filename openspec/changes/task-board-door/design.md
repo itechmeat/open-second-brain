@@ -234,19 +234,22 @@ No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` o
 
 `store partition leave` keeps its edge to `departure.ts`: a leave that succeeds would load two files more through the door than on the base (M), because the door brings its constants as well.
 
+With the topics and the pulse board declared as well, every point of the table is lower again or equal (M): the command of the board 471, `active-inject` 821, the tool of the board 1422; `evidence.md` holds the comparison with the tree before the doors.
+
 The door is admitted by rule D6. `open.ts`, `board-store.ts` and `board-dream-work.ts` are not, so `accepted-loads.json` names them for each point. One further file stands there: the reader of a repository at `src/mcp/dream-executor.ts`, whose host record names it; only the server loads that file, and it held the reader before. The `route` figures of the files a group loads are the closures below, each loaded at the call and none at a start:
 
 | File behind the door | Closure |
 | --- | --- |
-| `actions.ts` | 295 |
-| `capture.ts` | 270 |
-| `dream-reads.ts` | 292 |
+| `actions.ts` | 288 |
+| `capture.ts` | 265 |
+| `dream-reads.ts` | 284 |
 | `export.ts` | 25 |
 | `index.ts` | 3 |
 | `machine-settings.ts` | 1 |
-| `project-resolver.ts` | 185 |
+| `intake.ts`; `provenance.ts` | 201; 128 |
+| `project-resolver.ts` | 180 |
 | `quiet-notice-day.ts` | 124 |
-| `session-block.ts` | 185 |
+| `session-block.ts` | 180 |
 
 ## Decision 7. The door
 

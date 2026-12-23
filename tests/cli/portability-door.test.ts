@@ -166,7 +166,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "json"],
     opens: true,
-    pin: 347,
+    pin: 338,
     base: 367,
   },
   {
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "llms-txt"],
     opens: true,
-    pin: 347,
+    pin: 338,
     base: 367,
   },
   {
@@ -188,7 +188,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 361,
+    pin: 352,
     base: 410,
   },
   {
@@ -222,7 +222,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 427,
+    pin: 422,
     base: 448,
   },
   {
@@ -234,7 +234,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "graph-export"],
     opens: true,
-    pin: 313,
+    pin: 304,
     base: 327,
   },
   {
@@ -263,7 +263,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "graph-import", under(f, "graph.json"), "--json"];
     },
     opens: true,
-    pin: 364,
+    pin: 362,
     base: 406,
   },
   {
@@ -279,7 +279,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "okf-export", "--out", under(f, "okf")],
     opens: true,
-    pin: 329,
+    pin: 324,
     base: 342,
   },
   {
@@ -323,7 +323,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "knowledge-pack", "list", "--json"],
     opens: true,
-    pin: 398,
+    pin: 389,
     base: 488,
   },
   {
@@ -358,7 +358,7 @@ const ROUTES: ReadonlyArray<Route> = [
       ...["--out", under(f, "pack"), "--json"],
     ],
     opens: true,
-    pin: 413,
+    pin: 408,
     base: 488,
   },
   {
@@ -373,7 +373,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "preview", await packOf(f, run)],
     opens: true,
-    pin: 413,
+    pin: 404,
     base: 488,
   },
   {
@@ -388,7 +388,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "install", await packOf(f, run)],
     opens: true,
-    pin: 471,
+    pin: 466,
     base: 513,
   },
   {
@@ -423,7 +423,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 460,
+    pin: 456,
     base: 488,
   },
   {
@@ -441,7 +441,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "list", "--json"],
     opens: true,
-    pin: 309,
+    pin: 300,
     base: 319,
   },
   {
@@ -465,7 +465,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "status", "--json"],
     opens: true,
-    pin: 309,
+    pin: 300,
     base: 319,
   },
   {
@@ -481,7 +481,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "source", "list", "--json"],
     opens: true,
-    pin: 309,
+    pin: 300,
     base: 320,
   },
   {
@@ -493,7 +493,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "sources", "--json"],
     opens: true,
-    pin: 336,
+    pin: 327,
     base: 347,
   },
   {
@@ -508,7 +508,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 958,
+    pin: 919,
     base: 1111,
   },
   {
@@ -525,7 +525,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "codec", "--compress", "--in", under(f, "codec.txt")];
     },
     opens: false,
-    pin: 307,
+    pin: 298,
     base: 320,
   },
   {
@@ -538,7 +538,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "profile", "list", "--json"],
     opens: true,
-    pin: 314,
+    pin: 305,
     base: 327,
   },
   {
@@ -552,7 +552,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "map", "--json"],
     opens: false,
-    pin: 363,
+    pin: 361,
     base: 409,
   },
 ];
