@@ -56,6 +56,7 @@ import {
 } from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
 import { memorySource, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
@@ -124,10 +125,36 @@ export function recordedRefShown(
   readable: ReadablePredicate,
   refs: Pick<ArtifactRefView, "visible">,
 ): (ref: string) => boolean {
-  return (ref) =>
-    readable(ref) ||
-    namesNoPage(vault, ref) ||
-    (spelledPathIsGone(vault, ref) && refs.visible(ref));
+  const judged = new Map<string, boolean>();
+  const shown = (ref: string): boolean => {
+    let answer = judged.get(ref);
+    if (answer === undefined) {
+      answer =
+        readable(ref) ||
+        namesNoPage(vault, ref) ||
+        (spelledPathIsGone(vault, ref) && refs.visible(ref));
+      judged.set(ref, answer);
+    }
+    return answer;
+  };
+  return (ref) => shown(ref) && notePathsOf(ref).every(shown);
+}
+
+/** What a reference names, without the brackets, the label and the anchor of a link. */
+export function bareReference(ref: string): string {
+  return stripWikilinkDecoration(ref.trim().replace(/^\[\[(.*)\]\]$/su, "$1"));
+}
+
+/**
+ * The note files a reference without an extension may stand for beside what
+ * it resolves to: a bare name is taken for an id, which a note at the root
+ * of the vault has none of.
+ */
+function notePathsOf(ref: string): string[] {
+  const bare = bareReference(ref);
+  return [...new Set([ref, bare])]
+    .filter((name) => name !== "" && !name.startsWith("[[") && !name.endsWith(".md"))
+    .map((name) => `${name}.md`);
 }
 
 /** {@link pathIsGone}, answering no for a path that cannot be asked about. */

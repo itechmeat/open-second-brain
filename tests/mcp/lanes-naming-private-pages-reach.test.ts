@@ -104,17 +104,18 @@ describe("a pledge and the pages it names", () => {
     expect(readFileSync(path, "utf8")).toBe(before);
   });
 
-  test.each(["Notes/closed", '"[[Notes/closed.md]]"'])(
-    "a source spelled %s names the same page",
-    async (source) => {
-      const spelled = { "Brain/pledges/send-recap.md": pledge("Send recap", source, QUOTE, []) };
-      pair = privateEntryPair({}, { "Notes/closed.md": notePage(QUOTE), ...spelled });
-      const args = { operation: "list" };
-      expect(await answerOf(pair.withEntry, "brain_pledge", args)).toContain("send-recap");
-      reserve(pair.withEntry, "Notes/closed.md");
-      expect(await answerOf(pair.withEntry, "brain_pledge", args)).not.toContain("send-recap");
-    },
-  );
+  test.each([
+    ["Notes/closed", "Notes/closed.md"],
+    ['"[[Notes/closed.md]]"', "Notes/closed.md"],
+    ['"[[closed]]"', "closed.md"],
+  ])("a source spelled %s names the page %s", async (source, rel) => {
+    const spelled = { "Brain/pledges/send-recap.md": pledge("Send recap", source, QUOTE, []) };
+    pair = privateEntryPair({}, { [rel]: notePage(QUOTE), ...spelled });
+    const args = { operation: "list" };
+    expect(await answerOf(pair.withEntry, "brain_pledge", args)).toContain("send-recap");
+    reserve(pair.withEntry, rel);
+    expect(await answerOf(pair.withEntry, "brain_pledge", args)).not.toContain("send-recap");
+  });
 
   test("the today view leaves it out too", async () => {
     pair = privateEntryPair({}, { "Notes/closed.md": notePage(QUOTE), ...quoting });
@@ -228,9 +229,35 @@ describe("a tension named by the ids its notes declare", () => {
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
-    "an id nothing declares waits for a note no one can read",
+    "an id nothing declares waits for a folder no one can list",
     async () => {
       const { f, slug } = await detected("note-closed");
+      rmSync(join(f.vault, "Notes/closed.md"));
+      const shut = join(f.vault, "Shut");
+      mkdirSync(shut);
+      expect(await list(f)).toContain(slug);
+      chmodSync(shut, 0);
+      try {
+        expect(await list(f)).not.toContain(slug);
+      } finally {
+        chmodSync(shut, 0o700);
+      }
+    },
+  );
+
+  test("a withheld note whose id was read hides no other tension", async () => {
+    const { f, slug } = await detected("note-closed");
+    rmSync(join(f.vault, "Notes/closed.md"));
+    const aside =
+      "---\nid: note-aside\nvisibility: [private]\nabout: >\n  Folded text.\n---\nText.\n";
+    writeFileSync(join(f.vault, "Notes/aside.md"), aside);
+    expect(await list(f)).toContain(slug);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY).each(["note-closed", "closed-note.md"])(
+    "the id %s nothing declares waits for a note no one can read",
+    async (id) => {
+      const { f, slug } = await detected(id);
       expect(await list(f)).toContain(slug);
       rmSync(join(f.vault, "Notes/closed.md"));
       expect(await list(f)).toContain(slug);
@@ -279,6 +306,11 @@ describe("a recorded source spelled as an id or a link", () => {
     [
       "the page a retired rule had",
       "Brain/preferences/pref-closed.md",
+      "Brain/retired/ret-closed.md",
+    ],
+    [
+      "a heading of the page a retired rule had",
+      "Brain/preferences/pref-closed.md#Raw",
       "Brain/retired/ret-closed.md",
     ],
   ] as const;

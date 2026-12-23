@@ -42,6 +42,7 @@ import type { TemporalEvent } from "../../core/brain/temporal/types.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import {
+  bareReference,
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   recordedRefShown,
@@ -77,8 +78,8 @@ export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
 
 /** The preference id a source names bare, as a link or by its `Brain/` page, if any. */
 function preferenceIdOf(ref: string): string | undefined {
-  const path = posixRel(ref);
-  return extractId(path.startsWith(`${BRAIN_ROOT_REL}/`) ? posix.basename(path, ".md") : ref);
+  const path = posixRel(bareReference(ref));
+  return extractId(path.startsWith(`${BRAIN_ROOT_REL}/`) ? posix.basename(path, ".md") : path);
 }
 
 /**
