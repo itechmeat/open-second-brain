@@ -82,11 +82,19 @@ function passOptions(brain: Brain, now = NOW) {
 
 /** `value` as data, without the folders and the ids of one run. */
 function words(value: unknown, brain: Brain): string {
-  return (JSON.stringify(value) ?? "undefined")
-    .replaceAll(brain.store, "<store>")
-    .replaceAll(brain.vault, "<vault>")
-    .replaceAll(brain.configPath, "<config>")
-    .replaceAll(dirname(dirname(brain.configPath)), "<machine>")
+  let text = JSON.stringify(value) ?? "undefined";
+  const paths: ReadonlyArray<readonly [string, string]> = [
+    [brain.store, "<store>"],
+    [brain.vault, "<vault>"],
+    [brain.configPath, "<config>"],
+    [dirname(dirname(brain.configPath)), "<machine>"],
+  ];
+  for (const [path, label] of paths) {
+    // Inside JSON a Windows path doubles each backslash, so mask both forms.
+    const escaped = JSON.stringify(path).slice(1, -1);
+    text = text.replaceAll(escaped, label).replaceAll(path, label);
+  }
+  return text
     .replace(/\b\d{13}\.\d+\b/g, "<revision>")
     .replace(/\b[0-9A-HJKMNP-TV-Z]{26}\b/g, "<id>")
     .replace(/\b[0-9a-f]{16,64}\b/g, "<hash>")
