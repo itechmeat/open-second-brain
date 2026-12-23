@@ -35,7 +35,7 @@
  * removes the list the migration wrote.
  */
 
-import { resolveAutoLegacyRemoval } from "../../config.ts";
+import { machinePlace, resolveAutoLegacyRemoval } from "../../config.ts";
 import { relocationSurface } from "../../store-migration/relocation-surface.ts";
 import { pathPresent } from "../../vault-unexaminable.ts";
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
@@ -76,7 +76,7 @@ import type {
   StoreSideDoctorCheck,
 } from "./check.ts";
 import { withoutSeenRecording } from "../../store/seen-shards.ts";
-import { machinePlace } from "../../store/store-paths.ts";
+import { resolveConfiguredStoreRoot } from "../../store/store-paths.ts";
 import { processFacts } from "../../runtime/process-identity.ts";
 import { machineStateRoot } from "../../state/machine-state.ts";
 
@@ -170,7 +170,7 @@ function headOf(path: string, bytes: number): string {
  * other's completion record before it started (the sync window).
  */
 function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(machinePlace(ctx.configPath));
+  const store = migrationStoreHere(machinePlace(resolveConfiguredStoreRoot, ctx.configPath));
   if (store === null) return;
   const vaultId = readVaultIdentity(ctx.vault)?.vault_id ?? null;
   // Only completions still standing (a run a later rollback of its device
@@ -201,7 +201,7 @@ function doubleFirstFinding(ctx: DoctorCheckContext, out: DoctorFindings): void 
 
 /** The advice on the conflict copies this device's migration kept, once it switched. */
 function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(machinePlace(ctx.configPath));
+  const store = migrationStoreHere(machinePlace(resolveConfiguredStoreRoot, ctx.configPath));
   if (store === null || !deviceSwitchedHere(store, store.device)) return;
   const dir = migrationDir(store);
   const kept = readSyncCopiesArchive(dir);
@@ -239,7 +239,7 @@ function keptCopiesFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
 
 /** The two transition findings: devices still on the legacy layout, and a tree that came back. */
 function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const store = migrationStoreHere(machinePlace(ctx.configPath));
+  const store = migrationStoreHere(machinePlace(resolveConfiguredStoreRoot, ctx.configPath));
   if (store === null) return;
   const brain = join(ctx.vault, BRAIN_ROOT_REL);
   if (!pathPresent(ctx.vault, brain)) return;
@@ -278,7 +278,11 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
   // The devices the legacy shards name, as the transition pass counts
   // them, beside the cohort record: a device that joined after it still
   // writes the tree. Retired by silence is derived here, never recorded.
-  const cohort = cohortStatusHere(ctx.vault, machinePlace(ctx.configPath), ctx.now);
+  const cohort = cohortStatusHere(
+    ctx.vault,
+    machinePlace(resolveConfiguredStoreRoot, ctx.configPath),
+    ctx.now,
+  );
   if (cohort === null) return;
   const states = cohortStates(cohort);
   // The tree leaves on its own unless this machine turned that off
@@ -333,7 +337,9 @@ export const legacyLocalFilesCheck: StoreSideDoctorCheck = {
     // Only where the tree has left: with Brain/ there, the transition
     // findings speak, and the removal moves both folders together.
     if (pathPresent(ctx.vault, join(ctx.vault, BRAIN_ROOT_REL))) return;
-    const store = withoutSeenRecording(() => migrationStoreHere(machinePlace(ctx.configPath)));
+    const store = withoutSeenRecording(() =>
+      migrationStoreHere(machinePlace(resolveConfiguredStoreRoot, ctx.configPath)),
+    );
     if (store === null || !deviceSwitchedHere(store, store.device)) return;
     leftoverLocalFinding(ctx.vault, out, withholdsPrivate(ctx));
   },
@@ -494,7 +500,7 @@ export const STORE_LATE_WRITES_CODE = "store-late-writes";
  * marker that cannot be read is the store check's (`store-root-invalid`).
  */
 function relocationFinding(ctx: DoctorCheckContext, out: DoctorFindings): void {
-  const surface = relocationSurface(machinePlace(ctx.configPath));
+  const surface = relocationSurface(machinePlace(resolveConfiguredStoreRoot, ctx.configPath));
   if (surface?.code === "store_outside_vault") {
     out.issues.push({
       severity: "warning",
@@ -538,7 +544,7 @@ export const migrationCheck: DoctorCheck = {
     const auto = autoMigrationReport({
       vault: ctx.vault,
       at: {
-        ...machinePlace(ctx.configPath),
+        ...machinePlace(resolveConfiguredStoreRoot, ctx.configPath),
         ...processFacts(),
         stateRoot: machineStateRoot,
       },
@@ -558,7 +564,11 @@ export const migrationCheck: DoctorCheck = {
     if (!m.available) return;
     const steps = m.nextCommands.map((command) => `\`${command}\``).join(", then ");
     if (m.switched) {
-      if (interruptedSwitch(ownMigrationRunRead(machinePlace(ctx.configPath)))) {
+      if (
+        interruptedSwitch(
+          ownMigrationRunRead(machinePlace(resolveConfiguredStoreRoot, ctx.configPath)),
+        )
+      ) {
         out.uncertain.push({
           code: MIGRATION_AVAILABLE_CODE,
           path: brain,

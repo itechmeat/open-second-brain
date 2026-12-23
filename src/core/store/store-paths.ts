@@ -28,17 +28,7 @@
 import { existsSync, lstatSync, statSync } from "node:fs";
 import { isAbsolute, join, normalize, posix, resolve, win32 } from "node:path";
 
-import {
-  autoLegacyRemovalSetting,
-  autoStoreMigrationSetting,
-  defaultConfigPath,
-  describeAutoStoreMigrationProblem,
-  discoverConfig,
-  readDeviceId,
-  resolveAgentName,
-  resolveDeviceId,
-  resolveVault,
-} from "../config.ts";
+import { defaultConfigPath, discoverConfig, resolveVault } from "../config.ts";
 import { isPathInside, isPathInsideResolved, resolveLinks, stampKey } from "../fs/index.ts";
 
 export { isPathInside, isPathInsideResolved };
@@ -51,7 +41,6 @@ import {
 } from "../runtime/platform-dirs.ts";
 import {
   DUAL_WRITE_STATUS_FILE,
-  FALLBACK_AGENT_NAME,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
   STORE_RELOCATED_FILE,
@@ -403,37 +392,6 @@ export interface MachinePlace {
   readonly autoMigration: () => { readonly enabled: boolean; readonly problem: string | null };
   /** Whether the legacy tree may leave the vault on its own. */
   readonly autoLegacyRemoval: () => boolean;
-}
-
-/** This process's machine, by the machine config at `configPath` (default: the resolved one). */
-export function machinePlace(configPath?: string): MachinePlace {
-  const dirs = processDirsEnv();
-  return {
-    dirs,
-    configPath: configPath ?? defaultConfigPath(),
-    vault: () => resolveVault(configPath),
-    device: () => {
-      try {
-        return resolveDeviceId();
-      } catch {
-        return "";
-      }
-    },
-    recordedDevice: () => readDeviceId(configPath),
-    agent: () => {
-      try {
-        return resolveAgentName(configPath);
-      } catch {
-        return FALLBACK_AGENT_NAME;
-      }
-    },
-    storeLocation: (vault) => resolveConfiguredStoreRoot(configPath, vault, dirs),
-    autoMigration: () => {
-      const setting = autoStoreMigrationSetting(configPath);
-      return { enabled: setting.enabled, problem: describeAutoStoreMigrationProblem(setting) };
-    },
-    autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
-  };
 }
 
 /**

@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 import {
+  machinePlace,
   readDeviceId,
   resolveAgentName,
   resolveDeviceId,
@@ -38,7 +39,7 @@ import { processAlive } from "../../src/core/runtime/process-alive.ts";
 import { processFacts, processStartIdentity } from "../../src/core/runtime/process-identity.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { machineStateRoot } from "../../src/core/state/machine-state.ts";
-import { machinePlace, resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
+import { resolveConfiguredStoreRoot } from "../../src/core/store/store-paths.ts";
 import { permissionWarningSinkFor } from "../../src/core/runtime/permission-warnings.ts";
 import { readProceduralState } from "../../src/core/surface/procedural-graph.ts";
 
@@ -148,7 +149,7 @@ describe("the machine and the process a caller composes", () => {
     const configPath = join(dir, "config.yaml");
     const store = join(dir, "store");
     writeFileSync(configPath, `vault: ${join(dir, "vault")}\nstore_root: ${store}\n`);
-    const at = machinePlace(configPath);
+    const at = machinePlace(resolveConfiguredStoreRoot, configPath);
     expect(at.dirs).toEqual(processDirsEnv());
     expect(at.configPath).toBe(configPath);
     expect(at.vault()).toBe(resolveVault(configPath));

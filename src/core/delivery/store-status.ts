@@ -35,7 +35,8 @@ import { readTopicPlanOutcome, topicPlanOutcomeAtReach } from "../topics/plan-ou
 import { describeViewTarget } from "./store-location.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import { MissingOperationError, type PlatformDirsEnv } from "../paths/index.ts";
-import { machinePlace } from "../store/store-paths.ts";
+import { machinePlace } from "../config.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
 
@@ -84,7 +85,7 @@ function indexBlock(
  * when there is nothing to say.
  */
 function relocationBlock(configPath: string | undefined): Record<string, unknown> | null {
-  const surface = relocationSurface(machinePlace(configPath));
+  const surface = relocationSurface(machinePlace(resolveConfiguredStoreRoot, configPath));
   if (surface === null) return null;
   return {
     state: surface.code,
@@ -121,7 +122,7 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
             autoMigrationReport({
               vault: source.vault,
               at: {
-                ...machinePlace(configPath),
+                ...machinePlace(resolveConfiguredStoreRoot, configPath),
                 ...processFacts(),
                 stateRoot: machineStateRoot,
               },
@@ -133,7 +134,7 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
     // vault still holds the legacy tree.
     cohort: cohortStatusHere(
       source.vault,
-      machinePlace(source.configPath ?? undefined),
+      machinePlace(resolveConfiguredStoreRoot, source.configPath ?? undefined),
       new Date(),
     ),
     // The store's move into the vault (patch 2.0.1): a store outside the

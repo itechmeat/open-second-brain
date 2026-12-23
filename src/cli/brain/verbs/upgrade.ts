@@ -32,7 +32,8 @@ import {
   recordSelfHealUpgradeFailure,
   type SelfHealUpgradeFailure,
 } from "../../../core/maintenance/self-heal-upgrade-state.ts";
-import { machinePlace } from "../../../core/store/store-paths.ts";
+import { machinePlace } from "../../../core/config.ts";
+import { resolveConfiguredStoreRoot } from "../../../core/store/store-paths.ts";
 import { processFacts } from "../../../core/runtime/process-identity.ts";
 import { machineStateRoot } from "../../../core/state/machine-state.ts";
 
@@ -129,7 +130,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   // that is a refusal (exit 1, `ok: false`); asked to look, it is the
   // answer (exit 0, `ok: true`), so the exit code and `ok` always agree.
   const site = {
-    ...machinePlace(config),
+    ...machinePlace(resolveConfiguredStoreRoot, config),
     ...processFacts(),
     stateRoot: machineStateRoot,
   };

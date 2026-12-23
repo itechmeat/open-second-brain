@@ -1,7 +1,7 @@
 /**
  * Where the store migration works and which process does it, as every entry
  * point takes them from its caller. Types only: the values are composed by
- * the caller (`machinePlace` of storage, `processFacts` of the runtime,
+ * the caller (`machinePlace` of the configuration, `processFacts` of the runtime,
  * `machineStateRoot`), and no file of this unit imports a composer. Each
  * function declares a `Pick` of what it reads.
  */

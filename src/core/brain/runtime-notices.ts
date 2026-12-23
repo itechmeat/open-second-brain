@@ -66,7 +66,8 @@ import {
   MissingOperationError,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
-import { machinePlace } from "../store/store-paths.ts";
+import { machinePlace } from "../config.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
 import type { GatherPlace, StatePlace } from "../store-migration/place.ts";
@@ -264,7 +265,7 @@ function collectRuntimeNoticesJudged(
   // a day (`pickUpdateLine`), so an update is told in one plain line.
   const update: UpdateLine[] = [];
   const here = {
-    ...machinePlace(configPath),
+    ...machinePlace(resolveConfiguredStoreRoot, configPath),
     ...processFacts(),
     stateRoot: machineStateRoot,
   };

@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { atomicWriteText, sleepSync } from "./fs-atomic.ts";
-import { processDirsEnv } from "./runtime/platform-dirs.ts";
+import { processDirsEnv, type PlatformDirsEnv } from "./runtime/platform-dirs.ts";
 import { isSecretReferenceValue, SecretReferenceError } from "./brain/secrets/secret-ref.ts";
 import {
   resolveAgentNameWith,
@@ -52,7 +52,11 @@ import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
 import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";
-import { STORE_DUAL_WRITE_CONFIG_KEY, STORE_DUAL_WRITE_ENV } from "./store/constants.ts";
+import {
+  FALLBACK_AGENT_NAME,
+  STORE_DUAL_WRITE_CONFIG_KEY,
+  STORE_DUAL_WRITE_ENV,
+} from "./store/constants.ts";
 import type { ConfigDiscovery } from "./types.ts";
 import { lockDirSync } from "./fs-lock.ts";
 
@@ -2513,4 +2517,48 @@ export function resolveSkillRewriteJudgeCmd(configPath?: string): string | undef
   const env = process.env[SKILL_REWRITE_JUDGE_CMD_ENV_KEY]?.trim();
   const raw = env || discoverConfig(configPath).data[SKILL_REWRITE_JUDGE_CMD_CONFIG_KEY]?.trim();
   return raw !== undefined && raw !== "" ? raw : undefined;
+}
+
+/**
+ * This process's machine as storage and the store migration take it from
+ * their caller (`MachinePlace` of `store/store-paths.ts`), by the machine
+ * config at `configPath` (default: the resolved one). `storeRoot` finds the
+ * store root of a configuration; the caller hands it over, because storage
+ * is not reached from here.
+ */
+export function machinePlace<Root>(
+  storeRoot: (
+    configPath: string | undefined,
+    vault: string | null | undefined,
+    dirs: PlatformDirsEnv,
+  ) => Root,
+  configPath?: string,
+) {
+  const dirs = processDirsEnv();
+  return {
+    dirs,
+    configPath: configPath ?? defaultConfigPath(),
+    vault: () => resolveVault(configPath),
+    device: () => {
+      try {
+        return resolveDeviceId();
+      } catch {
+        return "";
+      }
+    },
+    recordedDevice: () => readDeviceId(configPath),
+    agent: () => {
+      try {
+        return resolveAgentName(configPath);
+      } catch {
+        return FALLBACK_AGENT_NAME;
+      }
+    },
+    storeLocation: (vault?: string | null) => storeRoot(configPath, vault, dirs),
+    autoMigration: () => {
+      const setting = autoStoreMigrationSetting(configPath);
+      return { enabled: setting.enabled, problem: describeAutoStoreMigrationProblem(setting) };
+    },
+    autoLegacyRemoval: () => autoLegacyRemovalSetting(configPath).enabled,
+  };
 }

@@ -30,7 +30,7 @@ import {
 } from "../migration-gate.ts";
 import { Database } from "bun:sqlite";
 
-import { defaultConfigPath, resolveAutoLegacyRemoval } from "../config.ts";
+import { machinePlace, defaultConfigPath, resolveAutoLegacyRemoval } from "../config.ts";
 import {
   o2bCommand,
   spawnFreshenChild,
@@ -85,7 +85,7 @@ import {
   MissingOperationError,
   type PlatformDirsEnv,
 } from "../paths/index.ts";
-import { machinePlace } from "../store/store-paths.ts";
+import { resolveConfiguredStoreRoot } from "../store/store-paths.ts";
 import { processFacts } from "../runtime/process-identity.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
 import type { MigrationSite, StatePlace } from "../store-migration/place.ts";
@@ -290,7 +290,11 @@ function workerEnvironment(configPath?: string): NodeJS.ProcessEnv {
 
 /** This machine and this process, as the store migration takes them. */
 function migrationSiteOf(configPath: string | undefined): MigrationSite {
-  return { ...machinePlace(configPath), ...processFacts(), stateRoot: machineStateRoot };
+  return {
+    ...machinePlace(resolveConfiguredStoreRoot, configPath),
+    ...processFacts(),
+    stateRoot: machineStateRoot,
+  };
 }
 
 /**
