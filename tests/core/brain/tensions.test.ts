@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import type { NoteContradictionFinding } from "../../../src/core/paths/index.ts";
 import { parseLogDay } from "../../../src/core/brain/log.ts";
@@ -321,3 +321,24 @@ describe("a tension page that is there and does not read as a tension", () => {
     ).toBe(false);
   });
 });
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a pass over a page that cannot be read says which one and writes nothing",
+  () => {
+    const { path, slug } = persistTension(vault, finding(), { resolveAgentName }).record;
+    const notes = [
+      { id: "aa-wrap", text: "Always wrap lines at eighty columns." },
+      { id: "ab-wrap", text: "Never wrap lines at eighty columns." },
+      ...TABS,
+    ];
+    chmodSync(path, 0o000);
+    try {
+      expect(() => detectTensions(vault, notes, { resolveAgentName, jaccard: 0.3 })).toThrow(
+        TensionError,
+      );
+    } finally {
+      chmodSync(path, 0o600);
+    }
+    expect(readdirSync(dirname(path))).toEqual([`tension-${slug}.md`]);
+  },
+);

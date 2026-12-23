@@ -34,7 +34,7 @@ import { sanitiseTextField } from "../redactor.ts";
 import { strictestVisibility } from "../graph/visibility.ts";
 import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import type { FrontmatterMap } from "../types.ts";
-import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
+import { HeldPageUnreadableError, keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import {
   detectNoteContradictions,
   type DetectNoteContradictionsOptions,
@@ -603,6 +603,20 @@ export function detectTensions(
     vault,
     findings.map((finding) => tensionPath(vault, tensionSlug(finding))),
   );
+  // Every page is read before the first is written: one that is there and
+  // cannot be read stops the pass with nothing half written.
+  for (const finding of findings) {
+    const slug = tensionSlug(finding);
+    try {
+      readLanePageToReplace(vault, tensionPath(vault, slug));
+    } catch (err) {
+      if (!(err instanceof HeldPageUnreadableError)) throw err;
+      throw new TensionError(
+        `the page of tension ${slug} is there and cannot be read, so nothing was written`,
+        { cause: err },
+      );
+    }
+  }
   const records: TensionRecord[] = [];
   let created = 0;
   let updated = 0;
