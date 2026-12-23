@@ -627,8 +627,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpTool,
     category: C.covered,
     reason:
-      "resolveLogEventTraces (core/audit/event-trace.ts) takes the handler's " +
-      "reachView(ctx.vault, contextReach(ctx)) as its view option and drops, before the limit " +
+      "resolveLogEventTraces (core/audit/event-trace.ts) takes the handler's owner scope and " +
+      "reachView(ctx.vault, contextReach(ctx)) as its required view and drops, before the limit " +
       "and the totals, every event whose artifacts or body strings name a page the caller may " +
       "not read at its reach, and every attached trace whose handoff reference it hides; a " +
       "dream shared with a withheld record is kept with its readable transitions only " +
