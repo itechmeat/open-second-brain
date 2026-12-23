@@ -128,7 +128,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/read/read-view.ts | domain | * | core/dream | unit-declared:core/dream | Time-window read view; keeps an ambient view |
 | src/core/store/read/shards-from.ts | portable | * | core/store-engine | file-gone | Generic offsets and prefix digests; replay supplies its byte boundaries |
 | src/core/store/read/signals.ts | domain | * | core/store-engine | file-gone | Typed read of signals; storage folds the file itself for its digests and entity reads |
-| src/core/store/read/store-entities.ts | host | configuredStore | core/runtime | symbols-gone | Configured store lookup |
+| src/core/store/read/store-entities.ts | host | configuredStore, lookAtConfiguredStore | core/runtime | symbols-gone | Configured store lookup |
 | src/core/store/read/store-entities.ts | domain | HeldEntities, StoreEntities, StoreEntitiesOptions, StorePreference, StoreReadLimit, StoreSignal, countersAtReach, countersForShared, holdStoreEntities, readEntitiesOf, readStoreEntities | core/store-engine | symbols-gone | Counters at the caller reach; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/stream-read.ts | compatibility | * | core/store-engine | file-gone | Legacy stream reader; records seen shards and own-append evidence |
 | src/core/store/read/viewed-read.ts | domain | * | core/dream | unit-declared:core/dream | Stream read under a time-window view; keeps a cache |
