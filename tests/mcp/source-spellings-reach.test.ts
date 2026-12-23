@@ -113,16 +113,19 @@ const absolute = (f: ReachLogFixture, rel: string): ReadonlyArray<Ref> => [
 ];
 
 const HIDDEN = [
-  ...spellings("live-priv", "Top priv", "decision-priv"),
+  ...spellings("live-priv", "Top priv", "decision-priv-key"),
   { id: "Notes/C# Top priv.md" },
 ];
-const OPEN = [...spellings("live-pub", "Top pub", "decision-pub"), { id: "Notes/C# Top pub.md" }];
+const OPEN = [
+  ...spellings("live-pub", "Top pub", "decision-pub-key"),
+  { id: "Notes/C# Top pub.md" },
+];
 
 describe("the page a source resolves to decides, whatever its spelling", () => {
   test("a private page hides the entry, a public one does not", async () => {
     pair = privateEntryPair(
-      PAGES("live-pub", "Top pub", "decision-pub", false),
-      PAGES("live-priv", "Top priv", "decision-priv", true),
+      PAGES("live-pub", "Top pub", "decision-pub-key", false),
+      PAGES("live-priv", "Top priv", "decision-priv-key", true),
     );
     const f = pair.withEntry;
     const open = [...OPEN, ...absolute(f, "Notes/live-pub.md")];
@@ -133,9 +136,9 @@ describe("the page a source resolves to decides, whatever its spelling", () => {
   });
 
   test("a deleted private page still hides it, but for a bare word and a path that is no link", async () => {
-    pair = privateEntryPair({}, PAGES("live-priv", "Top priv", "decision-priv", true));
+    pair = privateEntryPair({}, PAGES("live-priv", "Top priv", "decision-priv-key", true));
     record(pair.withEntry, HIDDEN);
-    for (const rel of Object.keys(PAGES("live-priv", "Top priv", "decision-priv", true))) {
+    for (const rel of Object.keys(PAGES("live-priv", "Top priv", "decision-priv-key", true))) {
       rmSync(join(pair.withEntry.vault, rel));
     }
     expect(await shownOf(pair.withEntry, HIDDEN)).toEqual(["Notes/live-priv", "live-priv"]);
@@ -208,9 +211,147 @@ test("a source that names no page of the brain hides nothing", async () => {
     { id: "https://example.com/call.md" },
     { id: "Notes/tabs-applied" },
     { id: "Notes" },
+    { id: "src-main" },
+    { id: "decision-tree" },
+    { id: "ent-1" },
   ];
   record(pair.withEntry, refs);
   expect(await shownOf(pair.withEntry, refs)).toEqual(refs.map((ref) => ref.id));
+});
+
+const LABELS = [
+  "session",
+  "session_turn",
+  "turn_range",
+  "session_import",
+  "session_lifecycle",
+  "continuity_record",
+  "write_session",
+  "context_pack",
+  "dream_stage",
+];
+
+describe("a loose spelling of a page that is there", () => {
+  const loose = (f: ReachLogFixture, folder: string, note: string, rule: string) => {
+    const path = `${folder}/sub/${note}`;
+    const vault = basename(f.vault);
+    return [
+      path.toLowerCase(),
+      path.toUpperCase(),
+      `sub/${note}`,
+      `/${path}.md`,
+      `/${path}`,
+      `~/${vault}/${path}.md`,
+      `/Users/ann/${vault}/${path}.md`,
+      `C:\\Users\\ann\\${vault}\\${path.replaceAll("/", "\\")}.md`,
+      `file://${join(f.vault, path)}.md`,
+      `file:///home/ann/${vault}/${encodeURIComponent(path)}.md`,
+      `obsidian://open?vault=${vault}&file=${encodeURIComponent(path)}`,
+      `obsidian://open?path=${encodeURIComponent(join(f.vault, path))}.md`,
+      `obsidian://${`vault/${vault}`}/${path}`,
+      encodeURIComponent(path),
+      `${encodeURIComponent(path)}.md`,
+      `${path}^b1`,
+      `"${path}"`,
+      `'${path}.md'`,
+      `\u201c${path}\u201d`,
+      `<${path}>`,
+      `\`${path}.md\``,
+      `${path}.md (lines 3-5)`,
+      `${path}.md: 10`,
+      `${path}.md, line 10`,
+      `${path} (lines 3-5)`,
+      `${path}: 10`,
+      `PREF-${rule.toUpperCase()}`,
+      `brain/retired/ret-${rule}`,
+      `brain/preferences/pref-${rule}.md`,
+    ];
+  };
+
+  test("is judged by that page, with and without a label", async () => {
+    pair = privateEntryPair(
+      {
+        "Notes/sub/Open.md": notePage("Text."),
+        "Brain/retired/ret-open.md": preferencePage("ret-open"),
+      },
+      {
+        "Notes/sub/Closed.md": notePage("Text.", { reserved: true }),
+        "Brain/retired/ret-closed.md": preferencePage("ret-closed", { reserved: true }),
+      },
+    );
+    const f = pair.withEntry;
+    const closed = loose(f, "Notes", "Closed", "closed");
+    // One whose path has another case is a page that is gone, unless it is labelled.
+    const open = loose(f, "Notes", "Open", "open");
+    const refs = [...closed, ...open].flatMap((id) => [{ id }, { id, kind: "session" }]);
+    record(f, refs);
+    const shown = await shownOf(f, refs);
+    expect(shown.filter((id) => closed.includes(id))).toEqual([]);
+    expect(open.filter((id) => !shown.includes(id))).toEqual([]);
+    expect(await shownOf(f, refs, true)).toEqual(refs.map((ref) => ref.id));
+  });
+
+  test("names no page of the web and no note another path only ends like", async () => {
+    pair = privateEntryPair({}, { "Notes/closed.md": notePage("Text.", { reserved: true }) });
+    const f = pair.withEntry;
+    const refs = [
+      `https://example.com/${basename(f.vault)}/Notes/closed.md`,
+      "https://example.com/?file=Notes/closed.md",
+      "session:closed",
+      "/work/repo/Notes/closed.md",
+      "Other/closed",
+      "a call about closed",
+    ].map((id) => ({ id }));
+    record(f, refs);
+    expect(await shownOf(f, refs)).toEqual(refs.map((ref) => ref.id));
+  });
+});
+
+describe("a label that names no page excuses only a page that is not there", () => {
+  const PAGES_ASKED = ["Notes/closed.md", "Notes/open.md", "Notes/none.md"];
+  const vault = (): ReachLogFixture => {
+    pair = privateEntryPair(
+      { "Notes/open.md": notePage("Text.") },
+      { "Notes/closed.md": notePage("Text.", { reserved: true }) },
+    );
+    return pair.withEntry;
+  };
+
+  test("as the kind of a source", async () => {
+    const f = vault();
+    const refs = LABELS.flatMap((kind) => PAGES_ASKED.map((id) => ({ id, kind })));
+    record(f, refs);
+    expect(await shownOf(f, refs)).toEqual(
+      LABELS.flatMap(() => ["Notes/open.md", "Notes/none.md"]),
+    );
+    expect(await shownOf(f, refs, true)).toEqual(refs.map((ref) => ref.id));
+  });
+
+  test("as the handoff of a report, in the list and in the summary", async () => {
+    const f = vault();
+    const tool = "brain_generation_reports";
+    const handoffs = ["write_session", "context_pack", "dream_stage"].flatMap((handoff_kind) =>
+      PAGES_ASKED.map((ref) => ({ handoff_kind, ref })),
+    );
+    for (const handoff of handoffs) {
+      const args = { action: "record", enable: true, agent: "tester", prompt: "p", ...handoff };
+      await toolAnswer(f, tool, args, true);
+    }
+    for (const [local, pages] of [
+      [false, 2],
+      [true, 3],
+    ] as const) {
+      const list = await toolAnswer(f, tool, { action: "list", limit: 50 }, local);
+      expect(list.includes("Notes/closed.md")).toBe(local);
+      expect(list).toContain("Notes/none.md");
+      const summary = await toolAnswer(f, tool, { action: "summary" }, local);
+      expect(JSON.parse(summary).by_handoff_kind).toEqual({
+        context_pack: pages,
+        dream_stage: pages,
+        write_session: pages,
+      });
+    }
+  });
 });
 
 test("a commitment captured from a session with a file name is foreseen", async () => {

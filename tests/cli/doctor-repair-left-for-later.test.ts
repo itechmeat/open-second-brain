@@ -2,11 +2,20 @@
  * `o2b brain doctor --repair --apply` on pages another process holds: the
  * fix the preview showed is named as left for a later run, in the text and
  * in the JSON, with the exit code of any run that repairs less than it
- * planned, and the next run makes it.
+ * planned, and the next run makes it. A fix whose write fails is named as
+ * failed, the others are made, and the command fails.
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,6 +23,7 @@ import { acquireLockSync } from "../../src/core/brain/sync-lockfile.ts";
 import { preferencePath } from "../../src/core/brain/paths.ts";
 import { openInstall } from "../../src/core/install/index.ts";
 import { preferencePage } from "../helpers/private-entry-pair.ts";
+import { CHMOD_CANNOT_DENY } from "../helpers/platform.ts";
 import { runCli } from "../helpers/run-cli.ts";
 
 const { bootstrapBrain } = await openInstall().brain();
@@ -91,3 +101,30 @@ test("a fix whose page is in use is named as left for a later run, which makes i
   expect(later.leftForLater).toBeUndefined();
   for (const page of pages) expect(existsSync(`${page}.lock`)).toBe(false);
 });
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "a fix whose write fails makes the command fail after the others are made",
+  async () => {
+    const run = pages[0]!;
+    chmodSync(run, 0o400);
+    const json = await repair("--apply", "--yes", "--json");
+    expect(json.returncode).toBe(1);
+    const outcome = JSON.parse(json.stdout);
+    expect(outcome.applied.map((f: { target: string }) => f.target)).toEqual([TARGETS[1]]);
+    expect(outcome.leftForLater).toHaveLength(1);
+    expect(outcome.leftForLater[0]).toMatchObject({ target: TARGETS[0], failed: true });
+
+    const text = await repair("--apply", "--yes");
+    expect(text.returncode).toBe(1);
+    expect(text.stdout).toContain("[failed, left for a later run] ");
+    expect(text.stderr).toContain("repair failed in part: 0 fixed");
+    expect(text.stdout).not.toContain("repair complete");
+
+    chmodSync(run, 0o600);
+    const later = await repair("--apply", "--yes", "--json");
+    expect(later.returncode).toBe(0);
+    expect(JSON.parse(later.stdout).applied.map((f: { target: string }) => f.target)).toEqual([
+      TARGETS[0],
+    ]);
+  },
+);

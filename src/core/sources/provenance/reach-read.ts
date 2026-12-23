@@ -9,7 +9,13 @@
 
 import { isAbsolute, join } from "node:path";
 
-import { parseFrontmatterWithNotices } from "../../vault.ts";
+import {
+  declaredNoteIds,
+  listVaultNotePaths,
+  parseFrontmatterWithNotices,
+  quotedNotes,
+  quotesReadable,
+} from "../../vault.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
 import { isBrainLogRel, isCompiledDigestRel } from "../../brain/paths.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
@@ -234,6 +240,10 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * be measured for it, and its body may name the same reserved ids a log
  * page does. Store records reach local callers only until the store has
  * per-record visibility of its own.
+ *
+ * A tension page is judged by the two notes it quotes as well
+ * ({@link quotedNotesReadable}), unless `asksQuotes` says that the caller asks
+ * about them itself.
  */
 export function isPathReadableAtReach(
   vault: string | null,
@@ -241,6 +251,7 @@ export function isPathReadableAtReach(
   reach: TransportReach,
   frontmatterCache: FrontmatterCache,
   indexedTags: ReadonlyArray<string> = [],
+  asksQuotes = false,
 ): boolean {
   if (vault !== null && !pathIsInside(join(vault, path), vault)) return false;
   if (
@@ -251,7 +262,60 @@ export function isPathReadableAtReach(
   }
   const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
   const tags = entry.unreadable ? UNMEASURABLE_VISIBILITY : remoteDenyVisibilityTokens(entry.meta);
-  return isRemotelyReadable(tags, reach) && isRemotelyReadable(indexedTags, reach);
+  return (
+    isRemotelyReadable(tags, reach) &&
+    isRemotelyReadable(indexedTags, reach) &&
+    (asksQuotes || quotedNotesReadable(vault, entry.meta, reach, frontmatterCache))
+  );
+}
+
+/**
+ * May a caller at `reach` read the notes a page with this frontmatter
+ * quotes? {@link quotesReadable} over the notes of `vault`; a page that
+ * quotes none is answered without a read.
+ */
+export function quotedNotesReadable(
+  vault: string | null,
+  meta: FrontmatterMap,
+  reach: TransportReach,
+  cache: FrontmatterCache,
+): boolean {
+  if (reach === TRANSPORT_REACH.local || quotedNotes(meta).length === 0) return true;
+  if (vault === null) return false;
+  return quotesReadable(
+    meta,
+    (rel) =>
+      quotedNotes(readCachedFrontmatterEntry(cache, vault, rel).meta).length === 0 &&
+      isPathReadableAtReach(vault, rel, reach, cache),
+    (id) => notesByDeclaredId(vault, cache).get(id) ?? [],
+  );
+}
+
+/** The notes of a vault by the `id:` they declare, read once per call (one cache) and vault. */
+const DECLARED_IDS = new WeakMap<
+  FrontmatterCache,
+  Map<string, ReadonlyMap<string, ReadonlyArray<string>>>
+>();
+
+function notesByDeclaredId(
+  vault: string,
+  cache: FrontmatterCache,
+): ReadonlyMap<string, ReadonlyArray<string>> {
+  let byVault = DECLARED_IDS.get(cache);
+  if (byVault === undefined) {
+    byVault = new Map();
+    DECLARED_IDS.set(cache, byVault);
+  }
+  const known = byVault.get(vault);
+  if (known !== undefined) return known;
+  const notes = declaredNoteIds(
+    listVaultNotePaths(vault, { skipFiles: [] }).map((rel) => ({
+      rel,
+      meta: readCachedFrontmatterEntry(cache, vault, rel).meta,
+    })),
+  );
+  byVault.set(vault, notes);
+  return notes;
 }
 
 /**

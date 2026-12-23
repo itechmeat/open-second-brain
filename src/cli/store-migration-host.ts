@@ -60,12 +60,6 @@ export async function removalOperations(): Promise<RemovalOperations> {
   };
 }
 
-/** The install unit's group that makes a store; its door is loaded where a store is made. */
-async function installStore() {
-  const { openInstall } = await import("../core/install/index.ts");
-  return openInstall().store();
-}
-
 /** What the import of the vault's settings files reads of policy and claims. */
 async function settingsImport(): Promise<SettingsImport> {
   const [{ openPolicy }, { openClaims }] = await Promise.all([
@@ -77,6 +71,12 @@ async function settingsImport(): Promise<SettingsImport> {
     openClaims().schemaPack(),
   ]);
   return { ...policy, STORE_SCHEMA_PACK_SOURCE, schemaRecordAttestation };
+}
+
+/** The install unit's group that makes a store; its door is loaded where a store is made. */
+async function installStore() {
+  const { openInstall } = await import("../core/install/index.ts");
+  return openInstall().store();
 }
 
 /** The record every host and entry route hands the migration. */

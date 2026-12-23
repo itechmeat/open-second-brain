@@ -139,17 +139,30 @@ export function carryFreezeToDevice(
  * still on the legacy layout. It becomes this machine's, unless this machine
  * is frozen already. `noted` is undefined for a migration of a release that
  * carried no freeze; then every freeze in the vault stands.
+ *
+ * `settled` are the markers a stopped run of the same rollback noted: the one
+ * it judged here, and the one of the snapshot its restore puts into the vault.
+ * Neither was set since, so neither is taken again. Returns the list with
+ * those of this run (`snapshotRoot` holds the extracted tree), to be noted
+ * before the restore.
  */
 export function keepLateFreeze(
   vault: string,
   migrationDir: string,
   device: string,
   noted: string | null | undefined,
-): void {
+  snapshotRoot: string,
+  settled: ReadonlyArray<string>,
+): ReadonlyArray<string> {
   const found = markerAt(vault);
-  if (found === null || printOf(found) === noted) return;
+  const print = printOf(found);
   const local = localRoot(migrationDir);
-  if (markerAt(local) === null) atomicWriteFileSync(markerIn(local), carried(found, device));
+  const late = print !== null && print !== noted && !settled.includes(print);
+  if (found !== null && late && markerAt(local) === null) {
+    atomicWriteFileSync(markerIn(local), carried(found, device));
+  }
+  const now = [print, printOf(markerAt(snapshotRoot))].filter((p) => p !== null);
+  return [...new Set([...settled, ...now])];
 }
 
 /**

@@ -5,7 +5,8 @@
  * machine where no repair pass ran yet.
  *
  *  - `content-repairs` (one line): the last pass, how many targets this
- *    release changed here, and any rule that is off;
+ *    release changed here, and any rule that is off. The count is told at
+ *    local reach alone: it covers both partitions;
  *  - `content-repairs-failing` (warning): a rule that failed and waits in
  *    its back-off, with its error. At local reach alone: the back-off does
  *    not record which partition the rule failed on;
@@ -57,7 +58,10 @@ export const repairsCheck: StoreSideDoctorCheck = {
         message:
           (last === undefined
             ? "content repairs have not run on this machine"
-            : `content repairs last ran ${last.at}; ${changed} target(s) changed by this release here`) +
+            : `content repairs last ran ${last.at}` +
+              (withholdsPrivate(ctx)
+                ? ""
+                : `; ${changed} target(s) changed by this release here`)) +
           `${offText}; o2b brain repair status shows the rules and the journal`,
       });
     }

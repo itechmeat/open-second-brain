@@ -4,7 +4,8 @@
  * be examined, it never makes either of them fail, and `unfreeze` lifts it
  * afterwards as before. A freeze that was lifted never comes back.
  */
-import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -16,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import {
   FREEZE_MARKER_UNREADABLE_REASON,
@@ -34,13 +35,18 @@ import {
   FREEZE_MARKER_REL,
   carryFreezeToDevice,
 } from "../../../src/core/store-migration/freeze-carry.ts";
-import { migrationDir, readMigrationState } from "../../../src/core/store-migration/journal.ts";
+import {
+  migrationDir,
+  readMigrationState,
+  ROLLBACK_STATE_FILE,
+} from "../../../src/core/store-migration/journal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { MIGRATION_STEP, runMigration, type MigrationHooks } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
+import { STOPPED, stopFs } from "./fixtures/stopped-fs.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -82,9 +88,9 @@ const OF_ANOTHER = `${JSON.stringify({
   device_id: "dev-b",
   reason: "from another machine",
 })}\n`;
-const setByAnother = (a: Machine): void => {
+const setByAnother = (a: Machine, text = OF_ANOTHER): void => {
   mkdirSync(dirname(vaultMarker(a)), { recursive: true });
-  writeFileSync(vaultMarker(a), OF_ANOTHER);
+  writeFileSync(vaultMarker(a), text);
 };
 const deviceMarker = (a: Machine): string =>
   join(migrationDir(a.store()), "local", ...FREEZE_MARKER_REL.split("/"));
@@ -327,6 +333,92 @@ describe("the rollback", () => {
     rollback(a.vault);
     expect(frozenFor(a)).toBeNull();
     expect(existsSync(deviceMarker(a))).toBe(false);
+  });
+});
+
+describe("a rollback stopped between its restore and the note of it, and run again", () => {
+  /** The tree is restored, its marker with it, and the run stops before it notes that. */
+  const stopAfterRestore = (a: Machine): void => {
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation(((
+      ...args: Parameters<typeof fs.renameSync>
+    ) => {
+      if (basename(String(args[1])) === ROLLBACK_STATE_FILE) throw new Error(STOPPED);
+      return real(...args);
+    }) as never);
+    try {
+      expect(() => rollback(a.vault)).toThrow(STOPPED);
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  /** Frozen when the snapshot is taken; `change` is what happens to that during the import. */
+  const migratedFrozen = async (change: (a: Machine) => void): Promise<Machine> => {
+    const a = machine();
+    await freeze(a, "in the snapshot");
+    migrate(a, { hooks: { beforeVerify: () => change(a) } });
+    return a;
+  };
+
+  test("a freeze lifted during the import stays lifted, however often it is stopped", async () => {
+    const a = await migratedFrozen((m) => rmSync(vaultMarker(m)));
+    for (let run = 0; run < 2; run++) {
+      stopAfterRestore(a);
+      // The snapshot's marker stands in the vault: what the next run has to tell apart.
+      expect(readFileSync(vaultMarker(a), "utf8")).toContain("in the snapshot");
+      expect(frozenFor(a)).toBeNull();
+    }
+    rollback(a.vault);
+    expect(frozenFor(a)).toBeNull();
+    expect(existsSync(vaultMarker(a))).toBe(false);
+  });
+
+  test("a freeze replaced during the import stands as the new one", async () => {
+    const a = await migratedFrozen(setByAnother);
+    stopAfterRestore(a);
+    rollback(a.vault);
+    expect(frozenFor(a)).toBe("from another machine");
+  });
+
+  for (const lifted of ["before the first run", "between the runs"]) {
+    test(`a freeze replaced during the import and lifted ${lifted} stays lifted`, async () => {
+      const a = await migratedFrozen(setByAnother);
+      if (lifted === "before the first run") {
+        await lift(a);
+        // The legacy tree still holds the marker the switch carried.
+        expect(existsSync(vaultMarker(a))).toBe(true);
+      }
+      stopAfterRestore(a);
+      if (lifted === "between the runs") await lift(a);
+      rollback(a.vault);
+      expect(frozenFor(a)).toBeNull();
+    });
+  }
+
+  test("a freeze the first run took from the vault, lifted between the runs, stays lifted", async () => {
+    // Stopped at the first change of the tree: the marker it took still stands there.
+    const a = machine();
+    migrate(a);
+    setByAnother(a);
+    const faults = stopFs(1, [join(a.vault, "Brain")]);
+    try {
+      expect(() => rollback(a.vault)).toThrow(STOPPED);
+    } finally {
+      faults.restore();
+    }
+    expect(existsSync(vaultMarker(a))).toBe(true);
+    expect(frozenFor(a)).toBe("from another machine");
+    await lift(a);
+    rollback(a.vault);
+    expect(frozenFor(a)).toBeNull();
+  });
+
+  test("a freeze another machine sets between the runs still counts", async () => {
+    const a = await migratedFrozen((m) => rmSync(vaultMarker(m)));
+    stopAfterRestore(a);
+    setByAnother(a);
+    rollback(a.vault);
+    expect(frozenFor(a)).toBe("from another machine");
   });
 });
 

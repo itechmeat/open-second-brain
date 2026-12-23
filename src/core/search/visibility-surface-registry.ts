@@ -667,9 +667,18 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "page or that names a page that cannot be found (recordedRefShown); a source is resolved in " +
       "every spelling (without its extension, with an alias or an anchor, a record id, a link " +
       "by name), and one that names no page, by its form or by the kind its record stores, " +
-      "reserves nothing. Two forms stay shown once their page is gone, because they cannot be " +
-      "told from the log's own names: a path without an extension and a bare name, neither " +
-      "written as a link.",
+      "reserves nothing. A kind excuses only a page that is gone, never one that is there and " +
+      "withheld. A looser reading, one for every lane (looseNames: another case, the end of a " +
+      "path, a leading slash, a path below the vault's folder, a file or obsidian address, " +
+      "percent escapes, quotes, angle brackets, a place after the name), withholds an entry " +
+      "when it finds a withheld note. What stays shown: a page that is there, named by its " +
+      "frontmatter alias as bare text or by a name inside a sentence, and one that is gone, " +
+      "named by a path without an extension, a bare name or a loose spelling, none of them a " +
+      "link, or by the bare id of a decision, a source or an entity with one word after its " +
+      "prefix. The price of the rule: a file of a repository named by a relative note path " +
+      "(docs/mcp.md, README.md) with no kind is withheld when no such page exists, because it " +
+      "cannot be told from a deleted note, and so are any other note file name (session.txt), a " +
+      "drive path of another system and a sentence that ends in a note path.",
   },
   {
     surface: "brain_pinned_context",
@@ -1071,9 +1080,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "vault-relative path, answering a withheld one as absent ('no tension') before any write. " +
       "A tension is judged by its two notes as they are now, too: one reserved after the " +
       "detection or gone since, named by its path or by the id it declares, takes the tension " +
-      "with it, and so does a subject that is neither a page nor an id a note declares. " +
-      "Residual: the tension page keeps the visibility it was written with for readers of " +
-      "pages, such as search.",
+      "with it, and so does a subject that is neither a page nor an id a note declares. The " +
+      "tension page keeps the visibility it was written with, so the readers of pages judge it " +
+      "by its two notes as well: root A and root C in isPathReadableAtReach " +
+      "(quotedNotesReadable), root B in listVaultPages. Residual: a page that is no tension " +
+      "and quotes another one is judged by its own fields alone.",
   },
   {
     surface: "brain_lifecycle",

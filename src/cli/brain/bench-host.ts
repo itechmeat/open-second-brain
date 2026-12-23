@@ -24,6 +24,7 @@ export async function benchHost(): Promise<BenchHost> {
   )
     .openSearch()
     .groups("recallTelemetry", "focus", "packStamp");
+  const { runJsonCommandBridge } = await import("../../core/reliability/command-bridge.ts");
   return {
     listAttentionFlows,
     evaluateAttentionFlow,
@@ -38,5 +39,6 @@ export async function benchHost(): Promise<BenchHost> {
     extractPreCompactRecords,
     decideRecallInject: (prompt, retriever, options) =>
       decideRecallInject(prompt, retriever, options),
+    runJudgeCommand: runJsonCommandBridge,
   };
 }

@@ -259,10 +259,12 @@ async function toolBrainTension(
     // A record-lane tool works with no vault: its pages are store records
     // then; detect alone reads the vault's notes and needs one.
     const vault = laneVault(ctx);
-    // The page's own rule, then the rule of the two notes it quotes.
+    // The page's own rule, then the rule of the two notes it quotes, in every
+    // spelling a page may hold.
+    const pageReadable = readableAtContextReachOrUndefined(ctx, true);
     const notesShown = action === "detect" ? undefined : await tensionNotesShown(ctx);
     const shown: TensionShown = (t) =>
-      (readable === undefined || readable(vaultRelative(t.path, vault))) &&
+      (pageReadable === undefined || pageReadable(vaultRelative(t.path, vault))) &&
       (notesShown === undefined || notesShown(t));
     const visible = (rows: ReadonlyArray<TensionRecord>): TensionRecord[] => rows.filter(shown);
 

@@ -244,6 +244,45 @@ test("a failing content repair is told at local reach alone", () => {
   expect(told(true)).toBe("");
 });
 
+test("the targets a repair changed are counted at local reach alone", () => {
+  const partitions = ["shared", "private"] as const;
+  const rule: RepairRule = {
+    id: "both-parts",
+    since: OPEN_SECOND_BRAIN_VERSION,
+    scope: "shared-store",
+    kind: "mechanical-safe",
+    cost: "background",
+    writes: { kinds: ["content-quarantine"], local: [] },
+    after: [],
+    reads: [{ stream: "events", kinds: ["preference-set"] }],
+    olderReaders: "a kind an older release does not know",
+    summary: "a rule of the tests",
+    detect: () =>
+      partitions.map((partition) => ({ target: `record:${partition}`, partition, detail: {} })),
+    plan: (found) => ({
+      records: found.map(({ target, partition }) => ({
+        target,
+        partition: partition!,
+        stream: "events" as const,
+        kind: "content-quarantine",
+        body: { authority: PRODUCT_AUTHORITY, target, quarantined: true, reason: "t" },
+      })),
+      moves: [],
+      work: [],
+    }),
+  };
+  runRepairWorker({ rules: [rule], render: () => {} });
+  const told = (withholdsPrivate: boolean): string => {
+    const out: DoctorFindings = { issues: [], uncertain: [] };
+    repairsCheck.run({ now: new Date(), withholdsPrivate } as never, out);
+    return out.uncertain.find((i) => i.code === "content-repairs")?.message ?? "";
+  };
+  expect(told(false)).toContain("; 2 target(s) changed by this release here;");
+  // The summary does not say which part of the store a target is in.
+  expect(told(true)).toContain("content repairs last ran ");
+  expect(told(true)).not.toContain("target(s)");
+});
+
 describe("withdrawal and convergence", () => {
   test("the owner withdraws a requirement with one command; the release does not publish it again", () => {
     const rule: RepairRule = {

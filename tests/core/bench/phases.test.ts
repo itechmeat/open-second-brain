@@ -37,6 +37,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { benchHost } from "../../../src/cli/brain/bench-host.ts";
+import type { BenchHost } from "../../../src/core/search/index.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 
 let runsDir: string;
@@ -691,6 +692,22 @@ describe("the integrity guards wired in", () => {
         resume: "..",
       }),
     ).rejects.toThrow(/all dots/);
+    expect(readdirSync(runsDir)).toEqual([]);
+  });
+
+  test("a host without the call of the judge command is refused by name before any run state exists", async () => {
+    const { runJudgeCommand: _left, ...host } = await benchHost();
+    await expect(
+      runMemoryBench({
+        searchOperations,
+        host: host as BenchHost,
+        backgroundBuild: hostReindexStartInput(),
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        fixture: FIXTURE,
+        runsDir,
+      }),
+    ).rejects.toThrow("runMemoryBench requires the policy operation runJudgeCommand");
     expect(readdirSync(runsDir)).toEqual([]);
   });
 
