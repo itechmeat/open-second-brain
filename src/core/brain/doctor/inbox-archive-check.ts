@@ -23,6 +23,8 @@
  * check down with it.
  */
 
+import { join } from "node:path";
+
 import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
 import { scanInboxForArchive } from "../../dream/dream-scan.ts";
@@ -61,9 +63,12 @@ export const inboxArchivableCheck: DoctorCheck = {
     const readable = readableBelowLocal(ctx);
     const counted = (path: string): boolean =>
       readable === undefined || readable(vaultRelative(path, ctx.vault));
+    const archived = brainDirs(ctx.vault).archived;
     const archivable = selectArchivableSignals(
       scan.signals.filter((signal) => counted(signal.path)),
-      scan.archivedNames,
+      readable === undefined
+        ? scan.archivedNames
+        : new Set([...scan.archivedNames].filter((name) => counted(join(archived, name)))),
       windowDays,
       nextWindowInstant(ctx.vault, ctx.now, ctx.configPath),
       new Date(),

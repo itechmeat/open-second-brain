@@ -41,7 +41,12 @@
  * quiet, the same absent/failed split every doctor sweep draws.
  */
 
-import { continuityLogDir, listContinuityRecords } from "../../audit/continuity/store.ts";
+import {
+  continuityLogDir,
+  continuityRecordIsPrivate,
+  listContinuityRecords,
+} from "../../audit/continuity/store.ts";
+import { rowPrivacyJudge } from "../../store/reference-privacy.ts";
 import type { ContinuityRecord, ContinuityRecordKind } from "../../audit/continuity/types.ts";
 import { sessionIdOf } from "../session-recall.ts";
 import type { DoctorIssue } from "../types.ts";
@@ -125,11 +130,12 @@ export const sessionIdentityCheck: DoctorCheck = {
     }
     const counts = new Map<string, number>();
     const belowLocal = withholdsPrivate(ctx);
+    const judge = rowPrivacyJudge(ctx.vault);
     for (const record of records) {
       // The count names no record, so a private one is left out of it.
-      if (belowLocal && record.private === true) continue;
       if (!CHECKED_KINDS.has(record.kind)) continue;
       if (sessionIdOf(record.payload) !== undefined) continue;
+      if (belowLocal && continuityRecordIsPrivate(record, judge)) continue;
       counts.set(record.kind, (counts.get(record.kind) ?? 0) + 1);
     }
     const dir = continuityLogDir(ctx.vault);

@@ -5,6 +5,8 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { utimesSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   notePage,
@@ -118,6 +120,31 @@ describe("brain_status counts only what the caller may read", () => {
       );
     });
   }
+
+  test("an old day file counts as stale by the events it holds", async () => {
+    const day = (date: string, id: string): string =>
+      `---\nkind: brain-log\ndate: ${date}\ntags: [brain, brain/log]\n---\n\n` +
+      `## 10:00:00Z - tombstone\n- preference: [[${id}]]\n- reason: done\n`;
+    pair = privateEntryPair(
+      { "Brain/log/2025-01-01.md": day("2025-01-01", "pref-shared") },
+      {
+        "Brain/preferences/pref-hidden.md": preferencePage("pref-hidden", { reserved }),
+        "Brain/log/2025-01-02.md": day("2025-01-02", "pref-hidden"),
+      },
+    );
+    const old = new Date("2025-01-03T00:00:00Z");
+    const stale = async (vault: PrivateEntryPair["withEntry"], local: boolean): Promise<number> => {
+      const answer = JSON.parse(await toolAnswer(vault, "brain_status", {}, local));
+      return answer.staleTotal;
+    };
+    const before = await stale(pair.withoutEntry, false);
+    utimesSync(join(pair.withEntry.vault, "Brain/log/2025-01-01.md"), old, old);
+    utimesSync(join(pair.withoutEntry.vault, "Brain/log/2025-01-01.md"), old, old);
+    utimesSync(join(pair.withEntry.vault, "Brain/log/2025-01-02.md"), old, old);
+    expect(await stale(pair.withoutEntry, false)).toBe(before + 1);
+    expect(await stale(pair.withEntry, false)).toBe(before + 1);
+    expect(await stale(pair.withEntry, true)).toBeGreaterThan(await stale(pair.withoutEntry, true));
+  });
 
   test("a readable record is still counted", async () => {
     pair = privateEntryPair(

@@ -23,6 +23,7 @@ import { applyRepair } from "../../core/brain/doctor/repair.ts";
 import { type DoctorIssueNaming } from "../../core/brain/policy/signals/naming.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
 import { NO_EXIT_KEY, noExitReasons } from "../../core/brain/doctor/exits.ts";
+import { logFileShown } from "../../core/delivery/status.ts";
 import { buildOperatorSnapshot } from "../../core/brain/temporal/operator-snapshot.ts";
 import { foldSemanticHealthVerdict } from "../../core/brain/doctor/health/reconcile.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
@@ -39,6 +40,7 @@ import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach, contextVault } from "../tool-contract.ts";
 import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdict.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
+import { vaultRelative } from "../../core/path-safety.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
@@ -263,6 +265,9 @@ async function toolBrainDoctor(
             env: callerEnv(),
             thresholdsPath: decisionThresholdsPathFor(callerEnv(), defaultConfigPath()),
             resolveSecret: resolveConfiguredSecret,
+            ...(readable !== undefined && reach !== TRANSPORT_REACH.local
+              ? { keep: (entity) => readable(vaultRelative(entity.path, vault)) }
+              : {}),
           },
           defaultConfigPath(),
         );
@@ -576,7 +581,13 @@ async function toolBrainStatus(
     // A page the caller may not read at its reach answers as an absent one.
     ...(readable !== undefined ? { readable } : {}),
     withholdsPrivate: bounded,
-    ...(bounded ? { ...logEntriesFor(findingView), visible: findingView.visible } : {}),
+    ...(bounded
+      ? {
+          ...logEntriesFor(findingView),
+          visible: findingView.visible,
+          logFileShown: (rel: string) => logFileShown(ctx.vault, rel, findingView),
+        }
+      : {}),
     ...(findingView.filtersNothing
       ? {}
       : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),

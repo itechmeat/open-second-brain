@@ -273,6 +273,12 @@ export interface BuildOperatorSnapshotOptions {
   readonly withholdsPrivate?: boolean;
   /** The form of one log entry the caller may see, or `null` for none, for the stale scan. */
   readonly entryAtReach?: LogEntryAtReach;
+  /**
+   * Whether the day-log file at this vault-relative path shows the caller
+   * something. Read only below local reach, where a file it does not vouch
+   * for is not counted as a stale one.
+   */
+  readonly logFileShown?: (rel: string) => boolean;
 }
 
 /**
@@ -419,9 +425,15 @@ async function buildOperatorSnapshotBody(
         ...(opts.entryAtReach !== undefined ? { entryAtReach: opts.entryAtReach } : {}),
       });
       const stale = findStaleEntries(index, vault, cfg, { now });
-      const rows = [...stale.stalePreferences, ...stale.staleSignals, ...stale.staleLogFiles];
+      const pages = [...stale.stalePreferences, ...stale.staleSignals];
+      // A day file is no page a reader may ask for, so `readable` refuses
+      // it: it counts by the events it holds.
+      const logFileShown = opts.logFileShown;
       staleTotal =
-        readable === undefined ? rows.length : rows.filter((row) => readable(row.path)).length;
+        readable === undefined
+          ? pages.length + stale.staleLogFiles.length
+          : pages.filter((row) => readable(row.path)).length +
+            stale.staleLogFiles.filter((row) => logFileShown?.(row.path) === true).length;
       if (staleTotal > 0) {
         problem("stale-notes", `${staleTotal} stale entr${staleTotal === 1 ? "y" : "ies"}`);
       }
