@@ -54,8 +54,8 @@ interface Case {
 }
 
 /** A page derived from `source`, whose recorded content is not what the source holds. */
-const derivedPage = (source: string): string =>
-  `---\nsource_paths: ["${source}"]\nsource_hashes: ["${"0".repeat(64)}"]\n---\n\nDerived.\n`;
+const derivedPage = (source: string, fields = ""): string =>
+  `---\n${fields}source_paths: ["${source}"]\nsource_hashes: ["${"0".repeat(64)}"]\n---\n\nDerived.\n`;
 
 const CASES: ReadonlyArray<Case> = [
   {
@@ -65,6 +65,14 @@ const CASES: ReadonlyArray<Case> = [
     reserved: { "Notes/hidden.md": notePage("Changed.", { reserved }) },
     remoteFindings: 1,
     localNames: ["1 changed, 0 missing source(s)"],
+  },
+  {
+    detector: "freshness",
+    title: "a stale private page whose name holds a character that ends a reference",
+    shared: { "Notes/a.md": notePage("One.") },
+    reserved: { "Notes/C# derived.md": derivedPage("Notes/a.md", "visibility: [private]\n") },
+    remoteFindings: 0,
+    localNames: ["Notes/C# derived.md"],
   },
   {
     detector: "dedup",

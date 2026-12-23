@@ -24,7 +24,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
-import { pathIsInside, posixRel } from "../path-safety.ts";
+import { landingPath, pathIsInside, posixRel } from "../path-safety.ts";
 import { EXCLUDED_FILES, listVaultPages, parseFrontmatter } from "../vault.ts";
 import { insideBrain } from "../store/lane-entry-store.ts";
 import { lanePagesInStore, listLaneTree, parseLanePage } from "../store/lane-pages.ts";
@@ -90,13 +90,20 @@ type Readable = ((rel: string) => boolean) | undefined;
 
 /**
  * Whether the caller may know the state of a recorded source. A file of the
- * vault is judged by `readable`; a source outside the vault holds no page.
+ * vault is judged by `readable`, as it is spelled and where its links land;
+ * a source outside the vault holds no page.
  */
 function sourceShown(vault: string, source: string, readable: Readable): boolean {
   if (readable === undefined) return true;
   const root = resolve(vault);
   const path = resolve(resolveSourcePath(vault, source));
-  return !pathIsInside(path, root) || readable(posixRel(relative(root, path)));
+  const places = [
+    [root, path],
+    [landingPath(root), landingPath(path)],
+  ] as const;
+  return places.every(
+    ([base, at]) => !pathIsInside(at, base) || readable(posixRel(relative(base, at))),
+  );
 }
 
 /**

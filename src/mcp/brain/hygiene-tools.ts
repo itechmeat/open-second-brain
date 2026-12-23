@@ -350,16 +350,14 @@ async function toolBrainHygiene(
     // absent: it is neither planned, named nor re-derived or archived, so
     // the plan and the result read as in a vault without it.
     const readable = readableAtContextReachOrUndefined(ctx);
-    const fullPlan = planRecompile(ctx.vault, {
-      configPath: ctx.configPath ?? defaultConfigPath(),
-      policy,
-    });
+    const planOptions = { configPath: ctx.configPath ?? defaultConfigPath(), policy };
+    const fullPlan = planRecompile(ctx.vault, planOptions);
     const plan =
       readable === undefined
         ? fullPlan
         : Object.freeze({
             entries: Object.freeze(
-              fullPlan.entries.filter((entry) =>
+              planRecompile(ctx.vault, { ...planOptions, readable }).entries.filter((entry) =>
                 readable(vaultRelativeSafe(ctx.vault, entry.page)),
               ),
             ),
@@ -377,6 +375,15 @@ async function toolBrainHygiene(
             plan.entries.filter((entry) => {
               // A manual entry is only reported: it writes nothing.
               if (entry.kind === "manual") return true;
+              // Planned from a source the caller may not read: what that
+              // source holds would decide otherwise, so the page stays.
+              if (!fullPlan.entries.some((e) => e.page === entry.page && e.kind === entry.kind)) {
+                refused.push({
+                  page: entry.page,
+                  message: "a recorded source of this page cannot be read at this reach",
+                });
+                return false;
+              }
               try {
                 assertRecompileEntryAtReach(
                   ctx.vault,
