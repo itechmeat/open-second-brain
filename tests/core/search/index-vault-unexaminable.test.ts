@@ -23,6 +23,7 @@ import {
 } from "../store-migration/fixtures/migration-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -49,6 +50,7 @@ test.skipIf(CHMOD_CANNOT_DENY)(
     const vault = join(locked, "vault");
     mkdirSync(vault);
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

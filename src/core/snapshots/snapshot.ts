@@ -182,6 +182,7 @@ import {
   unparkSqliteFileSet,
 } from "../sqlite-file-set.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -1302,7 +1303,7 @@ function fileSizeOrNull(path: string): number | null {
  * and importing it back closes a cycle the architecture ratchet refuses.
  */
 function liveDerivedStorePath(vault: string): string {
-  return resolveConfiguredIndexPath(vault);
+  return resolveConfiguredIndexPath(vault, processDirsEnv());
 }
 
 /**

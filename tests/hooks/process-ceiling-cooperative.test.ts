@@ -25,6 +25,7 @@ import { captureSessionLifecycleEvent } from "../../src/core/brain/session-lifec
 import { writeSignal } from "../../src/core/rules/signal.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-02T10:00:00Z");
 const MARKER_PROMPT =
@@ -90,6 +91,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
     const before = inboxCount();
     await expect(
       captureSessionLifecycleEvent(vault, markerEvent(), {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -106,6 +109,8 @@ describe("the lifecycle capture under the cooperative ceiling", () => {
   test("under budget the capture is unchanged", async () => {
     const before = inboxCount();
     const result = await captureSessionLifecycleEvent(vault, markerEvent(), {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

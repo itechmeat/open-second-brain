@@ -54,11 +54,12 @@ import { WriteRefusedError, type WriteSubject } from "../../../src/core/rules/wr
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts";
 import { resolveAgentName } from "../../../src/core/config.ts";
 import { SOURCE_CLEANUP_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -347,6 +348,7 @@ describe("the schema-mutation lane owes the same consult", () => {
     const out: DoctorFindings = { issues: [], uncertain: [] };
     denyConsultedLanesCheck.run(
       {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -375,6 +377,7 @@ describe("the schema-mutation lane owes the same consult", () => {
 describe("the doctor reports the covered lanes", () => {
   function context(): DoctorCheckContext {
     return {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       readIndexStamp: attestationIndexStamp,

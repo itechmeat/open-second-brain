@@ -118,9 +118,11 @@ describe("brain_topic", () => {
     expect(shown["page"]).toContain("Status: Waiting");
     expect(shown["page"]).toContain(", blocker: Sync conflicts on pinned.md");
     expect(
-      readResource(
-        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-        `o2b://topic/${topic}`,
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+          `o2b://topic/${topic}`,
+        )
       ).text,
     ).toBe(shown["page"] as string);
   });
@@ -160,23 +162,29 @@ describe("brain_topic", () => {
     expect(topicRecords("private").map((r) => r.kind)).toEqual(["topic-create"]);
 
     // Both answer as a rule-topic slug with nothing recorded under it.
-    const resource = (uri: string) => {
+    const resource = async (uri: string) => {
       let text: string;
       try {
-        text = readResource(
-          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
-          uri,
+        text = (
+          await readResource(
+            { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.remote },
+            uri,
+          )
         ).text;
       } catch (err) {
         text = (err as Error).message;
       }
       return text.replaceAll(personal, "<id>").replaceAll(missing, "<id>");
     };
-    expect(resource(`o2b://topic/${personal}`)).toBe(resource(`o2b://topic/${missing}`));
+    expect(await resource(`o2b://topic/${personal}`)).toBe(
+      await resource(`o2b://topic/${missing}`),
+    );
     expect(
-      readResource(
-        { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
-        `o2b://topic/${personal}`,
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach: TRANSPORT_REACH.local },
+          `o2b://topic/${personal}`,
+        )
       ).text,
     ).toContain("# Health");
   });
@@ -342,18 +350,20 @@ describe("brain_topic authority and item checks", () => {
     expect(localErr.message).toContain("private/topics/dev-a/");
     // The resource says it too, and an id it did not find is not absent.
     const uri = (id: string) => `o2b://topic/${id}`;
-    const read = (id: string) =>
-      readResource(
-        {
-          policy: testRulePolicy,
-          vault: env.vault,
-          configPath: env.configPath,
-          reach: TRANSPORT_REACH.local,
-        },
-        uri(id),
+    const read = async (id: string) =>
+      (
+        await readResource(
+          {
+            policy: testRulePolicy,
+            vault: env.vault,
+            configPath: env.configPath,
+            reach: TRANSPORT_REACH.local,
+          },
+          uri(id),
+        )
       ).text;
-    expect(read(shared)).toContain("could not be read in full");
-    expect(() => read("01KA0000000000000000000009")).toThrow("cannot be read in full");
+    expect(await read(shared)).toContain("could not be read in full");
+    await expect(read("01KA0000000000000000000009")).rejects.toThrow("cannot be read in full");
   });
 
   test("below local reach a shared topic record that carries a private region is withheld", async () => {

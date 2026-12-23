@@ -14,7 +14,8 @@ import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -67,6 +68,7 @@ describe("doctor entity lints", () => {
     const out = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -105,6 +107,7 @@ describe("doctor entity lints", () => {
     const out = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -139,6 +142,7 @@ describe("doctor entity lints", () => {
     const out = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -177,6 +181,7 @@ describe("doctor entity lints", () => {
       const cand = runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -226,6 +231,7 @@ describe("doctor entity lints", () => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -256,6 +262,7 @@ describe("doctor entity lints", () => {
     const broken = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -276,6 +283,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     return runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -363,6 +371,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     const out = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -391,6 +400,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     const warnings = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -422,6 +432,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -445,6 +456,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -473,6 +485,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
     const warnings = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -502,6 +515,7 @@ describe("doctor derived-variant collisions (write-honesty-egress-consent F3/C5)
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),

@@ -44,23 +44,20 @@
 import { randomUUID } from "node:crypto";
 
 import { pluginConfigData } from "../paths/index.ts";
-import {
-  DECISION_MODEL_EXTRACT_COMMIT_KIND,
-  EXTRACT_PREFILTER_DROP_BELOW,
-  EXTRACT_PREFILTER_QUESTIONS,
-  buildCandidateState,
-  decisionModelModeFor,
-  decisionTokenImpactSource,
-  resolveDecisionModelConfig,
-  runDecision,
-  type BuiltDecisionState,
-  type CandidateStateResult,
-  type DecisionDegradeReason,
-  type DecisionProvider,
-  type DecisionQuestion,
-  type ResolvedDecisionModelConfig,
-  type ResolveDecisionSecret,
-  type StateCandidate,
+import { openDecisionModel } from "../decision-model/index.ts";
+import type {
+  BuiltDecisionState,
+  CandidateStateResult,
+  DecisionDegradeReason,
+  DecisionModelConfigGroup,
+  DecisionModelQuestionsGroup,
+  DecisionModelRecordsGroup,
+  DecisionModelRunGroup,
+  DecisionProvider,
+  DecisionQuestion,
+  ResolvedDecisionModelConfig,
+  ResolveDecisionSecret,
+  StateCandidate,
 } from "../decision-model/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { privateRegionTexts } from "../redactor.ts";
@@ -96,8 +93,13 @@ export const EXTRACT_PREFILTER_SKIP_REASON = "decision_model_prefilter";
  */
 export const EXTRACT_MINING_TOMBSTONE_SKIP_REASON = "mining_tombstone";
 
-/** `token_impact.source` for this use's samples. */
-export const EXTRACT_PREFILTER_TOKEN_SOURCE = decisionTokenImpactSource("extract_prefilter");
+/**
+ * `token_impact.source` for this use's samples: the value
+ * `decisionTokenImpactSource` of `core/decision-model` gives the use,
+ * written out because this file reads no decision model value while it
+ * loads. A test holds the two equal.
+ */
+export const EXTRACT_PREFILTER_TOKEN_SOURCE = "decision_model:extract_prefilter";
 
 /** A plan the pre-filter path returns. Equal to {@link SignalExtractionPlan} when nothing applied. */
 export interface PrefilteredSignalExtractionPlan extends Omit<SignalExtractionPlan, "llmStep"> {
@@ -163,10 +165,30 @@ export interface PrefilteredPlanOptions {
   readonly closeHostErrors?: boolean;
 }
 
+/** The reader of a use's mode, from the group `config` of the decision model. */
+export type ExtractPrefilterModeOperations = Pick<DecisionModelConfigGroup, "decisionModelModeFor">;
+
+/** What {@link resolveExtractPrefilterConfig} reads of the group `config`. */
+export type ExtractPrefilterConfigOperations = ExtractPrefilterModeOperations &
+  Pick<DecisionModelConfigGroup, "resolveDecisionModelConfig">;
+
+/** What {@link recordExtractPrefilterCommit} reads of the groups `config` and `records`. */
+export type ExtractPrefilterCommitOperations = ExtractPrefilterModeOperations &
+  Pick<DecisionModelRecordsGroup, "DECISION_MODEL_EXTRACT_COMMIT_KIND">;
+
+/** Refuse a missing function by the operation and its name. */
+function requireFunction(value: unknown, name: string, operation: string): void {
+  if (typeof value !== "function") {
+    throw new TypeError(`${operation} requires ${name} from the caller`);
+  }
+}
+
 /** Whether this configuration runs the pre-filter at all. */
 export function extractPrefilterActive(
   cfg: ResolvedDecisionModelConfig | null | undefined,
+  { decisionModelModeFor }: ExtractPrefilterModeOperations,
 ): boolean {
+  requireFunction(decisionModelModeFor, "decisionModelModeFor", "extractPrefilterActive");
   return decisionModelModeFor(cfg, USE) !== "off";
 }
 
@@ -183,6 +205,7 @@ export function resolveExtractPrefilterConfig(
   env: Readonly<Record<string, string | undefined>>,
   thresholdsPath: string | null,
   resolveSecret: ResolveDecisionSecret,
+  operations: ExtractPrefilterConfigOperations,
 ): ResolvedDecisionModelConfig | null {
   if (env === null || typeof env !== "object") {
     throw new TypeError("resolveExtractPrefilterConfig requires env from the caller");
@@ -199,13 +222,16 @@ export function resolveExtractPrefilterConfig(
   if (typeof protectToOwner !== "function") {
     throw new TypeError("resolveExtractPrefilterConfig requires protectToOwner from the caller");
   }
+  const operation = "resolveExtractPrefilterConfig";
+  requireFunction(operations?.decisionModelModeFor, "decisionModelModeFor", operation);
+  requireFunction(operations?.resolveDecisionModelConfig, "resolveDecisionModelConfig", operation);
   let data: Readonly<Record<string, string>>;
   try {
     data = pluginConfigData(markSource as PlatformDirsEnv, configPath);
   } catch {
     return null;
   }
-  const cfg = resolveDecisionModelConfig(
+  const cfg = operations.resolveDecisionModelConfig(
     {
       env,
       config: data,
@@ -217,7 +243,7 @@ export function resolveExtractPrefilterConfig(
     },
     configPath,
   );
-  return extractPrefilterActive(cfg) ? cfg : null;
+  return extractPrefilterActive(cfg, operations) ? cfg : null;
 }
 
 // ----- state chunks ------------------------------------------------------------
@@ -241,7 +267,16 @@ function stateCandidate(turn: MinedTurn): StateCandidate {
   return { text: turn.text, visibility: [], privateRegions: privateRegionTexts(turn.text) };
 }
 
-function buildState(indices: ReadonlyArray<number>, turns: ReadonlyArray<MinedTurn>, max: number) {
+/** What the state chunks read of the groups `run` and `questions`. */
+type ChunkOperations = Pick<DecisionModelRunGroup, "buildCandidateState"> &
+  Pick<DecisionModelQuestionsGroup, "EXTRACT_PREFILTER_QUESTIONS">;
+
+function buildState(
+  indices: ReadonlyArray<number>,
+  turns: ReadonlyArray<MinedTurn>,
+  max: number,
+  { buildCandidateState, EXTRACT_PREFILTER_QUESTIONS }: ChunkOperations,
+) {
   return buildCandidateState({
     candidates: indices.map((i) => stateCandidate(turns[i]!)),
     prefix: EXTRACT_PREFILTER_QUESTIONS.prefix,
@@ -261,11 +296,12 @@ function buildState(indices: ReadonlyArray<number>, turns: ReadonlyArray<MinedTu
 function planPrefilterChunks(
   turns: ReadonlyArray<MinedTurn>,
   maxStateTokens: number,
+  operations: ChunkOperations,
 ): ReadonlyArray<PrefilterChunk> {
   const chunks: PrefilterChunk[] = [];
   let remaining: ReadonlyArray<number> = turns.map((_, i) => i);
   while (remaining.length > 0) {
-    const built: CandidateStateResult = buildState(remaining, turns, maxStateTokens);
+    const built: CandidateStateResult = buildState(remaining, turns, maxStateTokens, operations);
     if (built.kind === "empty") break;
     if (built.kind === "ok") {
       chunks.push({
@@ -279,7 +315,7 @@ function planPrefilterChunks(
     // Not even the first eligible turn fits alone: find it, mark it
     // unscored, and go on with the rest.
     const first = remaining.findIndex(
-      (i) => buildState([i], turns, maxStateTokens).kind !== "empty",
+      (i) => buildState([i], turns, maxStateTokens, operations).kind !== "empty",
     );
     if (first < 0) break;
     chunks.push({ kind: "budget", turns: Object.freeze([remaining[first]!]) });
@@ -288,10 +324,13 @@ function planPrefilterChunks(
   return Object.freeze(chunks);
 }
 
-function questionsFor(count: number): Readonly<Record<string, DecisionQuestion>> {
+function questionsFor(
+  count: number,
+  questions: DecisionModelQuestionsGroup["EXTRACT_PREFILTER_QUESTIONS"],
+): Readonly<Record<string, DecisionQuestion>> {
   const qs: Record<string, DecisionQuestion> = {};
   for (let k = 0; k < count; k++) {
-    qs[EXTRACT_PREFILTER_QUESTIONS.signalId(k)] = EXTRACT_PREFILTER_QUESTIONS.signal(k);
+    qs[questions.signalId(k)] = questions.signal(k);
   }
   return qs;
 }
@@ -377,7 +416,12 @@ async function planPrefilteredEnvelope(
 ): Promise<PrefilteredSignalExtractionPlan> {
   const cfg = opts.decisionModel;
   const force = opts.force === true;
-  if (!extractPrefilterActive(cfg)) {
+  let active = false;
+  if (cfg !== null && cfg !== undefined) {
+    const { decisionModelModeFor } = await openDecisionModel().config();
+    active = extractPrefilterActive(cfg, { decisionModelModeFor });
+  }
+  if (!active) {
     return miningTombstoneGate(
       vault,
       planExtractSignals(
@@ -430,7 +474,16 @@ async function planPrefilteredEnvelope(
   const full = planned;
   const mined = full.turnsMined;
   const correlationId = randomUUID();
-  const chunks = planPrefilterChunks(mined, cfg!.maxStateTokens);
+  const {
+    EXTRACT_PREFILTER_DROP_BELOW,
+    EXTRACT_PREFILTER_QUESTIONS,
+    buildCandidateState,
+    runDecision,
+  } = await openDecisionModel().groups("questions", "run");
+  const chunks = planPrefilterChunks(mined, cfg!.maxStateTokens, {
+    buildCandidateState,
+    EXTRACT_PREFILTER_QUESTIONS,
+  });
   const probability = new Map<number, number>();
   let mode: "shadow" | "enforce" | null = null;
 
@@ -463,7 +516,7 @@ async function planPrefilteredEnvelope(
               context: chunk.turns,
             }
           : { kind: "budget" },
-      (built) => questionsFor(built.candidateCount),
+      (built) => questionsFor(built.candidateCount, EXTRACT_PREFILTER_QUESTIONS),
       {
         config: cfg,
         protectToOwner: opts.protectToOwner,
@@ -593,8 +646,15 @@ export function recordExtractPrefilterCommit(
   cfg: ResolvedDecisionModelConfig | null | undefined,
   result: CommitExtractedSignalsResult,
   now: Date,
+  { decisionModelModeFor, DECISION_MODEL_EXTRACT_COMMIT_KIND }: ExtractPrefilterCommitOperations,
 ): ContinuityRecord | null {
-  if (!extractPrefilterActive(cfg) || result.written.length === 0) return null;
+  if (typeof DECISION_MODEL_EXTRACT_COMMIT_KIND !== "string") {
+    throw new TypeError(
+      "recordExtractPrefilterCommit requires DECISION_MODEL_EXTRACT_COMMIT_KIND from the caller",
+    );
+  }
+  if (!extractPrefilterActive(cfg, { decisionModelModeFor }) || result.written.length === 0)
+    return null;
   return emitGatedTelemetry(vault, (v) => {
     const known = new Set(listSessionRawTurns(v, result.sessionId).map((t) => t.turn_id));
     const cited = result.written

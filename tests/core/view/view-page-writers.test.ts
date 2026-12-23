@@ -32,7 +32,7 @@ import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-opera
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { CreateNoteError, NOTE_LIFECYCLE_ACTION } from "../../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
+import { openSearch } from "../../../src/core/search/index.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { DAY_MS } from "../../../src/core/store/constants.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
@@ -43,6 +43,7 @@ import { claimViewWriter } from "../../../src/core/view/writer.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy, testViewGuard } from "../../helpers/rule-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 import { codePointsWhere } from "../../helpers/unicode-samples.ts";
 import { viewGuardInputs } from "../../helpers/view-guard.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
@@ -64,6 +65,7 @@ const { collectOkfPages, importOkfBundle, importVaultGraph } = await openPortabi
   "okf",
 );
 type ParsedOkfBundle = Parameters<typeof importOkfBundle>[1];
+const { noteRefreshOperations } = await openSearch().freshness();
 const { REPAIR_CONFIRM_PHRASE, runRepairLane } = await openLinkGraph().repairLane();
 
 const START = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -148,7 +150,7 @@ function write(rel: string): void {
 
 const lifecycleInput = () => ({
   refreshSpawn: async () => {},
-  refresh: NOTE_REFRESH_OPERATIONS,
+  refresh: noteRefreshOperations(searchOperations),
   policy: testRulePolicy,
   platformDirsEnv: processDirsEnv(),
   protectToOwner: restrictToOwner,

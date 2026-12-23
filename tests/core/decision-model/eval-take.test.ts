@@ -268,6 +268,18 @@ describe("committed take fixtures", () => {
   });
 });
 
+describe("a relative fixture reference stays below the fixture folder", () => {
+  test.each([
+    "package.json",
+    "tests/fixtures/decision-model/",
+    "tests/fixtures/decision-model/../secrets.json",
+    "tests/fixtures/decision-model/nested/../../other.json",
+  ])("%s is refused by name", (ref) => {
+    expect(() => resolveEvalFixturePath(ref)).toThrow(/below tests\/fixtures\/decision-model\//);
+    expect(() => loadDecisionEvalFixture(ref, "rerank")).toThrow(/cannot read/);
+  });
+});
+
 describe("verifyEvalTake", () => {
   const spec: DecisionEvalSpec = {
     version: 1,

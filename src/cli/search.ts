@@ -5,32 +5,16 @@
  * `src/core/search/*`. The core modules own all I/O; each verb handler
  * lives in `./search/verbs/<name>.ts` and only parses flags, resolves the
  * vault, shapes exit codes, and renders either human-readable or JSON
- * output. This file dispatches and maps thrown errors onto exit codes.
+ * output. This file dispatches, loading the file of the verb that runs and
+ * no other, and maps thrown errors onto exit codes.
  *
  * Shared parse/validate/config plumbing lives in `./search/helpers.ts`,
  * which is the single barrel every verb imports it through.
  */
 
 import { SafeguardTimeoutError } from "../core/brain/policy/index.ts";
-import { SearchError } from "../core/search/search-config.ts";
+import { SearchError } from "../core/search/index.ts";
 import { CliError } from "./argparse.ts";
-import { cmdSearchCheck } from "./search/verbs/check.ts";
-import { cmdSearchExpand } from "./search/verbs/expand.ts";
-import { cmdSearchFocus } from "./search/verbs/focus.ts";
-import { cmdSearchEventAnchorBackfill } from "./search/verbs/event-anchor-backfill.ts";
-import { cmdSearchIndex, cmdSearchReindex } from "./search/verbs/indexing.ts";
-import { cmdSearchFeedback, cmdSearchWeights } from "./search/verbs/learned-weights.ts";
-import { cmdSearchPlan } from "./search/verbs/plan.ts";
-import { cmdSearchProvider, cmdSearchRerankProvider } from "./search/verbs/provider-registry.ts";
-import { cmdSearchQuery } from "./search/verbs/query.ts";
-import { cmdSearchRerankFit } from "./search/verbs/rerank-fit.ts";
-import { cmdSearchRerankEval } from "./search/verbs/rerank-eval.ts";
-import { cmdSearchRestamp } from "./search/verbs/restamp.ts";
-import { cmdSearchSchema } from "./search/verbs/schema-export.ts";
-import { cmdSearchSetAside } from "./search/verbs/set-aside.ts";
-import { cmdSearchStatus } from "./search/verbs/status.ts";
-import { cmdSearchVectorBackfill } from "./search/verbs/vector-backfill.ts";
-import { cmdSearchWatch } from "./search/verbs/watch.ts";
 
 const KNOWN_VERBS = new Set([
   "query",
@@ -68,45 +52,51 @@ export async function handleSearchSubcommand(argv: ReadonlyArray<string>): Promi
   try {
     switch (verb) {
       case "query":
-        return await cmdSearchQuery(rest);
+        return await (await import("./search/verbs/query.ts")).cmdSearchQuery(rest);
       case "expand":
-        return await cmdSearchExpand(rest);
+        return await (await import("./search/verbs/expand.ts")).cmdSearchExpand(rest);
       case "index":
-        return await cmdSearchIndex(rest);
+        return await (await import("./search/verbs/indexing.ts")).cmdSearchIndex(rest);
       case "reindex":
-        return await cmdSearchReindex(rest);
+        return await (await import("./search/verbs/indexing.ts")).cmdSearchReindex(rest);
       case "watch":
-        return await cmdSearchWatch(rest);
+        return await (await import("./search/verbs/watch.ts")).cmdSearchWatch(rest);
       case "status":
-        return await cmdSearchStatus(rest);
+        return await (await import("./search/verbs/status.ts")).cmdSearchStatus(rest);
       case "check":
-        return await cmdSearchCheck(rest);
+        return await (await import("./search/verbs/check.ts")).cmdSearchCheck(rest);
       case "focus":
-        return await cmdSearchFocus(rest);
+        return await (await import("./search/verbs/focus.ts")).cmdSearchFocus(rest);
       case "feedback":
-        return await cmdSearchFeedback(rest);
+        return await (await import("./search/verbs/learned-weights.ts")).cmdSearchFeedback(rest);
       case "weights":
-        return await cmdSearchWeights(rest);
+        return await (await import("./search/verbs/learned-weights.ts")).cmdSearchWeights(rest);
       case "provider":
-        return await cmdSearchProvider(rest);
+        return await (await import("./search/verbs/provider-registry.ts")).cmdSearchProvider(rest);
       case "rerank-provider":
-        return await cmdSearchRerankProvider(rest);
+        return await (
+          await import("./search/verbs/provider-registry.ts")
+        ).cmdSearchRerankProvider(rest);
       case "rerank-fit":
-        return await cmdSearchRerankFit(rest);
+        return await (await import("./search/verbs/rerank-fit.ts")).cmdSearchRerankFit(rest);
       case "rerank-eval":
-        return await cmdSearchRerankEval(rest);
+        return await (await import("./search/verbs/rerank-eval.ts")).cmdSearchRerankEval(rest);
       case "plan":
-        return await cmdSearchPlan(rest);
+        return await (await import("./search/verbs/plan.ts")).cmdSearchPlan(rest);
       case "restamp":
-        return await cmdSearchRestamp(rest);
+        return await (await import("./search/verbs/restamp.ts")).cmdSearchRestamp(rest);
       case "set-aside":
-        return await cmdSearchSetAside(rest);
+        return await (await import("./search/verbs/set-aside.ts")).cmdSearchSetAside(rest);
       case "schema":
-        return await cmdSearchSchema(rest);
+        return await (await import("./search/verbs/schema-export.ts")).cmdSearchSchema(rest);
       case "vector-backfill":
-        return await cmdSearchVectorBackfill(rest);
+        return await (
+          await import("./search/verbs/vector-backfill.ts")
+        ).cmdSearchVectorBackfill(rest);
       case "event-anchor-backfill":
-        return await cmdSearchEventAnchorBackfill(rest);
+        return await (
+          await import("./search/verbs/event-anchor-backfill.ts")
+        ).cmdSearchEventAnchorBackfill(rest);
       default:
         process.stderr.write(`error: unknown search verb: ${verb}\n`);
         return 2;

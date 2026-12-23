@@ -9,7 +9,6 @@ import {
   type AgentSourceContributionKind,
 } from "../../../core/audit/agent-source/types.ts";
 import { brainVerbContext, fail, parse } from "../helpers.ts";
-import { readAllLogEntries } from "../../../core/search/query.ts";
 import { memoryFolderPages } from "../../../core/rules/memory-pages.ts";
 import { parseSignalPage } from "../../../core/rules/signal.ts";
 import { parsePreferenceMeta, parseRetiredMeta } from "../../../core/rules/preference.ts";
@@ -34,6 +33,11 @@ export async function cmdBrainAgentDiff(argv: string[]): Promise<number> {
   const { value: limit, error: limitError } = parseLimit(flags["limit"] as string | undefined);
   if (limitError) return fail(limitError);
 
+  const { readAllLogEntries } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   const result = diffAgentSources(
     vault,
     {

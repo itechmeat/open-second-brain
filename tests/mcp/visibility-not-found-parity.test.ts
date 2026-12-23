@@ -156,10 +156,10 @@ function reserveFile(path: string): void {
 }
 
 /** Read one resource at `reach`, folding a refusal into the answer. */
-function read(uri: string, reach: TransportReach): string {
+async function read(uri: string, reach: TransportReach): Promise<string> {
   const ctx: ResourceContext = { policy: testRulePolicy, vault, reach };
   try {
-    return readResource(ctx, uri).text;
+    return (await readResource(ctx, uri)).text;
   } catch (err) {
     return `threw: ${err instanceof Error ? err.message : String(err)}`;
   }
@@ -178,31 +178,33 @@ const FAN_OUT_URIS: ReadonlyArray<{ readonly uri: string; readonly why: string }
 
 describe("templated o2b:// resources", () => {
   for (const { uri, why } of FAN_OUT_URIS) {
-    test(`${uri}: reaches the reserved artifact locally and withholds it remotely`, () => {
-      expect(read(uri, TRANSPORT_REACH.local), `${uri} local (${why})`).toContain(MARKER);
-      expect(read(uri, TRANSPORT_REACH.remote), `${uri} remote (${why})`).not.toContain(MARKER);
+    test(`${uri}: reaches the reserved artifact locally and withholds it remotely`, async () => {
+      expect(await read(uri, TRANSPORT_REACH.local), `${uri} local (${why})`).toContain(MARKER);
+      expect(await read(uri, TRANSPORT_REACH.remote), `${uri} remote (${why})`).not.toContain(
+        MARKER,
+      );
     });
   }
 
-  test("o2b://topic renders the reserved rule locally and not remotely", () => {
+  test("o2b://topic renders the reserved rule locally and not remotely", async () => {
     // A topic whose only rule is reserved reads, at remote reach, as a
     // topic with no rule - the shape the renderer already has for a topic
     // that never reached promotion - rather than as a topic that refused.
     const uri = `o2b://topic/${RESERVED_TOPIC}`;
-    expect(read(uri, TRANSPORT_REACH.local)).toContain(`principle for ${MARKER}-r`);
-    expect(read(uri, TRANSPORT_REACH.remote)).not.toContain(`principle for ${MARKER}-r`);
+    expect(await read(uri, TRANSPORT_REACH.local)).toContain(`principle for ${MARKER}-r`);
+    expect(await read(uri, TRANSPORT_REACH.remote)).not.toContain(`principle for ${MARKER}-r`);
   });
 
-  test("o2b://preference returns the page locally and none of it remotely", () => {
-    const local = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.local);
+  test("o2b://preference returns the page locally and none of it remotely", async () => {
+    const local = await read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.local);
     expect(local).toContain(`principle for ${MARKER}-r`);
-    const remote = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
+    const remote = await read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
     expect(remote).not.toContain(`principle for ${MARKER}-r`);
   });
 
-  test("a withheld preference is reported byte for byte as an absent one", () => {
-    const withheld = read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
-    const absent = read("o2b://preference/pref-never-existed", TRANSPORT_REACH.remote);
+  test("a withheld preference is reported byte for byte as an absent one", async () => {
+    const withheld = await read(`o2b://preference/pref-${MARKER}-r`, TRANSPORT_REACH.remote);
+    const absent = await read("o2b://preference/pref-never-existed", TRANSPORT_REACH.remote);
     expect(withheld).toStartWith("threw:");
     // The id each message echoes is the caller's own argument, so the
     // comparison is made over the message with that argument removed.
@@ -211,15 +213,15 @@ describe("templated o2b:// resources", () => {
     );
   });
 
-  test("the BARE SLUG key shape has the same parity as the prefixed one", () => {
+  test("the BARE SLUG key shape has the same parity as the prefixed one", async () => {
     // The reader accepts `pref-foo`, `ret-foo` and the bare slug, so the
     // key space a caller enumerates is the bare one too. The absent
     // branch echoes the NORMALISED id (`queryByPreference` was handed
     // it); the withheld branch echoed the raw one, so the presence of the
     // `pref-` prefix in the message answered "does this page exist" over
     // exactly the reserved population.
-    const withheld = read(`o2b://preference/${MARKER}-r`, TRANSPORT_REACH.remote);
-    const absent = read("o2b://preference/never-existed", TRANSPORT_REACH.remote);
+    const withheld = await read(`o2b://preference/${MARKER}-r`, TRANSPORT_REACH.remote);
+    const absent = await read("o2b://preference/never-existed", TRANSPORT_REACH.remote);
     expect(withheld).toStartWith("threw:");
     expect(withheld.replace(`pref-${MARKER}-r`, "ID")).toBe(
       absent.replace("pref-never-existed", "ID"),

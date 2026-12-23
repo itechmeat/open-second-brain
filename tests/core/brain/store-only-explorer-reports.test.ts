@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { collectExplorerConsole } from "../../../src/core/brain/explorer-console.ts";
 import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const ENV_KEY = "OPEN_SECOND_BRAIN_REPORT_SNAPSHOTS";
 let env: StoreEnv | undefined;
@@ -29,7 +30,9 @@ test("report snapshot surfaces are listed from the store on a vault with no Brai
   writeReportSnapshot(env.vault, "morning-brief", "2026-11-19", { items: [] });
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const payload = collectExplorerConsole(env.vault, { now: new Date("2026-11-20T00:00:00Z") });
+  const payload = collectExplorerConsole(env.vault, searchMembers, {
+    now: new Date("2026-11-20T00:00:00Z"),
+  });
   expect(payload.report_snapshots).toEqual({
     status: "ok",
     surfaces: [

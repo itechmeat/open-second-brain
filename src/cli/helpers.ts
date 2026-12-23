@@ -11,11 +11,11 @@ import { landingPath } from "../core/path-safety.ts";
 import { configuredViewTargetDirWith } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { CliError } from "./argparse.ts";
-import {
-  EMBEDDING_KEY_CONFIG,
-  EMBEDDING_KEY_ENV,
-} from "../core/search/embeddings/credential-report.ts";
-import type { ReindexStartInput } from "../core/search/types.ts";
+import type {
+  ReindexStartInput,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../core/search/index.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +
@@ -140,6 +140,10 @@ function truthyConfigString(value: unknown): boolean {
 export function resolveSemanticConfigState(
   configData: Readonly<Record<string, unknown>>,
   env: NodeJS.ProcessEnv,
+  {
+    EMBEDDING_KEY_CONFIG,
+    EMBEDDING_KEY_ENV,
+  }: Pick<SearchGroupsOf<"providers">, "EMBEDDING_KEY_CONFIG" | "EMBEDDING_KEY_ENV">,
 ): SemanticConfigState {
   const searchDisabled = configData["search_enabled"] === "false";
   const enabled =
@@ -174,19 +178,29 @@ export function reindexStartInput(): ReindexStartInput {
   return {
     startReindex: async (vault, configPath, dbPath, errors) => {
       const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
-      startSelfHealReindex(vault, configPath, dbPath, errors);
+      const { isWriterLockHeld } = await (
+        await import("../core/search/index.ts")
+      )
+        .openSearch()
+        .maintenance();
+      startSelfHealReindex(vault, configPath, dbPath, errors, { isWriterLockHeld });
     },
     defaultConfigPath: async () => {
       const { defaultConfigPath } = await import("../core/config.ts");
       return defaultConfigPath();
     },
     resolveChildConfig: async (request) => {
-      const { resolveSearchConfig } = await import("../core/search/search-config.ts");
+      const { resolveSearchConfig } = await (
+        await import("../core/search/index.ts")
+      )
+        .openSearch()
+        .config();
       return resolveSearchConfig({
         vault: request.vault,
         configPath: request.configPath,
         protectToOwner: request.protectToOwner,
         platformDirsEnv: request.platformDirsEnv,
+        searchOperations: request.searchOperations,
       });
     },
     spawnFreshen: async (args) => {
@@ -194,6 +208,50 @@ export function reindexStartInput(): ReindexStartInput {
       spawnFreshenChild(args);
     },
   };
+}
+
+/**
+ * What a resolution of the search configuration at `configPath` takes from
+ * its caller. The custody and the decision model are loaded only when that
+ * configuration asks for them. The policy handle stays open: the resolved
+ * configuration carries its members.
+ */
+export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
+  const { searchConfigNeeds } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  const { readDeviceId } = await import("../core/config.ts");
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  const policy = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const needs = searchConfigNeeds(configPath);
+  let operations: SearchConfigOperations = {
+    readDeviceId,
+    resolveVaultScope: policy.resolveVaultScopeAt,
+  };
+  if (needs.custody) {
+    const secrets = await import("../core/brain/secrets/index.ts");
+    operations = {
+      ...operations,
+      resolveMergedValue: secrets.resolveMergedValue,
+      resolveNamedSecret: secrets.resolveNamedSecret,
+    };
+  }
+  if (needs.decision) {
+    const decision = await (
+      await import("../core/decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .groups("config");
+    operations = {
+      ...operations,
+      decisionModelModeFor: decision.decisionModelModeFor,
+      decisionThresholdsPathFor: decision.decisionThresholdsPathFor,
+      resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+    };
+  }
+  return operations;
 }
 
 /** The stderr line naming the notes an export left out as pages of the human view. */

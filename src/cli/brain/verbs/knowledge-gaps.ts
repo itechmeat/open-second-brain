@@ -1,7 +1,3 @@
-import {
-  aggregateQueryDemand,
-  serializeQueryDemandReport,
-} from "../../../core/search/query-demand.ts";
 import { CliError, brainVerbContext, parse } from "../helpers.ts";
 
 /**
@@ -32,6 +28,11 @@ export async function cmdBrainKnowledgeGaps(argv: string[]): Promise<number> {
     "--max-satisfaction",
   );
 
+  const { aggregateQueryDemand, serializeQueryDemandReport } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .telemetry();
   const report = aggregateQueryDemand(vault, {
     ...(since !== undefined ? { since } : {}),
     ...(until !== undefined ? { until } : {}),

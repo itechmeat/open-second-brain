@@ -39,6 +39,7 @@ import { listContextReceipts } from "../../../src/core/audit/context-receipts.ts
 import { SearchError } from "../../../src/core/search/search-error.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -111,6 +112,7 @@ describe("packContext semantic mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(ranked.items[0]!.id).toBe("pref-deploy");
 
@@ -125,6 +127,7 @@ describe("packContext semantic mode", () => {
         semanticRelevance: RELEVANCE,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.map((i) => i.id)).toEqual([
       "pref-brevity",
@@ -158,6 +161,7 @@ describe("packContext semantic mode", () => {
         semanticRelevance: new Map([[rel("brevity"), -0.4]]),
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.map((i) => i.id)).toEqual(["pref-brevity", "pref-imports"]);
     expect(report.semantic).toEqual({ scored: 1, unembedded: ["pref-imports"] });
@@ -190,6 +194,7 @@ describe("packContext semantic mode", () => {
         semanticRelevance: new Map([[rel("brevity"), 0.5]]),
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.map((i) => i.id)).toEqual(["pref-brevity", "pref-zeta", "pref-alpha"]);
     expect(report.semantic).toEqual({ scored: 1, unembedded: ["pref-alpha", "pref-zeta"] });
@@ -210,6 +215,7 @@ describe("packContext semantic mode", () => {
         visible: (abs) => abs !== withheld,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items.map((i) => i.id)).toEqual(["pref-deploy", "pref-imports", "pref-tabs"]);
     expect(report.semantic).toEqual({ scored: 2, unembedded: ["pref-imports"] });
@@ -226,6 +232,7 @@ describe("packContext semantic mode", () => {
         visible: (abs) => abs !== join(vault, rel("imports")),
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(hiddenUnembedded.semantic).toEqual({ scored: 3, unembedded: [] });
   });
@@ -243,6 +250,7 @@ describe("packContext semantic mode", () => {
           queryMode: "semantic",
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).toThrow(ContextPackSemanticRelevanceMissingError);
   });
@@ -265,6 +273,7 @@ describe("packContext semantic mode", () => {
             receipt: { trigger: "context_pack", host: "test" },
           },
           defaultConfigPath(),
+          searchMembers,
         );
       } catch (e) {
         return e;
@@ -292,6 +301,7 @@ describe("packContext semantic mode", () => {
         receipt: { trigger: "context_pack", host: "test" },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(listContextReceipts(vault, {}).length).toBe(1);
   });
@@ -308,6 +318,7 @@ describe("packContext semantic mode", () => {
         semanticRelevance: new Map(),
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(report.items).toEqual([]);
     expect(report.semantic).toEqual({ scored: 0, unembedded: [] });
@@ -326,6 +337,7 @@ describe("packContext semantic mode", () => {
           queryMode,
         },
         defaultConfigPath(),
+        searchMembers,
       );
       expect("semantic" in report).toBe(false);
     }

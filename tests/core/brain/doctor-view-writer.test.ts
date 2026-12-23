@@ -23,7 +23,8 @@ import { ensureStore } from "../store/fixtures/temp-store.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const ENV_KEYS = [STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV, "HOME", "XDG_STATE_HOME", "LOCALAPPDATA"];
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
@@ -81,6 +82,7 @@ function silent(at: number) {
   const report = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

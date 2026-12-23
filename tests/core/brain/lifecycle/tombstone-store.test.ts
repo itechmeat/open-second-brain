@@ -37,6 +37,7 @@ import { brainOutsideLog, partitionRecords, switchDevice } from "../store-only/f
 import { storeRecordPages } from "../../../../src/core/rules/memory-pages.ts";
 import { resolveDeviceId } from "../../../../src/core/config.ts";
 import { LIFECYCLE_HOST } from "../../../helpers/lifecycle-host.ts";
+import { recordReads } from "../../../helpers/search-ports.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).
@@ -87,7 +88,7 @@ function switchedWithTree(): StoreEnv {
 }
 
 function signalTopic(vault: string, topic: string): string[] {
-  return queryByRuleTopic(vault, topic).signals.map((s) => s.id);
+  return queryByRuleTopic(vault, topic, recordReads).signals.map((s) => s.id);
 }
 
 function signalFrontmatter(vault: string, id: string): Record<string, unknown> | undefined {

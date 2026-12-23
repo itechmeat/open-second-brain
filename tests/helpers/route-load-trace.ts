@@ -6,9 +6,9 @@
  * way the child ended, so a caller holds the measured route to the
  * outcome it captured: a child that failed early loads fewer files.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 
@@ -17,27 +17,7 @@ const CLI = join(ROOT, "src", "cli", "main.ts");
 const HOOKS = join(ROOT, "hooks");
 const CHILD = join(ROOT, "tests", "helpers", "mcp-route-child.ts");
 
-const TRACER = `import { appendFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { setSystemTime } from "bun:test";
-const out = process.env["O2B_TRACE_OUT"];
-setSystemTime(new Date(process.env["O2B_TRACE_NOW"]));
-const seen = new Set<string>();
-Bun.plugin({
-  name: "o2b-route-trace",
-  setup(build) {
-    build.onResolve({ filter: /.*/ }, (args) => {
-      const spec = args.path;
-      const importer = args.importer;
-      seen.add(spec.startsWith(".") && importer ? resolve(dirname(importer), spec) : spec);
-      return undefined;
-    });
-  },
-});
-process.on("exit", () => {
-  appendFileSync(out, [...seen].sort().join("\\n") + "\\n");
-});
-`;
+const PRELOAD = join(ROOT, "tests", "helpers", "route-trace-preload.ts");
 
 /** The files one traced child resolved, and how it ended. */
 export interface RouteTrace {
@@ -60,10 +40,8 @@ function traceSpawn(
 ): RouteTrace {
   const dir = mkdtempSync(join(tmpdir(), "o2b-route-trace-"));
   try {
-    const preload = join(dir, "trace-preload.ts");
     const trace = join(dir, "resolved.txt");
-    writeFileSync(preload, TRACER, "utf8");
-    const result = Bun.spawnSync([process.execPath, "--preload", preload, script, ...args], {
+    const result = Bun.spawnSync([process.execPath, "--preload", PRELOAD, script, ...args], {
       cwd,
       env: {
         ...env,
@@ -83,15 +61,9 @@ function traceSpawn(
     if (!existsSync(trace)) {
       throw new Error(`route trace wrote no trace: ${result.stderr.toString()}`);
     }
-    const files: string[] = [];
-    for (const line of readFileSync(trace, "utf8").split("\n")) {
-      if (!line.startsWith(ROOT)) continue;
-      const rel = line
-        .slice(ROOT.length + 1)
-        .split("\\")
-        .join("/");
-      if (rel.startsWith("src/")) files.push(rel);
-    }
+    const files = readFileSync(trace, "utf8")
+      .split("\n")
+      .filter((line) => line !== "");
     return {
       files: [...new Set(files)].toSorted(),
       exitCode: result.exitCode,
@@ -131,6 +103,7 @@ export function traceHookEntry(
   return traceSpawn(join(HOOKS, `${name}.ts`), [], input, env, cwd, now);
 }
 
+/** The child runs beside the vault, outside it and outside the repository. */
 export function traceMcpRoute(
   vault: string,
   configPath: string,
@@ -144,11 +117,12 @@ export function traceMcpRoute(
     [],
     JSON.stringify({ vault, configPath, name, args }),
     { ...env, TMPDIR: tmpdir() },
-    ROOT,
+    dirname(vault),
     now,
   );
 }
 
+/** Runs beside the vault, as `traceMcpRoute` does. */
 export function traceMcpResource(
   vault: string,
   configPath: string,
@@ -161,7 +135,7 @@ export function traceMcpResource(
     [],
     JSON.stringify({ vault, configPath, resource: uri }),
     { ...env, TMPDIR: tmpdir() },
-    ROOT,
+    dirname(vault),
     now,
   );
 }

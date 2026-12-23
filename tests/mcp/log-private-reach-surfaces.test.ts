@@ -262,15 +262,24 @@ describe("D2 row 2: most-applied", () => {
     });
     expect(json(await call("brain_context", {}, REMOTE))).toContain("(applied_in_window: 1)");
     expect(json(await call("brain_context", {}, LOCAL))).toContain("(applied_in_window: 3)");
-    const active = (reach: TransportReach): string =>
-      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://preferences/active")
-        .text;
-    expect(active(REMOTE)).toContain("(applied_in_window: 1)");
-    expect(active(LOCAL)).toContain("(applied_in_window: 3)");
-    const digest = (reach: TransportReach): string =>
-      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://digest/latest").text;
-    expect(digest(REMOTE)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 1 applied`);
-    expect(digest(LOCAL)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 3 applied`);
+    const active = async (reach: TransportReach): Promise<string> =>
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach },
+          "o2b://preferences/active",
+        )
+      ).text;
+    expect(await active(REMOTE)).toContain("(applied_in_window: 1)");
+    expect(await active(LOCAL)).toContain("(applied_in_window: 3)");
+    const digest = async (reach: TransportReach): Promise<string> =>
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach },
+          "o2b://digest/latest",
+        )
+      ).text;
+    expect(await digest(REMOTE)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 1 applied`);
+    expect(await digest(LOCAL)).toContain(`[[${PREF_ID}|Rule ${PREF_SLUG}.]] — —, 3 applied`);
   });
 });
 
@@ -371,15 +380,17 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
       .filter((s) => s.startsWith("log-"));
 
   test("o2b://backlinks and brain_backlinks list no log backlink remotely", async () => {
-    const resource = (reach: TransportReach): string =>
-      readResource(
-        { policy: testRulePolicy, vault: env.vault, reach },
-        `o2b://backlinks/${PREF_ID}`,
+    const resource = async (reach: TransportReach): Promise<string> =>
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach },
+          `o2b://backlinks/${PREF_ID}`,
+        )
       ).text;
-    expect(resource(REMOTE)).not.toContain("## log-");
-    expect(resource(REMOTE)).toContain("Total inbound references: 1");
-    expect(resource(LOCAL)).toContain("## log-apply-evidence (1)");
-    expect(resource(LOCAL)).toContain("Total inbound references: 2");
+    expect(await resource(REMOTE)).not.toContain("## log-");
+    expect(await resource(REMOTE)).toContain("Total inbound references: 1");
+    expect(await resource(LOCAL)).toContain("## log-apply-evidence (1)");
+    expect(await resource(LOCAL)).toContain("Total inbound references: 2");
     const tool = async (reach: TransportReach): Promise<Record<string, unknown>> =>
       call("brain_backlinks", { id: PREF_ID }, reach);
     expect(logSources((await tool(REMOTE))["refs"])).toEqual([]);
@@ -387,25 +398,27 @@ describe("D2 row 5: backlinks and the link-derived answers", () => {
     expect(logSources((await tool(LOCAL))["refs"])).toHaveLength(1);
   });
 
-  test("the remote digest's inbound count ignores the private reference", () => {
+  test("the remote digest's inbound count ignores the private reference", async () => {
     // A shared event in the window, so the remote digest is not "no changes".
     appendLogEvent(env.vault, {
       timestamp: recentStamp(),
       eventType: "note",
       body: { text: SHARED_TEXT },
     });
-    const inbound = (reach: TransportReach): number => {
-      const text = readResource(
-        { policy: testRulePolicy, vault: env.vault, reach },
-        "o2b://digest/latest",
+    const inbound = async (reach: TransportReach): Promise<number> => {
+      const text = (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach },
+          "o2b://digest/latest",
+        )
       ).text;
       const line = text
         .split("\n")
         .find((l) => l.includes(`[[${PREF_ID}|`) && l.includes("inbound"));
       return line === undefined ? 0 : Number(/(\d+) inbound/.exec(line)![1]);
     };
-    expect(inbound(REMOTE)).toBe(1);
-    expect(inbound(LOCAL)).toBe(2);
+    expect(await inbound(REMOTE)).toBe(1);
+    expect(await inbound(LOCAL)).toBe(2);
   });
 
   test("concept synthesis lists no log linker remotely", async () => {
@@ -481,22 +494,23 @@ describe("D2 row 6: status", () => {
     });
     const tool = async (reach: TransportReach): Promise<Record<string, unknown>> =>
       (await call("second_brain_status", {}, reach))["brain"] as Record<string, unknown>;
-    const resource = (reach: TransportReach): string =>
-      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://status").text;
+    const resource = async (reach: TransportReach): Promise<string> =>
+      (await readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://status"))
+        .text;
     const remote = await tool(REMOTE);
     expect(remote["last_apply_evidence_at"]).toBe(sharedEvidence);
     expect(remote["last_dream_at"]).toBe(sharedDream);
     expect((remote["counts"] as Record<string, unknown>)["log_days"]).toBe(2);
-    expect(resource(REMOTE)).toContain(`- last dream: ${sharedDream}`);
-    expect(resource(REMOTE)).toContain(`- last apply-evidence: ${sharedEvidence}`);
-    expect(resource(REMOTE)).toContain("- log days: 2");
+    expect(await resource(REMOTE)).toContain(`- last dream: ${sharedDream}`);
+    expect(await resource(REMOTE)).toContain(`- last apply-evidence: ${sharedEvidence}`);
+    expect(await resource(REMOTE)).toContain("- log days: 2");
     const local = await tool(LOCAL);
     expect(local["last_apply_evidence_at"]).toBe(privateEvidence);
     expect(local["last_dream_at"]).toBe(privateDream);
     expect((local["counts"] as Record<string, unknown>)["log_days"]).toBe(3);
-    expect(resource(LOCAL)).toContain(`- last dream: ${privateDream}`);
-    expect(resource(LOCAL)).toContain(`- last apply-evidence: ${privateEvidence}`);
-    expect(resource(LOCAL)).toContain("- log days: 3");
+    expect(await resource(LOCAL)).toContain(`- last dream: ${privateDream}`);
+    expect(await resource(LOCAL)).toContain(`- last apply-evidence: ${privateEvidence}`);
+    expect(await resource(LOCAL)).toContain("- log days: 3");
     // The newest shared day holds no dream; the newest day of all holds a private one.
     expect((await call("brain_context", {}, REMOTE))["maintenance_overdue"]).toBe(true);
     expect((await call("brain_context", {}, LOCAL))["maintenance_overdue"]).toBe(false);
@@ -618,10 +632,15 @@ describe("D2 row 8: the token footprint", () => {
   test("remote doctor, digest and operator brief carry no footprint action, local ones do", async () => {
     privateBulk();
     fillToThreshold();
-    const digest = (reach: TransportReach): string =>
-      readResource({ policy: testRulePolicy, vault: env.vault, reach }, "o2b://digest/latest").text;
-    expect(digest(REMOTE)).not.toContain(FOOTPRINT_TITLE);
-    expect(digest(LOCAL)).toContain(FOOTPRINT_TITLE);
+    const digest = async (reach: TransportReach): Promise<string> =>
+      (
+        await readResource(
+          { policy: testRulePolicy, vault: env.vault, reach },
+          "o2b://digest/latest",
+        )
+      ).text;
+    expect(await digest(REMOTE)).not.toContain(FOOTPRINT_TITLE);
+    expect(await digest(LOCAL)).toContain(FOOTPRINT_TITLE);
     const brief = async (reach: TransportReach): Promise<string> =>
       json(await call("brain_brief", { view: "digest" }, reach));
     expect(await brief(REMOTE)).not.toContain(FOOTPRINT_TITLE);

@@ -41,7 +41,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A migration and several doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -216,6 +217,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
         runDoctor(
           vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -248,6 +250,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -278,6 +281,7 @@ describe.each(MODES)("%s", (_label, pass, vaultOf) => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -357,6 +361,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
         runDoctor(
           vaultA,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -383,6 +388,7 @@ describe.each(MODES)("%s, assembled twice", (_label, pass, vaultOf) => {
       runDoctor(
         vaultB,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -427,6 +433,7 @@ describe.each(MODES)("%s, read only", (_label, _pass, vaultOf) => {
     runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

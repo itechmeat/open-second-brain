@@ -81,7 +81,8 @@ import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const ENV_KEYS = [
   STORE_DUAL_WRITE_ENV,
@@ -131,6 +132,7 @@ function storeCodes(): string[] {
   const report = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -202,6 +204,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -227,6 +230,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -253,6 +257,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -278,6 +283,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -305,6 +311,7 @@ describe("store in use", () => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -346,6 +353,7 @@ describe("store in use", () => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -386,6 +394,7 @@ describe("store in use", () => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -417,6 +426,7 @@ describe("store in use", () => {
         runDoctor(
           vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -461,6 +471,7 @@ describe("store in use", () => {
     const report = runDoctor(
       linked,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -537,6 +548,7 @@ describe("store in use", () => {
         report = runDoctor(
           vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -602,6 +614,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -700,6 +713,7 @@ describe("store in use", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -731,6 +745,7 @@ describe("what a synced peer can deliver", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -760,6 +775,7 @@ describe("what a synced peer can deliver", () => {
       const report = runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -792,6 +808,7 @@ describe("what a synced peer can deliver", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -866,6 +883,7 @@ describe.skipIf(IS_WINDOWS)("modes of the store", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -901,6 +919,7 @@ describe("clocks ahead of now", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -924,6 +943,7 @@ describe("clocks ahead of now", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -969,6 +989,7 @@ describe("retired devices", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1022,6 +1043,7 @@ describe("removed content awaiting compaction", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1075,6 +1097,7 @@ describe("shards read only in part", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -1253,6 +1276,7 @@ describe("shards read only in part", () => {
       runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -1340,6 +1364,7 @@ describe("failed writes below local reach", () => {
     runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

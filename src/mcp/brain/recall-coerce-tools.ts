@@ -8,16 +8,18 @@
 
 import {
   isRecallChannel,
+  RECALL_CHANNELS,
+  type RecallChannel,
+} from "../../core/audit/gate-telemetry.ts";
+import {
   isRecallTelemetryMode,
   isRecallTelemetryStatus,
-  RECALL_CHANNELS,
   RECALL_TELEMETRY_MODES,
   RECALL_TELEMETRY_STATUSES,
-  type RecallChannel,
   type RecallTelemetryFilter,
   type RecallTelemetryMode,
   type RecallTelemetryStatus,
-} from "../../core/search/recall-telemetry.ts";
+} from "../../core/audit/continuity/telemetry-facts.ts";
 import {
   isMcpRouteStatus,
   listMcpRouteLatency,
@@ -39,7 +41,6 @@ import {
   type TokenImpactOutcome,
 } from "../../core/audit/token-impact.ts";
 import { resolveTokenImpactLedgerEnabled } from "../../core/config.ts";
-import { buildRetrievalPlan, serializeRetrievalPlan } from "../../core/search/retrieval-plan.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
@@ -151,12 +152,41 @@ export async function toolBrainRetrievalPlan(
     args["token_budget"],
   );
   const agentScope = coerceAgentScope(ctx, args, true);
+  const { buildRetrievalPlan, serializeRetrievalPlan } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .telemetry();
+  const claims = await (
+    await import("../../core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("schemaPack");
+  const {
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus", "packStamp");
   const plan = buildRetrievalPlan(ctx.vault, question, {
+    loadSchemaPack: claims.loadSchemaPack,
     protectToOwner: ctx.protectToOwner,
     platformDirsEnv: processDirsEnv(),
     ...(tokenBudget !== undefined ? { tokenBudget } : {}),
     ...(agentScope !== undefined ? { agentScope } : {}),
-    pack: defaultRetrievalPlanPack,
+    pack: (vault, budget, scope, protectToOwner, platformDirsEnv) =>
+      defaultRetrievalPlanPack(vault, budget, scope, protectToOwner, platformDirsEnv, {
+        sessionFocusIsActive,
+        scoreSessionFocusTarget,
+        buildPackStamp,
+        emitRecallTelemetry,
+        recallTelemetryEnvelope,
+      }),
   });
   return { vault_path: vaultPathField(ctx), ...serializeRetrievalPlan(plan) };
 }

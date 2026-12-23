@@ -38,6 +38,7 @@ import {
   summarizeRecallTelemetry,
 } from "../../../src/core/search/recall-telemetry.ts";
 import { writeReportSnapshot } from "../../../src/core/brain/report-snapshot.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const NOW = new Date("2026-05-20T12:00:00.000Z");
 const ENV_KEY = "OPEN_SECOND_BRAIN_REPORT_SNAPSHOTS";
@@ -93,8 +94,8 @@ function emitPathOnlyArtifact(createdAt: string, path: string): void {
 
 describe("collectExplorerConsole", () => {
   test("empty vault: frozen, deterministic, telemetry absent not zero, disabled snapshots", () => {
-    const payload = collectExplorerConsole(vault, { now: NOW });
-    const again = collectExplorerConsole(vault, { now: NOW });
+    const payload = collectExplorerConsole(vault, searchMembers, { now: NOW });
+    const again = collectExplorerConsole(vault, searchMembers, { now: NOW });
     // Deterministic given opts.now, and frozen like collectExplorerData.
     expect(JSON.stringify(payload)).toBe(JSON.stringify(again));
     expect(Object.isFrozen(payload)).toBe(true);
@@ -121,7 +122,7 @@ describe("collectExplorerConsole", () => {
       resultCount: 0,
       gaps: ["no_matching_context"],
     });
-    const payload = collectExplorerConsole(vault, { now: NOW });
+    const payload = collectExplorerConsole(vault, searchMembers, { now: NOW });
     expect(payload.telemetry).toEqual(summarizeRecallTelemetry(vault));
     expect(payload.telemetry.total).toBe(3);
     expect(payload.telemetry.by_channel).toEqual({ cli: 2, mcp: 1 });
@@ -137,7 +138,7 @@ describe("collectExplorerConsole", () => {
     emit("2026-05-20T16:30:00.000Z", [{ id: "pref-c" }]);
     emitPathOnlyArtifact("2026-05-20T17:00:00.000Z", join(vault, "Daily", "2026-05-20.md"));
 
-    const { most_recalled } = collectExplorerConsole(vault, { now: NOW });
+    const { most_recalled } = collectExplorerConsole(vault, searchMembers, { now: NOW });
     expect(most_recalled[0]).toEqual({
       id: "pref-a",
       path: pathA,
@@ -158,7 +159,7 @@ describe("collectExplorerConsole", () => {
       id: `pref-${String(i + 1).padStart(2, "0")}`,
     }));
     emit("2026-05-20T15:00:00.000Z", artifacts);
-    const { most_recalled } = collectExplorerConsole(vault, { now: NOW });
+    const { most_recalled } = collectExplorerConsole(vault, searchMembers, { now: NOW });
     expect(most_recalled.length).toBe(EXPLORER_CONSOLE_MOST_RECALLED_LIMIT);
     // Equal counts break ties by ascending id, so the cap names the
     // same entries on every GET.
@@ -181,9 +182,13 @@ describe("collectExplorerConsole", () => {
       reason: "unit-test",
     });
 
-    const { written_per_day, window_since, window_until } = collectExplorerConsole(vault, {
-      now: NOW,
-    });
+    const { written_per_day, window_since, window_until } = collectExplorerConsole(
+      vault,
+      searchMembers,
+      {
+        now: NOW,
+      },
+    );
     expect(written_per_day.length).toBe(EXPLORER_CONSOLE_WINDOW_DAYS);
     expect(written_per_day[0]!.date).toBe("2026-04-21");
     expect(written_per_day[written_per_day.length - 1]!.date).toBe("2026-05-20");
@@ -200,7 +205,7 @@ describe("collectExplorerConsole", () => {
   test("report snapshots read as disabled while the feature is off, even with files on disk", () => {
     mkdirSync(brainDirs(vault).brain, { recursive: true });
     writeReportSnapshot(vault, "daily", "2026-05-19", { kept: true });
-    const { report_snapshots } = collectExplorerConsole(vault, { now: NOW });
+    const { report_snapshots } = collectExplorerConsole(vault, searchMembers, { now: NOW });
     expect(report_snapshots).toEqual({ status: "disabled" });
   });
 
@@ -213,7 +218,7 @@ describe("collectExplorerConsole", () => {
     // A torn snapshot file must not become the latest date.
     writeFileSync(join(brainDirs(vault).brain, "reports", "daily", "2026-05-20.json"), "{torn");
 
-    const { report_snapshots } = collectExplorerConsole(vault, { now: NOW });
+    const { report_snapshots } = collectExplorerConsole(vault, searchMembers, { now: NOW });
     expect(report_snapshots.status).toBe("ok");
     if (report_snapshots.status !== "ok") return;
     expect(report_snapshots.surfaces).toEqual([

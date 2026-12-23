@@ -32,6 +32,7 @@
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/active.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"src/core/dream/dream.ts","target":"src/core/rules/signal-archive.ts"}
+{"rule":"D1","file":"src/core/dream/freshness-trend.ts","target":"src/core/search/freshness-trend.ts"}
 {"rule":"D1","file":"src/core/dream/owner/status.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/dream/queue/agent-executor.ts","target":"src/core/decision-model/config.ts"}

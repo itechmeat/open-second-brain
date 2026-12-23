@@ -16,6 +16,7 @@ import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 let configPath: string;
@@ -54,6 +55,7 @@ test("a rerankerless vault reports inapplicable (exit 0)", async () => {
   writeMd(vault, "a.md", "# A\n\nalpha beta gamma content.\n");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -88,6 +90,7 @@ test("an enabled reranker over recorded queries reports an applicable verdict", 
   writeMd(vault, "c.md", `# C\n\nalpha beta gamma then a long tail ${"lorem ipsum ".repeat(20)}\n`);
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

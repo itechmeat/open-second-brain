@@ -79,7 +79,7 @@ test("makeProvider returns a LocalProvider for provider 'local'", () => {
     costGateUsd: 0,
     maxRetries: 3,
   });
-  const p = makeProvider(config);
+  const p = makeProvider({ ...config, configPath: null });
   expect(p).toBeInstanceOf(LocalProvider);
   expect(p.dimension).toBe(384);
   expect(p.model).toBe(LOCAL_EMBEDDING_MODEL);
@@ -99,6 +99,6 @@ test("makeProvider local needs no api key", () => {
     costGateUsd: 0,
     maxRetries: 3,
   });
-  expect(() => makeProvider(config)).not.toThrow();
-  expect(makeProvider(config).dimension).toBe(LOCAL_DEFAULT_DIMENSION);
+  expect(() => makeProvider({ ...config, configPath: null })).not.toThrow();
+  expect(makeProvider({ ...config, configPath: null }).dimension).toBe(LOCAL_DEFAULT_DIMENSION);
 });

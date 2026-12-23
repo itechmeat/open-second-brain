@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { defaultConfigPath } from "../src/core/config.ts";
+import { searchConfigOperations } from "../src/cli/helpers.ts";
 /**
  * Vault-wide broken-link ratchet gate (context-integrity-gates, unit G).
  *
@@ -40,16 +41,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  DANGLING_LINK_DEFINITION,
-  LINK_RATCHET_FIX_COMMAND,
-  judgeSubject,
-  measureVault,
-  parseCeiling,
-  serializeCeiling,
-  type LinkRatchetCeiling,
-  type LinkRatchetVerdict,
-} from "../src/core/search/link-ratchet.ts";
+import type {
+  LinkRatchetCeiling,
+  LinkRatchetVerdict,
+  SearchGroupsOf,
+} from "../src/core/search/index.ts";
+import { openPolicy } from "../src/core/brain/policy/index.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
 
@@ -95,7 +92,12 @@ function describe(verdict: LinkRatchetVerdict): string {
  * guard in this file: with `write` false the comparison above it has
  * already run, unchanged.
  */
-function updateCeilingFile(path: string, next: LinkRatchetCeiling, write: boolean): boolean {
+function updateCeilingFile(
+  path: string,
+  next: LinkRatchetCeiling,
+  write: boolean,
+  { serializeCeiling }: Pick<SearchGroupsOf<"ratchet">, "serializeCeiling">,
+): boolean {
   const text = readFileSync(path, "utf8");
   const updated = serializeCeiling(next);
   if (updated === text) return false;
@@ -106,6 +108,14 @@ function updateCeilingFile(path: string, next: LinkRatchetCeiling, write: boolea
 export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkRatchetRun> {
   const path = join(opts.root, CEILING_FILE);
   let ceiling: LinkRatchetCeiling;
+  const {
+    parseCeiling,
+    DANGLING_LINK_DEFINITION,
+    judgeSubject,
+    measureVault,
+    LINK_RATCHET_FIX_COMMAND,
+    serializeCeiling,
+  } = await (await import("../src/core/search/index.ts")).openSearch().ratchet();
   try {
     // Only the write form may read a ceiling recorded under an older
     // counting definition - it is the command the refusal names as the
@@ -128,6 +138,8 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
   // Each subject is measured in its own temporary workspace, so the
   // order of resolution cannot affect any result; reporting is in
   // committed-file order regardless.
+  const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   const verdicts: ReadonlyArray<LinkRatchetVerdict> = await Promise.all(
     ceiling.subjects.map(async (subject) =>
       judgeSubject(
@@ -137,7 +149,9 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
           join(opts.root, subject.path),
           restrictToOwner,
           processDirsEnv(),
+          searchOperations,
           defaultConfigPath(),
+          scope,
         ),
         { comparable },
       ),
@@ -161,7 +175,7 @@ export async function runLinkRatchet(opts: LinkRatchetRunOptions): Promise<LinkR
         dangling: v.measurement.measurable ? v.measurement.dangling : v.ceiling,
       })),
     };
-    if (updateCeilingFile(path, next, !opts.check) && !opts.check) {
+    if (updateCeilingFile(path, next, !opts.check, { serializeCeiling }) && !opts.check) {
       opts.stdout(`${label("wrote")}${CEILING_FILE}\n`);
     }
   }

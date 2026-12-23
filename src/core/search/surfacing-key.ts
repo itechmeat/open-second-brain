@@ -36,6 +36,7 @@
 
 import type { RecallChannel } from "../audit/gate-telemetry.ts";
 import { SURFACING_TIER } from "../audit/gate-telemetry.ts";
+import { SURFACING_ADMISSION_FLOORS } from "./vocabulary.ts";
 
 export {
   SURFACING_TIER,
@@ -43,22 +44,6 @@ export {
   type SurfacingTier,
   isSurfacingTier,
 } from "../audit/gate-telemetry.ts";
-
-/**
- * Per-channel admission floors over absolute match quality, in [0,1].
- *
- * The hook member is pinned by test to equal
- * `RECALL_INJECT_CONFIDENCE_FLOOR` - the hook's floor is DERIVED from
- * this constant (single source of truth), keeping the exported name and
- * value its callers already pin. The mcp/cli diagnostic channels default
- * to the same floor this wave; the replay suite is what re-measures that
- * default (see the module docblock).
- */
-export const SURFACING_ADMISSION_FLOORS: Readonly<Record<RecallChannel, number>> = Object.freeze({
-  mcp: 0.35,
-  cli: 0.35,
-  hook: 0.35,
-});
 
 /** Typed error for a measurable quality or floor that violates its own contract. */
 export class SurfacingKeyError extends Error {

@@ -57,6 +57,7 @@
  * the candidates.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
 import { resolveEmbeddingSunsetDeclaration } from "../policy/config-exports.ts";
 import {
@@ -192,9 +193,11 @@ export function makeEmbeddingSunsetCheck(
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
+          searchOperations: ctx.searchOperations,
           platformDirsEnv: ctx.platformDirsEnv,
         }).semantic;
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
           code: EMBEDDING_MODEL_SUNSET_UNDETERMINED_CODE,
           path: ctx.configPath ?? ctx.vault,

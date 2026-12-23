@@ -24,7 +24,6 @@ import { join } from "node:path";
 import { RACY_WINDOW_MS } from "../fs/index.ts";
 import { registerWriterDb, unregisterWriterDb } from "./store-exit.ts";
 
-import { loadIntegrityConfigSafe } from "../brain/policy/config-exports.ts";
 import {
   checkStamp,
   compareStamps,
@@ -39,6 +38,7 @@ import type { IndexedStore } from "./brain-store/location.ts";
 import { readSchemaVersion, type DocumentAttribute } from "./schema.ts";
 import { withoutAttributeNarrowing, type PropertyPushdown } from "./property-pushdown.ts";
 import { pathIsInside } from "../path-safety.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 
 import * as aliases from "./store/aliases.ts";
 import * as chunkEntities from "./store/chunk-entities.ts";
@@ -209,7 +209,7 @@ export class Store {
         // `ensureEmbeddingModel` runs only on a write open, so every MCP
         // query reached `semanticTopK` - and a `chunk_vec` of unknown
         // declared width - with nothing having compared anything.
-        store.resolveEmbeddingAbi();
+        await store.resolveEmbeddingAbi();
         return store;
       } catch (e) {
         closeDatabase(opened.db);
@@ -281,12 +281,18 @@ export class Store {
    * across a synced vault, which is why the default is `warn` and why
    * the remediation is a command the operator runs.
    */
-  private resolveEmbeddingAbi(): void {
+  private async resolveEmbeddingAbi(): Promise<void> {
     if (!this.config.semantic.enabled) return;
     const recorded = abi.recordedEmbeddingAbi((key) => this.getState(key));
     const runtime = abi.runtimeEmbeddingAbi(this.config, this.loadedVecVersion);
     if (compareStamps(recorded, runtime).length === 0) return;
-    const mode = loadIntegrityConfigSafe(this.config.vault, this.config.configPath!).embedding_abi;
+    const { openPolicy } = await import("../brain/policy/index.ts");
+    const settings = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+    requirePolicyOperations(settings, ["loadIntegrityConfigSafe"], "Store.open");
+    const mode = settings.loadIntegrityConfigSafe(
+      this.config.vault,
+      this.config.configPath!,
+    ).embedding_abi;
     const check = checkStamp(recorded, runtime, mode);
     this.abiDrift = check.mismatches;
     if (check.verdict !== STAMP_VERDICT.fail) return;

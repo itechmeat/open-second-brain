@@ -27,6 +27,7 @@ import { MCPServer } from "../../src/mcp/server.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,
@@ -61,6 +62,7 @@ async function stampIndexStale(): Promise<void> {
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../src/core/search/store.ts");
   const store = await Store.open(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -554,6 +556,7 @@ describe("brain_create_note - widened near-duplicate hint", () => {
     await handler(ctx, { path: "Projects/Earlier.md", frontmatter: { title: "E" }, content: BODY });
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

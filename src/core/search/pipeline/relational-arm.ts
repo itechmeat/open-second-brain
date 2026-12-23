@@ -17,12 +17,11 @@
  */
 
 import { DEFAULT_RELATION_TYPES, normalizeRelation } from "../../graph/relation-vocab.ts";
-import { loadSchemaPack } from "../../claims/schema-pack.ts";
+import type { ClaimsSchemaPackGroup } from "../../claims/index.ts";
 import { rrfKey } from "../../scope-key.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import { EXACT_WIKILINK_RE } from "../../brain/wikilink.ts";
-import { SUPERSEDED_BY_KEY } from "../../rules/lifecycle/tombstone-read.ts";
-import { discoverConfig } from "../../config.ts";
+import { SUPERSEDED_BY_KEY, discoverConfigAt } from "../../paths/index.ts";
 import { envOrConfig, parseBool } from "../../validate.ts";
 import {
   relationalFanout,
@@ -36,17 +35,12 @@ import { readCachedFrontmatterEntry, type FrontmatterCache } from "../result-fil
 import { admitIndexRefs, resolvePoolFilters } from "./pool-filters.ts";
 import { parseValidityWindow } from "../validity.ts";
 import { SearchError } from "../search-error.ts";
+import type { RetrievalTrustRefusal, RulesRetrievalGroup } from "../../rules/index.ts";
 import {
-  RETRIEVAL_TRUST_EXCLUSION_REASON,
+  resolveSearchTrustGateMode,
   SEARCH_TRUST_GATE_MODE,
-  classifyRetrievalTrust,
   type SearchTrustGateMode,
-} from "../../rules/trust/retrieval-gate.ts";
-import { resolveSearchTrustGateMode } from "../trust-gate-mode.ts";
-import {
-  RETRIEVAL_TRUST_REFUSAL_LANE,
-  type RetrievalTrustRefusal,
-} from "../../rules/trust/retrieval-receipts.ts";
+} from "../trust-gate-mode.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type { Store } from "../store.ts";
 import type { ResolvedSearchConfig, SearchOptions } from "../types.ts";
@@ -68,15 +62,13 @@ export const ENTITY_BRIDGES_CONFIG = "search_entity_bridges_enabled";
 export const RELATIONAL_ARM_REFUSAL_NAMESPACE = "relational_arm";
 
 /**
- * The full structural reason vocabulary of the arm's edge-level
- * eligibility gate: the page gate's three controlled-vocabulary signals
- * reused verbatim ({@link RETRIEVAL_TRUST_EXCLUSION_REASON} - the same
- * controlled-vocabulary frontmatter signals the page gate reads), plus
- * the four tokens only an edge and its window can fail on. Fixed tokens,
- * not prose, so the same vault yields the same record.
+ * The structural reasons the arm raises itself: the four tokens only an
+ * edge and its window can fail on. Beside them the edge gate records the
+ * tokens of the page gate, which come with the verdict of the trust
+ * classification. Fixed tokens, not prose, so the same vault yields the
+ * same record.
  */
 export const RELATIONAL_ARM_REFUSAL_REASON = Object.freeze({
-  ...RETRIEVAL_TRUST_EXCLUSION_REASON,
   /** A DECLARED validity window value that cannot be parsed. */
   invalidValidityWindow: "invalid_validity_window",
   /** A declared window whose inclusive end is strictly past. */
@@ -123,6 +115,10 @@ export function resolveEntityBridgesEnabled(input: {
     throw new SearchError("INVALID_INPUT", `${inForce}: ${(e as Error).message}`);
   }
 }
+
+/** The schema pack read and the trust gate members the arm takes from the search. */
+export type RelationalArmReads = Pick<ClaimsSchemaPackGroup, "loadSchemaPack"> &
+  Pick<RulesRetrievalGroup, "RETRIEVAL_TRUST_REFUSAL_LANE" | "classifyRetrievalTrust">;
 
 /** Per-call runtime overrides for the arm; every member defaults to resolved config. */
 export interface RelationalArmOptions {
@@ -258,7 +254,8 @@ function callerVerdict(
       : {}),
     ...(opts.scope !== undefined ? { scope: opts.scope } : {}),
   });
-  const ctx = { vault, store, frontmatterCache: cache };
+  // The arm passes no degree predicate on, so no filter reads the graph.
+  const ctx = { vault, store, frontmatterCache: cache, snapshot: undefined };
   const verdicts = new Map<number, boolean>();
   return (ref) => {
     const known = verdicts.get(ref.documentId);
@@ -292,7 +289,7 @@ export function noRelationalArm(): RelationalArmOutcome {
  * silent default.
  */
 function machineConfigData(configPath: string | null | undefined): Record<string, string> {
-  return configPath ? discoverConfig(configPath).data : {};
+  return configPath ? discoverConfigAt(configPath).data : {};
 }
 
 /**
@@ -327,10 +324,14 @@ export function runRelationalArm(
   store: Store,
   vault: string | null,
   query: string,
+  operations: RelationalArmReads,
   opts: RelationalArmOptions = {},
 ): RelationalArmOutcome {
   const outcome = noRelationalArm();
-  const relQuery = parseRelationalQuery(query, relationalEdgeVocabulary(vault));
+  const relQuery = parseRelationalQuery(
+    query,
+    relationalEdgeVocabulary(vault, operations.loadSchemaPack),
+  );
   if (relQuery === null) return outcome;
   const seedDocIds = resolveSeedDocumentIds(store, relQuery.seeds);
   if (seedDocIds.length === 0) return outcome;
@@ -381,6 +382,7 @@ export function runRelationalArm(
       const sourceMeta = sourceStep === undefined ? undefined : titles.get(sourceStep.documentId);
       const sourcePath = sourceMeta?.path ?? null;
       const eligibility = classifyArrivalEligibility({
+        classify: operations.classifyRetrievalTrust,
         vault,
         nodePath: rep.path,
         sourcePath,
@@ -415,7 +417,7 @@ export function runRelationalArm(
               chunk_id: rep.chunkId,
               path: rep.path,
               reasons: Object.freeze(recordable.toSorted()),
-              lane: RETRIEVAL_TRUST_REFUSAL_LANE.arm,
+              lane: operations.RETRIEVAL_TRUST_REFUSAL_LANE.arm,
             }),
           );
         }
@@ -442,7 +444,10 @@ export function runRelationalArm(
  * only place edge-type vocabulary enters the search path - never a
  * natural-language word list.
  */
-function relationalEdgeVocabulary(vault: string | null): string[] {
+function relationalEdgeVocabulary(
+  vault: string | null,
+  loadSchemaPack: ClaimsSchemaPackGroup["loadSchemaPack"],
+): string[] {
   const vocab = new Set<string>(DEFAULT_RELATION_TYPES.map((t) => normalizeRelation(t)));
   try {
     for (const t of loadSchemaPack(vault).link_types) vocab.add(normalizeRelation(t));
@@ -536,6 +541,7 @@ function closedSupersessionTip(
  * gate's shared frontmatter reader gives it.
  */
 function classifyArrivalEligibility(input: {
+  readonly classify: RelationalArmReads["classifyRetrievalTrust"];
   readonly vault: string | null;
   /** The arrived-at node's page path. */
   readonly nodePath: string;
@@ -553,7 +559,7 @@ function classifyArrivalEligibility(input: {
   const pageGateReasons = (path: string, into: string[]): void => {
     const entry = readCachedFrontmatterEntry(input.cache, input.vault, path);
     if (entry.unreadable) return;
-    for (const reason of classifyRetrievalTrust(entry.meta).reasons) {
+    for (const reason of input.classify(entry.meta).reasons) {
       into.push(`${RELATIONAL_ARM_REFUSAL_NAMESPACE}:${reason}`);
     }
   };

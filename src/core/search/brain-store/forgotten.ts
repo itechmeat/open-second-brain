@@ -48,7 +48,7 @@
  * moved lane entry's old place, a merged preference) hides no name.
  */
 
-import { isTombstoned, normalizeChainLink } from "../../rules/lifecycle/tombstone-read.ts";
+import { isTombstoned, normalizeChainLink } from "../../paths/index.ts";
 import {
   PREFERENCE_EVIDENCE_KIND,
   PREFERENCE_REMOVE_KIND,

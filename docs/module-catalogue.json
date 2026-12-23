@@ -283,9 +283,8 @@
       "tier": 1,
       "units": ["core/search"],
       "groups": [],
-      "hypothesis": true,
+      "hypothesis": false,
       "allow": [
-        "core/audit",
         "core/brain/link-graph",
         "core/brain/notes",
         "core/brain/policy",
@@ -293,16 +292,14 @@
         "core/brain/secrets",
         "core/claims",
         "core/decision-model",
-        "core/egress",
         "core/fs",
-        "core/graph",
         "core/integrity",
         "core/paths",
         "core/rules",
-        "core/sources",
         "core/store-engine",
         "core/text"
-      ]
+      ],
+      "intended": ["core/audit", "core/egress", "core/graph", "core/sources"]
     },
     {
       "name": "core/snapshots",

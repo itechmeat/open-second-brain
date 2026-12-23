@@ -23,6 +23,7 @@ import type { ServerContext } from "../../../src/mcp/tool-contract.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const realFetch = globalThis.fetch;
 let fetchCalls = 0;
@@ -62,6 +63,7 @@ async function exerciseSurfaces(): Promise<void> {
   const table = buildToolTable("full");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

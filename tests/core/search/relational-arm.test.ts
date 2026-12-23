@@ -263,13 +263,17 @@ test("the arm walks entity bridges only when the flag is on", () => {
     bridges: new Map([[1, [3]]]),
     withReader: true,
   });
-  const on = runRelationalArm(store, vault, "[[seed]] related", { entityBridges: true });
+  const on = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+    entityBridges: true,
+  });
   expect(on.reachByChunk.get(3)?.via).toEqual(["entity"]);
-  const off = runRelationalArm(store, vault, "[[seed]] related", { entityBridges: false });
+  const off = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+    entityBridges: false,
+  });
   expect(off.reachByChunk.has(3)).toBe(false);
   // Flag off is byte-identical to a store with no bridge reader at all.
   const bare = armFixtureStore({ docs: shared, typed: [[1, "related", 2]] });
-  const bareRun = runRelationalArm(bare, vault, "[[seed]] related", {});
+  const bareRun = runRelationalArm(bare, vault, "[[seed]] related", searchReads, {});
   expect(JSON.stringify(off)).toBe(JSON.stringify(bareRun));
 });
 
@@ -287,9 +291,11 @@ test("the arm threads the traversal budgets and the deadline into the walk", () 
     maxTotalNodes: 1,
     hubDegreeThreshold: 12,
   };
-  const capped = runRelationalArm(store, vault, "[[seed]] related", { budgets });
+  const capped = runRelationalArm(store, vault, "[[seed]] related", searchReads, { budgets });
   expect([...capped.reachByChunk.keys()]).toEqual([2]);
-  const expired = runRelationalArm(store, vault, "[[seed]] related", { isExpired: () => true });
+  const expired = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+    isExpired: () => true,
+  });
   expect(expired.rankedChunkIds).toEqual([]);
 });
 
@@ -302,8 +308,10 @@ test("a malformed traversal knob value does not fail a non-relational query", ()
   const prior = process.env[TRAVERSAL_MAX_SEEDS_ENV];
   process.env[TRAVERSAL_MAX_SEEDS_ENV] = "maybe";
   try {
-    expect(() => runRelationalArm(store, vault, "alpha topic", {})).not.toThrow();
-    expect(() => runRelationalArm(store, vault, "[[seed]] related", {})).toThrow(SearchError);
+    expect(() => runRelationalArm(store, vault, "alpha topic", searchReads, {})).not.toThrow();
+    expect(() => runRelationalArm(store, vault, "[[seed]] related", searchReads, {})).toThrow(
+      SearchError,
+    );
   } finally {
     if (prior === undefined) delete process.env[TRAVERSAL_MAX_SEEDS_ENV];
     else process.env[TRAVERSAL_MAX_SEEDS_ENV] = prior;
@@ -320,7 +328,7 @@ test("a malformed traversal knob value does not fail a non-relational query", ()
 
 import { Store } from "../../../src/core/search/store.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { startFakeHttp, type FakeRequest, type FakeResponseSpec } from "../../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
@@ -481,9 +489,13 @@ test("the real store carries the bridge reader and the arm walks it live", async
     expect(store.entityBridgesForDocuments([seedId!])).toEqual([
       { sourceDocumentId: seedId!, targetDocumentId: noiseId! },
     ]);
-    const on = runRelationalArm(store, vault, "[[seed]] related", { entityBridges: true });
+    const on = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+      entityBridges: true,
+    });
     expect(on.reachByChunk.get(noiseChunk.chunkId)?.via).toEqual(["entity"]);
-    const off = runRelationalArm(store, vault, "[[seed]] related", { entityBridges: false });
+    const off = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+      entityBridges: false,
+    });
     expect(off.reachByChunk.has(noiseChunk.chunkId)).toBe(false);
   } finally {
     await store.close();
@@ -507,11 +519,13 @@ test("the arm's knobs resolve from the caller's config path, not the default fil
     store.replaceEntities(seedChunk.chunkId, ["shared-entity"]);
     store.replaceEntities(noiseChunk.chunkId, ["shared-entity"]);
     // The threaded path's off switch governs the walk.
-    const threaded = runRelationalArm(store, vault, "[[seed]] related", { configPath });
+    const threaded = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
+      configPath,
+    });
     expect(threaded.reachByChunk.has(noiseChunk.chunkId)).toBe(false);
     // No threaded path resolves env-only: the file is not consulted and
     // the bridges default (on) applies.
-    const unthreaded = runRelationalArm(store, vault, "[[seed]] related", {});
+    const unthreaded = runRelationalArm(store, vault, "[[seed]] related", searchReads, {});
     expect(unthreaded.reachByChunk.get(noiseChunk.chunkId)?.via).toEqual(["entity"]);
   } finally {
     await store.close();
@@ -531,9 +545,13 @@ test("the arm's knobs resolve from the caller's config path, not the default fil
 // not reported.
 
 import { ENTITY_CONTAMINATION_FRONTMATTER_KEY } from "../../../src/core/text/index.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { RETRIEVAL_TRUST_REFUSAL_LANE } from "../../../src/core/rules/trust/retrieval-receipts.ts";
+
+const { RETRIEVAL_TRUST_EXCLUSION_REASON } = await openRules().retrieval();
 import type { RelationalArmOutcome } from "../../../src/core/search/pipeline/relational-arm.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 /** A config file naming the gate mode, at a path the arm can be handed. */
 function modeConfigPath(mode: "shadow" | "enforce"): string {
@@ -554,7 +572,7 @@ test("enforce removes an ineligible walked node from the arm's contribution set"
     `---\n${ENTITY_CONTAMINATION_FRONTMATTER_KEY}: true\n---\n\nbeta contaminated content.`,
   );
   const store = armFixtureStore({ docs: { seed: 1, dirty: 2 }, typed: [[1, "related", 2]] });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
     configPath: modeConfigPath("enforce"),
   });
   // Removed from the contribution set: no chunk, no provenance.
@@ -566,7 +584,7 @@ test("enforce removes an ineligible walked node from the arm's contribution set"
       document_id: 2,
       chunk_id: 2,
       path: "dirty.md",
-      reasons: [`relational_arm:${RELATIONAL_ARM_REFUSAL_REASON.entityContamination}`],
+      reasons: [`relational_arm:${RETRIEVAL_TRUST_EXCLUSION_REASON.entityContamination}`],
       lane: RETRIEVAL_TRUST_REFUSAL_LANE.arm,
     },
   ]);
@@ -580,7 +598,7 @@ test("shadow counts the same refusal but keeps the contribution", () => {
     `---\n${ENTITY_CONTAMINATION_FRONTMATTER_KEY}: true\n---\n\nbeta contaminated content.`,
   );
   const store = armFixtureStore({ docs: { seed: 1, dirty: 2 }, typed: [[1, "related", 2]] });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
     configPath: modeConfigPath("shadow"),
   });
   expect(outcome.rankedChunkIds).toEqual([2]);
@@ -590,7 +608,7 @@ test("shadow counts the same refusal but keeps the contribution", () => {
       document_id: 2,
       chunk_id: 2,
       path: "dirty.md",
-      reasons: [`relational_arm:${RELATIONAL_ARM_REFUSAL_REASON.entityContamination}`],
+      reasons: [`relational_arm:${RETRIEVAL_TRUST_EXCLUSION_REASON.entityContamination}`],
       lane: RETRIEVAL_TRUST_REFUSAL_LANE.arm,
     },
   ]);
@@ -604,7 +622,7 @@ test("mode off leaves the outcome shape byte-identical and reports nothing", () 
     `---\n${ENTITY_CONTAMINATION_FRONTMATTER_KEY}: true\n---\n\nbeta contaminated content.`,
   );
   const store = armFixtureStore({ docs: { seed: 1, dirty: 2 }, typed: [[1, "related", 2]] });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related", {});
+  const outcome = runRelationalArm(store, vault, "[[seed]] related", searchReads, {});
   expect(outcome.rankedChunkIds).toEqual([2]);
   // No refusals key at all - not an empty placeholder - so the serialized
   // outcome is byte-identical to the pre-adjuster one.
@@ -631,7 +649,7 @@ test("a validity window not covering query time is refused with its own token", 
       [1, "extends", 3],
     ],
   });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("enforce"),
   });
   expect(outcome.rankedChunkIds).toEqual([]);
@@ -651,7 +669,9 @@ test("an unparseable declared window is refused where a current one passes", () 
   writeMd(vault, "seed.md", '---\nrelated: "[[open]]"\n---\n\nalpha seed.');
   writeMd(vault, "open.md", '---\nvalid_until: "2999-01-01"\n---\n\nbeta still valid.');
   const openStore = armFixtureStore({ docs: { seed: 1, open: 2 }, typed: [[1, "related", 2]] });
-  const current = runRelationalArm(openStore, vault, "[[seed]] related", { configPath });
+  const current = runRelationalArm(openStore, vault, "[[seed]] related", searchReads, {
+    configPath,
+  });
   expect(current.rankedChunkIds).toEqual([2]);
   expect(current.refusals).toEqual([]);
 
@@ -663,7 +683,9 @@ test("an unparseable declared window is refused where a current one passes", () 
     docs: { seed2: 3, garbled: 4 },
     typed: [[3, "related", 4]],
   });
-  const garbled = runRelationalArm(garbledStore, vault, "[[seed2]] related", { configPath });
+  const garbled = runRelationalArm(garbledStore, vault, "[[seed2]] related", searchReads, {
+    configPath,
+  });
   expect(refusalPaths(garbled)).toEqual(["garbled.md"]);
   expect(garbled.refusals?.[0]?.reasons).toEqual([
     `relational_arm:${RELATIONAL_ARM_REFUSAL_REASON.invalidValidityWindow}`,
@@ -677,7 +699,7 @@ test("a contradicts edge the query named is answered, not refused", () => {
   writeMd(vault, "seed.md", '---\ncontradicts: "[[rival]]"\n---\n\nalpha seed.');
   writeMd(vault, "rival.md", "# Rival\n\nbeta contradictory content.");
   const store = armFixtureStore({ docs: { seed: 1, rival: 2 }, typed: [[1, "contradicts", 2]] });
-  const outcome = runRelationalArm(store, vault, "[[seed]] contradicts", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] contradicts", searchReads, {
     configPath: modeConfigPath("enforce"),
   });
   expect(outcome.rankedChunkIds).toEqual([2]);
@@ -699,7 +721,7 @@ test("a chain through an ineligible node refuses the downstream arrival too", ()
       [2, "extends", 3],
     ],
   });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("enforce"),
   });
   expect(outcome.rankedChunkIds).toEqual([]);
@@ -725,7 +747,7 @@ test("shadow counts a whole ineligible chain while the contributions stand", () 
       [2, "extends", 3],
     ],
   });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("shadow"),
   });
   expect(outcome.rankedChunkIds.toSorted()).toEqual([2, 3]);
@@ -747,7 +769,7 @@ test("a provenance omission is not a refusal: reach gating stays identical-to-ab
       [2, "extends", 3],
     ],
   });
-  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const outcome = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("enforce"),
     reach: TRANSPORT_REACH.remote,
   });
@@ -775,7 +797,7 @@ test("a withheld quarantined arrival is receipted identically to its absence", (
     '---\nstatus: quarantine\nvisibility: ["private"]\n---\n\nbeta secret content.',
   );
   const store = armFixtureStore({ docs: { seed: 1, secret: 2 }, typed: [[1, "related", 2]] });
-  const present = runRelationalArm(store, vault, "[[seed]] related", {
+  const present = runRelationalArm(store, vault, "[[seed]] related", searchReads, {
     configPath: modeConfigPath("shadow"),
     reach: TRANSPORT_REACH.remote,
   });
@@ -787,6 +809,7 @@ test("a withheld quarantined arrival is receipted identically to its absence", (
     armFixtureStore({ docs: { seed: 1 }, typed: [] }),
     vault,
     "[[seed]] related",
+    searchReads,
     {
       configPath: modeConfigPath("shadow"),
       reach: TRANSPORT_REACH.remote,
@@ -814,7 +837,7 @@ test("a withheld source page's signals ride no readable node's refusal", () => {
       [2, "extends", 3],
     ],
   });
-  const shadow = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const shadow = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("shadow"),
     reach: TRANSPORT_REACH.remote,
   });
@@ -824,7 +847,7 @@ test("a withheld source page's signals ride no readable node's refusal", () => {
   expect(refusalPaths(shadow)).toEqual([]);
   // Enforce keeps the full excluding verdict - the drops stay, only the
   // records disappear.
-  const enforced = runRelationalArm(store, vault, "[[seed]] related extends", {
+  const enforced = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
     configPath: modeConfigPath("enforce"),
     reach: TRANSPORT_REACH.remote,
   });
@@ -838,10 +861,12 @@ test("a malformed mode value fails only the relational query the gate governs", 
   const store = armFixtureStore({ docs: { seed: 1, near: 2 }, typed: [[1, "related", 2]] });
   const configPath = join(vault, "arm-mode-bad.yaml");
   writeFileSync(configPath, "search_trust_gate_mode: measure\n");
-  expect(() => runRelationalArm(store, vault, "alpha topic", { configPath })).not.toThrow();
+  expect(() =>
+    runRelationalArm(store, vault, "alpha topic", searchReads, { configPath }),
+  ).not.toThrow();
   let message = "";
   try {
-    runRelationalArm(store, vault, "[[seed]] related", { configPath });
+    runRelationalArm(store, vault, "[[seed]] related", searchReads, { configPath });
   } catch (e) {
     message = (e as Error).message;
   }
@@ -852,7 +877,7 @@ test("the eligibility gate does not run when the arm does not walk", () => {
   // Non-relational query: no walk, no knob resolution, no refusals.
   writeMd(vault, "seed.md", "# Seed\n\nalpha topic.");
   const store = armFixtureStore({ docs: { seed: 1 }, typed: [] });
-  const outcome = runRelationalArm(store, vault, "alpha topic", {
+  const outcome = runRelationalArm(store, vault, "alpha topic", searchReads, {
     configPath: modeConfigPath("enforce"),
   });
   expect(outcome.rankedChunkIds).toEqual([]);

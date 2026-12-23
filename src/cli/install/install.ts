@@ -36,6 +36,7 @@
  */
 
 import { parseFlags } from "../argparse.ts";
+import { searchConfigOperations } from "../helpers.ts";
 import { ok } from "../output.ts";
 import { readSingleLine } from "../brain/rollback-prompt.ts";
 import { assertDestinationOutsideView } from "../helpers.ts";
@@ -274,14 +275,25 @@ function loadPayload(args: ParsedInstallArgs, env: InstallEnv) {
  * function. This verb supplies only what it alone owns: the resolved vault
  * and the live adapter registry.
  */
-function ownershipFor(env: InstallEnv, configPath: string): DataOwnership {
-  return measureDataOwnership({
-    platformDirsEnv: processDirsEnv(),
-    protectToOwner: restrictToOwner,
-    vault: env.vault,
-    configPath,
-    adapterTargets: defaultRegistry.targets(),
-  });
+async function ownershipMeasure(configPath: string): Promise<(env: InstallEnv) => DataOwnership> {
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  const searchOperations = await searchConfigOperations(configPath);
+  return (env) =>
+    measureDataOwnership(
+      {
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        vault: env.vault,
+        configPath,
+        adapterTargets: defaultRegistry.targets(),
+        searchOperations,
+      },
+      { resolveSearchConfig },
+    );
 }
 
 export async function cmdInstall(argv: string[]): Promise<number> {
@@ -596,6 +608,9 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
 
   let instructionApply: ReturnType<typeof applyInstructionBlock> | null = null;
   try {
+    // Loaded before anything is written: a failed load leaves the machine
+    // untouched instead of losing the receipt of a finished install.
+    const measureOwnership = await ownershipMeasure(args.config);
     const result = adapter.apply(plan, payload, env, opts);
     // t_ba41a78a B3: the instruction write runs after the adapter apply,
     // under the SAME consent verdict - the prompt above covered both
@@ -620,7 +635,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.
-    const ownership = ownershipFor(env, args.config);
+    const ownership = measureOwnership(env);
     if (args.json) {
       // The instruction-block outcome rides the apply payload (the
       // uninstall payload has carried the same-named field since its step
@@ -694,7 +709,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   }
 }
 
-function runCheck(args: ParsedInstallArgs): number {
+async function runCheck(args: ParsedInstallArgs): Promise<number> {
   const env = installEnvForArgs(args);
   // `verify()` reads the per-vault sidecar manifest. With an unset vault,
   // every adapter would silently report "not-installed" off a bogus path
@@ -721,14 +736,27 @@ function runCheck(args: ParsedInstallArgs): number {
   // the operator never asked for that runtime - so a close fired on the
   // code would be the entire output of a run where the install did
   // nothing, congratulating an operator on a brain nothing points at.
-  const ownership = results.some((r) => r.status === "ok") ? ownershipFor(env, args.config) : null;
+  let ownership: DataOwnership | null = null;
+  let unmeasured = false;
+  if (results.some((r) => r.status === "ok")) {
+    try {
+      ownership = (await ownershipMeasure(args.config))(env);
+    } catch (exc) {
+      // The verify results stand on their own: they are still shown.
+      unmeasured = true;
+      process.stderr.write(
+        `error: the data ownership could not be measured: ${(exc as Error).message ?? exc}\n`,
+      );
+    }
+  }
   if (args.json) {
     process.stdout.write(renderVerifyJson(results, ownership));
   } else {
     process.stdout.write(renderVerifyTable(results));
     if (ownership !== null) process.stdout.write(renderDataOwnership(ownership));
   }
-  return exitCodeForVerify(results);
+  const code = exitCodeForVerify(results);
+  return unmeasured && code === INSTALL_EXIT.ok ? INSTALL_EXIT.runtimeError : code;
 }
 
 /**

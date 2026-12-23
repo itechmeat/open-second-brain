@@ -45,6 +45,7 @@ import { listContextReceipts } from "../../../src/core/audit/context-receipts.ts
 import { RECALL_CHANNEL, listRecallTelemetry } from "../../../src/core/search/recall-telemetry.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** The host inputs entry code supplies: owner protection and the platform directories. */
 const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() });
@@ -53,7 +54,7 @@ const host = () => ({ protectToOwner: restrictToOwner, platformDirsEnv: processD
 const packWithHost = (
   vault: string,
   opts: Omit<Parameters<typeof packContext>[1], "protectToOwner" | "platformDirsEnv">,
-) => packContext(vault, { ...host(), ...opts }, defaultConfigPath());
+) => packContext(vault, { ...host(), ...opts }, defaultConfigPath(), searchMembers);
 
 let vault: string;
 

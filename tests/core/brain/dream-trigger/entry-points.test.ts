@@ -34,6 +34,7 @@ import { homeEnv } from "../../../helpers/platform.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -114,6 +115,7 @@ async function viaLane(): Promise<unknown> {
     vault,
     configPath,
     searchConfig: resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

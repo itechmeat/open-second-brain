@@ -12,7 +12,6 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
 import {
   closedCollectError,
   collectMaintenanceActions,
@@ -44,8 +43,8 @@ import { computeTrustVerdict } from "../../core/rules/trust/compute-trust-verdic
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../core/rules/memory-pages.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * One reported issue, as an MCP caller sees it.
@@ -106,20 +105,27 @@ async function toolBrainDoctor(
   if (apply && !repair) {
     throw new Error("brain_doctor: apply requires repair");
   }
+  if (strict && apply) {
+    throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
+  }
   // The counts the checks take before any finding is filtered - the
   // removed-tool warning cap, the stale-dependency note, the concept
   // gaps - are taken over the pages this caller may read, in the repair
   // preview as in the report.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { attestationIndexStampReader, resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "stamp");
+  // One value for the whole call: the index path and the pass.
+  const searchOperations = await searchConfigOperations(ctx.configPath ?? defaultConfigPath());
   if (repair) {
-    if (strict && apply) {
-      throw new Error("brain_doctor: cannot combine strict (read-only) with repair + apply");
-    }
     const outcome = applyRepair(ctx.vault, {
       policy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       env: callerEnv(),
       dryRun: !apply,
       // t_b6bcd984: `apply: true` IS the machine consent - the explicit
@@ -142,6 +148,7 @@ async function toolBrainDoctor(
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations,
       }).dbPath,
       // The repair branch returns HERE, before the diagnostic streams
       // below are filtered - so until this argument existed a scoped
@@ -158,6 +165,7 @@ async function toolBrainDoctor(
       // neither planned nor written, and counts toward nothing.
       reach: contextReach(ctx),
       ...(readable !== undefined ? { readable } : {}),
+      searchOperations,
     });
     return { format, repair: outcome };
   }
@@ -171,12 +179,13 @@ async function toolBrainDoctor(
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
       dbPath: resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations,
       }).dbPath,
       // Same reason as the CLI verb: a check that reads a config gate must read
       // the config this server was started against, not whatever default
@@ -188,6 +197,7 @@ async function toolBrainDoctor(
       // Resolved fail-closed: a context that proved nothing is remote.
       reach: contextReach(ctx),
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      searchOperations,
     },
     defaultConfigPath(),
   );
@@ -378,6 +388,11 @@ async function toolBrainHealth(
   // otherwise name its own words. `undefined` at local reach with the
   // owner gate off, so the operator's report is unchanged.
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { attestationIndexStampReader } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const result = runDoctor(
     ctx.vault,
     {
@@ -388,7 +403,8 @@ async function toolBrainHealth(
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
-      readIndexStamp: attestationIndexStamp,
+      readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     },
     defaultConfigPath(),
   );
@@ -482,6 +498,12 @@ async function toolBrainStatus(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
+  const doctorOperations = await searchConfigOperations(defaultConfigPath());
+  const { attestationIndexStampReader } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const snapshot = await buildOperatorSnapshot(ctx.vault, {
     policy,
     platformDirsEnv: processDirsEnv(),
@@ -498,7 +520,8 @@ async function toolBrainStatus(
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          searchOperations: doctorOperations,
         },
         defaultConfigPath(),
       ),
@@ -509,6 +532,7 @@ async function toolBrainStatus(
     ...(findingView.filtersNothing
       ? {}
       : { keepFinding: (finding) => findingView.row(...findingRefs(ctx.vault, finding)) }),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   // Below local reach the lock PATH is withheld while every state field
   // stays: the path is a resolved host path (the index may live outside

@@ -15,10 +15,8 @@ import { test, expect, beforeEach, afterEach, spyOn } from "bun:test";
 
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { LocalRerankProvider } from "../../../src/core/search/rerank/local.ts";
-import {
-  describeRetrievalDegradation,
-  RETRIEVAL_DEGRADATION,
-} from "../../../src/core/search/retrieval-trail.ts";
+import { describeRetrievalDegradation } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import {

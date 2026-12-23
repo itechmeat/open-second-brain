@@ -32,6 +32,7 @@ import { Store } from "../../../src/core/search/store.ts";
 import type { SearchOptions } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 const QUERY = "zephyr xylophone";
 const VISIBLE = "visible.md";
@@ -132,7 +133,7 @@ describe("a withheld page appears in no answer shape", () => {
       // The relational arm's ordered path from the hub: hub -> withheld
       // -> visible, so the visible node's provenance names the withheld
       // page as its middle step unless the arm withholds it.
-      const arm = runRelationalArm(store, vault, "[[hub]] related extends", {
+      const arm = runRelationalArm(store, vault, "[[hub]] related extends", searchReads, {
         ...(caller.transportReach !== undefined ? { reach: caller.transportReach } : {}),
         ...(caller.visibility !== undefined ? { visibility: caller.visibility } : {}),
         ...(caller.agentScope !== undefined ? { agentScope: caller.agentScope } : {}),
@@ -285,6 +286,7 @@ describe("a withheld page appears in no answer shape", () => {
             vault,
             store,
             frontmatterCache: new Map(),
+            snapshot: undefined,
           },
         );
       for (const [name, shape] of Object.entries(shapes)) {

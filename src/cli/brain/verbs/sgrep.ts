@@ -7,10 +7,10 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
-import { resolveSearchConfig, search, SearchError } from "../../../core/search/search-config.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { fail, ok, okJson, parse, resolveBrainVault } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
-import { reindexStartInput } from "../../helpers.ts";
+import { reindexStartInput, searchConfigOperations } from "../../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -39,6 +39,11 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
     return fail("--limit must be an integer in 1..100");
   }
 
+  const { resolveSearchConfig, search } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "search");
   try {
     const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
     const searchConfig = resolveSearchConfig({
@@ -46,6 +51,7 @@ export async function cmdBrainSgrep(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config,
+      searchOperations: await searchConfigOperations(config),
     });
     const outcome = await search(searchConfig, {
       query,

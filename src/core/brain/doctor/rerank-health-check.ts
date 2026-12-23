@@ -32,6 +32,7 @@
  * the survey could be keyed on.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { discoverConfig } from "../../config.ts";
 import { assertHttpEgressEndpoint } from "../../search/embeddings/http-util.ts";
 import { resolveSearchConfig } from "../../search/search-config.ts";
@@ -44,7 +45,7 @@ import {
 } from "../../search/embeddings/sunset.ts";
 import { loadRerankRegistry } from "../../search/rerank/registry.ts";
 import { classifyRerankSunset, RERANK_SUNSET_SURVEY } from "../../search/rerank/sunset.ts";
-import type { ResolvedRerankConfig } from "../../search/types.ts";
+import type { ResolvedRerankConfig } from "../../search/index.ts";
 import { envOrConfig } from "../../validate.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
@@ -261,9 +262,11 @@ export function makeRerankHealthCheck(
           vault: ctx.vault,
           configPath: ctx.configPath,
           protectToOwner: ctx.protectToOwner,
+          searchOperations: ctx.searchOperations,
           platformDirsEnv: ctx.platformDirsEnv,
         }).rerank;
       } catch (err) {
+        if (err instanceof MissingOperationError) throw err;
         pushUncertain(out.uncertain, {
           code: RERANK_MODEL_SUNSET_UNDETERMINED_CODE,
           path,

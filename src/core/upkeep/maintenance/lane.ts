@@ -62,7 +62,7 @@
  * before everything) and every attempt is journaled.
  */
 
-import { listRecallTelemetry } from "../../search/recall-telemetry.ts";
+import { listRecallTelemetry } from "../../audit/continuity/telemetry-facts.ts";
 import { capOutput, OPERATION, SafeguardTimeoutError } from "../../brain/policy/safeguard.ts";
 import { loadMaintenanceConfigSafe, loadStorageConfigSafe } from "../../brain/policy/load.ts";
 import type { ResolvedBrainStorageConfig } from "../../brain/types.ts";

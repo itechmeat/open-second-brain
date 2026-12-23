@@ -29,16 +29,14 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { brainGapTasksDir, BRAIN_GAP_TASKS_REL } from "../../brain/paths.ts";
 import { aggregateUnmetRecall } from "../query-demand.ts";
 import { summarizeRecallTelemetry } from "../recall-telemetry.ts";
-import {
-  fenceUntrustedContent,
-  neutralizeSingleLine,
-} from "../../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent, neutralizeSingleLine } from "../../text/index.ts";
 import { renderActivityTimeline, type ActivityItem } from "../activity-line.ts";
 import type { RecallResultSet } from "../recall-types.ts";
-import type { RetrievalDegradationCode } from "../retrieval-trail.ts";
+import type { RetrievalDegradationCode } from "../vocabulary.ts";
 import { isFileAlreadyExists } from "../../fs-atomic.ts";
 import { refusedByBusyLock } from "../../store/local-lock.ts";
 import { parseFrontmatterText } from "../../vault.ts";
@@ -530,7 +528,8 @@ export async function autoCloseRecalledGaps(
     try {
       // eslint-disable-next-line no-await-in-loop -- one recall per open task, sequential by design
       result = await retriever(task.topic, admitsGapCoverageRow);
-    } catch {
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
       kept.push(task.key);
       continue;
     }

@@ -6,7 +6,7 @@
 
 import { Database, type SQLQueryBindings } from "bun:sqlite";
 
-import { RETRIEVAL_DEGRADATION } from "../retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradation } from "../retrieval-trail.ts";
 import type { PropertyPushdown, SearchKind } from "../property-pushdown.ts";
 import { pushdownSqlFragment } from "../property-pushdown.ts";

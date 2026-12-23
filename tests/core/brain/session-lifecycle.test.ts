@@ -11,6 +11,7 @@ import { captureSessionLifecycleEvent } from "../../../src/core/brain/session-li
 import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -35,6 +36,8 @@ describe("captureSessionLifecycleEvent", () => {
     };
 
     const first = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -44,6 +47,8 @@ describe("captureSessionLifecycleEvent", () => {
       now: new Date("2026-05-30T10:00:00Z"),
     });
     const second = await captureSessionLifecycleEvent(vault, payload, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -84,6 +89,8 @@ describe("captureSessionLifecycleEvent", () => {
         ].join("\n"),
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -117,6 +124,8 @@ describe("captureSessionLifecycleEvent", () => {
         },
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -133,6 +142,8 @@ describe("captureSessionLifecycleEvent", () => {
 
   test("records malformed payloads without throwing", async () => {
     const result = await captureSessionLifecycleEvent(vault, null, {
+      searchOperations,
+      stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -155,6 +166,8 @@ describe("captureSessionLifecycleEvent", () => {
         vault,
         { hook_event_name: event, session_id: "session-lifecycle-only" },
         {
+          searchOperations,
+          stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,

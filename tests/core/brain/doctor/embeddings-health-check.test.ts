@@ -41,7 +41,8 @@ import type { PendingVectorCensus } from "../../../../src/core/search/types.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date("2026-06-01T00:00:00.000Z");
@@ -113,6 +114,7 @@ function run(
       configPath: configOverride ?? configPath,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
+      searchOperations,
     } as unknown as DoctorCheckContext,
     { issues, uncertain },
   );
@@ -255,6 +257,7 @@ describe("the probe reads the index the context names", () => {
         configPath,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
+        searchOperations,
         dbPath: "/elsewhere/index.db",
       } as unknown as DoctorCheckContext,
       { issues, uncertain },
@@ -305,6 +308,7 @@ describe("the check runs from runDoctor itself", () => {
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

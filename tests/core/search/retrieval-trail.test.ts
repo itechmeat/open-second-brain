@@ -24,14 +24,16 @@ import { search } from "../../../src/core/search/search.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { RetrievalDegradationSink } from "../../../src/core/search/retrieval-trail.ts";
 import {
-  RETRIEVAL_DEGRADATION,
-  RETRIEVAL_DEGRADATION_CODES,
   RETRIEVAL_DETAIL_IDENTIFIER,
-  RETRIEVAL_TRAIL_KEY,
   describeRetrievalDegradation,
-  isRetrievalDegradationCode,
   retrievalTrailEnvelope,
 } from "../../../src/core/search/retrieval-trail.ts";
+import {
+  RETRIEVAL_DEGRADATION,
+  RETRIEVAL_DEGRADATION_CODES,
+  RETRIEVAL_TRAIL_KEY,
+  isRetrievalDegradationCode,
+} from "../../../src/core/search/vocabulary.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 

@@ -44,17 +44,7 @@
 import { Database } from "bun:sqlite";
 
 import { compareStamps, formatStampMismatch } from "../../../core/integrity/index.ts";
-import {
-  acquireWriterLock,
-  contradictedAbiFields,
-  EMBEDDING_ABI_FIX_COMMAND,
-  EMBEDDING_VEC_VERSION_STATE_KEY,
-  peekEmbeddingAbiSync,
-  runtimeEmbeddingAbi,
-} from "../../../core/search/store.ts";
-import { describeUnreadableIndex, setState } from "../../../core/search/store/state.ts";
-import { loadVecExtension } from "../../../core/search/store/vectors.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError, type SearchGroupsOf } from "../../../core/search/index.ts";
 import { info, ok } from "../../output.ts";
 import { flagBoolean, parseFlags, resolveConfig, VAULT_FLAGS } from "../helpers.ts";
 import { closeDatabase } from "../../../core/sqlite-close.ts";
@@ -76,7 +66,9 @@ interface RestampResult {
  * so the real index is not opened to answer a question about the
  * extension.
  */
-function runtimeVecVersion(): string {
+function runtimeVecVersion({
+  loadVecExtension,
+}: Pick<SearchGroupsOf<"storeFiles">, "loadVecExtension">): string {
   const probe = new Database(":memory:");
   try {
     const version = loadVecExtension(probe);
@@ -103,6 +95,14 @@ function runtimeVecVersion(): string {
 function refuseUnrepairableDrift(
   recorded: Record<string, string | null>,
   runtime: Record<string, string | null>,
+  {
+    contradictedAbiFields,
+    EMBEDDING_VEC_VERSION_STATE_KEY,
+    EMBEDDING_ABI_FIX_COMMAND,
+  }: Pick<
+    SearchGroupsOf<"storeRecords" | "storeFiles">,
+    "contradictedAbiFields" | "EMBEDDING_VEC_VERSION_STATE_KEY" | "EMBEDDING_ABI_FIX_COMMAND"
+  >,
 ): void {
   const blocking = contradictedAbiFields(compareStamps(recorded, runtime)).filter(
     (m) => m.field !== EMBEDDING_VEC_VERSION_STATE_KEY,
@@ -119,6 +119,11 @@ function refuseUnrepairableDrift(
 
 /** Write the one cell, under the writer lock, and nothing else. */
 async function applyRestamp(dbPath: string, version: string): Promise<void> {
+  const { acquireWriterLock, setState, EMBEDDING_VEC_VERSION_STATE_KEY } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("maintenance", "storeRecords");
   const release = await acquireWriterLock(dbPath);
   try {
     const db = new Database(dbPath);
@@ -132,7 +137,12 @@ async function applyRestamp(dbPath: string, version: string): Promise<void> {
   }
 }
 
-function jsonForResult(r: RestampResult): Record<string, unknown> {
+function jsonForResult(
+  r: RestampResult,
+  {
+    EMBEDDING_VEC_VERSION_STATE_KEY,
+  }: Pick<SearchGroupsOf<"storeRecords">, "EMBEDDING_VEC_VERSION_STATE_KEY">,
+): Record<string, unknown> {
   return {
     dry_run: !r.applied,
     field: EMBEDDING_VEC_VERSION_STATE_KEY,
@@ -143,7 +153,12 @@ function jsonForResult(r: RestampResult): Record<string, unknown> {
   };
 }
 
-function renderHuman(r: RestampResult): void {
+function renderHuman(
+  r: RestampResult,
+  {
+    EMBEDDING_VEC_VERSION_STATE_KEY,
+  }: Pick<SearchGroupsOf<"storeRecords">, "EMBEDDING_VEC_VERSION_STATE_KEY">,
+): void {
   if (!r.changed) {
     ok(`restamp: ${EMBEDDING_VEC_VERSION_STATE_KEY} already records ${r.runtime}; nothing to do`);
     return;
@@ -163,7 +178,7 @@ export async function cmdSearchRestamp(argv: ReadonlyArray<string>): Promise<num
     apply: { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   if (!cfg.semantic.enabled) {
     throw new SearchError(
       "EMBEDDING_DISABLED",
@@ -171,6 +186,19 @@ export async function cmdSearchRestamp(argv: ReadonlyArray<string>): Promise<num
     );
   }
 
+  const {
+    peekEmbeddingAbiSync,
+    describeUnreadableIndex,
+    runtimeEmbeddingAbi,
+    EMBEDDING_VEC_VERSION_STATE_KEY,
+    loadVecExtension,
+    contradictedAbiFields,
+    EMBEDDING_ABI_FIX_COMMAND,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("storeRecords", "storeFiles");
   const peek = peekEmbeddingAbiSync(cfg.dbPath);
   if (peek.kind !== "read") {
     // An index that is not there and one that will not open are
@@ -183,8 +211,12 @@ export async function cmdSearchRestamp(argv: ReadonlyArray<string>): Promise<num
     );
   }
 
-  const runtime = runtimeVecVersion();
-  refuseUnrepairableDrift(peek.value, runtimeEmbeddingAbi(cfg, runtime));
+  const runtime = runtimeVecVersion({ loadVecExtension });
+  refuseUnrepairableDrift(peek.value, runtimeEmbeddingAbi(cfg, runtime), {
+    contradictedAbiFields,
+    EMBEDDING_VEC_VERSION_STATE_KEY,
+    EMBEDDING_ABI_FIX_COMMAND,
+  });
 
   const recorded = peek.value[EMBEDDING_VEC_VERSION_STATE_KEY] ?? null;
   const changed = recorded !== runtime;
@@ -193,9 +225,11 @@ export async function cmdSearchRestamp(argv: ReadonlyArray<string>): Promise<num
 
   const result: RestampResult = { recorded, runtime, changed, applied: changed && apply };
   if (flagBoolean(flags, "json")) {
-    process.stdout.write(JSON.stringify(jsonForResult(result)) + "\n");
+    process.stdout.write(
+      JSON.stringify(jsonForResult(result, { EMBEDDING_VEC_VERSION_STATE_KEY })) + "\n",
+    );
   } else {
-    renderHuman(result);
+    renderHuman(result, { EMBEDDING_VEC_VERSION_STATE_KEY });
   }
   return 0;
 }

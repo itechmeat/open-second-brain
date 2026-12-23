@@ -12,6 +12,7 @@
  */
 
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
 import { appendMetric } from "../../../core/audit/metrics.ts";
@@ -22,9 +23,7 @@ import {
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
-import { resolveSearchConfig } from "../../../core/search/search-config.ts";
-import { Store } from "../../../core/search/store.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError, type Store } from "../../../core/search/index.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { attachProgress, reportProgressRefusal } from "../../progress-rail.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
@@ -145,11 +144,17 @@ export async function cmdBrainBridges(argv: string[]): Promise<number> {
       return 2;
     }
 
+    const { resolveSearchConfig, Store } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "store");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
       configPath: config ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     });
     let store: Store;
     try {

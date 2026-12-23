@@ -18,18 +18,17 @@ import { vaultRelativeOf } from "./no-vault.ts";
 import { posix } from "node:path";
 
 import { resolveNearDuplicateRetireSiblingsEnabled } from "../config.ts";
-import { SearchError } from "../search/search-error.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import {
+  SearchError,
+  type ResolvedSearchConfig,
+  type StoredVectorSimilarity,
+  type StoredVectorStatus,
+} from "../search/index.ts";
 import { dream, shouldGateRetireFromConfirmed } from "../dream/dream.ts";
 import type { PreferenceRecord } from "../dream/dream-plan.ts";
 import type { DreamOptions, DreamRunSummary } from "../dream/dream-types.ts";
 import type { BrainIntentReviewEntry } from "./intent-review.ts";
 import { NEAR_DUPLICATE_THRESHOLDS, READ_ALL_REFS, roundScore } from "./near-duplicate.ts";
-import {
-  storedVectorSimilarities,
-  type StoredVectorSimilarity,
-  type StoredVectorStatus,
-} from "../search/near-duplicate-vectors.ts";
 import { memoryFolderPages } from "../rules/memory-pages.ts";
 import { brainDirsOf } from "./paths.ts";
 import { loadBrainConfig } from "./policy/config-exports.ts";
@@ -334,6 +333,11 @@ async function projectRetireSiblings(
   const seen = new Set(lexical.map((x) => `${x.retiring_id}\u0000${x.sibling_id}`));
   const merged: RetireSibling[] = [...lexical];
   let results: ReadonlyArray<StoredVectorSimilarity>;
+  const { storedVectorSimilarities } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .providers();
   try {
     results = await storedVectorSimilarities(
       opts.searchConfig,

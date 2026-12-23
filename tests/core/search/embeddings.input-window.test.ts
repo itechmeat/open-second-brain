@@ -35,6 +35,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const ENV_KEY = "OPEN_SECOND_BRAIN_EMBEDDING_INPUT_WINDOW_TOKENS";
 
@@ -111,6 +112,7 @@ function indexCfg(overrides: Partial<ResolvedEmbeddingConfig> = {}): ResolvedSea
 test("an absent key leaves the field absent", () => {
   writeConfig();
   const resolved = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -124,6 +126,7 @@ test("the key resolves from config, and the env variable beats config", () => {
   writeConfig(`${INPUT_WINDOW_TOKENS_KEY}: "300"\n`);
   expect(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -133,6 +136,7 @@ test("the key resolves from config, and the env variable beats config", () => {
   process.env[ENV_KEY] = "700";
   expect(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -147,6 +151,7 @@ test("zero, a fraction and a blank value are refused from the string, naming the
     let caught: unknown = null;
     try {
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -165,6 +170,7 @@ test("a blank env value is refused, naming the key", () => {
   process.env[ENV_KEY] = "";
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -179,6 +185,7 @@ test("zero, a fraction and a non-number are refused from an override, naming the
     let caught: unknown = null;
     try {
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -198,6 +205,7 @@ test("the key is refused for the offline local embedder, naming the provider", (
   let caught: unknown = null;
   try {
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -215,6 +223,7 @@ test("an override cannot pair the local embedder with a window", () => {
   writeConfig();
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -229,6 +238,7 @@ test("the key resolves for every provider that reads it", () => {
     writeConfig(`embedding_provider: ${provider}\n${INPUT_WINDOW_TOKENS_KEY}: "512"\n`);
     expect(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

@@ -15,7 +15,8 @@ import type { KeywordHit, Store } from "./store.ts";
 import { containsDenseScript, tokenizeDenseScriptText } from "./dense-script-tokenizer.ts";
 import { keywordTopKWithFtsSafety, type SafeKeywordOutcome } from "./fts-safety.ts";
 import type { PropertyPushdown } from "./property-pushdown.ts";
-import { RETRIEVAL_DEGRADATION, noteDegradation } from "./retrieval-trail.ts";
+import { noteDegradation } from "./retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import type { RetrievalDegradationSink } from "./retrieval-trail.ts";
 import { FTS_MATCH_MODE, type FtsMatchMode } from "./fts-match-mode.ts";
 

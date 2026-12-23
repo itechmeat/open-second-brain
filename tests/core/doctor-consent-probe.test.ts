@@ -35,6 +35,7 @@ import {
 } from "../../src/core/install/doctor-readiness.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /** The environment variable whose NAME may be reported and whose VALUE may not. */
 const PROVIDER_KEY_ENV = "OPEN_SECOND_BRAIN_EMBEDDING_KEY";
@@ -66,6 +67,7 @@ function writeConfig(body: string): void {
 /** The probe options every case shares. */
 function probeOpts(env: Record<string, string | undefined> = {}) {
   return {
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,

@@ -29,6 +29,7 @@ import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -126,6 +127,8 @@ describe("SubagentStop capture", () => {
         agent_id: AGENT_ID,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -147,6 +150,8 @@ describe("SubagentStop capture", () => {
       vault,
       { hook_event_name: "Stop", session_id: "delegation-session" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -179,6 +184,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: true, content: "write refused" },
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -209,6 +216,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_response: { is_error: false },
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -234,6 +243,8 @@ describe("tool_response — carried, not dropped", () => {
         tool_input: { ...feedback, topic: "tool-response-quiet" },
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

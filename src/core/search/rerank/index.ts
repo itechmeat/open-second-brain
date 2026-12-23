@@ -36,7 +36,7 @@ import {
 } from "./failure.ts";
 import { classifyRerankSunset, rerankSunsetHasPassed } from "./sunset.ts";
 import type { EmbeddingSunsetSurvey } from "../embeddings/sunset.ts";
-import type { OwnerProtection } from "../../brain/secrets/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
 
 /** Fixed-precision so the reason string is stable for a given score. */
@@ -113,7 +113,10 @@ export interface ApplyCrossEncoderRerankOptions {
    * Decision-model kind only: the `status` and `updated` frontmatter
    * values of a result's page, sent beside its passage.
    */
-  readonly resolveMeta?: (path: string) => Readonly<Record<string, string>> | null;
+  readonly resolveMeta?: (
+    path: string,
+    fields: ReadonlyArray<string>,
+  ) => Readonly<Record<string, string>> | null;
   /** The eval gate measures `enforce` whatever the configured mode. */
   readonly decisionModeOverride?: "shadow" | "enforce";
   /**

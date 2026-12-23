@@ -16,15 +16,13 @@ import { join } from "node:path";
 
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { search } from "../../../src/core/search/search.ts";
+import { resolveSearchRequest } from "../../../src/core/search/pipeline/request.ts";
 import {
   DEFAULT_HYBRID_DEADLINE_MS,
-  resolveSearchRequest,
-} from "../../../src/core/search/pipeline/request.ts";
-import {
   RETRIEVAL_DEGRADATION,
-  describeRetrievalDegradation,
   isRetrievalDegradationCode,
-} from "../../../src/core/search/retrieval-trail.ts";
+} from "../../../src/core/search/vocabulary.ts";
+import { describeRetrievalDegradation } from "../../../src/core/search/retrieval-trail.ts";
 import { DEFAULT_RERANK_TIMEOUT_MS } from "../../../src/core/search/rerank/cross-encoder.ts";
 import { SearchError } from "../../../src/core/search/types.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
@@ -36,6 +34,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let dbPath: string;
@@ -121,6 +120,7 @@ function configWithDeadline(deadlineMs: number): ReturnType<typeof semanticConfi
 
 test("the resolved deadline defaults to the sum of the two named lane budgets", () => {
   const cfg = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -153,6 +153,7 @@ test("the env variable resolves the deadline over the default", () => {
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "20000";
   expect(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -168,6 +169,7 @@ test("the yaml config key resolves the deadline", () => {
   try {
     expect(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: tmp,
@@ -182,6 +184,7 @@ test("the yaml config key resolves the deadline", () => {
 test("an invalid deadline is refused by name; 0 is accepted and means off", () => {
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -191,6 +194,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   ).toThrow(SearchError);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -200,6 +204,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   ).toThrow(SearchError);
   expect(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -210,6 +215,7 @@ test("an invalid deadline is refused by name; 0 is accepted and means off", () =
   process.env.OPEN_SECOND_BRAIN_SEARCH_HYBRID_DEADLINE = "abc";
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

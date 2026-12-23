@@ -96,7 +96,8 @@
 
 import { estimateTokens } from "../../brain/text/tokenizer.ts";
 import type { RecallInjectDecision, RecallResultSet } from "../recall-types.ts";
-import { resolveSearchConfig, search } from "../search-config.ts";
+import { resolveSearchConfig } from "../search-config.ts";
+import { search } from "../search.ts";
 import type { ReindexStartInput } from "../types.ts";
 import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 

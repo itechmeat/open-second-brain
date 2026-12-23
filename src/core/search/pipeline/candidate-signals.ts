@@ -15,7 +15,11 @@ import { effectiveActivation, halfLifeDays, resolveActivationKind } from "../act
 import { CO_ACCESS_MIN_COUNT, readActivationState } from "../activation/store.ts";
 import type { ActivationPathState, CoAccessPair } from "../activation/types.ts";
 import { extractEntities } from "../entities.ts";
-import { expandQueryEntities, type DerivedPersonAmbiguity } from "../entity-alias.ts";
+import {
+  expandQueryEntities,
+  type DerivedPersonAmbiguity,
+  type EntityAliasReads,
+} from "../entity-alias.ts";
 import { readCachedFrontmatter, type FrontmatterCache } from "../result-filters.ts";
 import type { HydratedChunk, Store } from "../store.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
@@ -26,6 +30,8 @@ const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const FRESHNESS_TREND_PATH_PREFIX = "Brain/preferences/";
 
 export interface CandidateSignalsInput {
+  /** The entity page reads of the search. */
+  readonly operations: EntityAliasReads;
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly ids: ReadonlyArray<number>;
@@ -96,7 +102,7 @@ export function collectCandidateSignals(input: CandidateSignalsInput): Candidate
   // canonical entity; identity expansion (no registry) keeps ranking
   // bit-identical to pre-registry behaviour.
   const queryEntities = extractEntities(input.query);
-  const entityExpansion = expandQueryEntities(config.vault, queryEntities);
+  const entityExpansion = expandQueryEntities(config.vault, queryEntities, input.operations);
   // The DECLARED lane counts the query's own entities plus the forms
   // the registry declared (name and aliases). A person-variant query
   // expansion also emits DERIVED forms (initials, word order,

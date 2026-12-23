@@ -29,7 +29,6 @@ import { deliveryView, recordReadable, requestRefView } from "./reach-events.ts"
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { cursorOffsetArg } from "./pagination.ts";
 import { shapeContribution } from "./query-serialize.ts";
-import { readAllLogEntries } from "../../core/search/query.ts";
 import { preferenceOwner } from "../../core/paths/index.ts";
 
 export async function toolBrainAgentDiff(
@@ -59,6 +58,11 @@ export async function toolBrainAgentDiff(
   ).scope;
   const limit = coerceInt(args, "limit", 50, 1, 500);
   const offset = cursorOffsetArg("brain_agent_diff", args);
+  const { readAllLogEntries } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .records();
   // Like `brain_agent_query`, the page is cut at this layer: the core
   // fold slices from the first match, so the full matched set is fetched
   // and one offset window is taken. The aggregates (per-agent rollup,

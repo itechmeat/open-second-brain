@@ -23,6 +23,7 @@ import {
 } from "../../../src/core/upkeep/hygiene/detectors/dedup.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -75,6 +76,7 @@ describe("detectSemanticDedup", () => {
     const result = await detectSemanticDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider,
@@ -103,6 +105,7 @@ describe("detectSemanticDedup", () => {
     const result = await detectSemanticDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: broken,
@@ -118,6 +121,7 @@ describe("detectSemanticDedup", () => {
     const result = await detectSemanticDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider: null,
@@ -142,6 +146,7 @@ describe("detectSemanticDedup", () => {
     const result = await detectSemanticDedup(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         provider,

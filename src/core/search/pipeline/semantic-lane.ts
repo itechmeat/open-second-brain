@@ -7,7 +7,8 @@
 import { detectHybridDegrade } from "../enrich.ts";
 import { runSemanticPhase, semanticPoolSize } from "../semantic-phase.ts";
 import { contradictedAbiFields, formatEmbeddingAbiDrift } from "../store.ts";
-import { RETRIEVAL_DEGRADATION, noteDegradation } from "../retrieval-trail.ts";
+import { noteDegradation } from "../retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { SemanticEmbedTiming, SemanticPolicy } from "../semantic-phase.ts";
 import type { PropertyPushdown } from "../property-pushdown.ts";

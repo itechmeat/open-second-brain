@@ -12,8 +12,8 @@ import {
   checkTarball,
   checkReleaseBinaries,
   OPTIONAL_PACKED_PATHS,
-  parseManifest,
 } from "../../scripts/pack-manifest.ts";
+import { parseManifest } from "../../scripts/package-files.ts";
 
 const FORBIDDEN = [
   ".apb/",

@@ -28,6 +28,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const BODY = "orchard lantern copper meadow violet harbor";
 
@@ -56,6 +57,7 @@ function writeNote(rel: string, body: string, frontmatter = "title: T"): string 
 
 async function indexed() {
   const config = resolveSearchConfig({
+    searchOperations,
     configPath: defaultConfigPath(),
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
@@ -107,6 +109,7 @@ describe("collectWideningCandidates", () => {
 
   test("a missing index is a named status with no candidates", async () => {
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -123,6 +126,7 @@ describe("collectWideningCandidates", () => {
 
   test("an index that is there but will not open names a different failure", async () => {
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

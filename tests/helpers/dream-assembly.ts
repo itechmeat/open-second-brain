@@ -18,6 +18,7 @@ import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
+import { searchMembers } from "./search-members.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
 export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
@@ -55,14 +56,17 @@ export function buildLaneTasks(
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
   },
 ): lane.LaneTaskSet {
-  return lane.buildLaneTasks({
-    ...options,
-    o2bCommand: options.o2bCommand ?? o2bCommand,
-    boardHost: options.boardHost ?? BOARD_HOST,
-    dreamHost:
-      options.dreamHost ??
-      (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
-  });
+  return lane.buildLaneTasks(
+    {
+      ...options,
+      o2bCommand: options.o2bCommand ?? o2bCommand,
+      boardHost: options.boardHost ?? BOARD_HOST,
+      dreamHost:
+        options.dreamHost ??
+        (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+    },
+    searchMembers,
+  );
 }
 
 export function prepareClosedQuestions(

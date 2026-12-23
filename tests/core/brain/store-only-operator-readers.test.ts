@@ -56,7 +56,7 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { REPORT_READS } from "../../helpers/report-reads.ts";
 import { signalPageRaw } from "../../../src/core/rules/memory-pages.ts";
@@ -72,6 +72,7 @@ import {
   linkGraphSettings,
   loadBrainConfig as policyLoadBrainConfig,
 } from "../../helpers/policy-capabilities.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const { buildBacklinkIndex, buildConceptCluster, auditMoc, findUnlinkedMentions } =
   await openLinkGraph().groups("backlinks", "conceptCluster", "mocAudit", "unlinked");
@@ -149,6 +150,7 @@ const READERS: ReadonlyArray<readonly [string, Reader]> = [
       const result = runDoctor(
         vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -402,6 +404,7 @@ async function snapshotCounts(mode: MemoryMode, seed = true): Promise<unknown> {
     async (env) =>
       (
         await buildOperatorSnapshot(env.vault, {
+          searchOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,

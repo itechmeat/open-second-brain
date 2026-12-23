@@ -8,6 +8,7 @@
  */
 
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../../../core/dream/dream.ts";
@@ -27,7 +28,6 @@ import {
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../core/search/attestation-index-stamp.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 import { operatorSummaryMaintenance } from "../../../core/upkeep/maintenance/collect.ts";
 
@@ -72,6 +72,12 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
     }
   }
 
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
+  const { attestationIndexStampReader } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .stamp();
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),
@@ -86,7 +92,8 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
           readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
-          readIndexStamp: attestationIndexStamp,
+          readIndexStamp: attestationIndexStampReader(processDirsEnv()),
+          searchOperations,
         },
         defaultConfigPath(),
       ),

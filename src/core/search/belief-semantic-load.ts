@@ -35,13 +35,8 @@ import {
 import { contradictedAbiFields, formatEmbeddingAbiDrift, Store } from "./store.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import { assertValidVector } from "./vector-guard.ts";
-import {
-  BELIEF_VECTORS_BACKFILL_COMMAND,
-  isBeliefPath,
-  scoreBeliefsByVector,
-  type BeliefVectorScores,
-  type StoredBeliefVector,
-} from "../claims/belief-semantic.ts";
+import type { BeliefVectorScores, StoredBeliefVector } from "../claims/index.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../paths/index.ts";
 
 /** The one query spend of the semantic mode, disclosed rather than hidden. */
 export interface BeliefSemanticQueryReport {
@@ -135,6 +130,22 @@ export async function loadBeliefSemanticRelevance(
       await semanticCapabilityLabel(capability.code),
     );
   }
+  const group = await (await import("../claims/index.ts")).openClaims().groups("beliefs");
+  const beliefs = {
+    BELIEF_VECTORS_BACKFILL_COMMAND: group.BELIEF_VECTORS_BACKFILL_COMMAND,
+    isBeliefPath: group.isBeliefPath,
+    scoreBeliefsByVector: group.scoreBeliefsByVector,
+  };
+  requirePolicyOperations(
+    beliefs,
+    ["isBeliefPath", "scoreBeliefsByVector"],
+    "loadBeliefSemanticRelevance",
+  );
+  requireOperationFacts(
+    beliefs,
+    ["BELIEF_VECTORS_BACKFILL_COMMAND"],
+    "loadBeliefSemanticRelevance",
+  );
   const store = await Store.open(config, {
     mode: "read",
     ...(deps.loadVec !== undefined ? { loadVec: deps.loadVec } : {}),
@@ -149,7 +160,7 @@ export async function loadBeliefSemanticRelevance(
     const reach = resolvedTransportReach(deps.reach);
     const inView = deps.inView ?? (() => true);
     const beliefDocs = [...store.listDocuments()].filter(
-      ([path]) => isBeliefPath(path) && inView(path),
+      ([path]) => beliefs.isBeliefPath(path) && inView(path),
     );
     const indexed =
       reach === TRANSPORT_REACH.local
@@ -169,7 +180,7 @@ export async function loadBeliefSemanticRelevance(
       deps.provider ??
       makeProvider({
         ...config.semantic,
-        configPath: config.configPath,
+        configPath: config.configPath ?? null,
       });
     const model = config.semantic.model ?? provider.model;
     // No belief row under the model anywhere means none in reach has one:
@@ -182,7 +193,7 @@ export async function loadBeliefSemanticRelevance(
       throw new SearchError(
         "BELIEF_VECTORS_MISSING",
         `semantic belief order unavailable: no belief note has a stored vector ` +
-          `for the configured model; run: ${BELIEF_VECTORS_BACKFILL_COMMAND}`,
+          `for the configured model; run: ${beliefs.BELIEF_VECTORS_BACKFILL_COMMAND}`,
       );
     }
     // The gateway every query embed shares decides whether the embed is
@@ -221,7 +232,7 @@ export async function loadBeliefSemanticRelevance(
       warnings.push(`semantic belief order: ${queryEmbedCutMessage(prepared, query)}`);
     }
     return {
-      ...scoreBeliefsByVector({ model, queryVector, vectorsByPath }),
+      ...beliefs.scoreBeliefsByVector({ model, queryVector, vectorsByPath }),
       report,
       warnings: Object.freeze(warnings),
     };

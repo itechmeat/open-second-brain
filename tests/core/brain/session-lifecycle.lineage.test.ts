@@ -24,6 +24,7 @@ import {
 } from "../../../src/core/audit/lineage/ledger.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -50,6 +51,8 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -79,6 +82,8 @@ describe("captureSessionLifecycleEvent — native lineage payload", () => {
         prompt: "hello",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -101,6 +106,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "old-1", cwd: "/work", prompt: "hi" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -114,6 +121,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-1", cwd: "/work" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -127,6 +136,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-1", cwd: "/work", prompt: "go" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -149,6 +160,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "SessionStart", session_id: "old-2", cwd: "/work", source: "compact" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -167,6 +180,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "PostCompact", session_id: "old-3", cwd: "/a" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -180,6 +195,8 @@ describe("captureSessionLifecycleEvent — crutch flow (CRUTCH(t_1459706f))", ()
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "new-3", cwd: "/b", prompt: "go" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -199,6 +216,8 @@ describe("captureSessionLifecycleEvent — ledger write gating", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "dry-1", cwd: "/work", prompt: "x" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

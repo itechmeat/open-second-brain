@@ -42,7 +42,7 @@ import { appendContinuityRecord } from "../../../../src/core/audit/continuity/st
 import { noopSafeguard, SafeguardAbortError } from "../../../../src/core/brain/policy/safeguard.ts";
 import { gitStoreDir } from "../../../../src/core/project-history/git/store.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 
 const DATE = "2026-06-03";
 

@@ -29,6 +29,7 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
 import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
 import { LIFECYCLE_HOST } from "../helpers/lifecycle-host.ts";
+import { recordReads } from "../helpers/search-ports.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).
@@ -151,7 +152,7 @@ describe("serve-with-correction contract", () => {
     expect(event).toBeDefined();
     expect(event!.validFrom).toBe(CORRECTION_TS);
 
-    const out = queryByRuleTopic(vault, "deploy-timeout");
+    const out = queryByRuleTopic(vault, "deploy-timeout", recordReads);
     expect(out.preference?.id).toBe("pref-old");
   });
 
@@ -161,7 +162,7 @@ describe("serve-with-correction contract", () => {
 
     rmSync(join(brainDirs(vault).preferences, "pref-new.md"));
 
-    const out = queryByRuleTopic(vault, "deploy-timeout");
+    const out = queryByRuleTopic(vault, "deploy-timeout", recordReads);
     expect(out.preference).toBeNull();
   });
 
@@ -174,7 +175,7 @@ describe("serve-with-correction contract", () => {
     expect(retirement.reasonCode).toBe("tombstone");
     expect(retirement.validUntil).toBeNull();
 
-    const out = queryByRuleTopic(vault, "deploy-timeout");
+    const out = queryByRuleTopic(vault, "deploy-timeout", recordReads);
     expect(out.preference).toBeNull();
   });
 

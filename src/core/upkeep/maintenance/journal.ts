@@ -7,11 +7,11 @@
  * sweep on append, matching the activation-store discipline.
  */
 
-import type { MaintenanceSpendReceipt } from "../../search/maintenance-spend-receipt.ts";
-import {
-  isEmbeddingPriceSource,
-  type EmbeddingPriceSource,
-} from "../../search/embeddings/pricing.ts";
+import type {
+  EmbeddingPriceSource,
+  MaintenanceSpendReceipt,
+  SearchGroupsOf,
+} from "../../search/index.ts";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -132,7 +132,7 @@ export interface MaintenanceJournalEntry {
   readonly skipped?: string;
 }
 
-export type { MaintenanceSpendReceipt } from "../../search/maintenance-spend-receipt.ts";
+export type { MaintenanceSpendReceipt } from "../../search/index.ts";
 
 /** How a receipt written before price sources existed names its source. */
 export const PRICE_SOURCE_UNRECORDED = "unrecorded";
@@ -144,6 +144,7 @@ export const PRICE_SOURCE_UNRECORDED = "unrecorded";
  */
 export function recordedPriceSource(
   receipt: MaintenanceSpendReceipt,
+  { isEmbeddingPriceSource }: Pick<SearchGroupsOf<"providers">, "isEmbeddingPriceSource">,
 ): EmbeddingPriceSource | typeof PRICE_SOURCE_UNRECORDED {
   return isEmbeddingPriceSource(receipt.priceSource)
     ? receipt.priceSource

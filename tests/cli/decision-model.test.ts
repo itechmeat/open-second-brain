@@ -31,6 +31,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -109,6 +110,7 @@ describe("o2b decision-model check", () => {
     const res = await check();
     expect(res.stdout).toContain("warning: vault: decision_model.enabled: true ignored");
     const verdict = await probeDecisionModel({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault,
@@ -225,6 +227,7 @@ describe("doctor readiness line", () => {
     expect(
       (
         await probeDecisionModel({
+          searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           vault,
@@ -237,6 +240,7 @@ describe("doctor readiness line", () => {
 
     writeConfig({ ...ENABLED, decision_model_base_url: server.url });
     const noKey = await probeDecisionModel({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault,
@@ -248,6 +252,7 @@ describe("doctor readiness line", () => {
     expect(noKey.detail).toContain(KEY_VAR);
 
     const active = await probeDecisionModel({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault,
@@ -260,6 +265,7 @@ describe("doctor readiness line", () => {
 
     writeConfig({ ...ENABLED, decision_model_base_url: "http://decisions.example.com" });
     const invalid = await probeDecisionModel({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault,

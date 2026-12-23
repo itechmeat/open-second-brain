@@ -26,6 +26,7 @@ import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const SCAN_KEYS_BEFORE = [
   "mode",
@@ -106,6 +107,7 @@ test("after a full index run the dangling count is reported with its definition"
   writeFileSync(join(vault, "Brain", "note-b.md"), "# B\n");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -126,6 +128,7 @@ test("at remote reach the count is not measured, so it cannot tell a withheld pa
   writeFileSync(join(vault, "Brain", "secret.md"), "---\nvisibility: private\n---\n# S\n");
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -139,6 +142,7 @@ test("at remote reach the count is not measured, so it cannot tell a withheld pa
   rmSync(join(vault, "Brain", "secret.md"));
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

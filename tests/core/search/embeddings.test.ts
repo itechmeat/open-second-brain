@@ -297,6 +297,7 @@ test("ping() returns ok:false when server is unreachable", async () => {
 
 test("makeProvider returns NullProvider when semantic is disabled", () => {
   const p = makeProvider({
+    configPath: null,
     enabled: false,
     provider: "disabled",
     baseUrl: null,
@@ -315,6 +316,7 @@ test("makeProvider returns NullProvider when semantic is disabled", () => {
 test("makeProvider throws when key is missing under openai-compat", () => {
   expect(() =>
     makeProvider({
+      configPath: null,
       enabled: true,
       provider: "openai-compat",
       baseUrl: "https://x/v1",

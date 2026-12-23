@@ -21,6 +21,7 @@ import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { makeConfig } from "../../helpers/search-fixtures.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-05T10:00:00Z");
 
@@ -39,8 +40,8 @@ afterEach(() => {
 
 describe("expandQuery", () => {
   test("produces deterministic lex/vec/hyde lanes from a bare query", () => {
-    const first = expandQuery(vault, "the canary rollout plan");
-    const second = expandQuery(vault, "the canary rollout plan");
+    const first = expandQuery(vault, "the canary rollout plan", searchReads);
+    const second = expandQuery(vault, "the canary rollout plan", searchReads);
     expect(first).toEqual(second);
     // No stopword list: every token is kept (deduped, capped), in any
     // language. Common words are deprioritised by ranking, not dropped here.
@@ -53,7 +54,7 @@ describe("expandQuery", () => {
   });
 
   test("keeps every token - there is no stopword list to strip", () => {
-    const doc = expandQuery(vault, "the and of");
+    const doc = expandQuery(vault, "the and of", searchReads);
     expect(doc.lex.include).toEqual(["the", "and", "of"]);
   });
 
@@ -72,7 +73,7 @@ describe("expandQuery", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const doc = expandQuery(vault, "canary rollout");
+    const doc = expandQuery(vault, "canary rollout", searchReads);
     expect(doc.vec).toHaveLength(2);
     expect(doc.vec[1]).toContain("Canary Deploy");
     expect(doc.vec[1]).not.toContain("Unrelated Thing");
@@ -81,13 +82,13 @@ describe("expandQuery", () => {
 
   test("caps lex terms and entity context deterministically", () => {
     const long = Array.from({ length: 20 }, (_, i) => `term${i}`).join(" ");
-    const doc = expandQuery(vault, long, { maxLexTerms: 5 });
+    const doc = expandQuery(vault, long, searchReads, { maxLexTerms: 5 });
     expect(doc.lex.include).toHaveLength(5);
     expect(doc.lex.include[0]).toBe("term0");
   });
 
   test("a vault without an entity registry expands without entity context", () => {
-    const doc = expandQuery(vault, "canary rollout");
+    const doc = expandQuery(vault, "canary rollout", searchReads);
     expect(doc.vec).toEqual(["canary rollout"]);
   });
 });

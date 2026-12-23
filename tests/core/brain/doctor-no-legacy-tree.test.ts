@@ -21,7 +21,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -59,6 +60,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       null,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -96,6 +98,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           null,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -119,6 +122,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       null,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -142,6 +146,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -163,6 +168,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       env.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -191,6 +197,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -221,6 +228,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -253,6 +261,7 @@ describe("doctor without a legacy tree", () => {
           runDoctor(
             null,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -277,6 +286,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -304,6 +314,7 @@ describe("doctor without a legacy tree", () => {
     const result = runDoctor(
       env.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -337,6 +348,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -354,6 +366,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -376,6 +389,7 @@ describe("doctor without a legacy tree", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

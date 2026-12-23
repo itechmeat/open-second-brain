@@ -30,6 +30,7 @@ import type { HydratedChunk, SemanticHit } from "../../../src/core/search/store.
 import type { RankerInputs, RankerOptions } from "../../../src/core/search/ranker.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ranker layer
@@ -218,6 +219,7 @@ afterEach(() => {
 test("search_metadata_boost_gate resolves, default off", () => {
   writeFileSync(configPath, `vault: ${tmp}\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,
@@ -229,6 +231,7 @@ test("search_metadata_boost_gate resolves, default off", () => {
 test("search_metadata_boost_gate: true resolves onto the recall config", () => {
   writeFileSync(configPath, `vault: ${tmp}\nsearch_metadata_boost_gate: true\n`);
   const cfg = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp,

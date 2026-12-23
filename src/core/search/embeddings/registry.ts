@@ -17,9 +17,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { resolveMergedValue } from "../../brain/secrets/secret-resolver.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import { SearchError } from "../types.ts";
+import { requirePolicyOperations, type OwnerProtection } from "../../paths/index.ts";
+import { SearchError, type SearchConfigOperations } from "../types.ts";
 import { BRAIN_ROOT_REL } from "../../brain/path-constants.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { machineStatePath } from "../../state/machine-state.ts";
@@ -196,6 +195,8 @@ export interface ExpandRegisteredProviderOptions {
   readonly secretsVault?: string;
   /** Owner protection for the custody probe, supplied by host or entry code. */
   readonly protectToOwner: OwnerProtection;
+  /** The store-first probe of one name; required when `secretsVault` is given. */
+  readonly resolveMergedValue?: SearchConfigOperations["resolveMergedValue"];
 }
 
 /**
@@ -213,11 +214,15 @@ export function expandRegisteredProvider(
 ): ExpandedProvider | null {
   const profile = registry.find((p) => p.name === name);
   if (!profile) return null;
+  const { secretsVault, resolveMergedValue } = opts;
+  if (secretsVault !== undefined) {
+    requirePolicyOperations(opts, ["resolveMergedValue"], "expandRegisteredProvider");
+  }
   const present = envKeyList(profile.envKey)
     .map((varName) =>
-      opts.secretsVault === undefined
+      secretsVault === undefined
         ? env[varName]
-        : resolveMergedValue(opts.secretsVault, env, varName, opts.protectToOwner),
+        : resolveMergedValue!(secretsVault, env, varName, opts.protectToOwner),
     )
     .filter((v): v is string => v !== undefined && v !== "");
   return Object.freeze({

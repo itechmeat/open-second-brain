@@ -35,6 +35,7 @@ import type {
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let dbPath: string;
@@ -966,6 +967,7 @@ describe("runIterativeRecall (driver, over an open store)", () => {
 describe("iterative knob resolution", () => {
   test("defaults off and resolves the env pair, refusing an out-of-range cap by name", () => {
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -982,6 +984,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE"] = "true";
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "4";
       const on = resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -995,6 +998,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "99";
       expect(() =>
         resolveSearchConfig({
+          searchOperations,
           configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -1004,6 +1008,7 @@ describe("iterative knob resolution", () => {
       process.env["OPEN_SECOND_BRAIN_SEARCH_ITERATIVE_MAX_ROUNDS"] = "0";
       expect(() =>
         resolveSearchConfig({
+          searchOperations,
           configPath: defaultConfigPath(),
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),

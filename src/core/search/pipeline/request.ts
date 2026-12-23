@@ -24,12 +24,111 @@ import {
 import { resolveTimeRange, type ResolvedTimeRange } from "../time-range.ts";
 import { applyTunedParameters, loadTunedParameters } from "../tuning-store.ts";
 import { SearchError } from "../types.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
+import type { LinkGraphSnapshotGroup } from "../../brain/link-graph/index.ts";
+import type { ClaimsEntityReadsGroup, ClaimsSchemaPackGroup } from "../../claims/index.ts";
+import type { RulesRetrievalGroup } from "../../rules/index.ts";
 import type {
   ResolvedSearchConfig,
   SearchOptionsBase,
   SearchSessionFocus,
   TunedParameters,
 } from "../types.ts";
+
+/**
+ * The operations the synchronous stages of one search read from the doors
+ * of the modules below: the trust gate and its receipts, the entity pages,
+ * the schema pack and, for a request with a degree predicate, the graph
+ * snapshot.
+ */
+export type SearchReadOperations = Omit<RulesRetrievalGroup, "RETRIEVAL_TRUST_EXCLUSION_REASON"> &
+  ClaimsEntityReadsGroup &
+  Pick<ClaimsSchemaPackGroup, "loadSchemaPack"> &
+  Partial<LinkGraphSnapshotGroup>;
+
+/** The functions of {@link SearchReadOperations} every search requires. */
+export const SEARCH_READ_MEMBERS = Object.freeze([
+  "buildMemoryTrustAssessment",
+  "buildRetrievalDecisionTrace",
+  "classifyRetrievalTrust",
+  "collectTrustGateRefusals",
+  "derivePersonNameVariants",
+  "entityStatusInScope",
+  "isPersonCategory",
+  "listEntities",
+  "loadSchemaPack",
+  "normalizeEntityName",
+  "personNameComparisonForm",
+  "resolvePersonDerivedIndex",
+  "trustGateAdjuster",
+] as const satisfies ReadonlyArray<keyof SearchReadOperations>);
+
+/** The constants of {@link SearchReadOperations}, checked by presence. */
+export const SEARCH_READ_FACTS = Object.freeze([
+  "ENTITY_STATUS_SCOPE",
+  "RETRIEVAL_TRUST_REFUSAL_LANE",
+] as const satisfies ReadonlyArray<keyof SearchReadOperations>);
+
+/** The members a degree predicate reads beside the others. */
+export const GRAPH_SNAPSHOT_MEMBERS = Object.freeze([
+  "degreeForPath",
+  "getGraphSnapshot",
+] as const satisfies ReadonlyArray<keyof LinkGraphSnapshotGroup>);
+
+/** Whether a request filters by degree, the one filter that reads the graph snapshot. */
+function readsGraphSnapshot(opts: SearchOptionsBase): boolean {
+  return (opts.degreeFilters?.length ?? 0) > 0;
+}
+
+/** The operations of one search, taken from the doors once its request is valid. */
+export async function searchReadOperations(opts: SearchOptionsBase): Promise<SearchReadOperations> {
+  const rules = await (await import("../../rules/index.ts")).openRules().groups("retrieval");
+  const claims = await (
+    await import("../../claims/index.ts")
+  )
+    .openClaims()
+    .groups("entityReads", "schemaPack");
+  const reads: SearchReadOperations = {
+    RETRIEVAL_TRUST_REFUSAL_LANE: rules.RETRIEVAL_TRUST_REFUSAL_LANE,
+    buildMemoryTrustAssessment: rules.buildMemoryTrustAssessment,
+    buildRetrievalDecisionTrace: rules.buildRetrievalDecisionTrace,
+    classifyRetrievalTrust: rules.classifyRetrievalTrust,
+    collectTrustGateRefusals: rules.collectTrustGateRefusals,
+    trustGateAdjuster: rules.trustGateAdjuster,
+    ENTITY_STATUS_SCOPE: claims.ENTITY_STATUS_SCOPE,
+    derivePersonNameVariants: claims.derivePersonNameVariants,
+    entityStatusInScope: claims.entityStatusInScope,
+    isPersonCategory: claims.isPersonCategory,
+    listEntities: claims.listEntities,
+    loadSchemaPack: claims.loadSchemaPack,
+    normalizeEntityName: claims.normalizeEntityName,
+    personNameComparisonForm: claims.personNameComparisonForm,
+    resolvePersonDerivedIndex: claims.resolvePersonDerivedIndex,
+  };
+  if (!readsGraphSnapshot(opts)) return reads;
+  const graph = await (
+    await import("../../brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .groups("snapshot");
+  return {
+    ...reads,
+    degreeForPath: graph.degreeForPath,
+    getGraphSnapshot: graph.getGraphSnapshot,
+  };
+}
+
+/** Refuse a search whose operations are incomplete, by the name of what is missing. */
+export function requireSearchReads(
+  operations: SearchReadOperations,
+  opts: SearchOptionsBase,
+): void {
+  requirePolicyOperations(operations, SEARCH_READ_MEMBERS, "search");
+  requireOperationFacts(operations, SEARCH_READ_FACTS, "search");
+  if (readsGraphSnapshot(opts)) {
+    requirePolicyOperations(operations, GRAPH_SNAPSHOT_MEMBERS, "search");
+  }
+}
 
 /**
  * Bounds for the public `limit` option. CLI validates against the same
@@ -41,19 +140,6 @@ export const SEARCH_LIMIT_MIN = 1;
 export const SEARCH_LIMIT_MAX = 100;
 
 const DEFAULT_LIMIT = 10;
-
-/**
- * The default composite hybrid deadline (t_bdc24171): the sum of the two
- * named lane budgets - the 10s embedding timeout (`DEFAULTS.timeoutMs` in
- * `../index.ts`, resolved into `embedding_timeout_ms`) and the 5s rerank
- * timeout (`DEFAULT_RERANK_TIMEOUT_MS`, `../rerank/cross-encoder.ts`).
- * Written as a number rather than derived by import because the embedding
- * half is private to the config resolver this module cannot import back
- * from; the composition is pinned numerically by
- * `tests/core/search/hybrid-deadline.test.ts`, which fails when either
- * lane budget moves without this constant moving with it.
- */
-export const DEFAULT_HYBRID_DEADLINE_MS = 15_000;
 
 export interface ResolvedSearchRequest {
   /** The config with the resolved profile / tuning knobs already applied. */

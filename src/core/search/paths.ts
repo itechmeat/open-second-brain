@@ -20,7 +20,11 @@
 import { join } from "node:path";
 
 import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "../brain/path-constants.ts";
-import { defaultConfigPath, discoverConfig } from "../config.ts";
+import {
+  discoverConfigAt,
+  resolveDefaultConfigPath,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { envOrConfig } from "../validate.ts";
 import {
   lastStoreIndexPath,
@@ -78,11 +82,12 @@ export function resolveIndexPathForProbe(
   vault: string | null,
   override: string | null,
   probe: StoreProbe,
+  dirs: PlatformDirsEnv,
 ): string {
   const overridden = override !== null && override.trim() !== "";
   if (probe.kind === "store") rememberStoreRoot(probe.store);
   if (probe.kind === "unknown" && !overridden) {
-    const last = lastStoreIndexPath(vault, probe.root);
+    const last = lastStoreIndexPath(vault, probe.root, dirs);
     if (last !== null) return last;
   }
   return resolveIndexPath(vault, override, probe.kind === "store" ? probe.store : null);
@@ -105,12 +110,17 @@ export function resolveIndexPathForProbe(
  * unconfigured store is a real state, and refusing it by name belongs to
  * the caller that tries to use it, not here.
  */
-export function resolveConfiguredIndexPath(vault: string | null, configPath?: string): string {
-  const path = configPath ?? defaultConfigPath();
-  const config = discoverConfig(path).data;
+export function resolveConfiguredIndexPath(
+  vault: string | null,
+  dirs: PlatformDirsEnv,
+  configPath?: string,
+): string {
+  const path = configPath ?? resolveDefaultConfigPath(dirs);
+  const config = discoverConfigAt(path).data;
   return resolveIndexPathForProbe(
     vault,
     envOrConfig(process.env, config, SEARCH_DB_ENV, SEARCH_DB_CONFIG_KEY),
-    resolveIndexedStoreProbe({ vault, config, configPath: path }),
+    resolveIndexedStoreProbe({ vault, config, configPath: path, dirs }),
+    dirs,
   );
 }

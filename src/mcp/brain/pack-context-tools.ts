@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_context_pack` (task 3.19): the composed context the agent
@@ -16,12 +17,7 @@ import {
   resolveSearchFocusContextPack,
   resolveTailTrimContextPack,
 } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import {
-  loadBeliefSemanticRelevance,
-  spentQueryDisclosure,
-} from "../../core/search/belief-semantic-load.ts";
-import { readActiveSessionFocus } from "../../core/search/session-focus.ts";
+import type { SearchFocusGroup } from "../../core/search/index.ts";
 import {
   CONTEXT_PACK_QUERY_MODES,
   ContextPackPackingLaneEmptyError,
@@ -32,9 +28,7 @@ import {
   isPackingPolicy,
   PACKING_POLICIES,
   type PackingPolicy,
-} from "../../core/search/recall-budget.ts";
-import { assessRecallAdequacy } from "../../core/search/recall-adequacy.ts";
-import { recordRecallAdequacyDemand } from "../../core/search/query-demand.ts";
+} from "../../core/audit/receipts/char-budget.ts";
 import { emitGatedTelemetry } from "../../core/audit/continuity/emit.ts";
 import {
   presetForResolvedWindow,
@@ -75,6 +69,7 @@ import {
 } from "./pack-shared.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 export async function toolBrainContextPack(
   ctx: ServerContext,
@@ -211,6 +206,26 @@ export async function toolBrainContextPack(
   );
   const receipt = receiptOptionsFromArgs("brain_context_pack", args, "context_pack", "mcp");
   const telemetry = telemetryOptionsFromArgs("brain_context_pack", args, "mcp");
+  // Every group the pack reads, loaded before the demand log and the paid
+  // query embed: a failed load costs nothing.
+  const {
+    assessRecallAdequacy,
+    recordRecallAdequacyDemand,
+    resolveSearchConfig,
+    readActiveSessionFocus,
+    loadBeliefSemanticRelevance,
+    discloseSpentQuery,
+    spentQueryDisclosure,
+    sessionFocusIsActive,
+    scoreSessionFocusTarget,
+    buildPackStamp,
+    emitRecallTelemetry,
+    recallTelemetryEnvelope,
+  } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "focus", "telemetry", "stamp", "recallTelemetry", "packStamp");
   // The pairing coercions themselves ran above the budget derivation, so
   // an incomplete pair is refused by name; only the ASSESSMENT waits for
   // this point, beside the receipt and telemetry options it rides with.
@@ -225,7 +240,7 @@ export async function toolBrainContextPack(
   // verdict and its receipt, never the level, the action or the pack.
   const answerable =
     adequacy !== undefined && answerableArg !== undefined
-      ? decisionAnswerableFor(ctx, adequacy.level, answerableArg)
+      ? await decisionAnswerableFor(ctx, adequacy.level, answerableArg)
       : undefined;
   const answerableVerdict = answerable?.kind === "annotated" ? answerable.verdict : undefined;
   // signals-that-survive, unit 6: an unmet verdict is stamped onto the
@@ -252,7 +267,7 @@ export async function toolBrainContextPack(
   // search_focus_context_pack config key (default off) so the default
   // pack stays byte-identical. Fail-soft - a broken search config
   // never breaks the pack.
-  let sessionFocus: ReturnType<typeof readActiveSessionFocus> = null;
+  let sessionFocus: ReturnType<SearchFocusGroup["readActiveSessionFocus"]> = null;
   if (resolveSearchFocusContextPack(ctx.configPath ?? undefined)) {
     // Argument validation stays OUTSIDE the fail-soft block: an invalid
     // focus_session is a caller error (INVALID_PARAMS), not a config
@@ -264,9 +279,11 @@ export async function toolBrainContextPack(
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
         configPath: ctx.configPath ?? defaultConfigPath(),
+        searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
       });
       sessionFocus = readActiveSessionFocus(searchConfig, focusSession);
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       sessionFocus = null;
     }
   }
@@ -306,7 +323,7 @@ export async function toolBrainContextPack(
   // answers for a withheld belief differently than for an absent one.
   const semantic =
     queryMode === "semantic" && query !== undefined
-      ? await withSearchErrorsOnWire(() => {
+      ? await withSearchErrorsOnWire(async () => {
           const owners = ownerScopeView(
             ctx.vault,
             resolveOwnerScopeDelivery(
@@ -322,6 +339,7 @@ export async function toolBrainContextPack(
               platformDirsEnv: processDirsEnv(),
               vault: ctx.vault,
               configPath: ctx.configPath ?? defaultConfigPath(),
+              searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
             }),
             query,
             { reach: view.reach, inView: (rel) => view.visible(rel) && owners.visible(rel) },
@@ -374,8 +392,15 @@ export async function toolBrainContextPack(
             ...(semantic !== null ? { semanticRelevance: semantic.relevanceByPath } : {}),
           },
           ctx.configPath ?? defaultConfigPath(),
+          {
+            sessionFocusIsActive,
+            scoreSessionFocusTarget,
+            buildPackStamp,
+            emitRecallTelemetry,
+            recallTelemetryEnvelope,
+          },
         ),
-      discloseSpentPackQuery(semantic),
+      discloseSpentPackQuery(semantic, { discloseSpentQuery }),
     );
   } catch (e) {
     // A policy against a one-lane vault is a caller error the core

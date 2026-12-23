@@ -18,13 +18,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  decisionThresholdsPath,
-  makeDecisionProvider,
-  resolveDecisionModelConfig,
-  runDecision,
-  type ResolvedDecisionModelConfig,
-} from "../../src/core/decision-model/index.ts";
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import type { ResolvedDecisionModelConfig } from "../../src/core/decision-model/index.ts";
 import type { DecisionRequest } from "../../src/core/decision-model/contract.ts";
 import type { DecisionModelAdapter } from "../../src/core/decision-model/presets.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
@@ -42,6 +37,9 @@ import { host } from "../helpers/host-inputs.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { closedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { ask } from "../core/topics/fixtures/closed-run.ts";
+
+const { decisionThresholdsPath, makeDecisionProvider, resolveDecisionModelConfig, runDecision } =
+  await openDecisionModel().groups("config", "provider", "run", "thresholds");
 
 const KEY_VAR = "O2B_TEST_WIRE_DECISION_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

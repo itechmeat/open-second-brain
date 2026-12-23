@@ -49,6 +49,7 @@ import { tempDirs } from "../../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -661,6 +662,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-1", cwd: repo, prompt: "hi" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -680,6 +683,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-2", cwd: repo, prompt: "hi" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -699,6 +704,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "PostCompact", session_id: "g-old", cwd: repo },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -712,6 +719,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-mid", cwd: repo, prompt: "go" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -727,6 +736,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "PostCompact", session_id: "g-mid", cwd: repo },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -741,6 +752,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "g-next", cwd: repo, prompt: "go" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -762,6 +775,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
     // collapsed into a parallel await.
     const capture = (payload: Record<string, unknown>, atMs: number): Promise<unknown> =>
       captureSessionLifecycleEvent(vault, payload, {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -784,6 +799,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-new", cwd: repo, prompt: "go" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -811,6 +828,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         vault,
         { hook_event_name: "UserPromptSubmit", session_id: "d-1", cwd: repo, prompt: "hi" },
         {
+          searchOperations,
+          stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -837,6 +856,8 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "d-2", cwd: repo, prompt: "hi" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -17,16 +17,7 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { closeDatabase } from "../sqlite-close.ts";
 
-// The pack's constraint map, the decision whether one edge may
-// materialize and the record shape the lint reads back are facts of the
-// schema pack (`../brain/schema-pack.ts`), which the schema lint of the
-// claims reads without importing the search lane; re-exported here by name.
-export {
-  linkConstraintAllows,
-  type BlockedRelationRow,
-  type LinkConstraintMap,
-} from "../claims/schema-pack.ts";
-import type { BlockedRelationRow } from "../claims/schema-pack.ts";
+import type { BlockedRelationRow } from "../claims/index.ts";
 
 /** One typed edge whose endpoints violate the declared constraints. */
 export interface LinkConstraintViolation {

@@ -27,25 +27,7 @@
  * that code lives with the pipeline's other degradations.
  */
 
-import { normalizeEntityName } from "../claims/entities/canonical.ts";
-import {
-  isPersonCategory,
-  personNameComparisonForm,
-  derivePersonNameVariants,
-} from "../claims/entities/person-variants.ts";
-import { resolvePersonDerivedIndex, type PersonDerivedIndex } from "../claims/entities/registry.ts";
-import type { BrainEntity } from "../claims/entities/types.ts";
-
-// The nickname reader lives on the brain side (`person-nicknames.ts`),
-// beside the kernel it feeds: the registry's derived lookup lane and the
-// doctor's collision scan consume it from there, and the brain must not
-// import from `src/core/search/`. The re-export keeps this module's
-// public surface byte-identical to C2.
-export {
-  PERSON_NICKNAMES_ARTIFACT_REL,
-  PersonNicknameConfigError,
-  resolvePersonNicknameMap,
-} from "../claims/entities/person-nicknames.ts";
+import type { BrainEntity, ClaimsEntityReadsGroup, PersonDerivedIndex } from "../claims/index.ts";
 
 /**
  * The degradation code naming a person form that reaches more than one
@@ -61,6 +43,16 @@ export interface DerivedPersonAmbiguity {
   readonly form: string;
   readonly ids: ReadonlyArray<string>;
 }
+
+/** The entity page reads an alias expansion takes from its caller. */
+export type EntityAliasReads = Pick<
+  ClaimsEntityReadsGroup,
+  | "derivePersonNameVariants"
+  | "isPersonCategory"
+  | "normalizeEntityName"
+  | "personNameComparisonForm"
+  | "resolvePersonDerivedIndex"
+>;
 
 export interface QueryEntityExpansion {
   /** Original query entities plus every form added by the registry. */
@@ -100,6 +92,7 @@ export interface QueryEntityExpansion {
 export function expandQueryEntities(
   vault: string | null,
   queryEntities: ReadonlyArray<string>,
+  reads: EntityAliasReads,
 ): QueryEntityExpansion {
   const identity: QueryEntityExpansion = Object.freeze({
     expanded: queryEntities,
@@ -113,7 +106,7 @@ export function expandQueryEntities(
 
   let derivedIndex: PersonDerivedIndex;
   try {
-    derivedIndex = resolvePersonDerivedIndex(vault);
+    derivedIndex = reads.resolvePersonDerivedIndex(vault);
   } catch {
     return identity; // fail-soft: search never breaks on a bad registry
   }
@@ -131,11 +124,11 @@ export function expandQueryEntities(
   const rawQueryForms = new Set<string>();
   const queryForms = new Set<string>();
   for (const entity of queryEntities) {
-    const normalized = normalizeEntityName(entity);
+    const normalized = reads.normalizeEntityName(entity);
     if (!normalized) continue;
     rawQueryForms.add(normalized);
     queryForms.add(normalized);
-    const comparison = personNameComparisonForm(normalized);
+    const comparison = reads.personNameComparisonForm(normalized);
     if (comparison) queryForms.add(comparison);
   }
 
@@ -168,7 +161,7 @@ export function expandQueryEntities(
   // expansion is independent of the query's own form order.
   const ordered = [...participants.values()].toSorted((a, b) => a.id.localeCompare(b.id));
   for (const entity of ordered) {
-    const forms = [entity.name, ...entity.aliases].map((f) => normalizeEntityName(f));
+    const forms = [entity.name, ...entity.aliases].map((f) => reads.normalizeEntityName(f));
     let contributed = false;
     for (const form of forms) {
       if (form.length < 2 || rawQueryForms.has(form) || addedSet.has(form)) continue;
@@ -176,9 +169,9 @@ export function expandQueryEntities(
       added.push(form);
       contributed = true;
     }
-    if (isPersonCategory(entity.category)) {
+    if (reads.isPersonCategory(entity.category)) {
       for (const form of forms) {
-        for (const variant of derivePersonNameVariants(form, derivedIndex.nicknames)) {
+        for (const variant of reads.derivePersonNameVariants(form, derivedIndex.nicknames)) {
           // A derived form another entity (or this one) already DECLARED
           // is tracked as declared: declared attribution wins.
           if (rawQueryForms.has(variant) || addedSet.has(variant) || derivedSet.has(variant)) {

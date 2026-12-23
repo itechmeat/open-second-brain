@@ -17,6 +17,7 @@ import { jsonForOutcome, renderOutcomeHuman } from "../../src/cli/search/outcome
 import { toSearchCard } from "../../src/core/search/cards.ts";
 import type { DuplicatePassageLocation } from "../../src/core/search/search-result.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../src/core/search/types.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 const QUERY = "quantum entanglement";
 
@@ -74,7 +75,8 @@ function cardsOutcome(duplicates?: ReadonlyArray<DuplicatePassageLocation>): Sea
 }
 
 function jsonCards(outcome: SearchOutcome): Array<Record<string, unknown>> {
-  return (jsonForOutcome(outcome) as { cards: Array<Record<string, unknown>> }).cards;
+  return (jsonForOutcome(outcome, searchMembers) as { cards: Array<Record<string, unknown>> })
+    .cards;
 }
 
 describe("search card duplicates on the CLI", () => {
@@ -89,11 +91,13 @@ describe("search card duplicates on the CLI", () => {
   });
 
   test("the cards transcript names the folded locations", () => {
-    const rendered = renderOutcomeHuman(cardsOutcome(FOLDED), false, QUERY);
+    const rendered = renderOutcomeHuman(cardsOutcome(FOLDED), false, QUERY, searchMembers);
     expect(rendered.split("\n")).toContain(`    duplicates: ${EXPECTED_POINTERS.join(", ")}`);
   });
 
   test("the cards transcript renders no duplicates line when nothing was merged", () => {
-    expect(renderOutcomeHuman(cardsOutcome(), false, QUERY)).not.toContain("duplicates:");
+    expect(renderOutcomeHuman(cardsOutcome(), false, QUERY, searchMembers)).not.toContain(
+      "duplicates:",
+    );
   });
 });

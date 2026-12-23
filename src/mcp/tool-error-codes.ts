@@ -78,7 +78,7 @@ import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy
 import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
 import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import { ConfigReadError } from "../core/config.ts";
-import { SEARCH_ERROR_CODES, SearchError } from "../core/search/search-error.ts";
+import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
 import type { TopicRefusalCode } from "../core/topics/write.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";

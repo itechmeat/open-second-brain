@@ -9,6 +9,7 @@ import { normalizeSessionFocus } from "../../../src/core/search/session-focus.ts
 import { resolveSearchFocusContextPack } from "../../../src/core/config.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -52,6 +53,7 @@ test("an active session focus promotes matching memories within their tier", () 
       maxTokens: 10_000,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(plain.items.map((i) => i.id)).toEqual(["pref-unrelated", "pref-embeddings"]);
 
@@ -65,6 +67,7 @@ test("an active session focus promotes matching memories within their tier", () 
       sessionFocus: normalizeSessionFocus({ query: "embedding providers recall" }, Date.now()),
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(focused.items.map((i) => i.id)).toEqual(["pref-embeddings", "pref-unrelated"]);
 });
@@ -80,6 +83,7 @@ test("a null or expired focus leaves the pack byte-identical", () => {
       maxTokens: 10_000,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const withNull = packContext(
     vault,
@@ -90,6 +94,7 @@ test("a null or expired focus leaves the pack byte-identical", () => {
       sessionFocus: null,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(withNull.items.map((i) => i.id)).toEqual(plain.items.map((i) => i.id));
 });

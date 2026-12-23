@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 /**
  * MCP tool registry. Each planned module registers the tools it owns in
  * its own file under `./registrations/`, by name, with the original
@@ -201,6 +202,11 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
       vault = { error: (err as Error)?.message ?? String(err) };
     }
   }
+  const { resolveSearchConfig, readStoreIndexSummary } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "storeFiles");
   return {
     config_path: String(discovery.path),
     config_exists: discovery.exists,
@@ -235,8 +241,13 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
       ctx,
       buildStoreStatusBlock(
         { vault: vaultExists ? served : null, configPath: ctx.configPath },
-        { protectToOwner: ctx.protectToOwner, platformDirsEnv: processDirsEnv() },
+        {
+          protectToOwner: ctx.protectToOwner,
+          platformDirsEnv: processDirsEnv(),
+          searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        },
         ctx.configPath ?? defaultConfigPath(),
+        { resolveSearchConfig, readStoreIndexSummary },
       ),
     ),
   };
@@ -336,6 +347,11 @@ async function toolVaultHealth(
     message: r.message,
     ...(r.fix !== undefined ? { fix: r.fix } : {}),
   }));
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "progress");
   // Runtime-state notices (transient operational conditions) surfaced for
   // pull consumers, mirroring the proactive SessionStart injection push.
   // The projection carries the notice's structured next command when it has
@@ -347,8 +363,10 @@ async function toolVaultHealth(
     {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     },
     ctx.configPath ?? defaultConfigPath(),
+    { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
   ).map((n) => ({
     code: n.code,
     severity: n.severity,

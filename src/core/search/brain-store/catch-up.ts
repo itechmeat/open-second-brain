@@ -24,12 +24,12 @@
  * store into the staging file before the swap ({@link ingestStoreInto}).
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { accessSync, constants as fsConstants, lstatSync, readdirSync } from "node:fs";
 import { join, posix } from "node:path";
 
 import { Database } from "bun:sqlite";
 
-import { readDeviceId } from "../../config.ts";
 import { closeDatabase } from "../../sqlite-close.ts";
 import { observeClock } from "../../store/clock-store.ts";
 import { compareHlc, parseHlc } from "../../store-engine/index.ts";
@@ -869,7 +869,7 @@ function syncShardsInPass(
 ): SyncTotals {
   const db = index.brainRecordsConnection();
   const marks = readWatermarks(db);
-  const device = readDeviceId(config.configPath);
+  const device = config.searchOperations.readDeviceId(config.configPath);
   const totals: SyncTotals = {
     shardsRead: 0,
     tombstones: 0,
@@ -1147,6 +1147,7 @@ export async function catchUpBrainStore(
       await index.close();
     }
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     state.known = null;
     if (e instanceof SearchError && e.code === "INDEX_LOCKED")
       return { skipped: "locked", ...NOTHING };

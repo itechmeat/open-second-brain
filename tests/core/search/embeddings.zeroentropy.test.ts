@@ -121,11 +121,11 @@ test("embed() retries on 503 then succeeds", async () => {
 });
 
 test("makeProvider returns a ZeroEntropyProvider for provider 'zeroentropy'", () => {
-  const p = makeProvider(cfg({ dimension: 4 }));
+  const p = makeProvider({ ...cfg({ dimension: 4 }), configPath: null });
   expect(p).toBeInstanceOf(ZeroEntropyProvider);
   expect(p.name).toBe("zeroentropy");
 });
 
 test("makeProvider throws EMBEDDING_KEY_MISSING when key absent", () => {
-  expect(() => makeProvider(cfg({ apiKey: null }))).toThrow(SearchError);
+  expect(() => makeProvider({ ...cfg({ apiKey: null }), configPath: null })).toThrow(SearchError);
 });

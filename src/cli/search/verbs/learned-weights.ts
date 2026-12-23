@@ -5,15 +5,7 @@
  * produced.
  */
 
-import {
-  captureRecallFeedback,
-  loadFeedbackEvents,
-  readLearnedWeights,
-  resetLearnedWeights,
-  LEARNED_WEIGHT_MIN,
-  LEARNED_WEIGHT_MAX,
-  type LearnedWeights,
-} from "../../../core/search/search-config.ts";
+import type { LearnedWeights } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -42,7 +34,12 @@ export async function cmdSearchFeedback(argv: ReadonlyArray<string>): Promise<nu
   if (verdict !== "up" && verdict !== "down") {
     throw new CliError("--verdict must be 'up' or 'down'");
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
+  const { captureRecallFeedback } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .weights();
   const outcome = await captureRecallFeedback(
     cfg,
     {
@@ -80,8 +77,15 @@ export async function cmdSearchWeights(argv: ReadonlyArray<string>): Promise<num
     reset: { type: "boolean" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const json = flagBoolean(flags, "json");
+  const {
+    resetLearnedWeights,
+    readLearnedWeights,
+    loadFeedbackEvents,
+    LEARNED_WEIGHT_MIN,
+    LEARNED_WEIGHT_MAX,
+  } = await (await import("../../../core/search/index.ts")).openSearch().weights();
   if (flagBoolean(flags, "reset")) {
     resetLearnedWeights(cfg.vault);
     if (json) {
