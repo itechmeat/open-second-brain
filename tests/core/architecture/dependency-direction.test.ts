@@ -739,9 +739,11 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
     from: "src/cli/brain/helpers.ts",
     to: DOCTOR_DOOR,
     names: [
+      "DoctorDreamPort",
       "DoctorMigrationPort",
       "DoctorReadsPort",
       "DoctorRepairPort",
+      "DoctorTopicsPort",
       "DoctorUpkeepPort",
       "EntityAliasVerdictPort",
       "SemanticHealthPolicy",
@@ -751,9 +753,11 @@ const DOCTOR_BINDINGS: ReadonlyArray<Binding> = [
     from: "src/mcp/rule-claims-operations.ts",
     to: DOCTOR_DOOR,
     names: [
+      "DoctorDreamPort",
       "DoctorMigrationPort",
       "DoctorReadsPort",
       "DoctorRepairPort",
+      "DoctorTopicsPort",
       "DoctorUpkeepPort",
       "EntityAliasVerdictPort",
     ],
