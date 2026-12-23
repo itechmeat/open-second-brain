@@ -5,16 +5,24 @@
  * as unreadable here exactly as it does on every read surface.
  */
 
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  realpathSync,
+  renameSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { readableAtContextReach } from "../../src/mcp/brain/reach-readable.ts";
+import { readableAtContextReach, recordedRefShown } from "../../src/mcp/brain/reach-readable.ts";
+import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
-import { IS_WINDOWS } from "../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
@@ -105,5 +113,104 @@ describe("readableAtContextReach", () => {
       // Before the containment check this read blocked the process for good.
       expect(readableAtContextReach(ctx(TRANSPORT_REACH.remote))(rel)).toBe(false);
     });
+  });
+});
+
+describe("recordedRefShown", () => {
+  const shownAt = (reach: ServerContext["reach"]): ((ref: string) => boolean) => {
+    const context = ctx(reach);
+    return recordedRefShown(vault, readableAtContextReach(context), requestRefView(context));
+  };
+
+  test("a source outside the vault is looked at once, however often it is named", () => {
+    const source = join(outside().dir, "sibling.md");
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    const looks = spyOn(realpathSync, "native");
+    try {
+      expect(shown(source)).toBe(true);
+      const first = looks.mock.calls.length;
+      expect(first).toBeGreaterThan(0);
+      for (let i = 0; i < 5; i += 1) expect(shown(source)).toBe(true);
+      expect(looks.mock.calls.length).toBe(first);
+    } finally {
+      looks.mockRestore();
+    }
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a source no one can look at is withheld below local reach",
+    () => {
+      const { dir } = outside();
+      const shut = join(dir, "shut");
+      mkdirSync(shut);
+      symlinkSync(vault, join(shut, "alias"));
+      const source = join(shut, "alias", "Notes", "secret.md");
+      chmodSync(shut, 0);
+      try {
+        expect(shownAt(TRANSPORT_REACH.remote)(source)).toBe(false);
+        expect(shownAt(TRANSPORT_REACH.remote)(`[[${source}]]`)).toBe(false);
+        expect(shownAt(TRANSPORT_REACH.local)(source)).toBe(true);
+        expect(shownAt(TRANSPORT_REACH.remote)(join(dir, "sibling.md"))).toBe(true);
+        expect(shownAt(TRANSPORT_REACH.remote)(join(dir, "gone.md"))).toBe(true);
+      } finally {
+        chmodSync(shut, 0o700);
+      }
+    },
+  );
+
+  test.skipIf(IS_WINDOWS)(
+    "a link that turns on itself is withheld, one that leads nowhere is not",
+    () => {
+      const { dir } = outside();
+      symlinkSync(join(dir, "loop"), join(dir, "loop"));
+      symlinkSync(join(dir, "nowhere"), join(dir, "dangling"));
+      const shown = shownAt(TRANSPORT_REACH.remote);
+      expect(shown(join(dir, "loop", "page.md"))).toBe(false);
+      expect(shown(join(dir, "dangling", "page.md"))).toBe(true);
+    },
+  );
+
+  test("a log page is withheld through another name of the vault when its folder is a link", () => {
+    const { dir } = outside();
+    const log = join(vault, "Brain", "log");
+    mkdirSync(log);
+    writeFileSync(join(log, "2026-06-01.md"), "Text.\n");
+    renameSync(log, join(vault, "Notes", "log"));
+    symlinkSync(join(vault, "Notes", "log"), log, "junction");
+    symlinkSync(vault, join(dir, "alias"), "junction");
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    expect(shown("Brain/log/2026-06-01.md")).toBe(false);
+    expect(shown(join(dir, "alias", "Brain", "log", "2026-06-01.md"))).toBe(false);
+    expect(shown(join(dir, "alias", "Notes", "open.md"))).toBe(true);
+  });
+
+  test("a link into the log is judged as the log, in every spelling", () => {
+    mkdirSync(join(vault, "Brain", "log"));
+    writeFileSync(join(vault, "Brain", "log", "2026-06-01.md"), "Text.\n");
+    symlinkSync(join(vault, "Brain", "log"), join(vault, "Diary"), "junction");
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    for (const page of ["Diary/2026-06-01.md", "Diary/2026-06-01", "./Diary/2026-06-01.md"]) {
+      expect([page, shown(page), shown(`[[${page}]]`)]).toEqual([page, false, false]);
+    }
+    expect(shown("[[Notes/open.md]]")).toBe(true);
+  });
+
+  test("a retired rule is found by a dotted path when the folder of the rules is a link", () => {
+    mkdirSync(join(vault, "Notes", "rules"));
+    symlinkSync(join(vault, "Notes", "rules"), join(vault, "Brain", "preferences"), "junction");
+    mkdirSync(join(vault, "Brain", "retired"));
+    const page = (visibility: string): string =>
+      `---\nkind: brain-retired\nid: ret-closed\nvisibility: [${visibility}]\n---\nText.\n`;
+    const retired = join(vault, "Brain", "retired", "ret-closed.md");
+    const answers = (): boolean[] => {
+      const shown = sourceRefShown(ctx(TRANSPORT_REACH.remote));
+      return ["", "./", "Notes/../"].map((dots) =>
+        shown(`${dots}Brain/preferences/pref-closed.md`),
+      );
+    };
+    writeFileSync(retired, page("public"));
+    expect(answers()).toEqual([true, true, true]);
+    writeFileSync(retired, page("private"));
+    expect(answers()).toEqual([false, false, false]);
   });
 });

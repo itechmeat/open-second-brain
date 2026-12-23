@@ -126,15 +126,20 @@ export function recordedRefShown(
   refs: Pick<ArtifactRefView, "visible">,
 ): (ref: string) => boolean {
   const judged = new Map<string, boolean>();
-  const shown = (spelled: string): boolean => {
-    const ref = vaultSpelling(vault, spelled);
-    // A path outside the vault names no page of it.
+  const placeOf = vaultPlaces(vault);
+  const judge = (spelled: string): boolean => {
+    const ref = placeOf(spelled);
+    // A path outside the vault names no page of it. One that cannot be
+    // examined may name any page, so only a reader of everything sees it.
     if (ref === null) return true;
-    let answer = judged.get(ref);
+    if (ref === undefined) return readable(spelled);
+    return readable(ref) || namesNoPage(vault, ref) || (noFileAt(vault, ref) && refs.visible(ref));
+  };
+  const shown = (spelled: string): boolean => {
+    let answer = judged.get(spelled);
     if (answer === undefined) {
-      answer =
-        readable(ref) || namesNoPage(vault, ref) || (noFileAt(vault, ref) && refs.visible(ref));
-      judged.set(ref, answer);
+      answer = judge(spelled);
+      judged.set(spelled, answer);
     }
     return answer;
   };
@@ -148,34 +153,79 @@ export function bareReference(ref: string): string {
 }
 
 /**
- * The note files a reference without an extension may stand for beside what
- * it resolves to: a bare name is taken for an id, which a note at the root
- * of the vault has none of. An absolute path in a link resolves to nothing, so
- * its file is judged as well.
+ * The note files a reference may stand for beside what it resolves to: a bare
+ * name is taken for an id, which a note at the root of the vault has none of,
+ * and the path in a link is judged as the same path without its brackets.
  */
 function notePathsOf(ref: string): string[] {
   const bare = bareReference(ref);
   return [...new Set([ref, bare])]
     .filter((name) => name !== "" && !name.startsWith("[["))
-    .filter((name) => isAbsolute(name) || !name.endsWith(".md"))
     .map((name) => (name.endsWith(".md") ? name : `${name}.md`));
 }
 
 /**
- * How the vault spells what `ref` names: a path that is absolute or climbs is
- * the relative one of the same page, and `null` when it leaves the vault, such
- * as a file of a repository. Links are followed, so another name of the
- * vault's own folder does not leave it. Any other reference stays as it is.
+ * How the vault spells what `ref` names ({@link vaultPlaces}), or `null` when
+ * that is outside the vault or cannot be told.
  */
 export function vaultSpelling(vault: string, ref: string): string | null {
+  return vaultPlaces(vault)(ref) ?? null;
+}
+
+/** A `.` or `..` segment anywhere in a path. */
+const DOT_SEGMENT_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)/u;
+
+/**
+ * The one place in the vault a path names, whichever way it is spelled:
+ * absolute, with `.` or `..` segments, or through another name of the vault or
+ * of a folder in it. The answer is `null` for a path outside the vault, such
+ * as a file of a repository, and `undefined` for one that cannot be examined.
+ *
+ * A link inside the vault does not leave it: the page is judged where it is
+ * spelled, as the vault walk sees it. Only a link into `Brain/` is followed,
+ * since the rules there go by the path. A wikilink stays as it is.
+ */
+function vaultPlaces(vault: string): (ref: string) => string | null | undefined {
   const root = resolve(vault);
-  const path = resolve(root, ref);
-  if (pathIsInside(path, root)) {
-    return isAbsolute(ref) || /^\.\.[\\/]/u.test(ref) ? relativeTo(root, path) : ref;
+  let real: { readonly root: string; readonly brain: string } | undefined;
+  return (ref) => {
+    if (ref === "" || ref.trimStart().startsWith("[[")) return ref;
+    const path = resolve(root, ref);
+    let spelled: string | null = null;
+    if (pathIsInside(path, root)) {
+      spelled = isAbsolute(ref) || DOT_SEGMENT_RE.test(ref) ? relativeTo(root, path) : ref;
+      if (posixRel(spelled).startsWith(`${BRAIN_ROOT_REL}/`)) return spelled;
+    }
+    try {
+      real ??= { root: canonicalPath(root), brain: canonicalPath(join(root, BRAIN_ROOT_REL)) };
+      const landed = canonicalPath(path);
+      if (pathIsInside(landed, real.brain)) {
+        return posix.join(BRAIN_ROOT_REL, relativeTo(real.brain, landed));
+      }
+      return spelled ?? aliasedPlace(path, landed, real.root);
+    } catch {
+      return spelled ?? undefined;
+    }
+  };
+}
+
+/**
+ * The place in the vault of a path spelled outside it: the first folder on the
+ * way that lands in the vault, and the rest as it is spelled. `null` when none
+ * does. Throws when one of them cannot be examined.
+ */
+function aliasedPlace(path: string, landed: string, realRoot: string): string | null {
+  // No link on the way, so no folder on it lands elsewhere.
+  if (landed === path) return pathIsInside(path, realRoot) ? relativeTo(realRoot, path) : null;
+  const heads = [path];
+  while (dirname(heads[0]!) !== heads[0]) heads.unshift(dirname(heads[0]!));
+  for (const head of heads) {
+    const real = canonicalPath(head);
+    if (pathIsInside(real, realRoot)) {
+      return relativeTo(realRoot, join(real, relative(head, path)));
+    }
   }
-  const realRoot = canonicalPath(root);
-  const real = canonicalPath(path);
-  return pathIsInside(real, realRoot) ? relativeTo(realRoot, real) : null;
+  return null;
 }
 
 function relativeTo(root: string, path: string): string {
@@ -184,17 +234,27 @@ function relativeTo(root: string, path: string): string {
 
 /**
  * The path `path` lands on, spelled as the disk spells it, with the part that
- * does not exist appended: two spellings of one folder compare as one.
+ * does not exist appended: two spellings of one folder compare as one. Throws
+ * when a part of it cannot be examined, which is not the same as absent.
  */
 function canonicalPath(path: string): string {
-  const landed = landingPath(path);
+  const real = realHead(path);
+  // A link that leads nowhere counts as absent above, and is followed here.
+  return real.whole ? real.path : realHead(landingPath(path)).path;
+}
+
+/** The real path of the deepest part of `path` that exists, with the rest appended. */
+function realHead(path: string): { readonly path: string; readonly whole: boolean } {
   const missing: string[] = [];
-  for (let head = landed; ; head = dirname(head)) {
+  for (let head = path; ; head = dirname(head)) {
     try {
-      return join(realpathSync.native(head), ...missing.toReversed());
-    } catch {
+      const real = realpathSync.native(head);
+      return { path: join(real, ...missing.toReversed()), whole: missing.length === 0 };
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== "ENOENT" && code !== "ENOTDIR") throw error;
       // The root of a drive that is not there is its own parent.
-      if (dirname(head) === head) return landed;
+      if (dirname(head) === head) return { path, whole: true };
       missing.push(basename(head));
     }
   }

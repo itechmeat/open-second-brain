@@ -373,6 +373,14 @@ test("a source outside the vault reserves nothing, a path of the vault is judged
   const f = pair.withEntry;
   const alias = join(f.base, "other-name");
   symlinkSync(f.vault, alias, "junction");
+  const notes = join(f.base, "notes-elsewhere");
+  mkdirSync(notes);
+  writeFileSync(join(notes, "open.md"), notePage("Text."));
+  writeFileSync(join(notes, "closed.md"), notePage("Text.", { reserved: true }));
+  symlinkSync(notes, join(f.vault, "Linked"), "junction");
+  mkdirSync(join(f.vault, "Brain/preferences"), { recursive: true });
+  symlinkSync(join(f.vault, "Brain/preferences"), join(f.vault, "Rules"), "junction");
+  symlinkSync(join(f.vault, "Notes"), join(f.base, "notes-alias"), "junction");
   const retired = "Brain/preferences/pref-closed.md";
   const shown = {
     repository: join(f.base, "repo/a.ts"),
@@ -383,6 +391,12 @@ test("a source outside the vault reserves nothing, a path of the vault is judged
     absolute: join(f.vault, "Notes/open.md"),
     aliased: join(alias, "Notes/open.md"),
     gone: join(alias, "Notes/gone.md"),
+    dotted: "./Notes/open.md",
+    "dotted-gone": "Notes/../Notes/gone.md",
+    "dotted-link": "[[./Notes/open.md]]",
+    "linked-folder": "Linked/open.md",
+    "linked-folder-aliased": join(alias, "Linked/open.md"),
+    "linked-folder-place": join(notes, "closed.md"),
   };
   const withheld = {
     absolute: join(f.vault, "Notes/closed.md"),
@@ -391,6 +405,18 @@ test("a source outside the vault reserves nothing, a path of the vault is judged
     link: `[[${join(f.vault, "Notes/closed.md")}]]`,
     retired: join(f.vault, retired),
     "retired-aliased": join(alias, retired),
+    dotted: "./Notes/closed.md",
+    "dotted-inside": "Notes/./../Notes/closed",
+    "dotted-link": `[[../${basename(f.vault)}/Notes/closed.md]]`,
+    "retired-dotted": `./${retired}`,
+    "retired-dotted-inside": `Notes/../${retired}`,
+    "retired-dotted-link": `[[Notes/../${retired}|the rule]]`,
+    "retired-linked": "Rules/pref-closed.md",
+    "retired-linked-aliased": join(alias, "Rules/pref-closed.md"),
+    "folder-aliased": join(f.base, "notes-alias/closed.md"),
+    "linked-folder": "Linked/closed.md",
+    "linked-folder-absolute": join(f.vault, "Linked/closed.md"),
+    "linked-folder-aliased": join(alias, "Linked/closed.md"),
   };
   for (const [prefix, sources] of Object.entries({ shown, withheld })) {
     for (const [name, id] of Object.entries(sources)) {
