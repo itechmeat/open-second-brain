@@ -36,6 +36,7 @@ import {
   type TitledPageLookup,
 } from "../vault.ts";
 import { BRAIN_OBLIGATIONS_REL } from "../brain/path-constants.ts";
+import { withConfigFile } from "../paths/index.ts";
 import {
   obligationPath,
   obligationsArchiveDir,
@@ -171,6 +172,8 @@ export interface CompleteObligationInput {
   readonly now?: Date;
   /** The due date of the occurrence completed; absent, the page's current `next_due`. */
   readonly occurrence?: string;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 export interface RemoveObligationResult {
@@ -583,6 +586,10 @@ function targetPage(
 
 /** Record a completion and advance next-due by one cadence interval. */
 export function completeObligation(vault: string, input: CompleteObligationInput): ObligationPage {
+  return withConfigFile(input.configPath, () => completeUnderConfig(vault, input));
+}
+
+function completeUnderConfig(vault: string, input: CompleteObligationInput): ObligationPage {
   // Vault-identity write guard (context-integrity-gates, Unit J).
   assertLaneWrite(vault);
   const target =
@@ -742,11 +749,23 @@ export interface ObligationListItem extends ObligationPage {
   readonly daysUntilDue: number;
 }
 
+/** The input of one obligation listing. */
+export interface ListObligationsOptions {
+  readonly now?: Date;
+  readonly overdueOnly?: boolean;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
+}
+
 /** Active obligations sorted by next-due (earliest first), then slug. */
 export function listObligations(
   vault: string,
-  options: { now?: Date; overdueOnly?: boolean } = {},
+  options: ListObligationsOptions = {},
 ): ObligationListItem[] {
+  return withConfigFile(options.configPath, () => listUnderConfig(vault, options));
+}
+
+function listUnderConfig(vault: string, options: ListObligationsOptions): ObligationListItem[] {
   const dir = obligationsDir(vault);
   if (!lanePageExists(vault, dir)) return [];
   const today = isoDate(options.now ?? new Date());

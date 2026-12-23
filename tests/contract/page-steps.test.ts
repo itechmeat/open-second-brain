@@ -14,7 +14,6 @@ import { join } from "node:path";
 import { main } from "../../src/cli/main.ts";
 import { publishBoardHtml } from "../../src/core/pages/html-state.ts";
 import { renderBoardHtml } from "../../src/core/pages/render-html.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import type { PulseCaller } from "../../src/core/pulse/handler.ts";
 import { pulseSessionBlock } from "../../src/core/pulse/session-block.ts";
 import { readPulseSnapshot } from "../../src/core/pulse/snapshot.ts";
@@ -37,7 +36,8 @@ import { repoProject } from "../core/pulse/fixtures/project.ts";
 import { raiseOn } from "../core/pulse/fixtures/machines.ts";
 import { enterMachine, watchedMachine, type Watched } from "../core/pulse/fixtures/watch.ts";
 import type { TestStore } from "../helpers/test-store.ts";
-import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
+import { PULSE_PAGE_PORTS, VIEW_PORTS } from "../helpers/view-ports.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 const mkTemp = tempDirs();
 const FIXED_CARD = "01ARZ3NDEKTSV4RRFFQ69G5FAV";
@@ -175,8 +175,7 @@ describe("the board page refresh after a dream pass and never at a session start
     writeBoard(env.vault, [cardCreate("Added after the page")]);
     const before = `${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`;
     const session = runAutoViewPass({
-      ...TRANSITION_IMPORT,
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "session-start",
       configPath: env.configPath,
     });
@@ -185,8 +184,7 @@ describe("the board page refresh after a dream pass and never at a session start
     expect(session?.status).not.toBe("error");
     expect(`${statSync(paths.page).mtimeMs}:${readFileSync(paths.page, "utf8")}`).toBe(before);
     const dream = runAutoViewPass({
-      ...TRANSITION_IMPORT,
-      pulse: PULSE_VIEW_OPERATIONS,
+      ...VIEW_PORTS,
       trigger: "dream",
       // The step an entry loads before the pass, with the page present.
       boardPage: await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath),
@@ -204,15 +202,13 @@ describe("the board page refresh after a dream pass and never at a session start
     writeBoard(env.vault, [cardCreate("No page yet")]);
     // An entry finds no page here, so it hands in no step.
     expect(await PULSE_VIEW_OPERATIONS.boardPage.load(env.configPath)).toBeNull();
-    const common = { pulse: PULSE_VIEW_OPERATIONS, configPath: env.configPath } as const;
+    const common = { ...VIEW_PORTS, configPath: env.configPath } as const;
     const results = [
       runAutoViewPass({
-        ...TRANSITION_IMPORT,
         ...common,
         trigger: "session-start",
       }),
       runAutoViewPass({
-        ...TRANSITION_IMPORT,
         ...common,
         trigger: "dream",
         boardPage: null,
@@ -303,7 +299,7 @@ describe("the pulse board's session block and vault page with and without a serv
         configPath: w.config,
         current: () => readPulseSnapshot(w.store),
       },
-      PULSE_VIEW_OPERATIONS,
+      PULSE_PAGE_PORTS,
     );
     expect(refreshed).toBe("page");
     const pageAfter = w.page();

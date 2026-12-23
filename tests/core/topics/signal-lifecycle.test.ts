@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import type { DecisionProvider } from "../../../src/core/decision-model/index.ts";
-import { answerWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -24,6 +24,8 @@ import { closedQuestions } from "../../../src/core/topics/decide-operations.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan } from "./fixtures/closed-run.ts";
+
+const { answerWork, takeWork } = await openDream().executor();
 
 /** A word only the signal under test carries. */
 const MARKER = "Halcyon";

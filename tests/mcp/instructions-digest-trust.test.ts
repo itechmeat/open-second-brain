@@ -24,6 +24,8 @@ import { workrunPath } from "../../src/core/dream/dream-workrun.ts";
 import { storeLogDays, withWholeLogReadPass } from "../../src/core/brain/log-days.ts";
 import { evaluateToolCapabilities } from "../../src/mcp/capabilities.ts";
 import { buildInstructions } from "../../src/mcp/instructions.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
+import { BOARD_FOLD } from "../helpers/board-topics.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
@@ -74,6 +76,7 @@ function instructions(e: StoreEnv): string {
     agent: "digest-agent",
     vault: e.vault,
     configPath: e.configPath,
+    boardSource: boardStoreWith(e.configPath, BOARD_FOLD),
     scope: TOOL_SCOPE.full,
     capabilities: evaluateToolCapabilities(buildToolTable(TOOL_SCOPE.full), {
       scope: TOOL_SCOPE.full,

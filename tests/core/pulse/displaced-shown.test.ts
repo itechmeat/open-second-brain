@@ -24,7 +24,6 @@ import { pulseRead, type PulseCaller } from "../../../src/core/pulse/handler.ts"
 import { renderReplyLines } from "../../../src/core/pulse/reply.ts";
 import { pulseSessionBlock } from "../../../src/core/pulse/session-block.ts";
 import { readPulseIndex, readPulseSnapshot } from "../../../src/core/pulse/snapshot.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { boardStore, type BoardStore } from "./fixtures/board-store.ts";
@@ -41,7 +40,8 @@ import { answerRec, at, itemRec, ref, slotRec } from "./fixtures/records.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
 import type { PulseWriteAnswer, PulseWriteInput } from "../../../src/core/pulse/handler.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 /** A write on `m` whose changes of an item carry the fixture's change text (design D15). */
 const writeOn = (m: Machine, caller: PulseCaller, input: PulseWriteInput): PulseWriteAnswer =>

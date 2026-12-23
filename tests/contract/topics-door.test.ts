@@ -1,6 +1,7 @@
 /**
  * The public surface of the door of `core/topics`: the opener
- * `openTopics`, the three vocabularies a table reads while it loads, and
+ * `openTopics`, the vocabulary other modules read while they load or in a synchronous
+ * call, and
  * types, each forwarded in a whole statement from the file that declares
  * it. Every operation is a member of the groups `TOPICS_GROUPS` pins, the
  * identical binding its file declares. The shipped edges past the door are
@@ -22,8 +23,16 @@ const UNIT = join(REPO, "src", "core", "topics");
 const DOOR = join(UNIT, "index.ts");
 const VALUES = [
   "./constants.ts TOPIC_ACTIONS",
+  "./constants.ts TOPIC_DORMANT_STATUS",
+  "./constants.ts TOPIC_EARNED_LOG_CLASSES",
+  "./constants.ts TOPIC_PAGE_BUDGET",
+  "./constants.ts TOPIC_PERSONAL_SCOPE",
+  "./constants.ts TOPIC_PROJECT_SCOPE_PREFIX",
   "./constants.ts TOPIC_RECORD_ACTION_KINDS",
   "./constants.ts TOPIC_STATUSES",
+  "./constants.ts TOPIC_TEXT_ORIGIN",
+  "./constants.ts VIEW_WRITER_CLAIM_KIND",
+  "./constants.ts VIEW_WRITER_REQUEST_KIND",
   "./open.ts openTopics",
 ];
 
@@ -33,35 +42,12 @@ const VALUES = [
  * The edge ends with the declaration of their own module.
  */
 const RECORDED: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "src/core/board/action-writes.ts": ["fold.ts", "records.ts"],
-  "src/core/board/board-item-spec.ts": ["read.ts"],
-  "src/core/board/board-questions-operations.ts": ["read.ts"],
-  "src/core/board/dream-step.ts": ["writer-state.ts"],
-  "src/core/board/fold.ts": ["fold.ts"],
-  "src/core/board/projection-sources.ts": ["constants.ts", "fold.ts"],
-  "src/core/board/projection.ts": ["fold.ts", "records.ts"],
-  "src/core/board/read.ts": ["constants.ts"],
-  "src/core/board/route-completion.ts": ["constants.ts", "read.ts", "records.ts", "write.ts"],
-  "src/core/board/write.ts": ["fold.ts"],
   "src/core/delivery/agent-context/heads.ts": ["constants.ts"],
   "src/core/delivery/agent-context/topic-tail.ts": ["constants.ts"],
   "src/core/delivery/store-status.ts": ["plan-outcome.ts"],
-  "src/core/pulse/snapshot.ts": ["writer-state.ts"],
   "src/core/repairs/rules/topics-by-project.ts": ["constants.ts", "fold.ts", "records.ts"],
   "src/core/repairs/runner.ts": ["constants.ts"],
   "src/core/repairs/undo.ts": ["constants.ts"],
-  "src/core/view/board-family.ts": ["fold.ts", "records.ts"],
-  "src/core/view/constants.ts": ["constants.ts"],
-  "src/core/view/pages.ts": ["decision-titles.ts", "held-decisions.ts"],
-  "src/core/view/project-hubs.ts": ["constants.ts"],
-  "src/core/view/render.ts": ["decision-titles.ts", "fold.ts", "held-decisions.ts"],
-  "src/core/view/topic-edits.ts": ["constants.ts", "records.ts"],
-  "src/core/view/topic-held.ts": ["candidates.ts"],
-  "src/core/view/topic-pages.ts": ["constants.ts", "held-records.ts", "topic-names.ts"],
-  "src/core/view/topic-show.ts": ["actions.ts", "constants.ts"],
-  "src/core/view/view-links.ts": ["held-records.ts"],
-  "src/core/view/writer-fold.ts": ["writer-state.ts"],
-  "src/core/view/writer.ts": ["constants.ts", "writer-state.ts"],
 };
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
@@ -89,7 +75,7 @@ function doorStatements(): ReadonlyArray<{ readonly name: string; readonly type:
 }
 
 describe("the door of core/topics", () => {
-  test("it exports exactly its opener, three vocabularies and whole-statement types", async () => {
+  test("it exports exactly its opener, the vocabulary a table or a check reads and whole-statement types", async () => {
     const statements = doorStatements();
     expect(sorted(statements.filter((s) => !s.type).map((s) => s.name))).toEqual(VALUES);
     expect(sorted(statements.filter((s) => s.type).map((s) => s.name))).toEqual(

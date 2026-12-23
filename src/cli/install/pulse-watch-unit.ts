@@ -45,7 +45,7 @@ import { dirname, isAbsolute, join, posix, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findVaultPointer } from "../../core/paths/index.ts";
-import { discoverConfig, machineConfiguredVault } from "../../core/config.ts";
+import { discoverConfig, machineConfiguredVault, readDeviceId } from "../../core/config.ts";
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";
 import {
@@ -54,7 +54,7 @@ import {
   type PlatformDirsEnv,
 } from "../../core/runtime/platform-dirs.ts";
 import { openPulseStore } from "../../core/pulse/handler.ts";
-import { pulseViewWriterRole } from "../../core/pulse/snapshot.ts";
+import { openPulse } from "../../core/pulse/index.ts";
 import {
   PULSE_WATCH_AUTO_ENV,
   PULSE_WATCH_CONFIG_EXIT,
@@ -907,8 +907,8 @@ const RESTART_ANSWER_WAIT_MS = 10_000;
  * A writer role that cannot be read whole while the page is off is
  * `unknown`. Never throws.
  */
-export function pulseWatchNeedOf(configPath: string): PulseWatchNeed {
-  const opened = openPulseStore(configPath);
+export async function pulseWatchNeedOf(configPath: string): Promise<PulseWatchNeed> {
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     return { need: "no", reason: "this machine is not on the brain store" };
   }
@@ -921,7 +921,12 @@ export function pulseWatchNeedOf(configPath: string): PulseWatchNeed {
   if (web) return { need: "yes", reason: "this machine serves the web page (pulse_web)" };
   let writer: boolean | null = null;
   try {
-    writer = pulseViewWriterRole(opened.store);
+    const { openTopics } = await import("../../core/topics/index.ts");
+    const { foldViewWriter } = await openTopics().viewWriter();
+    const { pulseViewWriterRole } = await openPulse().board();
+    writer = pulseViewWriterRole(opened.store, {
+      viewWriterOf: (records) => foldViewWriter(records).writer,
+    });
   } catch {
     writer = null;
   }
@@ -1222,8 +1227,8 @@ export interface PulseWatchUpkeepInput {
   /** The version this update installs: its own. */
   readonly running: string;
   readonly dryRun: boolean;
-  /** Whether the machine needs the service (by default {@link pulseWatchNeedOf}). */
-  readonly need?: PulseWatchNeed;
+  /** Whether the machine needs the service ({@link pulseWatchNeedOf}). */
+  readonly need: PulseWatchNeed;
   /** The installed `o2b` command (by default {@link installedO2bCommand}). */
   readonly command?: string | null;
   /** The folder of the runtime (by default this process's). */
@@ -1369,21 +1374,9 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
       }
     }
   }
-  let need: PulseWatchNeed;
-  if (input.need !== undefined) need = input.need;
-  else {
-    try {
-      need = pulseWatchNeedOf(input.configPath);
-    } catch (err) {
-      need = {
-        need: "unknown",
-        reason: `the machine needs could not be read: ${err instanceof Error ? err.message : String(err)}`,
-      };
-    }
-  }
   const unit = keepPulseWatchUnit({
     dirs: input.dirs,
-    need,
+    need: input.need,
     command: input.command === undefined ? null : input.command,
     configPath: resolve(input.configPath),
     runtimeDir: input.runtimeDir === undefined ? null : input.runtimeDir,
@@ -1402,24 +1395,24 @@ export function pulseWatchUpkeep(input: PulseWatchUpkeepInput): PulseWatchUpkeep
  * machine config at `configPath`, this machine's folders, service manager
  * and installed command. Never throws.
  */
-export function pulseWatchUpkeepOnMachine(options: {
+export async function pulseWatchUpkeepOnMachine(options: {
   readonly configPath: string;
   readonly dryRun: boolean;
   readonly running: string;
-}): PulseWatchUpkeep {
+}): Promise<PulseWatchUpkeep> {
   try {
     const configPath = resolve(options.configPath);
     const dirs = processDirsEnv();
     const uid = typeof process.getuid === "function" ? process.getuid() : null;
     return pulseWatchUpkeep({
-      store: openPulseStore(configPath).store,
+      store: openPulseStore(configPath, { deviceId: readDeviceId }).store,
       configPath,
       dirs,
       uid,
       runner: SYSTEM_UNIT_RUNNER,
       running: options.running,
       dryRun: options.dryRun,
-      need: pulseWatchNeedOf(configPath),
+      need: await pulseWatchNeedOf(configPath),
       command: installedO2bCommand(dirs),
       runtimeDir: runtimeDirOf(),
       serviceAnswers: () => serviceAnswersWithin(configPath, UNIT_ANSWER_WAIT_MS),
@@ -1443,15 +1436,25 @@ export function pulseWatchUpkeepOnMachine(options: {
 }
 
 /** The step on this machine, with `need` (by default {@link pulseWatchNeedOf}). */
-export function pulseWatchUnitUpkeep(options: {
+export async function pulseWatchUnitUpkeep(options: {
   readonly configPath: string;
   readonly dryRun: boolean;
   readonly need?: PulseWatchNeed;
+}): Promise<PulseWatchUnitResult> {
+  const need = options.need ?? (await pulseWatchNeedOf(options.configPath));
+  return pulseWatchUnitStep({ ...options, need });
+}
+
+/** The step on this machine with a need already known. */
+function pulseWatchUnitStep(options: {
+  readonly configPath: string;
+  readonly dryRun: boolean;
+  readonly need: PulseWatchNeed;
 }): PulseWatchUnitResult {
   const dirs = processDirsEnv();
   return keepPulseWatchUnit({
     dirs,
-    need: options.need ?? pulseWatchNeedOf(options.configPath),
+    need: options.need,
     command: installedO2bCommand(dirs),
     configPath: resolve(options.configPath),
     runtimeDir: runtimeDirOf(),
@@ -1471,7 +1474,7 @@ const UNIT_ANSWER_WAIT_MS = 3000;
  * Never throws.
  */
 function serviceAnswersWithin(configPath: string, waitMs: number): boolean {
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) return false;
   const end = Date.now() + waitMs;
   for (;;) {
@@ -1508,13 +1511,13 @@ export function pulseWatchUninstall(configPath: string): PulseWatchUninstall {
   let serviceStillRuns = false;
   // The unit first: unloaded and disabled before the service is signalled,
   // so its manager cannot start it again in between.
-  const unit = pulseWatchUnitUpkeep({
+  const unit = pulseWatchUnitStep({
     configPath,
     dryRun: false,
     need: { need: "no", reason: "o2b uninstall --apply-local" },
   });
   lines.push(unit.detail);
-  const opened = openPulseStore(configPath);
+  const opened = openPulseStore(configPath, { deviceId: readDeviceId });
   if (opened.store === null) {
     lines.push(
       `this machine's store cannot be opened (${opened.cause}); a service of that store, if one ` +
@@ -1585,8 +1588,8 @@ function listenerWords(configPath: string): string {
  * listener its service starts, or a note when it takes none. Writes and
  * runs nothing.
  */
-export function planPulseWatchUnit(configPath: string): PulseWatchUnitPlan {
-  const plan = pulseWatchUnitUpkeep({ configPath, dryRun: true });
+export async function planPulseWatchUnit(configPath: string): Promise<PulseWatchUnitPlan> {
+  const plan = await pulseWatchUnitUpkeep({ configPath, dryRun: true });
   const label =
     plan.kind === "systemd"
       ? "a systemd user unit"

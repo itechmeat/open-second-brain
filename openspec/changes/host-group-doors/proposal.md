@@ -16,7 +16,7 @@ Two pull requests.
 
 - a test for each promise that the units it declares lack, written before any code changes;
 - names that several modules share become facts of the `core/paths` door, in files that door loads already;
-- the installers receive the committed install settings, and the creation of a store receives its two claims, from the caller; a missing operation is refused by name and no catch hides it;
+- the installers receive the committed install settings, and the creation of a store receives the claim of the view and that of the dream, from the caller; a missing operation is refused by name and no catch hides it;
 - forwarding files that only repeat names of a kernel door are removed, which makes room for the doors;
 - `core/install` and `core/serving` are declared in place. Install gets a light door `openInstall`, and serving keeps the lazy door it has.
 

@@ -7,6 +7,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public CONTEXT_TOOLS surface.
  */
 
+import { MissingOperationError } from "../../core/paths/index.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,7 +57,7 @@ import { readVaultInstructionFile } from "../../core/brain/vault-instruction-fil
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/vault-unexaminable.ts";
 import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
 import { servedPulseWebAddress } from "../../core/pages/pulse/watch-state.ts";
 import {
   contextReach,
@@ -85,6 +86,27 @@ export const EMPTY_CONTEXT_COUNTS: BrainContextCounts = {
   retired_recent: 0,
   most_applied_30d: 0,
 };
+
+/**
+ * The pulse block of the server's group, or "" with the name of the member
+ * on standard error when the board lacks an operation: the rules of the
+ * answer never wait for the board.
+ */
+async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<string> {
+  try {
+    return pulseSessionBlock({
+      vault,
+      workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
+      view: await pulseViewOperations(),
+      webAddress: servedPulseWebAddress,
+      ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
+    });
+  } catch (err) {
+    if (!(err instanceof MissingOperationError)) throw err;
+    process.stderr.write(`brain_context: ${err.message}\n`);
+    return "";
+  }
+}
 
 /**
  * Pull-bootstrap of `Brain/active.md` + the active-preference counts.
@@ -132,13 +154,7 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // session start hook injects, for hosts without hooks; "" when empty,
   // with no group or off the store. Computed before the memory layer is
   // looked at, so every return below carries it.
-  const pulse = pulseSessionBlock({
-    vault,
-    workspaceDir: ctx.ruleScope?.workspaceDir ?? null,
-    view: PULSE_VIEW_OPERATIONS,
-    webAddress: servedPulseWebAddress,
-    ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
-  });
+  const pulse = await pulseBlockOf(ctx, vault);
   let activePath: string;
   let onDemand: boolean;
   try {

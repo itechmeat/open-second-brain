@@ -5,7 +5,6 @@
  * `--json`) instead of failing with an unhandled error. The page keeps the
  * edit and no version is recorded as read.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,14 +24,25 @@ import { STORE_ROOT_CONFIG_KEY, STORE_ROOT_ENV } from "../../src/core/store/cons
 import { initStore } from "../../src/core/store/store-init.ts";
 import { withConfigFile } from "../../src/core/paths/index.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
-import { isLargeEdit, keptLargeEdit } from "../../src/core/view/accept.ts";
+import { isLargeEdit } from "../../src/core/view/accept.ts";
 import { VIEW_REPLACED_KIND, VIEW_TARGET_ENV } from "../../src/core/view/constants.ts";
-import { listReplacedVersions } from "../../src/core/view/recover.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { runViewPass, type ViewPassOptions } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { heldEditsDir } from "../core/view/fixtures/held-edits.ts";
+import { claimViewWriter } from "../helpers/view-writer.ts";
 import { partitionRecords, switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { seedPreference } from "../core/view/fixtures/seed.ts";
+import {
+  seedLaneEntry,
+  seedLogEvent,
+  seedPreference,
+  seedSetting,
+} from "../core/view/fixtures/seed.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
+import { keptLargeEdit } from "../helpers/view-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+
+const { listReplacedVersions } = await openView().recover();
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 
@@ -80,7 +90,10 @@ function bed(
   claimViewWriter(store(), { agent: "t" });
   const pass = (hooks?: ViewPassOptions["hooks"]) =>
     void runViewPass(store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: e.vault,
       agent: "t",
@@ -162,6 +175,24 @@ describe.each([
     expect(replacedCount(b.env)).toBe(1);
   });
 
+  test("an edited page fails the pass and holds back no page beside it", () => {
+    const b = bed(1, keepsPages);
+    const page = join(b.view, "about-me.md");
+    const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
+    writeFileSync(page, edited);
+    seedLogEvent(b.store(), SEEDED + 30, "note", { text: "Watered the fig" });
+    freeze(b.env);
+    const history = () =>
+      readdirSync(b.view, { recursive: true, encoding: "utf8" })
+        .filter((rel) => rel.endsWith(".md"))
+        .some((rel) => readFileSync(join(b.view, rel), "utf8").includes("Watered the fig"));
+    expect(history()).toBe(false);
+    expect(() => b.pass()).toThrow(/frozen/);
+    expect(history()).toBe(true);
+    expect(readFileSync(page, "utf8")).toBe(edited);
+    expect(replacedCount(b.env)).toBe(0);
+  });
+
   test("an edit saved while a frozen pass replaces the page stays on the page", () => {
     const b = bed(1, keepsPages);
     const page = join(b.view, "about-me.md");
@@ -190,6 +221,28 @@ describe.each([
     expect(after).toContain("My own rule about");
     expect(after).toContain("Invented rule 9 about");
     expect(replacedCount(b.env)).toBe(1);
+  });
+
+  test("an edited board file is kept for recovery and written again with the files beside it", () => {
+    const b = bed(1, keepsPages);
+    seedSetting(b.store(), SEEDED + 20, "board.vault_board", "on");
+    const pledge = (slug: string, title: string) =>
+      seedLaneEntry(b.store(), SEEDED + 21, "pledges", slug, { title }, `# ${title}\n`);
+    pledge("draft", "Send the draft");
+    b.pass();
+    const board = join(b.view, "board.md");
+    const edited = readFileSync(board, "utf8").replace("## Inbox\n", "## Inbox\n\n- [ ] Mine\n");
+    expect(edited).toContain("Mine");
+    writeFileSync(board, edited);
+    pledge("call", "Call the bank");
+    // A machine that keeps its pages draws the cards from them, not from these records.
+    const cards = () => (keepsPages ? 0 : readdirSync(join(b.view, "board-cards")).length);
+    const before = cards();
+    freeze(b.env);
+    b.pass();
+    expect(readFileSync(board, "utf8")).not.toContain("Mine");
+    expect(listReplacedVersions(b.store(), "board.md").map((v) => v.text)).toEqual([edited]);
+    expect(cards()).toBe(keepsPages ? 0 : before + 1);
   });
 
   /** The page with an edit of the owner's on it, and a pass that has a rule to add. */
@@ -297,10 +350,19 @@ describe.each([
       said = (err as Error).message;
     }
     expect(said).toMatch(/frozen/);
-    const [left] = readdirSync(b.view).filter((name) => name.startsWith("."));
-    expect(said).toContain(join(b.view, left!));
+    expect(readdirSync(b.view).filter((name) => name.startsWith("."))).toEqual([]);
+    expect(readdirSync(b.view).filter((name) => name.includes("sync-conflict"))).toEqual([]);
+    const dir = heldEditsDir(b.store());
+    const [left] = readdirSync(dir);
+    expect(said).toContain(join(dir, left!));
     expect(said).toContain("about-me.md");
-    expect(readFileSync(join(b.view, left!), "utf8")).toBe(raced);
+    expect(readFileSync(join(dir, left!), "utf8")).toBe(raced);
+
+    // Out of the view, it holds back no later pass.
+    unfreezeVault(b.env.vault, { agent: "@operator" });
+    resetFreezeMarkerCache();
+    b.pass();
+    expect(readFileSync(page, "utf8")).toContain("Invented rule 9 about");
   });
 
   test.each([
@@ -416,11 +478,14 @@ test("a pass with a configuration of its own asks the freeze of the store that o
   const edited = readFileSync(page, "utf8").replace("Invented rule 0 about", "My own rule about");
   expect(() =>
     runViewPass(b.store(), {
-      pulse: PULSE_VIEW_OPERATIONS,
+      pulse: VIEW_PULSE,
+      board: VIEW_BOARD,
       target: b.view,
       vault: b.env.vault,
       agent: "t",
       configPath: own,
+      rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       hooks: {
         beforeCapture: (path) => {
           if (path === page && !readFileSync(page, "utf8").includes("My own")) {

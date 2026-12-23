@@ -18,28 +18,25 @@
  * The work lives in `core/view/`; this file parses flags and renders.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../core/maintenance/pulse-operations.ts";
+import { viewRenderBoard, viewRenderPulse } from "../core/maintenance/pulse-operations.ts";
 import { VaultFrozenError } from "../core/brain/freeze-marker.ts";
 import {
   ConfigReadError,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
+  resolveViewTarget,
 } from "../core/config.ts";
 import { MigrationInProgressError } from "../core/migration-gate.ts";
+import { commandForGivenConfig, ViewTargetError } from "../core/paths/index.ts";
+import { StoreClockDamagedError } from "../core/store-engine/index.ts";
 import { PartitionUnavailableError } from "../core/store/appender.ts";
 import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
 import {
   resolveConfiguredStoreRoot,
   StoreRootInsideVaultError,
 } from "../core/store/store-paths.ts";
-import { VIEW_RECOVER_DAYS } from "../core/view/constants.ts";
-import { listReplacedVersions } from "../core/view/recover.ts";
-import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../core/view/accept.ts";
-import { runViewPass, type ViewPassReport } from "../core/view/render.ts";
-import { resolveViewTarget, ViewTargetError } from "../core/view/target.ts";
-import { readViewWriter, requestViewWriter, type RequestResult } from "../core/view/writer.ts";
-import { pendingTarget } from "../core/view/writer-fold.ts";
+import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 
@@ -62,13 +59,13 @@ export async function handleViewSubcommand(argv: ReadonlyArray<string>): Promise
   try {
     switch (verb) {
       case "writer":
-        return cmdWriter(rest);
+        return await cmdWriter(rest);
       case "render":
-        return cmdRender(rest);
+        return await cmdRender(rest);
       case "recover":
-        return cmdRecover(rest);
+        return await cmdRecover(rest);
       case "accept":
-        return cmdAccept(rest);
+        return await cmdAccept(rest);
       default:
         process.stderr.write(`error: unknown view verb: ${verb}\n${USAGE}\n`);
         return VIEW_EXIT.usage;
@@ -119,7 +116,7 @@ function openConfiguredStore(configPath: string | undefined): StoreHandle {
   return openStore({ root, device: resolveDeviceId(configPath) });
 }
 
-function cmdWriter(argv: ReadonlyArray<string>): number {
+async function cmdWriter(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     here: { type: "boolean" },
     force: { type: "boolean" },
@@ -133,9 +130,10 @@ function cmdWriter(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const store = openConfiguredStore(configPath);
+  const role = await (await import("../core/topics/index.ts")).openTopics().viewWriter();
   if (flags["here"] !== true) {
-    const state = readViewWriter(store);
-    const pending = pendingTarget(state);
+    const state = role.readViewWriter(store);
+    const pending = role.pendingTarget(state);
     if (json) {
       writeJson({ ok: true, writer: state.writer, pending, device: store.device });
       return VIEW_EXIT.ok;
@@ -150,7 +148,9 @@ function cmdWriter(argv: ReadonlyArray<string>): number {
     );
     return VIEW_EXIT.ok;
   }
+  const { requestViewWriter } = await (await import("../core/view/index.ts")).openView().writer();
   const result = requestViewWriter(store, {
+    role,
     agent: resolveAgentName(configPath),
     force: flags["force"] === true,
   });
@@ -188,7 +188,7 @@ function requestMessage(result: RequestResult, device: string): string {
   }
 }
 
-function cmdRender(argv: ReadonlyArray<string>): number {
+async function cmdRender(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     config: { type: "string" },
     json: { type: "boolean" },
@@ -198,8 +198,18 @@ function cmdRender(argv: ReadonlyArray<string>): number {
   const store = openConfiguredStore(configPath);
   const vault = resolveVault(configPath);
   const target = resolveViewTarget(store.root, configPath, vault);
+  const rules = await (await import("../core/rules/index.ts")).openRules().personRules();
+  const topics = await (
+    await import("../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("fold", "pages", "viewWriter");
+  const { runViewPass } = await (await import("../core/view/index.ts")).openView().pass();
   const report = runViewPass(store, {
-    pulse: PULSE_VIEW_OPERATIONS,
+    pulse: await viewRenderPulse(),
+    board: await viewRenderBoard(),
+    rules,
+    topics,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,
@@ -245,7 +255,7 @@ function renderMessage(report: ViewPassReport): string {
   }
 }
 
-function cmdRecover(argv: ReadonlyArray<string>): number {
+async function cmdRecover(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     print: { type: "string" },
     config: { type: "string" },
@@ -255,6 +265,11 @@ function cmdRecover(argv: ReadonlyArray<string>): number {
     throw new CliError("recover takes one page, for example about-me.md");
   const page = positional[0]!.replaceAll("\\", "/");
   const store = openConfiguredStore(flags["config"] as string | undefined);
+  const { listReplacedVersions, VIEW_RECOVER_DAYS } = await (
+    await import("../core/view/index.ts")
+  )
+    .openView()
+    .recover();
   const versions = listReplacedVersions(store, page);
   const wanted = flags["print"] as string | undefined;
   if (wanted !== undefined) {
@@ -297,7 +312,7 @@ function cmdRecover(argv: ReadonlyArray<string>): number {
  * changes and the exact command that applies it; with `--apply <id>`,
  * apply that edit as the owner's records.
  */
-function cmdAccept(argv: ReadonlyArray<string>): number {
+async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     apply: { type: "string" },
     config: { type: "string" },
@@ -308,15 +323,25 @@ function cmdAccept(argv: ReadonlyArray<string>): number {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const store = openConfiguredStore(configPath);
+  const { applyLargeEdit, isLargeEdit, keptLargeEdit } = await (
+    await import("../core/view/index.ts")
+  )
+    .openView()
+    .accept();
+  const topics = await (
+    await import("../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("pages", "viewWriter");
   const id = flags["apply"] as string | undefined;
   if (id === undefined) {
-    const found = keptLargeEdit(store, page);
+    const found = keptLargeEdit(store, page, topics);
     if (!isLargeEdit(found)) {
       if (json) writeJson({ ok: false, page, reason: found.reason });
       else process.stderr.write(`error: ${found.reason}\n`);
       return VIEW_EXIT.refused;
     }
-    const command = `o2b view accept ${page} --apply ${found.id}`;
+    const command = commandForGivenConfig(`o2b view accept ${page} --apply ${found.id}`);
     if (json) {
       writeJson({ ok: true, page, id: found.id, at: found.at, counts: found.counts, command });
       return VIEW_EXIT.ok;
@@ -332,14 +357,14 @@ function cmdAccept(argv: ReadonlyArray<string>): number {
   const vault = resolveVault(configPath);
   let applied: ReturnType<typeof applyLargeEdit>;
   try {
-    applied = applyLargeEdit(store, page, id, {
+    applied = applyLargeEdit(store, page, id, topics, {
       agent: resolveAgentName(configPath),
       vault: vault ?? null,
       ...(configPath !== undefined ? { configPath } : {}),
     });
   } catch (err) {
-    // The dispatcher answers a migration in progress, as for a render.
-    if (err instanceof MigrationInProgressError) throw err;
+    // The dispatcher answers a migration in progress and a damaged clock, as for a render.
+    if (err instanceof MigrationInProgressError || err instanceof StoreClockDamagedError) throw err;
     if (!(err instanceof Error) || isViewFailure(err)) throw err;
     if (json) writeJson({ ok: false, page, reason: err.message });
     else process.stderr.write(`error: ${err.message}\n`);

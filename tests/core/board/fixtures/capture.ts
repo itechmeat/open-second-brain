@@ -4,6 +4,7 @@
  * context of a capture at local reach, items by kind, the board read back
  * and the records a call wrote. Nothing here keeps state between tests.
  */
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { readLocal } from "../../../../src/core/board/action-writes.ts";
 import {
   captureItems,
@@ -15,10 +16,12 @@ import type { BoardCard } from "../../../../src/core/board/fold-types.ts";
 import { configuredBoardStore } from "../../../../src/core/board/read.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { boardRecords } from "./projection.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 /** The context of an agent's capture over MCP at local reach, in session `s-1`, no directory. */
 export function agentCapture(over: Partial<CaptureContext> = {}): CaptureContext {
   return {
+    source: OWN_STORE,
     channel: "mcp",
     agent: "agent-a",
     readable: () => true,
@@ -65,9 +68,9 @@ export function one(answer: CaptureAnswer): CaptureResult {
 
 /** This device's board fold on the configured store. */
 export function boardFold() {
-  const store = configuredBoardStore();
+  const store = configuredBoardStore(OWN_STORE);
   if (store === null) throw new Error("no store");
-  return readLocal(store).fold;
+  return readLocal(store, BOARD_TOPICS.foldTopics).fold;
 }
 
 /** Every card of this device's board. */

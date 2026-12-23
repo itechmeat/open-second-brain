@@ -28,6 +28,7 @@ import { resolveNamedSecret } from "../../../src/core/brain/secrets/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { askVerdictConfig } from "../../../src/core/pulse/ask-verdict.ts";
+import { PULSE_ASK_MODEL } from "../../helpers/pulse-ask-model.ts";
 import { resolveExtractPrefilterConfig } from "../../../src/core/rules/extract-signals-prefilter.ts";
 import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { listDecisionModelCalls } from "../../../src/core/decision-model/record.ts";
@@ -358,6 +359,7 @@ describe("host inputs", () => {
           "askVerdictConfig",
           () =>
             askVerdictConfig(
+              PULSE_ASK_MODEL,
               configPath,
               vault,
               restrictToOwner,

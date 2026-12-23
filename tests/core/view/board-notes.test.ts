@@ -8,7 +8,6 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * project", "The vault board can be switched off", "Done and history on
  * the vault board"). Every test sets `board.vault_board: on`.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { noteRefreshOperations } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,13 +19,12 @@ import { noteLifecycle } from "../../../src/core/brain/notes/lifecycle.ts";
 import { findDuplicateCandidates } from "../../../src/core/upkeep/page-dedup.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { parseFrontmatterText } from "../../../src/core/vault.ts";
-import { boardItemKey } from "../../../src/core/view/board-names.ts";
 import { allRecords, catchUp } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { DAY_MS, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedLaneEntry, seedSetting } from "./fixtures/seed.ts";
@@ -35,6 +33,10 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+const { boardItemKey } = VIEW_BOARD;
 
 const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
@@ -298,7 +300,10 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
     const view = join(e.vault, VIEW_DEFAULT_DIR);
     const pass = () =>
       runViewPass(store, {
-        pulse: PULSE_VIEW_OPERATIONS,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
+        rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: view,
         vault: null,
         agent: "t",

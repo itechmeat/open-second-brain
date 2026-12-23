@@ -10,6 +10,7 @@
  */
 
 import type { DoctorHost } from "./host.ts";
+import type { BoardHealthGroup, BoardNamesGroup, BoardStoreSource } from "../../board/index.ts";
 import type {
   PayloadReferencesPort,
   StoreMemoryPort,
@@ -45,7 +46,8 @@ import type {
   DreamDiagnosticsGroup,
   DreamOwnerStatusReads,
 } from "../../dream/index.ts";
-import type { TopicsTitlesGroup } from "../../topics/index.ts";
+import type { TopicsTitlesGroup, TopicsViewWriterGroup } from "../../topics/index.ts";
+import type { ViewWriterFactsGroup } from "../../view/index.ts";
 import type {
   RulesDiagnosticReadsGroup,
   RulesDiagnosticWorkGroup,
@@ -104,7 +106,9 @@ export type DoctorPolicy = DoctorReadsPort &
   RulesDreamScanGroup &
   DoctorDreamReads &
   DoctorDreamPort &
-  DoctorTopicsPort;
+  DoctorTopicsPort &
+  DoctorViewPort &
+  DoctorBoardPort;
 
 /** What the checks read of the dream: its owner, its queue, its replay, its day and its scan. */
 export type DoctorDreamPort = DreamDiagnosticsGroup;
@@ -114,6 +118,14 @@ export type DoctorTopicsPort = TopicsTitlesGroup;
 
 /** What the reads of the dream take in turn: the decision model and the settings. */
 export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads;
+
+/** What the checks read of the task board: the names of its files in a view folder, and its capture. */
+export type DoctorBoardPort = Pick<BoardNamesGroup, "chooseBoardFamilyNames" | "entryTaking"> &
+  BoardHealthGroup;
+
+/** What the check of the view writer reads the role and its publications with. */
+export type DoctorViewPort = ViewWriterFactsGroup &
+  Pick<TopicsViewWriterGroup, "VIEW_WRITER_KINDS" | "foldViewWriter">;
 
 /** What a repair takes from its caller: everything a pass reads, and its own port. */
 export type DoctorRepairPolicy = DoctorPolicy & DoctorRepairPort;
@@ -129,6 +141,8 @@ export interface DoctorCheckContext {
   /** The policy operations the checks read from their caller. */
   readonly policy: DoctorPolicy;
   readonly vault: string;
+  /** The store whose capture health the board check reads; absent, it skips that part. */
+  readonly board?: BoardStoreSource;
   /** Wall clock for the age-based lints, so tests can pin it. */
   readonly now: Date;
   /** Resolved `_brain.yaml`, or absent when it could not be loaded. */
@@ -245,6 +259,7 @@ export interface StoreSideCheckContext extends Pick<
   | "now"
   | "dbPath"
   | "configPath"
+  | "board"
   | "readable"
   | "reach"
   | "withholdsPrivate"

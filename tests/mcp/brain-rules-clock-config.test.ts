@@ -6,7 +6,6 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * clock, and the hygiene scan counts the rules of the store its
  * configuration names, not the default one.
  */
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +18,7 @@ import { STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { TRANSITION_IMPORT } from "../helpers/store-migration-operations.ts";
+import { VIEW_PORTS } from "../helpers/view-ports.ts";
 import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
@@ -67,9 +66,8 @@ test("the nightly check stamps its strike with the pass's clock", async () => {
       now: PAST,
     } as DreamOptions,
     undefined,
-    PULSE_VIEW_OPERATIONS,
+    VIEW_PORTS,
     null,
-    TRANSITION_IMPORT,
   );
   const strikes = readRuleSubjects(env.configPath)!.strikes;
   expect(strikes.map((s) => new Date(s.at).toISOString())).toEqual([PAST.toISOString()]);

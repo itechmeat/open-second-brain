@@ -11,7 +11,9 @@ import type {
   DoctorRepairPort,
   DoctorDreamPort,
   DoctorMigrationPort,
+  DoctorBoardPort,
   DoctorTopicsPort,
+  DoctorViewPort,
   DoctorUpkeepPort,
 } from "../core/brain/doctor/index.ts";
 import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
@@ -104,16 +106,17 @@ export async function policyGroups<K extends PolicyGroupName>(
 export async function loadTransitionImport(): Promise<DreamPassMigration> {
   const { openRules } = await import("../core/rules/index.ts");
   const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
+  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
   const { openStoreMigration } = await import("../core/store-migration/index.ts");
   const { repairLaneEntryIds, runAutoTransition } = await openStoreMigration().groups(
     "laneRepair",
     "transition",
   );
-  return {
+  const { importLateWrites } = viewPassSteps({
     preferenceText: { preferencePageBody, withPreferenceProse },
-    repairLaneEntryIds,
     runAutoTransition,
-  };
+  });
+  return { importLateWrites, repairLaneEntryIds };
 }
 
 /** The schema pack read and the write binding check the submit of a write session reads. */
@@ -256,12 +259,19 @@ async function doctorMigrationReads(): Promise<DoctorMigrationPort> {
   };
 }
 
-/** The review of topics a digest shows, with the queue operations its read takes. */
+/** The review of topics a digest shows, with the queue operations its read and its check take. */
 export async function digestTopicReview(): Promise<DigestTopicReview> {
   const { openTopics } = await import("../core/topics/index.ts");
   const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
     await openTopics().review();
-  return { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) };
+  const { openDream } = await import("../core/dream/index.ts");
+  const { dreamWorkOperation } = await openDream().queue();
+  return {
+    readTopicReview,
+    renderTopicReview,
+    dreamWorkOperation,
+    ...(await loadTopicReviewOperations()),
+  };
 }
 
 /**
@@ -288,7 +298,9 @@ export async function doctorReadOperations(): Promise<
     DoctorDreamPort &
     DoctorTopicsPort &
     DreamStatusOperations["decisions"] &
-    DreamStatusOperations["settings"]
+    DreamStatusOperations["settings"] &
+    DoctorViewPort &
+    DoctorBoardPort
 > {
   // The doctor reads the work queue, and reads from the registry who answers
   // each item: the rollups of the dream register first, with its reads, then
@@ -298,7 +310,11 @@ export async function doctorReadOperations(): Promise<
   const topics = openTopics();
   await (await topics.work()).registerTopicWork();
   const titles = await topics.titles();
-  await import("../core/board/dream-operations.ts");
+  const role = await topics.viewWriter();
+  const { openBoard } = await import("../core/board/index.ts");
+  const board = await openBoard().groups("names", "health");
+  const view = await (await import("../core/view/index.ts")).openView().writerFacts();
+  await import("../core/maintenance/board-dream-work.ts");
   const { loadDreamStatusOperations } = await openDream().operations();
   const { decisions } = await loadDreamStatusOperations();
   const rules = await (
@@ -460,6 +476,16 @@ export async function doctorReadOperations(): Promise<
     measureStorageUsage: upkeep.measureStorageUsage,
     StaleDependencyReadError: upkeep.StaleDependencyReadError,
     STORAGE_FORECAST_TIER: upkeep.STORAGE_FORECAST_TIER,
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
+    chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+    entryTaking: board.entryTaking,
+    captureHealth: board.captureHealth,
+    VIEW_PASS_KIND: view.VIEW_PASS_KIND,
+    VIEW_RENDER_KIND: view.VIEW_RENDER_KIND,
+    VIEW_WRITER_HERE_COMMAND: view.VIEW_WRITER_HERE_COMMAND,
+    VIEW_WRITER_SILENCE_DAYS: view.VIEW_WRITER_SILENCE_DAYS,
+    VIEW_WRITER_SILENCE_MS: view.VIEW_WRITER_SILENCE_MS,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,

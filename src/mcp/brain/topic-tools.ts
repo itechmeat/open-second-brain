@@ -12,11 +12,10 @@
  * proposal mentions it. The work lives in `core/topics/actions.ts`.
  */
 
-import "../../core/board/dream-operations.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
-import { runTopicShowWithPage } from "../../core/view/topic-show.ts";
 import {
   openTopics,
   TOPIC_ACTIONS,
@@ -147,9 +146,23 @@ async function toolBrainTopic(
           }
         : {}),
     };
-    return action === "show"
-      ? runTopicShowWithPage(input, context)
-      : runTopicAction(input, context);
+    if (action !== "show") return runTopicAction(input, context);
+    const pages = await openTopics().groups("pages", "show");
+    const { runTopicShowWithPage } = await (
+      await import("../../core/view/index.ts")
+    )
+      .openView()
+      .topicPage();
+    // Named one by one: the censuses of what a tool reaches follow members, not a group.
+    return runTopicShowWithPage(input, context, {
+      heldRecordCounts: pages.heldRecordCounts,
+      heldRecordIds: pages.heldRecordIds,
+      renderedTopics: pages.renderedTopics,
+      runTopicShow: pages.runTopicShow,
+      topicArchivePath: pages.topicArchivePath,
+      topicFolders: pages.topicFolders,
+      topicPagePath: pages.topicPagePath,
+    });
   } catch (err) {
     if (err instanceof TopicActionError || err instanceof TopicWriteError) {
       throw new MCPError(INVALID_PARAMS, `${TOOL}: ${err.message}`, {

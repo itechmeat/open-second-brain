@@ -16,6 +16,7 @@ import {
   IdempotencyPayloadMismatchError,
   lookupKey,
 } from "../../../src/core/brain/idempotency-ledger.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 
 let vault: string;
@@ -168,6 +169,20 @@ describe("the board step never enters the receipt (task-board WP9 9.2; closing r
       },
     });
     expect([retry.deduped, retry.board, ran]).toEqual([true, undefined, 0]);
+  });
+
+  test("a board step that lacks an operation of its caller is refused by name", () => {
+    expect(() =>
+      saveSessionCheckpoint(vault, {
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        ...base,
+        nextSteps: ["Ship the beta"],
+        boardStep: () => {
+          throw new MissingOperationError("the board step requires openWriter");
+        },
+      }),
+    ).toThrow(MissingOperationError);
   });
 
   test("a board step that throws changes neither the status, the key nor the summary", () => {

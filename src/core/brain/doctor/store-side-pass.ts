@@ -32,14 +32,14 @@ import { deviceStateCheck } from "./device-state-check.ts";
 import { legacyLocalFilesCheck } from "./migration-check.ts";
 import type { RunDoctorOptions, RunDoctorResult } from "./report.ts";
 import { storeCheck } from "./store-check.ts";
-import { viewWriterCheck } from "./view-writer-check.ts";
+import { requireViewWriterReads, viewWriterCheck } from "./view-writer-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamReplayCheck } from "./dream-replay-check.ts";
 import { dreamTriggerCheck } from "./dream-trigger-check.ts";
 import { installationChecks } from "./installation-checks.ts";
 import { reviewObligationSharedCheck } from "./review-obligation-check.ts";
-import { boardCheck } from "./board-check.ts";
+import { boardCheck, requireBoardReads } from "./board-check.ts";
 import { ruleSubjectsCheck } from "./rule-subjects-check.ts";
 import { repairsCheck } from "./repairs-check.ts";
 import { mcpTokenAgentCheck } from "./mcp-token-agent-check.ts";
@@ -77,10 +77,12 @@ const STORE_SIDE_READ_FACTS = Object.freeze([
   "DREAM_AUTO_ENV",
 ] as const satisfies ReadonlyArray<keyof DoctorDreamPort>);
 
-/** Refuse by name, before any read, a policy value without what the store-side checks take of the dream and the topics. */
-export function requireDreamAndTopicReads(policy: DoctorPolicy, consumer: string): void {
+/** Refuse by name, before any read, a policy value without what the store-side checks take of the dream, the topics and the task board. */
+export function requireStoreSideReads(policy: DoctorPolicy, consumer: string): void {
   requirePolicyOperations(policy, STORE_SIDE_READ_MEMBERS, consumer);
   requireOperationFacts(policy, STORE_SIDE_READ_FACTS, consumer);
+  requireViewWriterReads(policy, consumer);
+  requireBoardReads(policy, consumer);
   policy.requireDecisionReads(policy, consumer);
 }
 
@@ -126,7 +128,7 @@ export function runStoreSideDoctor(
   opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode">,
   vault: string | null = null,
 ): RunDoctorResult {
-  requireDreamAndTopicReads(opts.policy, "runStoreSideDoctor");
+  requireStoreSideReads(opts.policy, "runStoreSideDoctor");
   requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
@@ -135,6 +137,7 @@ export function runStoreSideDoctor(
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),

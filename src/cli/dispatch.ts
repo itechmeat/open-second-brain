@@ -85,7 +85,6 @@ import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
 import { CliError, parseFlags, readRoutedConfigFrom } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
-import { installMcpFaultGuard } from "./mcp-fault-guard.ts";
 import { callerCwd } from "../core/runtime/connection-context.ts";
 import {
   assertDestinationOutsideView,
@@ -101,10 +100,8 @@ import { VaultUnexaminableError } from "../core/vault-unexaminable.ts";
 import type { AdvisoryStream } from "./advisory-rail.ts";
 import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
-import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
   INSTALL_TARGET_IDS,
@@ -260,7 +257,10 @@ async function ensureStoreAndReport(
 ): Promise<EnsureBrainStoreResult | null> {
   const { openInstall } = await import("../core/install/index.ts");
   const { ensureBrainStore } = await openInstall().store();
-  const { claimViewWriter } = await import("../core/view/writer.ts");
+  const { openView } = await import("../core/view/index.ts");
+  const { claimViewWriter } = await openView().writer();
+  const { openTopics } = await import("../core/topics/index.ts");
+  const viewWriterRole = await openTopics().viewWriter();
   const { openDream } = await import("../core/dream/index.ts");
   const { claimDreamOwnerOnCreate } = await openDream().creation();
   let store: EnsureBrainStoreResult;
@@ -270,7 +270,8 @@ async function ensureStoreAndReport(
     store = ensureBrainStore({
       configPath,
       claimViewWriter,
-      dreamOwnerFor: { vault, claimDreamOwner: claimDreamOwnerOnCreate },
+      viewWriterRole,
+      dreamOwnerFor: { vault, claimDreamOwnerOnCreate },
     });
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
@@ -1104,11 +1105,13 @@ async function cmdIndex(argv: string[]): Promise<number> {
     { BRAIN_INDEX_REL },
     { pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
+    { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
     import("../core/vault.ts"),
     import("../core/brain/paths.ts"),
     import("../core/path-safety.ts"),
     import("../core/brain/vault-identity.ts"),
+    import("./transport-reach.ts"),
   ]);
   let pages;
   try {
@@ -1469,6 +1472,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // before the verb returns, so the top-level `main().catch` still fails
   // loudly once the server stops. The probe above returns before this
   // point: a one-shot check should crash loudly. See `mcp-fault-guard.ts`.
+  const { installMcpFaultGuard } = await import("./mcp-fault-guard.ts");
   const faults = installMcpFaultGuard();
   try {
     // A served transport's own modules: the signal drain, and - per
@@ -1738,6 +1742,7 @@ export async function runMcpProbe(args: {
 async function cmdInstallCli(argv: string[]): Promise<number> {
   const { flags } = parseFlags(argv, { bindir: { type: "string" } });
   const { installCli, renderInstallResult } = await import("./install-cli.ts");
+  const { windowsPathHint } = await import("./windows-path-hint.ts");
   const result = await installCli({ bindir: flags["bindir"] as string | undefined });
   process.stdout.write(renderInstallResult(result));
   const pathHint = windowsPathHint(result.bindir);
@@ -1759,6 +1764,8 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     "remove-cli": { type: "boolean" },
   });
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
+  // Loaded before the first removal, so a run that removed a service can report it.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
@@ -1791,7 +1798,6 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     : null;
   // A service that still runs keeps its configuration: nothing machine-local
   // is removed under it, and the run exits non-zero.
-  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   const plan = planUninstall({
     configPath: config,
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
@@ -1854,6 +1860,7 @@ async function cmdToolCall(argv: string[]): Promise<number> {
   // CLI: loaded once the arguments are known to be well-formed, so a usage
   // error never pays for it.
   const { MCPServer } = await import("../mcp/server.ts");
+  const { CLI_TRANSPORT_REACH } = await import("./transport-reach.ts");
   // The CLI tool-call bridge runs in the operator's own shell against
   // the operator's own vault, so it establishes the same reach stdio
   // does - and for the same reason: filesystem-equivalent access is

@@ -12,12 +12,12 @@ import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bu
 import { tmpdir } from "node:os";
 
 import { scopedRuleKey } from "../../../src/core/rules/scoped-rule-key.ts";
+import * as text from "../../../src/core/text/index.ts";
 import type { PulseCaller } from "../../../src/core/pulse/handler.ts";
 import type { PulseSnapshot } from "../../../src/core/pulse/types.ts";
 import { boardForBrowser } from "../../../src/core/pages/pulse/web-board.ts";
 import type { PulseWebBoardBody } from "../../../src/core/pages/pulse/web-page.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import {
   deliver,
@@ -32,6 +32,7 @@ import { repoProject } from "./fixtures/project.ts";
 import { snapshotOfRecords } from "./fixtures/board-store.ts";
 import { namedBoardRecords } from "./fixtures/named-board.ts";
 import { at as namedAt, projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const MINUTE = 60_000;
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
@@ -151,6 +152,10 @@ function walk(value: unknown, keys: string[] = [], strings: string[] = []) {
 }
 
 const snapshotOf = (m: Machine): PulseSnapshot => snapshotOn(m, clock);
+
+test("the key rule the board takes from the text kernel is the one the rules forward", () => {
+  expect(text.scopedRuleKey).toBe(scopedRuleKey);
+});
 
 describe("the board document and the Markdown page of one snapshot (A16)", () => {
   test("the same groups, in the same order, with the same tokens and counts", () => {

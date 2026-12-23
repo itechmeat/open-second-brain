@@ -40,6 +40,7 @@ const OWNED: Omit<DoctorHost, "migrationSite"> = {
   resolveAutoLegacyRemoval: config.resolveAutoLegacyRemoval,
   machinePlace: config.machinePlace,
   resolveRecallInjectEnabled: config.resolveRecallInjectEnabled,
+  resolveViewTarget: config.resolveViewTarget,
   permissionWarningSinkFor,
   derivedStoreGitState,
   findLegacyDisciplineJobs,

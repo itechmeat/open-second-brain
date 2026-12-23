@@ -21,7 +21,7 @@ import { withChangeText } from "./fixtures/change-text.ts";
 import { putRecords } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { claimAndItem, closeRec, ref } from "./fixtures/records.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const OUTCOMES = "../../../src/core/pulse/outcomes.ts";
 const SNAPSHOT = "../../../src/core/pulse/snapshot.ts";

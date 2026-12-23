@@ -5,6 +5,7 @@
  * trust input is threaded through.
  */
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -85,6 +86,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -119,6 +121,7 @@ describe("digest trust integration", () => {
     const r = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -134,7 +137,7 @@ describe("digest trust integration", () => {
   test("no trust inputs: digest stays bit-identical to v0.10.15 surface", () => {
     const r = renderDigest(
       vault,
-      { policy: testRulePolicy, storePagesIn, format: "json" },
+      { boardStore: OWN_STORE, policy: testRulePolicy, storePagesIn, format: "json" },
       defaultConfigPath(),
     );
     const payload = JSON.parse(r.content) as DigestJson;

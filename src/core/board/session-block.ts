@@ -39,25 +39,36 @@
  * Nothing here writes anything.
  */
 
-import { fenceUntrustedContent } from "../brain/policy/untrusted-source.ts";
+import { fenceUntrustedContent } from "../text/index.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { COLUMN_TODO, STATE_DEFERRED } from "./constants.ts";
-import type { BoardCard } from "./fold-types.ts";
+import {
+  COLUMN_TODO,
+  STATE_DEFERRED,
+  BOARD_READY_HEADING,
+  BOARD_READY_ORIGIN,
+  SESSION_BLOCK_MAX_CHARS,
+} from "./constants.ts";
+import type { BoardCard, BoardTopicFold } from "./fold-types.ts";
 import { sameProject } from "./project.ts";
-import { boardHeld, configuredBoardStore, readBoardFold, type BoardRead } from "./read.ts";
+import {
+  boardHeld,
+  boardStoreOf,
+  boardTopicFoldOf,
+  configuredBoardStore,
+  readBoardFold,
+  requireBoardStoreChoice,
+  requireBoardStoreSource,
+  type BoardRead,
+  type BoardStoreChoice,
+  type BoardStoreSource,
+} from "./read.ts";
 import { readyOrder } from "./ready.ts";
 
-/** The block's heading. */
-export const BOARD_READY_HEADING = "## Ready on the board";
-/** The fence origin of the block's titles. */
-export const BOARD_READY_ORIGIN = "board-ready";
 /** A title is cut to this many characters in the block (the card keeps its title). */
 export const SESSION_TITLE_MAX_CHARS = 120;
-/** The block's own bound, heading and fence included. */
-export const SESSION_BLOCK_MAX_CHARS = 480;
 /** The most titles a block holds, whatever `board.session_cards` says. */
 export const SESSION_CARDS_MAX = 3;
 const SETTING_SESSION_CARDS = "board.session_cards";
@@ -74,16 +85,15 @@ export interface SessionBoard {
  * and given again at every later one; `null` when that read is refused or
  * fails.
  */
-export interface SessionBoardSource {
+export interface SessionBoardSource extends BoardTopicFold {
   readonly store: StoreHandle;
   readonly readOnce: () => SessionBoard | null;
 }
 
-export interface BoardSessionBlockOptions {
+export type BoardSessionBlockOptions = BoardStoreChoice & {
   /** The session's project key; `null` for none (no block). */
   readonly project: string | null;
   readonly now: Date;
-  readonly store?: StoreHandle;
   /**
    * The caller's read of this device's board on `store`, asked for only once
    * the block has a project and a count above 0 (`null`: no read to show);
@@ -94,7 +104,7 @@ export interface BoardSessionBlockOptions {
   readonly maxChars?: number;
   /** How the host measures the block (UTF-16 code units by default). */
   readonly measure?: (text: string) => number;
-}
+};
 
 /** `board.session_cards` of the store's shared settings, three when unset or unreadable. */
 function sessionCards(store: StoreHandle): number {
@@ -144,34 +154,42 @@ function readyCard(card: BoardCard, today: string): boolean {
  * before it resolves the session's project, so no git probe runs where the
  * board is not held.
  */
-export function boardSessionStore(): StoreHandle | null {
+export function boardSessionStore(source: BoardStoreSource): StoreHandle | null {
+  requireBoardStoreSource(source, "boardSessionStore", ["look"]);
   if (privateWithheld()) return null;
-  const store = configuredBoardStore();
-  return store !== null && boardHeld(store) ? store : null;
+  return heldOf(configuredBoardStore(source));
 }
+
+const heldOf = (store: StoreHandle | null): StoreHandle | null =>
+  store !== null && boardHeld(store) ? store : null;
 
 /**
  * The store whose board a session start may show, with the board on it read
  * only when first asked for ({@link SessionBoardSource}), or `null` where
  * {@link boardSessionStore} gives no store; `null` too when the store cannot
- * be looked at. Nothing of the board is read here. Never throws.
+ * be looked at. Nothing of the board is read here. Throws only the refusal
+ * of a source that lacks a function.
  */
-export function sessionBoardSource(vault: string | null): SessionBoardSource | null {
+export function sessionBoardSource(
+  vault: string | null,
+  source: BoardStoreSource,
+): SessionBoardSource | null {
+  requireBoardStoreSource(source, "sessionBoardSource", ["look"]);
   try {
-    const store = boardSessionStore();
+    const store = boardSessionStore(source);
     if (store === null) return null;
     let made: SessionBoard | null | undefined;
     const readOnce = (): SessionBoard | null => {
       if (made !== undefined) return made;
       try {
-        const read = readBoardFold(vault, { store });
+        const read = readBoardFold(vault, { source, store });
         made = "refused" in read ? null : { store, read };
       } catch {
         made = null;
       }
       return made;
     };
-    return { store, readOnce };
+    return { store, readOnce, foldTopics: source.foldTopics };
   } catch {
     return null;
   }
@@ -179,13 +197,17 @@ export function sessionBoardSource(vault: string | null): SessionBoardSource | n
 
 /** The block of up to three ready titles of `options.project` (see the module docblock). */
 export function boardSessionBlock(vault: string | null, options: BoardSessionBlockOptions): string {
+  requireBoardStoreChoice(options, "boardSessionBlock");
   if (privateWithheld()) return "";
-  const store = options.store ?? boardSessionStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return "";
   if (options.project === null) return "";
   const count = sessionCards(store);
   if (count === 0) return "";
-  const read = options.read === undefined ? readBoardFold(vault, { store }) : options.read();
+  const read =
+    options.read === undefined
+      ? readBoardFold(vault, { store, foldTopics: boardTopicFoldOf(options) })
+      : options.read();
   if (read === null || "refused" in read || read.unreadable.length > 0) return "";
   const today = options.now.toISOString().slice(0, 10);
   const project = options.project;

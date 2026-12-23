@@ -87,7 +87,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1356,
+    pin: 1350,
     base: 1684,
   },
   {
@@ -211,7 +211,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "operator" },
     answer: DONE,
     readsRules: true,
-    pin: 1392,
+    pin: 1381,
     base: 1628,
   },
   {
@@ -220,7 +220,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1358,
+    pin: 1350,
     base: 1628,
   },
   {
@@ -229,7 +229,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1356,
+    pin: 1350,
     base: 1612,
   },
   {
@@ -238,7 +238,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1415,
+    pin: 1404,
     base: 1612,
   },
   {
@@ -404,7 +404,7 @@ const RESOURCES: ReadonlyArray<ResourceRead> = [
   { uri: "o2b://preference/pref-route-pin", opens: false, pin: 1111, base: 1626 },
   { uri: "o2b://rule-topic/route-pin", opens: false, pin: 1111, base: 1626 },
   { uri: "o2b://topic/route-pin", opens: false, pin: 1111, base: 1626 },
-  { uri: "o2b://log/2026-06-01", opens: false, pin: 1108, base: 1626 },
+  { uri: "o2b://log/2026-6-1", opens: false, pin: 1108, base: 1626 },
   { uri: "o2b://backlinks/pref-route-pin", opens: false, pin: 1114, base: 1626 },
 ];
 

@@ -51,7 +51,7 @@ The runtime SHALL have a static door over the six files its contract test names.
 
 ### Requirement: Host modules take foreign operations from the caller
 
-The install settings, the two claims at the creation of a store, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
+The install settings, the claim of the view and the operations of the view writer role at the creation of a store, that of the dream at the creation of a store for a new brain, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
 
 #### Scenario: No key in the store
 
@@ -70,17 +70,32 @@ The install settings, the two claims at the creation of a store, the configurati
 
 ### Requirement: A missing operation is refused by name
 
-An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. An operation needed only under a condition SHALL be checked where the condition holds, still before the first effect. No catch SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
+An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. One needed only under a condition SHALL be checked where the condition holds, still before the first effect. A check after the last write reports it as a failed step. No catch before that write SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
 
 #### Scenario: Install without the settings reader
 
 - **WHEN** an install that reads the committed settings runs without the reader
 - **THEN** it is refused by name and no host file is written
 
-#### Scenario: A creation without its claims
+#### Scenario: A creation without the claim of the view
 
-- **WHEN** `brain init` creates a store without the claim of the view or of the dream
+- **WHEN** `brain init` creates a store without the claim of the view
 - **THEN** it is refused by name and no store exists
+
+#### Scenario: A creation without an operation of the view writer role
+
+- **WHEN** a store is created without one of the operations of the view writer role
+- **THEN** it is refused by a name that holds the member, and no store exists
+
+#### Scenario: A creation without the claim of the dream
+
+- **WHEN** a store is created for a new brain without the claim of the dream owner
+- **THEN** it is refused by name and no store exists
+
+#### Scenario: A refusal after the writes
+
+- **WHEN** the store self-test at the end of `o2b setup --apply` misses an operation
+- **THEN** the report of what was written is kept and holds a failed step that names the member
 
 #### Scenario: An installation that asks for no setting
 
@@ -99,7 +114,7 @@ An entry of a host module SHALL check every operation its run needs before its f
 
 ### Requirement: No load point grows
 
-No traced command, tool, hook or worker SHALL load more files than on the base of its pull request. A file added at a load point that is neither a door nor a kernel file SHALL be listed with that point in the accept file of the change, and the design SHALL give its reason. The limits of the load test SHALL equal the figures recorded for the base.
+No traced command, tool, hook or worker SHALL load more files than on the base of its pull request. A file added at a load point that is neither a door nor a kernel file SHALL be listed with that point in the accept file of the change, and the design SHALL give its reason. The limits of the load test SHALL equal the figures recorded for the head and SHALL NOT exceed those recorded for the base.
 
 #### Scenario: The routes are traced
 
@@ -227,7 +242,7 @@ A page file SHALL be readable by its owner only. Without the private partition, 
 
 ### Requirement: Serving fails closed
 
-A transport SHALL refuse to start without its operations. An unknown tool profile SHALL be refused at the start. A foreign `Host` header SHALL be refused, and a server SHALL not listen beyond loopback without a credential.
+A transport SHALL refuse to start without its operations. An unknown tool profile SHALL be refused at the start. A server bound to a loopback address SHALL refuse a foreign `Host` header, and a server SHALL not listen beyond loopback without a credential.
 
 #### Scenario: An open bind
 
@@ -236,5 +251,5 @@ A transport SHALL refuse to start without its operations. An unknown tool profil
 
 #### Scenario: A foreign host
 
-- **WHEN** a request names a host the server does not serve
+- **WHEN** a request to a server on a loopback address names a host the server does not serve
 - **THEN** it is refused before a tool runs

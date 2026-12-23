@@ -38,7 +38,7 @@ import {
 } from "../core/pulse/fixtures/foreign-item.ts";
 import { commandLine, writeMachineConfig } from "../core/pulse/fixtures/trigger.ts";
 import { repoProject } from "../core/pulse/fixtures/project.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

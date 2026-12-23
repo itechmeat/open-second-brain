@@ -55,7 +55,6 @@
 
 import { join } from "node:path";
 
-import { resolveAgentName, readDeviceId } from "../config.ts";
 import { buildRecord, type StoreRecord } from "../store/envelope.ts";
 import { observeClock } from "../store/clock-store.ts";
 import {
@@ -122,15 +121,27 @@ import {
   type FullItem,
   type ItemsBySpellings,
 } from "./read.ts";
-import { planRename, type SessionTurnsRead } from "./rename.ts";
+import type { PulseQuoteOperations } from "./quote-operations.ts";
+import { planRename, requirePulseQuoteOperations, type SessionTurnsRead } from "./rename.ts";
+import type { PulseHostFacts } from "./host-facts.ts";
 import { planSeen, type PulseSeenMark, type PulseSeenOutcome } from "./seen-plan.ts";
 import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";
 import { planName } from "./name-change.ts";
 import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
-import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
+import {
+  pulseNamesWriteLocked,
+  requirePulseNameSettings,
+  type PulseNameContext,
+  type PulseNameSettings,
+} from "./project-names.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
+import {
+  requireMembers,
+  requirePulseViewOperations,
+  rethrowMissingOperation,
+  type PulseViewOperations,
+} from "./view-operations.ts";
 import { readPulseSnapshot, readSettingsRecords, refreshPulse } from "./snapshot.ts";
 import { nextToken, projectIdOf, type ProjectTake } from "./tokens.ts";
 import { isLanguageTag } from "./text-shape.ts";
@@ -184,6 +195,10 @@ export interface PulseCall {
   readonly configPath: string;
   /** The view operations the board refresh renders and refreshes the page through. */
   readonly view: PulseViewOperations;
+  /** The settings writes of a relayed display name; required of a write that carries one. */
+  readonly settings?: PulseNameSettings;
+  /** The check of the owner's words; required of a call whose caller carries a transcript. */
+  readonly quotes?: PulseQuoteOperations;
   /**
    * The vault of the caller (`null`: none), against which a relayed
    * display name's privacy verdict is judged (change pulse-project-names,
@@ -334,8 +349,10 @@ const refused = (
 
 /** The store of this machine, or why the board is not here (design D15). */
 export function openPulseStore(
-  configPath?: string,
+  configPath: string | undefined,
+  host: Pick<PulseHostFacts, "deviceId">,
 ): { readonly store: StoreHandle } | { readonly store: null; readonly cause: string } {
+  requireMembers("openPulseStore", host, ["deviceId"]);
   try {
     const { root } = resolveConfiguredStoreRoot(configPath);
     if (inspectStore(root) === null) {
@@ -344,7 +361,7 @@ export function openPulseStore(
         cause: `there is no brain store at ${root}; run \`o2b store init\` on one machine`,
       };
     }
-    const device = readDeviceId(configPath ?? null);
+    const device = host.deviceId(configPath ?? null);
     if (device === null) {
       return {
         store: null,
@@ -354,6 +371,7 @@ export function openPulseStore(
     }
     return { store: openStore({ root, device }) };
   } catch (err) {
+    rethrowMissingOperation(err);
     return { store: null, cause: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -397,9 +415,9 @@ const STATED_KINDS: ReadonlySet<string> = new Set([
   PULSE_RENAME_KIND,
 ]);
 
-/** Whether this process runs as a child session (design D12). */
-export function isChildSession(): boolean {
-  return process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
+/** Whether the caller of environment `env` runs as a child session (design D12). */
+export function isChildSession(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
 }
 
 interface WriteDone {
@@ -415,12 +433,24 @@ interface WriteDone {
   readonly hint: ReplacesHintResult | null;
 }
 
+/** Refuse a write that relays the owner's word without an operation it is checked or recorded through. */
+function requireRelayOperations(operation: string, call: PulseCall, input: PulseWriteInput): void {
+  if ((input.changes ?? []).some((change) => change.action === "name"))
+    requirePulseNameSettings(operation, call.settings);
+  const { transcript } = call.caller;
+  if (transcript !== null && transcript !== undefined)
+    requirePulseQuoteOperations(operation, call.quotes);
+}
+
 /** Write to the board (design D8). No answer names a language. */
 export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteAnswer {
-  requirePulseViewOperations(call.view, "pulseWrite");
-  const opened = openPulseStore(call.configPath);
+  const { host } = requirePulseViewOperations(call.view, "pulseWrite", {
+    host: ["env", "agentName", "deviceId"],
+  });
+  requireRelayOperations("pulseWrite", call, input);
+  const opened = openPulseStore(call.configPath, host);
   const store = opened.store;
-  if (isChildSession()) return refused("child-session", PULSE_STRINGS.childSession);
+  if (isChildSession(host.env())) return refused("child-session", PULSE_STRINGS.childSession);
   if (store === null) return notOnStore(opened.cause);
   const settled = settledCall(call, () => {
     try {
@@ -430,7 +460,8 @@ export function pulseWrite(call: PulseCall, input: PulseWriteInput): PulseWriteA
         configPath: call.configPath,
       });
       return pulseKnownIn(refreshed.snapshot);
-    } catch {
+    } catch (err) {
+      rethrowMissingOperation(err);
       // The refresh also reads the settings; a stream that cannot be listed
       // must not stop the write, which needs only the pulse records to
       // settle the project. The write commits, and its own refresh after
@@ -491,7 +522,8 @@ export function writeBoard(
   store: StoreHandle,
   mark?: PulseSeenMark,
 ): PulseBoardWrite {
-  requirePulseViewOperations(call.view, "writeBoard");
+  const { host } = requirePulseViewOperations(call.view, "writeBoard", { host: ["agentName"] });
+  requireRelayOperations("writeBoard", call, input);
   const { caller } = call;
   const callerGroup = groupOf(caller);
   const refusedWith = (answer: Refused): PulseBoardWrite => ({ answer, seen: null });
@@ -502,7 +534,7 @@ export function writeBoard(
   assertStoreNativeWrite(config);
   // The vault the caller serves may be another than the configured one: its stop holds too.
   if (typeof call.vault === "string") assertStoreNativeWrite({ ...config, vault: call.vault });
-  const agent = caller.agent ?? resolveAgentName(call.configPath);
+  const agent = caller.agent ?? host.agentName(call.configPath);
   let done: WriteDone | Refused;
   try {
     done = withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () =>
@@ -661,12 +693,10 @@ function writeLocked(
     vault: call.vault ?? null,
     configPath: call.configPath,
     agent,
-    forgetDreamOwnerCheck: () => {
-      throw new Error(
-        "the write of a pulse project name or order never clears the remembered owner check",
-      );
-    },
+    // Checked at the entry when a change of the call is a name; read by nothing else.
+    settings: call.settings!,
   };
+  const quotes = call.quotes !== undefined ? { quotes: call.quotes } : {};
   let nameKey: string | null = null;
   // The hint of design D9.3: the first new notice of the batch, and whether
   // any change as sent carried `replaces` (finding 7).
@@ -683,6 +713,7 @@ function writeLocked(
           group: groupOf(call.caller),
           authority,
           transcript: call.caller.transcript ?? null,
+          ...quotes,
           store,
           names,
           projectLetters: callerProjectLetters(view, groupOf(call.caller)),
@@ -708,7 +739,7 @@ function writeLocked(
     if (change.action === "rename") {
       // The owner's command, or an agent's rename of its own project: its own, or a relay with the owner's quote.
       const rename = planRename(
-        { ...ctx(), transcript: call.caller.transcript ?? null },
+        { ...ctx(), transcript: call.caller.transcript ?? null, ...quotes },
         change,
         index,
       );
@@ -884,13 +915,15 @@ function writeLocked(
   // The relayed display names the same way, under the board's write lock held here.
   const named =
     nameKey === null
-      ? { warning: null, outcomes: [] }
+      ? { warning: null, outcomes: [], refusal: null }
       : appendNames(
           store,
           nameKey,
           nameWrites.map((w) => w.name),
           names,
+          committed > 0,
         );
+  if (named.refusal !== null) return named.refusal;
   // A name another device set since the plan is answered as it is: already recorded.
   const settled = results.map((result) => {
     const at = nameWrites.findIndex((w) => w.index === result.index);
@@ -918,20 +951,37 @@ const why = (cause: string): string =>
  * outcome of each name (`already_recorded` for one another device set
  * since the plan), and `warning` `null` when they are set, else the
  * warning the answer carries (no outcome then: nothing was written).
+ *
+ * The warning is for a write whose board records are committed
+ * (`boardCommitted`), which must not be sent again. With none committed the
+ * call wrote nothing: an error is thrown on, as for a first board append
+ * that fails, and a name that no longer passes is a refusal.
  */
 function appendNames(
   store: StoreHandle,
   key: string,
   written: ReadonlyArray<string>,
   ctx: PulseNameContext,
-): { readonly warning: string | null; readonly outcomes: ReadonlyArray<PulseOutcome> } {
+  boardCommitted: boolean,
+): {
+  readonly warning: string | null;
+  readonly outcomes: ReadonlyArray<PulseOutcome>;
+  readonly refusal: Refused | null;
+} {
   try {
     const done = pulseNamesWriteLocked(store, key, written, ctx);
-    return done.kind === "saved" || done.kind === "unchanged"
-      ? { warning: null, outcomes: done.outcomes }
-      : { warning: why(done.kind), outcomes: [] };
+    if (done.kind === "saved" || done.kind === "unchanged")
+      return { warning: null, outcomes: done.outcomes, refusal: null };
+    if (boardCommitted) return { warning: why(done.kind), outcomes: [], refusal: null };
+    const refusal =
+      done.kind === "incomplete"
+        ? refused("incomplete-read", incompleteMessage(done.shards))
+        : refused("invalid", `the display name was not set (${done.kind}); nothing was written`);
+    return { warning: null, outcomes: [], refusal };
   } catch (err) {
-    return { warning: why(err instanceof Error ? err.message : String(err)), outcomes: [] };
+    if (!boardCommitted) throw err;
+    const warning = why(err instanceof Error ? err.message : String(err));
+    return { warning, outcomes: [], refusal: null };
   }
 }
 
@@ -1101,10 +1151,12 @@ function renumbersDue(
  */
 export function pulseRenumberDisplaced(
   store: StoreHandle,
-  configPath?: string,
-  vault: string | null = null,
+  configPath: string | undefined,
+  vault: string | null,
+  host: Pick<PulseHostFacts, "agentName" | "deviceId">,
 ): number {
-  const agent = resolveAgentName(configPath);
+  requireMembers("pulseRenumberDisplaced", host, ["agentName", "deviceId"]);
+  const agent = host.agentName(configPath);
   return withLocalLock(join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_WRITE_LOCK), () => {
     const read = readPulseRecords(store);
     if (read.unreadable.length > 0) return 0;
@@ -1140,7 +1192,7 @@ export function pulseRenumberDisplaced(
     if (tail.length === 0) return 0;
     // The configured vault speaks for the configured store alone: once the
     // configuration names another store, the vault `store` was opened with does.
-    const named = openPulseStore(configPath).store;
+    const named = openPulseStore(configPath, host).store;
     if (named === null || named.storeId === store.storeId) {
       assertStoreNativeWrite(configPath !== undefined ? { configPath } : {});
     } else if (vault !== null) {
@@ -1203,15 +1255,22 @@ export type PulseSessionEndOutcome = "recorded" | "nothing";
  * the four-hour rule (design D11.2).
  */
 export function pulseSessionEnd(call: PulseCall): PulseSessionEndOutcome {
-  requirePulseViewOperations(call.view, "pulseSessionEnd");
+  requirePulseViewOperations(call.view, "pulseSessionEnd", {
+    host: ["env", "agentName", "deviceId"],
+  });
   return withLockWaitCap(() => sessionEnd(call), PULSE_HOOK_LOCK_BUDGET_MS);
 }
 
 /** {@link pulseSessionEnd} within its lock budget. */
 function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
-  if (isChildSession() || unsettled.caller.session === null || unsettled.caller.project === null)
+  const { host } = unsettled.view;
+  if (
+    isChildSession(host.env()) ||
+    unsettled.caller.session === null ||
+    unsettled.caller.project === null
+  )
     return "nothing";
-  const opened = openPulseStore(unsettled.configPath);
+  const opened = openPulseStore(unsettled.configPath, host);
   if (opened.store === null) return "nothing";
   const store = opened.store;
   const options = {
@@ -1243,7 +1302,7 @@ function sessionEnd(unsettled: PulseCall): PulseSessionEndOutcome {
   assertStoreNativeWrite(call.configPath !== undefined ? { configPath: call.configPath } : {});
   const newest = refreshed.fold?.newest ?? null;
   if (newest !== null) observeClock(store.deviceStateDir, store.device, parseHlc(newest.hlc)!);
-  const agent = caller.agent ?? resolveAgentName(call.configPath);
+  const agent = caller.agent ?? host.agentName(call.configPath);
   storeWrite(
     () => [
       {
@@ -1299,8 +1358,10 @@ function namesInForce(
  * it; the pulse ask rule).
  */
 export function pulseRead(unsettled: PulseCall, input: PulseReadInput): PulseReadAnswer {
-  requirePulseViewOperations(unsettled.view, "pulseRead");
-  const opened = openPulseStore(unsettled.configPath);
+  const { host } = requirePulseViewOperations(unsettled.view, "pulseRead", {
+    host: ["deviceId"],
+  });
+  const opened = openPulseStore(unsettled.configPath, host);
   if (opened.store === null) return notOnStore(opened.cause);
   const store = opened.store;
   if (input.tokens !== undefined) {

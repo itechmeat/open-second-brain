@@ -592,6 +592,16 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "nothing outside the vault or the brain store",
   ],
   [
+    "src/mcp/brain/reach-readable.ts",
+    "it compares the start of a recorded source with the home folder's short form only to tell " +
+      "that the source names no page of the vault; it builds no path from it and writes nothing",
+  ],
+  [
+    "src/core/maintenance/pulse-operations.ts",
+    "it hands the pulse board the home folder only to compare a working folder with it, so a " +
+      "dotfiles home names no project; it writes nothing outside the vault or the brain store",
+  ],
+  [
     "src/mcp/brain/pulse-tools.ts",
     "it reads the home folder only to find the calling session's own log for a relayed rename " +
       "of the pulse board (design D3), whose quote it looks for; it reads that log and writes " +
@@ -609,12 +619,6 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
     "it only checks whether the per-user obsidian.json exists in its known places (XDG_CONFIG_HOME, " +
       "the home folder), to tell whether Obsidian is present (task-board design D11.2); it reads " +
       "no file's contents and writes nothing outside the vault",
-  ],
-  [
-    "src/core/board/show.ts",
-    "it reads the home folder only to hand it to the Obsidian presence check of show the board " +
-      "(task-board design D11.2), which checks a file's existence; it writes nothing outside the " +
-      "vault beyond the HTML page the publisher owns",
   ],
   [
     "src/cli/brain/verbs/board.ts",
@@ -859,11 +863,11 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "the command returns. Nothing durable is left outside the vault",
   ],
   [
-    "src/core/board/dream-reads.ts",
-    "it names this machine's home folder only as the host context of the session roots " +
-      "`host-facts.ts` declares, as `discoverSessions` does, so the board's dream step can " +
-      "read the session logs there before the pass. The agent runtimes wrote those logs and " +
-      "own them; this module reads them and writes nothing",
+    "src/core/install/board-host.ts",
+    "it names this machine's home folder only as a value the task board asks its host for: the " +
+      "context of the session roots `host-facts.ts` declares, whose logs the board reads before a " +
+      "pass and the agent runtimes own, and the Obsidian presence check of show the board, which " +
+      "checks a file's existence. It builds no path and writes nothing",
   ],
   [
     "src/core/install/session-paths.ts",
@@ -877,13 +881,6 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "the home directory only to compare a hook payload's `transcript_path` against them as " +
       "strings when it infers the runtime. It opens, creates and deletes nothing at those roots, " +
       "which belong to the agent runtime that wrote them",
-  ],
-  [
-    "src/core/brain/sessions/discover.ts",
-    "it READS the declared session roots of every agent runtime on this machine to hash what it " +
-      "finds. The only thing it writes is the import ledger, which lives inside the vault under " +
-      "the derived store and is enrolled as a row in the state-surface inventory; nothing it " +
-      "creates is left outside the vault",
   ],
   [
     "src/core/rules/gates/durability.ts",

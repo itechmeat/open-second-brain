@@ -31,22 +31,22 @@ function machine(options: Parameters<typeof watchedMachine>[3]) {
 }
 
 describe("whether the machine needs the watch service", () => {
-  test("a machine that only serves the web page needs it", () => {
+  test("a machine that only serves the web page needs it", async () => {
     const w = machine({});
-    expect(pulseWatchNeedOf(w.config).need).toBe("yes");
+    expect((await pulseWatchNeedOf(w.config)).need).toBe("yes");
   });
 
-  test("the writer machine with the web page off needs it", () => {
+  test("the writer machine with the web page off needs it", async () => {
     const w = machine({ writer: true, keys: { pulse_web: "off" } });
-    expect(pulseWatchNeedOf(w.config)).toEqual({
+    expect(await pulseWatchNeedOf(w.config)).toEqual({
       need: "yes",
       reason: "this machine writes the Markdown page",
     });
   });
 
-  test("neither reason: not needed, and the unit goes", () => {
+  test("neither reason: not needed, and the unit goes", async () => {
     const w = machine({ keys: { pulse_web: "off" } });
-    const need = pulseWatchNeedOf(w.config);
+    const need = await pulseWatchNeedOf(w.config);
     expect(need.need).toBe("no");
     const dirs = machineDirs(mkTemp, "linux");
     keepPulseWatchUnit(unitInput(dirs, new RecordingRunner()));
@@ -57,7 +57,7 @@ describe("whether the machine needs the watch service", () => {
     expect(pulseWatchUnitInstalled(dirs)).toBe(false);
   });
 
-  test("a machine off the brain store does not need it", () => {
+  test("a machine off the brain store does not need it", async () => {
     const config = `${mkTemp("o2b-pulse-unit-nostore-")}/config.yaml`;
     const saved = process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
     process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = `${mkTemp("o2b-pulse-unit-root-")}/none`;
@@ -65,7 +65,7 @@ describe("whether the machine needs the watch service", () => {
       if (saved === undefined) delete process.env["OPEN_SECOND_BRAIN_STORE_ROOT"];
       else process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = saved;
     });
-    expect(pulseWatchNeedOf(config)).toEqual({
+    expect(await pulseWatchNeedOf(config)).toEqual({
       need: "no",
       reason: "this machine is not on the brain store",
     });

@@ -33,9 +33,10 @@ import { createSafeguard } from "../../src/core/brain/policy/index.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { openUpkeep, type LaneTaskBuildOptions } from "../../src/core/upkeep/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
+import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { openInstall } from "../../src/core/install/index.ts";
+import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
@@ -54,6 +55,8 @@ import { searchOperations } from "../helpers/search-ports.ts";
 import { laneRunPlaces } from "../helpers/upkeep-ports.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
+import { BOARD_FOLD } from "../helpers/board-topics.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
 
 const { BOARD_HOST } = await openInstall().boardHost();
 
@@ -177,7 +180,10 @@ describe("a pass that lacks an operation writes no question before it is refused
   const hostAtStart = () =>
     dreamPassHostAtStart(
       BOARD_HOST,
-      PULSE_VIEW_OPERATIONS,
+      boardStoreWith(f.configPath, BOARD_FOLD),
+      VIEW_PULSE,
+      VIEW_BOARD,
+      VIEW_PASS_HOST,
       f.configPath,
       collectBetweenSteps,
       async () => TRANSITION_IMPORT,

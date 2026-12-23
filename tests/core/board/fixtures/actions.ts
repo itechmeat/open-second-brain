@@ -7,6 +7,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import {
   runBoardAction,
   type BoardActionAnswer,
@@ -17,6 +18,7 @@ import { boardPages } from "../../../../src/core/pages/html-state.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
 import { clockFilePath } from "../../../../src/core/store/clock-store.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
+import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -28,6 +30,7 @@ export function dayFromToday(days: number): string {
 /** The context of the CLI (human authority) at local reach. */
 export function humanContext(over: Partial<BoardActionContext> = {}): BoardActionContext {
   return {
+    source: OWN_STORE,
     readable: () => true,
     authority: "human",
     agent: "cli",
@@ -36,6 +39,7 @@ export function humanContext(over: Partial<BoardActionContext> = {}): BoardActio
     project: null,
     captureProject: null,
     boardHost: BOARD_HOST,
+    topics: BOARD_TOPICS,
     pages: boardPages(),
     ...over,
   };

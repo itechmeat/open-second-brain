@@ -1,19 +1,19 @@
 /**
  * The human view folder guard: pure facts and the portable refusal that
  * reads the configured target from explicit platform directories. The
- * view module re-exports the public names and keeps the host wrappers.
+ * group `gates` of the rules handle holds the public names; a caller
+ * supplies the configured folder or the directories it is read from.
  */
 
-import { existsSync, statSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
+import { existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
-import { landingPath, toPosix } from "../../path-safety.ts";
-import { configuredViewTargetDirWith, type PlatformDirsEnv } from "../../paths/index.ts";
-import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
-import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
-import { isRetiringPageShape } from "./view-paths.ts";
+import { inVault, landingPath } from "../../fs/index.ts";
 import {
+  configuredViewTargetDirWith,
+  isRetiringPageShape,
   LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_ABOUT_ME_PAGE,
   VIEW_DECISIONS_DIR,
   VIEW_DECISIONS_PAGE,
   VIEW_DEFAULT_DIR,
@@ -26,40 +26,12 @@ import {
   VIEW_SOURCES_DIR,
   VIEW_TEMP_PREFIX,
   VIEW_TOPICS_DIR,
-  VIEW_ABOUT_ME_PAGE,
-} from "./view-names.ts";
+} from "../../paths/index.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
+import { syncConflictOriginalName } from "../../brain/ledger-shards.ts";
+import { isBoardFamilyPath, openedSpellings } from "./view-board.ts";
 
-/** Whether `a` and `b` are one directory of the file system, however each is spelled. */
-function sameDirectory(a: string, b: string): boolean {
-  try {
-    const left = statSync(a, { bigint: true });
-    const right = statSync(b, { bigint: true });
-    return left.ino !== 0n && left.ino === right.ino && left.dev === right.dev;
-  } catch {
-    return false; // one of them is not there
-  }
-}
-
-/**
- * The configured view folder relative to `vault`, as {@link viewFolderInVault} finds it.
- * Neither folder has to exist: a view folder that is not there yet is
- * spelled the way its vault is (a link on the way, `/var` that is really
- * `/private/var`), or the containment test would miss it.
- * A folder whose path does not start with the vault's text is looked up by
- * the identity of the folders above it: a file system that ignores case or
- * composition opens the vault under another spelling too.
- */
-export function inVault(vault: string, dir: string | null): string | null {
-  if (dir === null) return null;
-  const root = landingPath(vault);
-  const real = landingPath(dir);
-  const rel = relative(root, real);
-  if (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return toPosix(rel);
-  for (let at = real; dirname(at) !== at; at = dirname(at)) {
-    if (sameDirectory(at, root)) return toPosix(relative(at, real));
-  }
-  return null;
-}
+export { inVault };
 
 const PAGE_STEMS = [VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE, VIEW_DECISIONS_PAGE, VIEW_PULSE_PAGE].map(
   (page) => page.slice(0, -VIEW_PAGE_EXT.length),
@@ -166,7 +138,7 @@ function isEditablePage(inside: string): boolean {
 
 /**
  * Whether the vault-relative `relPath` is in the view folder `viewRel`
- * (from {@link viewFolderInVault}). With `container`, a folder that holds
+ * (from {@link inVault}). With `container`, a folder that holds
  * the view folder counts too: moving or deleting it moves the view.
  */
 export function isInViewFolder(

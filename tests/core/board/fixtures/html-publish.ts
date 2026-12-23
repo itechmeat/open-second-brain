@@ -16,6 +16,7 @@ import { spyOn } from "bun:test";
 import { existsSync, mkdirSync, rmSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../../helpers/own-store.ts";
 import type { HtmlStamp, BoardHtmlPublish } from "../../../../src/core/pages/html-state.ts";
 import * as projection from "../../../../src/core/board/projection.ts";
 import * as fsAtomic from "../../../../src/core/fs-atomic.ts";
@@ -57,7 +58,7 @@ export function handle(root: string, device = "dev-a"): StoreHandle {
 
 /** The context of this machine's own read at local reach. */
 export function machineContext(now: Date = new Date()): BoardReadContext {
-  return { readable: () => true, now, project: null, captureProject: null };
+  return { source: OWN_STORE, readable: () => true, now, project: null, captureProject: null };
 }
 
 /** A stamp of the common board opened at `at`. */

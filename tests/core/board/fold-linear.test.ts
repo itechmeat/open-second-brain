@@ -25,9 +25,14 @@ import { foldBoard, type BoardFold } from "../../../src/core/board/fold.ts";
 import { foldText, mixedBoard } from "./fixtures/mixed-board.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 const fold = (count: number, seed: number): BoardFold =>
-  foldBoard(placed(mixedBoard(count, seed)), { device: "dev-a", inboxExpiryDays: 14 });
+  foldBoard(placed(mixedBoard(count, seed)), {
+    ...BOARD_FOLD,
+    device: "dev-a",
+    inboxExpiryDays: 14,
+  });
 
 const digest = (board: BoardFold): string =>
   createHash("sha256")
@@ -79,9 +84,11 @@ describe("the linear fold gives the committed fold's whole result", () => {
     const ack = at(3, "card-ack", { card, seen, authority: "human", proposal: early.id }, "cli");
     const undo = at(4, "board-undo", { seen: {}, authority: "human", target: ack.id }, "cli");
     const opened = (records: ReadonlyArray<StoreRecord>) =>
-      foldBoard(placed(records), { device: "dev-a", inboxExpiryDays: 14 }).proposals.map(
-        (p) => p.record,
-      );
+      foldBoard(placed(records), {
+        ...BOARD_FOLD,
+        device: "dev-a",
+        inboxExpiryDays: 14,
+      }).proposals.map((p) => p.record);
     expect(opened([create, early, late, ack])).toEqual([late.id]);
     expect(opened([create, early, late, ack, undo])).toEqual([early.id, late.id]);
   });
@@ -89,7 +96,11 @@ describe("the linear fold gives the committed fold's whole result", () => {
   test("createdCounter is the counter of each card's create record's clock stamp", () => {
     const records = mixedBoard(2000, 29);
     const byId = new Map(records.map((record) => [record.id, record]));
-    const board = foldBoard(placed(records), { device: "dev-a", inboxExpiryDays: 14 });
+    const board = foldBoard(placed(records), {
+      ...BOARD_FOLD,
+      device: "dev-a",
+      inboxExpiryDays: 14,
+    });
     const counters = new Set<number>();
     for (const card of board.cards.values()) {
       const create = board.history.get(card.id)!.find((entry) => entry.kind === "card-create")!;

@@ -38,7 +38,6 @@ import { readTopicsOf } from "../../../src/core/topics/read.ts";
 import { reviewTopics } from "../../../src/core/topics/plan.ts";
 import { partitionRecords } from "../../../src/core/view/catch-up.ts";
 import { catchUp } from "../../../src/core/view/catch-up.ts";
-import { buildPages } from "../../../src/core/view/render.ts";
 import {
   AUTO_NOW,
   makeAutoViewEnv,
@@ -50,6 +49,18 @@ import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { startFakeSystemOne, type FakeSystemOne } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewRender from "../../../src/core/view/render.ts";
+import { VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function buildPages(
+  store: Parameters<typeof viewRender.buildPages>[0],
+  read: Parameters<typeof viewRender.buildPages>[1],
+  now?: number,
+): ReturnType<typeof viewRender.buildPages> {
+  return viewRender.buildPages(store, read, VIEW_RULES, VIEW_TOPICS, VIEW_PULSE, now);
+}
 
 describe("folds never call a model", () => {
   describe("runtime: every fold over an armed store sends nothing", () => {

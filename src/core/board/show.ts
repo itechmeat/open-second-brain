@@ -45,19 +45,19 @@
  * Rows 1 to 10 compute their one projection without the lock and publish
  * nothing. A launcher never blocks the answer past its bound
  * (`opener.ts`), and whatever fails after the text is rendered, the answer
- * still carries the text and says what failed. The session, the
- * environment and the machine config are this process's.
+ * still carries the text and says what failed. The environment
+ * of the session, the home folder and the machine config are the host's
+ * (`BoardHost`).
  */
 
 import { existsSync } from "node:fs";
-import { homedir } from "node:os";
 
-import { discoverConfig } from "../config.ts";
 import { requireBoardHost, requireViewTargetHost, type BoardHost } from "../paths/index.ts";
 import { SETTING_BOARD_VAULT_BOARD, SETTING_BOARD_VAULT_NOTES } from "../store/constants.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import { boardConfigPath, configPathOption } from "./read.ts";
 import {
   NEVER_OPENED,
   REFUSAL_HTML_REFUSED,
@@ -192,25 +192,29 @@ export function showBoard(
   vault: string | null,
   request: ShowBoardRequest,
   context: BoardReadContext & {
-    readonly configPath?: string;
     readonly channel?: string;
     readonly pages: BoardPages;
   },
   store: StoreHandle,
   boardHost: BoardHost,
 ): ShowBoardResult {
-  const host = requireBoardHost(boardHost, "showBoard");
-  const view = requireViewTargetHost(host.view, "showBoard");
+  const host = requireBoardHost(boardHost, "showBoard", [
+    "environment",
+    "homeFolder",
+    "machineConfig",
+  ]);
+  const view = requireViewTargetHost(host.view, "showBoard", ["resolveViewTargetDir"]);
+  const configPath = boardConfigPath(context);
   const pages = context.pages;
   // Anyone but a person at the command line starts an opener at most once per window (finding 1).
   const limited = context.channel !== "cli";
   let rendered: ReadonlySet<string> | undefined;
-  const env = process.env;
+  const env = host.environment();
   const platform = process.platform;
   const problems: string[] = [];
   let config: Readonly<Record<string, string>> = {};
   try {
-    config = discoverConfig(context.configPath).data;
+    config = host.machineConfig(configPath);
   } catch {
     problems.push(
       "the machine config could not be read; the board's machine settings are defaults",
@@ -231,7 +235,7 @@ export function showBoard(
   const htmlPath = pages.boardHtmlPath(store);
   let viewDir: string | null = null;
   try {
-    viewDir = view.resolveViewTargetDir(store.root, context.configPath, vault);
+    viewDir = view.resolveViewTargetDir(store.root, configPath, vault);
   } catch {
     viewDir = null;
   }
@@ -283,7 +287,7 @@ export function showBoard(
   const launchMs =
     (settings.htmlReuseMinutes > 0 ? settings.htmlReuseMinutes : REUSE_MINUTES_DEFAULT) * 60_000;
   const stampOptions = {
-    ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+    ...configPathOption(configPath),
     view,
   };
   /** The stamp `stamp` with `opened_at` put back to `previous` when it still holds `ours` (finding 5). */
@@ -303,7 +307,7 @@ export function showBoard(
    */
   const reserveVault = (): "granted" | "recent" | "busy" | "refused" => {
     if (!limited) return "granted";
-    if (pages.boardStateRefused(store, vault, context.configPath, view)) return "refused";
+    if (pages.boardStateRefused(store, vault, configPath, view)) return "refused";
     let asked = false;
     let recent = false;
     const wrote = pages.updateHtmlStamp(
@@ -358,7 +362,7 @@ export function showBoard(
     viewDir,
     platform,
     env,
-    home: env["HOME"] ?? homedir(),
+    home: env["HOME"] ?? host.homeFolder(),
   });
   // Row 3.
   if (settings.openCommand.kind === "none" || program === null) {
@@ -464,7 +468,7 @@ export function showBoard(
       ...shown,
       context,
       view,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      ...configPathOption(configPath),
       decide: (answer, stamp, projected): HtmlStamp | null => {
         const items = itemsOf(answer);
         if (mode === "auto" && items.length === 0) {

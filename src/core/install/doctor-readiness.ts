@@ -113,7 +113,7 @@ import type {
   WritebackContractFinding,
   WritebackContractShadow,
 } from "../brain/notes/index.ts";
-import type { InstallEnv, ManifestEntry } from "./types.ts";
+import type { InstallBlockReader, InstallEnv, ManifestEntry } from "./types.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   resolveDefaultConfigPath,
@@ -377,6 +377,11 @@ export interface ReadinessOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Per-check timeout budget; defaults to {@link DEFAULT_READINESS_TIMEOUT_MS}. */
   readonly perCheckTimeoutMs?: number;
+  /**
+   * The read of the install settings. {@link runReadinessProbes} opens it
+   * before the first budget starts; a probe called alone opens it itself.
+   */
+  readonly loadInstallBlockSafe?: InstallBlockReader;
   /**
    * Ask one client binary its version. Injected only by tests, which
    * cannot install clients; the product spawns `argv` asynchronously
@@ -767,7 +772,10 @@ async function decisionModelVerdict(opts: ReadinessOptions): Promise<ReadinessVe
  * against - a disagreement there would make the two verdicts describe two
  * different machines.
  */
-async function installEnvFor(opts: ReadinessOptions): Promise<InstallEnv> {
+function installEnvFor(
+  opts: ReadinessOptions,
+  loadInstallBlockSafe: InstallBlockReader,
+): InstallEnv {
   // InstallEnv.env is a defined-only string map; drop any undefined values
   // that a raw `process.env` snapshot may carry.
   const rawEnv = opts.env ?? process.env;
@@ -781,7 +789,7 @@ async function installEnvFor(opts: ReadinessOptions): Promise<InstallEnv> {
     home: opts.home ?? process.env["HOME"] ?? opts.vault,
     cwd: opts.cwd ?? process.cwd(),
     env: cleanEnv,
-    loadInstallBlockSafe: await openInstallBlockReader(),
+    loadInstallBlockSafe,
   });
 }
 
@@ -805,7 +813,7 @@ export async function probeRuntimeAdapterWiring(opts: ReadinessOptions): Promise
   if (targets.length === 0) {
     return { status: READINESS_STATUS.fail, detail: "no runtime adapters registered" };
   }
-  const env = await installEnvFor(opts);
+  const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   let payload;
   try {
     payload = buildPayload({
@@ -879,7 +887,7 @@ export async function probeInstalledRuntimes(opts: ReadinessOptions): Promise<Re
   if (adapters.length === 0) {
     return { status: READINESS_STATUS.fail, detail: "no runtime adapters registered" };
   }
-  const env = await installEnvFor(opts);
+  const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   const broken: string[] = [];
   const unmeasured: string[] = [];
   const installed: string[] = [];
@@ -1071,7 +1079,7 @@ export async function probeRegisteredCommands(opts: ReadinessOptions): Promise<R
       }),
     };
   }
-  const env = await installEnvFor(opts);
+  const env = installEnvFor(opts, opts.loadInstallBlockSafe ?? (await openInstallBlockReader()));
   const context: CommandProbeContext = { env: env.env, cwd: env.cwd };
   const rows = installs.map((entry) => registeredCommandRow(entry, context));
   const counts = countByStatus(rows.map((row) => row.status));
@@ -2021,6 +2029,12 @@ export async function runReadinessProbes(
   probes: ReadonlyArray<NamedProbe> = DEFAULT_PROBES,
 ): Promise<ReadinessReport> {
   const timeoutMs = opts.perCheckTimeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
+  // Opened here, so the synchronous check of the installed runtimes ends
+  // before the budget of a later probe starts (see `probeInstalledRuntimes`).
+  const run: ReadinessOptions = {
+    ...opts,
+    loadInstallBlockSafe: opts.loadInstallBlockSafe ?? (await openInstallBlockReader()),
+  };
   // Probes are independent, so run them together; the mapped array preserves
   // input order regardless of which settles first.
   const results = await Promise.all(
@@ -2028,7 +2042,7 @@ export async function runReadinessProbes(
       const startedAt = Date.now();
       let verdict: ReadinessVerdict;
       try {
-        verdict = await withReadinessTimeout(() => probe.fn(opts), timeoutMs, probe.name);
+        verdict = await withReadinessTimeout(() => probe.fn(run), timeoutMs, probe.name);
       } catch (err) {
         if (err instanceof MissingOperationError) throw err;
         // Neither arm has heard from the surface: one budget elapsed, one

@@ -1,12 +1,26 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { bootstrapBrain, type BootstrapBrainResult } from "../../../core/install/init.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
-import { claimViewWriter } from "../../../core/view/writer.ts";
 import { computeBrainStatus } from "../../../core/delivery/status.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
 import { parse, fail, ok, info, okJson } from "../helpers.ts";
 import { resolveOptionalVault } from "../../helpers.ts";
+
+/** What the creation of a store takes from the view, the topics and the dream, loaded for it alone. */
+async function storeCreationClaims() {
+  const [{ openView }, { openTopics }, { openDream }] = await Promise.all([
+    import("../../../core/view/index.ts"),
+    import("../../../core/topics/index.ts"),
+    import("../../../core/dream/index.ts"),
+  ]);
+  const [{ claimViewWriter }, viewWriterRole, { claimDreamOwnerOnCreate }] = await Promise.all([
+    openView().writer(),
+    openTopics().viewWriter(),
+    openDream().creation(),
+  ]);
+  return { claimViewWriter, viewWriterRole, claimDreamOwnerOnCreate };
+}
 
 export async function cmdBrainInit(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -42,21 +56,14 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
     }
   }
 
-  // Only an init without a vault creates a store and claims its roles.
-  const { claimDreamOwnerOnCreate } =
-    vault === null
-      ? await (await import("../../../core/dream/index.ts")).openDream().creation()
-      : { claimDreamOwnerOnCreate: undefined };
-
+  // Only an init with no vault creates a store, whose view writer and dream owner it claims.
+  const creation = vault === null ? await storeCreationClaims() : {};
   let result;
   try {
     result = bootstrapBrain(vault, {
       force: Boolean(flags["force"]),
       configPath: config,
-      claimViewWriter,
-      ...(claimDreamOwnerOnCreate !== undefined
-        ? { claimDreamOwner: claimDreamOwnerOnCreate }
-        : {}),
+      ...creation,
       starter: Boolean(flags["starter"]),
       ...(primaryAgent !== undefined ? { primaryAgent } : {}),
       ...(starterPath !== undefined ? { starterPath } : {}),

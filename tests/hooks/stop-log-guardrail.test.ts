@@ -19,7 +19,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { answerAll, startFakeSystemOne } from "../helpers/fake-decision-provider.ts";
 import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 import { makeTestStore, type TestStore } from "../helpers/test-store.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../helpers/pulse-operations.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -946,7 +947,7 @@ describe("the end-of-turn ask check", () => {
   test.skipIf(process.platform === "win32" || Bun.which("mkfifo") === null)(
     "a FIFO at the snapshot's place is not read: the hook ends in time and prints nothing",
     async () => {
-      const opened = openPulseStore();
+      const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
       if (opened.store === null) throw new Error("the test store did not open");
       const snapshot = pulseSnapshotPath(opened.store);
       rmSync(snapshot, { force: true });
@@ -958,7 +959,7 @@ describe("the end-of-turn ask check", () => {
   );
 
   test("a snapshot over the size cap is not read: the hook prints nothing", async () => {
-    const opened = openPulseStore();
+    const opened = openPulseStore(undefined, PULSE_HOST_FACTS);
     if (opened.store === null) throw new Error("the test store did not open");
     const snapshot = pulseSnapshotPath(opened.store);
     const board = readFileSync(snapshot, "utf8");

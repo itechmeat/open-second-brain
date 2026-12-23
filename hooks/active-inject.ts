@@ -74,7 +74,7 @@ import { keepCliLauncher } from "../src/cli/install-cli.ts";
 import { ensureVaultCurrent } from "../src/core/maintenance/ensure-current.ts";
 import { markRepairLinesTold, repairSessionLines } from "../src/core/repairs/summary.ts";
 import { pendingDreamDigest } from "../src/core/delivery/digest-brief.ts";
-import { sessionBoardSource } from "../src/core/board/session-block.ts";
+import { boardStoreSource } from "../src/core/maintenance/board-store.ts";
 import { TRANSPORT_REACH } from "../src/core/graph/transport-reach.ts";
 import { renderRuntimeNotices } from "../src/core/brain/runtime-notices.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
@@ -100,6 +100,7 @@ import {
   blocksForDelivery,
   boardPayloadParts,
   recordNoticeDelivered,
+  sessionStartBoard,
 } from "./lib/board-session.ts";
 import {
   agentContextLimits,
@@ -314,7 +315,7 @@ async function main(): Promise<void> {
     // and does not wait for it. It opens no tab. Before the vault is
     // resolved: a store-only machine needs the service as well. Never throws.
     if (hookEventName === "SessionStart") {
-      startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
+      await startPulseWatchAtSessionStart(undefined, { agentId: payload.agent_id });
     }
 
     // The line to an outdated session (design D4.2): first at every
@@ -422,7 +423,10 @@ async function main(): Promise<void> {
     const startsEpoch = hookEventName === "SessionStart";
     const splits = startsEpoch && regroundSplitApplies(payload);
     // This device's board, read once and only where the notice or the block can show it.
-    const sessionBoard = startsEpoch ? sessionBoardSource(vault) : undefined;
+    const startBoard = startsEpoch
+      ? await sessionStartBoard(vault, await boardStoreSource(target.config?.path))
+      : null;
+    const sessionBoard = startBoard?.board;
     const pendingDigest = startsEpoch
       ? pendingDreamDigest(vault, undefined, TRANSPORT_REACH.local, sessionBoard)
       : null;
@@ -486,7 +490,7 @@ async function main(): Promise<void> {
     // only when it fits beside the standing rules, the scoped rules and the
     // notices under the ceiling, and charged before the heads and the
     // pinned context are sized, so they shrink to make room for it.
-    const pulseCandidate = buildPulseBlock({ vault, workspaceDir, measure });
+    const pulseCandidate = await buildPulseBlock({ vault, workspaceDir, measure });
     const pulseBlock =
       pulseCandidate.length > 0 &&
       (hostRoom === null ||
@@ -704,7 +708,12 @@ async function main(): Promise<void> {
     };
     process.stdout.write(JSON.stringify(out) + "\n");
     unshowDayNote(first);
-    recordNoticeDelivered(vault, digestBlock.length > 0 ? pendingDigest : null, first);
+    recordNoticeDelivered(
+      vault,
+      digestBlock.length > 0 ? pendingDigest : null,
+      first,
+      startBoard?.session ?? null,
+    );
     if (startsEpoch) markRepairNoticesDelivered(target.config?.path, first);
 
     // After stdout, like the meter: the ledger serves later hooks in this

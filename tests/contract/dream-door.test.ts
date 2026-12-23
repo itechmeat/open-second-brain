@@ -65,17 +65,8 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "one file of a larger group": {
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
-  "undeclared unit": {
-    "src/core/board/board-candidates-operation.ts": [
-      "owner/owner.ts",
-      "queue/queue.ts",
-      "queue/records.ts",
-    ],
-    "src/core/board/board-item-spec.ts": ["owner/owner.ts", "queue/queue.ts", "queue/records.ts"],
-    "src/core/board/board-questions-operations.ts": ["queue/queue.ts", "queue/records.ts"],
-    "src/core/board/dream-operations.ts": ["queue/operations.ts"],
-    "src/core/board/dream-reads.ts": ["queue/queue.ts"],
-    "src/core/board/dream-step.ts": ["owner/owner.ts"],
+  "registration of the board": {
+    "src/core/maintenance/board-dream-work.ts": ["queue/operations.ts"],
   },
   "read at load": {
     "src/core/brain/index.ts": ["dream-gates.ts", "dream-step.ts"],

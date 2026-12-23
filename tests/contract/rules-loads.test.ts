@@ -23,8 +23,6 @@ const OPEN = join(REPO, "src", "core", "rules", "open.ts");
 const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   facts: [
     "./gates/repair-key.ts",
-    "./gates/view-names.ts",
-    "./gates/view-paths.ts",
     "./preference-provenance.ts",
     "./signal-archive.ts",
     "./trust/assess-rule-quality.ts",
@@ -113,6 +111,7 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   pinnedRead: ["./preference.ts"],
   preferenceText: ["./preference-body.ts"],
+  personRules: ["./rule-subject.ts"],
   dreamPass: [
     "./active.ts",
     "./confidence.ts",

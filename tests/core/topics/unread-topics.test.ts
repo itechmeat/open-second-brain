@@ -6,6 +6,8 @@
  * milestone do the same.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
@@ -14,8 +16,11 @@ import { readTopicReview, renderTopicReview } from "../../../src/core/topics/rev
 import { topicReview } from "../../helpers/topic-review.ts";
 import { TopicWriteError } from "../../../src/core/topics/write.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let f: ClosedFixture;
 let known: string;
@@ -104,7 +109,13 @@ test("a milestone that may be in the unread shard is refused as such", () => {
   const item = f.seedItem(known, TOPIC_MILESTONE_KIND, { text: "Ship it" });
   f.damageTopics();
   const complete = (id: string) =>
-    completeItem(f.vault, `milestone:${known}/${id}`, { actor: "human", store: f.a });
+    completeItem(f.vault, `milestone:${known}/${id}`, {
+      topics: BOARD_TOPICS,
+      source: OWN_STORE,
+      actor: "human",
+      boardHost: BOARD_HOST,
+      store: f.a,
+    });
   expect(complete("other")).toMatchObject({ refused: "store-incomplete" });
   // One that was read is refused too: its privacy cannot be judged.
   expect(complete(item)).toMatchObject({ refused: "store-incomplete" });

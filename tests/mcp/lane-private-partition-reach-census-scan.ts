@@ -242,6 +242,9 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     search,
     dream,
     topics,
+    view,
+    board,
+    pulse,
     upkeep,
     projectHistory,
     storeMigration,
@@ -257,15 +260,15 @@ export function reachableModules(roots: CensusRoots = ROOTS): string[] {
     search,
     dream,
     topics,
+    view,
+    board,
+    pulse,
     upkeep,
     projectHistory,
     storeMigration,
     doctor,
     install,
-  ].map((door) => ({
-    door,
-    loaded: new Set<string>(),
-  }));
+  ].map((door) => ({ door, loaded: new Set<string>() }));
   const loadsGroup = (loaded: ReadonlySet<string>, group: string): boolean =>
     group === OUTSIDE_A_METHOD || loaded.has(group) || loaded.has(ANY_GROUP);
   /** The files of the loaded groups not yet seen, once the opener is reached; they may load further groups. */
@@ -1201,6 +1204,9 @@ interface LightDoors {
   readonly linkGraph: LightDoor;
   readonly decisionModel: LightDoor;
   readonly search: LightDoor;
+  readonly view: LightDoor;
+  readonly board: LightDoor;
+  readonly pulse: LightDoor;
   readonly dream: LightDoor;
   readonly topics: LightDoor;
   readonly upkeep: LightDoor;
@@ -1233,6 +1239,9 @@ function lightDoorsOf(src: string): LightDoors {
     linkGraph: doorOf("brain/link-graph", "openLinkGraph"),
     decisionModel: doorOf("decision-model", "openDecisionModel"),
     search: doorOf("search", "openSearch"),
+    view: doorOf("view", "openView"),
+    board: doorOf("board", "openBoard"),
+    pulse: doorOf("pulse", "openPulse"),
     dream: doorOf("dream", "openDream"),
     topics: doorOf("topics", "openTopics"),
     upkeep: doorOf("upkeep", "openUpkeep"),
@@ -1375,6 +1384,9 @@ function callGraph(
     search,
     dream,
     topics,
+    view,
+    board,
+    pulse,
     upkeep,
     projectHistory,
     storeMigration,
@@ -1391,6 +1403,9 @@ function callGraph(
     search,
     dream,
     topics,
+    view,
+    board,
+    pulse,
     upkeep,
     projectHistory,
     storeMigration,

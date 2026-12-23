@@ -40,7 +40,7 @@ describe("the board's local projection", () => {
     const o = obligation(env.vault, "Pay rent", "monthly", "2026-07-01");
     quarantine(`lane:pledges/${p}`);
     quarantine(`lane:obligations/${o}`);
-    const sources = localProjectedSources(env.vault, NOW, () => true);
+    const sources = localProjectedSources(env.vault, NOW, () => true, undefined);
     expect(sources.obligations.map((x) => x.slug)).not.toContain(o);
     expect(sources.pledges.map((x) => x.slug)).not.toContain(p);
   });

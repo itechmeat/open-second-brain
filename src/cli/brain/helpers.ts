@@ -48,7 +48,9 @@ import type {
   DoctorRepairPort,
   DoctorDreamPort,
   DoctorMigrationPort,
+  DoctorBoardPort,
   DoctorTopicsPort,
+  DoctorViewPort,
   DoctorUpkeepPort,
 } from "../../core/brain/doctor/index.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../../core/brain/policy/index.ts";
@@ -523,7 +525,9 @@ export async function doctorReadOperations(): Promise<
     DoctorDreamPort &
     DoctorTopicsPort &
     DreamStatusOperations["decisions"] &
-    DreamStatusOperations["settings"]
+    DreamStatusOperations["settings"] &
+    DoctorViewPort &
+    DoctorBoardPort
 > {
   const { openDream } = await import("../../core/dream/index.ts");
   const { openTopics } = await import("../../core/topics/index.ts");
@@ -533,7 +537,11 @@ export async function doctorReadOperations(): Promise<
   const topics = openTopics();
   await (await topics.work()).registerTopicWork();
   const titles = await topics.titles();
-  await import("../../core/board/dream-operations.ts");
+  const role = await topics.viewWriter();
+  const { openBoard } = await import("../../core/board/index.ts");
+  const board = await openBoard().groups("names", "health");
+  const view = await (await import("../../core/view/index.ts")).openView().writerFacts();
+  await import("../../core/maintenance/board-dream-work.ts");
   const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
@@ -572,6 +580,16 @@ export async function doctorReadOperations(): Promise<
     ...claims,
     ...search,
     ...upkeep,
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
+    chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+    entryTaking: board.entryTaking,
+    captureHealth: board.captureHealth,
+    VIEW_PASS_KIND: view.VIEW_PASS_KIND,
+    VIEW_RENDER_KIND: view.VIEW_RENDER_KIND,
+    VIEW_WRITER_HERE_COMMAND: view.VIEW_WRITER_HERE_COMMAND,
+    VIEW_WRITER_SILENCE_DAYS: view.VIEW_WRITER_SILENCE_DAYS,
+    VIEW_WRITER_SILENCE_MS: view.VIEW_WRITER_SILENCE_MS,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,

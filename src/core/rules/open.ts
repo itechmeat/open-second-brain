@@ -16,31 +16,6 @@
 export interface RulesFactsGroup
   extends
     Pick<typeof import("./gates/repair-key.ts"), "isExempt" | "repairKey">,
-    Pick<
-      typeof import("./gates/view-names.ts"),
-      | "VIEW_ABOUT_ME_PAGE"
-      | "VIEW_DECISIONS_DIR"
-      | "VIEW_DECISIONS_PAGE"
-      | "VIEW_HISTORY_DIR"
-      | "VIEW_PROJECTS_DIR"
-      | "VIEW_PULSE_PAGE"
-      | "VIEW_REPORTS_DIR"
-      | "VIEW_RULES_PAGE"
-      | "VIEW_SOURCES_DIR"
-      | "VIEW_TOPIC_ARCHIVE_PAGE"
-      | "VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED"
-      | "VIEW_TOPIC_PAGE"
-    >,
-    Pick<
-      typeof import("./gates/view-paths.ts"),
-      | "RESERVED_DEVICE_NAME_RE"
-      | "isRetiringPageShape"
-      | "isTopicArchivePage"
-      | "isTopicMainPage"
-      | "pageFileInside"
-      | "retiringPageFile"
-      | "topicPageNames"
-    >,
     Pick<typeof import("./preference-provenance.ts"), "resolvePreferenceProvenance">,
     Pick<
       typeof import("./signal-archive.ts"),
@@ -496,6 +471,13 @@ export interface RulesPreferenceTextGroup extends Pick<
   typeof import("./preference-body.ts"),
   "preferencePageBody" | "withPreferenceProse"
 > {}
+
+/** The personRules read group: what a page about the person reads of the rule subjects. */
+export interface RulesPersonRulesGroup extends Pick<
+  typeof import("./rule-subject.ts"),
+  "PERSON_FACETS" | "foldRuleSubjects" | "heldBackFromAboutMe"
+> {}
+
 /** The dreamPass read group: what a dream pass plans and writes rules with. */
 export interface RulesDreamPassGroup
   extends
@@ -653,6 +635,7 @@ export interface RulesGroups {
   readonly recordReads: RulesRecordReadsGroup;
   readonly pinnedRead: RulesPinnedReadGroup;
   readonly preferenceText: RulesPreferenceTextGroup;
+  readonly personRules: RulesPersonRulesGroup;
   readonly dreamPass: RulesDreamPassGroup;
   readonly dreamScan: RulesDreamScanGroup;
   readonly upkeepScan: RulesUpkeepScanGroup;
@@ -699,6 +682,7 @@ export interface RulesHandle {
   recordReads(): Promise<RulesRecordReadsGroup>;
   pinnedRead(): Promise<RulesPinnedReadGroup>;
   preferenceText(): Promise<RulesPreferenceTextGroup>;
+  personRules(): Promise<RulesPersonRulesGroup>;
   dreamPass(): Promise<RulesDreamPassGroup>;
   dreamScan(): Promise<RulesDreamScanGroup>;
   upkeepScan(): Promise<RulesUpkeepScanGroup>;
@@ -716,8 +700,6 @@ export function openRules(): RulesHandle {
     async facts(): Promise<RulesFactsGroup> {
       const [
         gatesRepairKey,
-        gatesViewNames,
-        gatesViewPaths,
         preferenceProvenance,
         signalArchive,
         trustAssessRuleQuality,
@@ -730,8 +712,6 @@ export function openRules(): RulesHandle {
         activeBudgetPressure,
       ] = await Promise.all([
         import("./gates/repair-key.ts"),
-        import("./gates/view-names.ts"),
-        import("./gates/view-paths.ts"),
         import("./preference-provenance.ts"),
         import("./signal-archive.ts"),
         import("./trust/assess-rule-quality.ts"),
@@ -746,25 +726,6 @@ export function openRules(): RulesHandle {
       return {
         isExempt: gatesRepairKey.isExempt,
         repairKey: gatesRepairKey.repairKey,
-        VIEW_ABOUT_ME_PAGE: gatesViewNames.VIEW_ABOUT_ME_PAGE,
-        VIEW_DECISIONS_DIR: gatesViewNames.VIEW_DECISIONS_DIR,
-        VIEW_DECISIONS_PAGE: gatesViewNames.VIEW_DECISIONS_PAGE,
-        VIEW_HISTORY_DIR: gatesViewNames.VIEW_HISTORY_DIR,
-        VIEW_PROJECTS_DIR: gatesViewNames.VIEW_PROJECTS_DIR,
-        VIEW_PULSE_PAGE: gatesViewNames.VIEW_PULSE_PAGE,
-        VIEW_REPORTS_DIR: gatesViewNames.VIEW_REPORTS_DIR,
-        VIEW_RULES_PAGE: gatesViewNames.VIEW_RULES_PAGE,
-        VIEW_SOURCES_DIR: gatesViewNames.VIEW_SOURCES_DIR,
-        VIEW_TOPIC_ARCHIVE_PAGE: gatesViewNames.VIEW_TOPIC_ARCHIVE_PAGE,
-        VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED: gatesViewNames.VIEW_TOPIC_ARCHIVE_SUFFIX_SPACED,
-        VIEW_TOPIC_PAGE: gatesViewNames.VIEW_TOPIC_PAGE,
-        RESERVED_DEVICE_NAME_RE: gatesViewPaths.RESERVED_DEVICE_NAME_RE,
-        isRetiringPageShape: gatesViewPaths.isRetiringPageShape,
-        isTopicArchivePage: gatesViewPaths.isTopicArchivePage,
-        isTopicMainPage: gatesViewPaths.isTopicMainPage,
-        pageFileInside: gatesViewPaths.pageFileInside,
-        retiringPageFile: gatesViewPaths.retiringPageFile,
-        topicPageNames: gatesViewPaths.topicPageNames,
         resolvePreferenceProvenance: preferenceProvenance.resolvePreferenceProvenance,
         archiveEnabled: signalArchive.archiveEnabled,
         planSignalArchive: signalArchive.planSignalArchive,
@@ -1292,6 +1253,14 @@ export function openRules(): RulesHandle {
     async pinnedRead(): Promise<RulesPinnedReadGroup> {
       const preference = await import("./preference.ts");
       return { parsePinned: preference.parsePinned };
+    },
+    async personRules(): Promise<RulesPersonRulesGroup> {
+      const ruleSubject = await import("./rule-subject.ts");
+      return {
+        PERSON_FACETS: ruleSubject.PERSON_FACETS,
+        foldRuleSubjects: ruleSubject.foldRuleSubjects,
+        heldBackFromAboutMe: ruleSubject.heldBackFromAboutMe,
+      };
     },
     async dreamPass(): Promise<RulesDreamPassGroup> {
       const [

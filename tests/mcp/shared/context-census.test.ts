@@ -31,10 +31,7 @@ import { lexCode } from "../../helpers/source-lexer.ts";
 /** Raw `process.env` reads per file (code only, comments and strings excluded). */
 const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/delivery/agent-context/config.ts": 1,
-  "src/core/board/dream-reads.ts": 2,
-  "src/core/board/machine-settings.ts": 2,
   "src/core/pages/opener.ts": 1,
-  "src/core/board/show.ts": 1,
   "src/core/audit/attestation/signing.ts": 1,
   "src/core/brain/checkpoint-store.ts": 1,
   "src/core/brain/dedup-index-cache.ts": 1,
@@ -47,7 +44,7 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/runtime/owner-acl.ts": 1,
   "src/core/runtime/secret-invocation.ts": 1,
   "src/core/brain/session-lifecycle.ts": 1,
-  "src/core/brain/sessions/discover.ts": 2,
+  "src/core/brain/sessions/discover.ts": 1,
   "src/core/snapshots/snapshot.ts": 5,
   "src/core/brain/sync-lockfile.ts": 1,
   "src/core/runtime/markdown-neutralize-mode.ts": 1,
@@ -68,13 +65,15 @@ const RAW_ENV_READS: Readonly<Record<string, number>> = {
   "src/core/install/integrations.ts": 1,
   "src/core/install/ownership-measure.ts": 3,
   "src/core/install/payload.ts": 1,
+  // The start of the pulse board's dispatcher and the environment the board
+  // is given: both read it at the call, which the shared process routes.
+  "src/core/maintenance/detached-launcher.ts": 1,
+  "src/core/maintenance/pulse-operations.ts": 1,
   "src/core/maintenance/ensure-current.ts": 1,
   "src/core/maintenance/o2b-command.ts": 3,
   "src/core/project-history/partner/codegraph.ts": 1,
   "src/core/runtime/platform-dirs.ts": 1,
   "src/core/runtime/run-program.ts": 1,
-  "src/core/pulse/handler.ts": 1,
-  "src/core/pulse/trigger.ts": 1,
   "src/core/pages/pulse/watch.ts": 1,
   "src/core/reliability/command-bridge.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,

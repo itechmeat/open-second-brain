@@ -78,6 +78,8 @@
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/semantics-backfill.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/session-checkpoint.ts","target":"src/core/rules/signal.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/read.ts"}
+{"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/board/session-paths.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/dream-transcript.ts"}
 {"rule":"D1","file":"src/core/brain/session-lifecycle.ts","target":"src/core/brain/sessions/head.ts"}

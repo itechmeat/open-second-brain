@@ -11,37 +11,26 @@
  */
 
 import { DAY_MS } from "../store/constants.ts";
-import { VIEW_RENDER_KIND } from "../board/constants.ts";
-import {
-  VIEW_TOPICS_DIR,
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_RELEASED_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-} from "../topics/constants.ts";
 
 export { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../paths/index.ts";
 
-export {
-  RESERVED_DEVICE_NAME_RE,
-  VIEW_CLAIM_SEEN_FILE,
-  VIEW_PAGE_EXT,
-  VIEW_RENDER_LOCK,
-  VIEW_STATE_DIR,
-  VIEW_TOPIC_ARCHIVE_SUFFIX,
-  VIEW_TOPICS_DIR,
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_RELEASED_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-} from "../topics/constants.ts";
 export {
   VIEW_BOARD_BASE,
   VIEW_BOARD_CARDS_DIR,
   VIEW_BOARD_PAGE,
   VIEW_BOARD_PREFIX,
   VIEW_BOARD_PROJECTS_DIR,
-  VIEW_RENDER_KIND,
-  VIEW_TEMP_PREFIX,
-} from "../board/constants.ts";
+} from "../paths/index.ts";
+
+/** Log stream: one page written, with its checksum and its merge base. */
+export const VIEW_RENDER_KIND = "view-render";
+
+/**
+ * Prefix of the view writer's own short-lived files in the view folder: the
+ * new page before its rename and the replaced page right after it. A sync
+ * setup should ignore names that start with it.
+ */
+export const VIEW_TEMP_PREFIX = ".o2b-view-";
 
 export {
   VIEW_DEFAULT_DIR,
@@ -50,16 +39,20 @@ export {
 } from "../paths/index.ts";
 
 import {
+  VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_DIR,
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../rules/gates/view-names.ts";
+} from "../paths/index.ts";
 
 export {
   LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_PAGE_EXT,
+  VIEW_STATE_DIR,
+  VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_PAGE,
@@ -72,7 +65,7 @@ export {
   VIEW_PROJECTS_DIR,
   VIEW_REPORTS_DIR,
   VIEW_SOURCES_DIR,
-} from "../rules/gates/view-names.ts";
+} from "../paths/index.ts";
 
 /** The pages whose rule lines are the rules themselves: an edit there changes the rule. */
 export const VIEW_RULE_PAGES: ReadonlySet<string> = new Set([VIEW_ABOUT_ME_PAGE, VIEW_RULES_PAGE]);
@@ -114,11 +107,11 @@ export const VIEW_CORRECTION_KIND = "view-correction";
 /** Events stream: a line the user added to a page. */
 export const VIEW_ADDITION_KIND = "view-addition";
 
-/** Every record kind the human view defines; FORMAT.md documents each. */
+/**
+ * Every record kind the human view defines beside the three of the view
+ * writer, which the topics hold; FORMAT.md documents each.
+ */
 export const VIEW_RECORD_KINDS = Object.freeze([
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-  VIEW_WRITER_RELEASED_KIND,
   VIEW_RENDER_KIND,
   VIEW_PASS_KIND,
   VIEW_REPLACED_KIND,
@@ -141,6 +134,13 @@ export const VIEW_RENDER_ATTEMPTS = 5;
 
 /** Device-local subdirectory of render intents (a page renamed, its record not yet written). */
 export const VIEW_INTENT_DIR = "intents";
+
+/**
+ * Device-local folder, under {@link VIEW_STATE_DIR}, of the private edits
+ * this machine can neither store nor put back on their page. Nothing reads
+ * or removes them: they are the owner's.
+ */
+export const VIEW_HELD_EDITS_DIR = "held-edits";
 /** Device-local file: the stats of the pages as the writer last left them. */
 export const VIEW_PAGE_STATS_FILE = "page-stats.json";
 /** Device-local file: when the last automatic pass (a hook) started. */

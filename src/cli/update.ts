@@ -55,6 +55,7 @@
  * exit code.
  */
 
+import { MissingOperationError } from "../core/paths/index.ts";
 import { parseFlags } from "./argparse.ts";
 import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
 import {
@@ -289,16 +290,18 @@ async function cliLinksStep(): Promise<CliLinksReport> {
  */
 async function startWatchAgain(configPath: string): Promise<number | null> {
   try {
-    const { openPulseStore } = await import("../core/pulse/handler.ts");
+    const { openPulseStore } = await (await import("../core/pulse/index.ts")).openPulse().call();
     const { spawnPulseWatch } = await import("../core/pages/pulse/watch.ts");
-    const { PULSE_VIEW_OPERATIONS } = await import("../core/maintenance/pulse-operations.ts");
-    const opened = openPulseStore(configPath);
+    const { PULSE_HOST_FACTS } = await import("../core/maintenance/pulse-operations.ts");
+    const { HOST_PULSE_LAUNCH } = await import("../core/maintenance/detached-launcher.ts");
+    const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
     if (opened.store === null) return null;
     // As the shared process that ran it, whatever this shell's switch says.
-    return spawnPulseWatch(opened.store, configPath, PULSE_VIEW_OPERATIONS.launch, {
+    return spawnPulseWatch(opened.store, configPath, HOST_PULSE_LAUNCH, {
       shared: true,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) process.stderr.write(`warning: ${err.message}\n`);
     return null;
   }
 }
@@ -373,7 +376,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   // The pulse board watch service's unit and its older service (designs
   // D10.1 and D7.6): the ownership and version checks before any change to
   // an existing unit, then the upkeep, then the restart.
-  const watch = pulseWatchUpkeepOnMachine({
+  const watch = await pulseWatchUpkeepOnMachine({
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     dryRun: args.dryRun,
     running: OPEN_SECOND_BRAIN_VERSION,

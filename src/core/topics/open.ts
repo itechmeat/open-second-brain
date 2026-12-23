@@ -57,6 +57,52 @@ export interface TopicsTitlesGroup extends Pick<
   "isDecisionPageInput" | "pageReadComplete" | "privateDecisionTitlesOf"
 > {}
 
+/** The group `fold`: the fold of topic records, for a synchronous caller that reads them itself. */
+export interface TopicsFoldGroup extends Pick<typeof import("./fold.ts"), "foldTopics"> {}
+
+/** The group `reads`: the topics of a store, for a synchronous caller. */
+export interface TopicsReadsGroup extends Pick<
+  typeof import("./read.ts"),
+  "readTopics" | "readTopicsOf"
+> {}
+
+/** The group `writes`: what a caller that completes a milestone writes and is refused with. */
+export interface TopicsWritesGroup
+  extends
+    Pick<typeof import("./records.ts"), "topicBodyRejection">,
+    Pick<typeof import("./write.ts"), "topicsUnreadable" | "writeTopicEvents"> {}
+
+/** The group `pages`: what a rendered page reads of the topics, and the check of a record an edit makes. */
+export interface TopicsPagesGroup
+  extends
+    Pick<typeof import("./candidates.ts"), "topicCandidates">,
+    Pick<typeof import("./decision-titles.ts"), "decisionEventTitle" | "decisionTitlesOfCatchUp">,
+    Pick<typeof import("./held-decisions.ts"), "isDecisionEvent" | "withHeldDecisions">,
+    Pick<typeof import("./held-records.ts"), "heldRecordCounts" | "heldRecordIds">,
+    Pick<typeof import("./records.ts"), "isTopicRecordKind" | "topicBodyRejection">,
+    Pick<
+      typeof import("./topic-names.ts"),
+      "projectHubNames" | "renderedTopics" | "topicArchivePath" | "topicFolders" | "topicPagePath"
+    > {}
+
+/** The group `show`: one topic as stored, for the caller that renders its page. */
+export interface TopicsShowGroup extends Pick<typeof import("./actions.ts"), "runTopicShow"> {}
+
+/** The group `viewWriter`: which device holds the role of the view writer, and its records. */
+export interface TopicsViewWriterGroup extends Pick<
+  typeof import("./writer-state.ts"),
+  | "VIEW_WRITER_KINDS"
+  | "appendSetting"
+  | "assertClockShape"
+  | "claimSeen"
+  | "claimSettled"
+  | "foldViewWriter"
+  | "pendingTarget"
+  | "readViewWriter"
+  | "releaseIfRequested"
+  | "renderLockTarget"
+> {}
+
 /** The groups of the handle by name. */
 export interface TopicsGroups {
   readonly actions: TopicsActionsGroup;
@@ -66,6 +112,12 @@ export interface TopicsGroups {
   readonly step: TopicsStepGroup;
   readonly work: TopicsWorkGroup;
   readonly titles: TopicsTitlesGroup;
+  readonly fold: TopicsFoldGroup;
+  readonly pages: TopicsPagesGroup;
+  readonly show: TopicsShowGroup;
+  readonly reads: TopicsReadsGroup;
+  readonly writes: TopicsWritesGroup;
+  readonly viewWriter: TopicsViewWriterGroup;
 }
 
 /** The name of a group of the handle. */
@@ -87,6 +139,12 @@ export interface TopicsHandle {
   step(): Promise<TopicsStepGroup>;
   work(): Promise<TopicsWorkGroup>;
   titles(): Promise<TopicsTitlesGroup>;
+  fold(): Promise<TopicsFoldGroup>;
+  pages(): Promise<TopicsPagesGroup>;
+  show(): Promise<TopicsShowGroup>;
+  reads(): Promise<TopicsReadsGroup>;
+  writes(): Promise<TopicsWritesGroup>;
+  viewWriter(): Promise<TopicsViewWriterGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends TopicsGroupName>(...names: ReadonlyArray<K>): Promise<TopicsGroupsOf<K>>;
 }
@@ -152,6 +210,75 @@ export function openTopics(): TopicsHandle {
         isDecisionPageInput: decisionTitles.isDecisionPageInput,
         pageReadComplete: decisionTitles.pageReadComplete,
         privateDecisionTitlesOf: decisionTitles.privateDecisionTitlesOf,
+      };
+    },
+    async fold(): Promise<TopicsFoldGroup> {
+      const fold = await import("./fold.ts");
+      return {
+        foldTopics: fold.foldTopics,
+      };
+    },
+    async pages(): Promise<TopicsPagesGroup> {
+      const [candidates, decisionTitles, heldDecisions, heldRecords, records, topicNames] =
+        await Promise.all([
+          import("./candidates.ts"),
+          import("./decision-titles.ts"),
+          import("./held-decisions.ts"),
+          import("./held-records.ts"),
+          import("./records.ts"),
+          import("./topic-names.ts"),
+        ]);
+      return {
+        topicCandidates: candidates.topicCandidates,
+        decisionEventTitle: decisionTitles.decisionEventTitle,
+        decisionTitlesOfCatchUp: decisionTitles.decisionTitlesOfCatchUp,
+        isDecisionEvent: heldDecisions.isDecisionEvent,
+        withHeldDecisions: heldDecisions.withHeldDecisions,
+        heldRecordCounts: heldRecords.heldRecordCounts,
+        heldRecordIds: heldRecords.heldRecordIds,
+        isTopicRecordKind: records.isTopicRecordKind,
+        topicBodyRejection: records.topicBodyRejection,
+        projectHubNames: topicNames.projectHubNames,
+        renderedTopics: topicNames.renderedTopics,
+        topicArchivePath: topicNames.topicArchivePath,
+        topicFolders: topicNames.topicFolders,
+        topicPagePath: topicNames.topicPagePath,
+      };
+    },
+    async show(): Promise<TopicsShowGroup> {
+      const actions = await import("./actions.ts");
+      return {
+        runTopicShow: actions.runTopicShow,
+      };
+    },
+    async reads(): Promise<TopicsReadsGroup> {
+      const read = await import("./read.ts");
+      return {
+        readTopics: read.readTopics,
+        readTopicsOf: read.readTopicsOf,
+      };
+    },
+    async writes(): Promise<TopicsWritesGroup> {
+      const [records, write] = await Promise.all([import("./records.ts"), import("./write.ts")]);
+      return {
+        topicBodyRejection: records.topicBodyRejection,
+        topicsUnreadable: write.topicsUnreadable,
+        writeTopicEvents: write.writeTopicEvents,
+      };
+    },
+    async viewWriter(): Promise<TopicsViewWriterGroup> {
+      const writerState = await import("./writer-state.ts");
+      return {
+        VIEW_WRITER_KINDS: writerState.VIEW_WRITER_KINDS,
+        appendSetting: writerState.appendSetting,
+        assertClockShape: writerState.assertClockShape,
+        claimSeen: writerState.claimSeen,
+        claimSettled: writerState.claimSettled,
+        foldViewWriter: writerState.foldViewWriter,
+        pendingTarget: writerState.pendingTarget,
+        readViewWriter: writerState.readViewWriter,
+        releaseIfRequested: writerState.releaseIfRequested,
+        renderLockTarget: writerState.renderLockTarget,
       };
     },
     async groups<K extends TopicsGroupName>(

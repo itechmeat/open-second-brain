@@ -61,7 +61,11 @@ export interface UpkeepDreamStepsGroup
   extends
     Pick<
       typeof import("./maintenance/dream-pass-steps.ts"),
-      "dreamPassHost" | "dreamPassHostAtStart" | "dreamPassHostFor"
+      | "boardDreamInputs"
+      | "dreamPassHost"
+      | "dreamPassHostAtStart"
+      | "dreamPassHostFor"
+      | "openDreamPassGroups"
     >,
     Pick<typeof import("./heal-run.ts"), "runHealEnrichment"> {}
 
@@ -323,9 +327,11 @@ export function openUpkeep(): UpkeepHandle {
         import("./heal-run.ts"),
       ]);
       return {
+        boardDreamInputs: dreamPassSteps.boardDreamInputs,
         dreamPassHost: dreamPassSteps.dreamPassHost,
         dreamPassHostAtStart: dreamPassSteps.dreamPassHostAtStart,
         dreamPassHostFor: dreamPassSteps.dreamPassHostFor,
+        openDreamPassGroups: dreamPassSteps.openDreamPassGroups,
         runHealEnrichment: healRun.runHealEnrichment,
       };
     },

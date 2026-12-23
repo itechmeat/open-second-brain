@@ -109,15 +109,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 486,
+    pin: 482,
     base: 647,
-    decisionPin: 500,
+    decisionPin: 496,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 486,
+    pin: 482,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -126,7 +126,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 501,
+    pin: 495,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -138,7 +138,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 482,
+    pin: 478,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -180,7 +180,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     env: { OPEN_SECOND_BRAIN_COUNTERPARTY_BRIEF_ENABLED: "true" },
     reaches: "src/core/commitments/counterparty-brief.ts",
   },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 359, base: 533 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 292, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 84, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 14, base: 84 },
   {
@@ -230,7 +230,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "backlog-nudge",
     event: "SessionStart",
-    pin: 294,
+    pin: 292,
     base: 294,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_BACKLOG_NUDGE_ENABLED: "true" },
@@ -238,7 +238,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "log-catchup", event: "SessionStart", pin: 221, base: 223 },
   { name: "view-render", event: "SessionStart", pin: 457, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 265, base: 511 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 232, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 263, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 80, base: 160 },
   {
@@ -254,7 +254,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     decisionPin: 504,
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 80, base: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 350, base: 525 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 281, base: 525 },
   { name: "gap-promote", event: "SessionEnd", pin: 281, base: 536 },
   {
     name: "gap-promote",

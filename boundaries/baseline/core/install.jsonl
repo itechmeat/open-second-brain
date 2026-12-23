@@ -111,11 +111,9 @@
 {"rule":"D1","file":"tests/core/board/dream-candidates-pointer.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/dream-intake.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/dream-operations.test.ts","target":"src/core/install/board-host.ts"}
-{"rule":"D1","file":"tests/core/board/dream-reads-callers.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/actions.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/capture.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/dream-operations.ts","target":"src/core/install/board-host.ts"}
-{"rule":"D1","file":"tests/core/board/fixtures/dream.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/intake.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/html-session-start.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/board/intake-answer.test.ts","target":"src/core/install/board-host.ts"}
@@ -203,7 +201,6 @@
 {"rule":"D1","file":"tests/core/brain/dream-drafted-visibility.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-expiration-filter.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-modules.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/dream-pass-steps.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-pass-steps.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-phase-refusal.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/dream-progress.test.ts","target":"src/core/install/init.ts"}
@@ -334,7 +331,6 @@
 {"rule":"D1","file":"tests/core/brain/sessions/ambient-withheld.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/detect-head.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/detect-head.test.ts","target":"src/core/install/init.ts"}
-{"rule":"D1","file":"tests/core/brain/sessions/discover-machine-config.test.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/import-io.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/import-mining.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/core/brain/sessions/mining-census.test.ts","target":"src/core/install/init.ts"}
@@ -585,8 +581,6 @@
 {"rule":"D1","file":"tests/e2e/release-1-0-stability.integration.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/e2e/write-time-governance.integration.test.ts","target":"src/core/install/init.ts"}
 {"rule":"D1","file":"tests/helpers/dream-assembly.ts","target":"src/core/install/board-host.ts"}
-{"rule":"D1","file":"tests/helpers/dream-stage.ts","target":"src/core/install/board-host.ts"}
-{"rule":"D1","file":"tests/helpers/dream.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"tests/helpers/host-install-fixture.ts","target":"src/core/install/adapters/all.ts"}
 {"rule":"D1","file":"tests/helpers/host-install-fixture.ts","target":"src/core/install/env.ts"}
 {"rule":"D1","file":"tests/helpers/host-install-fixture.ts","target":"src/core/install/payload.ts"}

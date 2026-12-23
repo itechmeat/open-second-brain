@@ -1,3 +1,4 @@
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * `brain_digest` v0.10.11 — `most_applied` block in Markdown + JSON.
@@ -74,6 +75,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -94,6 +96,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -112,6 +115,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -132,6 +136,7 @@ describe("digest most_applied block — defaults", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -157,6 +162,7 @@ describe("digest most_applied block — custom config", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "json",
@@ -182,6 +188,7 @@ describe("digest most_applied block — custom config", () => {
     const result = renderDigest(
       vault,
       {
+        boardStore: OWN_STORE,
         policy: testRulePolicy,
         storePagesIn,
         format: "markdown",
@@ -208,6 +215,7 @@ describe("digest most_applied block — custom config", () => {
       renderDigest(
         vault,
         {
+          boardStore: OWN_STORE,
           policy: testRulePolicy,
           storePagesIn,
           format: "json",

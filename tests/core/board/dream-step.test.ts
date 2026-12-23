@@ -9,11 +9,14 @@
  * Each test has one store environment; the clock is moved by days from
  * `T0` (`fixtures/dream.ts`).
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import * as expire from "../../../src/core/board/expire.ts";
 import {
   BOARD_STEP_FAILED,
@@ -25,7 +28,10 @@ import { readBoardFold } from "../../../src/core/board/read.ts";
 import { readTriggers, transitionTrigger } from "../../../src/core/commitments/triggers/store.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { countOpens } from "../../helpers/read-counter.ts";
 import { runCli } from "../../helpers/run-cli.ts";
+import { clockFilePath } from "../../../src/core/store/clock-store.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
 import { agentContext, ok, humanContext } from "./fixtures/actions.ts";
 import {
   DAY,
@@ -40,6 +46,9 @@ import {
 } from "./fixtures/dream.ts";
 import { writeClaudeTranscript } from "./fixtures/intake.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
+import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
@@ -66,6 +75,9 @@ const step = (
   over: Partial<Parameters<typeof runBoardDreamStep>[0]> = {},
 ) =>
   runBoardDreamStep({
+    topics: BOARD_TOPICS,
+    dream: TEST_DREAM,
+    boardHost: BOARD_HOST,
     place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
@@ -75,13 +87,13 @@ const step = (
   });
 
 const stateOf = (d: DreamEnv, identity: string): string | null => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)?.state ?? null;
 };
 
 const cardIdOf = (d: DreamEnv, identity: string): string => {
-  const read = readBoardFold(d.e.vault, { store: d.store() });
+  const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
   if ("refused" in read) throw new Error("refused");
   return [...read.fold.cards.values()].find((c) => c.identity === identity)!.id;
 };
@@ -92,6 +104,20 @@ describe("expiry and quiet questions (12.2)", () => {
     const candidate = card(d.e.vault, "Old candidate", { column: "inbox", origin: "candidate" });
     expect(step(d, 31).warnings).toEqual([]);
     expect(stateOf(d, candidate)).toBe("expired");
+  });
+
+  test("a step with nothing to write looks at the store as often for nine cards as for two", () => {
+    const d = setup("o2b-dream-step-looks-");
+    const store = d.store();
+    const looks = (): number =>
+      countOpens("/store.json", () => expect(step(d, 1, { store }).warnings).toEqual([]));
+    for (let i = 0; i < 2; i += 1) card(d.e.vault, `Card ${i}`);
+    looks();
+    const few = looks();
+    for (let i = 2; i < 9; i += 1) card(d.e.vault, `Card ${i}`);
+    looks();
+    expect(few).toBeGreaterThan(0);
+    expect(looks()).toBe(few);
   });
 
   test("a To do card quiet for 31 days gets one quiet proposal, its status unchanged; not asked the next day; after ack only after another full period", () => {
@@ -134,9 +160,11 @@ describe("expiry and quiet questions (12.2)", () => {
     ok(d.e.vault, { action: "ack", id: undone }, humanContext());
     ok(d.e.vault, { action: "undo", id: undone }, humanContext());
     const pending = () =>
-      quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now: onDay(40) }).map(
-        (q) => q.identity,
-      );
+      quietCardQuestions(d.e.vault, {
+        source: OWN_STORE,
+        reach: TRANSPORT_REACH.local,
+        now: onDay(40),
+      }).map((q) => q.identity);
     expect(pending().toSorted()).toEqual([still, undone].toSorted());
     step(d, 41);
     expect(proposals(d.e).length).toBe(6);
@@ -169,7 +197,9 @@ describe("expiry and quiet questions (12.2)", () => {
     const quiet = card(d.e.vault, "Quiet card");
     step(d, 31);
     const now = onDay(31);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.local, now })).toEqual([
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.local, now }),
+    ).toEqual([
       {
         identity: quiet,
         title: "Quiet card",
@@ -178,8 +208,10 @@ describe("expiry and quiet questions (12.2)", () => {
         close: `o2b brain board close ${quiet} --reason cancelled`,
       },
     ]);
-    expect(quietCardQuestions(d.e.vault, { reach: TRANSPORT_REACH.remote, now })).toEqual([]);
-    expect(quietCardQuestions(d.e.vault, { now })).toEqual([]);
+    expect(
+      quietCardQuestions(d.e.vault, { source: OWN_STORE, reach: TRANSPORT_REACH.remote, now }),
+    ).toEqual([]);
+    expect(quietCardQuestions(d.e.vault, { source: OWN_STORE, now })).toEqual([]);
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
@@ -218,7 +250,7 @@ describe("the step works on this device's board only (design L7)", () => {
     rmSync(own, { recursive: true });
     step(d, 31, { reads });
     expect(proposals(d.e)).toEqual([]);
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     expect(read.fold.cards.size).toBe(0);
   });
@@ -237,7 +269,7 @@ describe("relayed quotes are checked against the session's log (design D6.7 item
     expect(proposals(d.e)).toEqual([[cardIdOf(d, missing), "quote-missing"]]);
     expect([stateOf(d, missing), stateOf(d, found)]).toEqual(["todo", "todo"]);
     // The found quote stays relayed: no record of it.
-    const read = readBoardFold(d.e.vault, { store: d.store() });
+    const read = readBoardFold(d.e.vault, { ...BOARD_FOLD, store: d.store() });
     if ("refused" in read) throw new Error("refused");
     const foundCard = [...read.fold.cards.values()].find((c) => c.identity === found)!;
     expect(foundCard.evidence.map((ev) => ev.entry.checked)).toEqual([false]);
@@ -357,6 +389,26 @@ describe("due triggers and fail open (12.2)", () => {
     for (const absent of [name, dir, "Send the signed form", "Return the library books"]) {
       expect({ absent, found: said.includes(absent) }).toEqual({ absent, found: false });
     }
+  });
+
+  test("over a damaged clock the parts that write are named with the damage and the command that ends it, no path of this machine, and no record is written", () => {
+    const d = setup("o2b-dream-step-clock-");
+    card(d.e.vault, "Quiet card");
+    card(d.e.vault, "Old candidate", { column: "inbox", origin: "candidate" });
+    const store = d.store();
+    writeFileSync(clockFilePath(store.deviceStateDir, store.device), "half a clo");
+    const before = treeEntries(d.e.storeRoot);
+    const result = step(d, 31);
+    expect(result.warnings).toEqual(
+      ["expiry", "quiet"].map((part) => ({
+        code: BOARD_STEP_FAILED,
+        message:
+          `the board's ${part} step wrote nothing: the saved clock of this device is damaged; ` +
+          "run `o2b store clock restore`",
+      })),
+    );
+    expect(JSON.stringify(result)).not.toContain(store.deviceStateDir);
+    expect(treeEntries(d.e.storeRoot)).toEqual(before);
   });
 
   test("when the first part throws an error quoting a transcript line, the later parts still run and the warning names the part and quotes nothing", () => {

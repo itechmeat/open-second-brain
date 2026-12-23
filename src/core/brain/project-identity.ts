@@ -76,6 +76,9 @@ export interface ProjectIdentityOptions {
   readonly tempRoots?: ReadonlyArray<string>;
 }
 
+/** The temp roots of this process's system. */
+export const systemTempRoots = (): ReadonlyArray<string> => [tmpdir(), "/tmp", "/var/tmp"];
+
 /** The largest git `config` read, in bytes. */
 const CONFIG_MAX_BYTES = 256 * 1024;
 
@@ -306,7 +309,7 @@ export function refusedFolder(
   const path = real(folder);
   if (dirname(path) === path) return true;
   if (samePath(path, options.homeDir ?? homedir())) return true;
-  const temps = options.tempRoots ?? [tmpdir(), "/tmp", "/var/tmp"];
+  const temps = options.tempRoots ?? systemTempRoots();
   if (temps.some((t) => samePath(path, t))) return true;
   return vault !== null && isPathInside(path, real(vault), process.platform);
 }

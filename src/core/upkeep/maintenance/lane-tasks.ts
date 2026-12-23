@@ -22,9 +22,8 @@ import {
   type DreamProcess,
 } from "../../dream/index.ts";
 import type { DreamHostAtStart } from "./dream-pass-steps.ts";
-import "../../board/dream-operations.ts";
 import { openTopics } from "../../topics/index.ts";
-import { readBoardDreamLogs } from "../../board/dream-reads.ts";
+import { openBoard, type BoardStoreSource } from "../../board/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
@@ -85,6 +84,8 @@ export interface LaneTaskBuildOptions {
   readonly o2bCommand: () => ReadonlyArray<string>;
   /** The board host the dream task's front door reads with, before the pass. */
   readonly boardHost: BoardHost;
+  /** The store of the board under the configuration of the lane. */
+  readonly boardSource: BoardStoreSource;
   /**
    * The host steps and heal operation the live dream task hands the pass.
    * `checked` is checked before the model work. `load` is called when the
@@ -249,10 +250,12 @@ export function buildLaneTasks(
           isDreamStop,
           loadDreamOperations,
           loadDreamStatusOperations,
+          readDreamWork,
           recordDreamOutcome,
           requireDreamOutcome,
           requireDreamPass,
-        } = await openDream().groups("operations", "owner", "pass", "run");
+        } = await openDream().groups("operations", "owner", "pass", "queue", "run");
+        const { readBoardDreamLogs } = await openBoard().dreamLogs();
         // The dream owner gate before the model work (design D2): on a device
         // that is not the owner the task is skipped with the reason, asks no
         // model, and the lane's other tasks run.
@@ -313,7 +316,11 @@ export function buildLaneTasks(
                 });
           // The board's reads of this machine's session logs (bounded, never throws; change task-board).
           const boardReads =
-            (await readBoardDreamLogs(vault, { boardHost: opts.boardHost })) ?? undefined;
+            (await readBoardDreamLogs(vault, {
+              boardHost: opts.boardHost,
+              source: opts.boardSource,
+              dream: { readDreamWork },
+            })) ?? undefined;
           try {
             const dreamHost = await opts.dreamHost.load(topicOperations);
             dream(

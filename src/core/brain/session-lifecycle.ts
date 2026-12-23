@@ -24,6 +24,7 @@ import { basename, isAbsolute, join } from "node:path";
 import { delegatedAgentName } from "../agent-identity.ts";
 import { boardHeld, boardStillHeld, configuredBoardStore } from "../board/read.ts";
 import { recordSessionTranscriptPath } from "../board/session-paths.ts";
+import { boardStoreLook } from "../maintenance/board-store.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { appendLogEvent } from "./log.ts";
 import { SESSION_LIFECYCLE_AUDIT_DIR } from "./audit-dirs.ts";
@@ -822,7 +823,7 @@ async function captureEvent(
     isAbsolute(normalized.transcriptPath)
   ) {
     try {
-      const store = configuredBoardStore();
+      const store = configuredBoardStore(boardStoreLook(opts.configPath));
       if (store !== null && boardHeld(store)) {
         // Under the index's lock the board is asked again before the
         // rename, from the disk (the handle above names the partitions it

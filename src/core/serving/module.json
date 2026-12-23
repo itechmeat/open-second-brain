@@ -1,7 +1,14 @@
 {
   "layer": "host",
   "tier": 1,
-  "allow": ["core/brain/secrets", "core/install", "core/paths", "core/rules", "core/text"],
+  "allow": [
+    "core/brain/secrets",
+    "core/install",
+    "core/paths",
+    "core/pulse",
+    "core/rules",
+    "core/text"
+  ],
   "exceptions": [
     {
       "imports": "core/config.ts",
@@ -54,14 +61,6 @@
     {
       "imports": "core/project-history/git/reader.ts",
       "until": "core/project-history claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/handler.ts",
-      "until": "core/pulse claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/pulse/snapshot.ts",
-      "until": "core/pulse claims this file and the import uses its door"
     },
     {
       "imports": "core/runtime/connection-context.ts",

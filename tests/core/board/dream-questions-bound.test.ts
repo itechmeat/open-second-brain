@@ -8,6 +8,7 @@
  * scan ledger, where the next pass goes on; a board with no more pairs
  * than that examines every pair, the oldest first, as before.
  */
+import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
@@ -21,6 +22,7 @@ import { BOARD_SAME_PAIRS_PER_PASS } from "../../../src/core/board/constants.ts"
 import { readScanLedger } from "../../../src/core/board/scan-ledger.ts";
 import { cardCreate, writeBoard } from "./fixtures/projection.ts";
 import { SAME, itemsOf, opsEnv, type OpsEnv } from "./fixtures/dream-operations.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 
 let env: OpsEnv | undefined;
 afterEach(() => {
@@ -62,10 +64,16 @@ describe("the place is kept in this device's scan ledger", () => {
       ),
     ).flat();
     for (let i = 0; i < writes.length; i += 100) writeBoard(e.d.e.vault, writes.slice(i, i + 100));
-    const pairs = sameSubjects(readLocal(e.store()).fold.cards.values());
+    const pairs = sameSubjects(readLocal(e.store(), BOARD_TOPICS.foldTopics).fold.cards.values());
     expect(pairs.length).toBe(many);
     expect(
-      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }).produced,
+      offerBoardQuestions({
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        store: e.store(),
+      }).produced,
     ).toBe(20);
     // The pass stopped at the open bound: its place is the twentieth pair, the oldest first.
     expect(readScanLedger(e.store().storeId).sameAfter).toBe(pairs[19]);
@@ -79,7 +87,13 @@ describe("the place is kept in this device's scan ledger", () => {
       cardCreate("check zqa zqb zqc", { project: "app" }),
     ]);
     expect(
-      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }).produced,
+      offerBoardQuestions({
+        topics: BOARD_TOPICS,
+        dream: TEST_DREAM,
+        place: testPlace(),
+        vault: e.d.e.vault,
+        store: e.store(),
+      }).produced,
     ).toBe(1);
     expect(readScanLedger(e.store().storeId).sameAfter).toBeUndefined();
   });

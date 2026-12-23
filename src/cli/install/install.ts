@@ -546,7 +546,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
   // that names its config with --config leaves the unit alone.
   const unitPlan = args.configExplicit
     ? { step: null, note: `pulse watch service: ${PULSE_WATCH_UNIT_LEFT_FOR_CONFIG}` }
-    : planPulseWatchUnit(args.config);
+    : await planPulseWatchUnit(args.config);
   const renderedPlan: InstallPlan = {
     ...withInstruction,
     steps: [...withInstruction.steps, ...(unitPlan.step === null ? [] : [unitPlan.step])],
@@ -637,7 +637,7 @@ async function runTarget(args: ParsedInstallArgs): Promise<number> {
     // dry run writes and runs nothing.
     const watchUnit = args.configExplicit
       ? pulseWatchUnitLeftAlone()
-      : pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
+      : await pulseWatchUnitUpkeep({ configPath: args.config, dryRun: opts.dryRun });
     // An apply that returned changed the machine, so the close fires
     // unconditionally here - unlike verify, where exit 0 also covers a
     // runtime nobody installed.

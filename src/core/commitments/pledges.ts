@@ -71,7 +71,11 @@ import {
   validateIsoDate,
   BRAIN_PLEDGES_REL,
 } from "../brain/paths.ts";
-import { remoteDenyVisibilityTokens, strictestVisibilityOf } from "../paths/index.ts";
+import {
+  remoteDenyVisibilityTokens,
+  strictestVisibilityOf,
+  withConfigFile,
+} from "../paths/index.ts";
 import { PROMISED_TO_RELATION } from "../graph/relation-vocab.ts";
 import { isoDate, isoSecond } from "../brain/time.ts";
 import {
@@ -174,6 +178,8 @@ export interface FulfillPledgeInput {
    * with the `no pledge` error an absent page gets, naming the same slug.
    */
   readonly readable?: (rel: string) => boolean;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 export interface RemovePledgeInput {
@@ -879,6 +885,10 @@ export function addPledge(vault: string, input: AddPledgeInput): PledgePage {
 
 /** Stamp a pledge fulfilled. A one-off stays stamped: a second stamp refuses. */
 export function fulfillPledge(vault: string, input: FulfillPledgeInput): PledgePage {
+  return withConfigFile(input.configPath, () => fulfillUnderConfig(vault, input));
+}
+
+function fulfillUnderConfig(vault: string, input: FulfillPledgeInput): PledgePage {
   // Lane write guard: the vault identity guard on an unswitched machine,
   // the store identity check on a store-only one (design D14 item 13).
   assertLaneWrite(vault);
@@ -972,6 +982,8 @@ export interface ListPledgesInput {
    * refuses is never parsed, so it spends no budget.
    */
   readonly scanCap?: number;
+  /** The machine config this call reads and writes under; the running operation's when absent. */
+  readonly configPath?: string;
 }
 
 /**
@@ -983,6 +995,10 @@ export interface ListPledgesInput {
  * with the number of pledge pages on disk.
  */
 export function listPledges(vault: string, input: ListPledgesInput): ReadonlyArray<PledgeListItem> {
+  return withConfigFile(input.configPath, () => listUnderConfig(vault, input));
+}
+
+function listUnderConfig(vault: string, input: ListPledgesInput): ReadonlyArray<PledgeListItem> {
   const dir = pledgesDir(vault);
   if (!lanePageExists(vault, dir)) return [];
   const today = isoDate(input.now);

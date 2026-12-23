@@ -16,6 +16,7 @@ import * as fs from "node:fs";
 import { chmodSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { OWN_STORE } from "../../helpers/own-store.ts";
 import { captureHealth } from "../../../src/core/board/capture-health.ts";
 import { BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
@@ -54,7 +55,7 @@ function setup(prefix: string, options: Parameters<typeof makeStoreEnv>[1] = {})
 }
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-const local = (now = new Date()) => ({ reach: TRANSPORT_REACH.local, now });
+const local = (now = new Date()) => ({ source: OWN_STORE, reach: TRANSPORT_REACH.local, now });
 
 /** One capture of a next step titled with the marker, `ago` ms before now. */
 function captureAgo(ago: number, title = `${MARKER} ship the beta`): number {
@@ -226,7 +227,11 @@ describe("capture health (WP10 10.4)", () => {
     let calls: number[];
     try {
       answers = [
-        captureHealth(e.vault, { reach: TRANSPORT_REACH.remote, now: new Date() }),
+        captureHealth(e.vault, {
+          source: OWN_STORE,
+          reach: TRANSPORT_REACH.remote,
+          now: new Date(),
+        }),
         withPrivateWithheld(true, () => captureHealth(e.vault, local())),
       ];
       calls = [...watched, ...files].map((spy) => spy.mock.calls.length);

@@ -11,6 +11,7 @@
 
 /** The stream every topic record is written to. */
 export const TOPIC_STREAM = "topics" as const;
+export type TopicStream = typeof TOPIC_STREAM;
 
 export const TOPIC_CREATE_KIND = "topic-create";
 export const TOPIC_RENAME_KIND = "topic-rename";
@@ -22,6 +23,7 @@ export const TOPIC_QUESTION_RESOLVED_KIND = "question-resolved";
 export const TOPIC_LOG_KIND = "log-entry";
 export const TOPIC_MILESTONE_KIND = "milestone";
 export const TOPIC_MILESTONE_DONE_KIND = "milestone-done";
+export type TopicMilestoneDoneKind = typeof TOPIC_MILESTONE_DONE_KIND;
 export const TOPIC_ASSIGN_KIND = "assign";
 export const TOPIC_UNASSIGN_KIND = "unassign";
 export const TOPIC_MERGE_KIND = "merge";

@@ -6,9 +6,10 @@
  * module is loaded while a migration writes.
  */
 
-import { ensureBrainStore } from "../core/install/init-store.ts";
+import { openInstall } from "../core/install/index.ts";
 import { claimDreamOwner } from "../core/dream/owner/owner.ts";
-import { claimViewWriter, readViewWriter } from "../core/view/writer.ts";
+import { openTopics } from "../core/topics/index.ts";
+import { openView } from "../core/view/index.ts";
 import { runSelfHealUpgrade } from "../core/maintenance/self-heal-upgrade.ts";
 import {
   handBackDeviceTokens,
@@ -75,11 +76,15 @@ async function settingsImport(): Promise<SettingsImport> {
 
 /** The record every host and entry route hands the migration. */
 export async function storeMigrationHost(): Promise<StoreMigrationHost> {
-  const [copies, settings, preferenceText] = await Promise.all([
-    ownerCopies(),
-    settingsImport(),
-    openRules().preferenceText(),
-  ]);
+  const [copies, settings, preferenceText, { ensureBrainStore }, { claimViewWriter }, role] =
+    await Promise.all([
+      ownerCopies(),
+      settingsImport(),
+      openRules().preferenceText(),
+      openInstall().store(),
+      openView().writer(),
+      openTopics().viewWriter(),
+    ]);
   return {
     ...copies,
     settings,
@@ -88,11 +93,11 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     placeDeviceTokens,
     permissionWarningSink: permissionWarningSinkFor,
     createStore: (options) => {
-      ensureBrainStore({ ...options, claimViewWriter });
+      ensureBrainStore({ ...options, claimViewWriter, viewWriterRole: role });
     },
     runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
-    claimViewWriter: (store, options) => claimViewWriter(store, options),
-    readViewWriter: (store) => readViewWriter(store),
+    claimViewWriter: (store, options) => claimViewWriter(store, { ...options, role }),
+    readViewWriter: (store) => role.readViewWriter(store),
     // The claim takes no operation from a caller, so its check has nothing to miss.
     claimDreamOwner: (store, agent, { check, ...options }) =>
       check === true ? null : claimDreamOwner(store, agent, options),

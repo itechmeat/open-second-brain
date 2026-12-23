@@ -27,7 +27,7 @@
  */
 
 import { compareCodeUnits } from "../store/compare.ts";
-import { TOPIC_PROJECT_SCOPE_PREFIX } from "../topics/constants.ts";
+import { TOPIC_PROJECT_SCOPE_PREFIX } from "../topics/index.ts";
 import type { TopicFold, TopicState } from "../topics/index.ts";
 import { VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT, VIEW_PROJECTS_DIR } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
@@ -41,7 +41,8 @@ import {
   type PageModel,
   type ViewEntry,
 } from "./pages.ts";
-import { lineText, projectHubNames, renderedTopics, topicPagePath } from "./topic-pages.ts";
+import { lineText } from "./topic-pages.ts";
+import type { ViewTopicOperations } from "./ports.ts";
 import type { TopicRef } from "./view-links.ts";
 
 /** How many topics a hub lists per section; the rest are counted. */
@@ -75,9 +76,12 @@ export function scopeProject(scope: string): string | null {
  * to view-relative page, in key order; the names are
  * {@link projectHubNames}'s, which topic pages give way to.
  */
-export function projectHubPages(fold: TopicFold): Map<string, string> {
+export function projectHubPages(
+  fold: TopicFold,
+  topics: Pick<ViewTopicOperations, "projectHubNames">,
+): Map<string, string> {
   const out = new Map<string, string>();
-  for (const [key, name] of projectHubNames(fold)) {
+  for (const [key, name] of topics.projectHubNames(fold)) {
     out.set(key, `${VIEW_PROJECTS_DIR}/${name}${VIEW_PAGE_EXT}`);
   }
   return out;
@@ -123,6 +127,8 @@ function byActivity(a: TopicState, b: TopicState): number {
 }
 
 export interface HubInput {
+  /** What a hub reads of the topics. */
+  readonly topics: Pick<ViewTopicOperations, "renderedTopics" | "topicPagePath">;
   readonly storeId: string;
   readonly fold: TopicFold;
   /** Topic id to its view folder (`topicFolders`). */
@@ -143,7 +149,7 @@ export interface HubInput {
 /** Every project's hub page. */
 export function projectHubPagesOf(input: HubInput): PageModel[] {
   const byProject = new Map<string, TopicState[]>();
-  for (const topic of renderedTopics(input.fold)) {
+  for (const topic of input.topics.renderedTopics(input.fold)) {
     const project = scopeProject(topic.scope);
     if (project === null || !input.hubs.has(project) || !input.folders.has(topic.id)) continue;
     byProject.set(project, [...(byProject.get(project) ?? []), topic]);
@@ -166,7 +172,7 @@ function hubPage(
 ): PageModel {
   const { strings } = input;
   const link = (topic: TopicState): string =>
-    `[${linkLabel(plainText(topic.title))}](${relativeLink(page, topicPagePath(input.folders.get(topic.id)!))})`;
+    `[${linkLabel(plainText(topic.title))}](${relativeLink(page, input.topics.topicPagePath(input.folders.get(topic.id)!))})`;
   const topicLine = (topic: TopicState): PageLine => ({
     key: fixed(`topic:${topic.id}`),
     text: `- ${strings.hubTopicLine(link(topic), strings.topicStatus[topic.status], dayOf(topic.updatedAt))}`,

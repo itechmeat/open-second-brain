@@ -46,7 +46,8 @@ import { createHash } from "node:crypto";
 
 import { privateWithheld } from "../store/caller-reach.ts";
 import { BOARD_COLUMNS, columnLabel } from "../board/constants.ts";
-import { CAPTURE_HEALTH_PLACEHOLDER, facts, type TextItem } from "../board/render-text.ts";
+import type { TextItem } from "../board/index.ts";
+import { CAPTURE_HEALTH_PLACEHOLDER, facts } from "../board/render-text.ts";
 
 /**
  * The page's one script (design D20.3): it reloads the page from its file

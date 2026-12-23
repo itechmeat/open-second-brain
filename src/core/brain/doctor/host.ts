@@ -7,7 +7,7 @@
  */
 
 import type { DreamPlace } from "../../dream/index.ts";
-import type { RulesBlockId } from "../../paths/index.ts";
+import type { RulesBlockId, ViewTarget } from "../../paths/index.ts";
 import type { MigrationSite, SelfHealUpgradeLockHolder } from "../../store-migration/index.ts";
 
 /** What git says about the derived store of a vault. */
@@ -30,6 +30,12 @@ export interface DoctorHost {
   readonly migrationSite: (configPath?: string) => MigrationSite;
   /** This machine by the configuration at `configPath`, as the dream reads it. */
   readonly machinePlace: (configPath?: string) => DreamPlace;
+  /** The folder of the human view of the store at `storeRoot`, or null when none is configured. */
+  readonly resolveViewTarget: (
+    storeRoot: string,
+    configPath?: string,
+    vault?: string | null,
+  ) => ViewTarget | null;
   readonly resolveRecallInjectEnabled: (configPath?: string) => boolean;
   /** Where a warning of a permissions read goes; it reads nothing before the first warning. */
   readonly permissionWarningSinkFor: (

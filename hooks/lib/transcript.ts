@@ -21,7 +21,7 @@
  * since the last user-turn boundary.
  */
 
-import { readRegularText } from "../../src/core/board/regular-file.ts";
+import { readRegularText } from "../../src/core/fs/index.ts";
 
 /** What a tool call returned, as the transcript holds it. */
 export interface ToolResult {

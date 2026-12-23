@@ -12,12 +12,12 @@ import { runTopicAction } from "../../src/core/topics/actions.ts";
 import { attachNoteToTopic, planNoteTopic } from "../../src/core/topics/note-topic.ts";
 import { readTopicReview, renderTopicReview } from "../../src/core/topics/review.ts";
 import { topicReview } from "../helpers/topic-review.ts";
-import { runTopicShowWithPage } from "../../src/core/view/topic-show.ts";
 import { switchDevice } from "../core/brain/store-only/fixtures.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { ask, plan, word } from "../core/topics/fixtures/closed-run.ts";
 import { fileContents } from "../core/topics/fixtures/store-files.ts";
 import { FakeDecisionProvider } from "../helpers/fake-decision-provider.ts";
+import { runTopicShowWithPage } from "../helpers/view-topics.ts";
 
 setDefaultTimeout(60_000);
 

@@ -6,7 +6,7 @@
  *
  *  - **Enumeration** ({@link enumerateSessionLogs}). Every log under the
  *    host roots and adapters `discoverSessions` uses
- *    (`resolveSessionRootsFor`), imported or not, with its path, runtime,
+ *    (`SessionHost.sessionRoots`), imported or not, with its path, runtime,
  *    size, content hash, session id and the working directory the log
  *    records. `discoverSessions` is not changed: it reports coverage, this
  *    walk admits logs to one store. Beside the roots' files, the
@@ -96,30 +96,30 @@ import { SESSION_LIFECYCLE_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { brainDirs } from "../brain/paths.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
 import {
+  type BoardHost,
+  destinationRefusal,
+  readSessionDetectHead,
   requireBoardHost,
   SESSION_ADAPTER_ID,
-  type BoardHost,
   type SessionHost,
+  type SessionRootsContext,
+  type SessionRootView,
 } from "../paths/index.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
-import {
-  realPathKeyLookup,
-  realPathResolver,
-  resolveSessionRootsFor,
-  SESSION_RUNTIME_IDS,
-  type HostContext,
-  type ResolvedSessionRoot,
-  type SessionRuntimeId,
-} from "../runtime/host-facts.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { resolveBoardProject } from "./project-resolver.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import { readBoardFold } from "./read.ts";
-import { hashRegularFile, readRegularHead, readSessionDetectHead } from "./regular-file.ts";
+import {
+  hashRegularFile,
+  readRegularHead,
+  realPathKeyLookup,
+  realPathResolver,
+} from "../fs/index.ts";
 import { readSessionPaths } from "./session-paths.ts";
-import { destinationRefusal } from "./state-destination.ts";
 
 export {
   OFFER_PAYLOAD_MAX_CHARS,
@@ -150,7 +150,8 @@ const FIRST_LINE_MAX_BYTES = 1024 * 1024;
  * offered as Claude Code logs because the index was written from a hook
  * payload and passed the index's checks.
  */
-const LIFECYCLE_ROOT: ResolvedSessionRoot = Object.freeze({
+const LIFECYCLE_ROOT: SessionRootView = Object.freeze({
+  runtime: "claude-code",
   id: "claude-code-projects-lifecycle",
   path: "",
   glob: "*/*.jsonl",
@@ -179,7 +180,7 @@ export interface SessionLog {
    * absent, everything is read at `path`.
    */
   readonly readPath?: string;
-  readonly runtime: SessionRuntimeId;
+  readonly runtime: string;
   readonly size: number;
   /** SHA-256 hex of the log's bytes. */
   readonly hash: string;
@@ -194,14 +195,14 @@ export interface SessionLog {
   readonly projectVia: "linked" | "repository" | null;
 }
 
-export interface EnumerateSessionLogsOptions {
+export interface EnumerateSessionLogsOptions extends BoardTopicFold {
   /** The vault this store serves; `null` on a machine with none. */
   readonly vault: string | null;
   readonly store: StoreHandle;
   /** The machine config file, whose view folder an indexed log must lie outside; omitted, the default one. */
   readonly configPath?: string;
   /** The machine to ask, named by the caller (its home folder and environment). */
-  readonly host: HostContext;
+  readonly host: SessionRootsContext;
   /** The session facts and view target resolution the caller supplies. */
   readonly boardHost: BoardHost;
   /** At most this many logs; {@link SESSION_LOGS_PER_PASS} when absent. */
@@ -248,7 +249,7 @@ export interface SessionLogEnumeration {
 }
 
 /** Every file of `root`'s declared glob, or a read failure (as `discoverSessions` walks). */
-function filesUnder(root: ResolvedSessionRoot): { files: string[]; unreadable: string[] } {
+function filesUnder(root: SessionRootView): { files: string[]; unreadable: string[] } {
   try {
     if (!statSync(root.path).isDirectory()) return { files: [], unreadable: [] };
   } catch {
@@ -309,7 +310,7 @@ const claudeShaped = (o: Record<string, unknown>): boolean =>
  */
 function recorded(
   path: string,
-  root: ResolvedSessionRoot,
+  root: SessionRootView,
   sessions: SessionHost,
 ): { adapter: string | null; cwd: string | null; session: string | null } {
   // Detection decides from the bounded head, read first: a file no shipped
@@ -472,11 +473,21 @@ function indexedFile(
   }
 }
 
+/** What {@link enumerateSessionLogs} asks of the host. */
+export const ENUMERATION_HOST = Object.freeze([
+  "repositoryLayout",
+  "sessions.sessionRoots",
+  "sessions.detectAdapterFromHead",
+  "sessions.readSessionLedger",
+  "sessions.isDreamSessionTranscript",
+  "view.configuredViewTargetDir",
+] as const);
+
 /** See the module docblock. */
 export async function enumerateSessionLogs(
   options: EnumerateSessionLogsOptions,
 ): Promise<SessionLogEnumeration> {
-  const boardHost = requireBoardHost(options.boardHost, "enumerateSessionLogs");
+  const boardHost = requireBoardHost(options.boardHost, "enumerateSessionLogs", ENUMERATION_HOST);
   const sessions = boardHost.sessions;
   const host = options.host;
   const limit = options.limit ?? SESSION_LOGS_PER_PASS;
@@ -485,37 +496,33 @@ export async function enumerateSessionLogs(
     path: string;
     /** Where its bytes are read: `path`, or the real path the index's checks judged. */
     read: string;
-    root: ResolvedSessionRoot;
-    runtime: SessionRuntimeId;
+    root: SessionRootView;
     mtimeMs: number;
     size: number;
     /** What an indexed file's head already recorded when it was checked; `null` until read. */
     recorded: ReturnType<typeof recorded> | null;
   }> = [];
-  for (const runtime of SESSION_RUNTIME_IDS) {
-    for (const root of resolveSessionRootsFor(runtime, host)) {
-      if (root.adapter === null) continue;
-      const scan = filesUnder(root);
-      unreadable.push(...scan.unreadable);
-      for (const path of scan.files) {
-        try {
-          // A regular file only: a FIFO, a socket, a device or a directory is
-          // skipped, a symlink followed only to a regular file (ruling 5).
-          const link = lstatSync(path);
-          const stat = link.isSymbolicLink() ? statSync(path) : link;
-          if (!stat.isFile()) continue;
-          found.push({
-            path,
-            read: path,
-            root,
-            runtime,
-            mtimeMs: stat.mtimeMs,
-            size: stat.size,
-            recorded: null,
-          });
-        } catch (err) {
-          unreadable.push(`${path}: ${err instanceof Error ? err.message : String(err)}`);
-        }
+  for (const root of sessions.sessionRoots(host)) {
+    if (root.adapter === null) continue;
+    const scan = filesUnder(root);
+    unreadable.push(...scan.unreadable);
+    for (const path of scan.files) {
+      try {
+        // A regular file only: a FIFO, a socket, a device or a directory is
+        // skipped, a symlink followed only to a regular file (ruling 5).
+        const link = lstatSync(path);
+        const stat = link.isSymbolicLink() ? statSync(path) : link;
+        if (!stat.isFile()) continue;
+        found.push({
+          path,
+          read: path,
+          root,
+          mtimeMs: stat.mtimeMs,
+          size: stat.size,
+          recorded: null,
+        });
+      } catch (err) {
+        unreadable.push(`${path}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
   }
@@ -593,7 +600,6 @@ export async function enumerateSessionLogs(
       path: checked.real,
       read: checked.real,
       root: LIFECYCLE_ROOT,
-      runtime: "claude-code",
       mtimeMs: checked.stat.mtimeMs,
       size: checked.stat.size,
       recorded: checked.recorded,
@@ -612,7 +618,10 @@ export async function enumerateSessionLogs(
   let heldKeys: ReadonlySet<string> | null = null;
   const heldProject = (key: string): boolean => {
     if (heldKeys === null) {
-      const read = readBoardFold(options.vault, { store: options.store });
+      const read = readBoardFold(options.vault, {
+        store: options.store,
+        foldTopics: options.foldTopics,
+      });
       heldKeys = new Set(
         "refused" in read
           ? []
@@ -700,13 +709,14 @@ export async function enumerateSessionLogs(
         : resolveBoardProject(cwd, options.vault, {
             reach: TRANSPORT_REACH.local,
             homeDir: host.home,
+            boardHost,
             heldProject,
           });
     const project = resolution?.key ?? null;
     return {
       path: file.path,
       ...(file.read !== file.path ? { readPath: file.read } : {}),
-      runtime: file.runtime,
+      runtime: file.root.runtime,
       size: file.size,
       hash,
       session,

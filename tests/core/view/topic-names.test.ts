@@ -8,24 +8,29 @@ import { expect, test } from "bun:test";
 
 import { buildRecord } from "../../../src/core/store/envelope.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
+import * as topicNames from "../../../src/core/topics/constants.ts";
 import { TOPIC_CREATE_KIND } from "../../../src/core/topics/constants.ts";
+import * as paths from "../../../src/core/paths/index.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { isTopicArchivePage, isTopicMainPage } from "../../../src/core/view/page-path.ts";
+import {
+  isTopicArchivePage,
+  isTopicMainPage,
+  RESERVED_DEVICE_NAME_RE,
+} from "../../../src/core/paths/index.ts";
 import { viewAcceptCommand } from "../../../src/core/view/corrections.ts";
 import { linkLabel } from "../../../src/core/view/pages.ts";
-import {
-  projectHubNames,
-  topicArchivePath,
-  topicFolders,
-  topicPagePath,
-} from "../../../src/core/view/topic-pages.ts";
-import { RESERVED_DEVICE_NAME_RE } from "../../../src/core/view/page-path.ts";
 import {
   capitalised,
   codePointsWhere,
   OUTSIDE_LATIN_LETTER,
   wordsOutsideLatin,
 } from "../../helpers/unicode-samples.ts";
+import {
+  projectHubNames,
+  topicArchivePath,
+  topicFolders,
+  topicPagePath,
+} from "../../helpers/view-topics.ts";
 
 const T0 = Date.UTC(2026, 11, 1, 9);
 
@@ -158,4 +163,17 @@ test("a topic's archive never takes a project hub's file name", () => {
   const beta = scoped("Beta notes", "project:beta", 2);
   const folders = topicFolders(foldTopics([hubbed.record, beta.record]));
   expect(nameOf(folders.get(beta.id)!)).toBe("beta-notes");
+});
+
+test("the topics' own copies of the view's file names are the names of the paths door", () => {
+  const door: Readonly<Record<string, unknown>> = paths;
+  const own: Readonly<Record<string, unknown>> = topicNames;
+  const shared = Object.entries(own).filter(([name]) => name.startsWith("VIEW_") && name in door);
+  expect(shared.map(([name]) => name).toSorted()).toEqual([
+    "VIEW_PAGE_EXT",
+    "VIEW_STATE_DIR",
+    "VIEW_TOPICS_DIR",
+    "VIEW_TOPIC_ARCHIVE_SUFFIX",
+  ]);
+  for (const [name, value] of shared) expect([name, value]).toEqual([name, door[name]]);
 });

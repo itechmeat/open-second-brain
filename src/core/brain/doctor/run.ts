@@ -120,11 +120,7 @@ import { laneFolderCollisionCheck, laneIdMisfiledCheck } from "./lane-id-check.t
 import { migrationCheck } from "./migration-check.ts";
 import { boardCheck } from "./board-check.ts";
 import { readableBelowLocal, storeCheck } from "./store-check.ts";
-import {
-  requireDreamAndTopicReads,
-  runStoreSideDoctor,
-  storeSideChecks,
-} from "./store-side-pass.ts";
+import { requireStoreSideReads, runStoreSideDoctor, storeSideChecks } from "./store-side-pass.ts";
 import { configuredStore, lookAtConfiguredStore } from "../../store/read/store-entities.ts";
 import { withVerifiedOnce } from "../../store/verified-prefixes.ts";
 import { configuredVaultMissing, storeOnlyMode } from "../../store/store-only.ts";
@@ -766,6 +762,7 @@ function runArchivedTreePass(
     config,
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -946,6 +943,7 @@ function resolveContext(
     config,
     dbPath: opts.dbPath,
     configPath: opts.configPath,
+    ...(opts.board !== undefined ? { board: opts.board } : {}),
     env: opts.env,
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
     ...(opts.reach !== undefined ? { reach: opts.reach } : {}),
@@ -1166,7 +1164,7 @@ const DOCTOR_READ_FACTS = Object.freeze([
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
   requireDoctorMembers(policy, consumer);
   // Last: these two ask an operation of the policy for the members behind it.
-  requireDreamAndTopicReads(policy, consumer);
+  requireStoreSideReads(policy, consumer);
   policy.requireDreamScanOperations(policy, consumer);
 }
 
@@ -1203,6 +1201,7 @@ const DOCTOR_HOST_MEMBERS = Object.freeze([
   "resolveAgentName",
   "resolveAutoLegacyRemoval",
   "machinePlace",
+  "resolveViewTarget",
   "migrationSite",
   "resolveRecallInjectEnabled",
   "permissionWarningSinkFor",

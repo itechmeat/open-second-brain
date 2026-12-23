@@ -53,7 +53,7 @@ import {
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import { bindTestDreamOwner } from "../../helpers/closed-answers.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";

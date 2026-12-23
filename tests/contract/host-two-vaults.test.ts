@@ -72,12 +72,17 @@ describe("two brains in one process", () => {
       process.env["VAULT_DIR"] = second.vault;
       process.env["OPEN_SECOND_BRAIN_CONFIG"] = join(base, "second", "config.yaml");
       process.env["OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE"] = "minimal";
-      // Built now: an environment built before the change could not have read it.
-      first = hostRun(join(base, "first"), ["mcp_tool_profile: recall"]);
+      // Built now, with the variables a command started in this process inherits.
+      const inherited = Object.fromEntries(NAMED.map((name) => [name, process.env[name]!]));
+      first = hostRun(join(base, "first"), ["mcp_tool_profile: recall"], inherited);
       const other = treeOf(join(base, "second"));
       install(adapter, first);
-      const written = JSON.stringify(treeOfRun(first));
-      expect(written).not.toContain(join(base, "second"));
+      // One separator, however often a file format or the text of the tree escapes it.
+      const slashed = (text: string): string => text.replace(/\\+/g, "/");
+      const written = slashed(JSON.stringify(treeOfRun(first)));
+      // The generic target writes no path of the run; every other one names its own.
+      if (adapter.target !== "generic") expect(written).toContain(slashed(join(base, "first")));
+      expect(written).not.toContain(slashed(join(base, "second")));
       expect(treeOf(join(base, "second"))).toEqual(other);
       // An adapter that writes a tool profile writes the one of its own run.
       const profile = writtenToolProfile(adapter.target, first.env);

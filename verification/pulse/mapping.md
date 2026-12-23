@@ -18,7 +18,8 @@ and `tests/verification/pulse/replay.ts` applies the translation below.
 2. A delivery appends exactly one envelope to a reader's input; a repeat
    appends the same envelope again. A restart calls the fold again on the
    unchanged input. An advance changes only the time passed as `now`.
-3. The fold is `foldPulse(input, { now })` from `src/core/pulse/fold.ts`,
+3. The fold is `foldPulse(input, { now })` of `src/core/pulse/fold.ts`,
+   taken from the group `fold` of the door `src/core/pulse/index.ts` and
    called in process with the reader's input in arrival order and
    `now` = T plus the reader's time offset.
 4. The adapter translates symbols and nothing else: it supplies no

@@ -14,8 +14,9 @@ import { foldBoard, type BoardFold, type FoldBoardOptions } from "../../../src/c
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { at, createBody, DAY, idsOf, MINUTE, placed, T0, ulidAt } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
-const OPTIONS: FoldBoardOptions = { device: "dev-a" };
+const OPTIONS: FoldBoardOptions = { ...BOARD_FOLD, device: "dev-a" };
 
 /** Minutes after `T0` of `days` days. */
 const later = (days: number): number => (days * DAY) / MINUTE;
@@ -86,13 +87,13 @@ describe("the fold folds this device's private records only (review finding 1)",
       expect(outcome(f, card, create)).toMatchObject({ outcome: "refused", reason: "not-private" });
     }
     // The partition rule holds without a device too.
-    expect(foldBoard(shared).cards.size).toBe(0);
+    expect(foldBoard(shared, BOARD_FOLD).cards.size).toBe(0);
   });
 
   test("a record with no device is refused", () => {
     const card = ulidAt(T0 + 4);
     const create = { ...at(0, "card-create", createBody(card)), device: "" } as StoreRecord;
-    for (const options of [OPTIONS, {}]) {
+    for (const options of [OPTIONS, BOARD_FOLD]) {
       const f = foldBoard(placed([create]), options);
       expect(f.cards.size).toBe(0);
       expect(outcome(f, card, create)).toMatchObject({ outcome: "refused", reason: "no-device" });

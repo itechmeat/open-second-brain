@@ -22,7 +22,7 @@ import {
 import type { PolicyDreamSettingsGroup } from "../brain/policy/index.ts";
 import type { RetireSibling, RulesDreamPassGroup } from "../rules/index.ts";
 import { DREAM_SCAN_MEMBERS, type DreamScanOperations } from "./dream-scan.ts";
-import type { BoardDreamReads } from "./queue/operations.ts";
+import type { BoardDreamReads, DreamBoardTopics } from "./queue/operations.ts";
 import type { DreamQueue } from "./queue/queue.ts";
 import type { StoreMigrationLaneRepairGroup } from "../store-migration/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
@@ -404,6 +404,8 @@ export interface DreamHost {
   readonly passSteps: ReadonlyArray<DreamPassStep>;
   readonly healEnrichment: DreamHealEnrichment;
   readonly boardHost: BoardHost;
+  /** What the board's work items are reread and applied with: the reads of the topics. */
+  readonly boardTopics: DreamBoardTopics;
   /** Opens the batch the pass writes its confidence receipts through. */
   readonly openReceiptBatch: (vault: string) => DreamReceiptBatch;
   /** Collects the garbage one step of the pass left before the next one reads. */
@@ -466,7 +468,7 @@ export class DreamHostMissingError extends MissingOperationError {
 export function requireDreamHost(host: DreamHost | undefined): DreamHost {
   if (host === undefined) throw new DreamHostMissingError();
   requirePolicyOperations(host, HOST_OPERATIONS, "a live dream pass");
-  requireOperationFacts(host, ["passSteps", "boardHost"], "a live dream pass");
+  requireOperationFacts(host, ["passSteps", "boardHost", "boardTopics"], "a live dream pass");
   return host;
 }
 

@@ -13,6 +13,7 @@ import {
   resolveAgentName,
   resolveAutoLegacyRemoval,
   resolveRecallInjectEnabled,
+  resolveViewTarget,
 } from "../config.ts";
 import { findLegacyDisciplineJobs } from "../discipline/legacy-jobs.ts";
 import { runDisciplineReport } from "../discipline/report.ts";
@@ -40,6 +41,7 @@ export async function composeDiagnosticHost() {
       stateRoot: machineStateRoot,
     }),
     resolveRecallInjectEnabled,
+    resolveViewTarget,
     permissionWarningSinkFor,
     derivedStoreGitState,
     findLegacyDisciplineJobs,

@@ -18,11 +18,10 @@
  * `agent` authority unless `--as-human`.
  */
 
-import "../core/board/dream-operations.ts";
+import "../core/maintenance/board-dream-work.ts";
 import { writerSessionKey } from "../core/delivery/agent-context/session-identity.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
-import { runTopicShowWithPage } from "../core/view/topic-show.ts";
 import { openTopics, type TopicActionInput } from "../core/topics/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
@@ -316,7 +315,9 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
     };
     const answer =
       input.action === "show"
-        ? runTopicShowWithPage(input, context)
+        ? (
+            await (await import("../core/view/index.ts")).openView().topicPage()
+          ).runTopicShowWithPage(input, context, await openTopics().groups("pages", "show"))
         : runTopicAction(input, context);
     process.stdout.write(json ? `${JSON.stringify(answer, sortedReplacer, 2)}\n` : render(answer));
     // An answer over a partial read is not a clean one.

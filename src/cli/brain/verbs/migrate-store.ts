@@ -26,7 +26,11 @@
  * failed or found a verification gap, 2 for a usage error.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../../core/maintenance/pulse-operations.ts";
 import type { SearchGroupsOf } from "../../../core/search/index.ts";
 import { PERMISSIONS_DOCUMENT_REL } from "../../../core/brain/policy/permissions/document.ts";
 import {
@@ -39,13 +43,14 @@ import {
   type SyncCopyReport,
 } from "../../../core/store-migration/index.ts";
 import { openRules } from "../../../core/rules/index.ts";
+import { openTopics } from "../../../core/topics/index.ts";
+import { openView } from "../../../core/view/index.ts";
 import {
   removalOperations,
   storeMigrationHost,
   storeMigrationSite,
 } from "../../store-migration-host.ts";
-import { describeAutoView, runAutoViewPass } from "../../../core/view/auto-render.ts";
-import { transitionImport } from "../../helpers.ts";
+import { viewSteps } from "../../helpers.ts";
 import { brainVerbContext, failWith, parse, usageError, writeJson } from "../helpers.ts";
 import {
   cohortLines,
@@ -555,13 +560,20 @@ function workerLogLine(text: string): void {
  * has it before the switch, and a store the operation creates has none.
  */
 async function loadAfterSwitch(configPath: string) {
-  const [{ runAutoLegacyRemoval }, operations, transition, boardPage] = await Promise.all([
-    openStoreMigration().removalWorker(),
-    removalOperations(),
-    transitionImport(),
-    PULSE_VIEW_OPERATIONS.boardPage.load(configPath),
-  ]);
-  return { runAutoLegacyRemoval, operations, transition, boardPage };
+  const [{ runAutoLegacyRemoval }, operations, pages, steps, pulse, board, rules, topics] =
+    await Promise.all([
+      openStoreMigration().removalWorker(),
+      removalOperations(),
+      openView().auto(),
+      viewSteps(),
+      viewRenderPulse(),
+      viewRenderBoard(),
+      openRules().personRules(),
+      openTopics().groups("fold", "pages", "viewWriter"),
+    ]);
+  const boardPage = await pulse.boardPage.load(configPath);
+  const ports = { host: VIEW_PASS_HOST, steps, pulse, board, rules, topics };
+  return { runAutoLegacyRemoval, operations, pages, ports, boardPage };
 }
 
 /**
@@ -579,21 +591,21 @@ function afterSwitch(
   {
     runAutoLegacyRemoval,
     operations,
-    transition,
+    pages,
+    ports,
     boardPage,
   }: Awaited<ReturnType<typeof loadAfterSwitch>>,
   log: (line: string) => void,
 ): void {
   const view = (): void => {
     try {
-      const result = runAutoViewPass({
-        pulse: PULSE_VIEW_OPERATIONS,
+      const result = pages.runAutoViewPass({
+        ...ports,
         trigger: "worker",
         configPath,
         boardPage,
-        ...transition,
       });
-      if (result !== null) log(`the human view: ${describeAutoView(result)}`);
+      if (result !== null) log(`the human view: ${pages.describeAutoView(result)}`);
     } catch (err) {
       log(`the human view could not be rendered: ${String(err)}`);
     }

@@ -17,7 +17,7 @@ import {
 import { canonicalJson } from "../../../src/core/integrity/digest.ts";
 import { foldSettings, settingValue } from "../../../src/core/store/fold-settings.ts";
 import { SETTING_KEYS } from "../../../src/core/store/constants.ts";
-import { BOARD_SETTINGS } from "../../../src/core/board/constants.ts";
+import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { readShard } from "../../../src/core/store/reader.ts";
 import { listShards } from "../../../src/core/store/shard-list.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";

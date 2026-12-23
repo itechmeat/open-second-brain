@@ -33,7 +33,12 @@
  */
 
 import type { RecordOrigin } from "./record-origin.ts";
-import { requirePolicyOperations, withConfigFile, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  withConfigFile,
+} from "../paths/index.ts";
 import { vaultRelative } from "../path-safety.ts";
 
 import type { NotesLogGroup } from "./notes/index.ts";
@@ -412,7 +417,8 @@ function saveUnderConfig(
 /**
  * The board step of a checkpoint that was not answered early (design
  * D6.5): its answer, or `undefined` when no step was given. A step that
- * throws is reported in the answer; it never fails the checkpoint.
+ * throws is reported in the answer and never fails the checkpoint, but for
+ * a missing operation of its caller, which is thrown on.
  */
 function runBoardStep(
   input: SessionCheckpointInput,
@@ -423,6 +429,7 @@ function runBoardStep(
   try {
     return input.boardStep(steps);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return Object.freeze({ failed: err instanceof Error ? err.message : String(err) });
   }
 }

@@ -37,7 +37,6 @@ import {
   type PulseWriteInput,
 } from "../../../src/core/pulse/handler.ts";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
-import { renderPulsePage } from "../../../src/core/view/pulse-page.ts";
 import type { TestStore } from "../../helpers/test-store.ts";
 import { foldPulse as fold220 } from "./fixtures/fold-220/fold.ts";
 import {
@@ -63,7 +62,8 @@ import {
 import { boardStore } from "./fixtures/board-store.ts";
 import { on } from "./fixtures/store-on.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
+import { renderPulsePage } from "../../helpers/pulse-page.ts";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;

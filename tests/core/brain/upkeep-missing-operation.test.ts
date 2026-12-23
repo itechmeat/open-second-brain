@@ -515,6 +515,8 @@ describe("an upkeep entry refuses a missing member by name", () => {
           upkeep.dreamPassHostFor(
             {} as never,
             {} as never,
+            {} as never,
+            {} as never,
             configPath,
             writes,
             {} as never,

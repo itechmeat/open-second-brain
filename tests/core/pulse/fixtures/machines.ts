@@ -30,9 +30,10 @@ import { parseHlc } from "../../../../src/core/store-engine/index.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { makeTestStore, type TestStore } from "../../../helpers/test-store.ts";
+import { PULSE_QUOTES } from "../../../helpers/pulse-quotes.ts";
 import { withChangeText, withSpokenText } from "./change-text.ts";
 import { on, streamDir } from "./store-on.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../../src/core/maintenance/pulse-operations.ts";
+import { PULSE_VIEW_OPERATIONS } from "../../../helpers/pulse-operations.ts";
 
 /** One machine: a store and the device that writes it. */
 export interface Machine {
@@ -95,7 +96,15 @@ export function writeOnBare(
   input: PulseWriteInput,
 ): PulseWriteAnswer {
   return on(m.root, m.device, () =>
-    pulseWrite({ view: PULSE_VIEW_OPERATIONS, caller, configPath: defaultConfigPath() }, input),
+    pulseWrite(
+      {
+        view: PULSE_VIEW_OPERATIONS,
+        quotes: PULSE_QUOTES,
+        caller,
+        configPath: defaultConfigPath(),
+      },
+      input,
+    ),
   );
 }
 

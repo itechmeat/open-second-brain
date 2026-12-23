@@ -5,14 +5,12 @@
  * The translation turns symbols into values and nothing else: it supplies
  * no default, reorders nothing and leaves out no mapped field.
  */
-import type {
-  FoldedItem,
-  PulseAnswer,
-  PulseClose,
-  PulseFold,
-} from "../../../src/core/pulse/fold.ts";
+import type { FoldedItem, PulseFold } from "../../../src/core/pulse/index.ts";
 import { buildRecord, verifyEnvelope, type StoreRecord } from "../../../src/core/store/envelope.ts";
 import type { PulseRow } from "./matrix.ts";
+
+type PulseAnswer = FoldedItem["answers"][number];
+type PulseClose = NonNullable<FoldedItem["close"]>;
 
 /** T, 2030-01-02T00:00:00.000Z: every time of the model is an offset from it in milliseconds. */
 export const T = Date.UTC(2030, 0, 2);

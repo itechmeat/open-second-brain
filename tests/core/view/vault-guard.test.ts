@@ -18,10 +18,12 @@ import { createNote, CreateNoteError } from "../../../src/core/brain/notes/creat
 import { folderLifecycle } from "../../../src/core/brain/notes/folder-lifecycle.ts";
 import { NOTE_LIFECYCLE_ACTION } from "../../../src/core/brain/notes/lifecycle.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
-import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+
+const { isInViewFolder } = await openRules().gates();
 
 let parent: string;
 let vault: string;

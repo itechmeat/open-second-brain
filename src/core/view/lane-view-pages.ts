@@ -30,7 +30,7 @@ import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { compareCodeUnits } from "../store/compare.ts";
 import { VIEW_PAGE_EXT, VIEW_REPORTS_DIR, VIEW_SOURCES_DIR } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
-import { RESERVED_DEVICE_NAME_RE } from "./page-path.ts";
+import { RESERVED_DEVICE_NAME_RE } from "../paths/index.ts";
 import { idLine, plainText, type PageLine, type PageModel } from "./pages.ts";
 
 /** The lanes whose entries the view renders, and their folder. */

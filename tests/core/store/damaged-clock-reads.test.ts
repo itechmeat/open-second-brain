@@ -8,16 +8,23 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { catchUpWhere } from "../../../src/core/store/catch-up.ts";
 import { clockFilePath } from "../../../src/core/store/clock-store.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { StoreClockDamagedError } from "../../../src/core/store-engine/index.ts";
-import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { openView } from "../../../src/core/view/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
+import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { runTopicPlanning } from "../../helpers/topic-operations.ts";
+import { treeEntries } from "../../helpers/vault-digest.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import {
+  claimSettled,
+  claimViewWriter,
+  readViewWriter,
+  requestViewWriter,
+} from "../../helpers/view-writer.ts";
 import {
   assertDreamOwnerOn,
   claimDreamOwner,
@@ -26,6 +33,8 @@ import {
   requestDreamOwner,
 } from "../board/fixtures/dream.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
+
+const { runViewPass } = await openView().pass();
 
 const DAMAGED = "half a clo";
 let at = Date.UTC(2026, 10, 20, 12, 0, 0);
@@ -124,7 +133,16 @@ describe("a pass that writes", () => {
     claimViewWriter(a, { agent: "t", now });
     const target = m.view("dev-a");
     const pass = () =>
-      runViewPass(a, { target, vault: null, agent: "t", now, pulse: PULSE_VIEW_OPERATIONS });
+      runViewPass(a, {
+        target,
+        vault: null,
+        agent: "t",
+        now,
+        pulse: VIEW_PULSE,
+        board: VIEW_BOARD,
+        rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
+      });
     damage();
     said(() => expect(pass).toThrow(StoreClockDamagedError));
     expect(existsSync(target)).toBe(false);
@@ -132,6 +150,18 @@ describe("a pass that writes", () => {
     // The first pass after a claim only notes it; the next one writes.
     pass();
     expect(pass().status).toBe("rendered");
+  });
+
+  test("the writer role is neither claimed nor asked for", () => {
+    damage();
+    const before = treeEntries(m.root("dev-a"));
+    said(() => {
+      expect(() => claimViewWriter(a, { agent: "t", now })).toThrow(StoreClockDamagedError);
+      expect(() => requestViewWriter(a, { agent: "t", now, force: false })).toThrow(
+        StoreClockDamagedError,
+      );
+    });
+    expect(treeEntries(m.root("dev-a"))).toEqual(before);
   });
 
   test("topic planning is refused before it asks for a plan", () => {

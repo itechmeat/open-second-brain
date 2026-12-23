@@ -18,6 +18,7 @@ import { closedQuestion } from "../../src/core/topics/decide-operations.ts";
 import { openDreamExecutor, type DreamExecutorServer } from "../../src/mcp/dream-executor.ts";
 import { closedFixture, type ClosedFixture } from "../core/topics/fixtures/closed-fixture.ts";
 import { testDreamExecutor, testDreamOperations } from "../helpers/dream-operations.ts";
+import { BOARD_TOPICS } from "../helpers/board-topics.ts";
 
 let f: ClosedFixture;
 const PINNED = ["O2B_DEVICE_ID", "XDG_STATE_HOME", "LOCALAPPDATA"] as const;
@@ -55,6 +56,7 @@ function server(): DreamExecutorServer {
   lastRun = run.record.run;
   const opened = openDreamExecutor({
     preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
     dream: testDreamExecutor,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,

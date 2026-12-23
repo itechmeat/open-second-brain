@@ -105,7 +105,7 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 3.3 `measureDataOwnership` becomes asynchronous and opens the secrets door only for a key that is a reference to the store. The assertions of its tests stay; a test shows that no custody file is loaded without such a key.
 - [x] 3.4 `doctor-readiness.ts` opens the two groups of the decision model inside its probes.
 - [x] 3.5 `token-source.ts` imports its three reads from the secrets door. The two exports of the serving door keep their names; the shim `src/mcp/token-source.ts` keeps its target.
-- [ ] 3.6 `ensureBrainStore` takes the two claims, and `bootstrapBrain` passes them on when it is called without a vault. The three entries pass them from the owners, or from their doors once those exist. The messages and the order of claim and binding stay. The claim of the view writer is passed. The claim of the owner of the dream keeps its recorded edge to `dream/owner/create.ts`, because `dream-door` changes that line.
+- [x] 3.6 `ensureBrainStore` takes the two claims, and `bootstrapBrain` passes them on when it is called without a vault. The entries pass them from the owners, or from their doors once those exist: the claim of the view writer from the view, the claim of the owner of the dream from the group `creation` of the dream door, for a new brain alone. The messages and the order of claim and binding stay.
 
 ## 4. Refusals of the first pull request
 
@@ -116,10 +116,10 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 ## 5. Declarations of the first pull request
 
 - [ ] 5.1 The three launcher files take the pure functions of `core/paths` and the file readers of `core/fs`. `checkLauncher` requires `dirs`; its one caller, `src/core/doctor.ts`, passes them with the home folder the environment names, as the default does today. 1.2 stays green. `launcher-check.ts` and `checkLauncher` are done. `launcher-entry-state.ts` and `launcher-layout.ts` wait for `task-board-door`, which changes their import lines.
-- [x] 5.2 Confirm that `install/init-store.ts` has no edge into the view or the dream. If the file has not moved yet, install is declared in the second pull request and 5.3 moves with it.
+- [x] 5.2 Confirm that `install/init-store.ts` has no edge into the view and none into the dream (3.6). If the file has not moved yet, install is declared in the second pull request and 5.3 moves with it.
 - [x] 5.3 Door test of install first; then `index.ts`, `open.ts`, `module.json`.
 - [x] 5.4 `serving/module.json`; the test of its door pins the names it has today.
-- [x] 5.5 Two contract pages of at most 80 lines; the recorded edges of shipped importers with their dispositions in the door tests; the forms of `until` as `docs/module-graduation.md` gives them; `bun run boundaries:update -- --base origin/main`; `bun run boundaries:catalogue`; `bun run scripts/pack-manifest.ts --write`. The dispositions stand in Decision 7; no door test of an earlier module repeats them.
+- [x] 5.5 Two contract pages of at most 80 lines; the recorded edges of shipped importers with their dispositions in the door tests; the forms of `until` as `docs/module-graduation.md` gives them; `bun run boundaries:update -- --base origin/main`; `bun run boundaries:catalogue`; `bun run scripts/pack-manifest.ts --write`. The door tests of install and serving do not list the edges; Decision 9 says where they stand.
 
 ## 6. Acceptance of the first pull request
 
@@ -157,6 +157,6 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 ## 10. Acceptance of the second pull request
 
 - [ ] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
-- [ ] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of 8.1 in `evidence.md`.
+- [ ] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
 - [ ] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
 - [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`.

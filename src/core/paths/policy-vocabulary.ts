@@ -681,6 +681,42 @@ export const MINED_KEY_MAX_LENGTH = 200;
 /** The refusal code every vault-adapter surface uses without a vault. */
 export const VAULT_ADAPTER_REQUIRED_CODE = "vault_required";
 
+// ----- Settings of the task board -------------------------------------------
+
+// The board, the settings registry of policy and the settings tool read this
+// table. An integer setting without a stated range is a positive integer.
+
+/** One shared setting of the board. */
+export interface BoardSetting {
+  readonly key: string;
+  readonly default: string | number;
+  /** The allowed values of a switch. */
+  readonly values?: ReadonlyArray<string>;
+  /** The inclusive range of an integer. */
+  readonly min?: number;
+  readonly max?: number;
+}
+
+const BOARD_SWITCH = Object.freeze(["on", "off"]);
+
+/** The eleven shared settings of design D14 with their defaults and ranges. */
+export const BOARD_SETTINGS: ReadonlyArray<BoardSetting> = Object.freeze([
+  { key: "board.capture", default: "on", values: BOARD_SWITCH },
+  { key: "board.session_cards", default: 3, min: 0, max: 3 },
+  { key: "board.vault_board", default: "off", values: BOARD_SWITCH },
+  { key: "board.vault_notes", default: "on", values: BOARD_SWITCH },
+  { key: "board.vault_cap", default: 300, min: 50, max: 1000 },
+  { key: "board.obligation_lead_days", default: 7, min: 1 },
+  { key: "board.due_soon_days", default: 3, min: 1 },
+  { key: "board.inbox_expiry_days", default: 30, min: 1 },
+  { key: "board.quiet_days", default: 30, min: 1 },
+  { key: "board.done_window_days", default: 14, min: 1 },
+  { key: "board.trigger_daily_cap", default: 3, min: 1 },
+]);
+
+/** The default of `board.inbox_expiry_days`, the fold's expiry threshold when none is given. */
+export const BOARD_INBOX_EXPIRY_DAYS_DEFAULT = 30;
+
 // ----- Daily pass ------------------------------------------------------------
 
 /** The units of dream work that are provably runnable on their own. */

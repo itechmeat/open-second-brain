@@ -9,13 +9,18 @@ import { describe, expect, test } from "bun:test";
 
 import { foldBoard } from "../../../src/core/board/fold.ts";
 import { at, createBody, placed, ulidAt, T0 } from "./fixtures/records.ts";
+import { BOARD_FOLD } from "../../helpers/board-topics.ts";
 
 /** The evidence quotes the card shows after folding one create holding `evidence`. */
 function shown(evidence: ReadonlyArray<Record<string, unknown>>): number {
   const card = ulidAt(T0 - 1);
   const body = createBody(card, { evidence });
   const record = at(0, "card-create", body);
-  const board = foldBoard(placed([record]), { device: "dev-a", inboxExpiryDays: 14 });
+  const board = foldBoard(placed([record]), {
+    ...BOARD_FOLD,
+    device: "dev-a",
+    inboxExpiryDays: 14,
+  });
   return board.cards.get(card)?.evidence.length ?? -1;
 }
 

@@ -28,15 +28,14 @@ import { importLateLegacyWrites } from "../../../src/core/store-migration/transi
 import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
 import { moveDeviceLocalState } from "../../../src/core/store-migration/local-state.ts";
 import { runAutoTransition } from "../../../src/core/store-migration/auto-transition.ts";
-import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import { viewPassSteps } from "../../../src/core/maintenance/view-pass-steps.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { runMigration } from "../../../src/core/store-migration/migrate.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import {
   MIGRATION_HOST,
   OWNER_COPIES,
   SEARCH_READS,
-  TRANSITION_IMPORT,
   UNDO_OPERATIONS,
 } from "../../helpers/store-migration-operations.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
@@ -172,16 +171,10 @@ const ENTRIES: ReadonlyArray<Entry> = [
       }),
   },
   {
-    name: "runAutoViewPass",
+    name: "viewPassSteps",
     members: ["preferenceText", "runAutoTransition"],
-    operations: TRANSITION_IMPORT,
-    call: (operations: object) =>
-      runAutoViewPass({
-        ...(operations as typeof TRANSITION_IMPORT),
-        pulse: PULSE_VIEW_OPERATIONS,
-        configPath,
-        trigger: "session-start",
-      }),
+    operations: { runAutoTransition, preferenceText: await openRules().preferenceText() },
+    call: (operations: object) => viewPassSteps(operations as Parameters<typeof viewPassSteps>[0]),
   },
   {
     name: "takeMigrationBackups",

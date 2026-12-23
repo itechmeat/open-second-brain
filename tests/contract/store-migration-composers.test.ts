@@ -18,8 +18,9 @@ import {
   resolveDeviceId,
   resolveVault,
 } from "../../src/core/config.ts";
-import { ownerCopies, transitionImport } from "../../src/cli/helpers.ts";
-import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
+import { dreamTransitionImport, ownerCopies, viewSteps } from "../../src/cli/helpers.ts";
+import { viewPassSteps } from "../../src/core/maintenance/view-pass-steps.ts";
+import { openStoreMigration } from "../../src/core/store-migration/index.ts";
 import {
   removalOperations,
   rollbackOperations,
@@ -126,10 +127,42 @@ describe("each composer hands over the operation its owner exports", () => {
   });
 
   test("the import of a view pass, for the command line and for the tools of the server", async () => {
-    for (const composed of [await transitionImport(), await loadTransitionImport()]) {
-      expect(composed.runAutoTransition).toBe(runAutoTransition);
-      same(composed.preferenceText, bodies);
+    const root = join(dir, "store");
+    initStore({ root });
+    const input = {
+      store: openStore({ root, device: "dev-a" }),
+      vault: join(dir, "vault"),
+      agent: "test",
+      vaultId: null,
+      trigger: "worker",
+    } as const;
+    // The answer of the operation itself, which no stand-in gives.
+    const answer = { status: "not-switched" };
+    for (const composed of [
+      await viewSteps(),
+      await dreamTransitionImport(),
+      await loadTransitionImport(),
+    ]) {
+      expect(composed.importLateWrites(input)).toEqual(answer);
     }
+    const { repairLaneEntryIds } = await openStoreMigration().laneRepair();
+    for (const composed of [await dreamTransitionImport(), await loadTransitionImport()]) {
+      expect(composed.repairLaneEntryIds).toBe(repairLaneEntryIds);
+    }
+  });
+
+  test("the steps of a view pass hand the import what it was given and the facts of this process", () => {
+    const asked: unknown[] = [];
+    const input = { trigger: "worker" } as never;
+    const steps = viewPassSteps({
+      preferenceText: preferenceBody,
+      runAutoTransition: ((given: unknown) => asked.push(given)) as never,
+    });
+    steps.importLateWrites(input);
+    const [given] = asked as { at: object; preferenceText: object; trigger: string }[];
+    expect(given!.trigger).toBe("worker");
+    expect(given!.preferenceText).toBe(preferenceBody);
+    same(given!.at, { processAlive, processStartIdentity, pid: process.pid });
   });
 });
 

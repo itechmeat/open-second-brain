@@ -9,7 +9,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync } from "node:fs";
 import { join } from "node:path";
 
-import { completeItem } from "../../../src/core/board/route-completion.ts";
+import { OWN_STORE } from "../../helpers/own-store.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
+import { openBoard } from "../../../src/core/board/index.ts";
+import { boardPages } from "../../../src/core/pages/html-state.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import type { StorePartition } from "../../../src/core/store/constants.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
@@ -17,6 +20,11 @@ import { openStore } from "../../../src/core/store/store-open.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
+import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
+
+const { runBoardAction } = await openBoard().actions();
 
 let env: StoreEnv;
 let work: string;
@@ -32,6 +40,28 @@ beforeEach(() => {
   merge = idOf(act({ action: "merge", topic: work, into: home }));
 });
 afterEach(() => env.cleanup());
+
+/** The milestone of the merged topic, completed on the board with a word of the user as its grounds. */
+function completed(root: string, topics: typeof BOARD_TOPICS = BOARD_TOPICS) {
+  return runBoardAction(
+    env.vault,
+    { action: "close", id: `milestone:${work}/m1`, evidence: "My brother's letter" },
+    {
+      source: OWN_STORE,
+      ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
+      topics,
+      boardHost: BOARD_HOST,
+      pages: boardPages(),
+      readable: () => true,
+      authority: "agent",
+      agent: "probe",
+      channel: "mcp",
+      now: new Date(),
+      project: null,
+      captureProject: null,
+    },
+  );
+}
 
 function act(input: TopicActionInput): Record<string, unknown> {
   return runTopicAction(input, { configPath: env.configPath, agent: "probe", humanRequest: true });
@@ -69,13 +99,8 @@ test.each(["the configured store", "a store the caller opened"])(
       root = join(env.parent, "other-store");
       cpSync(env.storeRoot, root, { recursive: true });
     }
-    const answer = completeItem(env.vault, `milestone:${work}/m1`, {
-      actor: "agent",
-      agent: "probe",
-      evidence: "My brother's letter",
-      ...(root === env.storeRoot ? {} : { store: openStore({ root, device: "dev-a" }) }),
-    });
-    expect(answer).toBe("done");
+    const answer = completed(root);
+    expect(answer.refusal).toBeNull();
     const done = (partition: StorePartition) =>
       topicRecords(partition, root).filter((r) => r.kind === "milestone-done").length;
     expect([done("shared"), done("private")]).toEqual([0, 1]);
@@ -152,21 +177,16 @@ test("text typed over a private change stays private when that change is undone 
 
 test("a completion keeps its evidence private when the merge is undone before the write", () => {
   let undone = false;
-  const options = Object.defineProperty(
-    { actor: "agent", agent: "probe" } as Parameters<typeof completeItem>[2],
-    "evidence",
-    {
-      enumerable: true,
-      get: () => {
-        if (!undone) {
-          undone = true;
-          act({ action: "undo", record: merge });
-        }
-        return "My brother's letter";
-      },
+  const topics: typeof BOARD_TOPICS = {
+    ...BOARD_TOPICS,
+    writeTopicEvents: (...args) => {
+      undone = true;
+      act({ action: "undo", record: merge });
+      return BOARD_TOPICS.writeTopicEvents(...args);
     },
-  );
-  expect(completeItem(env.vault, `milestone:${work}/m1`, options)).toBe("done");
+  };
+  expect(completed(env.storeRoot, topics).refusal).toBeNull();
+  expect(undone).toBe(true);
   expect(readTopics(env.configPath).fold.canonical(work)).toBe(work);
   const done = topicRecords("private").filter((r) => r.kind === "milestone-done");
   expect(done.map((r) => r.topic)).toEqual([work]);

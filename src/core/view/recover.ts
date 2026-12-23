@@ -6,13 +6,11 @@
  * holds the partition a version landed in can list it.
  */
 
-import { DAY_MS } from "../store/constants.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { StorePartition } from "../store/constants.ts";
 import { catchUp } from "./catch-up.ts";
-import { VIEW_RECOVER_DAYS } from "./constants.ts";
-import { loadReplaced, replacedVersions } from "./view-records.ts";
+import { loadReplaced, recoverable, replacedVersions } from "./view-records.ts";
 
 export interface RecoveredVersion {
   readonly id: string;
@@ -26,13 +24,13 @@ export interface RecoveredVersion {
   readonly text: string | null;
 }
 
-/** Replaced versions of `page` from the last {@link VIEW_RECOVER_DAYS} days, newest first. */
+/** Replaced versions of `page` from the last `VIEW_RECOVER_DAYS` days, newest first. */
 export function listReplacedVersions(
   store: StoreHandle,
   page: string,
   now: () => number = Date.now,
 ): RecoveredVersion[] {
-  const since = now() - VIEW_RECOVER_DAYS * DAY_MS;
+  const nowMs = now();
   return (
     replacedVersions(catchUp(store, now), page)
       // A foreign or malformed record is not listed, never as "undefined" or NaN.
@@ -42,7 +40,7 @@ export function listReplacedVersions(
           typeof v.record.body["bytes"] === "number" &&
           Number.isFinite(v.record.body["bytes"]),
       )
-      .filter((v) => parseHlc(v.record.hlc)!.physical >= since)
+      .filter((v) => recoverable(v, nowMs))
       .toReversed()
       .map((v) => ({
         id: v.record.id,

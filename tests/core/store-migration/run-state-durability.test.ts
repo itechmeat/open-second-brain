@@ -34,6 +34,7 @@ import {
 } from "./fixtures/migration-env.ts";
 import { migrateStore } from "./fixtures/outcome.ts";
 import { runStateOf } from "./fixtures/run-state.ts";
+import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
 
 setDefaultTimeout(60_000);
@@ -185,7 +186,9 @@ test("a run killed after its snapshot, before anything records it, takes a new o
     ],
     { env: { ...process.env } },
   );
-  expect(child.signalCode, child.stderr.toString()).toBe("SIGKILL");
+  // Windows reports no signal for a killed child, so the signal is asserted where it exists.
+  expect(child.success, child.stderr.toString()).toBe(false);
+  if (!IS_WINDOWS) expect(child.signalCode, child.stderr.toString()).toBe("SIGKILL");
   const killed = runStateOf(dir);
   expect(killed).toMatchObject({ phase: "in-progress", backed_up: false });
   expect(readMigrationBackup(dir)).toBeNull();

@@ -3,7 +3,6 @@
 {"rule":"D1","file":"tests/cli/dream-run.test.ts","target":"src/core/store-migration/worker-log.ts"}
 {"rule":"D1","file":"tests/cli/state-migrate.test.ts","target":"src/core/store-migration/state-migrate.ts"}
 {"rule":"D1","file":"tests/cli/store-shard.test.ts","target":"src/core/store-migration/brain-settings.ts"}
-{"rule":"D1","file":"tests/contract/store-migration-composers.test.ts","target":"src/core/store-migration/auto-transition.ts"}
 {"rule":"D1","file":"tests/contract/store-migration-reports.test.ts","target":"src/core/store-migration/auto-transition.ts"}
 {"rule":"D1","file":"tests/contract/store-migration-reports.test.ts","target":"src/core/store-migration/dry-run.ts"}
 {"rule":"D1","file":"tests/contract/store-migration-reports.test.ts","target":"src/core/store-migration/outcome.ts"}

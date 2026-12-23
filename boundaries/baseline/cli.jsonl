@@ -9,6 +9,7 @@
 {"rule":"D1","file":"src/cli/bootstrap/run.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"src/cli/bootstrap/token-cli.ts","target":"src/core/brain/secrets/token-store.ts"}
 {"rule":"D1","file":"src/cli/bootstrap/token-cli.ts","target":"src/core/install/env.ts"}
+{"rule":"D1","file":"src/cli/brain/help-text.ts","target":"src/core/pulse/constants.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/actions.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/agent-diff.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/agent-diff.ts","target":"src/core/rules/preference.ts"}
@@ -113,6 +114,7 @@
 {"rule":"D1","file":"src/cli/install/install.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"src/cli/install/install.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"src/cli/install/pulse-watch-unit.ts","target":"src/core/install/types.ts"}
+{"rule":"D1","file":"src/cli/install/pulse-watch-unit.ts","target":"src/core/pulse/handler.ts"}
 {"rule":"D1","file":"src/cli/install/render.ts","target":"src/core/install/friction.ts"}
 {"rule":"D1","file":"src/cli/install/render.ts","target":"src/core/install/ownership.ts"}
 {"rule":"D1","file":"src/cli/install/render.ts","target":"src/core/install/types.ts"}
@@ -156,8 +158,9 @@
 {"rule":"D1","file":"src/cli/setup.ts","target":"src/core/install/registry.ts"}
 {"rule":"D1","file":"src/cli/setup.ts","target":"src/core/install/types.ts"}
 {"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/dream/owner/owner.ts"}
-{"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/install/init-store.ts"}
+{"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/board/departure.ts"}
 {"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/rules/compiled-digest-path.ts"}
+{"rule":"D1","file":"src/cli/store.ts","target":"src/core/view/writer.ts"}
 {"rule":"D1","file":"src/cli/uninstall.ts","target":"src/core/install/integrations.ts"}
 {"rule":"D1","file":"src/cli/update.ts","target":"src/core/install/adapters/aider.ts"}
 {"rule":"D1","file":"src/cli/update.ts","target":"src/core/install/adapters/codex.ts"}

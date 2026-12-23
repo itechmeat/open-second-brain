@@ -9,7 +9,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.ts";
+import {
+  VIEW_PASS_HOST,
+  viewRenderBoard,
+  viewRenderPulse,
+} from "../../core/maintenance/pulse-operations.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -17,6 +21,7 @@ import { toolSafeguard } from "./shared.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import type { DailyWindow, LaneTaskId } from "../../core/upkeep/index.ts";
+import { boardStoreSource } from "../../core/maintenance/board-store.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
@@ -150,6 +155,7 @@ async function toolBrainMaintenance(
   if (contextReach(ctx) !== TRANSPORT_REACH.local) {
     throw new MCPError(INVALID_PARAMS, MAINTENANCE_RUN_LOCAL_ONLY);
   }
+  await import("../../core/maintenance/board-dream-work.ts");
   const { buildLaneTasks, dreamPassHostAtStart, runMaintenance } = await upkeep.groups(
     "dreamSteps",
     "lane",
@@ -237,9 +243,13 @@ async function toolBrainMaintenance(
       env: callerEnv(),
       o2bCommand,
       boardHost: BOARD_HOST,
+      boardSource: await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
       dreamHost: dreamPassHostAtStart(
         BOARD_HOST,
-        PULSE_VIEW_OPERATIONS,
+        await boardStoreSource(ctx.configPath ?? defaultConfigPath()),
+        await viewRenderPulse(),
+        await viewRenderBoard(),
+        VIEW_PASS_HOST,
         ctx.configPath ?? defaultConfigPath(),
         collectBetweenSteps,
         loadTransitionImport,

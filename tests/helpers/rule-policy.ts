@@ -9,14 +9,18 @@
  * the notes operations other modules take from the notes door.
  */
 
-import { viewFolderRefusal } from "../../src/core/view/vault-guard.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { loadDreamStatusOperations } from "../../src/core/dream/pass-operations.ts";
 import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../src/core/dream/index.ts";
+import type { DoctorBoardPort, DoctorViewPort } from "../../src/core/brain/doctor/index.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
 import type { PolicyGroupsOf } from "../../src/core/brain/policy/index.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
+import { openBoard } from "../../src/core/board/index.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import type {
   BacklinkIndexPort,
@@ -50,7 +54,7 @@ import type {
   RetiredReadPolicy,
   WikilinkRetargetPolicy,
 } from "../../src/core/brain/notes/note-walk.ts";
-import type { NotesGroupsOf } from "../../src/core/brain/notes/index.ts";
+import type { NotesGroupsOf, PendingViewGuard } from "../../src/core/brain/notes/index.ts";
 import type { MarkerGrammarPort } from "../../src/core/brain/text/neutralize-markdown.ts";
 import type { RecordReads } from "../../src/core/search/query.ts";
 import { recordReads } from "./search-ports.ts";
@@ -134,6 +138,10 @@ export const testMarkerGrammar: MarkerGrammarPort = {
 
 const dreamStatus = await loadDreamStatusOperations();
 
+const viewWriterRole = await openTopics().viewWriter();
+const board = await openBoard().groups("names", "health");
+const viewFacts = await openView().writerFacts();
+
 const linkGraph = await openLinkGraph().groups("backlinks", "sessionRefs");
 
 /** Every operation the link graph files read from their caller, and the ones a doctor pass carries. */
@@ -165,6 +173,8 @@ export const testRulePolicy: RuleCallerPort &
   RulesDreamScanGroup &
   DreamDecisionReads &
   DreamOwnerStatusReads &
+  DoctorBoardPort &
+  DoctorViewPort &
   HygieneMembersPort &
   RulesUpkeepWorkGroup &
   DeadLetterPort &
@@ -267,10 +277,23 @@ export const testRulePolicy: RuleCallerPort &
   mayShareRecord: dreamStatus.decisions.mayShareRecord,
   resolveDecisionModelConfig: dreamStatus.decisions.resolveDecisionModelConfig,
   loadBrainConfig: dreamStatus.settings.loadBrainConfig,
+  VIEW_WRITER_KINDS: viewWriterRole.VIEW_WRITER_KINDS,
+  foldViewWriter: viewWriterRole.foldViewWriter,
+  chooseBoardFamilyNames: board.chooseBoardFamilyNames,
+  entryTaking: board.entryTaking,
+  captureHealth: board.captureHealth,
+  VIEW_PASS_KIND: viewFacts.VIEW_PASS_KIND,
+  VIEW_RENDER_KIND: viewFacts.VIEW_RENDER_KIND,
+  VIEW_WRITER_HERE_COMMAND: viewFacts.VIEW_WRITER_HERE_COMMAND,
+  VIEW_WRITER_SILENCE_DAYS: viewFacts.VIEW_WRITER_SILENCE_DAYS,
+  VIEW_WRITER_SILENCE_MS: viewFacts.VIEW_WRITER_SILENCE_MS,
 };
 
 /** What an applied note of the review queue asks its caller for. */
-export const testViewGuard = () => ({ viewFolderRefusal });
+export const testViewGuard = (): PendingViewGuard => ({
+  viewFolderRefusal: (vault, relPath, surface) =>
+    rules.viewFolderRefusalWith(vault, relPath, surface, processDirsEnv()),
+});
 
 /** The deny consult with the test policy bound at the fourth parameter. */
 export function refuseDocumentDenyWithTestPolicy(

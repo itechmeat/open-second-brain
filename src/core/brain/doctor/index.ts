@@ -17,6 +17,7 @@ export type {
   DoctorSemanticGroup,
 } from "./open.ts";
 export type {
+  DoctorBoardPort,
   DoctorDreamPort,
   DoctorMigrationPort,
   DoctorPolicy,
@@ -25,6 +26,7 @@ export type {
   DoctorRepairPort,
   DoctorTopicsPort,
   DoctorUpkeepPort,
+  DoctorViewPort,
 } from "./check.ts";
 export type { EntityAliasVerdictPort } from "./entity-alias-verdicts.ts";
 export type { DoctorHost } from "./host.ts";

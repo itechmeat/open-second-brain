@@ -54,14 +54,18 @@ import {
   SETTING_BOARD_QUIET_DAYS,
   SETTING_BOARD_TRIGGER_DAILY_CAP,
 } from "../store/constants.ts";
-import {
-  BOARD_SETTINGS,
-  COLUMN_DONE,
-  REFUSAL_LOCAL_ONLY,
-  REFUSAL_NEEDS_PRIVATE,
-} from "./constants.ts";
+import { BOARD_SETTINGS } from "../paths/index.ts";
+import { COLUMN_DONE, REFUSAL_LOCAL_ONLY, REFUSAL_NEEDS_PRIVATE } from "./constants.ts";
 import { buildBoard, type BoardItem } from "./projection.ts";
-import { boardHeld, configuredBoardStore } from "./read.ts";
+import {
+  boardConfigPath,
+  boardHeld,
+  boardStoreOf,
+  boardTopicFoldOf,
+  configPathOption,
+  requireBoardStoreTarget,
+  type BoardStoreTarget,
+} from "./read.ts";
 
 /** The trigger kind of a due-soon projected item. */
 export const BOARD_DUE_KIND = "board_due";
@@ -153,16 +157,20 @@ function candidateOf(item: BoardItem & { readonly due: string }, today: string):
 export function raiseDueTriggers(
   vault: string,
   nowMs: number,
-  options: { readonly store?: StoreHandle } = {},
+  options: BoardStoreTarget,
 ): RaiseDueTriggersAnswer {
+  requireBoardStoreTarget(options, "raiseDueTriggers");
   if (privateWithheld()) return { refused: REFUSAL_LOCAL_ONLY };
-  const store = options.store ?? configuredBoardStore();
+  const store = boardStoreOf(options);
   if (store === null || !boardHeld(store)) return { refused: REFUSAL_NEEDS_PRIVATE };
   const now = new Date(nowMs);
+  const config = configPathOption(boardConfigPath(options));
   const today = now.toISOString().slice(0, 10);
   // The view's rule: the shared projected items, no `board` record (L5).
   const board = buildBoard(vault, {
     store,
+    configPath: boardConfigPath(options),
+    foldTopics: boardTopicFoldOf(options),
     audience: "vault",
     readable: () => true,
     now,
@@ -173,7 +181,7 @@ export function raiseDueTriggers(
   });
   if ("refused" in board) return { refused: REFUSAL_NEEDS_PRIVATE };
   const last = dayAfter(today, boardDueSoonDays(store));
-  const scan = readTriggers(vault, { now });
+  const scan = readTriggers(vault, { now, ...config });
   // A page that cannot be read may hold the key of an acted trigger, or one
   // created today: raise nothing until it reads again (review of WP11).
   if (scan.unreadable.length > 0) {
@@ -196,5 +204,5 @@ export function raiseDueTriggers(
     .slice(0, room)
     .map((item) => candidateOf(item, today));
   if (offered.length === 0) return { created: [], skipped: [], unreadable: [] };
-  return createTriggers(vault, offered, { now, maxPerKind: offered.length });
+  return createTriggers(vault, offered, { now, maxPerKind: offered.length, ...config });
 }

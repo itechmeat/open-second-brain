@@ -34,7 +34,7 @@ import {
 import { migrateStore } from "./fixtures/outcome.ts";
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
 import { readVaultBindings } from "../../../src/core/vault-adapter/vault-binding.ts";
-import { readViewWriter } from "../../../src/core/view/writer.ts";
+import { readViewWriter } from "../../helpers/view-writer.ts";
 import { makeFleet, type Fleet } from "./fixtures/fleet.ts";
 import { setSilenceDays } from "./fixtures/silence.ts";
 import { renderMigration } from "../../../src/cli/brain/verbs/migrate-store.ts";

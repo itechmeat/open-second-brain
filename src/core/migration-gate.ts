@@ -591,13 +591,29 @@ export function asMigrationGateHolder<T>(vault: string, fn: () => T): T {
  * or unreadable): which vault it would be inside cannot be told.
  */
 export function assertDestinationOutsideGatedVault(destination: string): void {
+  const vault = gatedVaultAround(destination);
+  if (vault !== null) assertNoMigrationInProgress(vault);
+}
+
+/**
+ * Whether {@link assertDestinationOutsideGatedVault} would refuse
+ * `destination` right now, for a writer that leaves its file for later
+ * instead of failing.
+ */
+export function destinationInGatedVault(destination: string): boolean {
+  const vault = gatedVaultAround(destination);
+  return vault !== null && migrationGateRefuses(vault);
+}
+
+/** The vault a held gate names, when `destination` lies inside it. */
+function gatedVaultAround(destination: string): string | null {
   const { state } = readGate();
-  if (state.kind !== "held") return;
+  if (state.kind !== "held") return null;
   const vault = canonicalVault(state.gate.vault);
   const rel = relative(vault, canonicalDestination(destination));
   // Whole components: "..notes" is a folder inside, ".." and "../x" are not.
-  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return;
-  assertNoMigrationInProgress(state.gate.vault);
+  if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return null;
+  return state.gate.vault;
 }
 
 /** `destination` resolved through its nearest existing ancestor, case folded on Windows. */

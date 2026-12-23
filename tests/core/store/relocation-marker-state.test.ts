@@ -41,7 +41,7 @@ import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -90,7 +90,9 @@ describe("a moved root whose relocation marker cannot be read", () => {
       // A handle opened before the move is refused the same way.
       expect(() => appendRecord(stale, EVENT)).toThrow(RelocatedStoreUnavailableError);
       // `store init` creates no store of another id beside it.
-      expect(() => ensureBrainStore({ claimViewWriter })).toThrow(RelocatedStoreUnavailableError);
+      expect(() => ensureBrainStore({ ...VIEW_WRITER_ON_CREATE })).toThrow(
+        RelocatedStoreUnavailableError,
+      );
       expect(recordIds(a.externalStore)).toEqual(oldIds);
       expect(recordIds(a.vaultStore)).toEqual(newIds);
     });

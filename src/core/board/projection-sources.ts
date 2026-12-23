@@ -39,11 +39,12 @@ import { foldLaneEntries, LANE_ENTRY_KIND, LANE_ENTRY_REMOVE_KIND } from "../sto
 import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
-import { TOPIC_STREAM } from "../topics/constants.ts";
-import { foldTopics } from "../topics/fold.ts";
 import type { TopicFold } from "../topics/index.ts";
+import { TOPIC_STREAM } from "./constants.ts";
+import type { BoardTopicFold } from "./fold-types.ts";
 import { parseFrontmatterText } from "../vault.ts";
-import { BOARD_SETTINGS } from "./constants.ts";
+import { BOARD_SETTINGS, MissingOperationError } from "../paths/index.ts";
+import { configPathOption } from "./read.ts";
 import type { ObligationSource, PledgeSource, ProjectionWindows } from "./projection-rows.ts";
 
 /** A store the projection reads: its root and the partitions this machine holds. */
@@ -95,7 +96,7 @@ export function localProjectedSources(
   vault: string | null,
   now: Date,
   readable: (rel: string) => boolean,
-  configPath?: string,
+  configPath: string | undefined,
 ): ProjectedSources {
   const root = laneVaultRoot(vault);
   const partial: string[] = [];
@@ -104,7 +105,12 @@ export function localProjectedSources(
   const quarantined = laneQuarantine(configPath);
   let pledges: PledgeSource[] = [];
   try {
-    pledges = listPledges(root, { now, readable, includeFulfilled: true })
+    pledges = listPledges(root, {
+      now,
+      readable,
+      includeFulfilled: true,
+      ...configPathOption(configPath),
+    })
       .filter((item) => !quarantined.has(laneTarget("pledges", item.slug)))
       .map((item) => ({
         slug: item.slug,
@@ -112,12 +118,13 @@ export function localProjectedSources(
         due: item.due,
         fulfilled: item.fulfilled,
       }));
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     partial.push(PLEDGES_SOURCE);
   }
   let obligations: ObligationSource[] = [];
   try {
-    obligations = listObligations(root, { now })
+    obligations = listObligations(root, { now, ...configPathOption(configPath) })
       .filter((item) => readable(obligationStemRel(item.slug)))
       .filter((item) => !quarantined.has(laneTarget("obligations", item.slug)))
       .map((item) => {
@@ -131,17 +138,19 @@ export function localProjectedSources(
           ...(createdMs !== undefined ? { createdMs } : {}),
         };
       });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     partial.push(OBLIGATIONS_SOURCE);
   }
   return { pledges, obligations, partial };
 }
 
 /** The lane targets held in quarantine, from the cached lane fold; none when it cannot be read. */
-function laneQuarantine(configPath?: string): ReadonlySet<string> {
+function laneQuarantine(configPath: string | undefined): ReadonlySet<string> {
   try {
     return laneStoreFold(configPath).quarantined ?? new Set();
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return new Set();
   }
 }
@@ -259,15 +268,20 @@ export function vaultProjectedSources(
   vault: string | null,
   store: ProjectionStore | null,
   readable: (rel: string) => boolean,
+  configPath: string | undefined,
 ): ProjectedSources {
-  if (vault !== null && !lanePagesInStore(vault)) return vaultPageSources(vault, readable);
+  if (vault !== null && !lanePagesInStore(vault, configPath))
+    return vaultPageSources(vault, readable);
   return store === null
     ? { pledges: [], obligations: [], partial: [] }
     : vaultLaneSources(store, readable);
 }
 
 /** The topics of `store`'s `shared` topic records without a private region (L5). */
-export function sharedTopics(store: ProjectionStore | null): {
+export function sharedTopics(
+  store: ProjectionStore | null,
+  foldTopics: BoardTopicFold["foldTopics"],
+): {
   readonly fold: TopicFold;
   readonly partial: ReadonlyArray<string>;
 } {

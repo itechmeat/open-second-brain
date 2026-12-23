@@ -25,8 +25,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as actions from "../../src/core/board/actions.ts";
-import { BOARD_ACTIONS } from "../../src/core/board/actions.ts";
-import { BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
+import { BOARD_ACTIONS, BOARD_NEEDS_PRIVATE } from "../../src/core/board/constants.ts";
 import * as resolver from "../../src/core/board/project-resolver.ts";
 import * as boardWrite from "../../src/core/board/write.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
@@ -110,8 +109,8 @@ type Answer = {
   refusal: { code: string; message: string } | null;
 };
 
-const call = (ctx: ServerContext, args: Record<string, unknown>): Answer =>
-  handler(ctx, args) as unknown as Answer;
+const call = (ctx: ServerContext, args: Record<string, unknown>): Promise<Answer> =>
+  handler(ctx, args) as unknown as Promise<Answer>;
 
 /** An answer without the moment it was computed at, for comparing two answers. */
 function timeless(answer: unknown): unknown {
@@ -120,9 +119,9 @@ function timeless(answer: unknown): unknown {
 }
 
 /** The `MCPError` a call raised; fails the test when it answered instead. */
-function raised(run: () => unknown): MCPError {
+async function raised(run: () => unknown): Promise<MCPError> {
   try {
-    run();
+    await run();
   } catch (err) {
     expect(err).toBeInstanceOf(MCPError);
     return err as MCPError;
@@ -228,12 +227,12 @@ describe("the schema (design D9.1)", () => {
 });
 
 describe("dispatch, capture and open", () => {
-  test("every action goes to runBoardAction with agent authority on the mcp channel", () => {
+  test("every action goes to runBoardAction with agent authority on the mcp channel", async () => {
     env = makeStoreEnv("o2b-board-tool-dispatch-");
     writeSource(env.vault);
     const spy = spyOn(actions, "runBoardAction");
     try {
-      call(ctxOf(env), { action: "show" });
+      await call(ctxOf(env), { action: "show" });
       expect(spy).toHaveBeenCalledTimes(1);
       const [, request, context] = spy.mock.calls[0]!;
       expect(request).toMatchObject({ action: "show" });
@@ -243,11 +242,11 @@ describe("dispatch, capture and open", () => {
     }
   });
 
-  test("capture through the tool answers created (WP9 9.3); open with surface text answers the text with action_taken text-only (WP18 18.4)", () => {
+  test("capture through the tool answers created (WP9 9.3); open with surface text answers the text with action_taken text-only (WP18 18.4)", async () => {
     env = makeStoreEnv("o2b-board-tool-not-built-");
     writeSource(env.vault);
     const id = card(env.vault, "Pay the bill");
-    const captured = call(ctxOf(env), {
+    const captured = await call(ctxOf(env), {
       action: "capture",
       session: "s-1",
       items: [{ kind: "next-step", title: "Send the invoice", quote: "send the invoice" }],
@@ -256,7 +255,7 @@ describe("dispatch, capture and open", () => {
     expect(captured.answer?.["results"]).toEqual([
       expect.objectContaining({ result: "created", state: "todo", project: null }),
     ]);
-    const opened = call(ctxOf(env), { action: "open", board: "common", surface: "text" });
+    const opened = await call(ctxOf(env), { action: "open", board: "common", surface: "text" });
     expect(opened.refusal).toBeNull();
     expect(opened.answer).toMatchObject({ surface: "text", action_taken: "text-only" });
     expect(opened.text).toContain(id);
@@ -264,7 +263,7 @@ describe("dispatch, capture and open", () => {
 
   test.skipIf(process.platform === "win32")(
     "open at local reach on a machine that is not a desktop: the text and the paths, nothing started (WP18, brief point 2)",
-    () => {
+    async () => {
       const m = showMachine("o2b-board-tool-open-headless-", {
         desktop: false,
         command: "platform",
@@ -273,7 +272,7 @@ describe("dispatch, capture and open", () => {
       writeSource(m.e.vault);
       const id = card(m.e.vault, "Pay the bill");
       for (const surface of ["auto", "vault", "html"] as const) {
-        const opened = call(ctxOf(m.e), { action: "open", board: "common", surface });
+        const opened = await call(ctxOf(m.e), { action: "open", board: "common", surface });
         expect(opened.refusal).toBeNull();
         expect(opened.text).toContain(id);
         expect(opened.answer).toMatchObject({ action_taken: "no-desktop", reason: "no-display" });
@@ -287,7 +286,7 @@ describe("dispatch, capture and open", () => {
     env = makeStoreEnv("o2b-board-tool-open-same-");
     writeSource(env.vault);
     card(env.vault, "Pay the bill");
-    const tool = call(ctxOf(env), { action: "open", board: "common", surface: "text" });
+    const tool = await call(ctxOf(env), { action: "open", board: "common", surface: "text" });
     const res = await runCli(
       ["brain", "board", "open", "--board", "common", "--surface", "text", "--json"],
       { cwd: env.parent, env: { OPEN_SECOND_BRAIN_CONFIG: env.configPath } },
@@ -298,24 +297,26 @@ describe("dispatch, capture and open", () => {
     expect(tool.answer).toMatchObject({ surface: "text", action_taken: "text-only" });
   });
 
-  test("layout lists (default) and table; board common, project, no-project and topic", () => {
+  test("layout lists (default) and table; board common, project, no-project and topic", async () => {
     env = makeStoreEnv("o2b-board-tool-levels-");
     writeSource(env.vault);
     card(env.vault, "App card", { project: "app" });
-    const lists = call(ctxOf(env), { action: "show" }).text;
+    const lists = (await call(ctxOf(env), { action: "show" })).text;
     expect(lists).toContain("## To do");
-    expect(call(ctxOf(env), { action: "show", layout: "table" }).text).toContain("| To do |");
+    expect((await call(ctxOf(env), { action: "show", layout: "table" })).text).toContain(
+      "| To do |",
+    );
     for (const board of ["common", "project:app", "no-project", "topic:t-1"]) {
-      expect(call(ctxOf(env), { action: "show", board }).refusal).toBeNull();
+      expect((await call(ctxOf(env), { action: "show", board })).refusal).toBeNull();
     }
   });
 
-  test("an agent's done of an Inbox card with evidence and no relay answers needs-relay, no mark", () => {
+  test("an agent's done of an Inbox card with evidence and no relay answers needs-relay, no mark", async () => {
     env = makeStoreEnv("o2b-board-tool-relay-");
     writeSource(env.vault);
     const id = card(env.vault, "Renew the policy", { column: "inbox", origin: "candidate" });
     const before = treeState(env.storeRoot);
-    const answer = call(ctxOf(env), {
+    const answer = await call(ctxOf(env), {
       action: "close",
       id,
       reason: "done",
@@ -335,7 +336,7 @@ describe("below local reach (design L3)", () => {
     ["a store opened with shared only", ["shared"], () => {}],
   ];
   for (const [label, partitions, prepare] of stores) {
-    test(`${label}: every action is refused with the one line, and nothing is read`, () => {
+    test(`${label}: every action is refused with the one line, and nothing is read`, async () => {
       env = makeStoreEnv("o2b-board-tool-remote-", partitions ? { partitions } : {});
       writeSource(env.vault);
       prepare(env);
@@ -348,7 +349,7 @@ describe("below local reach (design L3)", () => {
       try {
         const before = treeState(env.storeRoot);
         for (const action of BOARD_ACTIONS) {
-          const err = raised(() =>
+          const err = await raised(() =>
             call(ctxOf(env!, TRANSPORT_REACH.remote), {
               ...requestFor(action),
               workspace: env!.vault,
@@ -407,7 +408,7 @@ describe("below local reach (design L3)", () => {
     ];
     try {
       const before = treeState(env.storeRoot);
-      const err = raised(() => call(ctxOf(env!), { action: "fly", workspace: env!.vault }));
+      const err = await raised(() => call(ctxOf(env!), { action: "fly", workspace: env!.vault }));
       expect({
         code: err.code,
         data: (err.data as { code?: string } | undefined)?.code,
@@ -429,12 +430,12 @@ describe("a machine without the private partition (design L2)", () => {
     ["a store opened with shared only", ["shared"] as Array<"shared" | "private">],
     ["no store", [] as Array<"shared" | "private">],
   ] as const) {
-    test(`${label}: every action at local reach answers BOARD_NEEDS_PRIVATE and writes nothing`, () => {
+    test(`${label}: every action at local reach answers BOARD_NEEDS_PRIVATE and writes nothing`, async () => {
       env = makeStoreEnv("o2b-board-tool-no-private-", { partitions });
       writeSource(env.vault);
       const before = [...treeState(env.storeRoot), ...treeState(env.vault)];
       for (const action of BOARD_ACTIONS) {
-        const answer = call(ctxOf(env), requestFor(action));
+        const answer = await call(ctxOf(env), requestFor(action));
         expect({ action, code: answer.refusal?.code, text: answer.text }).toEqual({
           action,
           code: "needs-private",
@@ -444,7 +445,7 @@ describe("a machine without the private partition (design L2)", () => {
       expect([...treeState(env.storeRoot), ...treeState(env.vault)]).toEqual(before);
     });
 
-    test(`${label}: the refusal comes before the workspace is resolved (no git run, no resolver call)`, () => {
+    test(`${label}: the refusal comes before the workspace is resolved (no git run, no resolver call)`, async () => {
       // Review of WP6 and WP7, finding 1: a workspace in a repository and a
       // server started in another; nothing of either is read before the refusal.
       env = makeStoreEnv("o2b-board-tool-no-private-ws-", { partitions });
@@ -463,7 +464,7 @@ describe("a machine without the private partition (design L2)", () => {
             { ...requestFor(action), workspace: app, session: "s-ws" },
             { ...requestFor(action), session: "s-ws" },
           ]) {
-            const answer = call(ctxOf(env), args);
+            const answer = await call(ctxOf(env), args);
             expect({ action, code: answer.refusal?.code, text: answer.text }).toEqual({
               action,
               code: "needs-private",
@@ -493,22 +494,22 @@ describe("the current project over MCP (design D27.5, D27.6)", () => {
     String((answer.answer?.["capture_defaults"] as { line: string } | undefined)?.line);
   const level = (answer: Answer) => answer.answer?.["level"];
 
-  test("a worktree of the unlinked repository app: the board of app, captures go to app; the session keeps the directory, not the resolution", () => {
+  test("a worktree of the unlinked repository app: the board of app, captures go to app; the session keeps the directory, not the resolution", async () => {
     const { e, sb } = setup("o2b-board-tool-workspace-");
     const app = sb.repo("app");
     sb.git("app", "worktree", "add", "-q", join(sb.root, "app-feature"));
     const worktree = join(sb.root, "app-feature");
     const spy = spyOn(resolver, "resolveBoardProject");
     try {
-      const first = call(ctxOf(e), { action: "show", workspace: worktree, session: "s-app" });
+      const first = await call(ctxOf(e), { action: "show", workspace: worktree, session: "s-app" });
       expect(level(first)).toEqual({ kind: "project", key: "app" });
       expect(defaultsLine(first)).toContain("captures go to project app (repository)");
-      const later = call(ctxOf(e), { action: "show", session: "s-app" });
+      const later = await call(ctxOf(e), { action: "show", session: "s-app" });
       expect(level(later)).toEqual({ kind: "project", key: "app" });
       expect(defaultsLine(later)).toContain("captures go to project app (repository)");
       expect(spy.mock.calls.map((c) => c[0])).toEqual([worktree, worktree]);
       // Another session does not use that directory.
-      const other = call(ctxOf(e), { action: "show", session: "s-other" });
+      const other = await call(ctxOf(e), { action: "show", session: "s-other" });
       expect(defaultsLine(other)).toContain("captures get no project");
     } finally {
       spy.mockRestore();
@@ -516,45 +517,45 @@ describe("the current project over MCP (design D27.5, D27.6)", () => {
     // The directory's git association removed while the server runs: no capture project.
     rmSync(join(worktree, ".git"), { force: true });
     rmSync(join(app, ".git"), { recursive: true, force: true });
-    const after = call(ctxOf(e), { action: "show", session: "s-app" });
+    const after = await call(ctxOf(e), { action: "show", session: "s-app" });
     expect(defaultsLine(after)).toContain("captures get no project");
   });
 
-  test("a server started in the repository tools with no workspace: the board of tools, no capture project", () => {
+  test("a server started in the repository tools with no workspace: the board of tools, no capture project", async () => {
     const { e, sb } = setup("o2b-board-tool-start-");
     process.chdir(sb.repo("tools"));
-    const answer = call(ctxOf(e), { action: "show" });
+    const answer = await call(ctxOf(e), { action: "show" });
     expect(level(answer)).toEqual({ kind: "project", key: "tools" });
     expect(answer.text).toContain("the directory the server started in");
     expect(answer.text).toContain("workspace");
     expect(defaultsLine(answer)).toContain("captures get no project");
   });
 
-  test("an empty board: a linked folder app and an unrelated repository app give two defaults lines", () => {
+  test("an empty board: a linked folder app and an unrelated repository app give two defaults lines", async () => {
     const { e, sb } = setup("o2b-board-tool-linked-");
     const linked = sb.path("work/app", true);
     writeVaultPointer(linked, e.vault);
     const repo = sb.repo("src/app");
-    const viaLinked = call(ctxOf(e), { action: "show", workspace: linked, session: "s-l" });
-    const viaRepo = call(ctxOf(e), { action: "show", workspace: repo, session: "s-r" });
+    const viaLinked = await call(ctxOf(e), { action: "show", workspace: linked, session: "s-l" });
+    const viaRepo = await call(ctxOf(e), { action: "show", workspace: repo, session: "s-r" });
     expect(defaultsLine(viaLinked)).toContain("captures go to project app (linked folder)");
     expect(defaultsLine(viaRepo)).toContain("captures go to project app (repository)");
   });
 
-  test("a server started in the home folder has no project", () => {
+  test("a server started in the home folder has no project", async () => {
     const { e, home } = setup("o2b-board-tool-home-");
     writeFileSync(join(home, "README.md"), "home\n");
     sandbox!.git("home-of-test", "init", "-q");
     process.chdir(home);
-    const answer = call(ctxOf(e), { action: "show" });
+    const answer = await call(ctxOf(e), { action: "show" });
     expect(level(answer)).toEqual({ kind: "common" });
     expect(defaultsLine(answer)).toContain("captures get no project");
   });
 
-  test("a relative path, a path of two lines and a missing directory are refused invalid-workspace", () => {
+  test("a relative path, a path of two lines and a missing directory are refused invalid-workspace", async () => {
     const { e, sb } = setup("o2b-board-tool-invalid-");
     for (const workspace of ["relative/dir", `${sb.root}\n${sb.root}`, join(sb.root, "missing")]) {
-      const answer = call(ctxOf(e), { action: "show", workspace });
+      const answer = await call(ctxOf(e), { action: "show", workspace });
       expect(answer.refusal?.code).toBe("invalid-workspace");
     }
   });

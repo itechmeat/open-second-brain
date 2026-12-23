@@ -72,33 +72,15 @@ import type {
   CurrentPulseSnapshot,
   PulsePageOptions,
   PulsePageOutcome,
-} from "../pulse/view-operations.ts";
-
-import {
-  PULSE_OUTSIDE_GROUP,
-  PULSE_OUTSIDE_ID,
-  PULSE_PAGE_LOCK,
-  PULSE_STATE_DIR,
-} from "../pulse/constants.ts";
-import { orderPulseGroups } from "../pulse/group-order.ts";
-import { pulseShownName } from "../pulse/name-rule.ts";
-import { PULSE_STRINGS, pulseTokenMarks, type PulseStrings } from "../pulse/i18n.ts";
-import {
-  pulseReplaces,
-  pulseSections,
-  pulseShownDeadline,
-  pulseShownStale,
-  pulseTally,
-} from "../pulse/listing.ts";
-import type { OutdatedServerCount } from "../pulse/outdated-marks.ts";
-import type {
+  OutdatedServerCount,
   PulseSnapshot,
+  PulseStrings,
   SnapshotGroup,
   SnapshotItem,
   SnapshotSession,
-} from "../pulse/types.ts";
-import { resolveVault } from "../config.ts";
+} from "../pulse/index.ts";
 import { renameWithRetry } from "../fs-atomic.ts";
+import { destinationInGatedVault } from "../migration-gate.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
 import { LockBusyError, withLocalLock } from "../store/local-lock.ts";
@@ -111,12 +93,22 @@ import {
   VIEW_PAGE_EXT,
   VIEW_TEMP_PREFIX,
 } from "./constants.ts";
-import { pageFileInside } from "./page-path.ts";
-import { renderPulseText } from "./pulse-render.ts";
+import { pageFileInside, requirePolicyOperations } from "../paths/index.ts";
+import {
+  isMissingOperation,
+  requirePulsePageOperations,
+  type ViewPassHost,
+  type ViewPulsePageOperations,
+} from "./ports.ts";
+import { pulseTextRenderer, type PulseTextRenderer } from "./pulse-render.ts";
 import { sameStat, settledStat, statPage, type PageStats } from "./page-stats.ts";
-import { resolveViewTarget } from "./target.ts";
 
-const literal = renderPulseText;
+/** What the lines of one page are made with: the board's reading of its items, its words, and the render of a record's text. */
+interface PageWords {
+  readonly pulse: ViewPulsePageOperations;
+  readonly strings: PulseStrings;
+  readonly literal: PulseTextRenderer;
+}
 
 /** The most closed items a group lists. */
 export const PULSE_PAGE_CLOSED_SHOWN = 3;
@@ -133,7 +125,11 @@ const instantOf = (iso: string, strings: PulseStrings): string =>
   strings.instant(dayOf(iso), iso.slice(11, 16));
 
 /** The lines of one block of work lines, each a list item under `indent`. */
-function blockLines(block: SnapshotSession, strings: PulseStrings, indent: string): string[] {
+function blockLines(
+  block: SnapshotSession,
+  { strings, literal }: PageWords,
+  indent: string,
+): string[] {
   const { now, recent, next } = block.lines;
   return [
     ...(now === null ? [] : [`${indent}- ${strings.line.now}: ${literal(now)}`]),
@@ -148,11 +144,12 @@ function blockLines(block: SnapshotSession, strings: PulseStrings, indent: strin
  * plain items; a labelled one under its agent's name and, when two names
  * match, its session tag; then the count of the blocks not shown.
  */
-function workBlocks(group: SnapshotGroup, strings: PulseStrings): string[][] {
+function workBlocks(group: SnapshotGroup, words: PageWords): string[][] {
+  const { strings, literal } = words;
   const blocks = group.sessions.map((block) => {
-    if (block.label === null) return blockLines(block, strings, "");
+    if (block.label === null) return blockLines(block, words, "");
     const tag = block.tag === null ? "" : ` (${literal(block.tag)})`;
-    return [`- ${literal(block.label)}${tag}:`, ...blockLines(block, strings, "  ")];
+    return [`- ${literal(block.label)}${tag}:`, ...blockLines(block, words, "  ")];
   });
   return [
     ...blocks.filter((b) => b.length > 0),
@@ -173,38 +170,38 @@ const isClosed = (item: SnapshotItem): boolean =>
  */
 function openItemLines(
   item: SnapshotItem,
-  strings: PulseStrings,
+  { pulse, strings, literal }: PageWords,
   allItems: ReadonlyArray<SnapshotItem>,
 ): string[] {
   const openNotice = item.kind === "notice" && item.state === "open";
-  const deadline = pulseShownDeadline(item);
+  const deadline = pulse.pulseShownDeadline(item);
   const facts = [
-    ...pulseTokenMarks(item, strings),
+    ...pulse.pulseTokenMarks(item, strings),
     ...(openNotice ? [] : [item.state === "answered" ? strings.answered : strings.state.open]),
     strings.kind[item.kind],
     ...(openNotice || item.waiting === null ? [] : [strings.waiting[item.waiting]]),
     literal(item.agent),
     strings.since(dayOf(item.raised_at)),
     ...(deadline === null ? [] : [strings.deadline(literal(deadline))]),
-    ...(pulseShownStale(item) ? [strings.stale] : []),
+    ...(pulse.pulseShownStale(item) ? [strings.stale] : []),
   ];
   const out = [`=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`];
   // The tokens of the notices it replaced, resolved over every group of
   // the board (change pulse-notices, D9.2), so an item another project's
   // listing shows names its predecessors by the tokens they carry now.
-  const replaced = pulseReplaces(allItems, item).map((notice) => notice.token);
+  const replaced = pulse.pulseReplaces(allItems, item).map((notice) => notice.token);
   if (replaced.length > 0) out.push(strings.replaces(replaced));
   if (item.meanwhile !== null) out.push(`${strings.meanwhile}: ${literal(item.meanwhile)}`);
   // The details are plain text, shown as paragraphs and lists in a
   // quote the renderer owns (each line under `> `): whatever a record
   // holds, nothing in it renders but the lists of its own list lines.
-  const details = item.details === null ? "" : renderPulseText(item.details, "details");
+  const details = item.details === null ? "" : literal(item.details, "details");
   if (details !== "") out.push(...details.split("\n"));
   return out;
 }
 
 /** A closed item: one line, its outcome and day, kind, summary and answer; no waiting, deadline or stale mark. */
-function closedItemLine(item: SnapshotItem, strings: PulseStrings): string {
+function closedItemLine(item: SnapshotItem, { pulse, strings, literal }: PageWords): string {
   const state = item.state === "withdrawn" ? "withdrawn" : "done";
   // A notice the owner ended reads "seen" where another item reads "done"
   // (change pulse-notices, D6); a withdrawn notice reads as any other. An
@@ -217,7 +214,7 @@ function closedItemLine(item: SnapshotItem, strings: PulseStrings): string {
       : item.kind === "notice" && state === "done"
         ? strings.seen(day)
         : strings.closed(state, day);
-  const facts = [...pulseTokenMarks(item, strings), outcome, strings.kind[item.kind]];
+  const facts = [...pulse.pulseTokenMarks(item, strings), outcome, strings.kind[item.kind]];
   const out = `=${item.number} ${facts.join(" · ")}: ${literal(item.summary)}`;
   const answer = item.answers.at(-1)?.text;
   return answer === undefined ? out : `${out} — ${strings.answer}: ${literal(answer)}`;
@@ -237,23 +234,24 @@ function closedItemLine(item: SnapshotItem, strings: PulseStrings): string {
  */
 function groupBlocks(
   group: SnapshotGroup,
-  strings: PulseStrings,
+  words: PageWords,
   allItems: ReadonlyArray<SnapshotItem>,
 ): string[][] {
-  const sections = pulseSections(group.items);
+  const { strings } = words;
+  const sections = words.pulse.pulseSections(group.items);
   const blocks = [
-    ...sections.asks.map((item) => openItemLines(item, strings, allItems)),
-    ...sections.answered.map((item) => openItemLines(item, strings, allItems)),
+    ...sections.asks.map((item) => openItemLines(item, words, allItems)),
+    ...sections.answered.map((item) => openItemLines(item, words, allItems)),
     ...(sections.news.length > 0
       ? [
           [strings.newsLabel(sections.news.length)],
-          ...sections.news.map((item) => openItemLines(item, strings, allItems)),
+          ...sections.news.map((item) => openItemLines(item, words, allItems)),
         ]
       : []),
-    ...workBlocks(group, strings),
+    ...workBlocks(group, words),
     ...sections.closed
       .slice(0, PULSE_PAGE_CLOSED_SHOWN)
-      .map((item) => [closedItemLine(item, strings)]),
+      .map((item) => [closedItemLine(item, words)]),
   ];
   const rest = sections.closed.length - PULSE_PAGE_CLOSED_SHOWN;
   if (rest > 0) blocks.push([strings.closedMore(rest)]);
@@ -261,13 +259,22 @@ function groupBlocks(
   return blocks;
 }
 
-/** The page host of the vault page: the two reads a page build makes under its lock. */
-export interface PulsePageHost {
+/**
+ * The page host of the vault page: the two reads a page build makes under its
+ * lock, and what the page takes from the pulse board.
+ */
+export interface PulsePageHost extends ViewPulsePageOperations {
   /** The web page's address while a service of this machine serves it, or `null`. */
   readonly servedAddress: (store: Pick<StoreHandle, "deviceStateDir">) => string | null;
   /** The count of outdated servers of this machine that cannot write the board. */
   readonly outdatedServers: (store: Pick<StoreHandle, "deviceStateDir">) => OutdatedServerCount;
 }
+
+/** What resolves the view folder and the vault of a configuration for the page. */
+export type PulsePageFolderHost = Pick<ViewPassHost, "vault" | "viewTarget">;
+
+const FOLDER_HOST = ["vault", "viewTarget"] as const;
+const PAGE_HOST = ["servedAddress", "outdatedServers"] as const;
 
 /** What the page's render takes beside the snapshot. */
 export interface PulsePageRenderOptions {
@@ -307,13 +314,19 @@ export interface PulsePageRenderOptions {
  * projects, the 2.2.0 groups nobody adopted yet under their old label,
  * design D4.3), "Outside projects" last. Every fixed word is English;
  * the record texts stand as their writers wrote them, in any language
- * (change pulse-writing-language); no device id is written.
+ * (change pulse-writing-language); no device id is written. `pulse` is the
+ * board's own reading of its items, with its fixed words.
  */
 export function renderPulsePage(
   snapshot: PulseSnapshot,
+  pulse: ViewPulsePageOperations,
   options: PulsePageRenderOptions = {},
 ): string {
-  const strings = PULSE_STRINGS;
+  requirePulsePageOperations(pulse, "renderPulsePage");
+  const strings = pulse.PULSE_STRINGS;
+  const literal = pulseTextRenderer(pulse);
+  const words: PageWords = { pulse, strings, literal };
+  const { PULSE_OUTSIDE_GROUP } = pulse;
   // Every item of the board, of every group: the tokens of a successor's
   // predecessors are resolved over them all, so an item that another
   // project's group holds is named by the token it carries now (change
@@ -324,7 +337,7 @@ export function renderPulsePage(
   // The counts come from the listing layer (change pulse-notices, D6), so
   // a snapshot an earlier release built is counted by this release's
   // rules: news is counted apart from what waits for the owner.
-  const t = pulseTally(snapshot);
+  const t = pulse.pulseTally(snapshot);
   const lines = [
     VIEW_PULSE_MARKER,
     "",
@@ -353,12 +366,12 @@ export function renderPulsePage(
   // project (design D4) where the owner's order puts it, else last, its
   // heading alone while nothing is there (change pulse-project-order, D2).
   const outside = snapshot.groups.find((g) => g.project === PULSE_OUTSIDE_GROUP) ?? null;
-  const placed = orderPulseGroups(
+  const placed = pulse.orderPulseGroups(
     [
       ...snapshot.groups
         .filter((g) => g.project !== PULSE_OUTSIDE_GROUP)
         .map((group) => ({ id: group.id, kind: group.kind, project: group.project, group })),
-      { id: PULSE_OUTSIDE_ID, kind: "outside", group: outside },
+      { id: pulse.PULSE_OUTSIDE_ID, kind: "outside", group: outside },
     ],
     snapshot.project_order,
   );
@@ -366,15 +379,15 @@ export function renderPulsePage(
     if (kind === "outside") {
       lines.push("", `## ${strings.outsideProjects}`);
       if (group !== null)
-        for (const block of groupBlocks(group, strings, allItems)) lines.push("", ...block);
+        for (const block of groupBlocks(group, words, allItems)) lines.push("", ...block);
       continue;
     }
     if (group === null) continue;
     // A project's display name (change pulse-project-names, D6), rendered
     // defensively, then through the same literal renderer as the key.
-    const label = group.kind === "project" ? pulseShownName(group.display_name) : null;
+    const label = group.kind === "project" ? pulse.pulseShownName(group.display_name) : null;
     lines.push("", `## ${literal(label ?? group.project)}`);
-    for (const block of groupBlocks(group, strings, allItems)) lines.push("", ...block);
+    for (const block of groupBlocks(group, words, allItems)) lines.push("", ...block);
   }
   return `${lines.join("\n")}\n`;
 }
@@ -500,7 +513,8 @@ type PageWrite =
 /**
  * Under the page lock: render the snapshot on disk at that moment and put
  * it at `path` when the page's bytes differ; `null` when a `budgetMs` is
- * given and the lock stays busy past it. A regular file at `path` that
+ * given and the lock stays busy past it, or when the page is to change while
+ * a migration holds the vault around it: it is left as it is then, for later. A regular file at `path` that
  * does not open with the page's marker is a note of the person's own (the
  * view folder may be the vault root): it is never replaced, made writable
  * or removed, and the page is not written while it is there. A file that
@@ -516,14 +530,16 @@ function writeCurrentPage(
 ): PageWrite | null {
   try {
     return withLocalLock(
-      join(store.deviceStateDir, PULSE_STATE_DIR, PULSE_PAGE_LOCK),
-      (): PageWrite => {
+      join(store.deviceStateDir, host.PULSE_STATE_DIR, host.PULSE_PAGE_LOCK),
+      (): PageWrite | null => {
         const held = pageBytes(path);
         if (held !== null && !opensPulsePage(held)) return { status: "own-note" };
         const snapshot = current();
         if (snapshot === null) return { status: "no-snapshot" };
-        const text = renderPulsePage(snapshot, pageExtras(store, host));
+        const text = renderPulsePage(snapshot, host, pageExtras(store, host));
         if (held === null || !held.equals(Buffer.from(text, "utf8"))) {
+          // Asked last, after every wait: a migration may have begun meanwhile.
+          if (destinationInGatedVault(dirname(path))) return null;
           placePage(path, text, createFolder);
         }
         return { status: "page", text };
@@ -537,10 +553,15 @@ function writeCurrentPage(
 }
 
 /** The view folder the machine config at `configPath` names, or `null` for none or one refused. */
-function configuredTarget(store: StoreHandle, configPath: string | undefined): string | null {
+function configuredTarget(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath: string | undefined,
+): string | null {
   try {
-    return resolveViewTarget(store.root, configPath, resolveVault(configPath))?.dir ?? null;
-  } catch {
+    return host.viewTarget(store.root, configPath, host.vault(configPath))?.dir ?? null;
+  } catch (err) {
+    if (isMissingOperation(err)) throw err;
     return null;
   }
 }
@@ -551,8 +572,13 @@ function configuredTarget(store: StoreHandle, configPath: string | undefined): s
  * watch service looks whether the file is still there (design D10.3).
  * Never throws.
  */
-export function pulsePageFile(store: StoreHandle, configPath?: string): string | null {
-  const target = configuredTarget(store, configPath);
+export function pulsePageFile(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath?: string,
+): string | null {
+  requirePolicyOperations(host, FOLDER_HOST, "pulsePageFile");
+  const target = configuredTarget(store, host, configPath);
   if (target === null) return null;
   return pageFileInside(target, VIEW_PULSE_PAGE);
 }
@@ -563,13 +589,19 @@ export function pulsePageFile(store: StoreHandle, configPath?: string): string |
  * outside the vault, the page's file name alone; never a path of the
  * machine. `null` when no view folder is configured. Never throws.
  */
-export function pulsePageLocation(store: StoreHandle, configPath?: string): string | null {
-  const file = pulsePageFile(store, configPath);
+export function pulsePageLocation(
+  store: StoreHandle,
+  host: PulsePageFolderHost,
+  configPath?: string,
+): string | null {
+  requirePolicyOperations(host, FOLDER_HOST, "pulsePageLocation");
+  const file = pulsePageFile(store, host, configPath);
   if (file === null) return null;
   let vault: string | null = null;
   try {
-    vault = resolveVault(configPath);
-  } catch {
+    vault = host.vault(configPath);
+  } catch (err) {
+    if (isMissingOperation(err)) throw err;
     vault = null;
   }
   if (vault !== null) {
@@ -594,13 +626,15 @@ export type { CurrentPulseSnapshot, PulsePageOptions, PulsePageOutcome };
 export function refreshPulsePage(
   store: StoreHandle,
   options: PulsePageOptions,
-  host: PulsePageHost,
+  host: PulsePageHost & PulsePageFolderHost,
 ): PulsePageOutcome {
+  requirePolicyOperations(host, [...PAGE_HOST, ...FOLDER_HOST], "refreshPulsePage");
+  requirePulsePageOperations(host, "refreshPulsePage");
   if (!options.viewWriter) return "nothing";
   try {
     const target =
       options.viewTarget ??
-      resolveViewTarget(store.root, options.configPath, resolveVault(options.configPath))?.dir ??
+      host.viewTarget(store.root, options.configPath, host.vault(options.configPath))?.dir ??
       null;
     // Outside a render pass the folder is never created: the default
     // folder's move from its legacy place belongs to the render pass.
@@ -613,9 +647,11 @@ export function refreshPulsePage(
       options.budgetMs,
       host,
     );
+    // Left for later: the caller keeps its note of it.
     if (written === null) return "busy";
     return written.status === "page" ? "page" : "nothing";
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     notePulsePageFailure(store, err);
     return "failed";
   }
@@ -629,7 +665,8 @@ export function refreshPulsePage(
  * Returns the line the pass reports when a note of the person's own holds
  * the page's path (the page is not written then), else `null`. With a
  * `budgetMs`, a page lock busy past it skips the write and keeps no stat,
- * so the next pass looks at the page again.
+ * so the next pass looks at the page again; a migration that holds the vault
+ * around the folder does the same.
  */
 export function passPulsePage(
   store: StoreHandle,
@@ -640,10 +677,12 @@ export function passPulsePage(
   host: PulsePageHost,
   budgetMs?: number,
 ): string | null {
+  requirePolicyOperations(host, PAGE_HOST, "passPulsePage");
+  requirePulsePageOperations(host, "passPulsePage");
   try {
     const path = pagePath(target);
     const kept = stats.get(VIEW_PULSE_PAGE);
-    const sum = sha256Hex(renderPulsePage(snapshot, pageExtras(store, host)));
+    const sum = sha256Hex(renderPulsePage(snapshot, host, pageExtras(store, host)));
     if (kept !== undefined && kept.sum === sum && sameStat(kept, statPage(path))) return null;
     // Captured before the page is read or written: a stat taken later
     // vouches for the bytes only once its times are older than this.
@@ -662,6 +701,7 @@ export function passPulsePage(
     }
     return written.status === "own-note" ? ownNoteDetail(path) : null;
   } catch (err) {
+    if (isMissingOperation(err)) throw err;
     stats.delete(VIEW_PULSE_PAGE);
     notePulsePageFailure(store, err);
     return null;

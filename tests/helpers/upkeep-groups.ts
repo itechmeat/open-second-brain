@@ -36,9 +36,11 @@ export const UPKEEP_GROUPS: Readonly<
   },
   dreamSteps: {
     "./maintenance/dream-pass-steps.ts": [
+      "boardDreamInputs",
       "dreamPassHost",
       "dreamPassHostAtStart",
       "dreamPassHostFor",
+      "openDreamPassGroups",
     ],
     "./heal-run.ts": ["runHealEnrichment"],
   },
