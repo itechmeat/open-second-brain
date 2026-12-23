@@ -735,6 +735,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/store-migration/migrate.ts": 2,
   "src/core/store-migration/removal.ts": 1,
   "src/core/store-migration/retire-adopted.ts": 2,
+  "src/core/store-migration/update-step.ts": 1,
   "src/core/upkeep/hygiene/apply.ts": 1,
   "src/core/upkeep/hygiene/dedup-verdicts.ts": 2,
   "src/core/upkeep/hygiene/detectors/dedup.ts": 2,

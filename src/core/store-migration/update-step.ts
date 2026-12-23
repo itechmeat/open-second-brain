@@ -14,7 +14,12 @@
 import { refusalReason } from "./auto-report.ts";
 import { AUTO_MIGRATION_OUTCOME, noneOutcome, runAutoStoreMigration } from "./auto-worker.ts";
 import type { GateDecision } from "./gate-decision.ts";
-import { requireMigrationSite, type StoreMigrationHost } from "./migration-host.ts";
+import {
+  requireMigrationHost,
+  requireMigrationSite,
+  type StoreMigrationHost,
+} from "./migration-host.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import { gatherGate } from "./gate-state.ts";
 import type { MigrationSite } from "./place.ts";
 
@@ -63,12 +68,17 @@ function result(
   return Object.freeze({ outcome, error, manual_command: manualCommand });
 }
 
-/** The update's store migration step for `vault`. Never throws. */
+/**
+ * The update's store migration step for `vault`. Only an operation its
+ * caller left out is thrown, before anything is checked or skipped; every
+ * other failure is an outcome.
+ */
 export function updateStoreMigration(
   vault: string,
   opts: UpdateStoreMigrationOptions,
 ): UpdateStoreMigration {
   requireMigrationSite(opts.at, "the store migration step of the update");
+  requireMigrationHost(opts.host);
   if (opts.skip) return result(UPDATE_STORE_MIGRATION.skipped);
   try {
     // The decision is the gate decision a start and the worker take
@@ -102,6 +112,7 @@ export function updateStoreMigration(
     });
     return result(run.outcome, run.error, run.manualCommand);
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return result(
       UPDATE_STORE_MIGRATION.failed,
       err instanceof Error ? err.message : String(err),

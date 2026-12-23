@@ -91,6 +91,7 @@ G3 states a limit. At the nine other entries a second check refuses the store as
 | the check of the procedural reader before the move | `removal-operation-inside.test.ts`, by hand and by the worker |
 | the name of a missing operation beside replaced versions | the same file |
 | the check of the dream owner claim before the run | `operation-inside-run.test.ts` |
+| the check of the host record before the update step answers that it skipped, or names a failure (`update-step.ts`) | `operations-required.test.ts`, 26 rows |
 | the device of the given configuration (`config.ts`) | `store-migration-composers.test.ts` |
 | the removal of the old marker before the note (`freeze-carry.ts`) | `freeze-carried.test.ts` |
 | the mode of the journal, of the kept items, and the closing of older files | `owner-only-copies.test.ts` |

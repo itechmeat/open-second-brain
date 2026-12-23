@@ -17,6 +17,7 @@ import {
   applyStateRollback,
 } from "../../../src/core/store-migration/state-migrate.ts";
 import { planMigrationDryRun } from "../../../src/core/store-migration/dry-run.ts";
+import { updateStoreMigration } from "../../../src/core/store-migration/update-step.ts";
 import { importLateLegacyWrites } from "../../../src/core/store-migration/transition.ts";
 import { takeMigrationBackups } from "../../../src/core/store-migration/backup.ts";
 import { moveDeviceLocalState } from "../../../src/core/store-migration/local-state.ts";
@@ -85,6 +86,13 @@ const ENTRIES: ReadonlyArray<Entry> = [
     operations: MIGRATION_HOST,
     call: (host) => runAutoStoreMigration(vault, { host, at: migrationSite(configPath) }),
   },
+  ...[true, false].map((skip) => ({
+    name: `updateStoreMigration, ${skip ? "told to skip" : "with nothing to skip"}`,
+    members: HOST_MEMBERS,
+    operations: MIGRATION_HOST,
+    call: (host: never) =>
+      updateStoreMigration(vault, { host, at: migrationSite(configPath), skip, dryRun: false }),
+  })),
   {
     name: "importBrainSettings",
     members: Object.keys(MIGRATION_HOST.settings).filter((name) => name !== "BRAIN_YAML_KEYS"),
