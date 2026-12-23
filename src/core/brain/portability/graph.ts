@@ -24,9 +24,12 @@ import {
   EXCLUDED_DIRS,
   extractWikilinks,
   FrontmatterEditError,
+  HeldPageUnreadableError,
+  keepHeldFields,
   listVaultPages,
   matchFrontmatterBlock,
   parseFrontmatter,
+  readPageToReplace,
   parseFrontmatterText,
   readPageForEdit,
   writeEditedPage,
@@ -158,6 +161,8 @@ export interface GraphImportResult {
   readonly rejected: string[];
   /** Those of `rejected` that are pages of the human view, each with why. */
   readonly viewPages: Array<{ readonly path: string; readonly reason: string }>;
+  /** Those of `rejected` whose page exists and could not be read before an overwrite, each with why. */
+  readonly unreadablePages: Array<{ readonly path: string; readonly reason: string }>;
 }
 
 /** Shape the importer reads from a graph node (loosely typed for JSON input). */
@@ -319,6 +324,15 @@ function normalizedTargets(targets: ReadonlyArray<string>): string[] {
   );
 }
 
+/** `stub` with the fields the page at `path` holds; its relations are the graph's. */
+function heldBeside(path: string, stub: FrontmatterMap): FrontmatterMap {
+  const [held] = readPageToReplace(path);
+  const relations = Object.keys(held).filter(
+    (key) => extractFrontmatterRelations({ [key]: "x" }).length > 0,
+  );
+  return keepHeldFields(held, stub, relations);
+}
+
 /** The view folder guard the imports and the pack uninstall read from their caller. */
 export type ViewFolderGuardPort = Pick<RulesGatesGroup, "viewFolderRefusalWith">;
 
@@ -368,6 +382,7 @@ export function importVaultGraph(
     merged: [],
     rejected: [],
     viewPages: [],
+    unreadablePages: [],
   };
 
   const viewRefusalOf = (rel: string): string | null =>
@@ -475,7 +490,22 @@ export function importVaultGraph(
       continue;
     }
 
-    const [meta, body] = renderStub(title, incomingLinks, incomingRelations);
+    const [stub, body] = renderStub(title, incomingLinks, incomingRelations);
+    // A graph node carries links and relations only: what the page itself
+    // declares (its reservation, owner and own keys) is not the graph's to
+    // drop when it is overwritten either.
+    let meta: FrontmatterMap;
+    try {
+      meta = exists ? heldBeside(path, stub) : stub;
+    } catch (err) {
+      if (!(err instanceof HeldPageUnreadableError)) throw err;
+      result.rejected.push(node.path); // left as it is
+      result.unreadablePages.push({
+        path: node.path,
+        reason: `the page exists and cannot be read (${err.code}), so it was left as it is`,
+      });
+      continue;
+    }
     mkdirSync(dirname(path), { recursive: true });
     writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
 

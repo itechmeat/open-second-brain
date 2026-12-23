@@ -30,7 +30,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { vaultRelativeSafe } from "./shared.ts";
 import { resolveTimeBounds } from "./time-bounds.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { pageKeepAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 
 // ----- brain_context_pack (v0.10.15) ---------------------------------------
 
@@ -265,7 +265,7 @@ export async function toolBrainTruth(
           ...(sampleId !== undefined ? { sampleId } : {}),
         },
         {
-          entities: statedClaimEntities(noteRoot),
+          entities: statedClaimEntities(noteRoot, pageKeepAtContextReach(ctx, noteRoot)),
           resolveDeviceId,
           ...(ctx.configPath !== null ? { configPath: ctx.configPath } : {}),
           ...(readable !== undefined ? { readableSource: readable } : {}),

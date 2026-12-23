@@ -22,6 +22,16 @@
 import { PULSE_NOTICE_RULE } from "../../src/core/pulse/notice-rule.ts";
 import type { HookRuntime } from "./detect.ts";
 
+/**
+ * A text up to this long is under the host's context ceiling in every
+ * host's unit (a UTF-16 unit takes at most three UTF-8 bytes), so it needs
+ * no cut, and a hook that emits one does not load
+ * `./host-context-ceiling.ts`. Only a very long file path makes a reminder
+ * longer. `tests/hooks/post-write-reminder.test.ts` holds it against the
+ * ceiling.
+ */
+export const SHORT_CONTEXT_CHARS = 3_000;
+
 export interface PostWriteReminderInput {
   readonly toolName: string;
   readonly filePath: string | null;

@@ -22,7 +22,6 @@ import {
 } from "../../store/lane-paths.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { misfiledLaneIds } from "../../store-migration/lane-id-repair.ts";
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import type {
@@ -127,7 +126,7 @@ export const laneFolderCollisionCheck: DoctorCheck = {
     // Folder names of the vault, and how many: a local-reach fact. Below
     // local reach the finding is stated by name only, with no names or
     // figures.
-    if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {
+    if (withholdsPrivate(ctx)) {
       pushUncertain(out.uncertain, {
         code: LANE_FOLDER_UNIMPORTABLE_CODE,
         path: brain,

@@ -176,6 +176,30 @@ function receiving(
   };
 }
 
+/**
+ * What a function of a reader's caller threw, on its way out of a shard
+ * scan. A reader names a shard as unreadable for any failure of a scan;
+ * a caller's error says nothing about the shard, so it is carried past
+ * that and thrown as it was ({@link rethrowCaller}).
+ */
+class CallerThrow {
+  constructor(readonly cause: unknown) {}
+}
+
+/** Run a function of the caller inside a scan; pair it with {@link rethrowCaller}. */
+export function fromCaller<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (err) {
+    throw new CallerThrow(err);
+  }
+}
+
+/** Throw what the caller's function threw, when `err` carries it; return for a fault of the shard. */
+export function rethrowCaller(err: unknown): void {
+  if (err instanceof CallerThrow) throw err.cause;
+}
+
 /** Read and verify the shard at `path` from `options.offset`. */
 export function readShard(path: string, options: ReadShardOptions = {}): ShardRead {
   if (options.partitionRoot === undefined)

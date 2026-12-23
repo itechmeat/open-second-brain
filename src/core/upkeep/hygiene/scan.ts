@@ -36,14 +36,14 @@ import {
 } from "./types.ts";
 
 const DETECTORS: Readonly<Record<HygieneDetectorId, HygieneDetector>> = Object.freeze({
-  conflicts: (vault, ctx) => detectConflicts(vault, ctx.operations),
+  conflicts: (vault, ctx) => detectConflicts(vault, ctx.operations, ctx.visible),
   dedup: (vault, ctx) => detectDedup(vault, ctx),
   "document-dedup": (vault, ctx) => detectDocumentDedup(vault, ctx, { configPath: ctx.configPath }),
   freshness: (vault) => detectFreshness(vault),
   usefulness: (vault, ctx) => detectUsefulness(vault, ctx),
-  "slug-collisions": (vault) => detectSlugCollisions(vault),
-  tags: (vault) => detectTags(vault),
-  "frontmatter-tags": (vault) => detectFrontmatterTags(vault),
+  "slug-collisions": (vault, ctx) => detectSlugCollisions(vault, ctx.visible),
+  tags: (vault, ctx) => detectTags(vault, ctx.visible),
+  "frontmatter-tags": (vault, ctx) => detectFrontmatterTags(vault, ctx.visible),
   "capture-scope": (vault, ctx) => detectCaptureScope(vault, ctx.operations, ctx.readable),
 });
 
@@ -81,6 +81,8 @@ export interface RunHygieneScanOptions {
   readonly now: Date;
   /** Handed to every detector; see `HygieneDetectorContext.readable`. */
   readonly readable?: (rel: string) => boolean;
+  /** Handed to every detector; see `HygieneDetectorContext.visible`. */
+  readonly visible?: (ref: string) => boolean;
   /** The machine configuration whose store the rule subjects' counts read. */
   readonly configPath: string;
 }
@@ -105,6 +107,7 @@ export function runHygieneScan(vault: string, opts: RunHygieneScanOptions): Hygi
         configPath: opts.configPath,
         operations: opts.operations,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
+        ...(opts.visible !== undefined ? { visible: opts.visible } : {}),
       });
       counts[id] = detected.length;
       findings.push(...detected);

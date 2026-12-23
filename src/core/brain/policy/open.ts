@@ -467,13 +467,27 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
               return writeOps.unsetBrainSetting(prepared, name);
             }),
             BrainSettingError: names.BrainSettingError,
-            loadBrainConfig: guard(loadOps.loadBrainConfig),
-            loadGuardrailsConfigSafe: guard(loadOps.loadGuardrailsConfigSafe),
+            // The explicit-context reads reuse the handle's settings fold too: its
+            // slot names the store and config path it was read from and is
+            // compared with their stamps on every call, so a read for another
+            // context, or after a change, folds again.
+            loadBrainConfig: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfig(vault, configPath, own),
+            ),
+            loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+            ),
             writeSharedSettingEntries: guard(writeOps.writeSharedSettingEntries),
             DEFAULT_BRAIN_CONFIG: defaults.DEFAULT_BRAIN_CONFIG,
-            loadBrainConfigDetailedAt: guard(loadOps.loadBrainConfigDetailed),
-            loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
-            loadIntegrityConfigForWrite: guard(loadOps.loadIntegrityConfigForWrite),
+            loadBrainConfigDetailedAt: guard((vault, configPath, own = memo) =>
+              loadOps.loadBrainConfigDetailed(vault, configPath, own),
+            ),
+            loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+            ),
+            loadIntegrityConfigForWrite: guard((vault, configPath, own = memo) =>
+              loadOps.loadIntegrityConfigForWrite(vault, configPath, own),
+            ),
             getBrainSettingAt: guard((vault, configPath, name) =>
               writeOps.getBrainSetting({ vault, configPath }, name),
             ),
@@ -482,7 +496,9 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             carryOverBrainSetting: guard(writeOps.carryOverBrainSetting),
             resolveLessonsPromotionScopes: guard(lessons.resolveLessonsPromotionScopes),
             resolveWriteApprovalLane: guard(writeGate.resolveWriteApprovalLane),
-            loadNotesConfigSafe: guard(loadOps.loadNotesConfigSafe),
+            loadNotesConfigSafe: guard((vault, configPath, own = memo) =>
+              loadOps.loadNotesConfigSafe(vault, configPath, own),
+            ),
             BRAIN_HEALTH_DEFAULTS: health.BRAIN_HEALTH_DEFAULTS,
             BrainConfigError: paths.BrainConfigError,
             REVIEW_LANE: writeGate.REVIEW_LANE,
@@ -563,18 +579,28 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
 
     async protection(): Promise<PolicyProtectionGroup> {
       const loadModule = () =>
-        Promise.all([import("./protect.ts"), import("./safety/context-guard.ts")]);
-      return load(loadModule, ([protect, contextGuard]) => {
+        Promise.all([
+          import("./protect.ts"),
+          import("./safety/context-guard.ts"),
+          import("../../paths/index.ts"),
+        ]);
+      return load(loadModule, ([protect, contextGuard, { withConfigFile }]) => {
         const base = () => ({
           vault: requireVault(ctx, "policy protection"),
           ...(ctx.home !== undefined ? { home: ctx.home } : {}),
         });
+        // Whether the vault is set up is asked of the brain the context names.
+        const given = <T>(fn: () => T): T => withConfigFile(ctx.configPath, fn);
         return {
-          printSnippet: guard((opts) => protect.printSnippet({ ...base(), ...opts })),
-          computeProtect: guard((opts) => protect.computeProtect({ ...base(), ...opts })),
-          applyProtect: guard((opts) => protect.applyProtect({ ...base(), ...opts })),
-          computeUnprotect: guard((opts) => protect.computeUnprotect({ ...base(), ...opts })),
-          unprotect: guard((opts) => protect.unprotect({ ...base(), ...opts })),
+          printSnippet: guard((opts) => given(() => protect.printSnippet({ ...base(), ...opts }))),
+          computeProtect: guard((opts) =>
+            given(() => protect.computeProtect({ ...base(), ...opts })),
+          ),
+          applyProtect: guard((opts) => given(() => protect.applyProtect({ ...base(), ...opts }))),
+          computeUnprotect: guard((opts) =>
+            given(() => protect.computeUnprotect({ ...base(), ...opts })),
+          ),
+          unprotect: guard((opts) => given(() => protect.unprotect({ ...base(), ...opts }))),
           BrainProtectError: protect.BrainProtectError,
           guardBrainContextSnippet: guard(contextGuard.guardBrainContextSnippet),
         };
@@ -636,9 +662,14 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       const loadModule = () => Promise.all([import("./load.ts"), import("./settings-source.ts")]);
       return load(loadModule, ([loadOps, source]) => {
         return {
-          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          // As in the group `settings`: the reads share the handle's settings fold.
+          loadBrainConfig: guard((vault, configPath, own = memo) =>
+            loadOps.loadBrainConfig(vault, configPath, own),
+          ),
           loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
-          loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
+          loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadIntegrityConfigSafe(vault, configPath, own),
+          ),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),
         };

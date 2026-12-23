@@ -136,6 +136,11 @@ export interface GenerationReportFilter {
   readonly since?: string;
   readonly until?: string;
   readonly limit?: number;
+  /**
+   * May the caller read this record? Asked before anything is counted,
+   * grouped or cut; absent, every report is listed.
+   */
+  readonly shown?: (record: ContinuityRecord) => boolean;
 }
 
 /** List `generation_report` records newest-first, after applying filters. */
@@ -147,7 +152,7 @@ export function listGenerationReports(
     kind: "generation_report",
     ...(filter.since !== undefined ? { since: filter.since } : {}),
     ...(filter.until !== undefined ? { until: filter.until } : {}),
-  }).filter((record) => matchesFilter(record, filter));
+  }).filter((record) => matchesFilter(record, filter) && (filter.shown?.(record) ?? true));
   records = records.toReversed();
   if (filter.limit !== undefined) records = records.slice(0, Math.max(0, Math.floor(filter.limit)));
   return Object.freeze(records);

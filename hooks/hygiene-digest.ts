@@ -20,9 +20,10 @@ import { requirePolicyOperations, MissingOperationError } from "../src/core/path
  *      this hook never continues a turn itself, and a continued turn
  *      must not re-run the sweep).
  *   3. Flag off -> silent. Checked BEFORE vault resolution, and before
- *      the heavy imports: the detectors and the search index load
- *      lazily after every gate, so a default-off run pays one config
- *      read (reground-deliver precedent).
+ *      every module but the config, the stdin reader and the lock wait
+ *      ({@link loadParts}); the detectors and the search index load
+ *      later still, after every gate. A default-off run pays one config
+ *      read.
  *   4. Runtime without a non-blocking Stop channel -> silent. Only
  *      Claude Code gets the line: the hook hands it over to the async
  *      `stop-advisory-deliver` hook (hooks/lib/stop-advisory-handover.ts),
@@ -62,21 +63,42 @@ import { requirePolicyOperations, MissingOperationError } from "../src/core/path
 import { writeSync } from "node:fs";
 
 import { resolveHygieneDigestEnabled } from "../src/core/config.ts";
-import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
-import { composeHygieneDigest } from "./lib/hygiene-digest-text.ts";
-import {
-  computeHygieneDigestHash,
-  hygieneDigestHashMatches,
-  writeHygieneDigestHash,
-} from "./lib/hygiene-digest-state.ts";
 import { asHookPayload, type HookPayloadBase, readHookInput } from "./lib/stdin.ts";
-import { stopAdvisoryHandsOver, writeStopAdvisoryHandover } from "./lib/stop-advisory-handover.ts";
-import { readTranscript } from "./lib/transcript.ts";
-import { resolveHookVault, searchConfigOperations } from "./lib/hook-vault.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
-import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../src/core/runtime/platform-dirs.ts";
+
+/** What the hook works with once the flag is on: a default-off run loads none of it. */
+async function loadParts() {
+  const [detect, ceiling, text, state, handover, transcript, hookVault, ownerAcl, platformDirs] =
+    await Promise.all([
+      import("./lib/detect.ts"),
+      import("./lib/host-context-ceiling.ts"),
+      import("./lib/hygiene-digest-text.ts"),
+      import("./lib/hygiene-digest-state.ts"),
+      import("./lib/stop-advisory-handover.ts"),
+      import("./lib/transcript.ts"),
+      import("./lib/hook-vault.ts"),
+      import("../src/core/runtime/owner-acl.ts"),
+      import("../src/core/runtime/platform-dirs.ts"),
+    ]);
+  return {
+    summarizeTurn: detect.summarizeTurn,
+    detectHookRuntime: ceiling.detectHookRuntime,
+    fitHostContextFor: ceiling.fitHostContextFor,
+    composeHygieneDigest: text.composeHygieneDigest,
+    computeHygieneDigestHash: state.computeHygieneDigestHash,
+    hygieneDigestHashMatches: state.hygieneDigestHashMatches,
+    writeHygieneDigestHash: state.writeHygieneDigestHash,
+    stopAdvisoryHandsOver: handover.stopAdvisoryHandsOver,
+    writeStopAdvisoryHandover: handover.writeStopAdvisoryHandover,
+    readTranscript: transcript.readTranscript,
+    resolveHookVault: hookVault.resolveHookVault,
+    searchConfigOperations: hookVault.searchConfigOperations,
+    restrictToOwner: ownerAcl.restrictToOwner,
+    processDirsEnv: platformDirs.processDirsEnv,
+  };
+}
+
+type Parts = Awaited<ReturnType<typeof loadParts>>;
 
 async function main(): Promise<void> {
   armHookLockWait("end");
@@ -92,6 +114,9 @@ async function main(): Promise<void> {
   // Off is the default and this runs after every turn: one config read,
   // no vault resolution, no heavy imports.
   if (!resolveHygieneDigestEnabled()) return;
+  const parts = await loadParts();
+  const { detectHookRuntime, fitHostContextFor, stopAdvisoryHandsOver, writeStopAdvisoryHandover } =
+    parts;
 
   // Claude Code only: there the line reaches the model through the async
   // `stop-advisory-deliver` hook, with the next user message. On every
@@ -104,11 +129,11 @@ async function main(): Promise<void> {
   // in the synchronous hook, and only the line goes to the async
   // `stop-advisory-deliver` hook. `stop_advisory_delivery: "sync"` prints
   // it here instead, as a synchronous Stop `additionalContext`.
-  const handsOver = stopAdvisoryHandsOver(payload);
+  const handsOver = await stopAdvisoryHandsOver(payload);
   let digest: HygieneDigest | null = null;
   let handedOver = false;
   try {
-    digest = await computeDigest(payload);
+    digest = await computeDigest(parts, payload);
   } finally {
     // Past the gates the deliver hook waits for this producer, so the
     // hand-over is written on every path, "nothing" and a crash included.
@@ -146,7 +171,21 @@ interface HygieneDigest {
 }
 
 /** The sweep: the digest line for this turn, or null when there is nothing new. */
-async function computeDigest(payload: HookPayloadBase): Promise<HygieneDigest | null> {
+async function computeDigest(
+  {
+    summarizeTurn,
+    composeHygieneDigest,
+    computeHygieneDigestHash,
+    hygieneDigestHashMatches,
+    writeHygieneDigestHash,
+    readTranscript,
+    resolveHookVault,
+    searchConfigOperations,
+    restrictToOwner,
+    processDirsEnv,
+  }: Parts,
+  payload: HookPayloadBase,
+): Promise<HygieneDigest | null> {
   const transcriptPath = payload.transcript_path;
   if (typeof transcriptPath !== "string" || transcriptPath.length === 0) return null;
 

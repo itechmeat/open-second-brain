@@ -201,7 +201,6 @@
  *     where it runs) and no other (change pulse-project-names, D4.3).
  */
 
-import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../src/core/pulse/constants.ts";
 import {
   runsPulsePagePost,
   runsPulseToolWrite,
@@ -284,17 +283,26 @@ function wordsBesideScript(toolName: string, input: Record<string, unknown>): st
   return script === null ? "" : words.filter((word) => word !== script).join(" ");
 }
 
+/**
+ * Whether a subagent or a child session makes this call. Asked only once
+ * the call is known to write the board, so an ordinary shell call does not
+ * load the board's constants.
+ */
+async function isDelegated(agentId: unknown): Promise<boolean> {
+  if (typeof agentId === "string" && agentId.length > 0) return true;
+  const { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } = await import("../src/core/pulse/constants.ts");
+  return process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
+}
+
 /** The deny reason for this call, or null when it passes. */
-function denyReason(
+async function denyReason(
   toolName: string,
   input: Record<string, unknown>,
   agentId: unknown,
-): string | null {
-  const subagent = typeof agentId === "string" && agentId.length > 0;
-  const child = process.env[SESSION_ROLE_ENV] === PULSE_CHILD_ROLE;
+): Promise<string | null> {
   if (PULSE_TOOL_RE.test(toolName)) {
     if (input.op !== "write") return null;
-    return subagent || child ? SUBAGENT_WRITE_REASON : null;
+    return (await isDelegated(agentId)) ? SUBAGENT_WRITE_REASON : null;
   }
   const command = shellCommandOf(toolName, input);
   if (command === null) return null;
@@ -306,7 +314,7 @@ function denyReason(
   // The shell bridge writes as the tool does (change
   // stale-session-after-update, design D7.3): denied where the tool's own
   // write is.
-  return (subagent || child) && runsPulseToolWrite(command) ? SUBAGENT_WRITE_REASON : null;
+  return runsPulseToolWrite(command) && (await isDelegated(agentId)) ? SUBAGENT_WRITE_REASON : null;
 }
 
 function emitDeny(reason: string): void {
@@ -333,7 +341,7 @@ async function main(): Promise<void> {
   if (!PULSE_TOOL_RE.test(toolName) && !SHELL_TOOL_NAMES.has(toolName)) return;
   const input = asRecord(payload.tool_input);
   if (input === null) return;
-  const reason = denyReason(toolName, input, payload.agent_id);
+  const reason = await denyReason(toolName, input, payload.agent_id);
   if (reason !== null) emitDeny(reason);
 }
 

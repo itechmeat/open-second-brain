@@ -770,6 +770,7 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "dream queue retry": o("store"),
   "dream run": w(V, ["dream", "run"]),
   "dream status": r,
+  "store clock restore": o("store"),
   "store init": o("store"),
   "store move-into-vault": o("store"),
   "store partition leave": o("store"),

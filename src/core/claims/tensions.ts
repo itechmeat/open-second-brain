@@ -57,6 +57,7 @@ import {
   lanePageExists,
   listLaneFiles,
   parseLanePage,
+  rewriteLaneText,
   writeLaneText,
 } from "../store/lane-pages.ts";
 import { assertLaneWriteAtReach } from "../store/lane-reach-guard.ts";
@@ -522,7 +523,7 @@ export function persistTension(
           ? prior.visibility
           : strictestVisibility(opts.visibility, prior.visibility),
     };
-    writeLaneText(vault, prior.path, render(next));
+    rewriteLaneText(vault, prior.path, render(next));
     return { record: Object.freeze({ ...next, path: prior.path }), created: false };
   }
 
@@ -770,7 +771,7 @@ function transition(
   // private by its partition alone (written inside a private operation,
   // with no `visibility:`) stays private: its event must not reach shared.
   withOperationPrivacy(tensionIsPrivate(prior) || laneEntryInPrivate(vault, prior.path), () => {
-    writeLaneText(vault, prior.path, render(next));
+    rewriteLaneText(vault, prior.path, render(next));
     appendLogEvent(vault, {
       timestamp: stampedAt,
       eventType: BRAIN_LOG_EVENT_KIND.tension,

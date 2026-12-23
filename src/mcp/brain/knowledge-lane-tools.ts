@@ -46,7 +46,8 @@ import {
   listLaneFiles,
   parseLanePage,
 } from "../../core/store/lane-pages.ts";
-import { readableAtContextReach } from "./reach-readable.ts";
+import { sourceRefShown } from "./reach-events.ts";
+import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
@@ -156,6 +157,9 @@ export function toolBrainForesight(
       now: new Date(),
       horizonDays,
       withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
+      ...(readableAtContextReachOrUndefined(ctx) !== undefined
+        ? { refShown: sourceRefShown(ctx) }
+        : {}),
     }),
   };
 }
@@ -785,6 +789,7 @@ export async function toolBrainIdeaDiscovery(
   // A page the caller may not read at its reach is left out of the walk
   // itself, before the ranking and the cap, so the list is the one a vault
   // without that page would give.
+  const readable = readableAtContextReachOrUndefined(ctx);
   const ideas = view.keep(
     discoverIdeas(
       ctx.vault,
@@ -792,7 +797,7 @@ export async function toolBrainIdeaDiscovery(
         policy: await openRulePolicy(),
         now,
         cap,
-        include: readableAtContextReach(ctx),
+        ...(readable !== undefined ? { include: readable } : {}),
         withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
       },
       defaultConfigPath(),

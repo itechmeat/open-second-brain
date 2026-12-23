@@ -17,7 +17,7 @@
  * revoke (`doctor-exits.ts`).
  */
 
-import { TRANSPORT_REACH } from "../../graph/transport-reach.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import {
   isPlaceholderAgentName,
   listAgentTokensAt,
@@ -66,7 +66,7 @@ export const mcpTokenAgentCheck: StoreSideDoctorCheck = {
     if (flagged.length === 0) return;
     // Which tokens, and how many, is a local-reach fact. Below local
     // reach the finding is stated by name only, with no names.
-    if (ctx.reach !== undefined && ctx.reach !== TRANSPORT_REACH.local) {
+    if (withholdsPrivate(ctx)) {
       pushUncertain(out.uncertain, {
         code: MCP_TOKEN_PLACEHOLDER_AGENT_CODE,
         path: map,

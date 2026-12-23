@@ -7,11 +7,12 @@
 
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendContinuityRecord } from "../../../src/core/audit/continuity/store.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { parseFrontmatter } from "../../../src/core/vault.ts";
 import {
   procedurePath,
@@ -136,5 +137,29 @@ describe("version increments on evolution", () => {
       2,
     );
     expect(Number(frontmatterOf(procedurePath(vault, target!.slug))["version"])).toBe(2);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a procedure that cannot be read stops it before a write", () => {
+    seedAction("prepare_release", 3, "2026-05-20", 10);
+    learnSkillProposals(vault, { now: new Date("2026-06-01T09:00:00Z"), minSupport: 3 });
+    const { slug } = listPendingSkillProposals(vault).find(
+      (p) => p.patternKind === "repeated_action",
+    )!;
+    acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: new Date("2026-06-01T10:00:00Z") });
+    const procedure = procedurePath(vault, slug);
+    const before = readFileSync(procedure, "utf8");
+    seedAction("prepare_release", 3, "2026-05-21", 10);
+    const learn = () =>
+      learnSkillProposals(vault, { now: new Date("2026-06-02T09:00:00Z"), minSupport: 3 });
+    chmodSync(procedure, 0o000);
+    try {
+      expect(learn).toThrow(procedure);
+    } finally {
+      chmodSync(procedure, 0o600);
+    }
+    expect(readFileSync(procedure, "utf8")).toBe(before);
+    expect(String(frontmatterOf(skillProposalAcceptedPath(vault, slug))["version"])).toBe("1");
+    learn();
+    expect(String(frontmatterOf(procedure)["version"])).toBe("2");
   });
 });

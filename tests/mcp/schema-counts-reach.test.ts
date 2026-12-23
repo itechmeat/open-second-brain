@@ -1,0 +1,77 @@
+/**
+ * The schema views below local reach: what they count, and whether a
+ * declared type is in use, is taken over the pages and the log entries the
+ * caller may read.
+ */
+
+import { afterEach, expect, test } from "bun:test";
+
+import {
+  type Pages,
+  preferencePage,
+  PRIVATE_LINE,
+  type PrivateEntryPair,
+  privateEntryPair,
+  remoteAnswers,
+  toolAnswer,
+} from "../helpers/private-entry-pair.ts";
+
+const SAVED_CONFIG = process.env["OPEN_SECOND_BRAIN_CONFIG"];
+let pair: PrivateEntryPair | null = null;
+
+afterEach(() => {
+  pair?.remove();
+  pair = null;
+  if (SAVED_CONFIG === undefined) delete process.env["OPEN_SECOND_BRAIN_CONFIG"];
+  else process.env["OPEN_SECOND_BRAIN_CONFIG"] = SAVED_CONFIG;
+});
+
+test("a private page moves no usage count and no verdict of the schema views", async () => {
+  const typed = (id: string, reserved: boolean): string =>
+    preferencePage(id, { reserved }).replace("tags: []", "tags: []\nschema_type: habit");
+  const shared: Pages = { "Notes/open.md": "---\nschema_type: habit\n---\n\nOpen.\n" };
+  pair = privateEntryPair(shared, {
+    "Brain/preferences/pref-closed.md": typed("pref-closed", true),
+    "Notes/closed.md": `---\n${PRIVATE_LINE}\nschema_type: habit\n---\n\nClosed.\n`,
+  });
+  for (const args of [
+    { view: "stats" },
+    { view: "lint" },
+    { view: "orphans" },
+    { view: "explain_type", token: "habit" },
+  ]) {
+    const remote = await remoteAnswers(pair, "schema_inspect", args);
+    expect(remote.withEntry, JSON.stringify(args)).toBe(remote.withoutEntry);
+  }
+  const explain = { view: "explain_type", token: "habit" };
+  expect(await toolAnswer(pair.withEntry, "schema_inspect", explain, true)).not.toBe(
+    await toolAnswer(pair.withoutEntry, "schema_inspect", explain, true),
+  );
+});
+
+/** One day page with an event about a private rule beside a shared one. */
+const DAY = "Brain/log/2026-05-02.md";
+const event = (at: string, id: string): string =>
+  `## ${at}Z - tombstone\n- preference: [[${id}]]\n- reason: done\n`;
+
+test("a log event about a private rule moves no count of its kind", async () => {
+  const head = "---\nkind: brain-log\ndate: 2026-05-02\ntags: [brain, brain/log]\n---\n\n";
+  pair = privateEntryPair(
+    { [DAY]: head + event("10:00:00", "pref-shared") },
+    {
+      "Brain/preferences/pref-closed.md": preferencePage("pref-closed", { reserved: true }),
+      [DAY]: `${head}${event("10:00:00", "pref-shared")}\n${event("11:00:00", "pref-closed")}`,
+    },
+  );
+  for (const args of [{ view: "stats" }, { view: "explain_type", token: "tombstone" }]) {
+    const remote = await remoteAnswers(pair, "schema_inspect", args);
+    expect(remote.withEntry, JSON.stringify(args)).toBe(remote.withoutEntry);
+  }
+  const explain = { view: "explain_type", token: "tombstone" };
+  expect(await toolAnswer(pair.withEntry, "schema_inspect", explain, true)).toContain(
+    '"log_event_kinds":2',
+  );
+  expect(await toolAnswer(pair.withoutEntry, "schema_inspect", explain)).toContain(
+    '"log_event_kinds":1',
+  );
+});

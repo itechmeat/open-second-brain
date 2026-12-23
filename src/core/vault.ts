@@ -416,6 +416,105 @@ export function formatFrontmatter(metadata: FrontmatterMap, body: string): strin
   return lines.join("\n") + "\n";
 }
 
+/** A `tags` value the product writes itself; a page's other tags are its owner's. */
+function isProductTag(tag: string): boolean {
+  return tag === "brain" || tag.startsWith("brain/");
+}
+
+function tagList(value: FrontmatterMap[string] | undefined): string[] {
+  if (Array.isArray(value)) return value.map(String);
+  return typeof value === "string" && value.trim() !== "" ? [value] : [];
+}
+
+/** A page that is there and cannot be read: what it holds is unknown, so nothing is written over it. */
+export class HeldPageUnreadableError extends Error {
+  readonly path: string;
+  /** The code of the failed read (`EACCES`, `EISDIR`). */
+  readonly code: string;
+
+  constructor(path: string, cause: unknown) {
+    const code = (cause as NodeJS.ErrnoException | undefined)?.code ?? "unknown error";
+    super(`the page ${path} exists and cannot be read (${code}), so it was left as it is`, {
+      cause,
+    });
+    this.name = "HeldPageUnreadableError";
+    this.path = path;
+    this.code = code;
+  }
+}
+
+/**
+ * The fields and text of the page at `path`, for a writer about to replace
+ * it whole. A page that does not exist holds nothing. Unlike
+ * {@link parseFrontmatter}, a failed read is never an empty page here: the
+ * writer would drop the reservation it did not see.
+ *
+ * @throws {HeldPageUnreadableError} when the page exists and cannot be read.
+ */
+export function readPageToReplace(path: string): readonly [FrontmatterMap, string] {
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [{}, ""];
+    throw new HeldPageUnreadableError(path, err);
+  }
+  return parseFrontmatterText(text);
+}
+
+/**
+ * `rendered` with what the page it replaces holds and the writer does not
+ * write: every key of `held` that `rendered` lacks (a hand-set `visibility`
+ * or `owner`, a key no writer knows), and the tags that are not the
+ * product's own. A writer that renders a page whole from a parsed record
+ * passes its fields through here, so a change of one field never strips the
+ * reservation of the page. `own` names the keys the writer writes only at
+ * times: their absence from `rendered` means they are gone. The same map is
+ * returned when there is nothing to keep.
+ */
+export function keepHeldFields(
+  held: FrontmatterMap,
+  rendered: FrontmatterMap,
+  own: ReadonlyArray<string> = [],
+): FrontmatterMap {
+  const kept: FrontmatterMap = {};
+  for (const [key, value] of Object.entries(held)) {
+    if (!(key in rendered) && !own.includes(key) && isFrontmatterKey(key)) kept[key] = value;
+  }
+  const tags = tagList(rendered["tags"]);
+  const handTags =
+    "tags" in rendered
+      ? tagList(held["tags"]).filter((tag) => !isProductTag(tag) && !tags.includes(tag))
+      : [];
+  if (Object.keys(kept).length === 0 && handTags.length === 0) return rendered;
+  return {
+    ...rendered,
+    ...(handTags.length > 0 ? { tags: [...tags, ...handTags] } : {}),
+    ...kept,
+  };
+}
+
+/** {@link keepHeldFields} for a page rendered as text; the writer's own lines stay byte for byte. */
+export function keepHeldFieldsInText(
+  held: FrontmatterMap,
+  text: string,
+  own: ReadonlyArray<string> = [],
+): string {
+  const [rendered] = parseFrontmatterText(text);
+  const next = keepHeldFields(held, rendered, own);
+  if (next === rendered) return text;
+  const lines = text.split("\n");
+  const close = lines.indexOf("---", 1);
+  if (lines[0] !== "---" || close < 0) return formatFrontmatter(next, text);
+  const line = (key: string): string => `${key}: ${formatYamlValue(next[key] ?? "")}`;
+  const retag = next["tags"] !== rendered["tags"];
+  const written = lines
+    .slice(1, close)
+    .map((entry) => (retag && entry.startsWith("tags:") ? line("tags") : entry));
+  const kept = Object.keys(next).filter((key) => !(key in rendered));
+  return ["---", ...written, ...kept.map(line), ...lines.slice(close)].join("\n");
+}
+
 /**
  * Write a Markdown file with YAML-like frontmatter. Lists are serialized as
  * inline arrays. Scalars that would break the simple parser are quoted and

@@ -7,7 +7,7 @@
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
@@ -36,6 +36,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { brainEntries, makeTwoBrains, type Brain } from "../../helpers/two-brains.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -488,5 +489,59 @@ describe("the doctor for a caller who may not read a page", () => {
     expect(finding?.message).toContain("entities/a.json");
     expect(finding?.message).toStartWith("1 lane page(s)");
     expect(finding?.message).not.toContain("entities/b.json");
+  });
+});
+
+describe("a repair given the configuration of another brain than the process names", () => {
+  let b: ReturnType<typeof makeTwoBrains>;
+  beforeEach(() => {
+    b = makeTwoBrains();
+    misfile(b.given);
+    misfile(b.other);
+  });
+  afterEach(() => b.cleanup());
+
+  /** A page an earlier release filed under the id of the file beside it. */
+  function misfile(brain: Brain): void {
+    appendRecord(openStore({ root: brain.store, device: "dev-b" }), {
+      partition: "shared",
+      stream: "events",
+      kind: "lane-entry",
+      agent: "o2b",
+      body: {
+        authority: "agent",
+        lane: "entities",
+        entry: "x.json",
+        fields: { kind: "note" },
+        text: "The page.\n",
+        migrated: { key: "Brain/entities/x.json.md", sum: "sum" },
+      },
+    });
+  }
+
+  /** Run `act` on the given brain: the other one keeps every byte, the given one changes. */
+  function writesGivenOnly<T>(act: () => T): T {
+    const other = brainEntries(b.other);
+    const given = brainEntries(b.given);
+    const result = act();
+    expect(brainEntries(b.other)).toEqual(other);
+    expect(brainEntries(b.given)).not.toEqual(given);
+    return result;
+  }
+
+  test("lane ids are repaired in the given brain, and the other keeps its own and no marker", () => {
+    const repairs = writesGivenOnly(() =>
+      repairLaneEntryIds(b.given.vault, migrationSite(b.given.configPath)),
+    );
+    expect(repairs.map((r) => r.to)).toEqual(["entities/x.json.md"]);
+  });
+
+  test("a daily pass given a brain repairs the lane ids there and leaves the other one alone", () => {
+    const now = new Date("2026-05-15T10:00:00Z");
+    writesGivenOnly(() => dream(b.given.vault, { now, configPath: b.given.configPath }));
+    expect(repairLaneEntryIds(b.given.vault, migrationSite(b.given.configPath))).toEqual([]);
+    expect(repairLaneEntryIds(b.other.vault, migrationSite()).map((r) => r.to)).toEqual([
+      "entities/x.json.md",
+    ]);
   });
 });

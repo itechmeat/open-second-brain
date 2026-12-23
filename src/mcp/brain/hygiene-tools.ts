@@ -46,7 +46,7 @@ import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
 import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
-import { everyArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { contextReach } from "../tool-contract.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
@@ -126,6 +126,7 @@ function scanWithResolver(
   ctx: ServerContext,
   detectors: HygieneDetectorId[] | undefined,
   now: Date,
+  view: ArtifactRefView,
   operations: HygieneScanPort,
   { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
 ): HygieneScanReport {
@@ -136,6 +137,7 @@ function scanWithResolver(
     operations,
     // A cited page the caller may not read at its reach answers as an absent one.
     readable: readableAtContextReach(ctx),
+    ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
     configPath: ctx.configPath ?? defaultConfigPath(),
   });
   const resolverCmd = resolverCmdFromConfig(vault);
@@ -421,9 +423,13 @@ async function toolBrainHygiene(
       `'detectors' entries must be: ${HYGIENE_DETECTOR_IDS.join(", ")}`,
     );
   }
+  const view = everyArtifactRefView(
+    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
+    reachView(ctx.vault, contextReach(ctx)),
+  );
   const operations = await hygieneScanOperations();
   const { runHygieneScan, resolveConflictFindings } = await upkeep.hygieneScan();
-  const scanned = scanWithResolver(ctx, detectors, now, operations, {
+  const scanned = scanWithResolver(ctx, detectors, now, view, operations, {
     runHygieneScan,
     resolveConflictFindings,
   });
@@ -451,15 +457,10 @@ async function toolBrainHygiene(
   // population the scan just refused to enumerate
   // (`preferences-collect.ts` states the convention).
   // Both rules, ANDed, on the seam the owner rule already sits on. The
-  // detectors walk with `MAINTENANCE_LANE_REACH` - correct for a scan
-  // that must see the whole vault it is diagnosing - so the reserved
-  // pages are deliberately walked IN, and this is where they stop. Adding
-  // the rule here rather than threading it through four detector
-  // signatures also means a detector added later inherits it.
-  const view = everyArtifactRefView(
-    gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
-    reachView(ctx.vault, contextReach(ctx)),
-  );
+  // detectors that name several pages in one finding, or quote what a page
+  // says, leave a refused page out themselves (`HygieneDetectorContext`);
+  // this is where any other finding about one stops, a detector added
+  // later included.
   const findings = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
   const report: HygieneScanReport = Object.freeze({ ...scanned, findings });
 

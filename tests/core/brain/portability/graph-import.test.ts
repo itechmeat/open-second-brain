@@ -12,6 +12,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
@@ -28,7 +29,7 @@ import {
   exportVaultGraph,
   importVaultGraph,
 } from "../../../../src/core/brain/portability/graph.ts";
-import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
@@ -518,3 +519,27 @@ describe("importVaultGraph", () => {
     },
   );
 });
+
+test.skipIf(CHMOD_CANNOT_DENY)(
+  "an overwrite names a page it cannot read, leaves it and goes on",
+  () => {
+    const locked = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const before = "---\nvisibility: private\n---\n\nmine\n";
+    writeFileSync(locked, before);
+    chmodSync(locked, 0o000);
+    const result = importVaultGraph(vault, GRAPH, {
+      policy: testPortabilityPolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+      mode: "overwrite",
+    });
+    chmodSync(locked, 0o600);
+    expect(readFileSync(locked, "utf8")).toBe(before);
+    expect(result.rejected).toEqual(["Notes/Alpha.md"]);
+    expect(result.unreadablePages).toEqual([
+      { path: "Notes/Alpha.md", reason: expect.stringContaining("cannot be read (EACCES)") },
+    ]);
+    expect(result.created).toEqual(["Notes/Beta.md"]);
+  },
+);

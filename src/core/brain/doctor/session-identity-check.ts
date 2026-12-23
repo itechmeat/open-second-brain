@@ -46,6 +46,7 @@ import type { ContinuityRecord, ContinuityRecordKind } from "../../audit/continu
 import { sessionIdOf } from "../session-recall.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../integrity/index.ts";
 
 /** A continuity record names no session where the writers stamped one conditionally. */
@@ -123,7 +124,10 @@ export const sessionIdentityCheck: DoctorCheck = {
       return;
     }
     const counts = new Map<string, number>();
+    const belowLocal = withholdsPrivate(ctx);
     for (const record of records) {
+      // The count names no record, so a private one is left out of it.
+      if (belowLocal && record.private === true) continue;
       if (!CHECKED_KINDS.has(record.kind)) continue;
       if (sessionIdOf(record.payload) !== undefined) continue;
       counts.set(record.kind, (counts.get(record.kind) ?? 0) + 1);

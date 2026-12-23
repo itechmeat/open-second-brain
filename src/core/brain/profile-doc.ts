@@ -23,7 +23,7 @@ import {
   assertLaneWrite,
   lanePagesInStore,
   readLanePage,
-  writeLaneText,
+  rewriteLaneText,
 } from "../store/lane-pages.ts";
 import { storeLogDays } from "./log-days.ts";
 import { storeRecordPages } from "../rules/memory-pages.ts";
@@ -172,7 +172,7 @@ export function writeProfileDoc(
   // private whenever any memory record it could draw on is (fail closed).
   withOperationPrivacy(
     () => inStore && storeRecordPages(vault, { signalStates: "all" }).some((p) => p.private),
-    () => writeLaneText(vault, path, doc.text),
+    () => rewriteLaneText(vault, path, doc.text),
   );
   // The shell-root marker is a file at the vault root; a store-only
   // machine keeps no machine file in the vault (design D11), so only the

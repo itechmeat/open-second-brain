@@ -127,8 +127,8 @@ import {
 } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
 import {
+  detectHookRuntime,
   fitHostContextCut,
   HOST_CONTEXT_CEILING_CHARS,
   hostMeasureFor,

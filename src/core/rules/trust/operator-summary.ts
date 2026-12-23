@@ -143,7 +143,7 @@ export interface BuildOperatorSummaryOptions {
   readonly storePagesIn: (
     vault: string,
     dir: string,
-  ) => ReadonlyArray<{ readonly text: string; readonly rel: string }>;
+  ) => ReadonlyArray<{ readonly text: string; readonly rel: string; readonly path: string }>;
   /**
    * The maintenance collector and the closed form of its scan failures,
    * supplied by the caller (`operatorSummaryMaintenance`).

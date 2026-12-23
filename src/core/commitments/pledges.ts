@@ -88,6 +88,7 @@ import {
   listLaneFiles,
   moveLanePage,
   parseLanePage,
+  readLanePageToReplace,
   readLaneText,
   removeLanePage,
   writeLaneText,
@@ -244,6 +245,24 @@ export function normalizePledgeSource(source: string): string {
 /** The vault-relative page of a pledge slug, as the reach predicate sees it. */
 export function pledgeRel(slug: string): string {
   return posix.join(BRAIN_PLEDGES_REL, `${slug}.md`);
+}
+
+/**
+ * `readable` narrowed by the source each pledge quotes: a pledge page it
+ * admits is refused when `sourceShown` refuses the page the quotes were
+ * taken from. A path that names no pledge page is answered by `readable`.
+ */
+export function readableWithPledgeSource(
+  vault: string,
+  readable: (rel: string) => boolean,
+  sourceShown: (rel: string) => boolean,
+): (rel: string) => boolean {
+  return (rel) => {
+    if (!readable(rel)) return false;
+    if (posix.dirname(rel) !== BRAIN_PLEDGES_REL) return true;
+    const source = parsePage(vault, posix.basename(rel, ".md"))?.source ?? "";
+    return source === "" || sourceShown(source);
+  };
 }
 
 /** Length of the pledge identity digest: a 12-hex sha256 prefix, the 48-bit idiom. */
@@ -569,7 +588,7 @@ export function rewritePledgeFrontmatter(
   page: Pick<PledgePage, "path">,
   mutate: (meta: FrontmatterMap) => void,
 ): string {
-  const [meta, body] = parseLanePage(vault, page.path);
+  const [meta, body] = readLanePageToReplace(vault, page.path);
   mutate(meta);
   return formatFrontmatter(meta, body);
 }
