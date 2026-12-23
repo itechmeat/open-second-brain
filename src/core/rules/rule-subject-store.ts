@@ -20,12 +20,11 @@ import {
   type StorePartition,
 } from "../store/constants.ts";
 import { assertStoreNativeWrite } from "../store/content-write-gates.ts";
-import type { StoreRecord } from "../store/envelope.ts";
 import { foldPreferences, type PreferenceState } from "../store/fold-preferences.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
-import type { StoreInspection } from "../store/store-open.ts";
+import type { StoreInspection, StoreRecord } from "../store-engine/index.ts";
 import { routeWrite } from "../store/store-write.ts";
 import type { DualWriteRecord } from "../store/dual-write.ts";
 import { REPAIR_UNDO_KIND } from "../store/repair-records.ts";

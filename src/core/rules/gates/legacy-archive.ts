@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { pathIsInsideOn } from "../../path-safety.ts";
 import { MIGRATION_STATE_DIR, vaultKey } from "../../state/layout.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
-import type { StoreHandle } from "../../store/store-open.ts";
+import type { StoreDescriptor } from "../../store-engine/index.ts";
 import { deviceStateDirFor } from "../../store/store-paths.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
 
@@ -67,7 +67,7 @@ export function sameVaultPath(
  * vaults that 2.6.4 and earlier wrote: it still counts for the vault it names.
  */
 export function removalMarkerPaths(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   vault: string,
 ): readonly [string, string] {
   const real = realOrSelf(vault);
@@ -91,7 +91,7 @@ function readMarkerFile(path: string): LegacyRemovalMarker | "unreadable" | null
 
 /** This machine's removal marker for `vault`, or null (also when it cannot be read). */
 export function readRemovalMarker(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   vault: string,
 ): LegacyRemovalMarker | null {
   for (const path of removalMarkerPaths(store, vault)) {
@@ -107,7 +107,7 @@ export function readRemovalMarker(
  * the rollback, which must not take it for "the tree never left".
  */
 export function unreadableRemovalMarker(
-  store: Pick<StoreHandle, "deviceStateDir">,
+  store: Pick<StoreDescriptor, "deviceStateDir">,
   vault: string,
 ): string | null {
   if (readRemovalMarker(store, vault) !== null) return null;

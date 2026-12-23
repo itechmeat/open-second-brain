@@ -39,7 +39,7 @@ import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
 import { storeOnlyMode } from "../../store/store-only.ts";
-import type { StoreHandle, StoreInspection } from "../../store/store-open.ts";
+import type { StoreDescriptor, StoreInspection } from "../../store-engine/index.ts";
 import { brainConfigPath } from "../paths.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { parseBrainYaml } from "../yaml-parse.ts";
@@ -97,7 +97,7 @@ export interface BrainSettingsReadContext {
    * settings): the settings are read from it and written to it, and the
    * configuration is not read again for the store between the two.
    */
-  readonly store?: StoreHandle;
+  readonly store?: StoreDescriptor;
 }
 
 export interface BrainSettingsWriteContext extends BrainSettingsReadContext {
@@ -490,7 +490,7 @@ export function writeSharedSettingEntries(
 
 /** The write context of an entry write bound to a store: the store is required. */
 export interface StoreSettingEntriesContext extends BrainSettingsWriteContext {
-  readonly store: StoreHandle;
+  readonly store: StoreDescriptor;
 }
 
 /** One entry of a list setting, added or removed. */
@@ -503,7 +503,7 @@ const entryChanges = (changes: ReadonlyArray<StoreSettingEntry>): StoreChange[] 
     entry: { text: entry, present },
   }));
 
-function requireLentStore(ctx: StoreSettingEntriesContext, operation: string): StoreHandle {
+function requireLentStore(ctx: StoreSettingEntriesContext, operation: string): StoreDescriptor {
   if (ctx.store === undefined || ctx.store === null) {
     throw new TypeError(`${operation} requires the store from the caller`);
   }

@@ -70,6 +70,7 @@ const VALUES = [
   "ownAppendCount",
   "observedClockFloor",
   "parseHlc",
+  "partitionDir",
   "prepareRecords",
   "readSavedClock",
   "readShard",
@@ -115,6 +116,7 @@ const TYPES = [
   "ShardRead",
   "ShardScan",
   "StoreContext",
+  "StoreDescriptor",
   "StoreHandle",
   "StoreInitRefusalReason",
   "StoreInspection",
@@ -166,6 +168,7 @@ const SIGNATURES: Record<string, string> = {
   openStoreReadOnly: "(context: ReadOnlyStoreContext) => ReadOnlyStoreHandle",
   ownAppendCount: "(resources: StoreResources) => number",
   parseHlc: "(text: string) => Hlc | null",
+  partitionDir: '(root: string, partition: "shared" | "private") => string',
   prepareRecords: "(input: Iterable<StoreRecord>) => PreparedRecords",
   readSavedClock: "(deviceStateDir: string, device: string) => Hlc | null",
   readShard:
@@ -208,6 +211,7 @@ const consumer = `import {
   openStore,
   openStoreReadOnly,
   ownAppendCount,
+  partitionDir,
   readShard,
   readShardFile,
   readStreamRecords,
@@ -226,6 +230,7 @@ const consumer = `import {
   type ShardRead,
   type ShardScan,
   type StoreContext,
+  type StoreDescriptor,
   type StoreHandle,
   type StoreInspection,
   type StoreLocation,
@@ -237,6 +242,9 @@ const consumer = `import {
 import type { StoreHandle as LegacyStoreHandle } from "../../../src/core/store/store-open.ts";
 
 declare const legacy: LegacyStoreHandle;
+const descriptor: StoreDescriptor = legacy;
+const legacyAgain: LegacyStoreHandle = descriptor;
+const folder: string = partitionDir(descriptor.root, "shared");
 const resources: StoreResources = createStoreResources();
 const location: StoreLocation = { root: "/s", storesStateDir: "/t" };
 const readOnly: ReadOnlyStoreContext = { ...location, resources, now: () => 0, prefixTrust: "off" };
@@ -282,7 +290,7 @@ flushVerifiedPrefixes(resources);
 handle.close();
 wHandle.close();
 resources.close();
-void [result, results, failed, own, ownCount, stream, streamRo, created, found, listed, read, scanned, files, file, fileScan, floor, stats];
+void [result, results, failed, own, ownCount, stream, streamRo, created, found, listed, read, scanned, files, file, fileScan, floor, stats, legacyAgain, folder];
 
 // @ts-expect-error a location needs its root (case: missing-root)
 inspectStore({ storesStateDir: "/t" });
@@ -292,6 +300,10 @@ openStoreReadOnly({ ...location, now: () => 0, prefixTrust: "off" });
 openStoreReadOnly({ ...readOnly, device: "dev" });
 // @ts-expect-error a legacy descriptor is no live handle (case: legacy)
 readShard(legacy, "shared", "events/dev-a/2026-01.jsonl");
+// @ts-expect-error a store descriptor is no live handle (case: descriptor)
+readShard(descriptor, "shared", "events/dev-a/2026-01.jsonl");
+// @ts-expect-error a store descriptor is no writable handle (case: descriptor-append)
+appendRecord(descriptor, input);
 // @ts-expect-error a read-only handle takes no append (case: read-only-append)
 appendRecord(handle, input);
 // @ts-expect-error a legacy descriptor is no writable handle (case: legacy-append)
@@ -378,6 +390,10 @@ describe("a door that drifts fails the type check at the intended line", () => {
       line: lineOf(consumer, "(case: legacy)"),
       code: unusedDirective,
     });
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: descriptor)"),
+      code: unusedDirective,
+    });
   });
 
   test("a writable handle a legacy descriptor can stand for", () => {
@@ -391,6 +407,10 @@ describe("a door that drifts fails the type check at the intended line", () => {
     );
     expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
       line: lineOf(consumer, "(case: legacy-append)"),
+      code: unusedDirective,
+    });
+    expect(diagnosticsOf(program, CONSUMER)).toContainEqual({
+      line: lineOf(consumer, "(case: descriptor-append)"),
       code: unusedDirective,
     });
   });

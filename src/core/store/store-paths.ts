@@ -53,7 +53,7 @@ import {
   STORE_STATE_DIR,
   type StorePartition,
 } from "./constants.ts";
-import { isUlid, shardRelPath, type StreamRef } from "../store-engine/index.ts";
+import { isUlid, partitionDir, shardRelPath, type StreamRef } from "../store-engine/index.ts";
 import { readRelocationMarker, storeIdsAt } from "./relocation-target.ts";
 
 /** Everything {@link resolveStoreRoot} reads, injected. */
@@ -507,13 +507,8 @@ export function nativeStorePath(path: string): string {
     : resolve(path);
 }
 
-/** Directory of one partition. */
-export function partitionDir(root: string, partition: StorePartition): string {
-  return join(root, partition);
-}
-
-/** A stream, with the ledger name the `ledgers` stream needs: the store engine's shape. */
-export type { StreamRef };
+/** The directory of one partition, and a stream with the ledger name `ledgers` needs: the store engine's. */
+export { partitionDir, type StreamRef };
 
 /** Ledger names: lowercase words joined by hyphens. */
 export const LEDGER_NAME_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;

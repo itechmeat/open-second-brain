@@ -4,7 +4,7 @@
  * note lifecycle, the page merge and the retire paths share it.
  */
 
-import { STORE_VAULT_DIR } from "../../store/constants.ts";
+import { STORE_VAULT_DIR } from "../../fs/index.ts";
 import {
   existsSync,
   readFileSync,

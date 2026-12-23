@@ -38,7 +38,7 @@ export {
 export { isUlid } from "./ids.ts";
 export { initPreflight, initStore } from "./init.ts";
 export { buildRecord } from "./record-build.ts";
-export { shardRelPath } from "./layout.ts";
+export { partitionDir, shardRelPath } from "./layout.ts";
 export { inspectStore, openStore, openStoreReadOnly } from "./open.ts";
 export {
   VERIFIED_PREFIXES_BLOCK_BYTES,
@@ -94,6 +94,7 @@ export type {
   ShardFileOptions,
   ShardFileTrust,
   StoreContext,
+  StoreDescriptor,
   StoreHandle,
   StoreInspection,
   StoreLocation,

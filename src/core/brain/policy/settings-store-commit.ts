@@ -17,8 +17,7 @@ import { assertStoreContentWrite } from "../../store/content-write-gates.ts";
 import { IF_DECIDED_BY_FIELD } from "../../store/fold-setting-lists.ts";
 import { callerInput, opaqueFields, operationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
-import type { StoreIdentity } from "../../store/dual-write.ts";
-import type { StoreHandle } from "../../store/store-open.ts";
+import type { StoreDescriptor, StoreInspection } from "../../store-engine/index.ts";
 import { storeWrite } from "../../store/store-write.ts";
 import { BrainSettingError, type SettingTarget } from "./settings-names.ts";
 import { REMOVE_KEY } from "./settings-yaml-edit.ts";
@@ -35,14 +34,14 @@ export interface SettingsCommitContext {
    * configuration is not read again for the store (the pulse board's
    * owner settings, written to the store the board was read from).
    */
-  readonly store?: StoreHandle;
+  readonly store?: StoreDescriptor;
   /**
    * The store the settings were read from to decide this write, when no
    * {@link store} is given (`null`: none was found): the records go to
    * the store the configuration names at the append only when it is that
    * one, else the write is refused (`storeWrite`'s `readFrom`).
    */
-  readonly readFrom?: StoreIdentity | null;
+  readonly readFrom?: Pick<StoreInspection, "root" | "storeId"> | null;
   /**
    * Forget the dream day check's cached look at `dream.auto`, for when a
    * change in this commit turned it on or off. Required: the caller

@@ -123,7 +123,7 @@
       "units": ["core/brain/policy"],
       "groups": [],
       "hypothesis": false,
-      "allow": ["core/fs", "core/integrity", "core/paths", "core/text"]
+      "allow": ["core/fs", "core/integrity", "core/paths", "core/store-engine", "core/text"]
     },
     {
       "name": "core/brain/secrets",
@@ -177,6 +177,7 @@
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/store-engine",
         "core/text"
       ]
     },
