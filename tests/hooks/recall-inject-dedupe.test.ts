@@ -19,6 +19,7 @@ import { createTempVault, writeMd } from "../helpers/search-fixtures.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -55,6 +56,7 @@ beforeEach(async () => {
   writeConfig({});
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

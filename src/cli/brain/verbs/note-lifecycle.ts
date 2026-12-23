@@ -36,7 +36,7 @@
  * residue, with the "only Markdown moves" statement in the line).
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../core/search/post-write-refresh.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type {
   FolderLifecycleResult,
@@ -326,6 +326,11 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
   try {
+    const { noteRefreshOperations } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .freshness();
     // What the note and folder targets and the link retarget read, loaded
     // here, where the command runs.
     const policy = await noteLifecycleOperations();
@@ -350,7 +355,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       }
       const res = await folderLifecycle(vault, {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -374,7 +379,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       vault,
       {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),

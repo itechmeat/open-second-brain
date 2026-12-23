@@ -84,6 +84,8 @@
  */
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import type { SearchConfigOperations, SearchGroupsOf } from "../search/index.ts";
+import { providerProducesVectors } from "../egress/provider-vectors.ts";
 import { delimiter, join } from "node:path";
 
 import { defaultConfigPath, discoverConfig, resolveConfiguredSecret } from "../config.ts";
@@ -95,18 +97,6 @@ import {
   vaultDecisionModelWarnings,
 } from "../decision-model/diagnostics.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import {
-  resolveSemanticCapability,
-  SEMANTIC_CAPABILITY_CODE,
-  semanticCapabilityIsBlocked,
-  semanticCapabilityLabel,
-} from "../search/capability-tier.ts";
-import { providerProducesVectors } from "../search/embeddings/contract.ts";
-import { makeProvider } from "../search/embeddings/provider.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { providerConsentIsDeclined, resolveProviderConsent } from "../search/provider-consent.ts";
-import { envKeyList, loadProviderRegistry } from "../search/embeddings/registry.ts";
-import { loadRerankRegistry } from "../search/rerank/registry.ts";
 import {
   COMMAND_PROBE_VERDICT,
   CommandProbeError,
@@ -134,6 +124,7 @@ import {
   resolveDefaultConfigPath,
   type PlatformDirsEnv,
   AGENT_INSTRUCTION_FILES,
+  MissingOperationError,
 } from "../paths/index.ts";
 
 // ----- Constants ------------------------------------------------------------
@@ -203,6 +194,14 @@ const PROVIDER_ENV_NAMES: ReadonlyArray<string> = Object.freeze([
 function operatorNamedProviderEnvNames(
   opts: ReadinessOptions,
   env: Readonly<Record<string, string | undefined>>,
+  {
+    loadProviderRegistry,
+    envKeyList,
+    loadRerankRegistry,
+  }: Pick<
+    SearchGroupsOf<"registries">,
+    "loadProviderRegistry" | "envKeyList" | "loadRerankRegistry"
+  >,
 ): ReadonlyArray<string> {
   const names = new Set<string>();
   for (const profile of loadProviderRegistry(opts.vault)) {
@@ -371,6 +370,11 @@ export interface ReadinessOptions {
   readonly configPath: string;
   readonly vault: string;
   readonly protectToOwner: OwnerProtection;
+  /**
+   * What a resolution of the search configuration takes from its caller,
+   * composed for the file the probes resolve: `config`, else the default.
+   */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly config?: string | null;
   readonly cwd?: string;
@@ -439,10 +443,16 @@ function resolveConfigPath(opts: ReadinessOptions): string {
  */
 export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
+  const { resolveSearchConfig, resolveProviderConsent, providerConsentIsDeclined } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "providers");
   const { semantic } = resolveSearchConfig({
     vault: opts.vault,
     configPath,
     protectToOwner: opts.protectToOwner,
+    searchOperations: opts.searchOperations,
     platformDirsEnv: opts.platformDirsEnv,
   });
   if (!semantic.enabled || semantic.provider === "disabled") {
@@ -525,8 +535,20 @@ export async function probeLlmKey(opts: ReadinessOptions): Promise<ReadinessVerd
 export async function probeProviderConsent(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
   const env = opts.env ?? process.env;
+  const { resolveProviderConsent, loadProviderRegistry, envKeyList, loadRerankRegistry } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("providers", "registries");
   const consent = resolveProviderConsent({ configPath, env });
-  const present = presentProviderEnvNames(env, operatorNamedProviderEnvNames(opts, env));
+  const present = presentProviderEnvNames(
+    env,
+    operatorNamedProviderEnvNames(opts, env, {
+      loadProviderRegistry,
+      envKeyList,
+      loadRerankRegistry,
+    }),
+  );
   const presentSentence =
     ` Present provider environment variables: ` +
     `${present.length > 0 ? present.join(", ") : "none"}.`;
@@ -561,14 +583,28 @@ export async function probeProviderConsent(opts: ReadinessOptions): Promise<Read
 export async function probeEmbeddingProvider(opts: ReadinessOptions): Promise<ReadinessVerdict> {
   const configPath = resolveConfigPath(opts);
   let semantic;
+  const { resolveSearchConfig, makeProvider, resolveProviderConsent, providerConsentIsDeclined } =
+    await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "embedding", "providers");
+  const {
+    resolveSemanticCapability,
+    semanticCapabilityIsBlocked,
+    semanticCapabilityLabel,
+    SEMANTIC_CAPABILITY_CODE,
+  } = await (await import("../search/index.ts")).openSearch().capability();
   try {
     semantic = resolveSearchConfig({
       vault: opts.vault,
       configPath,
       protectToOwner: opts.protectToOwner,
+      searchOperations: opts.searchOperations,
       platformDirsEnv: opts.platformDirsEnv,
     }).semantic;
   } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return {
       status: READINESS_STATUS.fail,
       detail: `config failed to resolve: ${(err as Error).message}`,

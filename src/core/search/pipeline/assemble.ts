@@ -20,7 +20,8 @@ import { semanticPoolSize } from "../semantic-phase.ts";
 import { applyTemporalBridge } from "../temporal-bridge.ts";
 import { applySessionPoolCap, resolveSessionPoolCap } from "./session-pool-cap.ts";
 import { applyPoolFilters, resolvePoolFilters, type FilterContext } from "./pool-filters.ts";
-import { RETRIEVAL_DEGRADATION, noteDegradation } from "../retrieval-trail.ts";
+import { noteDegradation } from "../retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
 import type { RetrievalDegradationSink } from "../retrieval-trail.ts";
 import type { CandidateSignals } from "./candidate-signals.ts";
 import type { DuplicatePassageLocation } from "../search-result.ts";
@@ -61,6 +62,8 @@ const POOL_CAP_OFF = 0;
 const CAP_PROBE_ROW = 1;
 
 export interface AssemblyInput {
+  /** The graph snapshot reads of the search, for a degree predicate. */
+  readonly operations: FilterContext["snapshot"];
   readonly store: Store;
   readonly config: ResolvedSearchConfig;
   readonly opts: SearchOptionsBase;
@@ -222,6 +225,7 @@ export function assembleRankedResults(input: AssemblyInput): ReadonlyArray<Brain
     vault: config.vault,
     store: input.store,
     frontmatterCache: input.frontmatterCache,
+    snapshot: input.operations,
   };
 
   // MMR and traversal both need a candidate pool wider than `limit`:

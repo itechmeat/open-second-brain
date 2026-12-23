@@ -22,15 +22,16 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
 import { forgetMachineStateCache } from "../../../src/core/state/machine-state.ts";
 import { payloadPath, payloadsDir } from "../../../src/core/state/machine-state-paths.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -112,6 +113,7 @@ function doctor(opts: { withholdsPrivate?: true; reach?: "remote" } = {}) {
   const report = runDoctor(
     env.vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       configPath: env.configPath,
       env: process.env,

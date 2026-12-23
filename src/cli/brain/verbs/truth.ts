@@ -16,7 +16,7 @@ import { defaultConfigPath } from "../../../core/config.ts";
  */
 
 import { isoSecond } from "../../../core/brain/time.ts";
-import { SearchError } from "../../../core/search/types.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import { TRANSPORT_REACH } from "../../../core/graph/transport-reach.ts";
 import { gatedOwnerScopeView } from "../../../core/brain/owner-scope-view.ts";
 import { everyArtifactRefView } from "../../../core/brain/artifact-ref-view.ts";
@@ -24,7 +24,6 @@ import { reachView } from "../../../core/brain/reach-view.ts";
 import { resolveAgentName, resolveDeviceId } from "../../../core/config.ts";
 import { listContextPackEvidence } from "../../../core/delivery/context-pack-evidence.ts";
 import { listContextPackOutcomes } from "../../../core/delivery/context-pack-outcome.ts";
-import { parseTimeBounds } from "../../../core/search/time-range.ts";
 import {
   brainVerbContext,
   fail,
@@ -286,6 +285,11 @@ export async function cmdBrainTruth(argv: string[]): Promise<number> {
         // Bounds parse through the shared time-bounds wrapper - the same
         // parser the MCP events operation refuses with - mapped to the
         // INVALID_PARAMS-equivalent exit-2 usage error.
+        const { parseTimeBounds } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .timeRange();
         let sinceMs: number | null;
         let untilMs: number | null;
         try {

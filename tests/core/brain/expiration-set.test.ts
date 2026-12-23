@@ -59,6 +59,7 @@ import { logShardJsonlPath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -359,17 +360,17 @@ describe("what an expiration is FOR", () => {
       configPath: defaultConfigPath(),
     });
 
-    const live = queryByRuleTopic(vault, "staging-endpoint", {
+    const live = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-15T12:00:00Z"),
     });
     expect(live.signals.map((s) => s.id)).toContain(signalId);
 
-    const lapsed = queryByRuleTopic(vault, "staging-endpoint", {
+    const lapsed = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-16T00:00:01Z"),
     });
     expect(lapsed.signals.map((s) => s.id)).not.toContain(signalId);
 
-    const audited = queryByRuleTopic(vault, "staging-endpoint", {
+    const audited = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-16T00:00:01Z"),
       showExpired: true,
     });
@@ -386,7 +387,7 @@ describe("what an expiration is FOR", () => {
       policy: testRulePolicy,
       configPath: defaultConfigPath(),
     });
-    const after = queryByRuleTopic(vault, "staging-endpoint", {
+    const after = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2027-01-01T00:00:00Z"),
     });
     expect(after.signals.map((s) => s.id)).toContain(signalId);

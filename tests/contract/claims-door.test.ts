@@ -14,7 +14,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openClaims } from "../../src/core/claims/index.ts";
-import { CLAIMS_GROUP_FILES } from "../helpers/claims-groups.ts";
+import { CLAIMS_GROUP_FILES, CLAIMS_READ_GROUP_FILES } from "../helpers/claims-groups.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -267,10 +267,23 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "ClaimsGroups",
   "ClaimsGroupsOf",
   "ClaimsHandle",
-  ...Object.keys(CLAIMS_GROUP_FILES).map(
+  ...Object.keys({ ...CLAIMS_GROUP_FILES, ...CLAIMS_READ_GROUP_FILES }).map(
     (group) => `Claims${group[0]!.toUpperCase()}${group.slice(1)}Group`,
   ),
 ];
+/** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
+const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
+  entityReads: {
+    "./entities/registry.ts": ["listEntities", "resolvePersonDerivedIndex"],
+    "./entities/status-scope.ts": ["ENTITY_STATUS_SCOPE", "entityStatusInScope"],
+    "./entities/canonical.ts": ["normalizeEntityName"],
+    "./entities/person-variants.ts": [
+      "derivePersonNameVariants",
+      "isPersonCategory",
+      "personNameComparisonForm",
+    ],
+  },
+};
 /** The names the door forwarded from a kernel door before, by the door that declares each. */
 const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/paths/index.ts": ["SCHEMA_VOCAB_CATEGORIES", "isKnownSchemaToken"],
@@ -412,6 +425,42 @@ describe("the door of core/claims", () => {
       openClaims().guards(),
     ])) as unknown as ReadonlyArray<Record<string, unknown>>;
     expect(merged).toEqual({ ...ledger, ...guards });
+  });
+
+  test("each read group repeats exactly its members, each the binding its file declares", async () => {
+    const handle = openClaims() as unknown as Record<
+      string,
+      () => Promise<Record<string, unknown>>
+    >;
+    expect(Object.keys(READ_GROUPS)).toEqual(Object.keys(CLAIMS_READ_GROUP_FILES));
+    for (const [group, byFile] of Object.entries(READ_GROUPS)) {
+      expect([group, Object.keys(byFile)]).toEqual([group, [...CLAIMS_READ_GROUP_FILES[group]!]]);
+    }
+    await Promise.all(
+      Object.entries(READ_GROUPS).map(async ([group, byFile]) => {
+        const members = await handle[group]!();
+        expect([group, sorted(Object.keys(members))]).toEqual([
+          group,
+          sorted(Object.values(byFile).flat()),
+        ]);
+        await Promise.all(
+          Object.entries(byFile).map(async ([file, names]) => {
+            const declared = (await import(join(REPO, "src", "core", "claims", file))) as Record<
+              string,
+              unknown
+            >;
+            for (const name of names) {
+              expect([group, name, name in declared && members[name] === declared[name]]).toEqual([
+                group,
+                name,
+                true,
+              ]);
+              expect([name, memberValues.includes(name)]).toEqual([name, true]);
+            }
+          }),
+        );
+      }),
+    );
   });
 
   test("no group holds a fact a kernel door declares, and that door exports it", async () => {

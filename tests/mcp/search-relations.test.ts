@@ -10,12 +10,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { MCPServer, PROTOCOL_VERSION } from "../../src/mcp/index.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -73,6 +75,7 @@ beforeEach(async () => {
   writeFileSync(join(vault, "notes", "gamma.md"), "The settled successor record for alpha.\n");
   ctx = { vault, configPath };
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -106,6 +109,7 @@ describe("brain_search typed relations", () => {
       "---\ntitle: Plain\n---\n\nThe quick brown fox again, plainly.",
     );
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -126,6 +130,7 @@ describe("brain_search typed relations", () => {
   test("cards and expand output contract accepts exhausted cursor", async () => {
     writeFileSync(join(vault, "notes", "untitled.md"), "Unique exhausted cursor search term.\n");
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

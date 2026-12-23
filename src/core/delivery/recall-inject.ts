@@ -18,48 +18,45 @@
  * over {@link RecallHintInput}.
  */
 
-import { deriveRecallHint, type RecallHintInput } from "../search/recall-hint.ts";
-import { searchAcrossVaults } from "../search/cross-vault.ts";
-import type { ReindexStartInput } from "../search/types.ts";
 import {
-  computeSurfacingKey,
+  RECALL_INJECT_MAX_NOTES,
+  RETRIEVAL_DEGRADATION,
   SURFACING_ADMISSION_FLOORS,
+  type RecallAbstainReason,
+  type RecallCandidate,
+  type RecallHintInput,
+  type RecallInjectDecision,
+  type RecallInjectDecisionModelInfo,
+  type RecallInjectedNote,
+  type RecallInjectFilter,
+  type RecallInjectFilterInput,
+  type RecallInjectFilterMode,
+  type RecallInjectFilterVerdict,
+  type RecallInjectOptions,
+  type RecallResultSet,
+  type RecallRetriever,
+  type RecallRetrieverFilter,
+  type RecallSliceOutcome,
+  type ReindexStartInput,
+  type RetrievalDegradationCode,
+  type SearchConfigOperations,
+  type SearchGroupsOf,
   type SurfacingKeyDecision,
-} from "../search/surfacing-key.ts";
-import { RECALL_CHANNEL } from "../search/recall-telemetry.ts";
-import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "../search/retrieval-trail.ts";
+} from "../search/index.ts";
+import { RECALL_CHANNEL } from "../audit/gate-telemetry.ts";
 import type { RecallSource } from "../brain/portability/index.ts";
-import { LOCAL_ORIGIN } from "../paths/index.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import { budgetCutLine } from "./agent-context/budget-line.ts";
 import { RECALL_INJECT_ANY_MIN, RECALL_INJECT_NOTE_MIN } from "../decision-model/questions.ts";
 import { estimateTokens } from "../brain/text/tokenizer.ts";
 import type { RecallSliceSpec } from "../brain/types.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { requirePolicyOperations, LOCAL_ORIGIN, type PlatformDirsEnv } from "../paths/index.ts";
 
 import {
   RECALL_INJECT_FAULT,
   type RecallInjectFault,
 } from "../decision-model/reports/recall-inject.ts";
-
-import {
-  RECALL_INJECT_MAX_NOTES,
-  type RecallAbstainReason,
-  type RecallCandidate,
-  type RecallInjectDecision,
-  type RecallInjectDecisionModelInfo,
-  type RecallInjectFilter,
-  type RecallInjectFilterInput,
-  type RecallInjectFilterMode,
-  type RecallInjectFilterVerdict,
-  type RecallInjectOptions,
-  type RecallInjectedNote,
-  type RecallResultSet,
-  type RecallRetriever,
-  type RecallRetrieverFilter,
-  type RecallSliceOutcome,
-} from "../search/recall-types.ts";
 
 export {
   RECALL_INJECT_MAX_NOTES,
@@ -77,7 +74,7 @@ export {
   type RecallRetriever,
   type RecallRetrieverFilter,
   type RecallSliceOutcome,
-} from "../search/recall-types.ts";
+} from "../search/index.ts";
 
 export {
   RECALL_INJECT_FAULT,
@@ -274,14 +271,18 @@ async function decideOverRetrieval(
   // alternative was the producer's old `1`, which put every unweighable
   // prompt above every floor and injected on it.
   let admission: SurfacingKeyDecision;
+  let delivery: SearchGroupsOf<"delivery">;
   try {
-    admission = computeSurfacingKey({ matchQuality, channel: RECALL_CHANNEL.hook, floor });
+    delivery = await (await import("../search/index.ts")).openSearch().delivery();
+    admission = delivery.computeSurfacingKey({ matchQuality, channel: RECALL_CHANNEL.hook, floor });
   } catch (exc) {
+    // A group that cannot be loaded gets the answer a failed retrieval gets.
     // A retriever that reports NaN where the contract says a [0,1] number
     // or `null` has broken its report contract - an explicit error
     // decision, never a silent admit.
     return retrievalError(exc);
   }
+  const { deriveRecallHint } = delivery;
   if (!admission.admit) {
     return Object.freeze({
       kind: "abstain",
@@ -312,6 +313,7 @@ async function decideOverRetrieval(
     chosen,
     resultSet.total,
     maxChars,
+    { deriveRecallHint },
     fresh.length,
     partial,
   );
@@ -335,6 +337,7 @@ async function decideOverRetrieval(
         kept,
         resultSet.total,
         maxChars,
+        { deriveRecallHint },
         kept.length + fresh.length - noteCount,
         partial,
       );
@@ -350,6 +353,14 @@ interface ResolvedCaps {
   readonly maxChars: number;
   readonly timeBudgetMs: number;
   readonly floor: number;
+}
+
+/**
+ * A search module the hook could not load, as the `error` decision a failed
+ * retriever gets: no retrieval ran, and the record has to say so.
+ */
+export function recallLoadError(exc: unknown): RecallInjectDecision {
+  return retrievalError(exc);
 }
 
 /** A failed or timed-out retrieval as an explicit `error` decision. */
@@ -383,7 +394,12 @@ interface SliceVerdict {
   readonly matchQuality: number | null;
 }
 
-function judgeSlice(spec: RecallSliceSpec, set: RecallResultSet, floor: number): SliceVerdict {
+function judgeSlice(
+  spec: RecallSliceSpec,
+  set: RecallResultSet,
+  floor: number,
+  { computeSurfacingKey }: Pick<SearchGroupsOf<"delivery">, "computeSurfacingKey">,
+): SliceVerdict {
   const ranked = rankCandidates(set.candidates);
   const matchQuality = set.idfWeightedCoverage;
   const topScore = ranked[0]?.score ?? 0;
@@ -429,15 +445,21 @@ async function decideSliced(
     return retrievalError(exc);
   }
   let verdicts: ReadonlyArray<SliceVerdict>;
+  let delivery: SearchGroupsOf<"delivery">;
   try {
-    verdicts = slices.map((spec, i) => judgeSlice(spec, sets[i]!, caps.floor));
+    delivery = await (await import("../search/index.ts")).openSearch().delivery();
+    const { computeSurfacingKey } = delivery;
+    verdicts = slices.map((spec, i) =>
+      judgeSlice(spec, sets[i]!, caps.floor, { computeSurfacingKey }),
+    );
   } catch (exc) {
     // A slice's coverage report broke the calculator's contract (a
     // non-finite or out-of-range `idfWeightedCoverage`): the same explicit
     // error decision a broken or slow retrieval gets, never a throw out of
-    // the exported decision core.
+    // the exported decision core. A failed load of the group is the same.
     return retrievalError(exc);
   }
+  const { deriveRecallHint } = delivery;
   const total = sets.reduce((sum, set) => sum + set.total, 0);
   const partial = sets.some(isPartial);
   const groups = verdicts.map((v) =>
@@ -447,7 +469,15 @@ async function decideSliced(
   const shownBefore = verdicts.map((v, i) => v.outcome === "inject" && groups[i]!.length === 0);
 
   const layout = (pools: ReadonlyArray<ReadonlyArray<RecallCandidate>>, omittedBefore = 0) => {
-    const out = renderSlicedBrief(verdicts, pools, total, caps, omittedBefore, partial);
+    const out = renderSlicedBrief(
+      verdicts,
+      pools,
+      total,
+      caps,
+      { deriveRecallHint },
+      omittedBefore,
+      partial,
+    );
     const outcomes = verdicts.map((v, i): RecallSliceOutcome => {
       const placed = out.placed[i]!.length;
       if (v.outcome !== "inject") return { name: v.spec.name, outcome: v.outcome, notes: 0 };
@@ -703,6 +733,7 @@ function renderRecallBrief(
   chosen: ReadonlyArray<RecallCandidate>,
   total: number,
   maxChars: number,
+  { deriveRecallHint }: Pick<SearchGroupsOf<"delivery">, "deriveRecallHint">,
   /** How many candidates were on offer (the cut line counts the rest); `chosen.length` by default. */
   offered: number = chosen.length,
   /** The index is still being built: the brief says so ({@link RECALL_INDEX_BUILDING_LINE}). */
@@ -806,6 +837,7 @@ function renderSlicedBrief(
   pools: ReadonlyArray<ReadonlyArray<RecallCandidate>>,
   total: number,
   caps: Pick<ResolvedCaps, "maxNotes" | "maxChars">,
+  { deriveRecallHint }: Pick<SearchGroupsOf<"delivery">, "deriveRecallHint">,
   /** Notes an earlier layout's budget left out of `pools`: still counted in the cut line. */
   omittedBefore = 0,
   /** The index is still being built: the brief says so ({@link RECALL_INDEX_BUILDING_LINE}). */
@@ -1084,14 +1116,22 @@ export function defaultRecallRetriever(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   backgroundBuild: ReindexStartInput,
+  { SEARCH_CONFIG_MEMBERS }: Pick<SearchGroupsOf<"config">, "SEARCH_CONFIG_MEMBERS">,
   limitOrFilter: number | RecallRetrieverFilter = RECALL_INJECT_MAX_NOTES,
 ): RecallRetriever {
+  requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "defaultRecallRetriever");
   const filter: RecallRetrieverFilter =
     typeof limitOrFilter === "number" ? { limit: limitOrFilter } : limitOrFilter;
   const limit = filter.limit ?? RECALL_INJECT_MAX_NOTES;
   const types = filter.types ?? [];
   return async (query) => {
+    const { searchAcrossVaults } = await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .crossVault();
     // The decision-model rerank kind is skipped here: a decision request
     // (its timeout plus a retry) does not fit the hook's retrieval budget,
     // and a hook fires on every prompt. The heuristic order is used.
@@ -1100,6 +1140,7 @@ export function defaultRecallRetriever(
       limit,
       protectToOwner,
       platformDirsEnv,
+      searchOperations,
       skipDecisionModelRerank: true,
       backgroundBuild,
       ...(filter.pathPrefix !== undefined ? { pathPrefix: filter.pathPrefix } : {}),

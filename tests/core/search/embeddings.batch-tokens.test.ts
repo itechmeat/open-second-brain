@@ -30,6 +30,7 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY, fakeCredential } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // ── fixtures ─────────────────────────────────────────────────────────────────
 
@@ -260,6 +261,7 @@ afterEach(() => {
 test("with embedding_batch_tokens absent the resolved embedding config is byte-identical", () => {
   writeFileSync(configPath, `vault: "${vault}"\n`);
   const semantic = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -292,6 +294,7 @@ test("embedding_batch_tokens resolves from config and env overrides config", () 
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "5000"\n`);
   expect(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -302,6 +305,7 @@ test("embedding_batch_tokens resolves from config and env overrides config", () 
   process.env["OPEN_SECOND_BRAIN_EMBEDDING_BATCH_TOKENS"] = "7000";
   expect(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -314,6 +318,7 @@ test("a very large embedding_batch_tokens resolves to the number the operator wr
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "${OVER_INT32_CAP}"\n`);
   expect(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -328,6 +333,7 @@ test("a fractional integer field is refused at config load, whatever its source"
   writeFileSync(configPath, `vault: "${vault}"\nembedding_batch_tokens: "2.5"\n`);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -337,6 +343,7 @@ test("a fractional integer field is refused at config load, whatever its source"
   writeFileSync(configPath, `vault: "${vault}"\n`);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -346,6 +353,7 @@ test("a fractional integer field is refused at config load, whatever its source"
   ).toThrow(/embedding_batch_tokens/);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -360,6 +368,7 @@ test("embedding_batch_tokens is rejected at zero as a string, like embedding_bat
     writeFileSync(configPath, `vault: "${vault}"\n${key}: "0"\n`);
     expect(() =>
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -411,6 +420,7 @@ test("embedding_batch_tokens is rejected at zero as a programmatic override", ()
   writeFileSync(configPath, `vault: "${vault}"\n`);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -420,6 +430,7 @@ test("embedding_batch_tokens is rejected at zero as a programmatic override", ()
   ).toThrow(/embedding_batch_tokens/);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -429,6 +440,7 @@ test("embedding_batch_tokens is rejected at zero as a programmatic override", ()
   ).toThrow(/embedding_batch_tokens/);
   expect(() =>
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

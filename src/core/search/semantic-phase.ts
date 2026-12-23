@@ -21,7 +21,8 @@ import {
   queryEmbedRefusalMessage,
 } from "./embeddings/query-embed.ts";
 import { providerConsentIsDeclined, resolveProviderConsent } from "./provider-consent.ts";
-import { RETRIEVAL_DEGRADATION, noteDegradation } from "./retrieval-trail.ts";
+import { noteDegradation } from "./retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "./vocabulary.ts";
 import { Store } from "./store.ts";
 import { EMBEDDING_QUOTA_MESSAGE, SearchError } from "./types.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";

@@ -33,6 +33,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { BRAIN_ANTICIPATORY_REL } from "../../../src/core/brain/path-constants.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let cacheDir: string;
@@ -61,15 +62,17 @@ function entries(): string[] {
 }
 
 describe("anticipatory cache pruning", () => {
-  test("the first writing refresh prunes without an explicit call", () => {
+  test("the first writing refresh prunes without an explicit call", async () => {
     // Plant before the directory has ever been pruned.
     mkdirSync(cacheDir, { recursive: true });
     const expired = plantEntry("expired", ANTICIPATORY_CACHE_RETENTION_MS + 60_000);
     const fresh = plantEntry("fresh", 5_000);
 
-    const result = refreshAnticipatoryCache(
+    const result = await refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-1",
@@ -84,16 +87,18 @@ describe("anticipatory cache pruning", () => {
     expect(existsSync(fresh)).toBe(true);
   });
 
-  test("the count cap holds and keeps the newest entries", () => {
+  test("the count cap holds and keeps the newest entries", async () => {
     mkdirSync(cacheDir, { recursive: true });
     const extra = 7;
     const total = ANTICIPATORY_CACHE_MAX_ENTRIES + extra;
     // Entry i is i minutes old, all well inside the retention window.
     for (let i = 0; i < total; i++) plantEntry(`e-${String(i).padStart(4, "0")}`, (i + 1) * 60_000);
 
-    const result = refreshAnticipatoryCache(
+    const result = await refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-cap",
@@ -112,10 +117,12 @@ describe("anticipatory cache pruning", () => {
     expect(left).toContain("e-0000.json");
   });
 
-  test("pruning is rate-limited between writing refreshes", () => {
-    refreshAnticipatoryCache(
+  test("pruning is rate-limited between writing refreshes", async () => {
+    await refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-1",
@@ -125,9 +132,11 @@ describe("anticipatory cache pruning", () => {
     );
     const expired = plantEntry("expired", ANTICIPATORY_CACHE_RETENTION_MS + 60_000);
 
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-2",
@@ -141,9 +150,11 @@ describe("anticipatory cache pruning", () => {
     // Once the window has passed, the next writing refresh prunes again.
     const later = new Date(Date.now() + ANTICIPATORY_PRUNE_INTERVAL_MS + 1_000);
     setSystemTime(later);
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       vault,
       {
+        searchOperations,
+        stampReads,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId: "s-3",

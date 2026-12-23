@@ -4,7 +4,7 @@
  *
  * `isOwnerVisible` (`src/core/graph/agent-scope.ts`) is the vault's only
  * ownership rule and `isPathOwnerVisible`
- * (`src/core/search/result-filters.ts`) is the only place that rule meets
+ * (`src/core/sources/provenance/reach-read.ts`) is the only place that rule meets
  * the filesystem. Neither is a second registry and nothing here becomes
  * one: this module is the ADAPTER the report-shaped surfaces needed, and
  * it exists because those surfaces hold an artifact id or a
@@ -58,7 +58,7 @@
  * it is deliberately not claimed here until it exists.
  */
 
-import { isPathOwnerVisible } from "../search/result-filters.ts";
+import { isPathOwnerVisible } from "../sources/provenance/reach-read.ts";
 import {
   isStoreRecordOwnerVisible,
   storeRecordLookup,

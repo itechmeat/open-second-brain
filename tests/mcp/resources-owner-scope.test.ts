@@ -127,10 +127,10 @@ function actionsSection(digest: string): string {
 }
 
 /** Read one resource AS `agentName`, folding a refusal into the answer. */
-function read(uri: string, agentName: string = OWNER_B): string {
+async function read(uri: string, agentName: string = OWNER_B): Promise<string> {
   const ctx: ResourceContext = { policy: testRulePolicy, vault, agentName };
   try {
-    return readResource(ctx, uri).text;
+    return (await readResource(ctx, uri)).text;
   } catch (err) {
     return `threw: ${err instanceof Error ? err.message : String(err)}`;
   }
@@ -152,17 +152,17 @@ const OWNER_BEARING_URIS: ReadonlyArray<{ uri: string; why: string }> = [
 ];
 
 for (const { uri, why } of OWNER_BEARING_URIS) {
-  test(`${uri}: reaches owner content and withholds it under the gate`, () => {
+  test(`${uri}: reaches owner content and withholds it under the gate`, async () => {
     setGate(GATE_MODE.off);
-    expect(read(uri), `${uri} unscoped (${why})`).toContain(MARKER);
+    expect(await read(uri), `${uri} unscoped (${why})`).toContain(MARKER);
 
     setGate(GATE_MODE.fail);
-    expect(read(uri), `${uri} scoped (${why})`).not.toContain(MARKER);
+    expect(await read(uri), `${uri} scoped (${why})`).not.toContain(MARKER);
   });
 
-  test(`${uri}: its own owner still reads it`, () => {
+  test(`${uri}: its own owner still reads it`, async () => {
     setGate(GATE_MODE.fail);
-    expect(read(uri, OWNER_A)).toContain(MARKER);
+    expect(await read(uri, OWNER_A)).toContain(MARKER);
   });
 }
 
@@ -172,19 +172,21 @@ for (const { uri, why } of OWNER_BEARING_URIS) {
  * whole response would be measuring the caller's own argument. What must
  * not travel is the page.
  */
-test("o2b://preference returns the page unscoped and none of it under the gate", () => {
+test("o2b://preference returns the page unscoped and none of it under the gate", async () => {
   setGate(GATE_MODE.off);
-  const unscoped = read(`o2b://preference/pref-${MARKER}-a`);
+  const unscoped = await read(`o2b://preference/pref-${MARKER}-a`);
   expect(unscoped).toContain(`owner: ${OWNER_A}`);
   expect(unscoped).toContain(`principle for ${MARKER}-a`);
 
   setGate(GATE_MODE.fail);
-  const scoped = read(`o2b://preference/pref-${MARKER}-a`);
+  const scoped = await read(`o2b://preference/pref-${MARKER}-a`);
   expect(scoped).not.toContain(`owner: ${OWNER_A}`);
   expect(scoped).not.toContain(`principle for ${MARKER}-a`);
 
   // Its own owner still reads it in full.
-  expect(read(`o2b://preference/pref-${MARKER}-a`, OWNER_A)).toContain(`principle for ${MARKER}-a`);
+  expect(await read(`o2b://preference/pref-${MARKER}-a`, OWNER_A)).toContain(
+    `principle for ${MARKER}-a`,
+  );
 });
 
 /**
@@ -194,28 +196,28 @@ test("o2b://preference returns the page unscoped and none of it under the gate",
  * the gate exists to hide, and preference ids are guessable - they are
  * `pref-<topic-slug>`.
  */
-test("a withheld preference resource is reported as an absent one", () => {
+test("a withheld preference resource is reported as an absent one", async () => {
   setGate(GATE_MODE.fail);
-  const withheld = read(`o2b://preference/pref-${MARKER}-a`);
-  const absent = read("o2b://preference/pref-never-existed");
+  const withheld = await read(`o2b://preference/pref-${MARKER}-a`);
+  const absent = await read("o2b://preference/pref-never-existed");
   expect(withheld).toStartWith("threw:");
   expect(withheld.replace(`${MARKER}-a`, "never-existed")).toBe(absent);
 });
 
-test("the shared half of every resource still travels under the gate", () => {
+test("the shared half of every resource still travels under the gate", async () => {
   setGate(GATE_MODE.fail);
-  expect(read("o2b://topic/shared")).toContain("pref-shared");
-  expect(read("o2b://preference/pref-shared")).toContain("principle for shared");
-  expect(read(`o2b://log/${LOG_DATE}`)).toContain(LOG_DATE);
+  expect(await read("o2b://topic/shared")).toContain("pref-shared");
+  expect(await read("o2b://preference/pref-shared")).toContain("principle for shared");
+  expect(await read(`o2b://log/${LOG_DATE}`)).toContain(LOG_DATE);
 });
 
 /**
  * With the gate off, the resources surface is byte-identical to what it
  * served before any of this existed.
  */
-test("gate off leaves every resource unfiltered", () => {
+test("gate off leaves every resource unfiltered", async () => {
   setGate(GATE_MODE.off);
-  for (const { uri } of OWNER_BEARING_URIS) expect(read(uri)).toContain(MARKER);
+  for (const { uri } of OWNER_BEARING_URIS) expect(await read(uri)).toContain(MARKER);
 });
 
 /**
@@ -234,7 +236,7 @@ test("gate off leaves every resource unfiltered", () => {
  * section - a marker check over the whole render would pass on the
  * fixture's windowed sections alone and prove nothing about Actions.
  */
-test("o2b://digest/latest: the actions section carries the ownership rule too", () => {
+test("o2b://digest/latest: the actions section carries the ownership rule too", async () => {
   const now = new Date();
   writePreference(
     vault,
@@ -279,7 +281,7 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
   );
 
   setGate(GATE_MODE.off);
-  const unscoped = read("o2b://digest/latest");
+  const unscoped = await read("o2b://digest/latest");
   expect(unscoped).toContain("digest-window-active");
   expect(unscoped).toContain(MARKER);
   // The row under test, in the section under test: a lifecycle action row
@@ -292,7 +294,7 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
   expect(row).toMatch(/^- \[lifecycle\] impact \d+ — /);
 
   setGate(GATE_MODE.fail);
-  const scoped = read("o2b://digest/latest");
+  const scoped = await read("o2b://digest/latest");
   // The shared half still travels, so the marker's absence is the
   // ownership rule and not an empty digest.
   expect(scoped).toContain("digest-window-active");
@@ -305,5 +307,5 @@ test("o2b://digest/latest: the actions section carries the ownership rule too", 
   expect(scopedActions).not.toContain(`pref-${MARKER}-stale`);
 
   // Its own owner still reads the maintenance suggestion.
-  expect(read("o2b://digest/latest", OWNER_A)).toContain(MARKER);
+  expect(await read("o2b://digest/latest", OWNER_A)).toContain(MARKER);
 });

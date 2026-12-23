@@ -22,6 +22,7 @@ import { RECALL_CHANNEL } from "../../src/core/search/recall-telemetry.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -61,6 +62,7 @@ test("telemetry -> schema-stamped records -> ATOF/ATIF export -> bench report", 
       telemetry: { host: "e2e", channel: RECALL_CHANNEL.cli, sessionId: "e2e-session" },
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(report.receiptId).toBeDefined();
   expect(report.telemetryId).toBeDefined();

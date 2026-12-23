@@ -53,7 +53,7 @@ import { claimViewWriter } from "../../../../src/core/view/writer.ts";
 import { migrationDir } from "../../../../src/core/store-migration/journal.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { seedPreference } from "../../view/fixtures/seed.ts";

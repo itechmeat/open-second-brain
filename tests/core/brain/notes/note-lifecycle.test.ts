@@ -25,7 +25,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * suite, and duplicating it here would assert the tar pipeline twice.
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -57,6 +57,7 @@ import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -122,7 +123,7 @@ describe("required host inputs", () => {
       note("Projects/Old.md", "body\n");
       note("Projects/Ref.md", "see [[Projects/Old]]\n");
       const full = {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -153,7 +154,7 @@ describe("required host inputs", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -184,7 +185,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -226,7 +227,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -266,7 +267,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -291,7 +292,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -317,7 +318,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -345,7 +346,7 @@ describe("rename", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -369,7 +370,7 @@ describe("rename", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -394,7 +395,7 @@ describe("rename", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -412,7 +413,7 @@ describe("rename", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -434,7 +435,7 @@ describe("rename", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -457,7 +458,7 @@ describe("rename", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -491,7 +492,7 @@ describe("the freshness of the evidence a rename acted on", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -516,7 +517,7 @@ describe("the freshness of the evidence a rename acted on", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -538,6 +539,7 @@ async function stampIndex(at: string): Promise<void> {
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../../../src/core/search/store.ts");
   const store = await Store.open(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -610,7 +612,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -652,7 +654,7 @@ describe("the detached refresh an applied write claims", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -680,7 +682,7 @@ describe("the detached refresh an applied write claims", () => {
     const one = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -693,7 +695,7 @@ describe("the detached refresh an applied write claims", () => {
     const two = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -727,7 +729,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -754,7 +756,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -781,7 +783,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -813,7 +815,7 @@ describe("the detached refresh an applied write claims", () => {
     await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -829,7 +831,7 @@ describe("the detached refresh an applied write claims", () => {
     const two = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -850,6 +852,7 @@ describe("the detached refresh an applied write claims", () => {
     const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const stateDir = dirname(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -883,6 +886,7 @@ describe("the detached refresh an applied write claims", () => {
     const { resolveSearchConfig } = await import("../../../../src/core/search/search-config.ts");
     const stateDir = dirname(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -896,7 +900,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -925,7 +929,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -953,7 +957,7 @@ describe("the detached refresh an applied write claims", () => {
     const res = await noteLifecycle(
       vault,
       {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -982,7 +986,7 @@ describe("move", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1012,7 +1016,7 @@ describe("move", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1036,7 +1040,7 @@ describe("archive", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1059,7 +1063,7 @@ describe("archive", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1082,7 +1086,7 @@ describe("archive", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1104,7 +1108,7 @@ describe("archive", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1127,7 +1131,7 @@ describe("delete", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1148,7 +1152,7 @@ describe("delete", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1171,7 +1175,7 @@ describe("delete", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1204,7 +1208,7 @@ describe("delete", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1224,7 +1228,7 @@ describe("delete", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1247,7 +1251,7 @@ describe("delete", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1270,7 +1274,7 @@ describe("delete", () => {
       vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

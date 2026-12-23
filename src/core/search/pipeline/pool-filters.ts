@@ -7,6 +7,7 @@
  * has to know up front whether ANY of them can shrink the window.
  */
 
+import type { LinkGraphSnapshotGroup } from "../../brain/link-graph/index.ts";
 import { normalizeAgentScope } from "../../graph/agent-scope.ts";
 import { normalizeVisibilityScope } from "../../graph/visibility.ts";
 import { resolvedTransportReach, type TransportReach } from "../../graph/transport-reach.ts";
@@ -143,6 +144,12 @@ export function resolvePoolFilters(opts: SearchOptionsBase): PoolFilters {
 }
 
 export interface FilterContext {
+  /**
+   * The graph snapshot reads, required once a degree predicate is among the
+   * filters. Always stated, so that a caller whose filters come from a
+   * request cannot leave it out; `undefined` where no predicate can arrive.
+   */
+  readonly snapshot: Partial<LinkGraphSnapshotGroup> | undefined;
   readonly vault: string | null;
   readonly store: Store;
   readonly frontmatterCache: FrontmatterCache;
@@ -243,7 +250,7 @@ export function applyPoolFilters(
   // link-graph degree index. No-op when no predicate was requested.
   const degreeFiltered =
     filters.degreeFilters.length > 0
-      ? applyDegreeFilter(arbitrated, filters.degreeFilters, ctx.store)
+      ? applyDegreeFilter(arbitrated, filters.degreeFilters, ctx.store, ctx.snapshot)
       : arbitrated;
   // Root A, and it runs BEFORE the trail's baseline is taken. The
   // caller's own scopes are counted below, because "did my scope remove

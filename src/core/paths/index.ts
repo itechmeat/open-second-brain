@@ -88,6 +88,8 @@ export {
   describeBaseDir,
   isWindows,
   noVaultRootFrom,
+  MissingOperationError,
+  requireOperationFacts,
   requireOwnerProtection,
   requirePlatformDirsEnv,
   requirePolicyOperations,

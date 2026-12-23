@@ -7,10 +7,12 @@
  */
 
 import type { BrainLogEntry } from "../../core/brain/log.ts";
-import { queryByPreference, queryByRuleTopic } from "../../core/search/query.ts";
+import type { SearchGroupsOf } from "../../core/search/index.ts";
 import { info, ok } from "../output.ts";
 
-export function renderQueryPreferenceText(out: ReturnType<typeof queryByPreference>): void {
+export function renderQueryPreferenceText(
+  out: ReturnType<SearchGroupsOf<"records">["queryByPreference"]>,
+): void {
   const p = out.preference;
   ok(`id: ${p.id}`);
   ok(`topic: ${p.topic}`);
@@ -33,7 +35,7 @@ export function renderQueryPreferenceText(out: ReturnType<typeof queryByPreferen
 }
 
 export function renderQueryRuleTopicText(
-  out: ReturnType<typeof queryByRuleTopic>,
+  out: ReturnType<SearchGroupsOf<"records">["queryByRuleTopic"]>,
   topic: string,
 ): void {
   ok(`topic: ${topic}`);

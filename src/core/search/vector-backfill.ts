@@ -38,7 +38,11 @@
 import { resolveSemanticCapability, type SemanticCapability } from "./capability-tier.ts";
 import { planEmbeddingSpend, type EmbeddingGateReason } from "./embedding-spend.ts";
 import type { EmbeddingPriceSource } from "./embeddings/pricing.ts";
-import { runEmbeddingPhase, type EmbeddingPhaseTally } from "./indexer.ts";
+import {
+  embeddingPhaseOperations,
+  runEmbeddingPhase,
+  type EmbeddingPhaseTally,
+} from "./indexer.ts";
 import { assertSafePathPrefix } from "./pipeline/request.ts";
 import { SearchError } from "./search-error.ts";
 import { Store } from "./store.ts";
@@ -185,6 +189,7 @@ async function planVectorBackfillRun(
   const scope: PendingVectorScope | undefined =
     pathPrefixes.length > 0 ? { pathPrefixes } : undefined;
   const capability = resolveSemanticCapability(config.semantic);
+  const operations = await embeddingPhaseOperations();
   const store = await Store.open(config, { mode: apply ? "write" : "read" });
   try {
     const plan = planEmbeddingSpend(store, config, scope ? { scope } : {});
@@ -195,7 +200,7 @@ async function planVectorBackfillRun(
     const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
 
     if (apply && plan.pending.length > 0) {
-      await runEmbeddingPhase(store, config, tally, {
+      await runEmbeddingPhase(store, config, tally, operations, {
         forceCost: opts.forceCost === true,
         ...(scope ? { scope } : {}),
         plan,

@@ -229,10 +229,15 @@ async function appliedEventsCounted(f: Fixture, reach: TransportReach): Promise<
   return digest.agent_summary.reduce((n, row) => n + row.apply_evidence_count, 0);
 }
 
-function resource(f: Fixture, reach: TransportReach, uri: string): string {
+async function resource(f: Fixture, reach: TransportReach, uri: string): Promise<string> {
   return normalise(
     f,
-    readResource({ policy: testRulePolicy, vault: f.vault, agentName: "claude", reach }, uri).text,
+    (
+      await readResource(
+        { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
+        uri,
+      )
+    ).text,
   );
 }
 
@@ -365,49 +370,51 @@ describe("the activity and lessons digests treat a withheld record as absent at 
     expect(remote).toBe(await morning(TRANSPORT_REACH.local));
   });
 
-  test("the o2b://digest/latest resource answers identically", () => {
-    const withheld = resource(fixture(true), TRANSPORT_REACH.remote, DIGEST_URI);
-    const absent = resource(fixture(false), TRANSPORT_REACH.remote, DIGEST_URI);
+  test("the o2b://digest/latest resource answers identically", async () => {
+    const withheld = await resource(fixture(true), TRANSPORT_REACH.remote, DIGEST_URI);
+    const absent = await resource(fixture(false), TRANSPORT_REACH.remote, DIGEST_URI);
     expect(withheld).not.toContain(MARKER);
     expect(withheld).toContain(SHARED_PRINCIPLE);
     expect(withheld).toBe(absent);
   });
 
-  test("the o2b://lessons resource answers identically", () => {
-    const withheld = resource(fixture(true), TRANSPORT_REACH.remote, LESSONS_URI);
-    const absent = resource(fixture(false), TRANSPORT_REACH.remote, LESSONS_URI);
+  test("the o2b://lessons resource answers identically", async () => {
+    const withheld = await resource(fixture(true), TRANSPORT_REACH.remote, LESSONS_URI);
+    const absent = await resource(fixture(false), TRANSPORT_REACH.remote, LESSONS_URI);
     expect(withheld).not.toContain(MARKER);
     expect(withheld).toContain(SHARED_PRINCIPLE);
     expect(withheld).toBe(absent);
   });
 
-  test("the o2b://lessons resource answers identically when the file on disk is stale", () => {
+  test("the o2b://lessons resource answers identically when the file on disk is stale", async () => {
     // A shared preference with evidence lands after the last regeneration:
     // the remote render is built from the records, not from the stale file.
-    const late = (f: Fixture): string => {
+    const late = async (f: Fixture): Promise<string> => {
       confirmed(f.vault, LATE_SLUG, LATE_PRINCIPLE);
       applied(f.vault, LATE_SLUG, new Date(Date.now() - EVIDENCE_AGE_MS).toISOString());
-      return resource(f, TRANSPORT_REACH.remote, LESSONS_URI);
+      return await resource(f, TRANSPORT_REACH.remote, LESSONS_URI);
     };
-    const withheld = late(fixture(true));
-    const absent = late(fixture(false));
+    const withheld = await late(fixture(true));
+    const absent = await late(fixture(false));
     expect(withheld).toContain(LATE_PRINCIPLE);
     expect(withheld).not.toContain(MARKER);
     expect(withheld).toBe(absent);
   });
 
-  test("a remote lessons read carries the generation stamp on disk", () => {
+  test("a remote lessons read carries the generation stamp on disk", async () => {
     const f = fixture(false);
     const onDisk = readFileSync(join(f.vault, "Brain", "lessons.md"), "utf8");
     const stamp = /^generated_at: .+$/m.exec(onDisk)![0];
-    const remote = readResource(
-      {
-        policy: testRulePolicy,
-        vault: f.vault,
-        agentName: "claude",
-        reach: TRANSPORT_REACH.remote,
-      },
-      LESSONS_URI,
+    const remote = (
+      await readResource(
+        {
+          policy: testRulePolicy,
+          vault: f.vault,
+          agentName: "claude",
+          reach: TRANSPORT_REACH.remote,
+        },
+        LESSONS_URI,
+      )
     ).text;
     expect(remote).toContain(stamp);
   });
@@ -415,10 +422,17 @@ describe("the activity and lessons digests treat a withheld record as absent at 
   test("a local caller still reads the reserved principle in all three", async () => {
     const f = fixture(true);
     expect(await briefDigest(f, TRANSPORT_REACH.local, "markdown")).toContain(MARKER);
-    expect(resource(f, TRANSPORT_REACH.local, DIGEST_URI)).toContain(MARKER);
-    const lessons = readResource(
-      { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach: TRANSPORT_REACH.local },
-      LESSONS_URI,
+    expect(await resource(f, TRANSPORT_REACH.local, DIGEST_URI)).toContain(MARKER);
+    const lessons = (
+      await readResource(
+        {
+          policy: testRulePolicy,
+          vault: f.vault,
+          agentName: "claude",
+          reach: TRANSPORT_REACH.local,
+        },
+        LESSONS_URI,
+      )
     ).text;
     expect(lessons).toContain(MARKER);
     expect(lessons).toBe(readFileSync(join(f.vault, "Brain", "lessons.md"), "utf8"));

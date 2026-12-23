@@ -5,7 +5,6 @@
  * repair verbs of this family; `--apply` moves. Nothing is deleted.
  */
 
-import { setAsideParkedIndex } from "../../../core/search/parked-set-aside.ts";
 import { info, ok } from "../../output.ts";
 import {
   CliError,
@@ -26,13 +25,18 @@ export async function cmdSearchSetAside(argv: ReadonlyArray<string>): Promise<nu
   if ((kind !== "bak" && kind !== "old") || positional.length !== 1) {
     throw new CliError("search set-aside takes one parked name: bak or old");
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
+  const { setAsideParkedIndex } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .setAside();
   const r = await setAsideParkedIndex(
     cfg.dbPath,
     kind,
     flagBoolean(flags, "apply"),
     new Date(),
-    resolveParkedTarget(cfg),
+    await resolveParkedTarget(cfg),
   );
   if (flagBoolean(flags, "json")) {
     process.stdout.write(

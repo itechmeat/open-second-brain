@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { RERANK_FAILURE_CATEGORIES } from "../../src/core/search/rerank/failure.ts";
-import { RETRIEVAL_DEGRADATION_CODES } from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION_CODES } from "../../src/core/search/vocabulary.ts";
 
 const CLI_REFERENCE = readFileSync(
   join(import.meta.dir, "..", "..", "docs", "cli-reference.md"),

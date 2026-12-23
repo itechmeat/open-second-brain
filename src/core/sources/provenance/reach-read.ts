@@ -1,5 +1,6 @@
 /**
- * The frontmatter read the remote-reach rule rests on, and that rule.
+ * The frontmatter read the remote-reach rule and the ownership rule rest
+ * on, and those rules at a path.
  *
  * Shared by the search filters and the sources that decide what a caller
  * may see (ingest, intake, page origins). The cache is created per call
@@ -14,7 +15,7 @@ import { isBrainLogRel, isCompiledDigestRel } from "../../brain/paths.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../types.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "../../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../../paths/index.ts";
+import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
 import { storeRecordPages, type StoreMemoryPage } from "../../rules/memory-pages.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
@@ -262,3 +263,30 @@ export function isPathReadableAtReach(
 const UNMEASURABLE_VISIBILITY: ReadonlyArray<string> = Object.freeze([
   REMOTE_DENY_VISIBILITY_TOKEN,
 ]);
+
+/**
+ * May a caller scoped to `scope` see the page at this vault-relative
+ * path? The one place the ownership rule meets the filesystem, so every
+ * surface that owns a path - ranked search results, source-derived
+ * pages, any future one - resolves ownership identically.
+ *
+ * FAILS CLOSED: a page whose file cannot be READ has an unknowable owner
+ * and is hidden under an active scope rather than leaked - the routine
+ * trigger being a document still in the index whose file was deleted,
+ * renamed, or made unreadable since the last index run. The verdict comes
+ * from {@link readCachedFrontmatterEntry} rather than from an empty
+ * metadata map, because the parser resolves an unreadable file to `{}`
+ * and never throws, so a `catch` arm here would be dead code. This is
+ * stricter than visibility scoping's fail-open default - deliberate,
+ * because agent-scope is an isolation boundary.
+ */
+export function isPathOwnerVisible(
+  vault: string | null,
+  path: string,
+  scope: string,
+  frontmatterCache: FrontmatterCache,
+): boolean {
+  const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
+  if (entry.unreadable) return false;
+  return isOwnerVisible(pageOwner(entry.meta), scope);
+}

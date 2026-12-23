@@ -14,7 +14,10 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openLinkGraph } from "../../src/core/brain/link-graph/index.ts";
-import { LINK_GRAPH_GROUP_FILES } from "../helpers/link-graph-groups.ts";
+import {
+  LINK_GRAPH_GROUP_FILES,
+  LINK_GRAPH_SHARED_FILE_MEMBERS,
+} from "../helpers/link-graph-groups.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -62,7 +65,10 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     values: ["evaluateGraphHoldouts"],
     types: ["GraphHoldout", "HoldoutGateResult"],
   },
-  "./graph-index.ts": { values: ["graphStats"], types: ["GraphStats"] },
+  "./graph-index.ts": {
+    values: ["degreeForPath", "getGraphSnapshot", "graphStats"],
+    types: ["GraphStats"],
+  },
   "./hallways.ts": {
     values: [
       "DEFAULT_PROMOTION_MIN_SESSIONS",
@@ -119,7 +125,7 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/text/index.ts": ["WIKI_LINK_FORMATS", "isWikiLinkFormat"],
 };
 
-const MEMBER_COUNT = 46;
+const MEMBER_COUNT = 48;
 const TYPE_COUNT = 15;
 /** Names only this module and its tests take from a module file. */
 const PRIVATE_NAMES = ["buildAliasIndex", "signalFoldGap"] as const;
@@ -240,10 +246,12 @@ describe("the door of core/brain/link-graph", () => {
     );
     const seen: string[] = [];
     for (const { group, files, members, modules } of loaded) {
-      const expected = files.flatMap((file) => INVENTORY[file]?.values ?? []);
+      const expected =
+        LINK_GRAPH_SHARED_FILE_MEMBERS[group] ??
+        files.flatMap((file) => INVENTORY[file]?.values ?? []);
       expect([group, sorted(Object.keys(members))]).toEqual([group, sorted(expected)]);
       files.forEach((file, index) => {
-        for (const name of INVENTORY[file]!.values) {
+        for (const name of INVENTORY[file]!.values.filter((n) => expected.includes(n))) {
           expect([group, name, members[name] === modules[index]![name]]).toEqual([
             group,
             name,

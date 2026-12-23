@@ -50,6 +50,7 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
+import { stampReads, searchOperations } from "../../../helpers/search-ports.ts";
 
 let tmp: string;
 let sandbox: GitSandbox | undefined;
@@ -255,6 +256,8 @@ describe("the head reaches the consumer", () => {
         interrupted: true,
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

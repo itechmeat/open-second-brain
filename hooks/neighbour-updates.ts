@@ -63,23 +63,19 @@ import {
   type TopicCursor,
   type TopicTailRecord,
 } from "../src/core/delivery/agent-context/topic-tail.ts";
-import { STORE_INDEX_GENERATION_KEY } from "../src/core/search/brain-store/constants.ts";
-import { getRecord, headSeq, ownRecordsTail } from "../src/core/search/store/brain-records.ts";
-import { getState } from "../src/core/search/store/state.ts";
+import type { SearchGroupsOf } from "../src/core/search/index.ts";
 import { recordAuthority } from "../src/core/store/fold.ts";
 import { readStreamRecords } from "../src/core/store/read/stream-read.ts";
-import { resolveSearchConfig } from "../src/core/search/search-config.ts";
 import { scopedRuleKey } from "../src/core/rules/scoped-rules.ts";
 import { fenceUntrustedContent } from "../src/core/brain/policy/untrusted-source.ts";
 import { inspectStore } from "../src/core/store/store-open.ts";
 import { resolveConfiguredStoreRoot } from "../src/core/store/store-paths.ts";
 import { Database } from "bun:sqlite";
-import { probeIndexedStore, storeIndexPath } from "../src/core/search/brain-store/location.ts";
 import { readTopicsOf } from "../src/core/topics/read.ts";
 import { armProcessCeiling, decisionWaitMs, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { readHookStamp, updateHookState } from "./lib/session-state.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 import { restrictToOwner } from "../src/core/runtime/owner-acl.ts";
@@ -123,11 +119,26 @@ async function main(): Promise<void> {
     if (sessionId === null) return;
     const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 
+    const {
+      resolveSearchConfig,
+      probeIndexedStore,
+      storeIndexPath,
+      getState,
+      STORE_INDEX_GENERATION_KEY,
+      headSeq,
+      ownRecordsTail,
+      getRecord,
+    } = await (
+      await import("../src/core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "storeRecords");
     const config = resolveSearchConfig({
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: target.hasVault ? target.vault : null,
+      searchOperations: await searchConfigOperations(defaultConfigPath()),
     });
     const device = readDeviceId();
     if (device === null || device === "") return;
@@ -156,7 +167,14 @@ async function main(): Promise<void> {
     // cursor passed. It also gives this device and agent's newest own
     // records, which seed the session's topics. A busy, missing or stale
     // index costs neither the turn nor its updates.
-    const indexed = readIndexView(config, self, OWN_RECORDS_MAX);
+    const indexed = readIndexView(config, self, OWN_RECORDS_MAX, {
+      probeIndexedStore,
+      storeIndexPath,
+      getState,
+      STORE_INDEX_GENERATION_KEY,
+      headSeq,
+      ownRecordsTail,
+    });
     const tail = readTopicTail(inspection.root, [...inspection.partitions], storedCursor);
     const watermark = indexed?.watermark ?? since;
     // The topics this session works on (design D20 item 17): those the
@@ -243,7 +261,11 @@ async function main(): Promise<void> {
     const sourceIds = neighbours
       .map((row) => topics.recordSources.get(row.id))
       .filter((id): id is string => id !== undefined);
-    const sources = new Map((indexRows(config, sourceIds) ?? []).map((r) => [r.id, r]));
+    const sources = new Map(
+      (indexRows(config, sourceIds, { probeIndexedStore, storeIndexPath, getRecord }) ?? []).map(
+        (r) => [r.id, r],
+      ),
+    );
     const filtered = neighbours
       .filter((row) => {
         const sourceId = topics.recordSources.get(row.id);
@@ -453,12 +475,28 @@ function rowOf({ record, partition }: TopicTailRecord, seq: number): NeighbourRe
  * records. Null when there is no index or it cannot be read now.
  */
 function readIndexView(
-  config: ReturnType<typeof resolveSearchConfig>,
+  config: ReturnType<SearchGroupsOf<"config">["resolveSearchConfig"]>,
   self: { readonly device: string; readonly agent: string },
   ownLimit: number,
+  {
+    probeIndexedStore,
+    storeIndexPath,
+    getState,
+    STORE_INDEX_GENERATION_KEY,
+    headSeq,
+    ownRecordsTail,
+  }: Pick<
+    SearchGroupsOf<"storeRecords">,
+    | "probeIndexedStore"
+    | "storeIndexPath"
+    | "getState"
+    | "STORE_INDEX_GENERATION_KEY"
+    | "headSeq"
+    | "ownRecordsTail"
+  >,
 ): { readonly watermark: string | undefined; readonly own: NeighbourRecordRow[] } | null {
   try {
-    const storePath = probeIndexedStore(resolveConfiguredStoreRoot().root);
+    const storePath = probeIndexedStore(resolveConfiguredStoreRoot().root, processDirsEnv());
     if (storePath === null) return null;
     const dbPath = storeIndexPath(storePath, config.vault ?? null);
     if (!existsSync(dbPath)) return null;
@@ -487,13 +525,18 @@ const OWN_RECORDS_MAX = 500;
 
 /** The index record rows of `ids`, in the order given; missing ids are skipped. */
 function indexRows(
-  config: ReturnType<typeof resolveSearchConfig>,
+  config: ReturnType<SearchGroupsOf<"config">["resolveSearchConfig"]>,
   ids: ReadonlyArray<string>,
+  {
+    probeIndexedStore,
+    storeIndexPath,
+    getRecord,
+  }: Pick<SearchGroupsOf<"storeRecords">, "probeIndexedStore" | "storeIndexPath" | "getRecord">,
 ): NeighbourRecordRow[] | null {
   if (ids.length === 0) return [];
   try {
     const storeRootPath = resolveConfiguredStoreRoot().root;
-    const storePath = probeIndexedStore(storeRootPath);
+    const storePath = probeIndexedStore(storeRootPath, processDirsEnv());
     if (storePath === null) return null;
     const dbPath = storeIndexPath(storePath, config.vault ?? null);
     const db = new Database(dbPath, { readonly: true });

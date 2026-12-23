@@ -10,18 +10,12 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-  PRIMARY_THRESHOLD_NAME,
-  decisionModelModeFor,
-  decisionThresholdsPath,
-  openDecisionAsker,
-  resolveDecisionModelConfig,
-  runDecision,
-  writeThresholdEntry,
-  type DecisionAskRequest,
-  type DecisionModelContext,
-  type DecisionModelUse,
-  type ResolvedDecisionModelConfig,
+import { openDecisionModel } from "../../src/core/decision-model/index.ts";
+import type {
+  DecisionAskRequest,
+  DecisionModelContext,
+  DecisionModelUse,
+  ResolvedDecisionModelConfig,
 } from "../../src/core/decision-model/index.ts";
 import { resetThresholdsStoreCache } from "../../src/core/decision-model/thresholds.ts";
 import { listDecisionModelCalls } from "../../src/core/decision-model/record.ts";
@@ -35,6 +29,16 @@ import {
   startFakeSystemOne,
 } from "../helpers/fake-decision-provider.ts";
 import { FAKE_DECISION_KEY } from "../helpers/fake-credentials.ts";
+
+const {
+  PRIMARY_THRESHOLD_NAME,
+  decisionModelModeFor,
+  decisionThresholdsPath,
+  openDecisionAsker,
+  resolveDecisionModelConfig,
+  runDecision,
+  writeThresholdEntry,
+} = await openDecisionModel().groups("asker", "config", "questions", "run", "thresholds");
 
 const KEY_VAR = "O2B_TEST_PROMISES_KEY";
 const ENV = { [KEY_VAR]: FAKE_DECISION_KEY } as NodeJS.ProcessEnv;

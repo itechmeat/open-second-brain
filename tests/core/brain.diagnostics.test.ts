@@ -26,7 +26,8 @@ import { readLogDay, listLogDates } from "../../src/core/brain/log-jsonl.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let tmp: string;
 
@@ -116,6 +117,7 @@ describe("diagnostics-signal model", () => {
 describe("planRepair", () => {
   test("a clean vault plans no fixes and lists no unfixable classes", () => {
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -130,6 +132,7 @@ describe("planRepair", () => {
   test("detects a dangling workrun as an applicable wal-gap fix", () => {
     writeDanglingWorkrun("run-abc");
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -162,6 +165,7 @@ describe("planRepair", () => {
       },
     );
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -194,6 +198,7 @@ describe("planRepair", () => {
       },
     );
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -215,6 +220,7 @@ describe("planRepair", () => {
     writeFileSync(dupA, fm, "utf8");
     writeFileSync(dupB, fm, "utf8");
     const plan = planRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -233,6 +239,7 @@ describe("applyRepair - dry run", () => {
     const wrPath = writeDanglingWorkrun("run-dry");
     const before = readFileSync(wrPath, "utf8");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -253,6 +260,7 @@ describe("applyRepair - apply", () => {
   test("closes a dangling workrun and logs one typed event", () => {
     const wrPath = writeDanglingWorkrun("run-apply");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -269,6 +277,7 @@ describe("applyRepair - apply", () => {
     expect(countRepairEvents()).toBe(1);
     // Idempotent: a second apply finds nothing and logs nothing new.
     const again = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -301,6 +310,7 @@ describe("applyRepair - apply", () => {
       },
     );
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -317,6 +327,7 @@ describe("applyRepair - apply", () => {
     const prefFile = join(brainDirs(tmp).preferences, "pref-gamma.md");
     expect(readFileSync(prefFile, "utf8")).not.toContain("sig-never-existed");
     const again = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -341,6 +352,7 @@ describe("applyRepair - apply", () => {
       "retired_reason: superseded-by-context\n_status: retired\n_evidenced_by: []\n---\nbody\n";
     writeFileSync(path, fm, "utf8");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -362,6 +374,7 @@ describe("applyRepair - apply", () => {
     // that never showed it: only the approved targets land.
     writeDanglingWorkrun("run-seen");
     const preview = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -379,6 +392,7 @@ describe("applyRepair - apply", () => {
     const unseenPath = writeDanglingWorkrun("run-unseen");
 
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -399,6 +413,7 @@ describe("applyRepair - apply", () => {
     // A later run without the pin picks the straggler up - skipping is
     // deferral, not deletion.
     const next = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -417,6 +432,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the doctor-repair event body carries the consent verdict", () => {
     writeDanglingWorkrun("run-consent");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -436,6 +452,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the MCP provenance value records as caller-apply", () => {
     writeDanglingWorkrun("run-caller");
     applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -452,6 +469,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("a dry run records nothing, with or without a verdict", () => {
     writeDanglingWorkrun("run-dry-consent");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -469,6 +487,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
   test("the apply outcome carries the consent verdict (M4)", () => {
     writeDanglingWorkrun("run-outcome-consent");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -489,6 +508,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
     // to do, so no consent was consumed: the outcome reports `unchanged`
     // rather than the caller's verdict.
     const first = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -501,6 +521,7 @@ describe("applyRepair - consent receipt (t_b6bcd984)", () => {
     });
     expect(first.applied.length).toBe(1);
     const again = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -521,6 +542,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     const wrPath = writeDanglingWorkrun("run-diff");
     const before = readFileSync(wrPath, "utf8");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -570,6 +592,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       },
     );
     applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -603,6 +626,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
       },
     );
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -655,6 +679,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     writeFileSync(page, noncanonical, "utf8");
     const rawBefore = readFileSync(page, "utf8");
     const out = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -679,6 +704,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     // nothing left to do, so the bytes on disk ARE the state the diff
     // described.
     applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -695,6 +721,7 @@ describe("applyRepair - dry-run diff preview (t_b6bcd984)", () => {
     expect(landed).not.toContain("sig-never-existed");
     expect(landed).toContain("---\n\n## Origin");
     const settled = applyRepair(tmp, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

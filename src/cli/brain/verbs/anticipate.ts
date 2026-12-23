@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 /**
  * `o2b brain anticipate` - inspect or refresh the anticipatory
  * context cache (continuity-hygiene-freshness suite).
@@ -15,7 +16,7 @@ import {
   refreshAnticipatoryCache,
 } from "../../../core/delivery/anticipatory-cache.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
-import { brainVerbContext, fail, parse } from "../helpers.ts";
+import { brainVerbContext, fail, packStampOperations, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -43,32 +44,39 @@ export async function cmdBrainAnticipate(argv: string[]): Promise<number> {
     // defaults apply
   }
   const now = new Date();
-  if (flags["refresh"]) {
-    const signal = flags["signal"] as string | undefined;
-    refreshAnticipatoryCache(
-      vault,
-      {
-        platformDirsEnv: processDirsEnv(),
-        protectToOwner: restrictToOwner,
-        sessionId,
-        ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
-        now,
-        ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
-        ...(maxTokens !== undefined ? { maxTokens } : {}),
-      },
-      defaultConfigPath(),
-    );
-  }
   // The live-bundle fallback builds a context pack, which reads the
   // guardrail block and raises on a `_brain.yaml` the operator wrote and
   // broke. Without this boundary that raise left the verb as a stack
   // trace naming this repo's files instead of theirs; every sibling verb
   // on the same path already reports `<verb> failed: <cause>`.
+  // The loads and the refresh sit behind it too.
   let result;
   try {
-    result = readAnticipatoryContext(
+    const stampReads = await packStampOperations();
+    const searchOperations = await searchConfigOperations(defaultConfigPath());
+    if (flags["refresh"]) {
+      const signal = flags["signal"] as string | undefined;
+      await refreshAnticipatoryCache(
+        vault,
+        {
+          stampReads,
+          searchOperations,
+          platformDirsEnv: processDirsEnv(),
+          protectToOwner: restrictToOwner,
+          sessionId,
+          ...(signal !== undefined && signal.trim() !== "" ? { signalText: signal } : {}),
+          now,
+          ...(ttlSeconds !== undefined ? { ttlSeconds } : {}),
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+        },
+        defaultConfigPath(),
+      );
+    }
+    result = await readAnticipatoryContext(
       vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,

@@ -42,6 +42,7 @@ import { makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -90,6 +91,7 @@ afterEach(async () => {
 
 function dbPath(): string {
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -121,6 +123,7 @@ describe("self-heal reindex: the spawn decision", () => {
     const release = await holdWriterLock();
     try {
       const r = await ensureVaultCurrent(vault, {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
@@ -147,6 +150,7 @@ describe("self-heal reindex: the spawn decision", () => {
       expect(existsSync(dbPath())).toBe(false);
 
       const r = await ensureVaultCurrent(vault, {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         background: true,
@@ -195,12 +199,14 @@ describe("self-heal reindex: the spawn decision", () => {
       // that probes inside it finds the lock free and spawns.
       const [a, b] = await Promise.all([
         ensureVaultCurrent(vault, {
+          searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           background: true,
           configPath,
         }),
         ensureVaultCurrent(vault, {
+          searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           background: true,

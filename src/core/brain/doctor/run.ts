@@ -43,7 +43,7 @@
  * the existing `doctor` legacy command on an empty vault.
  */
 
-import { requirePolicyOperations } from "../../paths/index.ts";
+import { requirePolicyOperations, MissingOperationError } from "../../paths/index.ts";
 import { join, relative, resolve } from "node:path";
 
 import { toPosix } from "../../path-safety.ts";
@@ -582,7 +582,8 @@ function runDoctorPass(
     // it can see, and one broken scan is not a reason to report nothing.
     try {
       check.run(ctx, findings);
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       /* doctor never throws */
     }
   }
@@ -752,6 +753,7 @@ function runArchivedTreePass(
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
+    searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
     // On a switched vault the link targets are the store's record pages
     // plus two directory listings (the Brain/ root and its log folder, the
@@ -784,7 +786,8 @@ function runArchivedTreePass(
     }
     try {
       check.run(ctx, findings);
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       /* doctor never throws */
     }
   }
@@ -916,6 +919,7 @@ function resolveContext(
     readMarkdownNeutralizeMode: opts.readMarkdownNeutralizeMode,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
+    searchOperations: opts.searchOperations,
     readIndexStamp: opts.readIndexStamp,
     knownBasenames: opts.policy.collectAllBasenames(vault, opts.policy, {
       site: CONTEXT_SITE,

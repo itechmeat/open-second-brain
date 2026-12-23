@@ -29,7 +29,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A full migration and two doctor passes, seconds on a loaded machine.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -89,6 +90,7 @@ test("the archived tree is not walked or judged; the store and the cohort still 
   const result = runDoctor(
     a.vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -129,6 +131,7 @@ test("the archived pass names a live token minted under a placeholder agent name
   const result = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -150,6 +153,7 @@ test("the archived pass counts the dream verification and the instruction ceilin
   const result = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -195,6 +199,7 @@ test.skipIf(IS_WINDOWS)(
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -221,6 +226,7 @@ test("the archived pass still validates the settings in force", () => {
   const result = runDoctor(
     vault,
     {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

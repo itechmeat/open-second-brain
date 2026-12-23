@@ -12,57 +12,27 @@
  */
 
 import {
-  captureRecallFeedback,
   EMBEDDING_QUOTA_MESSAGE,
-  evaluateSurfacingGate,
-  expandHit,
-  indexStatus,
-  resolveSearchConfig,
-  search,
+  RETRIEVAL_DEGRADATION_CODES,
+  RETRIEVAL_TRAIL_KEY,
   SearchError,
-  serializeEvidencePack,
-  serializeSearchCard,
-  serializeIndexStatus,
-} from "../core/search/search-config.ts";
-import { evaluateGradedSurfacing } from "../core/search/surfacing-gate.ts";
-import { SURFACING_TIERS } from "../core/search/surfacing-key.ts";
-import {
-  normalizeSessionFocus,
-  parseStructuredRecallQueryDocument,
-} from "../core/search/search-config.ts";
-import type { BrainSearchResult, SearchOutcome } from "../core/search/search-config.ts";
-import { parseDegreePredicate, type DegreePredicate } from "../core/search/property-filter.ts";
-import { SEARCH_KINDS, isSearchKind } from "../core/search/property-pushdown.ts";
+  type SearchTelemetryGroup,
+  type BrainSearchResult,
+  type DegreePredicate,
+  type RecallQualitySignals,
+  type RecallSignalsUnmeasured,
+  type SearchGroupsOf,
+  type SearchOutcome,
+} from "../core/search/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, normToken } from "../core/graph/visibility.ts";
-import { searchAcrossVaults } from "../core/search/cross-vault.ts";
-import { fileContextRecall } from "../core/search/file-recall.ts";
-import { withTimeout } from "../core/search/with-timeout.ts";
 import { rethrowVaultUnreadable } from "./vault-unreachable.ts";
-import {
-  IndexBuildingError,
-  IndexBuildStartFailedError,
-  IndexBuildStartingError,
-} from "../core/search/build-progress.ts";
 import {
   defaultConfigPath,
   resolveRecallAdequacyThresholds,
   resolveRecallGateTelemetry,
 } from "../core/config.ts";
-import { assessRecallAdequacy } from "../core/search/recall-adequacy.ts";
-import {
-  NEGATIVE_RECALL_STATE,
-  NEGATIVE_RECALL_UNKNOWN_REASONS,
-  type NegativeRecallState,
-  type NegativeRecallVerdict,
-} from "../core/search/negative-recall.ts";
-import {
-  RETRIEVAL_DEGRADATION_CODES,
-  RETRIEVAL_TRAIL_KEY,
-  retrievalTrailEnvelope,
-} from "../core/search/retrieval-trail.ts";
-import { corpusVerdictAtReach, probeRetrievalCorpus } from "../core/search/pipeline/outcome.ts";
 import { deliveryView, UNPROBED_DELIVERY_REL } from "./brain/reach-events.ts";
-import { LOCAL_ORIGIN } from "../core/paths/index.ts";
+import { LOCAL_ORIGIN, MissingOperationError } from "../core/paths/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import type { ToolErrorCode } from "./tool-error-codes.ts";
@@ -87,44 +57,25 @@ import {
 import { decisionAnswerableFor, type DecisionAnswerableOutcome } from "./decision-answerable.ts";
 import { decisionModelSearchEnvelope } from "../core/decision-model/answerable.ts";
 import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
-import { explainEnvelope } from "../core/search/explain-envelope.ts";
-import { deriveRecallHint } from "../core/search/recall-hint.ts";
-import { FTS_MATCH_MODES, isFtsMatchMode } from "../core/search/fts-match-mode.ts";
-import {
-  DISCLOSURE_MODE,
-  DISCLOSURE_MODES,
-  isDisclosureMode,
-} from "../core/search/disclosure-mode.ts";
-import {
-  ELLIPSIS,
-  HEAD_WINDOW_START,
-  alignToCodePointStart,
-  markWindow,
-  matchOffset,
-  windowStartWithin,
-} from "../core/search/snippet-window.ts";
-import { projectScoreBreakdown } from "../core/search/enrich.ts";
-import { recordReinforce } from "../core/search/reinforce.ts";
-import { parseRecallBenchmarkDataset, runRecallBenchmark } from "../core/search/benchmark.ts";
 import {
   deriveSearchInputSchema,
   MCP_LIMIT_MAX,
   MCP_QUERY_MAX_CHARS,
 } from "../core/search/search-options-descriptor.ts";
 import {
-  deriveRecallSignals,
-  emitRecallTelemetry,
+  emitGateTelemetry,
+  emitNegativeRecallTelemetry,
+  SURFACING_TIERS,
+  NEGATIVE_RECALL_STATE,
+  NEGATIVE_RECALL_UNKNOWN_REASONS,
+  type NegativeRecallState,
+  type NegativeRecallVerdict,
   RECALL_CHANNEL,
-  RECALL_SIGNALS_UNMEASURED_CARDS,
-  recallTelemetryEnvelope,
-  type RecallQualitySignals,
-  type RecallSignalsUnmeasured,
-} from "../core/search/recall-telemetry.ts";
-import { emitGateTelemetry, emitNegativeRecallTelemetry } from "../core/audit/gate-telemetry.ts";
+} from "../core/audit/gate-telemetry.ts";
 import { emitGatedTelemetry } from "../core/audit/continuity/emit.ts";
-import { recordQueryDemand, recordRecallAdequacyDemand } from "../core/search/query-demand.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 
 /**
  * The longest `query` a recall tool accepts, advertised and enforced from
@@ -696,7 +647,10 @@ function parseVisibilityArgument(raw: unknown): string[] | undefined {
  * into a predicate list. A malformed shape or predicate throws
  * INVALID_PARAMS rather than silently dropping the filter.
  */
-function parseDegreeArgument(raw: unknown): DegreePredicate[] | undefined {
+function parseDegreeArgument(
+  raw: unknown,
+  { parseDegreePredicate }: Pick<SearchGroupsOf<"text">, "parseDegreePredicate">,
+): DegreePredicate[] | undefined {
   if (raw === undefined || raw === null) return undefined;
   if (!Array.isArray(raw)) {
     throw new MCPError(INVALID_PARAMS, "argument 'degree' must be an array of strings");
@@ -806,7 +760,27 @@ function rowDeliveryRel(row: { path: string; origin?: string }, globalSearch: bo
  * bytes are the pre-anchoring contract this wave must not move, and
  * unlike the head it is not a hazard anchoring introduced.
  */
-function windowContent(c: string, query: string, max: number): string {
+function windowContent(
+  c: string,
+  query: string,
+  max: number,
+  {
+    alignToCodePointStart,
+    windowStartWithin,
+    matchOffset,
+    HEAD_WINDOW_START,
+    ELLIPSIS,
+    markWindow,
+  }: Pick<
+    SearchGroupsOf<"lines">,
+    | "alignToCodePointStart"
+    | "windowStartWithin"
+    | "matchOffset"
+    | "HEAD_WINDOW_START"
+    | "ELLIPSIS"
+    | "markWindow"
+  >,
+): string {
   const start = alignToCodePointStart(c, windowStartWithin(matchOffset(c, query), max, c.length));
   const budget = max - (start > HEAD_WINDOW_START ? ELLIPSIS.length : 0);
   const hasMore = start + budget < c.length;
@@ -824,6 +798,13 @@ export function searchErrorData(e: SearchError): { readonly code: ToolErrorCode 
   return { code: e.code };
 }
 
+/** The names of the refusals a search raises while the index it needs is being built. */
+const INDEX_BUILD_REFUSALS: ReadonlySet<string> = new Set([
+  "IndexBuildingError",
+  "IndexBuildStartingError",
+  "IndexBuildStartFailedError",
+]);
+
 export function searchErrorToMcp(e: SearchError): MCPError {
   const data = searchErrorData(e);
   if (e.code === "INVALID_INPUT") return new MCPError(INVALID_PARAMS, e.message, data);
@@ -832,11 +813,7 @@ export function searchErrorToMcp(e: SearchError): MCPError {
   }
   // A missing index that a running rebuild is building: its own message
   // says how far it is, and the command below would only queue behind it.
-  if (
-    e instanceof IndexBuildingError ||
-    e instanceof IndexBuildStartingError ||
-    e instanceof IndexBuildStartFailedError
-  ) {
+  if (INDEX_BUILD_REFUSALS.has(e.name)) {
     return new MCPError(INTERNAL_ERROR, e.message, data);
   }
   if (e.code === "INDEX_MISSING") {
@@ -901,6 +878,52 @@ async function toolBrainSearch(
   // any present value outside the modes, whatever its type or length, is
   // refused with the accepted list.
   const disclosure = args["disclosure"] ?? undefined;
+  const { resolveSearchConfig, searchAcrossVaults, deriveRecallHint } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "delivery", "crossVault");
+  const {
+    recallTelemetryEnvelope,
+    emitRecallTelemetry,
+    RECALL_SIGNALS_UNMEASURED_CARDS,
+    deriveRecallSignals,
+    normalizeSessionFocus,
+  } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("recallTelemetry", "focus");
+  const {
+    alignToCodePointStart,
+    windowStartWithin,
+    matchOffset,
+    HEAD_WINDOW_START,
+    ELLIPSIS,
+    markWindow,
+    isSearchKind,
+    SEARCH_KINDS,
+    search,
+  } = await (await import("../core/search/index.ts")).openSearch().groups("lines", "search");
+  const {
+    projectScoreBreakdown,
+    serializeSearchCard,
+    serializeEvidencePack,
+    retrievalTrailEnvelope,
+    explainEnvelope,
+    recordReinforce,
+    recordQueryDemand,
+  } = await (await import("../core/search/index.ts")).openSearch().groups("render", "telemetry");
+  const {
+    isDisclosureMode,
+    DISCLOSURE_MODES,
+    isFtsMatchMode,
+    FTS_MATCH_MODES,
+    parseStructuredRecallQueryDocument,
+    DISCLOSURE_MODE,
+    withTimeout,
+    parseDegreePredicate,
+  } = await (await import("../core/search/index.ts")).openSearch().text();
   if (disclosure !== undefined && !isDisclosureMode(disclosure)) {
     throw new MCPError(
       INVALID_PARAMS,
@@ -1001,7 +1024,7 @@ async function toolBrainSearch(
   }
   const focusSession = coerceStringOptional(args, "focus_session", 128);
   const properties = parsePropertiesArgument(args["properties"]);
-  const degreeFilters = parseDegreeArgument(args["degree"]);
+  const degreeFilters = parseDegreeArgument(args["degree"], { parseDegreePredicate });
   const visibility = parseVisibilityArgument(args["visibility"]);
   const agentScope = coerceAgentScope(ctx, args, false);
   const sessionScope = coerceStringOptional(args, "session_scope", 128);
@@ -1020,6 +1043,7 @@ async function toolBrainSearch(
     platformDirsEnv: processDirsEnv(),
     vault: vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
 
   // Self-tuning reinforce (Search & Recall Quality Suite): the ledger
@@ -1041,6 +1065,7 @@ async function toolBrainSearch(
     query,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
+    searchOperations: config.searchOperations,
     backgroundBuild: reindexStartInput(),
     limit,
     semantic: semantic ?? null,
@@ -1131,7 +1156,10 @@ async function toolBrainSearch(
     // INSIDE the gated thunk, so with the gate off - the default - not a
     // single comparison runs. `search()` has already returned and its
     // outcome and rows are frozen, so this lane can only read them.
-    const signals = searchRecallSignals(outcome);
+    const signals = searchRecallSignals(outcome, {
+      RECALL_SIGNALS_UNMEASURED_CARDS,
+      deriveRecallSignals,
+    });
     return emitRecallTelemetry(vault, {
       ...telemetryEnvelope,
       mode: "search",
@@ -1173,7 +1201,14 @@ async function toolBrainSearch(
       path: r.path,
       title: r.title,
       content: delivery.shape(
-        windowContent(r.content, query, MCP_CONTENT_MAX),
+        windowContent(r.content, query, MCP_CONTENT_MAX, {
+          alignToCodePointStart,
+          windowStartWithin,
+          matchOffset,
+          HEAD_WINDOW_START,
+          ELLIPSIS,
+          markWindow,
+        }),
         rowDeliveryRel(r, globalSearch),
       ),
       score: r.score,
@@ -1276,6 +1311,13 @@ async function toolBrainSearch(
  */
 function searchRecallSignals(
   outcome: SearchOutcome,
+  {
+    RECALL_SIGNALS_UNMEASURED_CARDS,
+    deriveRecallSignals,
+  }: Pick<
+    SearchGroupsOf<"recallTelemetry">,
+    "RECALL_SIGNALS_UNMEASURED_CARDS" | "deriveRecallSignals"
+  >,
 ): RecallQualitySignals | RecallSignalsUnmeasured | null {
   if (outcome.cards !== undefined) return RECALL_SIGNALS_UNMEASURED_CARDS;
   return deriveRecallSignals(outcome.results);
@@ -1327,6 +1369,12 @@ async function toolBrainRecallGate(
     coerceStringOptional(args, "telemetry_host", GATE_TELEMETRY_HOST_MAX_CHARS) ?? "mcp";
   const sessionId = coerceStringOptional(args, "session_id", GATE_CORRELATION_ID_MAX_CHARS);
   const turnId = coerceStringOptional(args, "turn_id", GATE_CORRELATION_ID_MAX_CHARS);
+  const {
+    evaluateSurfacingGate,
+    assessRecallAdequacy,
+    evaluateGradedSurfacing,
+    recordRecallAdequacyDemand,
+  } = await (await import("../core/search/index.ts")).openSearch().groups("telemetry", "gates");
   const decision = evaluateSurfacingGate({
     prompt,
     previousPrompt: previousPrompt ?? null,
@@ -1339,7 +1387,7 @@ async function toolBrainRecallGate(
   // a refused argument is rethrown only after the record, as before.
   let refused: unknown = null;
   let attempt: ReturnType<typeof coerceRecallAdequacyInput> | undefined;
-  let verdict: ReturnType<typeof assessRecallAdequacy> | undefined;
+  let verdict: ReturnType<SearchTelemetryGroup["assessRecallAdequacy"]> | undefined;
   let answerable: DecisionAnswerableOutcome | undefined;
   try {
     attempt = coerceRecallAdequacyInput("brain_recall_gate", args, RECALL_SCORES_ARG_NAME);
@@ -1357,7 +1405,7 @@ async function toolBrainRecallGate(
       // Advisory decision-model signal (issue #213, Part 8): annotates the
       // verdict, never changes its level or action. Resolved only when passed.
       if (answerableArg !== undefined) {
-        answerable = decisionAnswerableFor(ctx, verdict.level, answerableArg);
+        answerable = await decisionAnswerableFor(ctx, verdict.level, answerableArg);
       }
     }
   } catch (err) {
@@ -1494,13 +1542,21 @@ async function toolBrainRecallGate(
  */
 async function assessNegativeRecall(ctx: ServerContext): Promise<NegativeRecallVerdict> {
   const reach = contextReach(ctx);
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  const searchOperations = await searchConfigOperations(configPath);
+  const { probeRetrievalCorpus, resolveSearchConfig, corpusVerdictAtReach } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "search");
   const verdict = await probeRetrievalCorpus(
     () =>
       resolveSearchConfig({
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault: ctx.vault,
-        configPath: ctx.configPath ?? defaultConfigPath(),
+        configPath,
+        searchOperations,
       }),
     reach,
   );
@@ -1564,11 +1620,17 @@ async function toolBrainRecallFeedback(
   if (verdict !== "up" && verdict !== "down") {
     throw new MCPError(INVALID_PARAMS, "argument 'verdict' must be 'up' or 'down'");
   }
+  const { resolveSearchConfig, captureRecallFeedback } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "weights");
   const config = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   const outcome = await captureRecallFeedback(
     config,
@@ -1705,6 +1767,8 @@ async function toolBrainEval(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   let dataset;
+  const { parseRecallBenchmarkDataset, resolveSearchConfig, withTimeout, runRecallBenchmark } =
+    await (await import("../core/search/index.ts")).openSearch().groups("config", "bench", "text");
   try {
     dataset = parseRecallBenchmarkDataset(args["dataset"]);
   } catch (e) {
@@ -1737,6 +1801,7 @@ async function toolBrainEval(
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   let report;
   try {
@@ -1851,11 +1916,17 @@ async function toolBrainFileContext(
   const limit = coerceIntInRange(args, "limit", 1, MCP_LIMIT_MAX);
   const minBytes = coerceIntInRange(args, "min_bytes", 0, 10_000_000);
 
+  const { resolveSearchConfig, fileContextRecall } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "fileRecall");
   const config = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
 
   try {
@@ -2013,11 +2084,17 @@ async function toolBrainSearchExpand(
   const visibility = parseVisibilityArgument(args["visibility"]);
   const sessionScope = coerceStringOptional(args, "session_scope", 128);
   const projectScope = coerceStringOptional(args, "project_scope", 128);
+  const { resolveSearchConfig, withTimeout, expandHit } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "text", "expansion");
   const config = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   let result;
   try {
@@ -2153,16 +2230,23 @@ export const SEARCH_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
 
 /**
  * `search.*` block for `second_brain_status`. Mirrors design §9
- * exactly. Never throws — returns `{ exists: false, hint }` if the
- * index does not exist; surfaces errors as `error: "<message>"`.
+ * exactly. Returns `{ exists: false, hint }` if the index does not exist
+ * and surfaces every error, a failed load included, as
+ * `error: "<message>"`; only a missing operation is raised.
  */
 export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record<string, unknown>> {
   try {
+    const { resolveSearchConfig, indexStatus, serializeIndexStatus } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "render", "index");
     const config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
       configPath: ctx.configPath ?? defaultConfigPath(),
+      searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
     });
     const snap = await indexStatus(config);
     if (!snap.exists) {
@@ -2200,6 +2284,7 @@ export async function buildSearchStatusBlock(ctx: ServerContext): Promise<Record
     const reportable = Array.isArray(warnings) ? warnings : [];
     return reportable.length > 0 ? { ...trimmed, warnings: reportable } : trimmed;
   } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return { exists: false, error: e instanceof Error ? e.message : String(e) };
   }
 }

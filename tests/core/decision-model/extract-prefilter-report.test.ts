@@ -28,7 +28,10 @@ import {
 } from "../../../src/core/rules/extract-signals-prefilter.ts";
 import { ResponseShapeError } from "../../../src/core/brain/response-shape.ts";
 import { importSessionRecall } from "../../../src/core/brain/session-recall.ts";
-import type { ResolvedDecisionModelConfig } from "../../../src/core/decision-model/config.ts";
+import {
+  decisionModelModeFor,
+  type ResolvedDecisionModelConfig,
+} from "../../../src/core/decision-model/config.ts";
 import {
   DECISION_MODEL_EXTRACT_COMMIT_KIND,
   resetDecisionSpendCache,
@@ -129,12 +132,25 @@ describe("commit and source_turn", () => {
       ],
       now,
     );
-    expect(recordExtractPrefilterCommit(vault, config("off"), res, now)).toBeNull();
-    expect(recordExtractPrefilterCommit(vault, null, res, now)).toBeNull();
+    expect(
+      recordExtractPrefilterCommit(vault, config("off"), res, now, {
+        decisionModelModeFor,
+        DECISION_MODEL_EXTRACT_COMMIT_KIND,
+      }),
+    ).toBeNull();
+    expect(
+      recordExtractPrefilterCommit(vault, null, res, now, {
+        decisionModelModeFor,
+        DECISION_MODEL_EXTRACT_COMMIT_KIND,
+      }),
+    ).toBeNull();
     expect(listContinuityRecords(vault, { kind: DECISION_MODEL_EXTRACT_COMMIT_KIND })).toHaveLength(
       0,
     );
-    recordExtractPrefilterCommit(vault, config("shadow"), res, now);
+    recordExtractPrefilterCommit(vault, config("shadow"), res, now, {
+      decisionModelModeFor,
+      DECISION_MODEL_EXTRACT_COMMIT_KIND,
+    });
     const records = listContinuityRecords(vault, { kind: DECISION_MODEL_EXTRACT_COMMIT_KIND });
     expect(records).toHaveLength(1);
     expect(records[0]!.payload["source_turns"]).toEqual(["u1"]);
@@ -180,6 +196,7 @@ describe("report", () => {
       config("shadow"),
       commit([item({ source_turn: "u1" })], now),
       now,
+      { decisionModelModeFor, DECISION_MODEL_EXTRACT_COMMIT_KIND },
     );
     const report = buildExtractPrefilterReport(vault);
     expect(report.plans).toBe(2);
@@ -200,6 +217,7 @@ describe("report", () => {
       config("shadow"),
       commit([item({ source_turn: "u1" })], now),
       now,
+      { decisionModelModeFor, DECISION_MODEL_EXTRACT_COMMIT_KIND },
     );
     const report = buildExtractPrefilterReport(vault);
     expect(report.regret_items).toBe(1);

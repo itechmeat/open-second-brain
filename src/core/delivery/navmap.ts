@@ -15,9 +15,7 @@
 
 import { fenceUntrustedContent, neutralizeSingleLine } from "../brain/policy/untrusted-source.ts";
 import type { GraphStats } from "../brain/link-graph/index.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { Store } from "../search/store.ts";
-import { SearchError } from "../search/types.ts";
+import { SearchError, type SearchConfigOperations, type Store } from "../search/index.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
@@ -44,6 +42,8 @@ export interface Navmap {
 export interface BuildNavmapOptions {
   readonly topHubs?: number;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
 }
 
@@ -90,10 +90,16 @@ export async function buildNavmap(
   configPath: string,
   opts: BuildNavmapOptions,
 ): Promise<Navmap | null> {
+  const { resolveSearchConfig, Store } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     vault,
     configPath,
     protectToOwner: opts.protectToOwner,
+    searchOperations: opts.searchOperations,
     platformDirsEnv: opts.platformDirsEnv,
   });
   let store: Store;

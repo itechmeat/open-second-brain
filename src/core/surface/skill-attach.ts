@@ -27,7 +27,7 @@
  *     invocation becomes joinable to the offer. See `./skill-offer.ts`.
  */
 
-import { isRareTerm } from "../search/coverage.ts";
+import type { SearchGroupsOf } from "../search/index.ts";
 import { skillDescriptors } from "./descriptor.ts";
 import { scoreDescriptors, type ScoredDescriptor } from "./lexical-score.ts";
 import { computeSkillOfferId, SKILL_OFFER_ID_KEY, SKILL_OFFER_ID_LENGTH } from "./skill-offer.ts";
@@ -132,7 +132,11 @@ export const SKILL_USAGE_ORDERING_MAX_BOOST = 0.5;
  * Whether at least one term this candidate matched separates it from the
  * rest of the corpus.
  */
-function hasDiscriminatingMatch(scored: ScoredDescriptor, corpusSize: number): boolean {
+function hasDiscriminatingMatch(
+  scored: ScoredDescriptor,
+  corpusSize: number,
+  { isRareTerm }: Pick<SearchGroupsOf<"text">, "isRareTerm">,
+): boolean {
   return scored.matched.some((m) => isRareTerm(m.df, corpusSize, DISCRIMINATING_TERM_CORPUS_SHARE));
 }
 
@@ -153,6 +157,7 @@ function emptyAttachment(): SkillAttachment {
 export function rankSkillCandidates(
   opts: Pick<BuildSkillAttachmentOptions, "query" | "skills" | "includeTriggers" | "usageWeight">,
   limit: number,
+  { isRareTerm }: Pick<SearchGroupsOf<"text">, "isRareTerm">,
 ): SkillAttachItem[] {
   const byName = new Map(opts.skills.map((s) => [s.name, s]));
   const descriptors = skillDescriptors(opts.skills, opts.includeTriggers);
@@ -161,7 +166,7 @@ export function rankSkillCandidates(
     // a candidate dropped here stays dropped. Without a usage map ranking
     // stays the scorer's; with one, the bounded composite below reorders
     // the survivors.
-    .filter((scored) => hasDiscriminatingMatch(scored, descriptors.length));
+    .filter((scored) => hasDiscriminatingMatch(scored, descriptors.length, { isRareTerm }));
   const usageWeight = opts.usageWeight;
   const ranked =
     usageWeight === undefined
@@ -234,8 +239,15 @@ export function renderSkillAttachment(
   });
 }
 
-export function buildSkillAttachment(opts: BuildSkillAttachmentOptions): SkillAttachment {
+export function buildSkillAttachment(
+  opts: BuildSkillAttachmentOptions,
+  { isRareTerm }: Pick<SearchGroupsOf<"text">, "isRareTerm">,
+): SkillAttachment {
   const maxSkills = opts.maxSkills ?? DEFAULT_MAX_SKILLS;
   const maxChars = opts.maxChars ?? DEFAULT_MAX_CHARS;
-  return renderSkillAttachment(opts.query, rankSkillCandidates(opts, maxSkills), maxChars);
+  return renderSkillAttachment(
+    opts.query,
+    rankSkillCandidates(opts, maxSkills, { isRareTerm }),
+    maxChars,
+  );
 }

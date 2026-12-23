@@ -17,6 +17,7 @@ import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
 import { resolveConfiguredIndexPath } from "../../../src/core/search/paths.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
+import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 
 let env: StoreEnv;
 
@@ -28,7 +29,7 @@ beforeEach(() => {
 afterEach(() => env.cleanup());
 
 test("the live index of the real vault is the one archived", () => {
-  const live = resolveConfiguredIndexPath(env.vault);
+  const live = resolveConfiguredIndexPath(env.vault, processDirsEnv());
   mkdirSync(dirname(live), { recursive: true });
   const db = new Database(live);
   db.run("CREATE TABLE t (x INTEGER)");

@@ -97,7 +97,7 @@ test("path nodes unreadable at the caller's reach are omitted, never named and n
   await indexVault(makeConfig({ vault, dbPath }));
   const store = await Store.open(makeConfig({ vault, dbPath }), { mode: "write", loadVec: false });
   try {
-    const remote = runRelationalArm(store, vault, "[[seed]] related extends", {
+    const remote = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
       reach: TRANSPORT_REACH.remote,
     });
     const farEntry = [...remote.reachByChunk].find(([, reach]) => reach.hops === 2);
@@ -111,7 +111,7 @@ test("path nodes unreadable at the caller's reach are omitted, never named and n
     expect("withheld" in farEntry![1]).toBe(false);
     // At an explicitly local reach, with the visibility scope a search
     // needs to see the tagged page, the same walk keeps the whole path.
-    const local = runRelationalArm(store, vault, "[[seed]] related extends", {
+    const local = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
       reach: TRANSPORT_REACH.local,
       visibility: ["private"],
     });
@@ -130,7 +130,7 @@ test("a page whose live file lost its reserved token but whose indexed column st
   writeMd(vault, "mid.md", '---\nextends: "[[far]]"\n---\n\nbeta mid.');
   const store = await Store.open(makeConfig({ vault, dbPath }), { mode: "write", loadVec: false });
   try {
-    const remote = runRelationalArm(store, vault, "[[seed]] related extends", {
+    const remote = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
       reach: TRANSPORT_REACH.remote,
     });
     const farEntry = [...remote.reachByChunk].find(([, reach]) => reach.hops === 2);
@@ -163,7 +163,7 @@ test("an absent reach behaves like remote: provenance never names a page the row
     const midId = store.getDocumentIdByPath("mid.md");
     expect(midId).not.toBeNull();
     const midChunk = store.representativeChunks([midId!]).get(midId!)!;
-    const absent = runRelationalArm(store, vault, "[[seed]] related extends", {});
+    const absent = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {});
     const absentEntry = absent.reachByChunk.get(midChunk.chunkId);
     expect(absentEntry).toBeDefined();
     // The withheld middle page's id is never named and its closed-window
@@ -172,7 +172,7 @@ test("an absent reach behaves like remote: provenance never names a page the row
     expect(absentEntry!.supersededBy).toBeUndefined();
     // An explicitly local reach with the page's visibility scope keeps
     // the wide walk: that caller sees the whole path and the annotation.
-    const local = runRelationalArm(store, vault, "[[seed]] related extends", {
+    const local = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
       reach: TRANSPORT_REACH.local,
       visibility: ["private"],
     });
@@ -196,7 +196,7 @@ test("path nodes outside the caller's owner scope are omitted, never named and n
   await indexVault(makeConfig({ vault, dbPath }));
   const store = await Store.open(makeConfig({ vault, dbPath }), { mode: "write", loadVec: false });
   try {
-    const scoped = runRelationalArm(store, vault, "[[seed]] related extends", {
+    const scoped = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {
       agentScope: "agent-b",
     });
     const farScoped = [...scoped.reachByChunk].find(([, reach]) => reach.hops === 2);
@@ -214,7 +214,7 @@ test("path nodes outside the caller's owner scope are omitted, never named and n
     }
     // Without a requested scope the same walk keeps the whole path: the
     // ownership gate is opt-in isolation, never a default narrowing.
-    const unscoped = runRelationalArm(store, vault, "[[seed]] related extends", {});
+    const unscoped = runRelationalArm(store, vault, "[[seed]] related extends", searchReads, {});
     const farUnscoped = [...unscoped.reachByChunk].find(([, reach]) => reach.hops === 2);
     expect(farUnscoped![1].path.map((step) => step.relation)).toEqual(["related", "extends"]);
   } finally {
@@ -234,7 +234,7 @@ test("a readable non-tip predecessor with a closed window is annotated from fron
   await indexVault(makeConfig({ vault, dbPath }));
   const closed = await Store.open(makeConfig({ vault, dbPath }), { mode: "write", loadVec: false });
   try {
-    const outcome = runRelationalArm(closed, vault, "[[seed]] related extends", {});
+    const outcome = runRelationalArm(closed, vault, "[[seed]] related extends", searchReads, {});
     const farEntry = [...outcome.reachByChunk].find(([, reach]) => reach.hops === 2);
     // The frontmatter pointer names the tip; the window is already past.
     expect(farEntry![1].supersededBy).toBe("far");
@@ -251,7 +251,7 @@ test("a readable non-tip predecessor with a closed window is annotated from fron
   await indexVault(makeConfig({ vault, dbPath }));
   const open = await Store.open(makeConfig({ vault, dbPath }), { mode: "write", loadVec: false });
   try {
-    const openOutcome = runRelationalArm(open, vault, "[[seed]] related extends", {});
+    const openOutcome = runRelationalArm(open, vault, "[[seed]] related extends", searchReads, {});
     const openFar = [...openOutcome.reachByChunk].find(([, reach]) => reach.hops === 2);
     expect(openFar![1].supersededBy).toBeUndefined();
   } finally {
@@ -282,7 +282,13 @@ test("the closed-window annotation reads the grammar's inclusive end as still in
   try {
     const restoreAtBoundary = clockAt(dayEndMs);
     try {
-      const atBoundary = runRelationalArm(store, vault, "[[seed]] related extends", {});
+      const atBoundary = runRelationalArm(
+        store,
+        vault,
+        "[[seed]] related extends",
+        searchReads,
+        {},
+      );
       const farEntry = [...atBoundary.reachByChunk].find(([, reach]) => reach.hops === 2);
       expect(farEntry).toBeDefined();
       expect(farEntry![1].supersededBy).toBeUndefined();
@@ -291,7 +297,13 @@ test("the closed-window annotation reads the grammar's inclusive end as still in
     }
     const restorePastBoundary = clockAt(dayEndMs + 1);
     try {
-      const pastBoundary = runRelationalArm(store, vault, "[[seed]] related extends", {});
+      const pastBoundary = runRelationalArm(
+        store,
+        vault,
+        "[[seed]] related extends",
+        searchReads,
+        {},
+      );
       const farPast = [...pastBoundary.reachByChunk].find(([, reach]) => reach.hops === 2);
       expect(farPast).toBeDefined();
       expect(farPast![1].supersededBy).toBe("far");
@@ -401,6 +413,7 @@ test("the trail carries the relational path with readable ids, and never a withh
 
 import { buildSearchOutcome, withIndexStale } from "../../../src/core/search/pipeline/outcome.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../../src/core/search/types.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 /** A minimal result row the outcome builder and attribution both accept. */
 function row(chunkId: number, documentId: number): BrainSearchResult {
@@ -429,6 +442,7 @@ test("the outcome builder projects surfaced relational rows into the trail, rank
   const store = await Store.open(config, { mode: "write", loadVec: false });
   try {
     const baseInput = {
+      operations: undefined,
       store,
       config,
       opts: { query: "alpha seed document" },

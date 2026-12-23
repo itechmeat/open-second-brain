@@ -50,6 +50,7 @@ import { withDeviceId } from "../../../helpers/device-id.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -243,6 +244,7 @@ describe("a device that is not the owner", () => {
         vault,
         configPath,
         searchConfig: resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,
@@ -309,6 +311,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
         vault,
         configPath,
         searchConfig: resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault,

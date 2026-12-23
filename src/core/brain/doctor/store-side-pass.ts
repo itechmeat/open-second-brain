@@ -12,6 +12,7 @@
  * here exactly as they run in the vault pass.
  */
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
 import type { TrustVerdict } from "../types.ts";
 import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
@@ -88,6 +89,7 @@ export function runStoreSideDoctor(
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
     readIndexStamp: opts.readIndexStamp,
+    searchOperations: opts.searchOperations,
   };
   for (const check of storeSideChecks(opts.installationChecks ?? installationChecks())) {
     if (!check.failSoft) {
@@ -96,7 +98,8 @@ export function runStoreSideDoctor(
     }
     try {
       check.run(ctx, findings);
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       /* doctor never throws */
     }
   }

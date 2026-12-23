@@ -10,11 +10,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /** A round commit token shared by the partition probes; assembled from parts. */
 const COMMIT_TOKEN = fakeCredential("drt", "-3-abc");
@@ -35,6 +37,7 @@ beforeEach(async () => {
   );
   ctx = { vault, configPath };
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -86,6 +89,7 @@ describe("brain_search iterative cache keys", () => {
     const { Store } = await import("../../src/core/search/store.ts");
     const { probeQueryCache } = await import("../../src/core/search/pipeline/cache-slot.ts");
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -167,6 +171,7 @@ describe("brain_search iterative cache keys", () => {
       releaseIterativeToken,
     } = await import("../../src/core/search/pipeline/cache-slot.ts");
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

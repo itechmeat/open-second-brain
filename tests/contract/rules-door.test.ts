@@ -495,16 +495,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./trust/retrieval-gate.ts": {
     values: [
       "RETRIEVAL_TRUST_EXCLUSION_REASON",
-      "SEARCH_TRUST_GATE_MODE",
-      "SEARCH_TRUST_GATE_MODE_CONFIG",
-      "SEARCH_TRUST_GATE_MODE_ENV",
       "classifyRetrievalTrust",
       "collectTrustGateRefusals",
-      "isSearchTrustGateMode",
-      "resolveSearchTrustGateLegacyEnabled",
       "trustGateAdjuster",
     ],
-    types: ["SearchTrustGateMode"],
+    types: [],
   },
   "./trust/retrieval-receipts.ts": {
     values: [
@@ -514,6 +509,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     ],
     types: ["RetrievalTrustRefusal"],
   },
+  "./trust/rank-verdict.ts": { values: [], types: ["RankAdjustExclusion", "RankAdjustVerdict"] },
   "./trust/role.ts": { values: ["BRAIN_ROLES"], types: [] },
   "./trust/self-approval-guardrail.ts": { values: ["applySelfApprovalGuardrail"], types: [] },
   "./trust/untrusted-provenance.ts": {
@@ -643,7 +639,36 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesSubjectsGroup",
   "RulesTrustGroup",
   "RulesVaultMapGroup",
+  "RulesRetrievalGroup",
+  "RulesRecordReadsGroup",
+  "RulesPinnedReadGroup",
 ];
+
+/** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
+const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
+  retrieval: {
+    "./trust/retrieval-gate.ts": [
+      "RETRIEVAL_TRUST_EXCLUSION_REASON",
+      "classifyRetrievalTrust",
+      "collectTrustGateRefusals",
+      "trustGateAdjuster",
+    ],
+    "./trust/retrieval-receipts.ts": [
+      "RETRIEVAL_TRUST_REFUSAL_LANE",
+      "buildMemoryTrustAssessment",
+      "buildRetrievalDecisionTrace",
+    ],
+  },
+  recordReads: {
+    "./memory-pages.ts": ["memoryFolderPages", "memoryPageNamed"],
+    "./preference.ts": ["parsePreferenceMeta", "parseRetiredMeta"],
+    "./signal.ts": ["parseSignalPage"],
+    "./preferences-collect.ts": ["listPreferenceFiles"],
+    "./lifecycle/tombstone-read.ts": ["buildChainLookup"],
+    "./expiration.ts": ["filterExpired", "isExpired"],
+  },
+  pinnedRead: { "./preference.ts": ["parsePinned"] },
+};
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every value of the inventory: the members of the groups, removed from the door's own exports. */
@@ -749,7 +774,14 @@ function innerRuleImports(
   return found;
 }
 
+/** The members of the first twenty groups, each in exactly one of them. */
+const MEMBER_COUNT = 300;
+
 describe("the door of core/rules", () => {
+  test("the inventory holds the measured members", () => {
+    expect(memberValues.length).toBe(MEMBER_COUNT);
+  });
+
   test("it exports exactly its opener and whole-statement types", async () => {
     const statements = doorStatements(DOOR);
     expect(sorted(statements.values)).toEqual(expectedValues);
@@ -847,6 +879,38 @@ describe("the door of core/rules", () => {
         expect([name, merged![name] === member]).toEqual([name, true]);
       }
     }
+  });
+
+  test("each read group repeats exactly its members, each the binding its file declares", async () => {
+    const handle = (await import(DOOR)).openRules() as unknown as Record<
+      string,
+      () => Promise<Record<string, unknown>>
+    >;
+    await Promise.all(
+      Object.entries(READ_GROUPS).map(async ([group, byFile]) => {
+        const members = await handle[group]!();
+        expect([group, sorted(Object.keys(members))]).toEqual([
+          group,
+          sorted(Object.values(byFile).flat()),
+        ]);
+        await Promise.all(
+          Object.entries(byFile).map(async ([file, names]) => {
+            const declared = (await import(join(REPO, "src", "core", "rules", file))) as Record<
+              string,
+              unknown
+            >;
+            for (const name of names) {
+              expect([group, name, name in declared && members[name] === declared[name]]).toEqual([
+                group,
+                name,
+                true,
+              ]);
+              expect([name, memberValues.includes(name)]).toEqual([name, true]);
+            }
+          }),
+        );
+      }),
+    );
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {

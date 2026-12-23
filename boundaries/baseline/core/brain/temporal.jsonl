@@ -6,6 +6,7 @@
 {"rule":"D1","file":"src/core/brain/temporal/operator-snapshot.ts","target":"src/core/brain/policy/signals/registry.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/operator-snapshot.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/operator-snapshot.ts","target":"src/core/rules/memory-pages.ts"}
+{"rule":"D1","file":"src/core/brain/temporal/render/activity-line.ts","target":"src/core/search/activity-line.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/stale-watch.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/stale-watch.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/temporal/stale-watch.ts","target":"src/core/rules/signal.ts"}

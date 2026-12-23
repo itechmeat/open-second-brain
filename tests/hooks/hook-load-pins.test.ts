@@ -15,7 +15,7 @@ import {
   setSystemTime,
   test,
 } from "bun:test";
-import { rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -51,7 +51,11 @@ interface HookPin {
   readonly name: string;
   readonly event: string;
   readonly pin: number;
-  /** The figure before the session capture took its marker readers through the notes door. */
+  /**
+   * The figure the pin may not pass: the one before the session capture took
+   * its marker readers through the notes door, and for the routes added with
+   * the search ports the one before those ports.
+   */
   readonly base: number;
   /** A row of its own when one entry is pinned on more than one route. */
   readonly route?: string;
@@ -68,7 +72,19 @@ interface HookPin {
    * rebuild of a missing one, a process that would outlive the trace.
    */
   readonly indexed?: true;
+  /** The session wrote a note: its transcript is in the payload. */
+  readonly wroteNote?: true;
+  /** The figure of the same route with the decision model as the rerank. */
+  readonly decisionPin?: number;
+  /** Why the run with the decision rerank loads no file of the decision model. */
+  readonly withoutDecisionModel?: string;
 }
+
+/** The machine configuration of the second run: a rerank by the decision model. */
+const DECISION_RERANK = "search_rerank_enabled: true\nsearch_rerank_kind: decision-model\n";
+
+/** The door every resolution with that rerank takes its decision operations from. */
+const DECISION_DOOR = "src/core/decision-model/index.ts";
 
 /** The claims door the memory entries load at their memory path. */
 const CLAIMS_DOOR = "src/core/claims/index.ts";
@@ -90,11 +106,18 @@ interface HookOutput {
 const HOOKS: ReadonlyArray<HookPin> = [
   // Measured on the inline capture route: the fixture hook disables deferred
   // capture so no worker outlives the traced process.
-  { name: "session-capture", event: "UserPromptSubmit", pin: 645, base: 647, reaches: NOTES_DOOR },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 645,
+    pin: 497,
+    base: 647,
+    decisionPin: 511,
+    reaches: NOTES_DOOR,
+  },
+  {
+    name: "session-capture",
+    event: "UserPromptSubmit",
+    pin: 497,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -103,7 +126,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 661,
+    pin: 512,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -115,26 +138,57 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 647,
+    pin: 493,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
     env: { OPEN_SECOND_BRAIN_SESSION_HANDOFF: "true" },
     reaches: "src/core/delivery/handoff.ts",
   },
-  { name: "recall-inject", event: "UserPromptSubmit", pin: 543, base: 543 },
-  { name: "nav-inject", event: "UserPromptSubmit", pin: 525, base: 525 },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 558, base: 558 },
+  { name: "recall-inject", event: "UserPromptSubmit", pin: 298, base: 543 },
+  {
+    name: "recall-inject",
+    event: "UserPromptSubmit",
+    pin: 539,
+    base: 567,
+    route: "enabled",
+    env: { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" },
+    reaches: "src/core/search/search.ts",
+    indexed: true,
+    decisionPin: 541,
+  },
+  { name: "nav-inject", event: "UserPromptSubmit", pin: 219, base: 525 },
+  {
+    name: "nav-inject",
+    event: "UserPromptSubmit",
+    pin: 322,
+    base: 527,
+    route: "enabled",
+    env: { OPEN_SECOND_BRAIN_NAV_TIER_ENABLED: "true" },
+    reaches: "src/core/search/search-config.ts",
+    indexed: true,
+    decisionPin: 336,
+  },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 354, base: 558, decisionPin: 356 },
   { name: "counterparty-brief", event: "UserPromptSubmit", pin: 82, base: 249 },
   { name: "pulse-reply", event: "UserPromptSubmit", pin: 533, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 86, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 14, base: 84 },
-  { name: "subagent-inject", event: "PostToolUse", pin: 666, base: 666 },
+  {
+    name: "subagent-inject",
+    event: "PostToolUse",
+    pin: 472,
+    base: 666,
+    decisionPin: 472,
+    withoutDecisionModel:
+      "a write outside a sub-agent carries no agent id, so the hook ends before it composes",
+  },
   {
     name: "subagent-inject",
     event: "SubagentStart",
-    pin: 669,
+    pin: 494,
     base: 669,
+    decisionPin: 508,
     route: "sub-agent delivery",
     extra: { agent_id: "hook-load-pin-agent" },
     reaches: CLAIMS_DOOR,
@@ -146,8 +200,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 930,
+    pin: 841,
     base: 930,
+    decisionPin: 843,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -159,9 +214,31 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "stop-log-guardrail", event: "Stop", pin: 509, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 265, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 160, base: 160 },
+  {
+    name: "hygiene-digest",
+    event: "Stop",
+    pin: 494,
+    base: 590,
+    route: "full digest",
+    env: { OPEN_SECOND_BRAIN_HYGIENE_DIGEST_ENABLED: "true" },
+    reaches: "src/core/search/link-ratchet.ts",
+    indexed: true,
+    wroteNote: true,
+    decisionPin: 507,
+  },
   { name: "stop-advisory-deliver", event: "Stop", pin: 82, base: 92 },
   { name: "pulse-session-end", event: "SessionEnd", pin: 525, base: 525 },
-  { name: "gap-promote", event: "SessionEnd", pin: 536, base: 536 },
+  { name: "gap-promote", event: "SessionEnd", pin: 286, base: 536 },
+  {
+    name: "gap-promote",
+    event: "SessionEnd",
+    pin: 459,
+    base: 536,
+    route: "enabled",
+    env: { OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true" },
+    indexed: true,
+    decisionPin: 472,
+  },
 ];
 
 const SESSION_ID = "hook-load-pin-session";
@@ -203,9 +280,10 @@ afterAll(() => {
   if (template !== undefined) rmSync(template.root, { recursive: true, force: true });
 });
 
-function newFixture(hook: HookPin): Fixture {
+function newFixture(hook: HookPin, config: string): Fixture {
   const f = copyFixture(template);
   fresh.push(f);
+  if (config !== "") appendFileSync(f.configPath, `\n${config}`);
   if (hook.indexed === true) buildSearchIndex(f);
   return f;
 }
@@ -262,6 +340,26 @@ function buildSearchIndex(f: Fixture): void {
   }
 }
 
+/** A transcript in which the session wrote one note of the vault. */
+function noteTranscript(f: Fixture): string {
+  const folder = join(f.root, ".claude", "projects", "example");
+  mkdirSync(folder, { recursive: true });
+  const path = join(folder, "session.jsonl");
+  const input = { file_path: join(f.vault, "Brain", "note.md"), content: "An example." };
+  const rows = [
+    { type: "user", message: { role: "user", content: PROMPT } },
+    {
+      type: "assistant",
+      message: {
+        role: "assistant",
+        content: [{ type: "tool_use", id: "example", name: TOOL_NAME, input }],
+      },
+    },
+  ];
+  writeFileSync(path, rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
+  return path;
+}
+
 function payloadFor(hook: HookPin, f: Fixture): string {
   const payload: Record<string, unknown> = {
     hook_event_name: hook.event,
@@ -273,17 +371,31 @@ function payloadFor(hook: HookPin, f: Fixture): string {
     payload["tool_name"] = TOOL_NAME;
     payload["tool_input"] = { file_path: join(f.vault, "Brain", "note.md") };
   }
+  if (hook.wroteNote === true) payload["transcript_path"] = noteTranscript(f);
   return JSON.stringify({ ...payload, ...hook.extra });
 }
 
 describe("the load pins of the hook entries", () => {
-  for (const hook of HOOKS) {
+  const runs = HOOKS.flatMap((hook) => {
     const label = hook.route === undefined ? hook.name : `${hook.name} (${hook.route})`;
+    const plain = { hook, label, pin: hook.pin, config: "" };
+    if (hook.decisionPin === undefined) return [plain];
+    return [
+      plain,
+      {
+        hook,
+        label: `${label} with the decision rerank`,
+        pin: hook.decisionPin,
+        config: DECISION_RERANK,
+      },
+    ];
+  });
+  for (const { hook, label, pin, config } of runs) {
     const timeout = hook.indexed === true ? INDEXED_TEST_TIMEOUT_MS : CLI_SPAWN_BUDGET_MS;
     test(
       `${label} loads within its pinned figure`,
       () => {
-        const f = newFixture(hook);
+        const f = newFixture(hook, config);
         const trace = traceHookEntry(
           hook.name,
           payloadFor(hook, f),
@@ -296,6 +408,9 @@ describe("the load pins of the hook entries", () => {
         // fixture's mark is alive (Linux lists them).
         expect(markedProcesses(basename(f.root))).toEqual([]);
         const files = trace.files;
+        if (config !== "") {
+          expect(files.includes(DECISION_DOOR)).toBe(hook.withoutDecisionModel === undefined);
+        }
         console.log(`${label} loads ${files.length} src files`);
         const through = RELEASED_HOOK_LOADS[label]?.above?.through;
         if (through !== undefined) expect(files).toContain(through);
@@ -307,8 +422,8 @@ describe("the load pins of the hook entries", () => {
             RENDERED_MEMORY_MARKER,
           );
         }
-        expect(files.length).toBeLessThanOrEqual(hook.pin);
-        expect(hook.pin).toBeLessThanOrEqual(hook.base);
+        expect(files.length).toBeLessThanOrEqual(pin);
+        expect(pin).toBeLessThanOrEqual(hook.base);
       },
       timeout,
     );

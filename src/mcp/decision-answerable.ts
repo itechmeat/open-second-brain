@@ -1,4 +1,6 @@
 import { defaultConfigPath } from "../core/config.ts";
+import { MissingOperationError } from "../core/paths/index.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 /**
  * Shared handling of the optional `decision_answerable` argument of
  * `brain_recall_gate` and `brain_context_pack` (issue #213, Part 8).
@@ -13,8 +15,7 @@ import {
   DECISION_ANSWERABLE_OFF_WARNING,
   type DecisionAnswerableVerdict,
 } from "../core/decision-model/answerable.ts";
-import type { RecallAdequacyLevel } from "../core/search/recall-adequacy.ts";
-import { resolveSearchConfig } from "../core/search/search-config.ts";
+import type { RecallAdequacyLevel } from "../core/audit/receipts/answer-quote-facts.ts";
 import type { ServerContext } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
@@ -28,21 +29,30 @@ export type DecisionAnswerableOutcome =
  * or ignore it with a warning when the `answerable` use is off (or the
  * search config cannot be resolved, which is off too).
  */
-export function decisionAnswerableFor(
+export async function decisionAnswerableFor(
   ctx: ServerContext,
   level: RecallAdequacyLevel,
   probability: number,
-): DecisionAnswerableOutcome {
+): Promise<DecisionAnswerableOutcome> {
   let mode: ReturnType<typeof answerableModeFor> = "off";
+  const configPath = ctx.configPath ?? defaultConfigPath();
+  const searchOperations = await searchConfigOperations(configPath);
+  const { resolveSearchConfig } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   try {
     const config = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: ctx.vault,
-      configPath: ctx.configPath ?? defaultConfigPath(),
+      configPath,
+      searchOperations,
     });
     mode = answerableModeFor(config.rerank);
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     mode = "off";
   }
   if (mode === "off") return { kind: "ignored", warning: DECISION_ANSWERABLE_OFF_WARNING };

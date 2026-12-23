@@ -32,6 +32,7 @@ import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { buildSkillAttachment } from "../../../src/core/surface/skill-attach.ts";
 import { SKILL_OFFER_ID_KEY } from "../../../src/core/surface/skill-offer.ts";
 import type { SkillEntry } from "../../../src/core/surface/skills.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -105,7 +106,7 @@ function writeSessionFixture(
 }
 
 test("an invocation citing an offer joins back to it across a real import", async () => {
-  const attachment = buildSkillAttachment({ query: TURN, skills: SKILLS });
+  const attachment = buildSkillAttachment({ query: TURN, skills: SKILLS }, searchMembers);
   expect(attachment.items.map((i) => i.name)).toContain("release");
   const offerId = attachment.offerId!;
   expect(offerId).not.toBeNull();
@@ -134,7 +135,7 @@ test("an invocation citing an offer joins back to it across a real import", asyn
 });
 
 test("an invocation citing no offer is reported unattributed, never guessed into one", async () => {
-  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }).offerId!;
+  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }, searchMembers).offerId!;
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [
     { id: "c1", skill: "release", offerId },
@@ -156,7 +157,7 @@ test("an invocation citing no offer is reported unattributed, never guessed into
 });
 
 test("two invocations of the same offer group under one offer id", async () => {
-  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }).offerId!;
+  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }, searchMembers).offerId!;
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [
     { id: "c1", skill: "release", offerId },
@@ -196,7 +197,7 @@ test("a malformed offer id on the call is not an offer, and is not stamped", asy
 });
 
 test("per-skill usage reports how much of it came from a recorded offer", async () => {
-  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }).offerId!;
+  const offerId = buildSkillAttachment({ query: TURN, skills: SKILLS }, searchMembers).offerId!;
   const fixture = join(vault, "session.jsonl");
   writeSessionFixture(fixture, [
     { id: "c1", skill: "release", offerId },

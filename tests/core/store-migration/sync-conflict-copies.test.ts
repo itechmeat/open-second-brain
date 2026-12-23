@@ -44,7 +44,8 @@ import {
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -254,6 +255,7 @@ describe("the migration", () => {
     bench = plantedBench();
     expect(runMigration(bench.vault, FAST).ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      searchOperations,
       policy: testRulePolicy,
       readIndexStamp: attestationIndexStamp,
       platformDirsEnv: processDirsEnv(),
@@ -443,6 +445,7 @@ describe("the migration", () => {
     const result = runMigration(bench.vault, FAST);
     expect(result.ok).toBe(true);
     const ctx: DoctorCheckContext = {
+      searchOperations,
       policy: testRulePolicy,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

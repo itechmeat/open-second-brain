@@ -24,6 +24,7 @@ export type {
   LinkGraphSessionMiningGroup,
   LinkGraphSessionRefsGroup,
   LinkGraphUnlinkedGroup,
+  LinkGraphSnapshotGroup,
 } from "./open.ts";
 export type {
   BacklinkIndex,

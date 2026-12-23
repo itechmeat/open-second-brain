@@ -12,16 +12,20 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexVault, search } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { search } from "../../../src/core/search/search.ts";
 import { makeConfig, createTempVault } from "../../helpers/search-fixtures.ts";
 import {
   DERIVED_PERSON_AMBIGUITY_CODE,
   expandQueryEntities,
-  PERSON_NICKNAMES_ARTIFACT_REL,
 } from "../../../src/core/search/entity-alias.ts";
 import { RETRIEVAL_DETAIL_IDENTIFIER } from "../../../src/core/search/retrieval-trail.ts";
 import { archiveEntity, upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { openClaims } from "../../../src/core/claims/index.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
+
+const { PERSON_NICKNAMES_ARTIFACT_REL } = await openClaims().entityLexicon();
 
 let tmp: ReturnType<typeof createTempVault>;
 
@@ -75,7 +79,7 @@ function writeMatchableNote(): void {
 describe("expandQueryEntities", () => {
   test("query naming an alias gains the canonical name forms", () => {
     seedRegistry();
-    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"], searchReads);
     expect(out.expanded).toContain("o2b");
     expect(out.expanded).toContain("open second brain");
     expect(out.added).toContain("open second brain");
@@ -84,12 +88,12 @@ describe("expandQueryEntities", () => {
 
   test("query naming the canonical name gains the alias forms", () => {
     seedRegistry();
-    const out = expandQueryEntities(tmp.vault, ["open second brain"]);
+    const out = expandQueryEntities(tmp.vault, ["open second brain"], searchReads);
     expect(out.added).toContain("o2b");
   });
 
   test("no registry means identity expansion", () => {
-    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"], searchReads);
     expect(out.expanded).toEqual(["o2b"]);
     expect(out.added).toEqual([]);
     expect(out.sourceIds).toEqual([]);
@@ -98,7 +102,7 @@ describe("expandQueryEntities", () => {
   test("archived entities do not expand", () => {
     seedRegistry();
     archiveEntity(tmp.vault, { category: "projects", query: "Open Second Brain" }, { now: NOW });
-    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"], searchReads);
     expect(out.added).toEqual([]);
   });
 });
@@ -107,7 +111,7 @@ describe("person-variant expansion", () => {
   test("query 'Bob' resolves against a Robert-only registry through operator nickname data", () => {
     const id = seedPerson();
     writeNicknames({ bob: ["Robert Smith"] });
-    const out = expandQueryEntities(tmp.vault, ["bob"]);
+    const out = expandQueryEntities(tmp.vault, ["bob"], searchReads);
     // The declared canonical name joins `added`; the derived structural
     // forms join `derived` ("bob" itself is already a query entity).
     expect(out.expanded).toEqual(["bob", "robert smith", "r smith", "smith robert"]);
@@ -118,7 +122,7 @@ describe("person-variant expansion", () => {
 
   test("structural variants participate without any nickname data", () => {
     seedPerson();
-    const out = expandQueryEntities(tmp.vault, ["smith robert"]);
+    const out = expandQueryEntities(tmp.vault, ["smith robert"], searchReads);
     expect(out.added).toEqual(["robert smith"]);
     // The reversed form the query already carried is skipped; the
     // initial form is the one derived addition.
@@ -135,7 +139,7 @@ describe("person-variant expansion", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const out = expandQueryEntities(tmp.vault, ["smith robert"]);
+    const out = expandQueryEntities(tmp.vault, ["smith robert"], searchReads);
     // "smith robert" is entity B's DECLARED name: it must never also
     // appear as a derived form.
     expect(out.added).toContain("robert smith");
@@ -150,7 +154,7 @@ describe("person-variant expansion", () => {
     seedRegistry();
     mkdirSync(join(tmp.vault, "Brain", "entities"), { recursive: true });
     writeFileSync(join(tmp.vault, PERSON_NICKNAMES_ARTIFACT_REL), "{ not json");
-    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"], searchReads);
     expect(out.added).toEqual(["open second brain", "the vault project"]);
     expect(out.expanded).toEqual(["o2b", "open second brain", "the vault project"]);
   });
@@ -169,7 +173,7 @@ describe("person-variant expansion", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const out = expandQueryEntities(tmp.vault, ["r smith"]);
+    const out = expandQueryEntities(tmp.vault, ["r smith"], searchReads);
     // The declared claim wins: the shared form is added, not derived.
     expect(out.added).toContain("smith robert");
     expect(out.derived).not.toContain("smith robert");
@@ -180,7 +184,7 @@ describe("person-variant expansion", () => {
   test("a vault with no person entities returns the identity expansion byte-identically", () => {
     seedRegistry();
     writeNicknames({ bob: ["ada lovelace"] });
-    const out = expandQueryEntities(tmp.vault, ["o2b"]);
+    const out = expandQueryEntities(tmp.vault, ["o2b"], searchReads);
     // Exactly the pre-variant expansion: every declared non-query form
     // in `added`, nothing derived.
     expect(out.expanded).toEqual(["o2b", "open second brain", "the vault project"]);
@@ -197,7 +201,7 @@ describe("person-variant expansion", () => {
       now: NOW,
       platformDirsEnv: processDirsEnv(),
     });
-    const out = expandQueryEntities(tmp.vault, ["corp acme"]);
+    const out = expandQueryEntities(tmp.vault, ["corp acme"], searchReads);
     expect(out.derived).toEqual([]);
     expect(out.added).toEqual([]);
   });
@@ -212,7 +216,7 @@ describe("person-variant expansion", () => {
       platformDirsEnv: processDirsEnv(),
     });
     writeNicknames({ bob: ["Robert Smith"] });
-    const out = expandQueryEntities(tmp.vault, ["bob"]);
+    const out = expandQueryEntities(tmp.vault, ["bob"], searchReads);
     expect(out.expanded).toEqual(["bob"]);
     expect(out.added).toEqual([]);
     expect(out.derived).toEqual([]);
@@ -222,7 +226,7 @@ describe("person-variant expansion", () => {
     seedPerson();
     mkdirSync(join(tmp.vault, "Brain", "entities"), { recursive: true });
     writeFileSync(join(tmp.vault, PERSON_NICKNAMES_ARTIFACT_REL), "{ not json");
-    const out = expandQueryEntities(tmp.vault, ["bob"]);
+    const out = expandQueryEntities(tmp.vault, ["bob"], searchReads);
     expect(out.expanded).toEqual(["bob"]);
     expect(out.added).toEqual([]);
     expect(out.derived).toEqual([]);
@@ -235,7 +239,7 @@ describe("person-variant expansion", () => {
     const smith = seedPerson("Robert Smith");
     const jones = seedPerson("Robert Jones");
     writeNicknames({ bob: ["Robert Smith", "Robert Jones"] });
-    const out = expandQueryEntities(tmp.vault, ["bob"]);
+    const out = expandQueryEntities(tmp.vault, ["bob"], searchReads);
     expect(out.expanded).toEqual(["bob"]);
     expect(out.added).toEqual([]);
     expect(out.derived).toEqual([]);
@@ -248,7 +252,7 @@ describe("person-variant expansion", () => {
     // no declared claimant anywhere: ambiguity, not expansion.
     seedPerson("Robert Smith");
     seedPerson("Richard Smith");
-    const out = expandQueryEntities(tmp.vault, ["r smith"]);
+    const out = expandQueryEntities(tmp.vault, ["r smith"], searchReads);
     expect(out.added).toEqual([]);
     expect(out.derived).toEqual([]);
     expect(out.derivedAmbiguities.map((a) => a.form)).toEqual(["r smith"]);
@@ -264,7 +268,7 @@ describe("person-variant expansion", () => {
     const smith = seedPerson("Robert Smith");
     seedPerson("Richard Smith");
     writeNicknames({ bob: ["Robert Smith"] });
-    const out = expandQueryEntities(tmp.vault, ["bob", "r smith"]);
+    const out = expandQueryEntities(tmp.vault, ["bob", "r smith"], searchReads);
     expect(out.derivedAmbiguities.map((a) => a.form)).toEqual(["r smith"]);
     expect(out.derivedAmbiguities[0]!.ids).toHaveLength(2);
     expect(out.added).toEqual(["robert smith"]);
@@ -273,7 +277,7 @@ describe("person-variant expansion", () => {
 
   test("the dotted-initial spelling expands the plain-named person", () => {
     const id = seedPerson("Ada Lovelace");
-    const out = expandQueryEntities(tmp.vault, ["A. Lovelace"]);
+    const out = expandQueryEntities(tmp.vault, ["A. Lovelace"], searchReads);
     expect(out.added).toEqual(["ada lovelace"]);
     // The query's dot survives in its own raw form, so the plain
     // initial spelling is a derived addition here, not a query form.
@@ -283,7 +287,7 @@ describe("person-variant expansion", () => {
 
   test("the comma spelling expands through the declared word order", () => {
     const id = seedPerson("Ada Lovelace");
-    const out = expandQueryEntities(tmp.vault, ["Lovelace, Ada"]);
+    const out = expandQueryEntities(tmp.vault, ["Lovelace, Ada"], searchReads);
     // The canonical word order is new query content (the raw query only
     // carried the comma spelling), so it joins `added`; the derivation's
     // structural forms follow in `derived`.
@@ -295,7 +299,7 @@ describe("person-variant expansion", () => {
   test("a two-letter operator nickname expands the person it stands for", () => {
     seedPerson("Alan Lovelace");
     writeNicknames({ al: ["Alan Lovelace"] });
-    const out = expandQueryEntities(tmp.vault, ["al"]);
+    const out = expandQueryEntities(tmp.vault, ["al"], searchReads);
     expect(out.added).toEqual(["alan lovelace"]);
     expect(out.derived).toEqual(["a lovelace", "lovelace alan"]);
     expect(out.derivedAmbiguities).toEqual([]);

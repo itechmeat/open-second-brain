@@ -13,6 +13,7 @@ import type {
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let dbPath: string;
@@ -37,6 +38,7 @@ function semanticConfig(
   });
   return Object.freeze({
     ownerProtection: restrictToOwner,
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     env: process.env,
     resolveSecret: resolveNamedSecret,

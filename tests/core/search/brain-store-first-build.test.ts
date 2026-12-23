@@ -15,7 +15,7 @@ import { STORE_CATCH_UP_INTERVAL_ENV } from "../../../src/core/search/brain-stor
 import { IndexBuildingError, stagingIndexPath } from "../../../src/core/search/build-progress.ts";
 import { openReadOrSelfHeal } from "../../../src/core/search/pipeline/store-open.ts";
 import { search } from "../../../src/core/search/search.ts";
-import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import { fileContextRecall } from "../../../src/core/search/file-recall.ts";
 import { isWriterLockHeld } from "../../../src/core/search/store/writer-lock.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";

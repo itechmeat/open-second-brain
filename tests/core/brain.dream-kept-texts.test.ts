@@ -31,11 +31,12 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { openRules } from "../../src/core/rules/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { dream } from "../helpers/dream.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const { parsePreference, parseSignal, writePreference, writeSignal } = await openRules().groups(
   "preferences",
@@ -193,6 +194,7 @@ describe("a consumed signal whose name is taken in processed/", () => {
       vault,
       {
         ...context(),
+        searchOperations,
         protectToOwner: restrictToOwner,
         readIndexStamp: attestationIndexStamp,
         env: process.env,

@@ -14,14 +14,11 @@
  */
 
 import { absoluteVaultRoot } from "../../../core/runtime/connection-context.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type { ScaffoldStubResult } from "../../../core/brain/notes/index.ts";
-import {
-  listDanglingTargets,
-  DANGLING_SCAN,
-  type DanglingScanResult,
-} from "../../../core/search/dangling-targets.ts";
+import type { DanglingScanResult, SearchGroupsOf } from "../../../core/search/index.ts";
 import { CREATE_NOTE_IF_EXISTS, type CreateNoteIfExists } from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
@@ -60,7 +57,10 @@ function renderScanJson(scan: DanglingScanResult): Record<string, unknown> {
  * command that resolves it; a measured scan with nothing in it says so
  * in words that cannot be confused with a refusal.
  */
-function renderScanText(scan: DanglingScanResult): string {
+function renderScanText(
+  scan: DanglingScanResult,
+  { DANGLING_SCAN }: Pick<SearchGroupsOf<"links">, "DANGLING_SCAN">,
+): string {
   if (scan.state !== DANGLING_SCAN.measured) {
     return (
       `dangling targets: ${scan.state} (not measured)\n` +
@@ -111,15 +111,23 @@ export async function cmdBrainScaffoldStub(argv: string[]): Promise<number> {
       if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
         return usageError("brain scaffold-stub --limit must be a non-negative integer");
       }
+      const { listDanglingTargets, DANGLING_SCAN } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .links();
       const scan = await listDanglingTargets(
         vault,
-        limit === null
-          ? { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() }
-          : { limit, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
+        {
+          ...(limit === null ? {} : { limit }),
+          protectToOwner: restrictToOwner,
+          platformDirsEnv: processDirsEnv(),
+          searchOperations: await searchConfigOperations(config),
+        },
         config,
       );
       if (wantsJson) okJson(renderScanJson(scan));
-      else ok(renderScanText(scan));
+      else ok(renderScanText(scan, { DANGLING_SCAN }));
       return 0;
     }
 

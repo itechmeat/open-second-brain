@@ -29,6 +29,7 @@ import {
 } from "../helpers/reach-log-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const TOOL = "brain_scaffold_stub";
 const PUBLIC_NOTE = "Notes/public.md";
@@ -63,6 +64,7 @@ async function fixture(withPrivate: boolean): Promise<Fixture> {
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = f.configPath;
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: f.vault,

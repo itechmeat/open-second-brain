@@ -11,6 +11,7 @@ import {
 } from "../../../src/core/delivery/navmap.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -84,6 +85,7 @@ describe("buildNavmap", () => {
   test("returns null on a vault with no search index (fail-open)", async () => {
     const configPath = join(vault, "config.yaml");
     const navmap = await buildNavmap(vault, configPath, {
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
     });

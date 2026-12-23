@@ -130,7 +130,7 @@ import { isContextEventName } from "./lib/context-events.ts";
 import { emitContextReceipt } from "../src/core/audit/context-receipts.ts";
 import { estimateTokens } from "../src/core/brain/text/tokenizer.ts";
 import type { InjectContextSource } from "../src/core/delivery/inject-failopen.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
+import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import { withWholeLogReadPass } from "../src/core/brain/log-days.ts";
 import { trustVerifiedPrefixes } from "../src/core/store/verified-prefixes.ts";
 import { dreamDayCheck } from "../src/core/dream/trigger/check.ts";
@@ -294,6 +294,10 @@ async function main(): Promise<void> {
     const { vault, hasVault } = target;
     auditVault = vault;
 
+    // What a resolution of the search configuration takes: read once here
+    // for the maintenance below and the runtime notices of the memory lane.
+    const searchOperations = await searchConfigOperations(defaultConfigPath());
+
     // Hands-off post-upgrade maintenance on SessionStart: migrate a stale
     // _brain.yaml/_BRAIN.md and rebuild a stale/missing search index (the
     // reindex runs detached so it survives this short-lived hook). Best-effort,
@@ -312,6 +316,7 @@ async function main(): Promise<void> {
         protectToOwner: restrictToOwner,
         background: true,
         configPath: defaultConfigPath(),
+        searchOperations,
       }).catch(() => {
         // opportunistic; must never disrupt the session
       });
@@ -521,16 +526,25 @@ async function main(): Promise<void> {
     )
       .openClaims()
       .groups("deadEnds");
+    const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } =
+      await (await import("../src/core/search/index.ts")).openSearch().groups("config", "progress");
     const loadedMemory = await loadInjectContextFailOpen({
       vault,
       key: "active",
       assemble: () => {
-        const context = assembleActiveContext(vault, memoryBudget, meter, {
-          listDeadEnds,
-          startsSession: hookEventName === "SessionStart",
-          ...(memoryRoom !== undefined ? { roomChars: memoryRoom, measure } : {}),
-          ...(target.missing !== undefined ? { missing: target.missing } : {}),
-        });
+        const context = assembleActiveContext(
+          vault,
+          memoryBudget,
+          meter,
+          {
+            listDeadEnds,
+            searchOperations,
+            startsSession: hookEventName === "SessionStart",
+            ...(memoryRoom !== undefined ? { roomChars: memoryRoom, measure } : {}),
+            ...(target.missing !== undefined ? { missing: target.missing } : {}),
+          },
+          { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
+        );
         const cuts = meter.cuts.filter((cut) => cut.source !== "pinned-context");
         return context.length === 0 && cuts.length === 0
           ? ""

@@ -365,10 +365,6 @@
       "until": "core/paths claims this file and the import uses its door"
     },
     {
-      "imports": "core/validate.ts",
-      "until": "core/paths claims this file and the import uses its door"
-    },
-    {
       "imports": "core/vault.ts",
       "until": "core/paths claims this file and the import uses its door"
     }

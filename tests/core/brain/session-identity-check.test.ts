@@ -67,7 +67,8 @@ import { SOURCE_SCAN_BUDGET_MS } from "../../helpers/source-scan-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // A test here reads the whole source tree; see tests/helpers/source-scan-timeout.ts.
 setDefaultTimeout(SOURCE_SCAN_BUDGET_MS);
@@ -223,6 +224,7 @@ describe("blank-session-identity skips the sessionless-by-design kinds", () => {
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -264,6 +266,7 @@ describe("blank-session-identity runs in the pass", () => {
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -283,6 +286,7 @@ describe("blank-session-identity runs in the pass", () => {
     const result = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

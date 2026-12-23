@@ -28,6 +28,7 @@ import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-gr
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
 import type { RuleClaimsPort } from "../core/rules/index.ts";
+import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
 export async function ruleClaimsOperations(): Promise<RuleClaimsPort> {
@@ -295,4 +296,69 @@ export async function sourceReadOperations(): Promise<SourceReadPort> {
     .openRules()
     .groups("pages", "signals");
   return { memoryFolderPages: rules.memoryFolderPages, parseSignalPage: rules.parseSignalPage };
+}
+
+/** The reads of memory records a query by preference or topic runs. */
+export async function recordReadOperations(): Promise<RecordReads> {
+  const rules = await (await import("../core/rules/index.ts")).openRules().groups("recordReads");
+  return {
+    buildChainLookup: rules.buildChainLookup,
+    filterExpired: rules.filterExpired,
+    isExpired: rules.isExpired,
+    memoryFolderPages: rules.memoryFolderPages,
+    memoryPageNamed: rules.memoryPageNamed,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseRetiredMeta: rules.parseRetiredMeta,
+    parseSignalPage: rules.parseSignalPage,
+  };
+}
+
+/** The setting and rule page reads the provenance stamp of a context pack runs. */
+export async function packStampOperations(): Promise<PackStampReads> {
+  const policy = await policyGroups("settingReads");
+  const rules = await (await import("../core/rules/index.ts")).openRules().groups("recordReads");
+  return { ...policy, listPreferenceFiles: rules.listPreferenceFiles };
+}
+
+/**
+ * What a resolution of the search configuration at `configPath` takes from
+ * its caller. The custody and the decision model are loaded only when that
+ * configuration asks for them. The policy handle stays open: the resolved
+ * configuration carries its members.
+ */
+export async function searchConfigOperations(configPath: string): Promise<SearchConfigOperations> {
+  const { searchConfigNeeds } = await (
+    await import("../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
+  const { readDeviceId } = await import("../core/config.ts");
+  const policy = await policyGroups("scope");
+  const needs = searchConfigNeeds(configPath);
+  let operations: SearchConfigOperations = {
+    readDeviceId,
+    resolveVaultScope: policy.resolveVaultScopeAt,
+  };
+  if (needs.custody) {
+    const secrets = await import("../core/brain/secrets/index.ts");
+    operations = {
+      ...operations,
+      resolveMergedValue: secrets.resolveMergedValue,
+      resolveNamedSecret: secrets.resolveNamedSecret,
+    };
+  }
+  if (needs.decision) {
+    const decision = await (
+      await import("../core/decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .groups("config");
+    operations = {
+      ...operations,
+      decisionModelModeFor: decision.decisionModelModeFor,
+      decisionThresholdsPathFor: decision.decisionThresholdsPathFor,
+      resolveDecisionModelConfig: decision.resolveDecisionModelConfig,
+    };
+  }
+  return operations;
 }

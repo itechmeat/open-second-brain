@@ -179,10 +179,10 @@ function attachResult(
   };
 }
 
-function toolSkillsAttach(
+async function toolSkillsAttach(
   ctx: ServerContext,
   args: Record<string, unknown>,
-): Record<string, unknown> | Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown>> {
   const query = coerceStr(args, "query", true)!;
   const maxSkills = coerceInt(args, "max_skills", 3, 1, 10);
   if (!resolveSkillAutoAttach(ctx.configPath ?? undefined)) {
@@ -221,7 +221,8 @@ function toolSkillsAttach(
   };
   const decisionConfig = skillsDecisionConfig(ctx);
   if (decisionConfig === null) {
-    return attachResult(buildSkillAttachment(attachmentOpts));
+    const { isRareTerm } = await (await import("../core/search/index.ts")).openSearch().text();
+    return attachResult(buildSkillAttachment(attachmentOpts, { isRareTerm }));
   }
   return buildSkillAttachmentWithDecision({
     ...attachmentOpts,

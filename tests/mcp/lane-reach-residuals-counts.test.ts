@@ -26,6 +26,7 @@ import { scanTriggers } from "../../src/core/commitments/triggers/scan.ts";
 import { createTriggers } from "../../src/core/commitments/triggers/store.ts";
 import type { InsightCandidate } from "../../src/core/commitments/triggers/types.ts";
 import { readLearnedWeights } from "../../src/core/search/feedback.ts";
+import { openSearch } from "../../src/core/search/index.ts";
 import { appendRecord } from "../../src/core/store/appender.ts";
 import { withPrivateShown, withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
 import { LEDGER_ROW_KIND } from "../../src/core/store/constants.ts";
@@ -43,8 +44,9 @@ import { runDoctor } from "../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../helpers/host-inputs.ts";
 import { storeRecordPages } from "../../src/core/rules/memory-pages.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // The store pages the claim graph is built from, as the command that
 // builds it supplies them (`ClaimGraphStorePages`).
@@ -168,6 +170,7 @@ describe("a trigger skipped for a private trigger is not counted", () => {
           runDoctor(
             target,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -201,6 +204,25 @@ describe("a trigger skipped for a private trigger is not counted", () => {
 });
 
 describe("recall feedback counts the caller's events", () => {
+  /**
+   * An index already built keeps the feedback re-run from starting the
+   * detached background build that can recreate the temporary folder
+   * after this suite's cleanup.
+   */
+  async function indexLane(e: LaneEnv): Promise<void> {
+    const { indexVault, resolveSearchConfig } = await openSearch().groups("config", "index");
+    await indexVault(
+      resolveSearchConfig({
+        searchOperations,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: e.vault,
+        configPath: e.env.configPath,
+      }),
+      {},
+    );
+  }
+
   /** Two feedback events the `shared` partition holds, as another device appends them. */
   function sharedEvents(e: LaneEnv): void {
     const store = openStore({ root: e.env.storeRoot, device: "dev-b" });
@@ -236,6 +258,7 @@ describe("recall feedback counts the caller's events", () => {
 
   test("remote: the answer's events counts only the shared events; the weights keep every event", async () => {
     const e = env("feedback");
+    await indexLane(e);
     sharedEvents(e);
     await feedback(e, false);
     const learned = await feedback(e, true);
@@ -247,6 +270,7 @@ describe("recall feedback counts the caller's events", () => {
 
   test("local: the answer's events counts every event", async () => {
     const e = env("feedback-local");
+    await indexLane(e);
     sharedEvents(e);
     await feedback(e, false);
     const learned = await feedback(e, false);

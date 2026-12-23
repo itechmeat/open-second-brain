@@ -27,6 +27,7 @@ import {
   cmdSearchSchema,
   renderSearchQueryArtifact,
 } from "../../src/cli/search/verbs/schema-export.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 const written: Array<unknown[]> = [];
 
@@ -79,7 +80,7 @@ describe("o2b search schema export flags", () => {
   test("--stdout prints the rendered artifact and writes nothing", async () => {
     const code = await runExport(["export", "--stdout"]);
     expect(code).toBe(0);
-    expect(stdout).toBe(renderSearchQueryArtifact());
+    expect(stdout).toBe(renderSearchQueryArtifact(searchMembers));
     expect(written).toEqual([]);
   });
 
@@ -100,7 +101,9 @@ describe("o2b search schema export flags", () => {
   test("the default (no flag) writes the committed path with the rendered bytes", async () => {
     const code = await runExport(["export"]);
     expect(code).toBe(0);
-    expect(written).toEqual([[SEARCH_QUERY_SCHEMA_PATH, renderSearchQueryArtifact(), "utf8"]]);
+    expect(written).toEqual([
+      [SEARCH_QUERY_SCHEMA_PATH, renderSearchQueryArtifact(searchMembers), "utf8"],
+    ]);
     expect(stdout).toContain(`wrote ${SEARCH_QUERY_SCHEMA_PATH}`);
   });
 });

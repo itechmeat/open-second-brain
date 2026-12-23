@@ -57,7 +57,10 @@ import {
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentScope } from "../../core/graph/agent-scope.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../core/graph/transport-reach.ts";
-import { isPathOwnerVisible, type FrontmatterCache } from "../../core/search/result-filters.ts";
+import {
+  isPathOwnerVisible,
+  type FrontmatterCache,
+} from "../../core/sources/provenance/reach-read.ts";
 import { coerceAgentScope, coerceBoolOptional, coerceStr } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";

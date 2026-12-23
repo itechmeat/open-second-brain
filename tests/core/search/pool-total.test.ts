@@ -18,14 +18,13 @@ import { Store } from "../../../src/core/search/store.ts";
 import { assembleRankedResults } from "../../../src/core/search/pipeline/assemble.ts";
 import { collectCandidateSignals } from "../../../src/core/search/pipeline/candidate-signals.ts";
 import { parseBenchPinnedKnobs } from "../../../src/cli/brain/verbs/bench.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  type RetrievalDegradation,
-} from "../../../src/core/search/retrieval-trail.ts";
+import { type RetrievalDegradation } from "../../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../../src/core/search/vocabulary.ts";
 import type { ResolvedRecallConfig, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import type { KeywordHit } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 /** Matching notes, comfortably above the `limit` the queries below use. */
 const MATCHING_NOTES = 12;
@@ -450,6 +449,7 @@ test("the re-widen actually refills the window from deeper sessions", async () =
       }));
       const frontmatterCache = new Map();
       const signals = collectCandidateSignals({
+        operations: searchReads,
         store,
         config: cfg,
         ids,
@@ -461,6 +461,7 @@ test("the re-widen actually refills the window from deeper sessions", async () =
       });
       const degraded: RetrievalDegradation[] = [];
       const pool = assembleRankedResults({
+        operations: searchReads,
         store,
         config: cfg,
         opts: { query: CROWDED_QUERY, limit: LIMIT },
@@ -627,6 +628,7 @@ test("the cap on joins the widening so a cross-encoder query keeps its topK pool
       }));
       const frontmatterCache = new Map();
       const signals = collectCandidateSignals({
+        operations: searchReads,
         store,
         config: rerankCfg,
         ids,
@@ -637,6 +639,7 @@ test("the cap on joins the widening so a cross-encoder query keeps its topK pool
         declaredEventTimeMs: () => null,
       });
       const pool = assembleRankedResults({
+        operations: searchReads,
         store,
         config: rerankCfg,
         opts: { query: CROWDED_QUERY, limit: LIMIT },

@@ -4,21 +4,12 @@
  * rendered outcome.
  */
 
-import {
-  indexVault,
-  parseStructuredRecallQueryDocument,
-  search,
-  structuredRecallQueryText,
-  SEARCH_LIMIT_MIN,
-  SEARCH_LIMIT_MAX,
-} from "../../../core/search/search-config.ts";
-import { searchAcrossVaults } from "../../../core/search/cross-vault.ts";
-import type { SearchLaneTiming } from "../../../core/search/search-config.ts";
-import { SEARCH_OPTION_ROWS } from "../../../core/search/search-options-descriptor.ts";
-import {
-  parseDegreePredicate,
-  type DegreePredicate,
-} from "../../../core/search/property-filter.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
+import type {
+  DegreePredicate,
+  SearchGroupsOf,
+  SearchLaneTiming,
+} from "../../../core/search/index.ts";
 import { jsonForOutcome, renderOutcomeHuman } from "../outcome-render.ts";
 import {
   CliError,
@@ -33,14 +24,6 @@ import {
 } from "../helpers.ts";
 import { CLI_TRANSPORT_REACH } from "../../transport-reach.ts";
 import { reindexStartInput } from "../../helpers.ts";
-import { FTS_MATCH_MODES, isFtsMatchMode } from "../../../core/search/fts-match-mode.ts";
-import { SEARCH_KINDS, isSearchKind } from "../../../core/search/property-pushdown.ts";
-import { SEARCH_SOURCES, isSearchSource } from "../../../core/search/brain-store/constants.ts";
-import {
-  DISCLOSURE_MODE,
-  DISCLOSURE_MODES,
-  isDisclosureMode,
-} from "../../../core/search/disclosure-mode.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 
@@ -80,23 +63,48 @@ interface QueryFlagSpec {
  * A row whose documented default is a bare integer carries it as the
  * parser default (`limit` -> "10"); prose defaults mean absent.
  */
-export const SEARCH_QUERY_FLAGS: Readonly<Record<string, QueryFlagSpec>> = Object.freeze(
-  (() => {
-    const derived: Record<string, QueryFlagSpec> = {};
-    for (const row of SEARCH_OPTION_ROWS) {
-      if (!row.surfaces.includes("cli") || row.cliFlag === null) continue;
-      // A pure-integer documented default is a parse default; prose ("absent:
-      // ...", "false", "all") stays absent, exactly as the literal table did.
-      derived[row.cliFlag] = /^\d+$/.test(row.default)
-        ? { type: row.cliKind, default: row.default }
-        : { type: row.cliKind };
-    }
-    return { ...VAULT_FLAGS, ...derived, ...VERB_LOCAL_FLAGS };
-  })(),
-);
+export function searchQueryFlags({
+  SEARCH_OPTION_ROWS,
+}: Pick<SearchGroupsOf<"options">, "SEARCH_OPTION_ROWS">): Readonly<Record<string, QueryFlagSpec>> {
+  const derived: Record<string, QueryFlagSpec> = {};
+  for (const row of SEARCH_OPTION_ROWS) {
+    if (!row.surfaces.includes("cli") || row.cliFlag === null) continue;
+    // A pure-integer documented default is a parse default; prose ("absent:
+    // ...", "false", "all") stays absent, exactly as the literal table did.
+    derived[row.cliFlag] = /^\d+$/.test(row.default)
+      ? { type: row.cliKind, default: row.default }
+      : { type: row.cliKind };
+  }
+  return Object.freeze({ ...VAULT_FLAGS, ...derived, ...VERB_LOCAL_FLAGS });
+}
 
 export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<number> {
-  const { flags, positional } = parseFlags(argv, SEARCH_QUERY_FLAGS);
+  const {
+    searchAcrossVaults,
+    isSearchSource,
+    SEARCH_SOURCES,
+    SEARCH_LIMIT_MIN,
+    SEARCH_LIMIT_MAX,
+    isSearchKind,
+    SEARCH_KINDS,
+    search,
+    SEARCH_OPTION_ROWS,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("storeRecords", "search", "options", "crossVault");
+  const {
+    parseStructuredRecallQueryDocument,
+    structuredRecallQueryText,
+    isDisclosureMode,
+    DISCLOSURE_MODES,
+    isFtsMatchMode,
+    FTS_MATCH_MODES,
+    DISCLOSURE_MODE,
+    parseDegreePredicate,
+  } = await (await import("../../../core/search/index.ts")).openSearch().text();
+  const { flags, positional } = parseFlags(argv, searchQueryFlags({ SEARCH_OPTION_ROWS }));
 
   const rawQueryDocument = flagString(flags, "query-doc");
   const structuredQuery =
@@ -139,16 +147,40 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
   }
   const source = sourceRaw;
 
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   // `--global` needs the vault: refused before the refresh or any search.
   const globalVault = flagBoolean(flags, "global")
     ? requireSearchVault(cfg, "search query --global")
     : null;
 
+  // The renderer, loaded before the refresh and the search write anything.
+  const {
+    serializeEvidencePack,
+    EXPLAIN_OFF,
+    explainEnvelope,
+    serializeSearchCard,
+    retrievalTrailEnvelope,
+    retrievalTraceUnavailableReason,
+    describeRetrievalDegradation,
+    formatLinePointer,
+    ELLIPSIS,
+    alignToCodePointStart,
+    markWindow,
+    matchOffset,
+    windowStartWithin,
+  } = await (await import("../../../core/search/index.ts")).openSearch().groups("lines", "render");
+
   if (flagBoolean(flags, "auto-refresh")) {
+    // Only a refresh reads the index writer; a plain query never loads it.
     try {
+      const { indexVault } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .index();
       await indexVault(cfg);
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       const msg = e instanceof Error ? e.message : String(e);
       process.stderr.write(`auto-refresh failed: ${msg}\n`);
     }
@@ -164,7 +196,9 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
       : undefined;
 
   const properties = parsePropertyFlags(flags["property"] as string[] | undefined);
-  const degreeFilters = parseDegreeFlags(flags["degree"] as string[] | undefined);
+  const degreeFilters = parseDegreeFlags(flags["degree"] as string[] | undefined, {
+    parseDegreePredicate,
+  });
   const visibility = flags["visibility"] as string[] | undefined;
   const agentScope = flagString(flags, "agent-scope");
   const profile = flagString(flags, "profile");
@@ -213,6 +247,7 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
     // Access recording (Time-Aware Recall & Activation Suite): the CLI
     // surface opts in by default; --no-record-access suppresses it, and
     // cross-vault union never records (results span foreign vaults).
+    searchOperations: cfg.searchOperations,
     ...(!isGlobal && !flagBoolean(flags, "no-record-access") ? { recordAccess: true } : {}),
     ...(captureTiming
       ? { laneTiming: (timing: SearchLaneTiming) => void (laneTiming = timing) }
@@ -240,12 +275,42 @@ export async function cmdSearchQuery(argv: ReadonlyArray<string>): Promise<numbe
 
   if (flagBoolean(flags, "json")) {
     process.stdout.write(
-      JSON.stringify(jsonForOutcome(outcome, explainOptions, laneTiming)) + "\n",
+      JSON.stringify(
+        jsonForOutcome(
+          outcome,
+          {
+            serializeEvidencePack,
+            EXPLAIN_OFF,
+            explainEnvelope,
+            serializeSearchCard,
+            retrievalTrailEnvelope,
+          },
+          explainOptions,
+          laneTiming,
+        ),
+      ) + "\n",
     );
     return 0;
   }
   process.stdout.write(
-    renderOutcomeHuman(outcome, flagBoolean(flags, "verbose"), query, explainOptions, laneTiming),
+    renderOutcomeHuman(
+      outcome,
+      flagBoolean(flags, "verbose"),
+      query,
+      {
+        EXPLAIN_OFF,
+        retrievalTraceUnavailableReason,
+        describeRetrievalDegradation,
+        formatLinePointer,
+        ELLIPSIS,
+        alignToCodePointStart,
+        markWindow,
+        matchOffset,
+        windowStartWithin,
+      },
+      explainOptions,
+      laneTiming,
+    ),
   );
   return 0;
 }
@@ -288,7 +353,10 @@ function parsePropertyFlags(
  * {@link parseDegreePredicate}, surfaced by the search verb's error
  * handler as exit 2.
  */
-function parseDegreeFlags(raw: ReadonlyArray<string> | undefined): DegreePredicate[] | undefined {
+function parseDegreeFlags(
+  raw: ReadonlyArray<string> | undefined,
+  { parseDegreePredicate }: Pick<SearchGroupsOf<"text">, "parseDegreePredicate">,
+): DegreePredicate[] | undefined {
   if (!raw || raw.length === 0) return undefined;
   return raw.map((entry) => parseDegreePredicate(entry));
 }

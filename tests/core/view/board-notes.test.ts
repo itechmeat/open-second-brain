@@ -9,7 +9,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * the vault board"). Every test sets `board.vault_board: on`.
  */
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +34,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const { buildBacklinkIndex } = await openLinkGraph().backlinks();
 
@@ -332,7 +333,7 @@ describe("16.1b vault readers and the link retargeting over card notes", () => {
       e.vault,
       {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

@@ -39,6 +39,7 @@ import { HEALTH_TOOLS } from "../../src/mcp/brain/health-tools.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const maintenance = ADMIN_TOOLS.find((tool) => tool.name === "brain_maintenance")!.handler;
 const brainStatus = HEALTH_TOOLS.find((tool) => tool.name === "brain_status")!.handler;
@@ -219,7 +220,7 @@ describe("brain_status store group at the caller's reach (t_cfe2ce5d)", () => {
     // throw shape (ELOOP, beside the EACCES the audit quotes) and the
     // snapshot reads it `unknown` with the reason carrying the fs error -
     // whose message embeds the full host path.
-    const lockPath = `${resolveSearchConfig({ protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: ctx.configPath ?? defaultConfigPath() }).dbPath}.lock`;
+    const lockPath = `${resolveSearchConfig({ searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv(), vault, configPath: ctx.configPath ?? defaultConfigPath() }).dbPath}.lock`;
     mkdirSync(dirname(lockPath), { recursive: true });
     symlinkSync(lockPath, lockPath);
 

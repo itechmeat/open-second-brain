@@ -43,7 +43,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { indexVault, search } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { search } from "../../../src/core/search/search.ts";
 import { assembleRankedResults } from "../../../src/core/search/pipeline/assemble.ts";
 import { collectCandidateSignals } from "../../../src/core/search/pipeline/candidate-signals.ts";
 import { Store } from "../../../src/core/search/store.ts";
@@ -53,6 +54,7 @@ import type { RetrievalDegradationSink } from "../../../src/core/search/retrieva
 import type { BrainSearchResult } from "../../../src/core/search/types.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchReads } from "../../helpers/search-ports.ts";
 
 /**
  * The only module that may read the wall clock on the `search()` path.
@@ -244,6 +246,7 @@ test("assembleRankedResults orders on the injected instant, not the process cloc
     ];
     const frontmatterCache = new Map();
     const signals = collectCandidateSignals({
+      operations: searchReads,
       store,
       config,
       ids,
@@ -257,6 +260,7 @@ test("assembleRankedResults orders on the injected instant, not the process cloc
     const input = {
       store,
       config,
+      operations: searchReads,
       opts: { query: "alpha beta gamma", limit: ids.length },
       keywordHits,
       semanticHits: [],

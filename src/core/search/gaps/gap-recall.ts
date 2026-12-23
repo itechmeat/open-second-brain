@@ -48,13 +48,22 @@ import { resolve } from "node:path";
 
 import { searchAcrossVaults } from "../cross-vault.ts";
 import { coverageOverResults } from "../evidence-verification.ts";
-import { resolveSearchConfig } from "../search-config.ts";
+import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS } from "../search-config.ts";
 import { Store } from "../store.ts";
-import type { BrainSearchResult, ReindexStartInput, ResolvedSearchConfig } from "../types.ts";
+import type {
+  BrainSearchResult,
+  ReindexStartInput,
+  ResolvedSearchConfig,
+  SearchConfigOperations,
+} from "../types.ts";
 import type { RecallCandidate } from "../recall-types.ts";
 import type { GapRecallRetriever } from "./gap-loop.ts";
-import type { OwnerProtection } from "../../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  type OwnerProtection,
+} from "../../paths/index.ts";
 
 /** Admitted rows one gap recall reports; the gate only needs a handful. */
 export const GAP_RECALL_MAX_ROWS = 4;
@@ -95,15 +104,22 @@ export function gapScopedRecallRetriever(
   vault: string,
   protectToOwner: OwnerProtection,
   platformDirsEnv: PlatformDirsEnv,
+  searchOperations: SearchConfigOperations,
   backgroundBuild: ReindexStartInput,
   limit: number = GAP_RECALL_MAX_ROWS,
 ): GapRecallRetriever {
+  requirePolicyOperations(
+    searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "gapScopedRecallRetriever",
+  );
   const activeVault = resolve(vault);
   return async (topic, admits) => {
     const config = resolveSearchConfig({
       vault: activeVault,
       configPath,
       protectToOwner,
+      searchOperations,
       platformDirsEnv,
     });
     const outcome = await searchAcrossVaults(
@@ -114,6 +130,7 @@ export function gapScopedRecallRetriever(
         limit: Math.max(1, limit) * GAP_RECALL_OVERFETCH,
         protectToOwner,
         platformDirsEnv,
+        searchOperations,
         backgroundBuild,
       },
       config,
@@ -159,7 +176,8 @@ async function coverageOverAdmitted(
   let store: Store;
   try {
     store = await Store.open(config, { mode: "read", loadVec: false });
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
   try {
