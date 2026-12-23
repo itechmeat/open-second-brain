@@ -42,6 +42,7 @@ import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   hygieneGate,
+  recompileOperations,
   hygieneScanPort,
   laneRunPlaces,
   laneTaskPorts,
@@ -133,6 +134,7 @@ const apply = (
 ) =>
   upkeep.applyHygienePlan(env.vault, plan, {
     snapshotGate: hygieneGate(env.configPath),
+    ...recompileOperations,
     policy: testRulePolicy,
     platformDirsEnv,
     resolveDeviceId,

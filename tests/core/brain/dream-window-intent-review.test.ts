@@ -1,6 +1,6 @@
 import { scanBrain } from "../../helpers/dream-operations.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
@@ -35,7 +35,7 @@ describe("dream window intent review", () => {
         date: day,
         slug: "readable-topic",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
 
     const window = createWindowContext(new Date(), scanBrain(fixture.vault));

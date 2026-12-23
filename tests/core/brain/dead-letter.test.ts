@@ -30,7 +30,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
@@ -577,6 +577,7 @@ describe("the extractor freezes its payload into the letter", () => {
           agent: "tester",
           now: NOW,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),

@@ -1,6 +1,6 @@
 import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { testDreamHost } from "../../helpers/dream-host.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The memory event writers once switched (task 2.10, design D14 items 1
  * and 5): signals, their lifecycle, preferences, retires, pins, pinned
@@ -106,14 +106,16 @@ describe("signals once switched", () => {
     const first = writeSignal(env.vault, signalInput("tabs"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const second = writeSignal(env.vault, signalInput("tabs"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // A switched machine's ids carry its device tag; the collision suffix
     // still separates two mints on one device.
-    const tag = deviceMintTag();
+    const tag = deviceMintTag(readDeviceId);
     expect(first.id).toBe(`sig-2026-11-06-tabs-${tag}`);
     expect(second.id).toBe(`sig-2026-11-06-tabs-${tag}-2`);
     expect(existsSync(first.path)).toBe(false);
@@ -129,6 +131,7 @@ describe("signals once switched", () => {
     const { id } = writeSignal(env.vault, signalInput("retire-me"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const before = brainOutsideLog(env.vault);
     retireSignal(env.vault, id, { reason: "superseded", agent: "claude", now: NOW });
@@ -155,10 +158,12 @@ describe("signals once switched", () => {
     const a = writeSignal(env.vault, signalInput("consume"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const b = writeSignal(env.vault, signalInput("archive"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const plan = emptyPlan();
     plan.signalsToMove.set(a.id, { id: a.id, date: "2026-11-06", slug: "consume", path: a.path });
@@ -364,6 +369,7 @@ describe("unswitched machines keep the legacy tree", () => {
     const { id } = writeSignal(env.vault, signalInput("legacy"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     retireSignal(env.vault, id, { reason: "done", now: NOW });
     expect(existsSync(join(env.vault, "Brain", "retired", `${id}.md`))).toBe(true);

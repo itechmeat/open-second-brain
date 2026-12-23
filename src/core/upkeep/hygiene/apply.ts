@@ -45,14 +45,13 @@ import {
   type DocumentRetirePolicy,
 } from "../../brain/document-retire.ts";
 import { brainDirsForWrite } from "../../brain/paths.ts";
-import { archivePage, executeRecompile, planRecompile } from "../../brain/recompile.ts";
 import { LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import type { ResolveClaimDeviceId } from "../../claims/index.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { WriteSubject } from "../../rules/index.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import type { HygienePlan } from "./plan.ts";
-import type { HygieneFinding } from "./types.ts";
+import type { HygieneFinding, RecompilePort } from "./types.ts";
 import type { HygieneApplyPort } from "../ports.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
@@ -67,7 +66,14 @@ const HYGIENE_WRITER_MEMBERS = Object.freeze([
   ...DOCUMENT_RETIRE_POLICY_MEMBERS,
 ] satisfies ReadonlyArray<keyof HygieneApplyOptions["policy"]>);
 
-export interface HygieneApplyOptions {
+/** The recompile operations the executors below call, handed over beside the gate. */
+const HYGIENE_RECOMPILE_MEMBERS = Object.freeze([
+  "archivePage",
+  "executeRecompile",
+  "planRecompile",
+] satisfies ReadonlyArray<keyof RecompilePort>);
+
+export interface HygieneApplyOptions extends RecompilePort {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../../rules/index.ts").RuleCallerPort &
     DocumentRetirePolicy &
@@ -177,11 +183,11 @@ async function executeFinding(
     }
     case "recompile": {
       const page = finding.targets[0];
-      const plan = planRecompile(vault, { configPath: opts.configPath, policy: opts.policy });
+      const plan = opts.planRecompile(vault, { configPath: opts.configPath, policy: opts.policy });
       const scoped = Object.freeze({
         entries: Object.freeze(plan.entries.filter((entry) => entry.page === page)),
       });
-      const result = await executeRecompile(vault, scoped, snapshotGate, {
+      const result = await opts.executeRecompile(vault, scoped, snapshotGate, {
         configPath: opts.configPath,
         agent: opts.agent,
         now: opts.now,
@@ -198,7 +204,7 @@ async function executeFinding(
     case "forget": {
       const page = finding.targets[0];
       if (page === undefined) throw new Error("archive finding carries no target page");
-      const target = archivePage(vault, page, opts.now, snapshotGate);
+      const target = opts.archivePage(vault, page, opts.now, snapshotGate);
       return Object.freeze({
         finding_id: finding.id,
         action: finding.proposed_action,
@@ -285,6 +291,7 @@ export async function applyHygienePlan(
   requireOperationFacts(opts.policy, ["MERGE_POLICY_MEMBERS"], "applyHygienePlan");
   requirePolicyOperations(opts.policy, opts.policy.MERGE_POLICY_MEMBERS, "applyHygienePlan");
   requirePolicyOperations(opts, ["snapshotGate"], "applyHygienePlan");
+  requirePolicyOperations(opts, HYGIENE_RECOMPILE_MEMBERS, "applyHygienePlan");
   const dryRun = opts.dryRun === true;
   // Vault-identity write guard (context-integrity-gates, Unit J), placed
   // per the one rule the three appliers now share: at the entry point,
@@ -314,7 +321,7 @@ export async function applyHygienePlan(
   let onlyReachRefusals = true;
   for (const finding of plan.selected) {
     try {
-      assertHygieneActionAtReach(vault, finding, opts.configPath, opts.policy);
+      assertHygieneActionAtReach(vault, finding, opts.configPath, opts.policy, opts.planRecompile);
       applied.push(await executeFinding(vault, finding, opts, snapshotGate));
     } catch (error) {
       if (error instanceof MissingOperationError) throw error;

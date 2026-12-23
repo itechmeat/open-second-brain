@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Unit C — the four record families that carry the origin channel.
  *
@@ -129,6 +129,7 @@ describe("family 2 — signals", () => {
     const res = writeSignal(vault, baseSignal("sibling", { source_type: "session" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const text = readFileSync(res.path, "utf8");
     expect(text).toContain(`${ORIGIN_CHANNEL_FIELD}: import`);
@@ -140,6 +141,7 @@ describe("family 2 — signals", () => {
     const res = writeSignal(vault, baseSignal("live-default"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const text = readFileSync(res.path, "utf8");
     // `live` is still the implicit default and is still not emitted.
@@ -152,6 +154,7 @@ describe("family 2 — signals", () => {
     const res = writeSignal(vault, baseSignal("readback"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(parseSignal(res.path).origin_channel).toBe("mcp-tool");
   });
@@ -160,6 +163,7 @@ describe("family 2 — signals", () => {
     const res = writeSignal(vault, baseSignal("unclaimed"), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(readFileSync(res.path, "utf8")).toContain(
       `${ORIGIN_CHANNEL_FIELD}: ${ORIGIN_CHANNEL_UNSET}`,

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Multi-phase dream pipeline (Brain lifecycle suite, Feature 2).
  *
@@ -51,7 +51,7 @@ function seed(slug: string, date: string): void {
       slug,
       scope: "writing",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

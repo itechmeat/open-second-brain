@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import {
   readLineageLedger,
   recordLineageObservation,
@@ -53,6 +54,7 @@ describe("the lineage of a captured session", () => {
         stampReads,
         searchOperations,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: b.given.configPath,
         env: process.env,

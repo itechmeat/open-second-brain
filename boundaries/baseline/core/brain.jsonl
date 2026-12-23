@@ -46,7 +46,6 @@
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/rules/signal.ts"}
-{"rule":"D1","file":"src/core/brain/manifest.ts","target":"src/core/brain/policy/vault-scope/defaults.ts"}
 {"rule":"D1","file":"src/core/brain/model-window.ts","target":"src/core/brain/policy/blocks/context.ts"}
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/registry.ts"}
 {"rule":"D1","file":"src/core/brain/next-step.ts","target":"src/core/brain/policy/signals/signal.ts"}

@@ -22,7 +22,7 @@
  *   bun run scripts/store-golden.ts --check  # compare only, exit 1 on a difference
  */
 
-import { machinePlace } from "../src/core/config.ts";
+import { machinePlace, readDeviceId } from "../src/core/config.ts";
 import { permissionWarningSinkFor } from "../src/core/runtime/permission-warnings.ts";
 import { viewRenderBoard, viewRenderPulse } from "../src/core/maintenance/pulse-operations.ts";
 import { defaultConfigSnapshotGate } from "../src/core/snapshots/snapshot-gate.ts";
@@ -303,6 +303,7 @@ async function scenario(
     },
     {
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       warn: permissionWarningSinkFor(vault, configPath),
       policy,
     },

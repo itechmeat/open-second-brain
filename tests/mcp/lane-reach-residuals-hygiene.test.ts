@@ -51,7 +51,7 @@ import {
   server,
 } from "./lane-private-partition-reach-writes-fixture.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
-import { hygieneGate } from "../helpers/upkeep-ports.ts";
+import { hygieneGate, recompileOperations } from "../helpers/upkeep-ports.ts";
 
 const WITHHELD = "this entry cannot be written at this reach";
 const NOW = new Date("2026-11-20T10:00:00Z");
@@ -141,6 +141,7 @@ function applyAt(
       { selected: findings, excluded_review: [], unknown_ids: [] },
       {
         snapshotGate: hygieneGate(defaultConfigPath()),
+        ...recompileOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,

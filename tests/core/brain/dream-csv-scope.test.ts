@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A stored comma-separated scope survives the dream refresh (issue #253).
  *
@@ -125,7 +125,7 @@ test("stored signals with a legacy scope promote into a preference", () => {
         slug,
         scope: "frontend",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     writeFileSync(
       path,

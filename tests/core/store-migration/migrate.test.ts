@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The migration on the first machine (task 2.3): a clean run, a run killed
  * half way and resumed, a write attempted during the run, two legacy items
@@ -323,7 +323,7 @@ describe("runMigration", () => {
           date: "2026-11-06",
           slug: "after-crash",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       ),
     ).toThrow(MigrationInProgressError);
     expect(readdirSync(inbox).toSorted()).toEqual(inboxBefore);
@@ -402,7 +402,7 @@ describe("runMigration", () => {
                 date: "2026-11-06",
                 slug: "late",
               },
-              { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+              { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
             );
           } catch (error) {
             refused = error;
@@ -558,7 +558,7 @@ describe("runMigration", () => {
           date: "2026-11-03",
           slug: "dw-sig",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];

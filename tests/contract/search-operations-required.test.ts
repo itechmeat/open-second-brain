@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -172,6 +173,7 @@ describe("what a session capture reads of search", () => {
         ...ports,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: join(env.vault, "machine-config.yaml"),
         env: {},

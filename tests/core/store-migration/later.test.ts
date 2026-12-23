@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The later-machine path and the transition (task 2.4): two and three
  * devices, each with its own copy of the vault and of the store, synced
@@ -184,7 +184,7 @@ describe("a dual write the first machine matched", () => {
           date: "2026-11-03",
           slug: "dw-sig",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       ).path;
     } finally {
       if (prior === undefined) delete process.env[STORE_DUAL_WRITE_ENV];

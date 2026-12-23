@@ -28,6 +28,7 @@ import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   hygieneGate,
+  recompileOperations,
   hygieneScanPort,
   laneRunPlaces,
   payloadPort,
@@ -140,6 +141,7 @@ test("a hygiene plan is applied to its own vault only", async () => {
     });
     const result = await upkeep.applyHygienePlan(env.vault, upkeep.buildHygienePlan(report), {
       snapshotGate: hygieneGate(env.configPath),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: foldersOf(env),
       resolveDeviceId,
@@ -165,6 +167,7 @@ test("a conflict is settled under the device of the configuration given", async 
     };
     const result = await upkeep.applyHygienePlan(env.vault, { selected: [finding] } as never, {
       snapshotGate: hygieneGate(env.configPath),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: foldersOf(env),
       resolveDeviceId: (path) => (path === env.configPath ? "own" : "other"),

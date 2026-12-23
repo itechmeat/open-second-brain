@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Integration coverage for the Brain Integrity Suite Critical fix
  * surfaced during code review: dream's promotion path must produce
@@ -61,7 +61,7 @@ describe("dream content_hash on promotion", () => {
           slug: `seed-${i}`,
           scope: "coding",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
     const first = dream(vault, {

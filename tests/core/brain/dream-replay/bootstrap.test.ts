@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * The first replay on a brain that predates it (dream replay task 6.1;
  * spec "An existing brain starts from its retained history", "A brain
@@ -52,7 +52,7 @@ function capture(vault: string, slug: string, topic: string, day: number, agent 
       slug,
       scope: "coding",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

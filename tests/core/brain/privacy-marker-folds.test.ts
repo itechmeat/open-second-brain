@@ -1,5 +1,5 @@
 import { scanBrain } from "../../helpers/dream-operations.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Derived pages inherit an informal privacy marker's reservation
  * (write-honesty review, fold regression).
@@ -108,7 +108,7 @@ describe("the dream pass folds a marker into the preference it drafts", () => {
         date: SIGNAL_STAMP.slice(0, 10),
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     if (marker) stampMarker(path, "access: private");
   }

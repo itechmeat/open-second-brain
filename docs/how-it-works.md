@@ -922,7 +922,7 @@ no sidecar — rollback emits a stderr warning, skips the drift
 check, and falls through to the legacy direct-restore path so old
 archives still recover cleanly. The same sidecar primitive backs
 `o2b brain upgrade --dry-run`'s per-file diff: both features share
-`src/core/brain/manifest.ts` as the single source of truth for
+`src/core/snapshots/snapshot-transient.ts` as the single source of truth for
 "what does `Brain/` look like right now".
 
 ### Derived-store coverage

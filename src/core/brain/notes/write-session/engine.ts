@@ -29,7 +29,11 @@ import { atomicWriteFileSync } from "../../../fs-atomic.ts";
 import { ensureInsideVault, realVaultRelative } from "../../../path-safety.ts";
 import type { NotesBindingPort } from "../note-walk.ts";
 import type { RuleCallerPort } from "../../../rules/index.ts";
-import { requirePolicyOperations } from "../../../paths/index.ts";
+import {
+  requireDeviceIdReader,
+  requirePolicyOperations,
+  type DeviceIdReader,
+} from "../../../paths/index.ts";
 import { assertStandingRulesNotTargeted } from "../../paths.ts";
 import { appendLogEvent } from "../../log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../types.ts";
@@ -88,6 +92,8 @@ export class WriteSessionRequestError extends Error {
 
 export interface OpenArtifactSessionInput {
   readonly agent: string;
+  /** Reads this machine's device id, for the name of a session kept in the store. */
+  readonly readDeviceId: DeviceIdReader;
   readonly targetPath: string;
   /** Operator/agent-supplied generation instruction; a default is built. */
   readonly prompt?: string;
@@ -105,6 +111,7 @@ export function openArtifactSession(
   vault: string,
   input: OpenArtifactSessionInput,
 ): WriteSessionEnvelope {
+  requireDeviceIdReader(input?.readDeviceId, "openArtifactSession");
   const targetErrors = validateTargetPath(input.targetPath);
   if (targetErrors.length > 0) {
     throw new WriteSessionRequestError(
@@ -119,7 +126,7 @@ export function openArtifactSession(
   const schemaType = input.schemaType?.trim() || null;
   const expiresAt = new Date(Date.parse(now) + normalizeTtlMs(input.ttlMs)).toISOString();
   const retryCap = normalizeRetryCap(input.retryCap);
-  const record = createWriteSession(vault, now, (id) =>
+  const record = createWriteSession(vault, now, input.readDeviceId, (id) =>
     Object.freeze({
       id,
       kind: "artifact" as const,

@@ -6,6 +6,7 @@
  * those, with no duplicate record.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
@@ -42,7 +43,7 @@ function signals(e: StoreEnv, count: number): string[] {
           date: "2026-11-06",
           slug: `batch-${n}`,
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       ).id,
   );
 }

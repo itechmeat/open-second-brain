@@ -14,7 +14,7 @@
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -219,6 +219,7 @@ describe("1. A log's format is decided by its content", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
     } catch (err) {
       caught = err;
@@ -254,6 +255,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       agent: AGENT,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(first.signals_created).toBeGreaterThan(0);
     expect(signalNames(vault).length).toBe(first.signals_created);
@@ -264,6 +266,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       agent: AGENT,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect([second.signals_created, second.signals_deduped]).toEqual([0, first.signals_created]);
     expect(signalNames(vault).length).toBe(first.signals_created);
@@ -278,6 +281,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       agent: AGENT,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const vault = freshVault();
     const before = sortedEntries(snapshot(vault));
@@ -289,6 +293,7 @@ describe("3. An import is idempotent and a dry run writes nothing", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(sortedEntries(snapshot(vault))).toEqual(before);
     expect([dry.write_mode, dry.signals_created, dry.signals_withheld]).toEqual([
@@ -336,6 +341,7 @@ describe("5. Vaults do not affect each other", () => {
         agent: AGENT,
         now: NOW,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       });
       const record = discoverReadOnly(vault, home).filter((r) => r.path === log);
       expect(record.length).toBe(1);
@@ -386,6 +392,7 @@ describe("the pinned instant", () => {
       agent: AGENT,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const names = signalNames(vault);
     expect(names.length).toBe(result.signals_created);

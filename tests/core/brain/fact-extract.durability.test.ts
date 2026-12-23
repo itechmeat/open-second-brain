@@ -11,7 +11,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,6 +75,7 @@ describe("routeExtractedFacts durability gate", () => {
         sessionRef: "session#turn-1",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -118,6 +119,7 @@ describe("routeExtractedFacts durability gate", () => {
         sessionRef: "session#turn-2",
         dedup,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -145,6 +147,7 @@ describe("routeExtractedFacts durability gate", () => {
         dedup: new Map(),
         durabilityDenylist: denylist,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -170,7 +173,7 @@ describe("routeExtractedFacts durability gate", () => {
         date: "2026-07-18",
         slug: "fact-check",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(res.id).toContain("sig-2026-07-18-fact-check");
     expect(inboxSignalNames().length).toBe(1);
@@ -194,6 +197,7 @@ describe("routeExtractedFacts durability gate", () => {
         sessionRef: "session#turn-4",
         dedup: new Map(),
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -224,6 +228,7 @@ describe("routeExtractedFacts durability gate", () => {
         dedup: new Map(),
         ambientWriteback: false,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );

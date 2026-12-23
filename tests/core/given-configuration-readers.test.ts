@@ -13,7 +13,7 @@ import { lookupKey, rememberKey } from "../../src/core/brain/idempotency-ledger.
 import { openNotes } from "../../src/core/brain/notes/index.ts";
 import { saveSessionCheckpoint } from "../../src/core/brain/session-checkpoint.ts";
 import { BRAIN_PREFERENCE_STATUS } from "../../src/core/brain/types.ts";
-import { resolveVault } from "../../src/core/config.ts";
+import { resolveVault, readDeviceId } from "../../src/core/config.ts";
 import {
   operationConfigPath,
   VAULT_POINTER_FILE,
@@ -147,6 +147,7 @@ describe("the board step of a checkpoint", () => {
       const saved = saveSessionCheckpoint(b.given.vault, {
         policy: checkpointPolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         sessionId: "s-1",
         agent: "tester",
         nextSteps: ["Ship the beta"],

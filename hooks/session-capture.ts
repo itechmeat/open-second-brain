@@ -53,7 +53,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { defaultConfigPath, resolveAgentName } from "../src/core/config.ts";
+import { defaultConfigPath, readDeviceId, resolveAgentName } from "../src/core/config.ts";
 import { selfCommand, spawnSelfDetached } from "../src/core/maintenance/o2b-command.ts";
 import {
   type CaptureMarkersPort,
@@ -278,6 +278,7 @@ async function capture(
       policy,
       stampReads: await packStampOperations(),
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       warn: permissionWarningSinkFor(vault),
       protectToOwner: restrictToOwner,
       agent: resolveAgentName(),

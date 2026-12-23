@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dual writes leave the legacy files byte-identical (task 1.11): the same
  * writer sequence run into two fresh vaults, one with the flag off and one
@@ -86,7 +86,7 @@ function runWriters(vault: string): void {
       scope: "coding",
       raw: "the user said so",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   appendLogEvent(vault, {
     timestamp: "2026-11-06T10:01:00Z",

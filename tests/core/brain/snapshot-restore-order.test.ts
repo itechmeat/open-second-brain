@@ -36,7 +36,7 @@ import { gzipSync } from "node:zlib";
 import lockfile from "proper-lockfile";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
+import { manifestSidecarPath } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { BRAIN_ARTIFACTS_DIR } from "../../../src/core/brain/path-constants.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { snapshotPath, snapshotStorePath } from "../../../src/core/state/machine-state-paths.ts";

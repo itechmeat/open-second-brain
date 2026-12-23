@@ -11,7 +11,7 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -181,6 +181,7 @@ describe("adviseIncomingFeedback", () => {
         sessionRef: "s#1",
         dedup: new Map<string, DedupIndexEntry>(),
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );

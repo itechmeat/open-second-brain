@@ -25,26 +25,10 @@ import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../pat
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
 import { storeRecordPages, type StoreMemoryPage } from "../../rules/memory-pages.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
+import type { CachedFrontmatter, FrontmatterCache } from "../../brain/artifact-ref-view.ts";
 import { isStoreRecordPath } from "./store-record-path.ts";
 
-/**
- * A cached frontmatter read, plus whether the file could be read at all.
- *
- * The two are inseparable because `parseFrontmatter` resolves an
- * unreadable file to EMPTY metadata, which is byte-indistinguishable from
- * a genuinely field-less page. Every fail-open filter is right to ignore
- * the difference; the ownership boundary is not, and would leak an
- * owner-private page the moment its file is deleted, renamed, or made
- * unreadable after the last index run.
- */
-export interface CachedFrontmatter {
-  readonly meta: FrontmatterMap;
-  /** True when the file itself could not be READ, so nothing is known. */
-  readonly unreadable: boolean;
-}
-
-/** Per-`search()`-call frontmatter read cache, keyed by vault-relative path. */
-export type FrontmatterCache = Map<string, CachedFrontmatter>;
+export type { CachedFrontmatter, FrontmatterCache };
 
 /**
  * One frontmatter read per (vault, path) pair, shared across every filter

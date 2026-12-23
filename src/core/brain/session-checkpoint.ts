@@ -36,6 +36,8 @@ import type { RecordOrigin } from "./record-origin.ts";
 import {
   MissingOperationError,
   requirePolicyOperations,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   withConfigFile,
 } from "../paths/index.ts";
@@ -128,6 +130,8 @@ export interface SessionCheckpointInput {
   readonly configPath?: string;
   /** Platform directories of the host, forwarded to the signal writer. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
 }
 
 /** One item that needs review — never silently dropped. */
@@ -235,17 +239,18 @@ function hasSummaryContent(input: SessionCheckpointInput): boolean {
 export function saveSessionCheckpoint(
   vault: string,
   input: SessionCheckpointInput,
-  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "policy"> = {},
+  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "readDeviceId" | "policy"> = {},
 ): SessionCheckpointResult {
   // A failed item is collected below: a missing operation refuses the call instead.
   requirePolicyOperations(input?.policy, CHECKPOINT_POLICY_MEMBERS, "saveSessionCheckpoint");
+  requireDeviceIdReader(input.readDeviceId, "saveSessionCheckpoint");
   return withConfigFile(input.configPath, () => saveUnderConfig(vault, input, writeOptions));
 }
 
 function saveUnderConfig(
   vault: string,
   input: SessionCheckpointInput,
-  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "policy">,
+  writeOptions: Omit<WriteSignalOptions, "platformDirsEnv" | "readDeviceId" | "policy">,
 ): SessionCheckpointResult {
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
@@ -314,6 +319,7 @@ function saveUnderConfig(
         {
           ...writeOptions,
           platformDirsEnv: input.platformDirsEnv,
+          readDeviceId: input.readDeviceId,
           policy: input.policy,
         },
       );

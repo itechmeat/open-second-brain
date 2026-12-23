@@ -47,7 +47,11 @@
 
 import { basename } from "node:path";
 
-import { resolveSharedNamespaceWith, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requireDeviceIdReader,
+  resolveSharedNamespaceWith,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { failureReason, mirrorRefusal, OK, type MirrorReport } from "../brain/log.ts";
 import { writeSignal, type WriteSignalInput, type WriteSignalOptions } from "./signal.ts";
 
@@ -74,6 +78,8 @@ export function mirrorSignal(
   options: WriteSignalOptions,
   configPath?: string | null,
 ): MirrorReport {
+  // A failed mirror is a reason in the report; a forgotten input is not.
+  requireDeviceIdReader(options?.readDeviceId, "mirrorSignal");
   const refused = mirrorRefusal(sharedVault, originVault, configPath ?? undefined);
   if (refused !== null) return refused;
   try {

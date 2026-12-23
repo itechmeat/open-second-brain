@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * The visibility axis of the tool-surface matrix
  * (private-is-not-a-suggestion, unit 9).
@@ -239,7 +239,7 @@ async function seedReservedFixture(): Promise<void> {
       slug: NEUTRAL_SIGNAL_SLUG,
       source: [`[[${SHARED_ID}]]`],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   makePref("shared");

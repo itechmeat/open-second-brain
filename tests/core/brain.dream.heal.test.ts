@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Heal-phase vault enrichment wired into the dream pass (Brain lifecycle
  * suite, Feature 6). When `dream.heal_enrich_enabled` is on, a changed
@@ -57,7 +57,7 @@ function seedPromotion(): void {
         slug: `h${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

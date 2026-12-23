@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A consolidation pass reports while it runs (nothing-runs-unwatched, U1).
  *
@@ -72,7 +72,7 @@ function seedPromotion(topic = "progress-topic"): void {
         slug: `${topic}-${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

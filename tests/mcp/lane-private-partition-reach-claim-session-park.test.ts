@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * A remote submit of a review-required session whose target became
  * private after the session was opened: the submit is refused with the
@@ -50,6 +50,7 @@ describe("a remote submit of a review-required session", () => {
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openArtifactSession(e.vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: TARGET,
         requireReview: true,
@@ -82,6 +83,7 @@ describe("a remote submit of a review-required session", () => {
     const e = makeLaneEnv("store", "o2b-lane-claim-session-park-");
     lane = e;
     const opened = openArtifactSession(e.vault, {
+      readDeviceId,
       agent: "fixture-agent",
       targetPath: TARGET,
       requireReview: true,
@@ -111,6 +113,7 @@ describe("a remote submit of a review-required session", () => {
     lane = e;
     const opened = withPrivateWithheld(true, () =>
       openPanelSession(e.vault, {
+        readDeviceId,
         agent: "fixture-agent",
         topic: "zqclaimpark",
         targetPath: PANEL_TARGET,

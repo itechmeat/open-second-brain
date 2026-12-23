@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The claim graph keeps a signal the dream pass archived (issue #195).
  *
@@ -49,7 +49,7 @@ test("a signal archived by the dream pass stays in the claim graph", () => {
       date: "2026-05-01",
       slug: "old-claim",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   expect(
     buildClaimGraph(vault, { storePages: claimGraphStorePages }).nodes.find((n) => n.id === id)

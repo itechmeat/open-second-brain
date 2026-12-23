@@ -21,7 +21,7 @@ import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -78,6 +78,7 @@ describe("session import stamps the class", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(res.signals_created).toBeGreaterThan(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));
@@ -97,6 +98,7 @@ describe("session import stamps the class", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const second = await importSession(vault, CLAUDE, {
       policy: testRulePolicy,
@@ -104,6 +106,7 @@ describe("session import stamps the class", () => {
       env: process.env,
       agent: "test",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(second.signals_created).toBe(0);
     const inbox = readdirSync(brainDirs(vault).inbox).filter((n) => n.startsWith("sig-"));

@@ -10,6 +10,7 @@
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -52,7 +53,7 @@ function oldSessionSignal(slug: string, instant: string): string {
       valid_from: instant,
       recorded_at: instant,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   return path;
 }
@@ -108,7 +109,7 @@ describe("planAuthoredAtBackfill", () => {
         source_type: "session",
         // No valid_from / recorded_at → no turn instant.
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.updated).toBe(0);
@@ -129,7 +130,7 @@ describe("planAuthoredAtBackfill", () => {
         source_type: "inline",
         valid_from: "2026-05-20T14:00:00Z",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     const result = planAuthoredAtBackfill(vault, { apply: true });
     expect(result.scanned).toBe(0);

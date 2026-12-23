@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../core/config.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { appendLogEvent } from "../../../core/brain/log.ts";
@@ -48,6 +48,7 @@ export async function cmdBrainScanInline(argv: string[]): Promise<number> {
         ...(await markerScanOperations()),
       },
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       warn: permissionWarningSinkFor(vault, config),
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent,

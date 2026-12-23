@@ -7,6 +7,7 @@
  */
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, renameSync, rmSync } from "node:fs";
@@ -54,7 +55,7 @@ function sig(opts: {
       slug: opts.slug,
       ...(opts.source_type ? { source_type: opts.source_type } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   return r.path;
 }

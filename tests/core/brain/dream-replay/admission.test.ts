@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Admission and the inputs of a window (dream replay task 3.1; spec "A
  * late record counts from its admission and reopens nothing", "Unknown
@@ -58,7 +58,7 @@ function capture(
       scope: "coding",
       ...(options.raw !== undefined ? { raw: options.raw } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

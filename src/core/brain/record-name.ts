@@ -13,7 +13,7 @@
 
 import { createHash } from "node:crypto";
 
-import { readDeviceId } from "../config.ts";
+import type { DeviceIdReader } from "../paths/index.ts";
 import { collisionCandidateName, SLUG_ALLOCATION_MAX_ATTEMPTS, validateSlug } from "./paths.ts";
 
 /** One allocated name: `<prefix>-<slug>` with the collision suffix applied. */
@@ -61,14 +61,17 @@ const DEVICE_TAG_CHARS = 6;
  * device id (it cannot write store records then). Ids minted before the
  * tag, and every legacy id, stay valid: readers take the id as written.
  */
-export function deviceMintTag(configPath?: string): string | null {
-  const device = readDeviceId(configPath ?? null);
+export function deviceMintTag(readDeviceId: DeviceIdReader): string | null {
+  const device = readDeviceId();
   if (device === null) return null;
+  if (typeof device !== "string" || device === "") {
+    throw new TypeError("readDeviceId must answer a device id, or null when the machine has none");
+  }
   return createHash("sha256").update(device).digest("hex").slice(0, DEVICE_TAG_CHARS);
 }
 
 /** `slug` with this device's mint tag, when it has one. */
-export function deviceTaggedSlug(slug: string, configPath?: string): string {
-  const tag = deviceMintTag(configPath);
+export function deviceTaggedSlug(slug: string, readDeviceId: DeviceIdReader): string {
+  const tag = deviceMintTag(readDeviceId);
   return tag === null ? slug : `${slug}-${tag}`;
 }

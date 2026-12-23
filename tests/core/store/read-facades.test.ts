@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The read facades (task 2.10, design D14): for one fixture written by the
  * real legacy writers with dual writes on, each facade returns the same
@@ -86,7 +86,7 @@ beforeEach(() => {
       scope: "coding",
       raw: "the user said so",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   writePinnedContext(env.vault, "first line");
   appendPinnedContext(env.vault, "second line");

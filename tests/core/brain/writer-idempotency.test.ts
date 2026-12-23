@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * C1 (t_213f356b): the write path honours an optional client-supplied
  * `idempotency_key` on writeSignal / writePreference / appendApplyEvidence.
@@ -55,7 +55,11 @@ function inboxFiles(): string[] {
 
 describe("writeSignal idempotency key", () => {
   test("no key writes byte-identically to the historical path", () => {
-    writeSignal(vault, baseSignal(), { policy: testRulePolicy, platformDirsEnv: processDirsEnv() });
+    writeSignal(vault, baseSignal(), {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      readDeviceId,
+    });
     const withoutKey = readFileSync(join(brainDirs(vault).inbox, inboxFiles()[0]!), "utf8");
 
     // A separate vault, same input, no key at all.
@@ -64,6 +68,7 @@ describe("writeSignal idempotency key", () => {
     const r2 = writeSignal(vault2, baseSignal(), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const other = readFileSync(r2.path, "utf8");
     rmSync(vault2, { recursive: true, force: true });
@@ -75,12 +80,14 @@ describe("writeSignal idempotency key", () => {
     const first = writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(first.deduped).toBeUndefined();
 
     const second = writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(second.deduped).toBe(true);
     expect(second.id).toBe(first.id);
@@ -91,11 +98,13 @@ describe("writeSignal idempotency key", () => {
     writeSignal(vault, baseSignal({ idempotency_key: "abc" }), {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(() =>
       writeSignal(vault, baseSignal({ idempotency_key: "abc", principle: "totally different" }), {
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       }),
     ).toThrow(IdempotencyPayloadMismatchError);
     // No partial second file.
@@ -106,13 +115,13 @@ describe("writeSignal idempotency key", () => {
     writeSignal(
       vault,
       baseSignal({ idempotency_key: "retry", created_at: "2026-05-14T10:00:00Z" }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     // Fresh call, later wall-clock — a redelivery of the same logical write.
     const retry = writeSignal(
       vault,
       baseSignal({ idempotency_key: "retry", created_at: "2026-05-14T12:30:00Z" }),
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(retry.deduped).toBe(true);
     expect(inboxFiles()).toHaveLength(1);

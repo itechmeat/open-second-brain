@@ -18,7 +18,11 @@ import type {
   DecisionModelVerdictsGroup,
 } from "../decision-model/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
-import type { PolicyGroupsOf, PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
+import type {
+  PolicyGroupsOf,
+  PolicyUpkeepSettingsGroup,
+  RulePolicyPort,
+} from "../brain/policy/index.ts";
 import type {
   RulesGroupsOf,
   RulesUpkeepRecordsGroup,

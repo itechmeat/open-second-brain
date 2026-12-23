@@ -25,9 +25,10 @@ import { permissionWarningSinkFor } from "../../../core/runtime/permission-warni
 import { statSync } from "node:fs";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import {
+  defaultConfigPath,
+  readDeviceId,
   resolveAgentName,
   resolveSessionCaptureRoles,
-  defaultConfigPath,
 } from "../../../core/config.ts";
 import { buildCaptureBoundary } from "../../../core/rules/capture-boundary.ts";
 import { type DedupIndexEntry } from "../../../core/brain/dedup-hash.ts";
@@ -169,6 +170,7 @@ export async function cmdBrainImportSession(argv: string[]): Promise<number> {
     configPath: config ?? defaultConfigPath(),
     env: process.env,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     warn: permissionWarningSinkFor(vault, config),
     ...(format ? { format } : {}),
     ...(since ? { since } : {}),

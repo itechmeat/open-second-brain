@@ -51,7 +51,13 @@ export interface StoreMigrationHost extends OwnerCopies {
   runUpgrade(
     vault: string,
     options: { readonly now: Date; readonly configPath?: string },
-  ): { readonly outcome: SelfHealUpgradeOutcome };
+  ): {
+    readonly outcome: SelfHealUpgradeOutcome;
+    /** Vault-relative paths rewritten. */
+    readonly filesUpdated: ReadonlyArray<string>;
+    /** The failure; null unless the outcome is one. */
+    readonly error: string | null;
+  };
   /** Claim the view writer role on a created or migrated store. */
   claimViewWriter(
     store: StoreHandle,

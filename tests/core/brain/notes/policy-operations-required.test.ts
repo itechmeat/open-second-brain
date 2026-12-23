@@ -44,7 +44,7 @@ import {
   openPanelSession,
   submitToPanelSession,
 } from "../../../../src/core/brain/notes/write-session/panel.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
@@ -368,6 +368,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
         policy: policy as Parameters<typeof scanInline>[1]["policy"],
         configPath: defaultConfigPath(),
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         agent: "fixture-agent",
         now: new Date(NOW),
         dryRun: false,
@@ -413,6 +414,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         now: NOW,
@@ -434,6 +436,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding"],
     prepare: () => {
       const id = openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         requireReview: true,
@@ -462,8 +465,12 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     name: "submitToPanelSession",
     members: ["checkWriteBinding"],
     prepare: () =>
-      openPanelSession(vault, { agent: "fixture-agent", topic: "Adopt sessions", now: NOW })
-        .session_id,
+      openPanelSession(vault, {
+        readDeviceId,
+        agent: "fixture-agent",
+        topic: "Adopt sessions",
+        now: NOW,
+      }).session_id,
     invoke: (policy, id) =>
       submitToPanelSession(
         vault,
@@ -481,6 +488,7 @@ const ENVELOPES: ReadonlyArray<Envelope> = [
     members: ["checkWriteBinding", "loadSchemaPack"],
     prepare: () =>
       openArtifactSession(vault, {
+        readDeviceId,
         agent: "fixture-agent",
         targetPath: "Brain/notes/adr.md",
         now: NOW,

@@ -1,5 +1,5 @@
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * C6 (t_edde2198): delete and search by exact source file.
  *
@@ -122,7 +122,7 @@ function seedContaminatedVault(): { signalId: string } {
       slug: "bench-derived",
       source: [`[[${SOURCE}]]`],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // An unrelated signal citing the legit source.
@@ -138,7 +138,7 @@ function seedContaminatedVault(): { signalId: string } {
       slug: "legit-derived",
       source: [`[[${OTHER_SOURCE}]]`],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // A preference folded from the contaminated signal (transitive).
@@ -515,7 +515,7 @@ describe("deleteBySource — shared preference via managed _evidenced_by (CR #12
         slug: "external-derived",
         source: [`[[${OTHER_SOURCE}]]`],
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
 
     // A shared preference whose evidence lives in the MANAGED `_evidenced_by`

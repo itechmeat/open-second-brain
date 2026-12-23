@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * A staged pass waits for the replay (dream replay task 5.4; spec "A
  * staged pass waits for the replay"): stage, validate, apply and retriage
@@ -55,7 +55,7 @@ function cluster(f: DreamReplayFixture, day: number): void {
         slug,
         scope: "coding",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

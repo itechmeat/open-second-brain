@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * What lets two machines that share only their vault agree (patch 2.0.1):
  *
@@ -149,7 +149,7 @@ describe("a first machine whose run resumed after its migration-done", () => {
         date: "2026-11-24",
         slug: "late-b",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     fleet.syncVault("dev-b", "dev-a");
     fleet.syncVault("dev-a", "dev-b");

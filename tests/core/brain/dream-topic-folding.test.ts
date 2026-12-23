@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Topic-key folding in the dream pass's consolidation path (D2).
  *
@@ -145,7 +145,7 @@ function seed(vault: string, sig: SeedSignal): void {
       date: SIGNAL_DAY,
       slug: sig.slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

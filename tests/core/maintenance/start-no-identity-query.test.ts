@@ -17,6 +17,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { readDeviceId } from "../../../src/core/config.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
@@ -94,7 +95,7 @@ beforeEach(() => {
       date: "2026-11-17",
       slug: "legacy-signal",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 });
 

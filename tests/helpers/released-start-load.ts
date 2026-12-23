@@ -110,8 +110,6 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   {
     args: ["brain", "query", "--preference", "pref-concise-notes"],
     released: 341,
-    pin: 342,
-    above: KERNEL_DOORS,
   },
   { args: ["brain", "note", "A milestone."], released: 401 },
   { args: ["brain", "pulse", "list"], released: 399 },

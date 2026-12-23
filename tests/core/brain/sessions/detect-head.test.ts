@@ -14,7 +14,7 @@
  */
 import { OWN_STORE } from "../../../helpers/own-store.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -238,6 +238,7 @@ describe("the head reaches the consumer", () => {
       agent: "tester",
       now: new Date(),
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.format).toBe("claude");
     expect(result.turns_scanned).toBe(1);
@@ -263,6 +264,7 @@ describe("the head reaches the consumer", () => {
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,

@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Dual-written records whose text carries a `<private>` region, or the
  * placeholder a stripped region leaves, go to `private` only: a Brain log
@@ -177,7 +177,7 @@ describe("other dual-written records", () => {
         date: "2026-11-06",
         slug: "lease",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     expect(ofKind("shared", SIGNAL_KIND)).toEqual([]);
     expect(ofKind("private", SIGNAL_KIND).length).toBe(1);

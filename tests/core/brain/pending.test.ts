@@ -13,7 +13,7 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,6 +87,7 @@ describe("routeExtractedFacts staging decision", () => {
         dedup: new Map<string, DedupIndexEntry>(),
         writeApprovalEnabled: false,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -111,6 +112,7 @@ describe("routeExtractedFacts staging decision", () => {
         dedup: new Map<string, DedupIndexEntry>(),
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -138,6 +140,7 @@ describe("routeExtractedFacts staging decision", () => {
         dedup: new Map(),
         writeApprovalEnabled: false,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -156,6 +159,7 @@ describe("routeExtractedFacts staging decision", () => {
         dedup: new Map(),
         writeApprovalEnabled: true,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
       },
       defaultConfigPath(),
     );
@@ -186,6 +190,7 @@ describe("routeExtractedFacts staging decision", () => {
           configPath: "",
           env: process.env,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),
@@ -201,6 +206,7 @@ describe("routeExtractedFacts staging decision", () => {
           configPath: defaultConfigPath(),
           env: undefined as unknown as Readonly<Record<string, string | undefined>>,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
         },
         defaultConfigPath(),
       ),

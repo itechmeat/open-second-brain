@@ -5,6 +5,7 @@ import {
   BrainUpgradeStoreOnlyError,
   upgradeBlockedByStore,
   type UpgradePlan,
+  type UpgradeReads,
 } from "../../../core/maintenance/upgrade.ts";
 import { basename } from "node:path";
 import {
@@ -39,6 +40,16 @@ import { machineStateRoot } from "../../../core/state/machine-state.ts";
 
 /** The report of the store migration, loaded before the upgrade writes. */
 type Reports = StoreMigrationGroupsOf<"report">;
+
+/** What a plan reads of the policy and of the install module, each through its door. */
+async function upgradeReads(vault: string, configPath: string): Promise<UpgradeReads> {
+  const { openInstall } = await import("../../../core/install/index.ts");
+  const [{ loadBrainConfig }, { DEFAULT_BRAIN_CONFIG_YAML }] = await Promise.all([
+    openPolicy({ vault, configPath }).settingReads(),
+    openInstall().configTemplate(),
+  ]);
+  return { loadBrainConfig, DEFAULT_BRAIN_CONFIG_YAML };
+}
 
 /** JSON shape of a recorded automatic-upgrade failure. */
 function failureJson(failure: SelfHealUpgradeFailure): Record<string, unknown> {
@@ -121,7 +132,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
   const selfHealToken = flags["self-heal"] as string | undefined;
   if (selfHealToken !== undefined) {
     runSelfHealUpgrade(vault, {
-      ...(await openPolicy({ vault, configPath: config }).settingReads()),
+      ...(await upgradeReads(vault, config)),
       lockToken: selfHealToken,
       configPath: config,
     });
@@ -173,7 +184,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     return refused ? 1 : 0;
   }
 
-  const reads = await openPolicy({ vault, configPath: config }).settingReads();
+  const reads = await upgradeReads(vault, config);
   let plan: UpgradePlan;
   try {
     plan = planUpgrade(vault, config, reads);

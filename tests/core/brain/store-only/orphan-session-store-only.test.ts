@@ -8,6 +8,7 @@
  * `signal-state` field change, never a file under `Brain/`.
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../../src/core/config.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
@@ -58,7 +59,7 @@ function observe(vault: string, slug: string, sessionRef: string): string {
       session_ref: sessionRef,
       raw: "the observation body survives any repair",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   ).id;
 }
 

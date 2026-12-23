@@ -47,6 +47,8 @@ import { readFileSync } from "node:fs";
 import { isViewPageText } from "../../fs-atomic.ts";
 import {
   requirePolicyOperations,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   isoDateAt,
   isoSecondAt,
@@ -87,6 +89,8 @@ export interface ScanInlineOptions {
   readonly configPath: string;
   /** Platform directories of the host, forwarded to the signal writer. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /** Agent identity stamped on every signal created by this run. */
@@ -201,6 +205,7 @@ export async function scanInline(
     );
   }
   requirePolicyOperations(opts.policy, SCAN_INLINE_POLICY_MEMBERS, "scanInline");
+  requireDeviceIdReader(opts.readDeviceId, "scanInline");
   const now = opts.now ?? new Date();
   const errors: ScanInlineErrorEntry[] = [];
   const filesWithMarkers: ScanInlineFileSummary[] = [];
@@ -368,7 +373,12 @@ export async function scanInline(
             dedup_hash: hash,
             ...(marker.note ? { raw: marker.note } : {}),
           },
-          { platformDirsEnv: opts.platformDirsEnv, policy: opts.policy, warn: opts.warn },
+          {
+            platformDirsEnv: opts.platformDirsEnv,
+            readDeviceId: opts.readDeviceId,
+            policy: opts.policy,
+            warn: opts.warn,
+          },
         );
         dedupIndex.set(hash, { id: res.id, path: res.path });
         rewriteOps.push({ marker, signalId: res.id });

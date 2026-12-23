@@ -62,6 +62,8 @@ import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
 import type { OwnerProtection } from "../paths/index.ts";
 import {
   requirePolicyOperations,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   MissingOperationError,
   withConfigFile,
@@ -96,6 +98,8 @@ export interface CaptureSessionLifecycleOptions {
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   readonly now?: Date;
@@ -319,6 +323,7 @@ export async function captureSessionLifecycleEvent(
 ): Promise<CaptureSessionLifecycleResult> {
   // The capture steps below are fail-soft: a missing operation refuses the call instead.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
+  requireDeviceIdReader(opts.readDeviceId, "captureSessionLifecycleEvent");
   // Every step, also after an await, follows the given configuration.
   return await withConfigFile(opts.configPath, () => captureEvent(vault, payload, opts));
 }
@@ -558,6 +563,7 @@ async function captureEvent(
         {
           ...(await ambientGuardrails(vault, opts.configPath)),
           host: FACT_ROUTE_HOST,
+          readDeviceId: opts.readDeviceId,
           platformDirsEnv: opts.platformDirsEnv,
           policy: opts.policy,
           warn: opts.warn,
@@ -658,6 +664,7 @@ async function captureEvent(
             {
               ...(await ambientGuardrails(vault, opts.configPath)),
               host: FACT_ROUTE_HOST,
+              readDeviceId: opts.readDeviceId,
               platformDirsEnv: opts.platformDirsEnv,
               warn: opts.warn,
               policy: opts.policy,
@@ -1124,6 +1131,7 @@ function emitSignal(
       signal,
       sessionRef,
       opts.platformDirsEnv,
+      opts.readDeviceId,
       opts.warn,
       opts.policy,
     );
@@ -1147,6 +1155,7 @@ function writeSignalFor(
   signal: SignalPayload,
   sessionRef: string,
   platformDirsEnv: PlatformDirsEnv,
+  readDeviceId: DeviceIdReader,
   warn: ((path: string, field: string, message: string) => void) | undefined,
   policy: import("../brain/policy/index.ts").RulePolicyPort,
 ): ReturnType<typeof writeSignal> {
@@ -1170,7 +1179,7 @@ function writeSignalFor(
       // (`record-origin.ts`); a payload without them stamps neither.
       origin: recordOriginOf(payload.cwd, vault, payload.sessionId),
     },
-    { platformDirsEnv, warn, policy },
+    { platformDirsEnv, readDeviceId, warn, policy },
   );
 }
 

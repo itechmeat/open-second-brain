@@ -121,7 +121,6 @@ import {
   renameWithRetry,
   unlinkWithRetry,
 } from "../fs-atomic.ts";
-import { productTransientKind } from "./snapshot-transient.ts";
 import { writeTarArchive } from "./tar-writer.ts";
 import { extractTarArchive } from "./tar-extract.ts";
 import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-names.ts";
@@ -149,12 +148,13 @@ import { appendLogEvent } from "../brain/log.ts";
 import {
   buildManifest,
   manifestSidecarPath,
+  productTransientKind,
   readManifestSidecar,
   SNAPSHOT_STORE_EXCLUSION,
   writeManifestSidecar,
   type BrainManifestDerivedStore,
   type SnapshotStoreExclusionReason,
-} from "../brain/manifest.ts";
+} from "./snapshot-transient.ts";
 import {
   BRAIN_RESTORE_STAGING_PREFIX,
   BRAIN_ROOT_REL,

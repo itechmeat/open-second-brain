@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Owner-scope isolation regression matrix (context-integrity-gates,
  * Unit A / Task 8).
@@ -503,7 +503,7 @@ test("brain_agent_query excludes another owner's preference contributions", asyn
         date: "2026-05-01",
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -539,7 +539,7 @@ test("brain_agent_query's roster names only what the caller may see", async () =
       date: "2026-05-01",
       slug: "secret-pref",
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   makePref("secret-pref", OWNER_A);
 
@@ -646,7 +646,7 @@ async function seedTwoOwnerFixture(): Promise<void> {
       slug: NEUTRAL_SIGNAL_SLUG,
       source: [`[[${SHARED_ID}]]`],
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 
   // `applied_count: 0` is what the hygiene scan's usefulness detector

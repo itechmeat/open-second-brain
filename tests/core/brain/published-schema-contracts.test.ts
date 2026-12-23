@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * The published `schemas/brain/*.schema.json` contracts, checked against the
  * REAL output of the report generators they describe.
@@ -234,7 +234,7 @@ describe("brain.intent_review.v1", () => {
         date: `2026-05-2${index}`,
         slug: `${topic}-${index}`,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 
@@ -310,7 +310,7 @@ describe("brain.retention_review.v1", () => {
         date: "2026-04-01",
         slug: "discarded-signal",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     renameSync(
       signalPath(vault, "2026-04-01", "discarded-signal"),

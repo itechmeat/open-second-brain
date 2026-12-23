@@ -73,10 +73,10 @@ async function settingsImport(): Promise<SettingsImport> {
   return { ...policy, STORE_SCHEMA_PACK_SOURCE, schemaRecordAttestation };
 }
 
-/** The install unit's group that makes a store; its door is loaded where a store is made. */
-async function installStore() {
+/** The creation of a store and the settings file of a new vault, from the install door. */
+async function installParts() {
   const { openInstall } = await import("../core/install/index.ts");
-  return openInstall().store();
+  return openInstall().groups("store", "configTemplate");
 }
 
 /** The record every host and entry route hands the migration. */
@@ -85,7 +85,7 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     copies,
     settings,
     preferenceText,
-    { ensureBrainStore },
+    { ensureBrainStore, DEFAULT_BRAIN_CONFIG_YAML },
     { claimViewWriter },
     role,
     tokenPaths,
@@ -94,7 +94,7 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     ownerCopies(),
     settingsImport(),
     openRules().preferenceText(),
-    installStore(),
+    installParts(),
     openView().writer(),
     openTopics().viewWriter(),
     import("../core/brain/secrets/index.ts"),
@@ -113,7 +113,8 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     createStore: (options) => {
       ensureBrainStore({ ...options, claimViewWriter, viewWriterRole: role });
     },
-    runUpgrade: (vault, options) => runSelfHealUpgrade(vault, { ...options, loadBrainConfig }),
+    runUpgrade: (vault, options) =>
+      runSelfHealUpgrade(vault, { ...options, loadBrainConfig, DEFAULT_BRAIN_CONFIG_YAML }),
     claimViewWriter: (store, options) => claimViewWriter(store, { ...options, role }),
     readViewWriter: (store) => role.readViewWriter(store),
     // The claim takes no operation from a caller, so its check has nothing to miss.

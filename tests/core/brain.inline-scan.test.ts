@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Tests for `inline-scan.ts` — the vault walker that finds @o2b markers,
  * dedups against the existing inbox, writes signals, and rewrites the
@@ -64,6 +64,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -82,6 +83,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       paths: ["Journal"],
@@ -101,6 +103,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -118,6 +121,7 @@ describe("scanInline empty notes.read_paths", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -153,6 +157,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -180,6 +185,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -195,6 +201,7 @@ describe("scanInline", () => {
     await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -210,6 +217,7 @@ describe("scanInline", () => {
     const first = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -219,6 +227,7 @@ describe("scanInline", () => {
     const second = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -237,6 +246,7 @@ describe("scanInline", () => {
     await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -248,6 +258,7 @@ describe("scanInline", () => {
     const second = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -270,6 +281,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       dryRun: true,
@@ -304,6 +316,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -320,6 +333,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       paths: ["Daily"],
@@ -339,6 +353,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       exclude: ["Private"],
@@ -360,6 +375,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -378,6 +394,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -400,6 +417,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -424,6 +442,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -446,6 +465,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -472,6 +492,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -494,6 +515,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),
@@ -513,6 +535,7 @@ describe("scanInline", () => {
     const result = await scanInline(tmp, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       configPath: defaultConfigPath(),

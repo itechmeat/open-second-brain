@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * Expiration (C5) on the consolidation path (M10).
  *
@@ -74,7 +74,7 @@ function seed(vault: string, topic: string, suffix: string, expiration?: string)
       slug: `${topic}-${suffix}`,
       ...(expiration ? { expiration_date: expiration } : {}),
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
 }
 

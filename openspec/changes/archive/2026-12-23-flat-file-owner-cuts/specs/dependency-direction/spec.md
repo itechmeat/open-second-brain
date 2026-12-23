@@ -40,6 +40,11 @@ An input that a cut hands over SHALL be required in its type, and `undefined` SH
 - **WHEN** a signal is written where records are files
 - **THEN** the reader is not called
 
+#### Scenario: An upgrade without the settings file of a new vault
+
+- **WHEN** an upgrade is planned, or runs without a plan, and the caller left that text out
+- **THEN** it is refused by the name of the input and nothing is written
+
 ### Requirement: An event trace states its visibility rule
 
 The operation that reads event traces SHALL take the visibility rule as a required input. The command `o2b brain event-trace` SHALL state the unfiltered rule by name, and the tool SHALL state the rule of its caller. The answers of both SHALL stay as they were.

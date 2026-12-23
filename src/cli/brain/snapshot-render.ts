@@ -17,7 +17,7 @@
  * a listing that never happened.
  */
 
-import type { BrainManifestDerivedStore } from "../../core/brain/manifest.ts";
+import type { BrainManifestDerivedStore } from "../../core/snapshots/snapshot-transient.ts";
 import {
   describeSnapshotEntrySkip,
   type BrainSnapshotListingError,

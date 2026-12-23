@@ -21,7 +21,7 @@ import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
 import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
 import { ROUTE_STAGE, timeStageSync } from "../../core/route-scope.ts";
@@ -402,6 +402,7 @@ export async function toolBrainFeedback(
   const writeOpts = {
     policy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     warn: permissionWarningSinkFor(vault, ctx.configPath),
     ...(defaultScope !== undefined ? { defaultScope } : {}),
   };

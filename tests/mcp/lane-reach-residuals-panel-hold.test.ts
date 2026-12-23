@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * A private same-topic panel holds the day at commit (change
  * `lane-reach-residuals`, package 9, design R8): one panel per topic and
@@ -76,6 +76,7 @@ function outcome(fn: () => unknown): string {
 function openAndAnswer(e: LaneEnv, remote: boolean, target?: string): string {
   return withPrivateWithheld(remote, () => {
     const opened = openPanelSession(e.vault, {
+      readDeviceId,
       agent: "tester",
       topic: TOPIC,
       personas: ["technical"],

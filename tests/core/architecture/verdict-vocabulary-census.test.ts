@@ -165,7 +165,7 @@ import {
   isSnapshotStoreExclusionReason,
   SNAPSHOT_STORE_EXCLUSION,
   SNAPSHOT_STORE_EXCLUSION_REASONS,
-} from "../../../src/core/brain/manifest.ts";
+} from "../../../src/core/snapshots/snapshot-transient.ts";
 import {
   isSnapshotEntrySkipReason,
   isSnapshotPruneRefusal,

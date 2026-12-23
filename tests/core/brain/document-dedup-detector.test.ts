@@ -38,7 +38,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
-import { hygieneScanPort, hygieneGate } from "../../helpers/upkeep-ports.ts";
+import { hygieneScanPort, hygieneGate, recompileOperations } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -373,6 +373,7 @@ describe("detectDocumentDedup", () => {
     // member (A) on disk.
     return applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,

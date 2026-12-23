@@ -6,6 +6,7 @@
  * store" plainly.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { readDeviceId } from "../../../src/core/config.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { rmSync, writeFileSync } from "node:fs";
@@ -120,7 +121,7 @@ describe("protection readers on a switched machine whose store cannot be opened"
         date: "2026-11-06",
         slug: "forget-me",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     noStore(env);
     expect(() => removeStoreSignal(env!.vault, id)).toThrow(StoreWriteError);

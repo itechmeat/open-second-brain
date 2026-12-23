@@ -15,7 +15,7 @@
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -666,6 +666,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -687,6 +688,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -708,6 +710,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -723,6 +726,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -740,6 +744,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -756,6 +761,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -779,6 +785,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -803,6 +810,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,
@@ -832,6 +840,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
           stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
+          readDeviceId,
           protectToOwner: restrictToOwner,
           configPath: defaultConfigPath(),
           env: process.env,
@@ -860,6 +869,7 @@ describe("captureSessionLifecycleEvent — fail-closed, fail-soft, credential-fr
         stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
+        readDeviceId,
         protectToOwner: restrictToOwner,
         configPath: defaultConfigPath(),
         env: process.env,

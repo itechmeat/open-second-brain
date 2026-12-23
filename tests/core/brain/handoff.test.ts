@@ -1,6 +1,6 @@
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { test, expect, beforeEach, afterEach } from "bun:test";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -98,6 +98,7 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
     stampReads,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
+    readDeviceId,
     protectToOwner: restrictToOwner,
     configPath: defaultConfigPath(),
     env: process.env,
@@ -114,6 +115,7 @@ test("SessionEnd lifecycle writes a handoff only when session_handoff is on", as
       stampReads,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       protectToOwner: restrictToOwner,
       configPath: defaultConfigPath(),
       env: process.env,

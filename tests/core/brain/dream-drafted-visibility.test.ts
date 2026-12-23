@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 /**
  * A preference the dream pass drafts keeps the strictest visibility of the
  * records it is drafted from.
@@ -97,7 +97,7 @@ function seed(
       date: stamp.slice(0, 10),
       slug,
     },
-    { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
   );
   if (tokens.length > 0) stampVisibility(path, tokens);
 }

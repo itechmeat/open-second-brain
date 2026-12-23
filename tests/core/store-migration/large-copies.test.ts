@@ -11,7 +11,7 @@ import { basename, dirname, join } from "node:path";
 
 import { atomicCopyFileSync, isFileDrift } from "../../../src/core/fs-atomic.ts";
 import { sha256HexOfFile } from "../../../src/core/integrity/index.ts";
-import { buildManifest } from "../../../src/core/brain/manifest.ts";
+import { buildManifest } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { filesCutShort, sameEntry } from "../../../src/core/store-migration/backup.ts";
 import { migrationCatalogue } from "../../../src/core/store-migration/catalogue.ts";
 import { migrationDir } from "../../../src/core/store-migration/journal.ts";

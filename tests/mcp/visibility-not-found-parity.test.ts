@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * Root C: a withheld read answers exactly as an absent one
  * (private-is-not-a-suggestion, unit 5).
@@ -104,7 +104,7 @@ beforeEach(async () => {
         date: "2026-05-01",
         slug,
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
     if (reserved) reserveFile(res.path);
   }

@@ -67,6 +67,8 @@ import { classifyDurability, resolveDurabilityDenylist } from "./gates/durabilit
 import {
   isoDateAt,
   isoSecondAt,
+  requireDeviceIdReader,
+  type DeviceIdReader,
   type PlatformDirsEnv,
   requirePolicyOperations,
   REVIEW_LANE,
@@ -350,6 +352,8 @@ export interface CommitExtractedSignalsOptions {
   readonly now: Date;
   /** Platform directories of the host, for the capture boundary's config read. */
   readonly platformDirsEnv: PlatformDirsEnv;
+  /** Reads this machine's device id, forwarded to the signal writer. */
+  readonly readDeviceId: DeviceIdReader;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
   /**
@@ -751,6 +755,7 @@ export function commitExtractedSignals(
   configPath: string,
 ): CommitExtractedSignalsResult {
   requirePolicyOperations(opts?.policy, COMMIT_POLICY_MEMBERS, "commitExtractedSignals");
+  requireDeviceIdReader(opts.readDeviceId, "commitExtractedSignals");
   const trimmed = sessionId.trim();
   if (trimmed.length === 0) {
     throw new ExtractSignalsError("extract-signals needs a session reference");
@@ -839,6 +844,7 @@ export function commitExtractedSignals(
         {
           ...(targetDir !== undefined ? { targetDir } : {}),
           platformDirsEnv: opts.platformDirsEnv,
+          readDeviceId: opts.readDeviceId,
           policy: opts.policy,
           warn: opts.warn,
         },

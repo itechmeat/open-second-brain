@@ -216,6 +216,9 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
   }
   let result;
   try {
+    // Only an apply recompiles or archives, so only it loads those operations.
+    const { archivePage, executeRecompile, planRecompile } =
+      await import("../../../core/brain/recompile.ts");
     result = await applyHygienePlan(vault, plan, {
       policy: {
         ...(await openRulePolicy()),
@@ -223,6 +226,9 @@ export async function cmdBrainHygiene(argv: string[]): Promise<number> {
         ...(await hygieneApplyOperations()),
       },
       snapshotGate: oneRecoveryPointGate(() => ({ configPath: config })),
+      archivePage,
+      executeRecompile,
+      planRecompile,
       configPath: config,
       dryRun: Boolean(flags["dry-run"]),
       platformDirsEnv: processDirsEnv(),

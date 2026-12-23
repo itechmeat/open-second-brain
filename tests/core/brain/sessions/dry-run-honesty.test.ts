@@ -10,7 +10,7 @@
 
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,6 +73,7 @@ describe("a dry run reports what it would have written", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.write_mode).toBe(IMPORT_WRITE_MODE.dryRun);
     expect(result.signals_created).toBe(0);
@@ -90,6 +91,7 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(real.write_mode).toBe(IMPORT_WRITE_MODE.applied);
     expect(real.signals_created).toBe(0);
@@ -103,6 +105,7 @@ describe("a dry run reports what it would have written", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     // The pair the defect collapsed: same created count, different runs.
     expect(rehearsal.signals_created).toBe(real.signals_created);
@@ -120,6 +123,7 @@ describe("a dry run reports what it would have written", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const applied = await importSession(tmp, path, {
       policy: testRulePolicy,
@@ -128,6 +132,7 @@ describe("a dry run reports what it would have written", () => {
       agent: "@t",
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(applied.signals_created).toBe(rehearsal.signals_withheld);
     expect(applied.signals_withheld).toBe(0);
@@ -144,6 +149,7 @@ describe("a dry run reports what it would have written", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(rehearsal.signals_withheld).toBe(1);
     expect(rehearsal.signals_deduped).toBe(1);
@@ -164,6 +170,7 @@ describe("extracted facts are forecast the same way", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     const empty = await importSession(tmp, writeSessionFile("nofacts.jsonl", ["ok"]), {
       policy: testRulePolicy,
@@ -173,6 +180,7 @@ describe("extracted facts are forecast the same way", () => {
       dryRun: true,
       now: NOW,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(rehearsal.facts_extracted).toBe(0);
     expect(empty.facts_extracted).toBe(0);

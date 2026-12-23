@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 /**
  * The two shipped dream capabilities reach an operator (no-dead-ends,
  * phase 3, item 1).
@@ -95,7 +95,7 @@ function seedPromotion(topic = "operator-surface"): void {
         slug: `op${i}`,
         scope: "writing",
       },
-      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
     );
   }
 }

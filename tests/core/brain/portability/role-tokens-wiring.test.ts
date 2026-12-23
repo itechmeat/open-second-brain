@@ -1,4 +1,4 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../../src/core/config.ts";
 /**
  * Vault-map wiring (Vault portability suite, Feature 3, Task 8).
  *
@@ -85,6 +85,7 @@ describe("scan-inline token resolution", () => {
     const res = await scanInline(vault, {
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
       skillProposals: DECLARED_SKILL_PROPOSALS,
       agent: "test",
       paths: ["{{projects}}"],

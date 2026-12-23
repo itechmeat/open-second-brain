@@ -8,7 +8,7 @@
  */
 
 import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   existsSync,
@@ -143,6 +143,7 @@ describe("session import externalizes before the row is written", () => {
       recallSessionId: "payload-session",
       format: "claude",
       platformDirsEnv: processDirsEnv(),
+      readDeviceId,
     });
     expect(result.recall_turns_imported).toBe(1);
 

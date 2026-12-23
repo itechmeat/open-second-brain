@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { readDeviceId } from "../../src/core/config.ts";
 import { collectAttestationManifest } from "../../src/core/audit/attestation/digest.ts";
 import {
   attestationsDir,
@@ -199,7 +200,7 @@ describe("brain_dream", () => {
           slug: `device-path-${i}`,
           scope: "coding",
         },
-        { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+        { policy: testRulePolicy, platformDirsEnv: processDirsEnv(), readDeviceId },
       );
     }
   }

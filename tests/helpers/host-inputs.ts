@@ -1,12 +1,12 @@
 /**
  * The host inputs entry code supplies to portable code, for tests that call
  * that code directly: the owner protection of the custody files, the
- * platform directories of this process and, for a doctor pass, the search
+ * platform directories and the device id of this process and, for a doctor pass, the search
  * index stamp the attestation manifest reads. Each call reads the process
  * afresh, so a test that changes the environment sees its change.
  */
 
-import { defaultConfigPath } from "../../src/core/config.ts";
+import { defaultConfigPath, readDeviceId } from "../../src/core/config.ts";
 import { resolveNamedSecret } from "../../src/core/brain/secrets/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -18,6 +18,7 @@ export function host(): {
   readonly protectToOwner: typeof restrictToOwner;
   readonly platformDirsEnv: ReturnType<typeof processDirsEnv>;
   readonly markSource: ReturnType<typeof processDirsEnv>;
+  readonly readDeviceId: typeof readDeviceId;
   readonly env: NodeJS.ProcessEnv;
   readonly thresholdsPath: string;
   readonly resolveSecret: typeof resolveNamedSecret;
@@ -27,6 +28,7 @@ export function host(): {
     protectToOwner: restrictToOwner,
     platformDirsEnv,
     markSource: platformDirsEnv,
+    readDeviceId,
     env: process.env,
     thresholdsPath: decisionThresholdsPathFor(process.env, defaultConfigPath()),
     resolveSecret: resolveNamedSecret,
