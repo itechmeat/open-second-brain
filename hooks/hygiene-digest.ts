@@ -61,7 +61,8 @@ import { defaultConfigPath } from "../src/core/config.ts";
 import { writeSync } from "node:fs";
 
 import { resolveHygieneDigestEnabled } from "../src/core/config.ts";
-import { detectHookRuntime, summarizeTurn } from "./lib/detect.ts";
+import { summarizeTurn } from "./lib/detect.ts";
+import { detectHookRuntime } from "./lib/host-context-ceiling.ts";
 import { composeHygieneDigest } from "./lib/hygiene-digest-text.ts";
 import {
   computeHygieneDigestHash,
@@ -103,7 +104,7 @@ async function main(): Promise<void> {
   // in the synchronous hook, and only the line goes to the async
   // `stop-advisory-deliver` hook. `stop_advisory_delivery: "sync"` prints
   // it here instead, as a synchronous Stop `additionalContext`.
-  const handsOver = stopAdvisoryHandsOver(payload);
+  const handsOver = await stopAdvisoryHandsOver(payload);
   let digest: HygieneDigest | null = null;
   let handedOver = false;
   try {

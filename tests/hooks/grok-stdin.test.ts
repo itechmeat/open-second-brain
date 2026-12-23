@@ -16,7 +16,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { asHookPayload, normalizeHookPayload } from "../../hooks/lib/stdin.ts";
-import { detectHookRuntime, isArtifactToolName } from "../../hooks/lib/detect.ts";
+import { isArtifactToolName } from "../../hooks/lib/detect.ts";
+import { detectHookRuntime } from "../../hooks/lib/host-context-ceiling.ts";
 import { isContextEventName } from "../../hooks/lib/context-events.ts";
 
 const GROK_PRE_TOOL = {

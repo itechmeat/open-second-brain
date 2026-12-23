@@ -1118,7 +1118,7 @@ async function main(): Promise<void> {
   // durable write happens here, in the synchronous hook, and only the text
   // goes to the async `stop-advisory-deliver` hook - which a `claude -p`
   // teardown may kill without losing a record.
-  const handsOver = stopAdvisoryHandsOver(payload);
+  const handsOver = await stopAdvisoryHandsOver(payload);
   let text: string | null = null;
   try {
     text = checkTurn(payload, handsOver);

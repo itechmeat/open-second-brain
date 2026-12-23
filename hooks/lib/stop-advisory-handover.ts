@@ -46,7 +46,7 @@ import { join } from "node:path";
 import { resolveStopAdvisoryDelivery, resolveStopGuardrailEnabled } from "../../src/core/config.ts";
 import { atomicWriteText, sleepSync } from "../../src/core/fs-atomic.ts";
 import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
-import { detectHookRuntime } from "./detect.ts";
+import { detectHookRuntimeOnDemand } from "./detect.ts";
 import type { HookPayloadBase } from "./stdin.ts";
 
 /** The producers, in the order their advisories are joined. */
@@ -102,9 +102,9 @@ export function stopEventKey(payload: HookPayloadBase): string | null {
  * reads `sync`: the producer prints its own line, since the deliver hook
  * would fail on the same read and print nothing.
  */
-export function stopAdvisoryHandsOver(payload: HookPayloadBase): boolean {
+export async function stopAdvisoryHandsOver(payload: HookPayloadBase): Promise<boolean> {
   return (
-    detectHookRuntime(payload) === "claudecode" &&
+    (await detectHookRuntimeOnDemand(payload)) === "claudecode" &&
     deliveryOf() === "async" &&
     stopEventKey(payload) !== null
   );

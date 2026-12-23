@@ -54,6 +54,19 @@ export const INHERITED_JSON_FLAG: CliFlagManifest = Object.freeze({
   inherited: true,
 });
 
+/**
+ * The root synonym for `o2b version`. It is declared beside the inherited
+ * flag and not only handled in `main.ts` because the completion scripts
+ * and `o2b help --json` are built from the manifest: a flag the manifest
+ * never heard of is a flag no shell offers. It lies in this import-free
+ * file and not in `command-manifest.ts`, so the version forms read it
+ * without loading the registrations of every module.
+ */
+export const ROOT_VERSION_FLAG: CliFlagManifest = Object.freeze({
+  name: "version",
+  type: "boolean",
+});
+
 export function command(
   name: string,
   summary: string,

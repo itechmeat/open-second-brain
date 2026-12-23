@@ -2,7 +2,8 @@
  * The resolved load pins of every hook entry: each hook runs in a fresh
  * process against a copy of the rules-output fixture with the minimal
  * payload of its event, and its resolved `src/` files stay within the
- * figure measured on this tree.
+ * figure measured on this tree. Each figure is also held against what the
+ * hook loaded in release 2.6.4 (`tests/helpers/released-start-load.ts`).
  */
 import {
   afterAll,
@@ -22,6 +23,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { PROCESS_MARK_ENV, markedProcesses } from "../helpers/process-mark.ts";
+import { RELEASED_HOOK_LOADS } from "../helpers/released-start-load.ts";
 import {
   CONCISE_PREFERENCE_ID,
   ROUTE_NOW_ISO,
@@ -123,10 +125,10 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "recall-inject", event: "UserPromptSubmit", pin: 543, base: 543 },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 525, base: 525 },
   { name: "neighbour-updates", event: "UserPromptSubmit", pin: 558, base: 558 },
-  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 249, base: 249 },
+  { name: "counterparty-brief", event: "UserPromptSubmit", pin: 82, base: 249 },
   { name: "pulse-reply", event: "UserPromptSubmit", pin: 533, base: 533 },
-  { name: "reground-deliver", event: "UserPromptSubmit", pin: 160, base: 160 },
-  { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
+  { name: "reground-deliver", event: "UserPromptSubmit", pin: 86, base: 160 },
+  { name: "post-write-reminder", event: "PostToolUse", pin: 14, base: 84 },
   { name: "subagent-inject", event: "PostToolUse", pin: 666, base: 666 },
   {
     name: "subagent-inject",
@@ -138,9 +140,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
   },
-  { name: "pretool-orient", event: "PreToolUse", pin: 213, base: 213 },
-  { name: "pretool-host-backup", event: "PreToolUse", pin: 74, base: 74 },
-  { name: "pulse-gate", event: "PreToolUse", pin: 76, base: 76 },
+  { name: "pretool-orient", event: "PreToolUse", pin: 82, base: 213 },
+  { name: "pretool-host-backup", event: "PreToolUse", pin: 0, base: 74 },
+  { name: "pulse-gate", event: "PreToolUse", pin: 12, base: 76 },
   {
     name: "active-inject",
     event: "SessionStart",
@@ -150,14 +152,14 @@ const HOOKS: ReadonlyArray<HookPin> = [
     rendersMemory: true,
     indexed: true,
   },
-  { name: "gap-agenda", event: "SessionStart", pin: 235, base: 235 },
-  { name: "backlog-nudge", event: "SessionStart", pin: 171, base: 171 },
+  { name: "gap-agenda", event: "SessionStart", pin: 82, base: 235 },
+  { name: "backlog-nudge", event: "SessionStart", pin: 82, base: 171 },
   { name: "log-catchup", event: "SessionStart", pin: 223, base: 223 },
   { name: "view-render", event: "SessionStart", pin: 487, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 511, base: 511 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 509, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 265, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 160, base: 160 },
-  { name: "stop-advisory-deliver", event: "Stop", pin: 92, base: 92 },
+  { name: "stop-advisory-deliver", event: "Stop", pin: 82, base: 92 },
   { name: "pulse-session-end", event: "SessionEnd", pin: 525, base: 525 },
   { name: "gap-promote", event: "SessionEnd", pin: 536, base: 536 },
 ];
@@ -165,6 +167,26 @@ const HOOKS: ReadonlyArray<HookPin> = [
 const SESSION_ID = "hook-load-pin-session";
 const PROMPT = "Review the current notes.";
 const TOOL_NAME = "Write";
+
+describe("the hook pins against release 2.6.4", () => {
+  const pins = new Map(
+    HOOKS.map((h) => [h.route === undefined ? h.name : `${h.name} (${h.route})`, h.pin]),
+  );
+
+  test("the route each hook takes by default has its figure", () => {
+    const plain = HOOKS.filter((hook) => hook.route === undefined).map((hook) => hook.name);
+    expect(plain.filter((name) => RELEASED_HOOK_LOADS[name] === undefined)).toEqual([]);
+  });
+
+  for (const [label, { released, above }] of Object.entries(RELEASED_HOOK_LOADS)) {
+    test(`${label} is at or below its figure, or names why it is above`, () => {
+      const pin = pins.get(label);
+      expect(pin).toBeDefined();
+      // Both ways: a reason that is no longer needed fails too.
+      expect(pin! > released).toBe(above !== undefined);
+    });
+  }
+});
 
 let template: Fixture;
 const fresh: Fixture[] = [];
@@ -275,6 +297,8 @@ describe("the load pins of the hook entries", () => {
         expect(markedProcesses(basename(f.root))).toEqual([]);
         const files = trace.files;
         console.log(`${label} loads ${files.length} src files`);
+        const through = RELEASED_HOOK_LOADS[label]?.above?.through;
+        if (through !== undefined) expect(files).toContain(through);
         if (hook.reaches !== undefined) expect(files).toContain(hook.reaches);
         if (hook.rendersMemory === true) {
           expect(trace.stdout.trim()).not.toBe("");

@@ -122,8 +122,8 @@ import { readStandingRules } from "../src/core/rules/standing-rules.ts";
 import { ConfigReadError, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { detectHookRuntime } from "./lib/detect.ts";
 import {
+  detectHookRuntime,
   fitHostContextCut,
   HOST_CONTEXT_CEILING_CHARS,
   hostMeasureFor,

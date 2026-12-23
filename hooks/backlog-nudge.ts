@@ -30,22 +30,30 @@ import { defaultConfigPath } from "../src/core/config.ts";
  */
 
 import { resolveBacklogNudgeEnabled } from "../src/core/config.ts";
-import { isContextEventName } from "./lib/context-events.ts";
-import {
-  armProcessCeiling,
-  ceilingSafeguard,
-  resolveHookCeilingMs,
-} from "./lib/process-ceiling.ts";
-import { backlogNudgeCountMatches, writeBacklogNudgeCount } from "./lib/backlog-nudge-state.ts";
-import { asHookPayload, readHookInput } from "./lib/stdin.ts";
-import { resolveHookTarget } from "./lib/hook-vault.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF means an immediate no-op, no output.
   if (!resolveBacklogNudgeEnabled()) return;
+
+  // Loaded only past the flag, so a session start with the nudge off pays
+  // for the flag read alone.
+  const [
+    { isContextEventName },
+    { armProcessCeiling, ceilingSafeguard, resolveHookCeilingMs },
+    { backlogNudgeCountMatches, writeBacklogNudgeCount },
+    { asHookPayload, readHookInput },
+    { resolveHookTarget },
+    { fitHostContextFor },
+  ] = await Promise.all([
+    import("./lib/context-events.ts"),
+    import("./lib/process-ceiling.ts"),
+    import("./lib/backlog-nudge-state.ts"),
+    import("./lib/stdin.ts"),
+    import("./lib/hook-vault.ts"),
+    import("./lib/host-context-ceiling.ts"),
+  ]);
 
   const ceilingMs = resolveHookCeilingMs();
   const disarm = armProcessCeiling({ ceilingMs });

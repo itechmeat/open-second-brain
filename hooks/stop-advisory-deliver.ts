@@ -31,7 +31,6 @@ import {
   takeStopAdvisories,
   type StopAdvisoryProducer,
 } from "./lib/stop-advisory-handover.ts";
-import { fitHostContextFor } from "./lib/host-context-ceiling.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
 
 /** A producer's switch, off when it cannot be read. */
@@ -52,7 +51,7 @@ async function main(): Promise<void> {
     return;
   }
   if (payload.stop_hook_active === true) return;
-  if (!stopAdvisoryHandsOver(payload)) return;
+  if (!(await stopAdvisoryHandsOver(payload))) return;
 
   // Wait only for the producers that will write: a switched-off producer
   // returns before its hand-over.
@@ -67,6 +66,8 @@ async function main(): Promise<void> {
 
   const advisories = takeStopAdvisories(payload, expected);
   if (advisories.length === 0) return;
+  // Loaded here: most Stops hand nothing over.
+  const { fitHostContextFor } = await import("./lib/host-context-ceiling.ts");
   process.stdout.write(
     `${JSON.stringify({
       hookSpecificOutput: {
