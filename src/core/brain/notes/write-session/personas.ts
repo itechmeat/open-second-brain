@@ -233,7 +233,7 @@ export function setPersona(
   const fields = withHeldFields(vault, path, { kind: "persona", lens });
   if (isPrivateEntry(vault, fields, prompt)) {
     throw new PersonaError(
-      `persona ${input.slug} is private: a field added to its note names a private page, and a ` +
+      `persona ${input.slug} is private: a field added to its note carries a <private> region or names a private page, and a ` +
         "persona is read by every machine of the store; remove that field first",
     );
   }

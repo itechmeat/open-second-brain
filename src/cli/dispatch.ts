@@ -1963,6 +1963,8 @@ function givenConfigPath(argv: ReadonlyArray<string>): string | undefined {
 interface PrintedConfig {
   readonly path: string;
   readonly printed: NonNullable<CommandLineConfig["printed"]>;
+  /** The words for the file that a printed command may carry. */
+  readonly words: ReadonlyArray<string>;
 }
 
 /**
@@ -1978,11 +1980,16 @@ async function printedConfig(given: string): Promise<PrintedConfig | undefined> 
     return {
       path,
       printed: { flag: `--config ${word}`, variable: `OPEN_SECOND_BRAIN_CONFIG=${word}` },
+      words: [word],
     };
   }
   const { cmd, powershell } = windowsShellWords(path);
   // A word the two shells read differently would name another file in one of them.
-  return { path, printed: { flag: cmd === powershell ? `--config ${cmd}` : null, variable: null } };
+  return {
+    path,
+    printed: { flag: cmd === powershell ? `--config ${cmd}` : null, variable: null },
+    words: cmd === null ? [powershell] : [cmd, powershell],
+  };
 }
 
 /** A command of this product named in a line of text; `o2b mcp: ` at its start begins a message and names none. */
@@ -1995,12 +2002,11 @@ const NAMED_COMMAND = /(?<![\w./-])(?!^o2b [a-z -]+:)o2b [a-z]/u;
  * the config itself, a sentence cannot. Nothing written is changed.
  */
 async function sayingWhatACommandNeeds(
-  { path, printed }: PrintedConfig,
+  { path, printed, words }: PrintedConfig,
   run: () => Promise<number>,
 ): Promise<number> {
-  // The word a command carries, and the same word inside a JSON string.
-  const word = printed.flag?.slice("--config ".length);
-  const carried = word === undefined ? [] : [word, JSON.stringify(word).slice(1, -1)];
+  // Each word a command may carry, and the same word inside a JSON string.
+  const carried = words.flatMap((word) => [word, JSON.stringify(word).slice(1, -1)]);
   let named = false;
   const streams = [process.stdout, process.stderr] as const;
   const writes = streams.map((stream) => stream.write);
