@@ -1,4 +1,5 @@
 import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
+import "../../../core/maintenance/board-dream-work.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import { resolveLinkOutputFormat } from "../../../core/config.ts";
 import { captureReportDelta, renderReportDelta } from "../../../core/brain/report-snapshot.ts";

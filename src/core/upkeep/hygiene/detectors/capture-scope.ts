@@ -67,9 +67,6 @@ import {
 import { BRAIN_DISTILLATION_KIND } from "../../../sources/distill/distill-source.ts";
 import { BRAIN_SOURCE_KIND } from "../../../sources/ingest/ingest.ts";
 import { BRAIN_REPORT_KIND } from "../../../sources/research/research.ts";
-import { BRAIN_ENTITY_KIND } from "../../../claims/entities/types.ts";
-import { ENTITY_STATUS_SCOPE, entityStatusInScope } from "../../../claims/entities/status-scope.ts";
-import { classifyRetrievalTrust } from "../../../rules/trust/retrieval-gate.ts";
 import {
   CAPTURE_SCOPE,
   CAPTURE_SCOPE_KEY,
@@ -89,7 +86,14 @@ import {
 import { SourceTrustError, isSourceHidden } from "../../../sources/intake/source-trust.ts";
 import { sourcesSectionTargets } from "../../../sources/source-links.ts";
 import { hygieneFindingId } from "./id.ts";
+import type { HygieneScanPort } from "../../ports.ts";
 import type { HygieneFinding } from "../types.ts";
+
+/** What the detector reads of an entity page and of the trust of a page. */
+type CaptureScopePort = Pick<
+  HygieneScanPort,
+  "BRAIN_ENTITY_KIND" | "ENTITY_STATUS_SCOPE" | "classifyRetrievalTrust" | "entityStatusInScope"
+>;
 
 export const CAPTURE_SCOPE_DETECTOR_ID = "capture-scope" as const;
 
@@ -120,7 +124,6 @@ const INSPECTED_KINDS: ReadonlySet<string> = new Set([
   BRAIN_DISTILLATION_KIND,
   BRAIN_SOURCE_KIND,
   BRAIN_REPORT_KIND,
-  BRAIN_ENTITY_KIND,
 ]);
 
 function stringValue(meta: FrontmatterMap, key: string): string | null {
@@ -129,16 +132,18 @@ function stringValue(meta: FrontmatterMap, key: string): string | null {
 }
 
 /** Is this page active knowledge a default recall would serve? */
-function isRetrievableKnowledge(meta: FrontmatterMap): boolean {
+function isRetrievableKnowledge(meta: FrontmatterMap, operations: CaptureScopePort): boolean {
   const kind = stringValue(meta, KIND_KEY);
-  if (kind === null || !INSPECTED_KINDS.has(kind)) return false;
-  if (kind === BRAIN_ENTITY_KIND) {
+  const isEntity = kind === operations.BRAIN_ENTITY_KIND;
+  if (kind === null || (!isEntity && !INSPECTED_KINDS.has(kind))) return false;
+  if (isEntity) {
     const status = stringValue(meta, STATUS_KEY);
-    if (status === null || !entityStatusInScope(status, ENTITY_STATUS_SCOPE.canonical)) {
+    const { canonical } = operations.ENTITY_STATUS_SCOPE;
+    if (status === null || !operations.entityStatusInScope(status, canonical)) {
       return false;
     }
   }
-  return !classifyRetrievalTrust(meta).quarantined;
+  return !operations.classifyRetrievalTrust(meta).quarantined;
 }
 
 /** The page's cited source identities, deduplicated, in reading order. */
@@ -182,9 +187,14 @@ function isUrlOnly(vault: string, source: string, readable: Readable): boolean {
   }
 }
 
-function inspectPage(vault: string, page: string, readable: Readable): HygieneFinding | null {
+function inspectPage(
+  vault: string,
+  page: string,
+  operations: CaptureScopePort,
+  readable: Readable,
+): HygieneFinding | null {
   const [meta, body] = parseLanePage(vault, join(vault, page));
-  if (!isRetrievableKnowledge(meta)) return null;
+  if (!isRetrievableKnowledge(meta, operations)) return null;
 
   const sources = citedSources(meta, body);
   // The archive arm first, so a page failing BOTH conditions reports the
@@ -267,6 +277,7 @@ function lanePageRels(vault: string, dir: string): string[] {
  */
 export function detectCaptureScope(
   vault: string,
+  operations: CaptureScopePort,
   readable?: (rel: string) => boolean,
 ): ReadonlyArray<HygieneFinding> {
   const pages: string[] = [];
@@ -275,7 +286,7 @@ export function detectCaptureScope(
   }
   const findings: HygieneFinding[] = [];
   for (const page of pages.toSorted()) {
-    const finding = inspectPage(vault, page, readable);
+    const finding = inspectPage(vault, page, operations, readable);
     if (finding !== null) findings.push(finding);
   }
   return Object.freeze(findings);

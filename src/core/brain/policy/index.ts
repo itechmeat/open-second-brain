@@ -25,11 +25,13 @@ export type {
   PolicyBindingGroup,
   PolicyBoardSettingsGroup,
   PolicyCheckpointGroup,
+  PolicyDiagnosticSettingsGroup,
   PolicyGroupName,
   PolicyGroupsOf,
   PolicyScopeGroup,
   PolicySettingReadsGroup,
   PolicyDreamSettingsGroup,
+  PolicyUpkeepSettingsGroup,
   RulePolicyPort,
 } from "./open.ts";
 export type { InspectResult, VaultScope } from "./vault-scope/index.ts";

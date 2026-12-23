@@ -205,7 +205,7 @@ const NOTE_CONTENT_PRODUCERS: ReadonlyArray<ProducerRule> = Object.freeze([
   // walk with `MAINTENANCE_LANE_REACH` and both hand paths and titles to
   // an MCP caller, so neither was counted in the denominator the
   // operator-facing honesty line reports.
-  { specifierIncludes: "/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
+  { specifierIncludes: "/upkeep/hygiene/scan.ts", identifiers: ["runHygieneScan"] },
   { specifierIncludes: "/skill-page-drafts.ts", identifiers: ["planSkillPageDrafts"] },
   { specifierIncludes: "/search/search.ts", identifiers: ["search"] },
   { specifierIncludes: "/search/search-config.ts", identifiers: ["search", "expandHit"] },
@@ -408,6 +408,7 @@ const SEARCH_DOOR = doorOf("search", "openSearch");
 const BOARD_DOOR = doorOf("board", "openBoard");
 const DREAM_DOOR = doorOf("dream", "openDream");
 const TOPICS_DOOR = doorOf("topics", "openTopics");
+const UPKEEP_DOOR = doorOf("upkeep", "openUpkeep");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -420,6 +421,7 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   BOARD_DOOR,
   DREAM_DOOR,
   TOPICS_DOOR,
+  UPKEEP_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
@@ -1046,12 +1048,14 @@ const CLAIMS_HANDLE = handleTextOf(CLAIMS_DOOR, "ledger", "tensions");
 const NOTES_HANDLE = handleTextOf(NOTES_DOOR, "scaffold", "advisories");
 const PORTABILITY_HANDLE = handleTextOf(PORTABILITY_DOOR, "sources", "okf");
 const LINK_GRAPH_HANDLE = handleTextOf(LINK_GRAPH_DOOR, "backlinks", "bridges");
+const UPKEEP_HANDLE = handleTextOf(UPKEEP_DOOR, "pageLint", "hygieneScan");
 const HANDLES: ReadonlyArray<HandleText> = [
   RULES_HANDLE,
   CLAIMS_HANDLE,
   NOTES_HANDLE,
   PORTABILITY_HANDLE,
   LINK_GRAPH_HANDLE,
+  UPKEEP_HANDLE,
 ];
 
 /**

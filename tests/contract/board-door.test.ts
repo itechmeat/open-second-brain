@@ -58,11 +58,10 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
   "src/core/pages/html-state.ts": ["board-pages.ts", "read.ts", "show-answer.ts"],
   "src/core/pages/opener.ts": ["machine-settings.ts"],
   "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
-  "src/core/upkeep/maintenance/board-dream-work.ts": [
+  "src/core/maintenance/board-dream-work.ts": [
     "board-candidates-operation.ts",
     "board-questions-operations.ts",
   ],
-  "src/core/upkeep/maintenance/dream-pass-steps.ts": ["dream-step.ts"],
 };
 
 /** Each import or re-export of a file that keeps a value, as the file it names. */

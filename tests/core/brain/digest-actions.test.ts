@@ -30,11 +30,11 @@ let failDedup = false;
 
 mock.module("../../../src/core/upkeep/page-dedup.ts", () => ({
   ...pageDedupModule,
-  findDuplicateCandidates: (vault: string) => {
+  findDuplicateCandidates: (...args: Parameters<typeof realFindDuplicateCandidates>) => {
     // The raised message carries a host path, as a real refusal's does.
     if (failDedup)
-      throw new Error(`the dedup scan refused: ${join(vault, "Brain", "preferences")}`);
-    return realFindDuplicateCandidates(vault);
+      throw new Error(`the dedup scan refused: ${join(args[0], "Brain", "preferences")}`);
+    return realFindDuplicateCandidates(...args);
   },
 }));
 

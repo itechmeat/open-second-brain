@@ -38,6 +38,12 @@ export interface BoardDreamLogsGroup extends Pick<
   "readBoardDreamLogs"
 > {}
 
+/** The passStep operation group: the part of the board in a pass of the dream. */
+export interface BoardPassStepGroup extends Pick<
+  typeof import("./dream-step.ts"),
+  "boardDreamPassStep"
+> {}
+
 /** The session operation group. */
 export interface BoardSessionGroup
   extends
@@ -96,6 +102,7 @@ export interface BoardGroups {
   readonly project: BoardProjectGroup;
   readonly export: BoardExportGroup;
   readonly dreamLogs: BoardDreamLogsGroup;
+  readonly passStep: BoardPassStepGroup;
   readonly session: BoardSessionGroup;
   readonly quotes: BoardQuotesGroup;
   readonly settings: BoardSettingsGroup;
@@ -120,6 +127,7 @@ export interface BoardHandle {
   project(): Promise<BoardProjectGroup>;
   export(): Promise<BoardExportGroup>;
   dreamLogs(): Promise<BoardDreamLogsGroup>;
+  passStep(): Promise<BoardPassStepGroup>;
   session(): Promise<BoardSessionGroup>;
   quotes(): Promise<BoardQuotesGroup>;
   settings(): Promise<BoardSettingsGroup>;
@@ -162,6 +170,12 @@ export function openBoard(): BoardHandle {
       const dreamReads = await import("./dream-reads.ts");
       return {
         readBoardDreamLogs: dreamReads.readBoardDreamLogs,
+      };
+    },
+    async passStep(): Promise<BoardPassStepGroup> {
+      const dreamStep = await import("./dream-step.ts");
+      return {
+        boardDreamPassStep: dreamStep.boardDreamPassStep,
       };
     },
     async session(): Promise<BoardSessionGroup> {

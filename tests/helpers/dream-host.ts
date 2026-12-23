@@ -2,10 +2,13 @@
 import { testTopicStep } from "./topic-operations.ts";
 import { DREAM_GROUPS } from "./view-ports.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import type { DreamHost } from "../../src/core/dream/dream-types.ts";
 import { TEST_BOARD } from "./board-dream.ts";
-import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
+
+const { dreamPassHost } = await openUpkeep().dreamSteps();
 
 export function testDreamHost(own: Partial<DreamHost> = {}): DreamHost {
   return {
@@ -17,6 +20,7 @@ export function testDreamHost(own: Partial<DreamHost> = {}): DreamHost {
       null,
       DREAM_GROUPS,
       testTopicStep,
+      collectBetweenSteps,
     ),
     ...own,
   };

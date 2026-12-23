@@ -35,6 +35,8 @@ import {
   SKILL_REWRITE_MODE_ENV_KEY,
   skillRewriteModeFrom,
   ViewTargetError,
+  BrainConfigError,
+  requireOwnerProtection,
 } from "./paths/index.ts";
 import type {
   ConfigPathEnv,
@@ -42,8 +44,8 @@ import type {
   SkillRewriteMode,
   ViewTarget,
   ViewTargetHost,
+  OwnerProtection,
 } from "./paths/index.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./brain/secrets/owner-protection.ts";
 
 export {
   UnsupportedPlatformError,
@@ -54,7 +56,6 @@ export { ConfigReadError } from "./paths/index.ts";
 import { ConfigReadError } from "./paths/index.ts";
 export type { ConfigPathEnv };
 import { parseBrainYaml } from "./brain/yaml-parse.ts";
-import { BrainConfigError } from "./brain/policy/errors.ts";
 import { BRAIN_CONFIG_FILE, BRAIN_ROOT_REL } from "./brain/path-constants.ts";
 import { isWikiLinkFormat, WIKI_LINK_FORMATS, type WikiLinkFormat } from "./text/index.ts";
 import type { LinkOutputFormat } from "./brain/wikilink.ts";

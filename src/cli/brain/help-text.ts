@@ -18,7 +18,7 @@
 
 import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
 import {
   RECALL_TELEMETRY_MODES,

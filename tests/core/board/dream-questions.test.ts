@@ -370,7 +370,7 @@ describe("no threshold of the planner in the board's questions (14.1e)", () => {
     const dir = join(import.meta.dir, "..", "..", "..", "src", "core");
     const planner = /from\s+"(?:\.\.\/)+topics\/(?:plan|planning|candidates|plan-outcome)\.ts"/u;
     for (const name of [
-      "upkeep/maintenance/board-dream-work.ts",
+      "maintenance/board-dream-work.ts",
       "board/route-candidates.ts",
       "board/board-questions-operations.ts",
     ]) {

@@ -6,7 +6,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * is a row that no longer describes the resolver it claims to describe.
  * The binding block below is the guard against exactly that: a row whose
  * owning resolver is EXPORTED is compared against it, so a rename inside
- * `brain/paths.ts` or `search/paths.ts` fails here rather than printing a
+ * `brain/paths.ts` or `store/index-location.ts` fails here rather than printing a
  * path nothing writes, and a row whose resolver is PRIVATE is bound by
  * driving the module's own exported writer against a temporary vault and
  * asking whether the artifact landed where the row says it does.
@@ -119,7 +119,7 @@ import { tuningPath } from "../../../src/core/search/tuning-store.ts";
 import { activationDir } from "../../../src/core/search/activation/store.ts";
 import { providerRegistryPath } from "../../../src/core/search/embeddings/registry.ts";
 import { rerankRegistryPath } from "../../../src/core/search/rerank/registry.ts";
-import { resolveIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveIndexPath } from "../../../src/core/store/index-location.ts";
 import { sessionFocusPath } from "../../../src/core/search/session-focus.ts";
 import { acquireWriterLockSync } from "../../../src/core/search/store/writer-lock.ts";
 import type { ResolvedSearchConfig } from "../../../src/core/search/types.ts";
@@ -146,6 +146,7 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -490,7 +491,10 @@ const DRIVEN_BINDINGS: ReadonlyArray<DrivenBinding> = Object.freeze([
       const log = brainDirs(vault).log;
       mkdirSync(log, { recursive: true });
       writeFileSync(join(log, "watchdog"), "not a directory", "utf8");
-      return runBrainWatchdog(vault, defaultConfigPath()).audit_path;
+      return runBrainWatchdog(vault, defaultConfigPath(), {
+        policy: settingsPort,
+        ...machinePlaces(),
+      }).audit_path;
     },
     artifact: (derived) => derived,
   },

@@ -3,13 +3,13 @@
  * start a pass themselves.
  */
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
-import { openDreamPassGroups } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../src/core/store-migration/auto-transition.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "./pulse-operations.ts";
 
 /** The groups a dream pass runs, opened as its entry opens them. */
-export const DREAM_GROUPS = await openDreamPassGroups();
+export const DREAM_GROUPS = await (await openUpkeep().dreamSteps()).openDreamPassGroups();
 
 /** The rule operations of a render and of the step of a dream pass. */
 export const VIEW_RULES = DREAM_GROUPS.rules;

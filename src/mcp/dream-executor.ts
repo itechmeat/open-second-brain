@@ -712,7 +712,7 @@ export async function serveDreamExecutor(
   const topics = await openTopics().groups("work", "fold", "reads");
   await topics.registerTopicWork();
   const { foldTopics, readTopicsOf } = topics;
-  await import("../core/upkeep/maintenance/board-dream-work.ts");
+  await import("../core/maintenance/board-dream-work.ts");
   serving.registerAgentCheckWork();
   const dream: DreamExecutorGroup = {
     openDreamOwnerStore: serving.openDreamOwnerStore,

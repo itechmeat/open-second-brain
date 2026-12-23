@@ -53,13 +53,13 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "dream", "list"], exitCode: 0, pass: true, pin: 721, base: 829 },
   { args: ["brain", "dream", "stage"], exitCode: 0, pass: true, pin: 721, base: 829 },
   // A flag the command does not know: refused before the pass is loaded.
-  { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 578, base: 809 },
+  { args: ["brain", "dream", "--list-staged"], exitCode: 1, pin: 525, base: 809 },
   { args: ["dream", "run"], exitCode: 0, pass: true, pin: 790, base: 824 },
-  { args: ["dream", "status"], exitCode: 0, pin: 613, base: 804 },
-  { args: ["dream", "owner"], exitCode: 0, pin: 612, base: 804 },
-  { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 587, base: 795 },
-  { args: ["dream", "queue"], exitCode: 0, pin: 605, base: 804 },
-  { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 582, base: 795 },
+  { args: ["dream", "status"], exitCode: 0, pin: 558, base: 804 },
+  { args: ["dream", "owner"], exitCode: 0, pin: 557, base: 804 },
+  { args: ["dream", "owner", "--here", "--agent", "route-pin"], exitCode: 0, pin: 536, base: 795 },
+  { args: ["dream", "queue"], exitCode: 0, pin: 550, base: 804 },
+  { args: ["dream", "agent"], exitCode: 0, vault: false, pin: 526, base: 795 },
   {
     args: ["brain", "reject", "--id", CONCISE_PREFERENCE_ID, "--reason", "x"],
     exitCode: 0,
@@ -71,7 +71,7 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "summary"], exitCode: 0, pass: true, pin: 972, base: 1003 },
   { args: ["brain", "doctor"], exitCode: 0, pin: 969, base: 993 },
   { args: ["brain", "status"], exitCode: 0, pass: true, pin: 1008, base: 1038 },
-  { args: ["brain", "maintenance", "status"], exitCode: 0, pin: 625, base: 860 },
+  { args: ["brain", "maintenance", "status"], exitCode: 0, opens: false, pin: 502, base: 860 },
   { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 340, base: 409 },
   { args: ["brain", "health"], exitCode: 0, pin: 927, base: 958 },
   // The store exists already: refused after the group of a creation is loaded.

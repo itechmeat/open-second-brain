@@ -47,14 +47,10 @@ import {
   viewRenderPulse,
 } from "../../core/maintenance/pulse-operations.ts";
 import type { BoardPageStep } from "../../core/pulse/index.ts";
-import "../../core/upkeep/maintenance/board-dream-work.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { resolveVault, defaultConfigPath, machinePlace } from "../../core/config.ts";
-import {
-  boardDreamInputs,
-  dreamPassHost,
-  openDreamPassGroups,
-} from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import { isLockContention, withBackgroundLockWait } from "../../core/store/local-lock.ts";
 import {
@@ -446,17 +442,31 @@ async function runOnePass(
   // front door writes to the work queue already.
   const operations = await dream.loadDreamOperations();
   const pass = await openDream().pass();
-  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const { readBoardDreamLogs } = await openBoard().dreamLogs();
   const topics = await openTopics().groups("questions", "step");
   const topicOperations = await topics.loadTopicPassOperations();
   const topicStep = topics.topicDreamPassStep(topicOperations);
+  const { boardDreamInputs, dreamPassHost, openDreamPassGroups } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
+  const board = await boardDreamInputs(BOARD_HOST, await boardStoreSource(place.configPath));
   const policy = await openRulePolicy();
   const opened = await openDreamPassGroups();
   const pulse = await viewRenderPulse();
   const viewBoard = await viewRenderBoard();
   const hostWith = (boardPage: BoardPageStep | null): DreamHost =>
-    dreamPassHost(board, pulse, viewBoard, VIEW_PASS_HOST, boardPage, opened, topicStep);
+    dreamPassHost(
+      board,
+      pulse,
+      viewBoard,
+      VIEW_PASS_HOST,
+      boardPage,
+      opened,
+      topicStep,
+      collectBetweenSteps,
+    );
   pass.requireDreamPass({ operations, place, host: hostWith(null) }, "dream run");
   // One deadline for the whole run: the safeguard starts before the
   // model work, which spends the deadline first, never more than its own

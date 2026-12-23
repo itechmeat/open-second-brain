@@ -8,11 +8,12 @@
  * registers the topic operations. The fold of the shared queue reads an
  * item's traits from the registry and folds an operation this process never
  * registered with the default `cancel` predecessor instead of its own
- * `release`, so every reader of the queue imports this module: the dream
- * pass, the agent executor, the status view, the MCP dream executor, and
- * the command and tool entries that read the queue for their topics. It
- * stands outside the board because it is where the board and the registry
- * of the dream meet: the board imports no value of the dream. What the
+ * `release`, so every entry that reads the queue imports this module: the
+ * commands and tools of the dream, the maintenance lane, the digest and the
+ * topics, the agent executor and the MCP dream executor. It is host code,
+ * because it is where the board and the registry of the dream meet: the
+ * board imports no value of the dream, and the upkeep takes the
+ * registration from its caller (`boardDreamInputs` refuses without it). What the
  * operations read of the topics comes with the queue an item is reread,
  * served or applied in (`boardTopics` of its context).
  *
@@ -22,9 +23,9 @@
  * again (design D8 "One terminal path").
  */
 
-import { registerDreamWorkOperation } from "../../dream/queue/operations.ts";
-import { boardCandidatesOperation } from "../../board/board-candidates-operation.ts";
-import { boardRouteOperation, boardSameOperation } from "../../board/board-questions-operations.ts";
+import { registerDreamWorkOperation } from "../dream/queue/operations.ts";
+import { boardCandidatesOperation } from "../board/board-candidates-operation.ts";
+import { boardRouteOperation, boardSameOperation } from "../board/board-questions-operations.ts";
 
 /** The prefix of the terminal effect of a board item whose answer cannot be applied. */
 export const BOARD_APPLY_REJECTED = "rejected:";

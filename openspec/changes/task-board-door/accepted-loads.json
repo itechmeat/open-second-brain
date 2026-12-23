@@ -8,46 +8,46 @@
   ],
   "src/cli/brain/verbs/digest.ts": [
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/doctor.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/dream.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/health.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/maintenance.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
   "src/cli/brain/verbs/morning-brief.ts": ["src/core/maintenance/board-store.ts"],
-  "src/cli/brain/verbs/note.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
+  "src/cli/brain/verbs/note.ts": ["src/core/maintenance/board-dream-work.ts"],
   "src/cli/brain/verbs/session-hook.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/temporal-weekly.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/brain/verbs/today.ts": ["src/core/maintenance/board-store.ts"],
   "src/cli/dream/owner.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
-  "src/cli/topic.ts": ["src/core/upkeep/maintenance/board-dream-work.ts"],
+  "src/cli/topic.ts": ["src/core/maintenance/board-dream-work.ts"],
   "src/core/pages/html-state.ts": ["src/core/board/open.ts"],
   "src/mcp/dream-executor.ts": ["src/core/project-history/git/reader.ts"],
   "src/mcp/index.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
   "src/mcp/server.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ],
   "src/mcp/tools.ts": [
     "src/core/board/open.ts",
     "src/core/maintenance/board-store.ts",
-    "src/core/upkeep/maintenance/board-dream-work.ts"
+    "src/core/maintenance/board-dream-work.ts"
   ]
 }

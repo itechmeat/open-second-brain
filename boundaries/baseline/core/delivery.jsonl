@@ -28,6 +28,7 @@
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/brain/secrets/owner-protection.ts"}
 {"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/rules/preferences-collect.ts"}
+{"rule":"D1","file":"src/core/delivery/anticipatory-cache.ts","target":"src/core/upkeep/hygiene/session-recall-search.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/memory-page-records.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/preference-provenance.ts"}
 {"rule":"D1","file":"src/core/delivery/attention-flows.ts","target":"src/core/rules/preference.ts"}
@@ -59,7 +60,10 @@
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/most-applied.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/rules/preferences-collect.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/upkeep/lint-consolidate.ts"}
+{"rule":"D1","file":"src/core/delivery/digest-collect.ts","target":"src/core/upkeep/maintenance/collect.ts"}
 {"rule":"D1","file":"src/core/delivery/digest.ts","target":"src/core/board/dream-step.ts"}
+{"rule":"D1","file":"src/core/delivery/digest.ts","target":"src/core/upkeep/maintenance/collect.ts"}
 {"rule":"D1","file":"src/core/delivery/inject-governor.ts","target":"src/core/dream/decay.ts"}
 {"rule":"D1","file":"src/core/delivery/navmap.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"src/core/delivery/navmap.ts","target":"src/core/brain/secrets/owner-protection.ts"}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { buildForgetPlan } from "../../../src/core/upkeep/governance/forget-plan.ts";
 import { PayloadRegistry } from "../../../src/core/brain/payload-registry.ts";
+import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
 
@@ -34,7 +35,7 @@ describe("buildForgetPlan", () => {
       "---\nid: archived-note\n---\n\nsource: session-a#turn-1\n",
     );
 
-    const plan = buildForgetPlan(vault, { source: "session-a" });
+    const plan = buildForgetPlan(vault, { operations: testRulePolicy, source: "session-a" });
 
     expect(plan.mode).toBe("dry-run");
     expect(plan.source).toBe("session-a");

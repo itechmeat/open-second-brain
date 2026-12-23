@@ -28,7 +28,7 @@ import {
 } from "../../store/constants.ts";
 import { isReadableDeviceDir, isShardFileName } from "../../store/shard-list.ts";
 import { LEDGER_NAME_RE, partitionDir } from "../../store/store-paths.ts";
-import type { IndexedStore } from "./location.ts";
+import type { IndexedStore } from "../../store/index-location.ts";
 
 /** A listing taken this close to its directory's mtime is re-taken next time. */
 export const RACY_LISTING_MS = RACY_WINDOW_MS;

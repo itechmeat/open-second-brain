@@ -4,6 +4,7 @@ import { testTopicStep } from "./topic-operations.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { testPlace } from "./dream-place.ts";
@@ -45,6 +46,7 @@ export function dream(
             loadedBoardPageStep(),
             DREAM_GROUPS,
             testTopicStep,
+            collectBetweenSteps,
           )),
   );
 }

@@ -11,9 +11,9 @@
  * and `computeTokenFootprint` outputs upstream.
  */
 
-import type { ActionItem } from "../../rules/trust/maintenance-action.ts";
+import type { ActionItem } from "../../rules/index.ts";
 
-export type { ActionCategory, ActionItem } from "../../rules/trust/maintenance-action.ts";
+export type { ActionCategory, ActionItem } from "../../rules/index.ts";
 
 export interface ActionInputs {
   readonly dedupCandidates?: ReadonlyArray<{

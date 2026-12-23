@@ -311,7 +311,7 @@ const UNGUARDED_WITH_REASON: Readonly<Record<string, string>> = Object.freeze({
     "writes the content repairs journal, backoff and state records in the store's device-local repairs folder, outside every vault.",
   "src/core/repairs/runner.ts":
     "moves conflicting device-local files into the repairs attic and writes repair state and journal records in the device-local repairs folder; store records go through guarded store writes.",
-  "src/core/search/brain-store/location.ts":
+  "src/core/store/index-location.ts":
     "records the last store root read for a vault in the store's device state directory, outside every vault.",
   "src/core/search/brain-store/prefix-hash.ts":
     "never writes. It opens a store shard read-only and samples its head and tail bytes for a prefix hash.",
@@ -579,7 +579,7 @@ const MIGRATION_GATE_FOR_UNGUARDED: Readonly<Record<string, string>> = Object.fr
   "src/core/repairs/local-state.ts": "writes only device-local repairs state outside the vault",
   "src/core/repairs/runner.ts":
     "writes only device-local repairs state; store records go through storeWrite",
-  "src/core/search/brain-store/location.ts": "writes only store device state outside the vault",
+  "src/core/store/index-location.ts": "writes only store device state outside the vault",
   "src/core/search/brain-store/prefix-hash.ts": "never writes; its open is read-only",
   "src/core/search/build-progress.ts": "writes search index machine state outside the Brain tree",
   "src/core/search/freshen.ts": "writes search index machine state outside the Brain tree",

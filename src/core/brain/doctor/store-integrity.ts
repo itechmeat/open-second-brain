@@ -36,7 +36,7 @@ import { brainDirs, prefAuditDir } from "../paths.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
 import { BRAIN_CONFIG_TARGET } from "../../claims/schema-mutate.ts";
 import { schemaMutationAuditDir } from "../../claims/schema-integrity.ts";
-import { watchdogFallbackAuditDir } from "../../upkeep/watchdog.ts";
+import { watchdogFallbackAuditDir } from "../../audit/attestation/store-facts.ts";
 import type { DoctorCheck } from "./check.ts";
 import type { DoctorUncertainEntry } from "./report.ts";
 import {

@@ -8,6 +8,7 @@ import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
 import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
 import { testPlace } from "./dream-place.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
+import { laneTaskPorts } from "./upkeep-ports.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
 import { runDueDreamDay, type DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
@@ -20,6 +21,7 @@ import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { testBoard } from "./board-dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
@@ -83,7 +85,11 @@ export function dreamDayCheck(
 export function buildLaneTasks(
   options: Omit<
     lane.LaneTaskBuildOptions,
-    "o2bCommand" | "boardHost" | "boardSource" | "dreamHost"
+    | "o2bCommand"
+    | "boardHost"
+    | "boardSource"
+    | "dreamHost"
+    | keyof ReturnType<typeof laneTaskPorts>
   > & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
     boardHost?: lane.LaneTaskBuildOptions["boardHost"];
@@ -92,6 +98,7 @@ export function buildLaneTasks(
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks(
     {
+      ...laneTaskPorts(options.configPath),
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,
@@ -106,6 +113,7 @@ export function buildLaneTasks(
             null,
             DREAM_GROUPS,
             testTopicStep,
+            collectBetweenSteps,
           ),
         load: async () =>
           dreamPassHost(
@@ -116,6 +124,7 @@ export function buildLaneTasks(
             loadedBoardPageStep(),
             DREAM_GROUPS,
             testTopicStep,
+            collectBetweenSteps,
           ),
       },
     },

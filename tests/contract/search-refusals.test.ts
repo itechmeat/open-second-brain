@@ -23,7 +23,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../src/core/runtime/
 import { addProviderProfile } from "../../src/core/search/embeddings/registry.ts";
 import { SearchError } from "../../src/core/search/types.ts";
 import { attestationIndexStamp } from "../helpers/host-inputs.ts";
-import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../helpers/doctor-policy.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { makeChunkHoldsCheck } from "../../src/core/brain/doctor/chunk-holds-check.ts";
 import { makeEmbeddingSunsetCheck } from "../../src/core/brain/doctor/embedding-sunset-check.ts";
@@ -58,11 +58,13 @@ import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures
 import { searchOperations, stampReads, walkScope } from "../helpers/search-ports.ts";
 import { searchMembers } from "../helpers/search-members.ts";
 import { SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
-import { operatorSummaryMaintenance } from "../../src/core/upkeep/maintenance/collect.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
+import { snapshotHygieneScan, hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 const { buildOperatorSummary, storePagesIn } = await openRules().groups("pages", "trust");
 const { autoCloseRecalledGaps, emitRecallTelemetry, promoteGapsToTasks, Store } =
   await openSearch().groups("gaps", "recallTelemetry", "store");
+const { operatorSummaryMaintenance } = await openUpkeep().actions();
 const host = { protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() };
 
 let env: ReturnType<typeof createTempVault>;
@@ -477,6 +479,7 @@ const PLACES: ReadonlyArray<Place> = [
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>
       buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         ...host,
         policy: testRulePolicy,
         searchOperations: failingPort(error),
@@ -491,6 +494,7 @@ const PLACES: ReadonlyArray<Place> = [
     prepare: async () => bootstrapBrain(env.vault),
     call: (error) =>
       buildOperatorSnapshot(env.vault, {
+        hygieneScan: snapshotHygieneScan,
         ...host,
         policy: testRulePolicy,
         searchOperations,
@@ -500,6 +504,23 @@ const PLACES: ReadonlyArray<Place> = [
         configPath,
       } as never),
     absorbed: (answer: unknown) => expect(JSON.stringify(answer)).toContain("doctor probe failed"),
+  },
+  {
+    name: "the hygiene scan of an operator snapshot",
+    prepare: async () => bootstrapBrain(env.vault),
+    call: (error) =>
+      buildOperatorSnapshot(env.vault, {
+        hygieneScan: () => {
+          throw error;
+        },
+        ...host,
+        policy: testRulePolicy,
+        searchOperations,
+        doctorPass: () => runStoreSideDoctor(doctorOptions()),
+        configPath,
+      } as never),
+    absorbed: (answer: unknown) =>
+      expect(JSON.stringify(answer)).toContain("hygiene scan failed to run"),
   },
   {
     name: "the doctor pass of an operator summary",
@@ -601,7 +622,11 @@ const PLACES: ReadonlyArray<Place> = [
   {
     name: "the duplicate rules",
     call: (error) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: failingPort(error) }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: failingPort(error) },
+        configPath,
+      ),
     absorbed: (answer: { method: string }) => expect(answer.method).toBe("lexical"),
   },
   {
@@ -684,7 +709,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/brain/session-checkpoint.ts": 1,
   "src/core/brain/session-lifecycle.ts": 2,
   "src/core/brain/surprisal.ts": 1,
-  "src/core/brain/temporal/operator-snapshot.ts": 2,
+  "src/core/brain/temporal/operator-snapshot.ts": 4,
   "src/core/commitments/triggers/scan.ts": 1,
   "src/core/delivery/anticipatory-cache.ts": 1,
   "src/core/delivery/store-status.ts": 1,
@@ -720,9 +745,23 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/topics/decide-auto.ts": 2,
   "src/core/topics/planning.ts": 2,
   "src/core/topics/verdicts.ts": 1,
-  "src/core/upkeep/hygiene/detectors/dedup.ts": 1,
+  "src/core/upkeep/hygiene/apply.ts": 1,
+  "src/core/upkeep/hygiene/dedup-verdicts.ts": 2,
+  "src/core/upkeep/hygiene/detectors/dedup.ts": 2,
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
+  "src/core/upkeep/hygiene/detectors/usefulness.ts": 1,
+  "src/core/upkeep/hygiene/members-at-reach.ts": 1,
+  "src/core/upkeep/hygiene/scan.ts": 2,
+  "src/core/upkeep/lint-consolidate.ts": 2,
+  "src/core/upkeep/maintenance/collect.ts": 1,
   "src/core/upkeep/maintenance/lane.ts": 1,
+  "src/core/upkeep/maintenance/relink-anchors-task.ts": 2,
+  "src/core/upkeep/page-dedup.ts": 1,
+  "src/core/upkeep/page-lint-widening.ts": 1,
+  "src/core/upkeep/page-lint.ts": 2,
+  "src/core/upkeep/stale-dependency.ts": 2,
+  "src/core/upkeep/storage/gate-config.ts": 2,
+  "src/core/upkeep/vitals.ts": 2,
   "src/mcp/brain/brief-view-tools.ts": 1,
   "src/mcp/brain/context-active-tools.ts": 1,
   "src/mcp/brain/hygiene-tools.ts": 1,

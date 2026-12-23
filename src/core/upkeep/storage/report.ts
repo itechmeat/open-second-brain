@@ -38,7 +38,8 @@
  * storage lifecycle removes.
  */
 
-import { loadBrainConfigDetailed, resolveStorage } from "../../brain/policy/config-exports.ts";
+import { requirePolicyOperations, type PlatformDirsEnv } from "../../paths/index.ts";
+import type { StorageReportPort } from "../ports.ts";
 import { forecastStorageUsage, sampleStorageUsage, type StorageForecast } from "./forecast.ts";
 import type { StorageUsage } from "./usage.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../graph/transport-reach.ts";
@@ -83,6 +84,9 @@ export interface BuildStorageReportOptions {
   readonly vault: string;
   /** How far the caller had to reach; the census answers at local reach only. */
   readonly reach: TransportReach;
+  /** The readers of the storage block. */
+  readonly policy: StorageReportPort;
+  readonly platformDirsEnv: PlatformDirsEnv;
 }
 
 /**
@@ -98,6 +102,11 @@ export function buildStorageReport(
   /** The machine config the cap and the census resolve from. */
   configPath: string,
 ): StorageReportView {
+  requirePolicyOperations(
+    opts?.policy,
+    ["loadBrainConfigDetailedAt", "resolveStorage"],
+    "buildStorageReport",
+  );
   if (opts.reach !== TRANSPORT_REACH.local) {
     return {
       measured: false,
@@ -105,11 +114,16 @@ export function buildStorageReport(
       detail: "storage usage is measured over the whole vault and is reported at local reach only",
     };
   }
-  const storage = resolveStorage(loadBrainConfigDetailed(opts.vault, configPath).config);
+  const storage = opts.policy.resolveStorage(
+    opts.policy.loadBrainConfigDetailedAt(opts.vault, configPath).config,
+  );
   // One census, three uses: the reading, the forecast's fresh truth,
   // and the sample. Fail-soft by the sampler's contract - an append
   // failure is carried on the report, not swallowed.
-  const sample = sampleStorageUsage(opts.vault, { configPath });
+  const sample = sampleStorageUsage(opts.vault, {
+    configPath,
+    platformDirsEnv: opts.platformDirsEnv,
+  });
   const forecast = forecastStorageUsage(opts.vault, {
     capBytes: storage.cap_bytes,
     latestUsage: sample.usage,

@@ -8,6 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * "Cards stay out of topic planning", "The dream's board work is
  * private"). The parts one by one: `dream-step.test.ts`.
  */
+import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, mock, setSystemTime, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -25,7 +26,7 @@ import { testTopicStep } from "../../helpers/topic-operations.ts";
 import { TEST_BOARD, TEST_DREAM } from "../../helpers/board-dream.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { dream } from "../../helpers/dream.ts";
-import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../../src/core/upkeep/index.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { readTriggers } from "../../../src/core/commitments/triggers/store.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
@@ -46,6 +47,8 @@ import { boardRecords, card, pledge, writeSource } from "./fixtures/projection.t
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
 import { DREAM_GROUPS } from "../../helpers/view-ports.ts";
+
+const { dreamPassHost } = await openUpkeep().dreamSteps();
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
@@ -246,6 +249,7 @@ describe("the step in a live pass on the dream owner's device (12.2)", () => {
         loadedBoardPageStep(),
         DREAM_GROUPS,
         testTopicStep,
+        collectBetweenSteps,
       ),
     );
     expect(summary.board?.warnings).toEqual([]);

@@ -48,7 +48,7 @@ describe("findDuplicateCandidates", () => {
   test("returns empty when no duplicates", () => {
     writePref("a", { topic: "x", principle: "alpha" });
     writePref("b", { topic: "y", principle: "beta" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(2);
     expect(report.candidates.length).toBe(0);
   });
@@ -64,7 +64,7 @@ describe("findDuplicateCandidates", () => {
       principle: "USE IMPERATIVE VOICE",
       created_at: "2026-05-01T00:00:00Z",
     });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     const c = report.candidates[0]!;
     expect(c.pages.length).toBe(2);
@@ -84,7 +84,7 @@ describe("findDuplicateCandidates", () => {
       principle: "Ｈｅｌｌｏ",
       created_at: "2026-02-01T00:00:00Z",
     });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     expect(report.candidates[0]!.canonical.id).toBe("pref-ascii");
   });
@@ -93,7 +93,7 @@ describe("findDuplicateCandidates", () => {
     writePref("a", { topic: "x", principle: "alpha" });
     writePref("b", { topic: "x", principle: "beta" });
     writePref("c", { topic: "x", principle: "alpha" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     expect(report.candidates[0]!.pages.map((p) => p.id).toSorted()).toEqual(["pref-a", "pref-c"]);
   });
@@ -127,7 +127,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
   test("a merged secondary is not proposed for the same merge again", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(2);
     expect(report.candidates).toHaveLength(0);
   });
@@ -142,7 +142,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
       principle: "something else",
       created_at: "2025-01-01T00:00:00Z",
     });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a chain that leaves the group and comes back resolves the page", () => {
@@ -154,20 +154,20 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
       created_at: "2025-01-01T00:00:00Z",
       merged_into: "pref-a",
     });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a dangling pointer does not resurrect the page as a candidate", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-gone" });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a group left with fewer than two live members proposes nothing", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
     writePref("c", { ...DUPE, created_at: "2026-03-01T00:00:00Z", merged_into: "pref-a" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(3);
     expect(report.candidates).toHaveLength(0);
   });
@@ -176,7 +176,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
     writePref("c", { ...DUPE, created_at: "2026-03-01T00:00:00Z" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates).toHaveLength(1);
     const candidate = report.candidates[0]!;
     expect(candidate.canonical.id).toBe("pref-a");

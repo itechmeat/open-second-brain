@@ -60,8 +60,8 @@ import { join } from "node:path";
 
 import { machineStateLocation } from "../../state/machine-state.ts";
 import { BRAIN_ROOT_REL, DERIVED_STORE_DIR } from "../../brain/path-constants.ts";
-import { resolveConfiguredIndexPath } from "../../search/paths.ts";
-import { processDirsEnv } from "../../runtime/platform-dirs.ts";
+import { resolveConfiguredIndexPath } from "../../store/index-location.ts";
+import type { PlatformDirsEnv } from "../../paths/index.ts";
 
 /** Recoverability tiers, mirroring the state catalogue's vocabulary. */
 export const STORAGE_TIER = Object.freeze({
@@ -158,6 +158,8 @@ export interface StorageUsage {
 }
 
 export interface MeasureStorageUsageOptions {
+  /** The platform folders the store file is resolved with. */
+  readonly platformDirsEnv: PlatformDirsEnv;
   /** Wall clock for the report stamp; defaults to the current time. */
   readonly now?: Date;
   /**
@@ -170,14 +172,12 @@ export interface MeasureStorageUsageOptions {
    */
   readonly storePath?: string;
   /**
-   * The machine-config file the caller resolved the search config from,
-   * when it did so through an explicit `--config` path. Used for the
-   * configured resolution above, so a `search_db_path` override in THAT
-   * file moves the measured store the same way it moves the indexer;
-   * absent, the resolver reads its own default file, which is the same
-   * file an override-unaware caller would read.
+   * The machine-config file the caller resolved the search config from.
+   * Used for the configured resolution above, so a `search_db_path`
+   * override in THAT file moves the measured store the same way it moves
+   * the indexer.
    */
-  readonly configPath?: string;
+  readonly configPath: string;
 }
 
 /** The tier each surface reports, named once beside the surface list. */
@@ -319,10 +319,7 @@ function measureStoreSurface(
  * byte claim at all: it is left out of `surfaces` and named in
  * `unmeasured`, so no caller can mistake "could not look" for "empty".
  */
-export function measureStorageUsage(
-  vault: string,
-  opts: MeasureStorageUsageOptions = {},
-): StorageUsage {
+export function measureStorageUsage(vault: string, opts: MeasureStorageUsageOptions): StorageUsage {
   const readings = new Map<StorageSurface, number>();
   const refusals = new Set<StorageSurface>();
 
@@ -345,7 +342,7 @@ export function measureStorageUsage(
     measureDirSurface(surface, join(base, dir), [], readings, refusals);
   }
   const storePath =
-    opts.storePath ?? resolveConfiguredIndexPath(vault, processDirsEnv(), opts.configPath);
+    opts.storePath ?? resolveConfiguredIndexPath(vault, opts.platformDirsEnv, opts.configPath);
   // The store's directory is a counted surface of its own, minus the
   // store files - they are the derived_store surface, and the skip list
   // is what keeps one byte from landing in two surfaces.

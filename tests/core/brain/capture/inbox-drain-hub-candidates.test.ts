@@ -34,7 +34,7 @@ import { BRAIN_INTERNAL_STATE_REL } from "../../../../src/core/brain/path-consta
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { createIdeaHubStager } from "../../../../src/core/brain/link-graph/hub-candidates.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
-import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
+import { admitIngest } from "../../../helpers/upkeep-ports.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 let vault: string;
@@ -92,7 +92,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -123,7 +123,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -152,7 +152,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -183,7 +183,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -213,7 +213,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -237,7 +237,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: false,
       agent: "tester",
@@ -265,7 +265,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -281,7 +281,7 @@ describe("drainInbox hub candidates", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",

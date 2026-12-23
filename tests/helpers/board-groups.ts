@@ -11,6 +11,7 @@ export const BOARD_GROUP_MEMBERS: Readonly<
   project: { "./project-resolver.ts": ["resolveBoardProject"] },
   export: { "./export.ts": ["exportSlice"] },
   dreamLogs: { "./dream-reads.ts": ["readBoardDreamLogs"] },
+  passStep: { "./dream-step.ts": ["boardDreamPassStep"] },
   session: {
     "./quiet-notice-day.ts": ["recordQuietNoticeDay"],
     "./session-block.ts": ["boardSessionBlock", "boardSessionStore", "sessionBoardSource"],

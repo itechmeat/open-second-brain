@@ -5,6 +5,7 @@ import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import * as real from "../../src/core/dream/dream-stage.ts";
 import { testBoard } from "./board-dream.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { testDreamOperations } from "./dream-operations.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { DREAM_GROUPS } from "./view-ports.ts";
@@ -38,6 +39,7 @@ function options({ configPath, ...opts }: DreamStageOptions): real.DreamStageOpt
         loadedBoardPageStep(),
         DREAM_GROUPS,
         testTopicStep,
+        collectBetweenSteps,
       ),
   };
 }

@@ -35,7 +35,7 @@ import {
   STORAGE_CAPACITY_CRITICAL_CODE,
   STORAGE_CAPACITY_UNMEASURED_CODE,
   STORAGE_CAPACITY_WARN_CODE,
-} from "../../src/core/brain/policy/signals/check-codes.ts";
+} from "../../src/core/paths/index.ts";
 import { listMetrics, type MetricRecord } from "../../src/core/audit/metrics.ts";
 import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";

@@ -8,8 +8,8 @@
  * from the operator never having set it.
  */
 
+import { BrainConfigError } from "../../paths/index.ts";
 import { describe } from "../../text/index.ts";
-import { BrainConfigError } from "./errors.ts";
 
 /**
  * Bytes the small `_brain.yaml` subset cannot round-trip: the writer

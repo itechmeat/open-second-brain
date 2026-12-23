@@ -18,6 +18,7 @@ import {
 import { loadBrainConfig, resolveHealth } from "../../../src/core/brain/policy/config-exports.ts";
 import { withFileLock } from "../../../src/core/reliability/lock.ts";
 import { parseBrainYaml } from "../../../src/core/brain/yaml-parse.ts";
+import { healthBaselinePort } from "../../helpers/upkeep-ports.ts";
 
 const BASE = "schema_version: 1\n\nvault:\n  ignore_paths:\n    - .git\n";
 
@@ -190,7 +191,12 @@ describe("writeHealthBaseline locking", () => {
       // the fix, writeHealthBaseline would instead race straight in and one
       // of the two edits would be overwritten.
       await new Promise((resolve) => setTimeout(resolve, 10));
-      const baseline = writeHealthBaseline(vault, defaultConfigPath(), "2026-03-03").then(() => {
+      const baseline = writeHealthBaseline(
+        vault,
+        defaultConfigPath(),
+        "2026-03-03",
+        healthBaselinePort,
+      ).then(() => {
         events.push("baseline-done");
       });
 
@@ -212,8 +218,8 @@ describe("writeHealthBaseline locking", () => {
     const { tmp, vault, configPath } = makeVault();
     try {
       await Promise.all([
-        writeHealthBaseline(vault, defaultConfigPath(), "2026-04-04"),
-        writeHealthBaseline(vault, defaultConfigPath(), "2026-05-05"),
+        writeHealthBaseline(vault, defaultConfigPath(), "2026-04-04", healthBaselinePort),
+        writeHealthBaseline(vault, defaultConfigPath(), "2026-05-05", healthBaselinePort),
       ]);
 
       const finalText = readFileSync(configPath, "utf8");

@@ -41,7 +41,7 @@ import {
 } from "../../../src/core/claims/entities/index-builder.ts";
 import { RACY_WINDOW_MS } from "../../../src/core/fs/index.ts";
 import { buildCaptureBoundary } from "../../../src/core/rules/capture-boundary.ts";
-import { BrainSettingsUnreadableError } from "../../../src/core/brain/policy/errors.ts";
+import { BrainSettingsUnreadableError } from "../../../src/core/paths/index.ts";
 import { readBrainSettingsFromStore } from "../../../src/core/brain/policy/settings-source.ts";
 import { brainSettingKey } from "../../../src/core/store-migration/brain-settings.ts";
 import { readHeldRecords } from "../../../src/core/store-migration/journal.ts";

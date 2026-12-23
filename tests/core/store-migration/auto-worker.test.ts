@@ -14,7 +14,7 @@
  * Every step boundary under a throw and a real kill is the failure table's
  * (`auto-failure-table-*.test.ts`).
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";

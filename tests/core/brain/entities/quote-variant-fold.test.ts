@@ -42,7 +42,7 @@ import {
   normalizeEntityName,
 } from "../../../../src/core/claims/entities/canonical.ts";
 import { foldQuoteVariants, QUOTE_VARIANT_FOLD_TARGET } from "../../../../src/core/text/index.ts";
-import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/brain/policy/signals/check-codes.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../../../src/core/paths/index.ts";
 import { archiveEntity, upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import {
   caselessLetters,

@@ -9,20 +9,22 @@ import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { buildLaneTasks } from "../../../helpers/dream-assembly.ts";
-import {
-  LANE_TASK,
-  LANE_TASKS,
-  type LaneTask,
-} from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { laneTaskOperations as cliLaneTasks } from "../../../../src/cli/brain/helpers.ts";
+import { laneTaskOperations as mcpLaneTasks } from "../../../../src/mcp/rule-claims-operations.ts";
+import { LANE_TASKS } from "../../../../src/core/paths/index.ts";
+import type { LaneTask } from "../../../../src/core/paths/index.ts";
+import { LANE_TASK } from "../../../../src/core/upkeep/maintenance/lane.ts";
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import {
   createSafeguard,
   SafeguardAbortError,
 } from "../../../../src/core/brain/policy/safeguard.ts";
 import { MAINTENANCE_CUSTOM_TASKS_ENV, defaultConfigPath } from "../../../../src/core/config.ts";
+import { openSearch } from "../../../../src/core/search/index.ts";
+import { listSnapshots } from "../../../../src/core/snapshots/snapshot.ts";
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
@@ -126,6 +128,41 @@ describe("buildLaneTasks", () => {
     expect(calls).toEqual([LANE_TASK.dream]);
     await dream.run();
     expect(calls).toEqual([LANE_TASK.dream, LANE_TASK.dream]);
+  });
+
+  test("each run of the clusters task that removes a note takes its own recovery point", async () => {
+    const { indexVault } = await openSearch().index();
+    await indexVault(
+      resolveSearchConfig({
+        searchOperations,
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault,
+        configPath,
+      }),
+      {},
+    );
+    const clusters = build().tasks.find((t) => t.name === LANE_TASK.clusters)!;
+    const points: number[] = [];
+    for (const name of ["cluster-gone-a.md", "cluster-gone-b.md"]) {
+      const note = join(vault, "Brain", "clusters", name);
+      mkdirSync(dirname(note), { recursive: true });
+      writeFileSync(note, "---\nkind: brain-cluster\n---\n\nold\n");
+      // The second run follows the first, as a second pass of one process would.
+      // eslint-disable-next-line no-await-in-loop
+      await clusters.run();
+      expect(existsSync(note)).toBe(false);
+      points.push(listSnapshots(vault).snapshots.length);
+    }
+    expect(points).toEqual([1, 2]);
+  });
+
+  test("the command line and the tool server both build a new gate each time they are asked", async () => {
+    for (const operations of [cliLaneTasks, mcpLaneTasks]) {
+      // eslint-disable-next-line no-await-in-loop
+      const { newSnapshotGate } = await operations(configPath);
+      expect(newSnapshotGate()).not.toBe(newSnapshotGate());
+    }
   });
 
   test("a built custom task runs its command and returns no spend receipt", async () => {

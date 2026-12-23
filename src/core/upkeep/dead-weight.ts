@@ -38,7 +38,8 @@
 import { basename, isAbsolute, relative, sep } from "node:path";
 
 import { canonicalNotePath } from "../path-safety.ts";
-import { resolveVaultScope, walkVaultScopePaths } from "../brain/policy/vault-scope/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
+import type { DeadWeightPort } from "./ports.ts";
 import { listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord } from "../audit/continuity/types.ts";
 
@@ -54,15 +55,9 @@ export const DEAD_WEIGHT_GATE_CAVEAT =
  */
 export const DEAD_WEIGHT_DEFAULT_LIMIT = 50;
 
-/**
- * The cap on a caller-raised preview limit (PR #248 review L10): both
- * surfaces (the MCP `dead_weight` op and the CLI subcommand) clamp their
- * limit here, so the full list is reachable in bounded pages without one
- * unbounded request. Shared, so the two surfaces cannot drift.
- */
-export const DEAD_WEIGHT_MAX_LIMIT = 500;
-
 export interface DeadWeightOptions {
+  /** The walk over the pages of the vault scope. */
+  readonly policy: DeadWeightPort;
   /** Inclusive lower bound on the `createdAt` of the records folded. */
   readonly since?: string;
   /** Inclusive upper bound on the `createdAt` of the records folded. */
@@ -222,13 +217,18 @@ function foldRecords(
 export function computeDeadWeight(
   vault: string,
   configPath: string,
-  opts: DeadWeightOptions = {},
+  opts: DeadWeightOptions,
 ): DeadWeightReport {
+  requirePolicyOperations(
+    opts?.policy,
+    ["resolveVaultScopeAt", "walkVaultScopePaths"],
+    "computeDeadWeight",
+  );
   // The walk counts every extension; recall surfaces pages, so the
   // denominator is the included `.md` population.
-  const walked = walkVaultScopePaths(vault, resolveVaultScope(vault, configPath)).filter((p) =>
-    p.endsWith(".md"),
-  );
+  const walked = opts.policy
+    .walkVaultScopePaths(vault, opts.policy.resolveVaultScopeAt(vault, configPath))
+    .filter((p) => p.endsWith(".md"));
   const include = opts.includePath;
   const full = new Set(include === undefined ? walked : walked.filter(include));
   const retrieved = new Set<string>();

@@ -1,9 +1,12 @@
 /** What an entry of a pass hands the board, as the production entries build it, for one configuration. */
+import "../../src/core/maintenance/board-dream-work.ts";
 import type { BoardDreamInputs } from "../../src/core/board/index.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
 import { boardStoreSource, boardStoreWith } from "../../src/core/maintenance/board-store.ts";
-import { boardDreamInputs } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { BOARD_FOLD } from "./board-topics.ts";
+
+const { boardDreamInputs } = await openUpkeep().dreamSteps();
 
 /** The inputs under the configuration of the environment, read at each call. */
 export const TEST_BOARD: BoardDreamInputs = await boardDreamInputs(

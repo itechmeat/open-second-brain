@@ -95,17 +95,17 @@ Measured again with the ports, against the merged door of the dream. Only files 
 
 At the four entries that stay equal the composer arrives and the vocabulary file of the decision model leaves.
 
-Measured at the end with the doors of topics and dream, against the main branch, files of `src`. The two route tests pin these figures.
+Measured at the end with the doors of topics and dream, against the main branch that holds the door of the upkeep, files of `src`. The two route tests pin these figures.
 
 | Entry | Main | Now |
 | --- | --- | --- |
-| `topic list`, `topic show`, `topic create`, `topic archive` | 413 | 373 |
-| `topic review` | 413 | 375 |
-| `brain note`, with `--topic` | 400, 425 | 373, 385 |
-| `brain digest` | 541 | 530 |
-| `brain_topic`, `brain_note` with a topic | 1494 | 1436, 1437 |
-| `brain_dream` with `dry_run` | 1501 | 1493 |
-| `o2b://topic/<id>`, `o2b://digest/latest` | 1504, 1510 | 1445, 1452 |
+| `topic list`, `topic show`, `topic create`, `topic archive` | 411 | 370 |
+| `topic review` | 411 | 372 |
+| `brain note`, with `--topic` | 397, 422 | 369, 381 |
+| `brain digest` | 539 | 528 |
+| `brain_topic`, `brain_note` with a topic | 1413 | 1357, 1358 |
+| `brain_dream` with `dry_run` | 1451 | 1443 |
+| `o2b://topic/<id>`, `o2b://digest/latest` | 1423, 1429 | 1366, 1373 |
 
 The commands of the daily pass stand in the evidence of `dream-door`.
 

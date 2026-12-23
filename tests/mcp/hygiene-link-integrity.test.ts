@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
-import { HYGIENE_DETECTOR_IDS } from "../../src/core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../src/core/paths/index.ts";
 import { indexVault } from "../../src/core/search/indexer.ts";
 import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { DANGLING_LINK_DEFINITION } from "../../src/core/search/link-ratchet.ts";

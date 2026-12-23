@@ -27,7 +27,19 @@ import type {
   PreferencePagePolicy,
   RepairLinkPolicy,
 } from "../../src/core/brain/link-graph/index.ts";
-import type { RuleCallerPort, RulesDreamScanGroup } from "../../src/core/rules/index.ts";
+import type {
+  RuleCallerPort,
+  RulesDreamScanGroup,
+  RulesUpkeepWorkGroup,
+} from "../../src/core/rules/index.ts";
+import type {
+  DeadLetterPort,
+  HygieneMembersPort,
+  LintPreferencesPort,
+  PageDuplicatesPort,
+  PageLintSchemaPort,
+  StoreMemoryPort,
+} from "../../src/core/upkeep/ports.ts";
 import type {
   MarkerScanPolicy,
   NoteAdvisoryPolicy,
@@ -158,7 +170,18 @@ export const testRulePolicy: RuleCallerPort &
   RulesDreamScanGroup &
   DoctorDreamReads &
   DoctorBoardNames &
+  HygieneMembersPort &
+  RulesUpkeepWorkGroup &
+  DeadLetterPort &
+  LintPreferencesPort &
+  PageDuplicatesPort &
+  PageLintSchemaPort &
+  StoreMemoryPort &
   RecordReads = {
+  ...(await openRules().groups("upkeepWork", "upkeepRecovery")),
+  memoryFromStore: rules.memoryFromStore,
+  preferencesStoreOnly: rules.preferencesStoreOnly,
+  normalizeEntityName: (await openClaims().groups("upkeepReads")).normalizeEntityName,
   ...(await policy.rulePolicy()),
   ...(await policy.groups("scope", "binding")),
   ...recordReads,

@@ -32,7 +32,6 @@ import { openSearch } from "../../../src/core/search/index.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
-import { LANE_TASK } from "../../../src/core/upkeep/maintenance/lane.ts";
 import { answerClosedQuestions, approveTopics } from "../../helpers/closed-answers.ts";
 import { buildLaneTasks, dreamDayCheck, runDreamStep } from "../../helpers/dream-assembly.ts";
 import { dream } from "../../helpers/dream.ts";
@@ -221,7 +220,7 @@ const ENTRIES: Readonly<Record<string, (brain: Brain) => unknown>> = {
       forceCost: false,
       safeguardFor: () => ({ operation: "dream", timeoutMs: 60_000, checkpoint: () => {} }),
     });
-    const task = lane.tasks.find((candidate) => candidate.name === LANE_TASK.dream)!;
+    const task = lane.tasks.find((candidate) => candidate.name === "dream")!;
     return task.run();
   },
   "the state of the replay": (b) => {

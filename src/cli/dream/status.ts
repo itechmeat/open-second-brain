@@ -12,7 +12,7 @@ import { defaultConfigPath, machinePlace } from "../../core/config.ts";
 import { resolveVault } from "../../core/config.ts";
 // The queue view reads from the registry who answers each item: the board
 // registers when this file loads, the topics where the queue is read.
-import "../../core/upkeep/maintenance/board-dream-work.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { openTopics } from "../../core/topics/index.ts";
 import { CliError, parseFlags, type ParsedArgs } from "../argparse.ts";
 import { withConfigFile } from "../../core/paths/index.ts";

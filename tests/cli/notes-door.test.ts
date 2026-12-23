@@ -138,7 +138,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "scaffold-stub", "list", "--json"],
     answer: { ok: true, state: "index_missing", targets: [] },
     opens: false,
-    pin: 406,
+    pin: 404,
     base: 650,
   },
   {

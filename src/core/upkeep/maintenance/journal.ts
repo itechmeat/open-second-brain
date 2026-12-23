@@ -28,6 +28,7 @@ import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { StorageForecastTier } from "../storage/forecast.ts";
 import type { HostPressureUnmeasurableReason } from "./host-pressure.ts";
 import { isCustomLaneTask } from "./custom-task-id.ts";
+import { MAINTENANCE_JOURNAL_CAP } from "../../paths/index.ts";
 import { renameWithRetry } from "../../fs-atomic.ts";
 import { MAINTENANCE_JOURNAL_STEM } from "../../state/layout-names.ts";
 import { readLedgerRows } from "../../store/read/ledger-rows.ts";
@@ -35,8 +36,6 @@ import { isStoreOnly } from "../../store/store-only.ts";
 import { routeWrite } from "../../store/store-write.ts";
 import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
 import { rowNamesPrivatePage } from "../../store/reference-privacy.ts";
-
-export const MAINTENANCE_JOURNAL_CAP = 500;
 
 /**
  * What one journal row records.
@@ -157,10 +156,11 @@ export function recordedPriceSource(
  * bytes, the configured cap and the percent of one against the other -
  * and those are the same local-reach facts the storage report refuses to
  * take below local reach: totals that move when a page the caller may
- * not read appears or goes. The journal itself keeps them (the
- * operator's own record); this drops exactly the three reading fields
- * and keeps the tier word and the unmeasurable reason, which name a
- * verdict, never a size. A surface at local reach renders the row
+ * not read appears or goes. A failed task's `error` is free text of the
+ * machine, kept for the operator as well. The journal itself keeps them
+ * (the operator's own record); this drops the three reading fields and
+ * the error text, and keeps the verdict, the failure marks, the tier word
+ * and the unmeasurable reason, which name a verdict, never a size. A surface at local reach renders the row
  * unchanged.
  */
 export function journalEntryWithoutCapacityReading(
@@ -170,6 +170,7 @@ export function journalEntryWithoutCapacityReading(
     capacity_percent: _percent,
     capacity_measured_bytes: _measured,
     capacity_cap_bytes: _cap,
+    error: _error,
     ...rest
   } = entry;
   return rest;

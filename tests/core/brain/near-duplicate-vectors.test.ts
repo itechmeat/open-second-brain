@@ -274,7 +274,9 @@ describe("spend gates by construction", () => {
     const own = stripComments(
       readFileSync(join(REPO, "src/core/upkeep/hygiene/detectors/dedup.ts"), "utf8"),
     );
-    expect(own.match(/\bdetectSemanticDedup\b/g)).toEqual(["detectSemanticDedup"]);
+    // Its declaration, and beside it only the name its refusal states.
+    expect(own.match(/(?<!")\bdetectSemanticDedup\b/g)).toEqual(["detectSemanticDedup"]);
+    expect(own.match(/"detectSemanticDedup"/g)).toHaveLength(1);
   });
 });
 

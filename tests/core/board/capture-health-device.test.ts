@@ -19,7 +19,7 @@
  * assignment of `O2B_DEVICE_ID`, which the environment's cleanup restores.
  */
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 

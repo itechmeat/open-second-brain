@@ -43,8 +43,9 @@ import {
   hasUntrustedSourceMarker,
 } from "../../../src/core/rules/trust/untrusted-provenance.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -107,7 +108,7 @@ function writeBounded(excerpt: string, stampedHashOf: string): void {
 }
 
 function findingsFor(page: string) {
-  return detectCaptureScope(vault).filter((f) => f.targets.includes(page));
+  return detectCaptureScope(vault, hygieneScanPort).filter((f) => f.targets.includes(page));
 }
 
 beforeEach(() => {
@@ -251,7 +252,7 @@ describe("detectCaptureScope", () => {
   test("a page of another kind is never inspected", () => {
     // Inside an inspected directory, so only the kind filter can exclude it.
     writePage("Brain/distillations/n.md", { kind: "note" }, `## Sources\n\n- [[${URL_A}]]`);
-    expect(detectCaptureScope(vault)).toEqual([]);
+    expect(detectCaptureScope(vault, hygieneScanPort)).toEqual([]);
   });
 });
 
@@ -270,6 +271,7 @@ describe("capture-scope when the filesystem refuses a source", () => {
       chmodSync(locked, 0o000);
       try {
         const report = runHygieneScan(vault, {
+          operations: hygieneScanPort,
           now: NOW,
           detectors: [CAPTURE_SCOPE_DETECTOR_ID],
           configPath: defaultConfigPath(),
@@ -291,7 +293,11 @@ describe("capture-scope in the hygiene sweep", () => {
     expect(DEFAULT_SCAN_IDS).toContain(CAPTURE_SCOPE_DETECTOR_ID);
     writeEntity("active", URL_A);
 
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
 
     expect(report.detectors_run).toContain(CAPTURE_SCOPE_DETECTOR_ID);
     expect(report.counts[CAPTURE_SCOPE_DETECTOR_ID]).toBe(1);
@@ -299,8 +305,8 @@ describe("capture-scope in the hygiene sweep", () => {
 
   test("finding ids are deterministic across sweeps", () => {
     writeEntity("active", URL_A);
-    const first = detectCaptureScope(vault).map((f) => f.id);
-    const second = detectCaptureScope(vault).map((f) => f.id);
+    const first = detectCaptureScope(vault, hygieneScanPort).map((f) => f.id);
+    const second = detectCaptureScope(vault, hygieneScanPort).map((f) => f.id);
     expect(first).toHaveLength(1);
     expect(second).toEqual(first);
     expect(first[0]!.startsWith(`${CAPTURE_SCOPE_DETECTOR_ID}:`)).toBe(true);

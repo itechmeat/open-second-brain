@@ -1836,7 +1836,7 @@ const DIRECT_WRITE_ROWS = 100;
  * shared row the way `fs-atomic.ts` does for its own writers.
  *
  * 139 -> 140: the store-aware index location
- * (`src/core/search/brain-store/location.ts`) records the store root it
+ * (`src/core/store/index-location.ts`) records the store root it
  * last read in device-local state, through the shared atomic writer, so
  * an unknown probe keeps only an index of the same root.
  *
@@ -2180,7 +2180,7 @@ const UNSTAMPED_DIRECT_ROWS = 99;
  * (`src/core/brain/log-append-io.ts`) is a shared row by its own
  * declaration and stamps nothing; `log.ts`, its caller, stamps.
  * 134 -> 135: the store-aware index location's remembered store root
- * (`src/core/search/brain-store/location.ts`) is device-local machine
+ * (`src/core/store/index-location.ts`) is device-local machine
  * state, not a note, and carries no origin channel.
  * 135 -> 136: the store-only predicate's switch marker
  * (`src/core/store/store-only.ts`) is device-local machine state, not a

@@ -35,7 +35,6 @@
  * retired entries, the log, or the snapshots.
  */
 
-import "../upkeep/maintenance/board-dream-work.ts";
 import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";

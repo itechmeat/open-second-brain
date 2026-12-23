@@ -14,6 +14,7 @@ export type {
   BoardProjectGroup,
   BoardExportGroup,
   BoardDreamLogsGroup,
+  BoardPassStepGroup,
   BoardSessionGroup,
   BoardQuotesGroup,
   BoardSettingsGroup,

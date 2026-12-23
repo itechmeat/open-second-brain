@@ -9,7 +9,6 @@
  * errors.
  */
 
-import { computeVaultVitals } from "../../../core/upkeep/vitals.ts";
 import { appendMetric } from "../../../core/audit/metrics.ts";
 import { isoSecond } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
@@ -38,7 +37,14 @@ export async function cmdBrainVitals(argv: string[]): Promise<number> {
   const { vault, config } = brainVerbContext(flags);
 
   try {
+    const { openRules } = await import("../../../core/rules/index.ts");
+    const { computeVaultVitals } = await (
+      await import("../../../core/upkeep/index.ts")
+    )
+      .openUpkeep()
+      .vitals();
     const report = computeVaultVitals(vault, {
+      operations: await openRules().groups("upkeepRecords"),
       semanticHealth: (target) => computeSemanticHealth(target, config),
       ...(orphanThreshold !== undefined ? { orphanThreshold } : {}),
     });

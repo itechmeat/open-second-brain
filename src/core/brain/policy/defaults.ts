@@ -16,9 +16,6 @@ import { UNCONFIRMED_WINDOW_DAYS_DEFAULT } from "../../paths/index.ts";
 // `defaults.ts` header for the rationale.
 import { DEFAULT_VAULT_IGNORE_PATHS } from "./vault-scope/defaults.ts";
 
-/** Schema versions this build understands. Bump on incompatible changes. */
-export const BRAIN_CONFIG_SUPPORTED_VERSIONS: ReadonlyArray<number> = [1];
-
 /**
  * Default ceiling on the derived store a snapshot will archive: 256 MiB.
  *

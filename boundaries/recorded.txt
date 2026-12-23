@@ -18,6 +18,7 @@ module core/search
 module core/store-engine
 module core/text
 module core/topics
+module core/upkeep
 module core/view
 rule C2
 rule C3

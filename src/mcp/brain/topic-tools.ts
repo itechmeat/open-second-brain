@@ -12,7 +12,7 @@
  * proposal mentions it. The work lives in `core/topics/actions.ts`.
  */
 
-import "../../core/upkeep/maintenance/board-dream-work.ts";
+import "../../core/maintenance/board-dream-work.ts";
 import { callerEnv } from "../../core/runtime/connection-context.ts";
 import { writerSessionKey } from "../../core/delivery/agent-context/session-identity.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";

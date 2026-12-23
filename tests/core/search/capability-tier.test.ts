@@ -58,6 +58,7 @@ import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 /** An endpoint nothing listens on; used where no call may be made. */
 const REFUSED_ENDPOINT = "http://127.0.0.1:9";
@@ -418,6 +419,7 @@ describe("the capability predicate replaces the name sentinel", () => {
       const result = await detectSemanticDedup(
         prefVault,
         {
+          operations: hygieneScanPort,
           searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,

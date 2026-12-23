@@ -70,6 +70,7 @@ import {
   operatorSummaryMaintenance,
 } from "../../../../src/core/upkeep/maintenance/collect.ts";
 import { mergePage, patchWikilinks } from "../../../../src/core/upkeep/page-dedup.ts";
+import * as pageDedup from "../../../../src/core/upkeep/page-dedup.ts";
 import {
   classifyDeadLetter,
   planRecovery,
@@ -85,6 +86,7 @@ import { assertIntakePlanAtReach } from "../../../../src/core/sources/intake/int
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { hygieneGate } from "../../../helpers/upkeep-ports.ts";
 
 const { routeExtractedFacts } = await openClaims().groups("extraction");
 
@@ -163,6 +165,13 @@ const LINK_PATCH = ["retargetWikilinks", ...LINK_RETARGET];
 const PAGE_MERGE = ["setMergedInto", ...LINK_PATCH];
 const DOCUMENT_RETIRE = ["basenameCollides", ...LINK_PATCH];
 const MERGED_LINKS = ["MergeChainError", "resolveCanonicalId"];
+const LINT_CONSOLIDATE = [
+  ...MERGED_LINKS,
+  "preferencesStoreOnly",
+  "rewriteStorePreference",
+  "storePreferencePages",
+];
+const MAINTENANCE_COLLECT = [...LINT_CONSOLIDATE, "memoryFolderPages"];
 const ADVISORY_READS = [
   "signalPageRaw",
   "storePagesIn",
@@ -287,6 +296,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
         [{ key: "t", canonical: { id: "pref-a" }, secondaries: [{ id: "pref-b" }] }] as never,
         defaultConfigPath(),
         policy,
+        pageDedup,
       ),
   },
   {
@@ -379,23 +389,23 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "lintConsolidate",
-    members: MERGED_LINKS,
+    members: LINT_CONSOLIDATE,
     invoke: (policy) => lintConsolidate(vault, { apply: true, policy }),
   },
   {
     name: "collectMaintenanceActions",
-    members: MERGED_LINKS,
+    members: MAINTENANCE_COLLECT,
     // Each scan is fail-soft: the refusal reaches the caller, not the observer.
     invoke: (policy) => collectMaintenanceActions(vault, { policy, storePagesIn: () => [] }),
   },
   {
     name: "operatorSummaryMaintenance",
-    members: MERGED_LINKS,
+    members: MAINTENANCE_COLLECT,
     invoke: (policy) => operatorSummaryMaintenance(policy),
   },
   {
     name: "collectDigestData",
-    members: MERGED_LINKS,
+    members: [...MERGED_LINKS, "memoryFolderPages"],
     invoke: (policy) =>
       renderDigest(
         vault,
@@ -528,12 +538,25 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "applyHygienePlan",
-    members: [...new Set([...DOCUMENT_RETIRE, ...PREFERENCE_MERGE, ...SIGNAL_WRITER])],
+    members: [
+      ...new Set([
+        ...DOCUMENT_RETIRE,
+        ...PREFERENCE_MERGE,
+        ...SIGNAL_WRITER,
+        "appendClaimEvent",
+        "buildEntityIndex",
+        "mergePreferences",
+        "normalizeEntityName",
+        "storePreferenceEntry",
+        "storePreferencePages",
+      ]),
+    ],
     invoke: (policy) =>
       applyHygienePlan(
         vault,
         { selected: [] } as never,
         {
+          snapshotGate: hygieneGate(defaultConfigPath()),
           policy,
           resolveDeviceId: () => "fixture-device",
         } as never,
@@ -681,6 +704,23 @@ for (const entry of ENTRIES) {
     }
   });
 }
+
+test("the application of a hygiene plan names the missing list of merge operations", async () => {
+  const before = tree();
+  const run = applyHygienePlan(
+    vault,
+    { selected: [] } as never,
+    {
+      snapshotGate: hygieneGate(defaultConfigPath()),
+      policy: without("MERGE_POLICY_MEMBERS"),
+      resolveDeviceId: () => "fixture-device",
+    } as never,
+  );
+  await expect(run).rejects.toThrow(
+    new TypeError("applyHygienePlan requires the policy fact MERGE_POLICY_MEMBERS from the caller"),
+  );
+  expect(tree()).toBe(before);
+});
 
 test("the basename universe names the missing set of signal states", () => {
   const { UNSTAGED_STATES: _gone, ...rest } = testRulePolicy;

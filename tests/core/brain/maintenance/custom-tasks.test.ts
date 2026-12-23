@@ -21,12 +21,10 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CUSTOM_TASK_MAX, MissingOperationError } from "../../../../src/core/paths/index.ts";
 import {
   createCustomLaneTask,
-  CUSTOM_TASK_MAX,
   CUSTOM_TASK_TOTAL_TIMEOUT_BUDGET_SECONDS,
-  CUSTOM_TASKS_ENV_OFF_NOTICE,
-  CUSTOM_TASKS_OFF_NOTICE,
   customTaskEnv,
   customTasksOffNotice,
   CUSTOM_TASK_NAME_PATTERN,
@@ -46,11 +44,16 @@ import {
   SafeguardTimeoutError,
 } from "../../../../src/core/brain/policy/safeguard.ts";
 import { MAINTENANCE_LEASE_TTL_MS } from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { createCustomTaskRunner } from "../../../../src/core/runtime/custom-task-host.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { customTaskSettings } from "../../../helpers/upkeep-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const OFF_NOTICE = `custom tasks declared but ${MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY} is off`;
+const ENV_OFF_NOTICE = `custom tasks declared but ${MAINTENANCE_CUSTOM_TASKS_ENV} turns them off`;
 
 let dir: string;
 let configPath: string;
@@ -117,7 +120,7 @@ describe("resolveCustomTasks", () => {
       "maintenance_custom_tidy_timeout_seconds: 120",
       "maintenance_custom_archive: archive --all",
     ]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     expect(resolved.enabled).toBe(true);
     expect(resolved.errors).toEqual([]);
     expect(resolved.declared).toBe(2);
@@ -155,7 +158,7 @@ describe("resolveCustomTasks", () => {
       "maintenance_custom_rel: echo r",
       "maintenance_custom_rel_cwd: relative/dir",
     ]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     expect(resolved.specs.map((s) => s.id)).toEqual(["custom:good"]);
     const errors = resolved.errors.join("\n");
     expect(errors).toContain("maintenance_custom_Bad");
@@ -176,7 +179,7 @@ describe("resolveCustomTasks", () => {
       "maintenance_custom_ghost_cwd: /srv/ghost",
       "maintenance_custom_ghost_timeout_seconds: 30",
     ]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     expect(resolved.specs).toEqual([]);
     expect(resolved.errors).toEqual([
       "maintenance_custom_ghost_cwd: no maintenance_custom_ghost command is declared for it",
@@ -196,7 +199,7 @@ describe("resolveCustomTasks", () => {
       "maintenance_custom_c: echo c",
       "maintenance_custom_c_timeout_seconds: 500",
     ]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     // In name order: a (700) fits, b would make 1300, c makes 1200 exactly.
     expect(resolved.specs.map((s) => s.id)).toEqual(["custom:a", "custom:c"]);
     expect(resolved.errors).toEqual([
@@ -211,7 +214,7 @@ describe("resolveCustomTasks", () => {
       "maintenance_custom_tasks: true",
       ...names.map((n) => `maintenance_custom_${n}: echo ${n}`),
     ]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     const sorted = names.toSorted();
     expect(resolved.specs.map((s) => s.name)).toEqual(sorted.slice(0, CUSTOM_TASK_MAX));
     expect(resolved.errors.length).toBe(2);
@@ -222,37 +225,40 @@ describe("resolveCustomTasks", () => {
 
   test("with the switch off, declared keys are counted and nothing resolves to run", () => {
     writeConfig(["maintenance_custom_tidy: ./tidy.sh", "maintenance_custom_sweep: ./sweep.sh"]);
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     expect(resolved).toEqual({
       enabled: false,
       switchSource: "unset",
       specs: [],
       errors: [],
       declared: 2,
+      offNotice: OFF_NOTICE,
     });
-    expect(customTasksOffNotice(resolved)).toBe(CUSTOM_TASKS_OFF_NOTICE);
+    expect(customTasksOffNotice(resolved)).toBe(OFF_NOTICE);
   });
 
   test("the off notice names the env variable when the env override decided", () => {
     writeConfig(["maintenance_custom_tasks: true", "maintenance_custom_tidy: ./tidy.sh"]);
-    expect(customTasksOffNotice(resolveCustomTasks(configPath))).toBeNull();
+    expect(customTasksOffNotice(resolveCustomTasks(configPath, customTaskSettings))).toBeNull();
     process.env[MAINTENANCE_CUSTOM_TASKS_ENV] = "0";
-    const resolved = resolveCustomTasks(configPath);
+    const resolved = resolveCustomTasks(configPath, customTaskSettings);
     expect(resolved.switchSource).toBe("env");
-    expect(customTasksOffNotice(resolved)).toBe(CUSTOM_TASKS_ENV_OFF_NOTICE);
-    expect(CUSTOM_TASKS_ENV_OFF_NOTICE).toContain(MAINTENANCE_CUSTOM_TASKS_ENV);
+    expect(customTasksOffNotice(resolved)).toBe(ENV_OFF_NOTICE);
     writeConfig(["maintenance_custom_tasks: false", "maintenance_custom_tidy: ./tidy.sh"]);
     delete process.env[MAINTENANCE_CUSTOM_TASKS_ENV];
-    expect(customTasksOffNotice(resolveCustomTasks(configPath))).toBe(CUSTOM_TASKS_OFF_NOTICE);
+    expect(customTasksOffNotice(resolveCustomTasks(configPath, customTaskSettings))).toBe(
+      OFF_NOTICE,
+    );
   });
 
   test("an absent config file declares nothing", () => {
-    expect(resolveCustomTasks(join(dir, "missing.yaml"))).toEqual({
+    expect(resolveCustomTasks(join(dir, "missing.yaml"), customTaskSettings)).toEqual({
       enabled: false,
       switchSource: "unset",
       specs: [],
       errors: [],
       declared: 0,
+      offNotice: null,
     });
   });
 });
@@ -394,12 +400,23 @@ describe("createCustomLaneTask", () => {
     };
   }
 
+  /** The task of `task`, started by a runner that holds this one command. */
+  function laneTask(
+    task: CustomTaskSpec,
+    opts: { readonly vault: string; readonly signal?: AbortSignal },
+  ) {
+    return createCustomLaneTask(task, {
+      ...opts,
+      runner: createCustomTaskRunner({ specs: [task] }),
+    });
+  }
+
   test("the task carries its identity", () => {
-    expect(createCustomLaneTask(spec("ok"), { vault }).name).toBe("custom:fx");
+    expect(laneTask(spec("ok"), { vault }).name).toBe("custom:fx");
   });
 
   test("exit 0 resolves with no receipt; cwd is the home directory, O2B_VAULT is set, stdin is closed", async () => {
-    const receipt = await createCustomLaneTask(spec("ok"), { vault }).run();
+    const receipt = await laneTask(spec("ok"), { vault }).run();
     expect(receipt).toBeUndefined();
     const seen = JSON.parse(readFileSync(seenPath, "utf8")) as {
       vault: string;
@@ -415,7 +432,7 @@ describe("createCustomLaneTask", () => {
     process.env["O2B_FIXTURE_API_KEY"] = "do-not-pass";
     process.env["O2B_FIXTURE_PLAIN"] = "pass";
     try {
-      await createCustomLaneTask(spec("ok"), { vault }).run();
+      await laneTask(spec("ok"), { vault }).run();
     } finally {
       delete process.env["O2B_FIXTURE_API_KEY"];
       delete process.env["O2B_FIXTURE_PLAIN"];
@@ -431,16 +448,16 @@ describe("createCustomLaneTask", () => {
   test("a declared cwd, the vault included, replaces the home directory", async () => {
     const elsewhere = join(dir, "elsewhere");
     mkdirSync(elsewhere);
-    await createCustomLaneTask(spec("ok", { cwd: elsewhere }), { vault }).run();
+    await laneTask(spec("ok", { cwd: elsewhere }), { vault }).run();
     let seen = JSON.parse(readFileSync(seenPath, "utf8")) as { cwd: string };
     expect(realpathSync(seen.cwd)).toBe(realpathSync(elsewhere));
-    await createCustomLaneTask(spec("ok", { cwd: vault }), { vault }).run();
+    await laneTask(spec("ok", { cwd: vault }), { vault }).run();
     seen = JSON.parse(readFileSync(seenPath, "utf8")) as { cwd: string };
     expect(realpathSync(seen.cwd)).toBe(realpathSync(vault));
   });
 
   test("a non-zero exit throws exit <N> with the stderr tail, redacted and capped", async () => {
-    const err = (await rejection(createCustomLaneTask(spec("fail"), { vault }).run())) as Error;
+    const err = (await rejection(laneTask(spec("fail"), { vault }).run())) as Error;
     expect(err).toBeInstanceOf(Error);
     expect(err.message.startsWith("exit 3:")).toBe(true);
     expect(err.message).toContain("api_key=");
@@ -453,7 +470,7 @@ describe("createCustomLaneTask", () => {
     async () => {
       const pidsPath = join(dir, "tree.json");
       const started = Date.now();
-      const pending = createCustomLaneTask(
+      const pending = laneTask(
         spec("tree", { command: command("tree", pidsPath), timeoutSeconds: 1 }),
         { vault },
       ).run();
@@ -473,7 +490,7 @@ describe("createCustomLaneTask", () => {
       const pidsPath = join(dir, "tree.json");
       const controller = new AbortController();
       const started = Date.now();
-      const pending = createCustomLaneTask(spec("tree", { command: command("tree", pidsPath) }), {
+      const pending = laneTask(spec("tree", { command: command("tree", pidsPath) }), {
         vault,
         signal: controller.signal,
       }).run();
@@ -486,10 +503,58 @@ describe("createCustomLaneTask", () => {
 
       const already = new AbortController();
       already.abort();
-      const early = await rejection(
-        createCustomLaneTask(spec("ok"), { vault, signal: already.signal }).run(),
-      );
+      const early = await rejection(laneTask(spec("ok"), { vault, signal: already.signal }).run());
       expect(early).toBeInstanceOf(SafeguardAbortError);
+    },
+    PROCESS_TREE_TEST_TIMEOUT_MS,
+  );
+
+  test(
+    "two lanes in one process: ending the command of one vault leaves the other's running",
+    async () => {
+      const vaults = [vault, join(dir, "vault-b")];
+      mkdirSync(vaults[1]!);
+      const lanes = vaults.map((of, i) => {
+        const pidsPath = join(dir, `tree-${i}.json`);
+        const controller = new AbortController();
+        const outcome = rejection(
+          laneTask(spec("tree", { command: command("tree", pidsPath) }), {
+            vault: of,
+            signal: controller.signal,
+          }).run(),
+        );
+        return { pidsPath, controller, outcome };
+      });
+      const pids: number[][] = [];
+      try {
+        for (const lane of lanes) {
+          const seen = JSON.parse(await waitForFile(lane.pidsPath)) as {
+            child: number;
+            grandchild: number;
+          };
+          pids.push([seen.child, seen.grandchild]);
+        }
+        lanes[0]!.controller.abort();
+        expect(await lanes[0]!.outcome).toBeInstanceOf(SafeguardAbortError);
+        await expectGone(pids[0]!);
+        expect(pids[1]!.map(alive)).toEqual([true, true]);
+      } finally {
+        for (const lane of lanes) lane.controller.abort();
+      }
+      expect(await lanes[1]!.outcome).toBeInstanceOf(SafeguardAbortError);
+      await expectGone(pids[1]!);
+
+      // Each command is told its own vault.
+      const told = await Promise.all(
+        vaults.map(async (of, i) => {
+          const out = join(dir, `seen-${i}.json`);
+          await laneTask(spec("ok", { command: command("ok", out) }), {
+            vault: of,
+          }).run();
+          return (JSON.parse(readFileSync(out, "utf8")) as { vault: string }).vault;
+        }),
+      );
+      expect(told).toEqual(vaults);
     },
     PROCESS_TREE_TEST_TIMEOUT_MS,
   );
@@ -499,7 +564,7 @@ describe("createCustomLaneTask", () => {
     async () => {
       const pidPath = join(dir, "linger.pid");
       const started = Date.now();
-      await createCustomLaneTask(
+      await laneTask(
         spec("linger", { command: `${command("linger", pidPath)} & exit 0`, timeoutSeconds: 2 }),
         { vault },
       ).run();
@@ -518,7 +583,7 @@ describe("createCustomLaneTask", () => {
       // The shell exits about 150 ms before the 1 s deadline, inside the
       // stderr drain window the background holder keeps open.
       const err = await rejection(
-        createCustomLaneTask(
+        laneTask(
           spec("linger", {
             command: `${command("linger", pidPath)} & sleep 0.85; exit 0`,
             timeoutSeconds: 1,
@@ -535,10 +600,17 @@ describe("createCustomLaneTask", () => {
 
   test("a working directory that does not exist fails by name before the spawn", async () => {
     const missing = join(dir, "missing");
-    const err = (await rejection(
-      createCustomLaneTask(spec("ok", { cwd: missing }), { vault }).run(),
-    )) as Error;
+    const err = (await rejection(laneTask(spec("ok", { cwd: missing }), { vault }).run())) as Error;
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toBe(`custom task fx: cwd does not exist: ${missing}`);
   });
+});
+
+test("a task without a member of its runner is refused by name when it is built", () => {
+  for (const member of ["environment", "run"]) {
+    const runner = { ...createCustomTaskRunner({ specs: [] }), [member]: undefined } as never;
+    const build = () => createCustomLaneTask({} as never, { vault: dir, runner });
+    expect(build).toThrow(MissingOperationError);
+    expect(build).toThrow(member);
+  }
 });

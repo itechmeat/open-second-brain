@@ -612,6 +612,12 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "RulesPersonRulesGroup",
   "RulesDreamPassGroup",
   "RulesDreamScanGroup",
+  "RulesUpkeepScanGroup",
+  "RulesUpkeepRecordsGroup",
+  "RulesUpkeepWorkGroup",
+  "RulesUpkeepRecoveryGroup",
+  "RulesDiagnosticReadsGroup",
+  "RulesDiagnosticWorkGroup",
 ];
 
 /** The read groups: members of other groups repeated over fewer files, by the file that declares each. */
@@ -669,11 +675,86 @@ const READ_GROUPS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray
     "./preference.ts": ["parsePreferenceMeta"],
     "./signal.ts": ["parseSignalPage"],
   },
+  upkeepScan: {
+    "./memory-pages.ts": ["memoryFromStore", "storePagesIn"],
+    "./preference.ts": ["parsePreference", "parsePreferenceMeta"],
+    "./merge-candidates.ts": ["findMergeCandidates"],
+    "./rule-subject-store.ts": ["readRuleSubjects"],
+    "./rule-subject-summary.ts": ["ruleSummaryOf"],
+    "./trust/retrieval-gate.ts": ["classifyRetrievalTrust"],
+  },
+  upkeepRecords: {
+    "./memory-pages.ts": ["memoryFromStore"],
+    "./preference.ts": ["parsePreference"],
+    "./memory-page-records.ts": ["storePreferenceRecords"],
+  },
+  upkeepWork: {
+    "./merge.ts": ["MERGE_POLICY_MEMBERS", "mergePreferences"],
+    "./preference-page-write.ts": ["storePreferencePages"],
+    "./preference-store.ts": ["storePreferenceEntry"],
+  },
+  upkeepRecovery: {
+    "./capture-boundary.ts": ["buildCaptureBoundary"],
+    "./dead-letter.ts": ["isDeadLetterLane"],
+    "./extract-signals.ts": ["commitExtractedSignals"],
+    "./gates/durability.ts": ["classifyDurability", "resolveDurabilityDenylist"],
+  },
+  diagnosticReads: {
+    "./active-budget-pressure.ts": ["computeActiveBudgetPressure"],
+    "./capture-boundary.ts": ["buildCaptureBoundary"],
+    "./commitment.ts": ["readCommitmentTier", "validateCommitmentTier"],
+    "./compiled-digest-path.ts": ["compiledDigestPath"],
+    "./gates/legacy-archive.ts": ["readRemovalMarker"],
+    "./lessons-promotion.ts": [
+      "LESSONS_APPROVALS_FILE",
+      "lessonIdsInBlockBody",
+      "lessonsApprovalsPath",
+      "planLessonsBlock",
+      "readLessonApprovals",
+    ],
+    "./memory-page-records.ts": ["storePreferenceRecords", "storeSignalRecords"],
+    "./memory-pages.ts": [
+      "INBOX_FOLDER_STATES",
+      "memoryFromStore",
+      "signalPageRaw",
+      "storeMemoryPage",
+      "storeRecordPages",
+    ],
+    "./preference.ts": [
+      "BrainStatusFolderMismatchError",
+      "parsePreference",
+      "parsePreferenceMeta",
+      "parseRetired",
+      "parseRetiredMeta",
+    ],
+    "./rule-subject-store.ts": ["readRuleSubjects"],
+    "./rule-subject-summary.ts": ["ruleSummaryOf"],
+    "./signal-archive.ts": ["archiveEnabled", "selectArchivableSignals"],
+    "./signal.ts": ["parseSignal", "parseStoreSignal"],
+    "./trust/compute-trust-verdict.ts": ["computeTrustVerdict"],
+    "./trust/compute-verification-delta.ts": ["computeVerificationDelta"],
+    "./trust/instruction-file-ceiling.ts": ["checkInstructionFileCeiling"],
+  },
+  diagnosticWork: {
+    "./memory-page-records.ts": ["storePreferenceRecords"],
+    "./memory-pages.ts": ["memoryFromStore", "storeMemoryPageAt"],
+    "./preference-page-write.ts": ["routePreferencePage"],
+    "./preference-store.ts": ["preferenceLockTarget", "preferencesStoreOnly"],
+    "./preference.ts": [
+      "loadPreference",
+      "parsePreference",
+      "preferencePrivacy",
+      "preferenceStoreRecords",
+      "storeFieldsOf",
+    ],
+  },
 };
 
 const sorted = (names: ReadonlyArray<string>): string[] => names.toSorted();
 /** Every value of the inventory: the members of the groups, removed from the door's own exports. */
 const memberValues = sorted(Object.values(INVENTORY).flatMap((f) => f.values));
+/** The one member of a read group no full group repeats: the names a merge asks its caller for. */
+const READ_GROUP_FACT = "MERGE_POLICY_MEMBERS";
 const expectedValues = ["openRules"];
 const expectedTypes = sorted([
   ...Object.values(INVENTORY).flatMap((f) => f.types),
@@ -901,7 +982,10 @@ describe("the door of core/rules", () => {
                 name,
                 true,
               ]);
-              expect([name, memberValues.includes(name)]).toEqual([name, true]);
+              expect([name, memberValues.includes(name) || name === READ_GROUP_FACT]).toEqual([
+                name,
+                true,
+              ]);
             }
           }),
         );

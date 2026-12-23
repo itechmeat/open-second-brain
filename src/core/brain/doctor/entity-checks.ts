@@ -18,7 +18,7 @@ import {
   ENTITY_QUOTE_VARIANT_CAUSE,
   normalizeEntityName,
 } from "../../claims/entities/canonical.ts";
-import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../policy/signals/check-codes.ts";
+import { ENTITY_QUOTE_VARIANT_COLLISION_CODE } from "../../paths/index.ts";
 import {
   buildEntityIndex,
   conflictClaimants,

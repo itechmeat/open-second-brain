@@ -29,6 +29,7 @@ import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { machinePlace } from "../../../src/core/config.ts";
 import { openDream, type DreamOptions } from "../../../src/core/dream/index.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
+import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import {
   DREAM_OWNER_STATE_DIR,
   DREAM_PASS_LOCK,
@@ -40,10 +41,7 @@ import { appendRecord } from "../../../src/core/store/appender.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { openTopics } from "../../../src/core/topics/index.ts";
-import {
-  dreamPassHost,
-  openDreamPassGroups,
-} from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
+import { openUpkeep } from "../../../src/core/upkeep/index.ts";
 import { switchDevice } from "../../core/brain/store-only/fixtures.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { TEST_BOARD } from "../../helpers/board-dream.ts";
@@ -54,6 +52,7 @@ const door = await openDream().groups("owner", "creation", "pass", "operations",
 const operations = await door.loadDreamOperations();
 const settings = await openPolicy({ vault: null, configPath: "unused" }).dreamSettings();
 const topics = await openTopics().groups("questions", "step");
+const { dreamPassHost, openDreamPassGroups } = await openUpkeep().dreamSteps();
 const host = dreamPassHost(
   TEST_BOARD,
   VIEW_PULSE,
@@ -62,6 +61,7 @@ const host = dreamPassHost(
   loadedBoardPageStep(),
   await openDreamPassGroups(),
   topics.topicDreamPassStep(await topics.loadTopicPassOperations()),
+  collectBetweenSteps,
 );
 
 export const DEVICE_IDS = ["dev-a", "dev-b", "dev-c"] as const;

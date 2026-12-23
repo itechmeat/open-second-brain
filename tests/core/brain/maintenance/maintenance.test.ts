@@ -24,11 +24,11 @@ import {
   runMaintenance,
   type MaintenanceTask,
 } from "../../../../src/core/upkeep/maintenance/lane.ts";
+import { MAINTENANCE_JOURNAL_CAP } from "../../../../src/core/paths/index.ts";
 import {
   appendJournal,
   consecutiveTaskFailures,
   listJournal,
-  MAINTENANCE_JOURNAL_CAP,
   MAINTENANCE_VERDICT,
   sweepJournal,
 } from "../../../../src/core/upkeep/maintenance/journal.ts";
@@ -47,6 +47,7 @@ import {
 import { bootstrapBrain } from "../../../../src/core/install/init.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
 import { withDeviceId } from "../../../helpers/device-id.ts";
+import { machinePlaces, laneRunPlaces } from "../../../helpers/upkeep-ports.ts";
 
 const NOW = new Date("2026-06-05T03:30:00Z");
 
@@ -102,12 +103,18 @@ describe("dailyWindowContains", () => {
 
 describe("evaluateGates", () => {
   test("no window configured and a quiet vault runs", () => {
-    expect(evaluateGates(vault, { now: NOW }).verdict).toBe(MAINTENANCE_VERDICT.run);
+    expect(evaluateGates(vault, { ...machinePlaces(), now: NOW }).verdict).toBe(
+      MAINTENANCE_VERDICT.run,
+    );
   });
 
   test("outside the window skips", () => {
     expect(
-      evaluateGates(vault, { now: NOW, window: { startHour: 10, endHour: 12, tz: "UTC" } }).verdict,
+      evaluateGates(vault, {
+        ...machinePlaces(),
+        now: NOW,
+        window: { startHour: 10, endHour: 12, tz: "UTC" },
+      }).verdict,
     ).toBe(MAINTENANCE_VERDICT.skippedWindow);
   });
 
@@ -123,12 +130,14 @@ describe("evaluateGates", () => {
         createdAt: new Date(NOW.getTime() - 60_000).toISOString(),
       });
     }
-    expect(evaluateGates(vault, { now: NOW, busy: { minutes: 10, threshold: 5 } }).verdict).toBe(
-      MAINTENANCE_VERDICT.skippedBusy,
-    );
-    expect(evaluateGates(vault, { now: NOW, busy: { minutes: 10, threshold: 6 } }).verdict).toBe(
-      MAINTENANCE_VERDICT.run,
-    );
+    expect(
+      evaluateGates(vault, { ...machinePlaces(), now: NOW, busy: { minutes: 10, threshold: 5 } })
+        .verdict,
+    ).toBe(MAINTENANCE_VERDICT.skippedBusy);
+    expect(
+      evaluateGates(vault, { ...machinePlaces(), now: NOW, busy: { minutes: 10, threshold: 6 } })
+        .verdict,
+    ).toBe(MAINTENANCE_VERDICT.run);
   });
 });
 
@@ -147,6 +156,7 @@ describe("the host-pressure gate", () => {
   test("an unconfigured gate never fires and never measures", () => {
     let measurements = 0;
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       readPressure: () => {
         measurements += 1;
@@ -160,6 +170,7 @@ describe("the host-pressure gate", () => {
 
   test("pressure at or above the configured percentage skips", () => {
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       pressure: { percent: 70 },
       readPressure: () => measured(70),
@@ -170,6 +181,7 @@ describe("the host-pressure gate", () => {
 
   test("pressure below the configured percentage leaves the gate open", () => {
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       pressure: { percent: 70 },
       readPressure: () => measured(69),
@@ -179,6 +191,7 @@ describe("the host-pressure gate", () => {
 
   test("an unmeasurable host leaves the gate open and says so", () => {
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       pressure: { percent: 1 },
       readPressure: () => unmeasurable,
@@ -192,6 +205,7 @@ describe("the host-pressure gate", () => {
   test("an earlier closed gate wins and the host is never probed", () => {
     let measurements = 0;
     const decision = evaluateGates(vault, {
+      ...machinePlaces(),
       now: NOW,
       window: { startHour: 10, endHour: 12, tz: "UTC" },
       pressure: { percent: 70 },
@@ -211,6 +225,7 @@ describe("runMaintenance", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [
@@ -234,6 +249,7 @@ describe("runMaintenance", () => {
     const failing = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: new Date(NOW.getTime() + 120_000),
         holder: "worker-a",
         tasks: [
@@ -255,6 +271,7 @@ describe("runMaintenance", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [
@@ -288,6 +305,7 @@ describe("runMaintenance", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: LANE_TASK.reindex, run: async () => receipt }],
@@ -306,6 +324,7 @@ describe("runMaintenance", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [{ name: LANE_TASK.dream, run: async () => {} }],
@@ -323,6 +342,7 @@ describe("runMaintenance", () => {
     const skipped = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         window,
@@ -337,6 +357,7 @@ describe("runMaintenance", () => {
     const forced = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         window,
@@ -364,6 +385,7 @@ describe("the host-pressure gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         readPressure: () => ({
@@ -395,6 +417,7 @@ describe("the host-pressure gate through the lane", () => {
     const result = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         readPressure: () => ({
@@ -430,6 +453,7 @@ describe("the consecutive-failure streak", () => {
     return runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         ...(force ? { force: true } : {}),
@@ -456,6 +480,7 @@ describe("the consecutive-failure streak", () => {
     await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [
@@ -499,6 +524,7 @@ describe("the consecutive-failure streak", () => {
       runMaintenance(
         vault,
         {
+          ...laneRunPlaces(),
           now: NOW,
           holder: "worker-a",
           tasks: [
@@ -533,6 +559,7 @@ describe("the consecutive-failure streak", () => {
     await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         tasks: [
@@ -605,12 +632,7 @@ describe("the consecutive-failure streak", () => {
 
     const retried = await runMaintenance(
       vault,
-      {
-        now: NOW,
-        holder: "worker-a",
-        retryTasks: [TASK],
-        tasks,
-      },
+      { ...laneRunPlaces(), now: NOW, holder: "worker-a", retryTasks: [TASK], tasks },
       defaultConfigPath(),
     );
     expect(retried.tasks.find((t) => t.name === TASK)?.ok).toBe(true);
@@ -620,6 +642,7 @@ describe("the consecutive-failure streak", () => {
     const gated = await runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         retryTasks: [TASK],
@@ -684,6 +707,7 @@ describe("custom task identities and the custom timeout streak rule", () => {
     return runMaintenance(
       vault,
       {
+        ...laneRunPlaces(),
         now: NOW,
         holder: "worker-a",
         ...(extra.retryTasks !== undefined ? { retryTasks: extra.retryTasks } : {}),
@@ -725,6 +749,7 @@ describe("custom task identities and the custom timeout streak rule", () => {
       const run = await runMaintenance(
         vault,
         {
+          ...laneRunPlaces(),
           now: NOW,
           holder: "worker-a",
           tasks: [

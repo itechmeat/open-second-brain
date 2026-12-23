@@ -58,10 +58,8 @@ import {
   heldKeyOrRefusal,
 } from "../../brain/secrets/envelope.ts";
 import { attestationKeyPaths, attestationKeysDir } from "../../brain/secrets/attestation-paths.ts";
-import {
-  requireOwnerProtection,
-  type OwnerProtection,
-} from "../../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 import { resolveNamedSecret } from "../../brain/secrets/secret-resolver.ts";
 import { WRITE_LANE } from "../../brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";

@@ -51,7 +51,7 @@
  *    a device other than the one its payload names ends
  *    `rejected:other-device`, and its recheck there cancels it.
  *
- * The operation is built by `board-dream-work.ts` of upkeep, which registers it and
+ * The operation is built by `src/core/maintenance/board-dream-work.ts`, which registers it and
  * holds the prefix of the terminal effect.
  */
 

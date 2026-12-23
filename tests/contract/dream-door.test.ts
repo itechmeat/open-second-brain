@@ -54,8 +54,8 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   "waits for store migration": {
     "src/cli/store-migration-host.ts": ["owner/owner.ts"],
   },
-  "undeclared unit": {
-    "src/core/upkeep/maintenance/board-dream-work.ts": ["queue/operations.ts"],
+  "registration of the board": {
+    "src/core/maintenance/board-dream-work.ts": ["queue/operations.ts"],
   },
   "synchronous check": {
     "src/core/brain/doctor/dream-owner-check.ts": ["owner/constants.ts", "owner/status.ts"],

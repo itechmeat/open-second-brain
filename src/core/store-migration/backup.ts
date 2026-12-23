@@ -38,7 +38,8 @@ import { compareFiles } from "../fs/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
 import { linkBelow, pathIsInside, realpathInsideVault } from "../path-safety.ts";
 
-import { requireOwnerProtection, type OwnerProtection } from "../brain/secrets/owner-protection.ts";
+import { requireOwnerProtection } from "../paths/index.ts";
+import type { OwnerProtection } from "../paths/index.ts";
 import { WRITE_LANE } from "../brain/freeze-marker.ts";
 import { asMigrationGateHolder } from "../migration-gate.ts";
 import { sleepSync } from "../fs-atomic.ts";

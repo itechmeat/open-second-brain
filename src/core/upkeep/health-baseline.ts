@@ -18,11 +18,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { withFileLock } from "../reliability/lock.ts";
 import { brainConfigPath } from "../brain/paths.ts";
-import { loadBrainConfig, resolveHealth } from "../brain/policy/config-exports.ts";
 import { isValidIsoInstant } from "../text/index.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
-import { brainSettingsFromStore } from "../brain/policy/load.ts";
-import { setBrainSetting, unsetBrainSetting } from "../brain/policy/settings-write.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
+import type { HealthBaselinePort } from "./ports.ts";
 
 /** The shared setting the baseline is on a vault switched to the store. */
 const SILENCE_BEFORE_SETTING = "health.silence_before";
@@ -36,8 +35,13 @@ export class HealthBaselineError extends Error {
 }
 
 /** The resolved watermark, or `null` when the feature is off. */
-export function readHealthBaseline(vault: string, configPath: string): string | null {
-  return resolveHealth(loadBrainConfig(vault, configPath)).silence_before;
+export function readHealthBaseline(
+  vault: string,
+  configPath: string,
+  policy: Pick<HealthBaselinePort, "loadBrainConfig" | "resolveHealth">,
+): string | null {
+  requirePolicyOperations(policy, ["loadBrainConfig", "resolveHealth"], "readHealthBaseline");
+  return policy.resolveHealth(policy.loadBrainConfig(vault, configPath)).silence_before;
 }
 
 /**
@@ -55,8 +59,17 @@ export async function writeHealthBaseline(
   vault: string,
   configPath: string,
   value: string | null,
+  policy: Pick<
+    HealthBaselinePort,
+    "readSettingsInStore" | "setBrainSettingAt" | "unsetBrainSettingAt"
+  >,
   agent = "o2b",
 ): Promise<void> {
+  requirePolicyOperations(
+    policy,
+    ["readSettingsInStore", "setBrainSettingAt", "unsetBrainSettingAt"],
+    "writeHealthBaseline",
+  );
   if (value !== null && !isValidIsoInstant(value)) {
     throw new HealthBaselineError(
       `not an ISO-8601 date (YYYY-MM-DD) or timestamp: ${JSON.stringify(value)}`,
@@ -65,7 +78,7 @@ export async function writeHealthBaseline(
   // A vault switched to the store has no `_brain.yaml`: the baseline is the
   // shared setting `health.silence_before`, written as the operator's
   // record by the settings writer, as `o2b brain settings set` does.
-  if (brainSettingsFromStore(vault, configPath)) {
+  if (policy.readSettingsInStore(vault, configPath)) {
     const ctx = {
       vault,
       configPath,
@@ -75,8 +88,8 @@ export async function writeHealthBaseline(
         throw new Error("the write of the health baseline never clears the remembered owner check");
       },
     };
-    if (value === null) unsetBrainSetting(ctx, SILENCE_BEFORE_SETTING);
-    else setBrainSetting(ctx, SILENCE_BEFORE_SETTING, value);
+    if (value === null) policy.unsetBrainSettingAt(ctx, SILENCE_BEFORE_SETTING);
+    else policy.setBrainSettingAt(ctx, SILENCE_BEFORE_SETTING, value);
     return;
   }
   // Vault-identity write guard (context-integrity-gates, Unit J).

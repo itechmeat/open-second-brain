@@ -80,7 +80,7 @@ const OWNED: ReadonlyArray<{
     args: ["brain", "clusters", "list", "--json"],
     exitCode: 0,
     opensDoor: false,
-    pin: 390,
+    pin: 389,
     base: 639,
   },
   {
@@ -141,7 +141,7 @@ const INBOX_DRAIN_PIN = 510;
 const INBOX_DRAIN_BASE = 564;
 
 /** The figure of a cluster run over an index, and its figure before the link graph door. */
-const CLUSTERS_RUN_PIN = 430;
+const CLUSTERS_RUN_PIN = 429;
 const CLUSTERS_RUN_BASE = 641;
 
 let template: Fixture;

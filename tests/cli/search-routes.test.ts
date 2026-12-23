@@ -65,7 +65,7 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 442,
     base: 669,
   },
-  { args: ["search", "index", "--json"], verb: "indexing.ts", exitCode: 0, pin: 482, base: 669 },
+  { args: ["search", "index", "--json"], verb: "indexing.ts", exitCode: 0, pin: 481, base: 669 },
   {
     // A rebuild compares the age of its writer lock with the clock: under the
     // fixed instant of the other routes the lock can look stale while it is held.
@@ -74,15 +74,15 @@ const ROUTES: ReadonlyArray<Route> = [
     exitCode: 0,
     indexed: false,
     atLaunch: true,
-    pin: 486,
+    pin: 485,
     base: 669,
   },
-  { args: ["search", "status", "--json"], verb: "status.ts", exitCode: 0, pin: 453, base: 669 },
+  { args: ["search", "status", "--json"], verb: "status.ts", exitCode: 0, pin: 452, base: 669 },
   {
     args: ["search", "check", "--no-probe", "--json"],
     verb: "check.ts",
     exitCode: 0,
-    pin: 448,
+    pin: 447,
     base: 669,
   },
   {
@@ -200,9 +200,9 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 819,
     base: 857,
   },
-  { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 522, base: 619 },
+  { args: ["brain", "tune", "status", "--json"], exitCode: 0, pin: 521, base: 619 },
   { args: ["brain", "activation", "status", "--json"], exitCode: 0, pin: 299, base: 317 },
-  { args: ["brain", "recall-telemetry", "summary", "--json"], exitCode: 0, pin: 344, base: 361 },
+  { args: ["brain", "recall-telemetry", "summary", "--json"], exitCode: 0, pin: 307, base: 361 },
 ];
 
 /** The time of the machine, which the fixed test clock does not change. */

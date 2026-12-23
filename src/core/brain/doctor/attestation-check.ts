@@ -35,7 +35,6 @@ import { existsSync } from "node:fs";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { resolveAppendShardId } from "../ledger-shards.ts";
 import { brainDirs } from "../paths.ts";
-import { msToWholeDays } from "../time.ts";
 import {
   attestationsDir,
   listAttestationRecordFiles,
@@ -47,7 +46,7 @@ import { verifyAttestation } from "../../audit/attestation/verify.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
-import { ATTESTATION_CHECK_CODE } from "../policy/signals/check-codes.ts";
+import { ATTESTATION_CHECK_CODE, msToWholeDays } from "../../paths/index.ts";
 
 /** The attestation family could not be read, so its state is unknown. */
 export const ATTESTATION_STATE_UNMEASURED_CODE = "attestation-state-unmeasured";

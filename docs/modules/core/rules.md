@@ -16,6 +16,8 @@ The group `personRules` repeats three members of `subjects` over the one file th
 
 Two read groups serve the dream pass, which plans with rules it does not own and takes every operation from its caller: `dreamScan` holds the parsers and folds of one scan of the memory pages, `dreamPass` what a pass plans and writes rules with. Each repeats members of other groups over the files a pass needs, so a pass loads nothing it does not run.
 
+The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load neither the merge nor the extraction.
+
 ## State
 
 The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault. The claims operations the module uses arrive from the caller with the policy operations, typed `RuleCallerPort`, so loading the door loads no claims code.
