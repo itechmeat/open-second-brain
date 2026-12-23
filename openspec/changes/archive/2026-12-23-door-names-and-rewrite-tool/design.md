@@ -59,11 +59,11 @@ Its tests build a wrong tree by hand for each rule and expect the finding.
 
 ## Decision 3. Names that get a door
 
-**Time.** 94 of the 103 importers of `brain/time.ts` (M) take `isoSecond`, `isoDate`, `compactRunStamp` or `relativeAge`, which read the clock when they get no date. The door withholds them today. Rewriting the calls to the forms with a stated instant would change what an invalid date does. So the door exports the four functions as they are. New portable code keeps taking the instant as an input, as rule C2 demands.
+**Time.** 94 of the 103 importers of `brain/time.ts` (M) take `isoSecond`, `isoDate`, `compactRunStamp` or `relativeAge`, which read the clock when they get no date. The door withheld them. Rewriting the calls to the forms with a stated instant would change what an invalid date does. So the door exports the four functions as they are. New portable code keeps taking the instant as an input, as rule C2 demands.
 
-**Format names.** The engine reads 28 names of `core/store/constants.ts`. The new file `src/core/store-engine/format-names.ts` re-exports them through the exception the engine has today, and the door exports them. The declarations move in `forwarder-removal`, when no importer is left. `constants.ts` never forwards to the door, not even for one pull request: every hook that reads a setting key would then load the engine.
+**Format names.** The engine reads 26 names of the store format. They are declared in `src/core/store-engine/layout.ts`, where `forwarder-removal` moved them from `core/store/constants.ts`, and the door exports them. `constants.ts` never forwards to the door, not even for one pull request: every hook that reads a setting key would then load the engine.
 
-**Record checks.** `core/store/envelope.ts` holds second copies of seven checks. They end, and the file takes the checks from the door. `buildRecord` stays, because it mints an id and has another signature than the engine's. Recorded vectors run against both copies before one goes; a difference stops the slice.
+**Record checks.** `core/store/envelope.ts` held second copies of seven checks. They ended, and the file hands on the checks of the door. `buildRecord` stays, because it mints an id and has another signature than the engine's. Recorded vectors ran against both copies before one went, and they run against the one that is left.
 
 ## Alternatives not taken
 

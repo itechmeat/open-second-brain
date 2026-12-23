@@ -17,8 +17,8 @@ For every path of the sweep's scope list, an outside statement that the door can
 
 #### Scenario: The default clock stays where it was
 
-- **WHEN** an existing caller imports `isoSecond` through its old path
-- **THEN** the call still uses the current instant and the paths door still withholds the name
+- **WHEN** an existing caller of `isoSecond` imports it from the paths door instead of its old path
+- **THEN** the binding is the same one, the call without an argument still uses the current instant, and an invalid date gives the same result as before
 
 ### Requirement: Candidates outside the scope list stay as they are
 
@@ -82,7 +82,7 @@ Every shim and forwarder of the scope list that stays SHALL have exactly one row
 
 #### Scenario: Withheld names keep a shim
 
-- **WHEN** every remaining importer of the time shim requests a default-clock function
+- **WHEN** every remaining importer of a shim requests a name the door does not export
 - **THEN** the shim stays, and its row gives `withheld` with the importer count, the names, the date and the end condition
 
 ### Requirement: The register counts importer files

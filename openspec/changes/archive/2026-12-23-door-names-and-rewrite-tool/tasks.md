@@ -32,15 +32,15 @@ Files: `scripts/relocate.ts`, `scripts/relocation/doors.ts`, `door-guards.ts`, `
 ## 3. Record checks (the vectors can start now, the rest waits)
 
 - [x] 3.1 Vectors in a new test: body text, checksum, depth 64 and 65, blob references with a wrong size or a third key, labels of 200 and 201 characters, with a line break and blank. Run them against both copies.
-- [ ] 3.2 After the store changes are merged: the door exports the checks, `core/store/envelope.ts` takes them, its copies go.
+- [x] 3.2 After the store changes are merged: the door exports the checks, `core/store/envelope.ts` takes them, its copies go.
 
 ## 4. Door names (waits for the open door and store changes)
 
-- [ ] 4.1 The paths door exports the four time functions. Pin the binding, the default clock and the result for an invalid date. Update the contract page.
-- [ ] 4.2 `format-names.ts` and the 28 names in the engine's door. The surface test names each addition.
-- [ ] 4.3 The two test importers of `src/core/brain/index.ts` take the real files.
+- [x] 4.1 The paths door exports the four time functions. Pin the binding, the default clock and the result for an invalid date. Update the contract page.
+- [x] 4.2 The 26 format names, declared in `src/core/store-engine/layout.ts`, in the engine's door. The surface test names each addition.
+- [x] 4.3 The two test importers of `src/core/brain/index.ts` take the real files. The barrel itself is gone since.
 
 ## 5. Acceptance
 
-- [ ] 5.1 The raw comparison of loads reports no added file; the tests of both doors, the tests of the tool, type check, lint, format and `boundaries:check` pass.
-- [ ] 5.2 Archive this change in the same pull request.
+- [x] 5.1 The raw comparison of loads reports no added file; the tests of both doors, the tests of the tool, type check, lint, format and `boundaries:check` pass.
+- [x] 5.2 Archive this change in the same pull request.

@@ -9,7 +9,7 @@ The modules of Open Second Brain stand behind light doors, but about 1420 files 
 1. The `doors` command gains the option `--by-load-points`: it judges the combined rewrite by what each load point loads, and it maintains the `allow` and `exceptions` lists of the declarations it touches.
 2. A new command, `verify-doors`, proves a rewrite against its base. It does not trust the program that made it.
 3. The paths door exports the four time functions with a default clock.
-4. The door of the store engine exports the 28 format names that the engine reads, and the checks of a record body. The second copy of those checks ends.
+4. The door of the store engine exports the 26 format names that the engine reads, and the checks of a record body. The second copy of those checks ends.
 5. Two tests stop importing the barrel `src/core/brain/index.ts`.
 
 No importer moves to a door here, apart from what items 4 and 5 name. No command, tool, hook, setting, report or stored byte of the product changes.

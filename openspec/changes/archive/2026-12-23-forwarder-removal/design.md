@@ -40,7 +40,7 @@ Nobody has judged them one by one, no change is planned for them, and the regist
 
 ## Decision 2. The format names move into the engine
 
-The declarations of the 28 names and `STORE_RECORD_KINDS` move from `core/store/constants.ts` into `store-engine/format-names.ts`, which until then re-exports them. `FOLD_RECORD_KINDS` also lists kinds of features, so it goes to `core/store/format-doc.ts`. Setting keys, record kinds of features, `DAY_MS` and the expiration field stay in `constants.ts`: behind the engine's door, a hook that reads one key would load the engine.
+The declarations of the 26 names, `STORE_RECORD_KINDS` among them, move from `core/store/constants.ts` into `store-engine/layout.ts`. `FOLD_RECORD_KINDS` also lists kinds of features, so it goes to `core/store/format-doc.ts`. Setting keys, record kinds of features, `DAY_MS` and the expiration field stay in `constants.ts`: behind the engine's door, a hook that reads one key would load the engine.
 
 **One exception stays.** The engine reads the text of the format document from `core/store/format-doc-text.ts`. This file does not lie in a flat root, and moving it with `FORMAT.md` changes a lookup by own place, the package list and four places that build the path from parts. It stays, with the condition that the file is claimed into the engine.
 

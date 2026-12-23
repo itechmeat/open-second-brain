@@ -4,12 +4,12 @@
 
 ### Requirement: Named kernel doors
 
-Each module SHALL expose exactly the names in the public inventory from its root `index.ts`. Except for the new context API defined below, each export SHALL be the original binding with its existing signature and semantics.
+Each module SHALL expose exactly the names of its public inventory from its root `index.ts`. The contract test `tests/contract/kernel-doors.test.ts` SHALL hold the inventory in full. Except for the new context API defined below, each export SHALL be the original binding with its existing signature and semantics.
 
 #### Scenario: Public inventory
 
 - **WHEN** a consumer examines the four doors
-- **THEN** the value and whole-statement type exports match the following table, combining all rows of each module
+- **THEN** the value and whole-statement type exports equal the inventory of the contract test, which holds the names of the following table, combining all rows of each module, and those that later requirements add
 - **AND** a class listed as a value also supplies its type
 
 | Module | Values | Types |
@@ -46,7 +46,7 @@ Each module SHALL expose exactly the names in the public inventory from its root
 
 ### Requirement: Compatibility through relocation
 
-A moved implementation SHALL retain its entire former API through the exact forwarding shim until the separate migration and retirement steps. Existing imports SHALL continue to work without edits. Only pre-existing outside edges may be recorded at first declaration or shim creation. The change SHALL preserve the command and MCP surfaces, plugin surface, start-up behaviour, persisted bytes and ability to open released stores.
+A moved implementation SHALL retain its entire former API through the exact forwarding shim until the separate migration and retirement steps. Until then, existing imports SHALL continue to work without edits. Only pre-existing outside edges may be recorded at first declaration or shim creation. The change SHALL preserve the command and MCP surfaces, plugin surface, start-up behaviour, persisted bytes and ability to open released stores.
 
 #### Scenario: A default remains available to existing callers
 
@@ -62,3 +62,22 @@ A moved implementation SHALL retain its entire former API through the exact forw
 
 - **WHEN** the command or tool projection differs, a module fails on load, the recorded store differs or a released fixture loses an earlier record
 - **THEN** the change fails against the unchanged compatibility evidence
+
+## REMOVED Requirements
+
+### Requirement: The lowered refusal facts are forwarded by their former files
+
+**Reason**: One of the three files, the one with the check of the owner protection, only forwarded and is removed.
+
+**Migration**: Take the names from the door of `core/paths`. The requirement on the single binding below replaces this one.
+
+## ADDED Requirements
+
+### Requirement: The lowered refusal facts have one binding
+
+The refusal vocabulary of a write, the key of the owner write gate and the check of the owner protection SHALL be declared in `core/paths` alone. A file that still forwards one of them SHALL forward the same binding, so that `instanceof` holds for an error raised through either path. No group of the rules handle SHALL hold `WriteRefusedError` or `OWNER_SCOPE_WRITES_KEY`.
+
+#### Scenario: A refusal raised by the rules module
+
+- **WHEN** a write a permissions document denies raises its refusal in `src/core/rules/write-disposition.ts`
+- **THEN** a tool that imports `WriteRefusedError` from the `core/paths` door recognises it by `instanceof`

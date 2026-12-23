@@ -7,7 +7,7 @@ After `import-path-rewrite` no shipped file, test or script of Open Second Brain
 ## What Changes
 
 1. All drained shims and forwarders end. Every path the `doors` command still lists has a register row with its measured reasons and an end condition: 17 files with code of their own.
-2. The 28 names of the store format that the engine reads are declared in the engine. Its declaration loses one of its two exceptions.
+2. The 26 names of the store format that the engine reads are declared in the engine. Its declaration loses one of its two exceptions.
 3. Every file of the two flat roots gets an owner in the module catalogue. No file moves.
 4. The catalogue gains the row `core/answers` for the rules that commands and tools share when they shape an answer. The upper bound of rows rises from 39 to 40, which is a change of the catalogue contract.
 

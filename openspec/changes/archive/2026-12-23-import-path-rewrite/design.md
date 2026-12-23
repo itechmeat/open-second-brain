@@ -2,7 +2,7 @@
 
 ## Decision 1. The scope comes from a list
 
-The scope list names the forwarders and shims of `forwarder-removal`, the forwarded names of the files with code of their own, and the 28 format names. It is taken from the dry run on the merged base and committed in this folder. The two files that stay for good reasons, `brain/policy/config-exports` and `brain/temporal/render/activity-line`, and the forward in `upkeep/maintenance/journal` are in the list as kept, with the load points that would gain files.
+The scope list names the forwarders and shims of `forwarder-removal`, the forwarded names of the files with code of their own, and the 26 format names. It is taken from the dry run on the merged base and committed in this folder. The two files that stay for good reasons, `brain/policy/config-exports` and `brain/temporal/render/activity-line`, and the forward in `upkeep/maintenance/journal` are in the list as kept, with the load points that would gain files.
 
 `store/constants.ts`, `store/envelope.ts`, `ulid.ts`, `fold.ts` and `device-retirement.ts` are real files. Only the format names of the first and the forwarded names of the others are in scope.
 
