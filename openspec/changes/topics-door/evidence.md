@@ -28,7 +28,7 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | T3 to T5 | the entry of `prepareClosedQuestions` | the same, 21 cases | the answer is "no questions" |
 | T2 | the check of `loadBrainConfig` and `preferencePageProse` there | the same, two cases | the answer is "no questions" |
 | T3 to T5 | the check of the members in `topicDreamPassStep`, before the pass opens a window | `dream-callers.test.ts`, four cases | the call is not refused by name |
-| T6 | the entry of `registerTopicWorkOperations` | the same, 13 cases | a `TypeError` without the name |
+| T6 | the entry of `registerTopicWorkOperations` | `topics-pass-operations.test.ts`, 13 cases | a `TypeError` without the name |
 | T6 | the registration by the composer of a pass | `surface-registrations.test.ts`, eight surfaces | the eight operations are missing |
 | T6 | the board before the topics in the executor server | the same, one surface | another order |
 
@@ -137,4 +137,12 @@ Each row was broken once in a disposable copy, and the named test failed.
 | a name of two topics takes the first | the same, promise 5 |
 | the pass plans without asking who the owner is | the same, promise 6 |
 
-A freeze is refused twice, by the write of a topic and by the appender below it; with the first check removed the promise still holds.
+A freeze is refused by the action, by the write of a topic and by the appender below it; with one check removed the promise still holds.
+
+Three corrections of the review, each with a test that failed before it: `bun test tests/core/topics/merged-into-private.test.ts tests/core/topics/migration-gate.test.ts`.
+
+| Behaviour | Failed with |
+| --- | --- |
+| text typed on a private topic stays private when the merge is undone before the write | the record lies in the shared partition |
+| a caller below local reach sees its change of an item the private topic changed too | the record lies in the private partition |
+| a held gate is told before the topics are read | "no topic with id" in place of the refusal of the migration |

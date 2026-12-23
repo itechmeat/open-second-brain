@@ -230,7 +230,7 @@ One file is new: `dream-operations.ts`. Three small files join a neighbour that 
 
 Outside the unit two joins pay for the composer at every route that loads it. `topic-operation-vocabulary.ts` of the decision model joins `questions-topics.ts`, the only file it imports and one the same group loads. The three release reasons of the decision executor move to the constants of the queue, so the view of the queue no longer loads the executor.
 
-`planning.ts` and `plan.ts` are not cut further: each is one algorithm, and no load or port asks for it. The unit has 27 files after part 1 and 29 after part 2.
+`planning.ts` and `plan.ts` are not cut further: each is one algorithm, and no load or port asks for it. The unit has 27 files after part 1 and 25 after part 2, with the joins of Decision 7.
 
 ## Decision 7. Loads
 
@@ -305,14 +305,14 @@ A group exists when a consumer of this change uses it. The board, the pulse boar
 
 **The digest.** `renderDigest` is synchronous. Its callers are the command, the brief view and the reader of the digest resource. The first two are asynchronous; the third is called by `readResource`, which is. They await `review` and the review operations and pass the members. A digest without them is refused by name.
 
-**The topic resource.** Its reader is synchronous and needs `TopicActionError` for its test of a refusal. `readResource` awaits `actions` and passes the class.
+**The topic resource.** Its reader, `readTopicById`, is asynchronous: it awaits `actions` itself and takes `TopicActionError`, `TopicWriteError` and `topicRefusalCode` for its tests of a refusal.
 
 **Recorded edges.** They get disposition 3 of the graduation template: the door, when their own module is declared. Their type imports move to the door now.
 
 | Importers | Values |
 | --- | --- |
-| 12 files of `src/core/board/` | reads, folds, `writeTopicEvents`, the writer role, constants |
-| 14 files of `src/core/view/` | the same, the held records and `runTopicShow` |
+| 10 files of `src/core/board/` | reads, folds, `writeTopicEvents`, the writer role, constants |
+| 12 files of `src/core/view/` | the same, the held records and `runTopicShow` |
 | `src/core/pulse/snapshot.ts` | `foldViewWriter` |
 | 3 files of `src/core/repairs/` | constants and the fold |
 | `heads.ts`, `topic-tail.ts` and `store-status.ts` of `src/core/delivery/` | constants, the outcome of the last planning |
@@ -348,7 +348,8 @@ Exceptions on the page: S1, the memo of head words, until the fold a topic belon
 | `tests/contract/topics-loads.test.ts` | closure, the dynamic imports, the files of a group in a fresh process |
 | `tests/contract/topics-promises.test.ts` | promises 2 to 6 through the door; the fold property test holds the first, the test of two vaults the seventh |
 | `tests/contract/topics-two-vaults.test.ts` | G7 |
-| `tests/contract/topics-operations.test.ts` | every member of the composer is the binding of its owner, and every missing member is refused |
+| `tests/contract/topics-operations.test.ts` | the operations of the review: a missing one is refused |
+| `tests/contract/topics-pass-operations.test.ts` | every member of the composer of a pass is the binding of its owner, and every missing member is refused |
 | `tests/cli/topics-routes.test.ts`, `tests/mcp/topics-routes.test.ts` | the routes of the context, each with its outcome and its pin |
 
 Existing tests change an import or a call only where a signature or a path changed. No assertion is weakened.

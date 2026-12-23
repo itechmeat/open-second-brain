@@ -79,7 +79,12 @@ A command, a tool or a worker that runs a pass SHALL await every group and every
 
 ### Requirement: A missing operation is refused by name
 
-Every operation of another module, every process fact, every resolved place and every program start the module uses SHALL come from its caller through a parameter that names only the members the function reads, or from a declared door or kernel file. No member SHALL have a default or be optional. An entry point SHALL refuse a missing member by its name before its first read or write and before any early answer. A resolved value such as the empty device id SHALL keep its present meaning.
+Every operation of another module, process fact, resolved place and program start SHALL come from the caller, through a parameter of only the members read, or from a declared door or kernel file. No member SHALL have a default, and none but those one work operation alone reads SHALL be optional. An entry point SHALL refuse a missing member by name before its first read or write and any early answer. A resolved value such as the empty device id SHALL keep its meaning.
+
+#### Scenario: A member of one work operation
+
+- **WHEN** a queue is opened without `boardHost` or `preferencePageProse` and the operation that reads it runs
+- **THEN** that operation refuses its absence by name
 
 #### Scenario: A missing member
 
@@ -127,12 +132,12 @@ Every operation of another module, every process fact, every resolved place and 
 
 #### Scenario: A permissive stand-in
 
-- **WHEN** a composer passes a function for `moveToRetired` or `processAlive` that is not the binding of its owner
+- **WHEN** a composer passes a function for `moveToRetired` that is not the binding of its owner
 - **THEN** the composer test fails and names the member and the composer
 
 ### Requirement: One configuration decides a pass
 
-Every read and every write of a pass, a scan, a staged operation, a status and a queue operation SHALL use the configuration, the folders and the device its caller passes. The configuration SHALL reach every call of the module as a parameter. The scope `withConfigFile` SHALL stay at the entries that open it on the base, as a safety net for readers of other units; no other file SHALL open or read it for this module, and no result of the module SHALL depend on it.
+Every read and every write of a pass, a scan, a staged operation, a status and a queue operation SHALL use the configuration, the folders and the device its caller passes. The configuration SHALL reach every call of the module as a parameter. The scope `withConfigFile` SHALL stay at the entries that open it on the base and at the listing of the staged bundles, and SHALL serve only the calls into other units that take no configuration, which the design names.
 
 #### Scenario: A decoy environment
 

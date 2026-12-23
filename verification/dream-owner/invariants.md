@@ -29,13 +29,16 @@ store's ordering rule. Rule 4 needs a row that computes the store's order from
 the arrivals; the checker does not finish one within the time of rule 13
 (`decisions.md`, "The order of arrival"). That the code gives one answer
 whatever the order of arrival is shown by the replay, by the generated
-histories, which compare every device with a fold of its own after every step,
+histories, which compare the device a step acts on with a fold of its records
+and require all three devices to agree once everything has arrived,
 and by the faults `fold-order` and `fold-superseded`.
 
 Conformance is shown by the replay of every kept trace through the door of
 `core/dream` and by generated histories with a fixed seed
 (`tests/verification/dream-owner/`). The seeded faults under `faults/` are
-each reported by one named trace.
+each reported by one named trace. `releaseSound` is held by the replay alone:
+no generated history lets a record arrive between the two reads of a release or
+makes its coverage unreadable.
 
 The exclusive live pass is **deferred**. Its reason is S5: the protocol allows
 two devices to pass the live gate at the same moment after a forced take, after

@@ -194,7 +194,7 @@ The new groups are needed because the existing ones are too wide: for the pass t
 
 1. The port carries the value. D4 holds the configuration path, each function of the unit takes it from its caller and hands it to everything it calls, and no file of the unit asks for a default.
 2. The scope is the safety net only. It stays where the correction put it, at the entries, for readers of other units deep below a pass.
-3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`, with one exception: the listing of the staged bundles was the one entry the correction left outside the scope, and G5 found it reading the decoy store. The door test pins the present callers. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
+3. No new code relies on the scope alone. No slice adds a call of `withConfigFile` or `operationConfigPath`, with one exception: the listing of the staged bundles was the one entry the correction left outside the scope, and G5 found it reading the decoy store. A lower function that takes no configuration gets a parameter, or is listed with its owner as a call only the scope covers.
 4. The proof is the second run of G5, in a copy where the scope does nothing. An entry fails there only through a call the list below names; the list is measured by a copy that logs each read the scope alone answers. An `AsyncLocalStorage` scope also does not reach another process, so the launched worker and the agent keep getting the path by argument and environment.
 
 Calls only the scope covers, because the function of the other unit takes no configuration. Each gets its parameter in the change of its owner:
@@ -254,7 +254,7 @@ The three rules of the neighbouring modules hold:
 2. The server does the same: the handshake and the call go on without a note, the reason is on standard error, and the mark of the day is taken back, so that the next call looks again.
 3. `dream run` checks the members of the outcome before it takes the claim and installs its handlers. No refusal can then arise inside a handler.
 
-The unit had 84 catch blocks on the base (M) and has 95 at the head. Task 4.1 gives each one a line of evidence, with its rule or with the reason why no port call lies inside.
+The unit had 84 catch blocks on the base (M) and has 102 at the head. Task 4.1 gives each one a line of evidence, with its rule or with the reason why no port call lies inside.
 
 ## Decision 6. Loads
 
@@ -291,7 +291,7 @@ The column "Leaves" counts files before a group the point really uses loads some
 | Route | Base, of it dream (M) | May arrive |
 | --- | --- | --- |
 | `brain dream`, live, dry and `--step`; `brain_dream` | 845, 64; 1579, 70 | L, D, P, N: at most 14 files (P). Of the 87 that leave, those of the staged forms and of the queue reports stay away |
-| `brain dream stage`, `list` | 829 on the base, 820 on the head | as above |
+| `brain dream stage`, `list` | 829 on the base, 805 on the head | as above |
 | `dream run` | 840, 67 | as above |
 | `dream status`, `owner`, `queue`, `agent` | 820, 67 | L, D, P, N of the decision model; 91 leave |
 | `brain summary`; `brain_brief` when it runs its dry pass | 1009, 58; the second is traced in task 0.2 | L, D, P, N; rules and notes are loaded there today, so at most 8 (P) |
@@ -299,7 +299,7 @@ The column "Leaves" counts files before a group the point really uses loads some
 
 **The day check.** `trigger/check.ts` loads `due.ts` by `require` today, and `trigger/record.ts` loads the local lock twice in the same way. The lock is loaded at every traced point that loads `record.ts` (M), so those two become static imports. The check is split. `dreamDayLook` stays synchronous and light in `check.ts`; it answers "nothing", or returns the input of the due step. `runDueDreamDay` in `due.ts` does the rest and is the only member of the group `dayDue`. The look and the two readers of the day record are the group `dayLook`, which the server loads before it serves; one group for both would load the due step on a closed day. The session hook is asynchronous and awaits `dayDue` only when the look asks for it. In the MCP server `checkDreamDay` becomes asynchronous. It marks the day as checked before it awaits, so that parallel calls start one step, reads the stamp of the record again after the wait, because the step writes the record, and takes the mark back when the step fails. A refusal as stale leaves the day unmarked, as today. Because `initialize` waits now, a request that arrives while it is answered is answered after it, in the order of the base. The claim file still prevents a second worker.
 
-**Load points of the graph.** The measurement counts the static closure of every point, which is not the list of traced routes above. Of its 665 points the files that arrive are only `window-ledgers.ts`, at 28 points where it replaces planning files, and the opener, at 13 points that open the door. Every point but one holds fewer files than on the base or as many; the exception is `src/mcp/rule-claims-operations.ts`, which holds the two files of the door beside itself. `accepted-loads.json` lists the 41 files.
+**Load points of the graph.** The measurement counts the static closure of every point, which is not the list of traced routes above. Of its 665 points the files that arrive are only `window-ledgers.ts`, at 26 points where it replaces planning files, and the opener, at 13 points that open the door. Every point but one holds fewer files than on the base or as many; the exception is `src/mcp/rule-claims-operations.ts`, which holds the two files of the door beside itself. `accepted-loads.json` lists the 39 arrivals.
 
 **`dream.auto`.** The settings writer calls `forgetDreamOwnerCheck` only for this key, and it does so after the write. `brain settings` and the settings tool therefore ask `resolveSettingName(name).key`, the function the writer itself uses, and load the group `forget` before the write when the key is `dream.auto`. A comparison of the raw text would miss `brain.dream.auto` and a padded name. A name this function refuses is left to the writer, which refuses it with the value in its message. For any other key they pass an operation that raises an error if it is called. That form exists twice, in `role-tokens.ts` and `schema-mutate-store.ts`. The writers of pulse names and order, of the primary agent and of the health baseline never write the key, so they pass it too and lose their import of `trigger/forget.ts`.
 
@@ -343,7 +343,7 @@ The composers are a group of their own, because a status, the doctor and the que
 | Importers | Reason | Disposition |
 | --- | --- | --- |
 | Files under `tests`, `scripts/feature-catalog.ts`, `scripts/store-golden.ts` | Development | recorded (D5) |
-| Under `src/core/board/`: `board-candidates-operation.ts`, `board-item-spec.ts`, `board-questions-operations.ts`, `dream-operations.ts`, `dream-reads.ts`, `dream-step.ts`; under `src/core/topics/`: `decide-auto.ts`, `decide-operations.ts`, `decide-produce.ts`, `planning.ts`, `wording-operation.ts` | Work of undeclared units inside a pass, and registration at load | 3, the door when its own module is declared |
+| Under `src/core/board/`: `board-candidates-operation.ts`, `board-item-spec.ts`, `board-questions-operations.ts`, `dream-operations.ts`, `dream-reads.ts`, `dream-step.ts` | Work of undeclared units inside a pass, and registration at load | 3, the door when its own module is declared |
 | Under `src/core/brain/doctor/`: the four dream checks, `inbox-archive-check.ts`, `preference-hygiene.ts`, `repair.ts`, `run.ts`, `store-integrity.ts`, `store-side-pass.ts` | Synchronous checks | 3 |
 | `src/core/brain/index.ts`; under `src/core/delivery/`: `digest-brief.ts`, `inject-governor.ts`, `pin.ts` | Forwarded names and pure rules read at load | 3 |
 | `src/core/upkeep/init-store.ts` | A synchronous claim inside the creation of a store | 3 |
@@ -396,8 +396,8 @@ If the replay shows a behaviour the model forbids, the work stops with the code 
 1. `tests/contract/dream-direction.test.ts` lists the edges from the unit to host files, later modules and inner files, as measured. The list shrinks with each slice and is empty at the end.
 2. `tests/contract/dream-door.test.ts` pins groups, members, the files of each group, the closure of two files and the recorded edges. It forbids any `require`, and a dynamic import outside `open.ts`, `pass-operations.ts` and the two executors.
 3. `tests/cli/dream-routes.test.ts` pins the routes of Decision 6. The hook pins stay in their file.
-4. `tests/contract/dream-operations.test.ts` compares every composer with the declared bindings, for each of the entries that start a pass. It covers the ports of D3 to D7 at each entry too, by name `resolveConfiguredSecret`, owner protection, `mayShareRecord` and `processAlive`: a permissive stand-in for one of them must fail.
-5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn, vault guards and brain literals. A write reached through a port keeps its handler. Three of them recognise a site by its text, so the text stays: `launcher.spawn(` in `due.ts`, the `o2bCommand(` call in `agent-executor.ts`, and the direct write calls of the dream files that `vault-guard-census.test.ts` lists with a reason. The census of window contexts reads imports only and cannot see a clock or a log reader that arrives as a member of D1. The operations test therefore also refuses a member of D1 or D2 whose binding is `logDayReader`, `readStoreLogEvents` or an export of `evidence-read.ts`.
+4. `tests/contract/dream-operations.test.ts` compares every composer with the declared bindings, for the operations of a pass and of a scan, and takes each member away. `tests/contract/dream-place.test.ts` does the latter for the records of the place, the process and the agent. No test compares what an entry hands over for those records with the binding of its owner.
+5. The censuses keep their populations and allowed counts: write sites, append shards, migration gates, window contexts, progress, self spawn, vault guards and brain literals. A write reached through a port keeps its handler. Three of them recognise a site by its text, so the text stays: `launcher.spawn(` in `due.ts`, the `o2bCommand(` call in `agent-executor.ts`, and the direct write calls of the dream files that `vault-guard-census.test.ts` lists with a reason. The census of window contexts reads imports only and cannot see a clock or a log reader that arrives as a member of D1. D1 carries two exports of `evidence-read.ts`, `privateEvidenceCounts` and `readEvidenceDays`, which `tests/contract/rules-door.test.ts` pins to their file; that census does not count them.
 6. Reports of `brain dream`, `dream run`, the statuses and the tools are recorded on the base, after both corrections, and compared byte for byte.
 7. Each guard and promise has one recorded run that fails with the behaviour removed.
 
