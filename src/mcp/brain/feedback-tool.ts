@@ -19,7 +19,7 @@ import { LaneEntryWithheldError } from "../../core/store/lane-reach-guard.ts";
 import { preferenceSlugHeldInPrivate } from "./feedback-reach.ts";
 import { resolve } from "node:path";
 import { isStoreOnly } from "../../core/store/store-only.ts";
-import { loadPermissionsDocumentFor } from "../../core/brain/policy/permissions/document-source.ts";
+import { openPolicy } from "../../core/brain/policy/index.ts";
 import { readDeviceId, resolveAgentName } from "../../core/config.ts";
 import { computePayloadHash, lookupKey, rememberKey } from "../../core/brain/idempotency-ledger.ts";
 import { preferencePathOf } from "../../core/brain/paths.ts";
@@ -199,6 +199,10 @@ export async function toolBrainFeedback(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const { permissionWarningSinkFor } = await loadPermissionWarnings();
+  const { loadPermissionsDocumentForAt } = await openPolicy({
+    vault: null,
+    configPath: "unused",
+  }).permissions();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
@@ -271,7 +275,7 @@ export async function toolBrainFeedback(
   if (forceConfirmed) {
     // The permissions document: the operator's shared setting, or the legacy
     // file on an unswitched machine (document-source.ts).
-    const { document } = loadPermissionsDocumentFor(
+    const { document } = loadPermissionsDocumentForAt(
       vault,
       undefined,
       permissionWarningSinkFor(vault, ctx.configPath),

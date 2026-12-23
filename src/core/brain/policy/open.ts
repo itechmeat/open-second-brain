@@ -312,6 +312,12 @@ export interface PolicyAttestationSignalsGroup extends Pick<
   "ATTESTATIONS_ABSENT_CODE" | "ATTESTATION_STORE_DAMAGED_CODE"
 > {}
 
+/** The two limits of the block that tells an agent what the others logged. */
+export interface PolicyCatchupLimitsGroup extends Pick<
+  typeof import("./blocks/active.ts"),
+  "LOG_CATCHUP_MAX_CHARS" | "LOG_CATCHUP_MAX_LINES"
+> {}
+
 /** The write binding operation group. */
 export interface PolicyBindingGroup {
   resolveWriteBinding(): ReturnType<typeof import("./write-binding/index.ts").resolveWriteBinding>;
@@ -374,6 +380,7 @@ export interface PolicyGroupMap {
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
   diagnosticSignals: PolicyDiagnosticSignalsGroup;
   attestationSignals: PolicyAttestationSignalsGroup;
+  catchupLimits: PolicyCatchupLimitsGroup;
 }
 
 /** The name of one operation group. */
@@ -404,6 +411,7 @@ export interface PolicyHandle {
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
   attestationSignals(): Promise<PolicyAttestationSignalsGroup>;
+  catchupLimits(): Promise<PolicyCatchupLimitsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -919,6 +927,15 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         (codes) => ({
           ATTESTATIONS_ABSENT_CODE: codes.ATTESTATIONS_ABSENT_CODE,
           ATTESTATION_STORE_DAMAGED_CODE: codes.ATTESTATION_STORE_DAMAGED_CODE,
+        }),
+      );
+    },
+    async catchupLimits(): Promise<PolicyCatchupLimitsGroup> {
+      return load(
+        () => import("./blocks/active.ts"),
+        (active) => ({
+          LOG_CATCHUP_MAX_CHARS: active.LOG_CATCHUP_MAX_CHARS,
+          LOG_CATCHUP_MAX_LINES: active.LOG_CATCHUP_MAX_LINES,
         }),
       );
     },

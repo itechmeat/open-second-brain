@@ -8,7 +8,7 @@ The handle also carries the members `core/rules` takes from its callers, stated 
 
 The commands and tools read the settings of their own call through two of these groups. `settingReads` also carries `loadGuardrailsConfigSafe`, `loadTemporalConfigSafe` and `loadFeedbackDefaultScopeSafe`, each with the vault and configuration path as arguments, `upkeepSettings` serves the age ceiling of the cluster notes and `diagnosticSettings` the scope of the status tool.
 
-The group `attestationSignals` holds the two codes of the attestation findings, `ATTESTATIONS_ABSENT_CODE` and `ATTESTATION_STORE_DAMAGED_CODE`, for the command that names the next step of each.
+The group `attestationSignals` holds the two codes of the attestation findings, `ATTESTATIONS_ABSENT_CODE` and `ATTESTATION_STORE_DAMAGED_CODE`, for the command that names the next step of each. The group `catchupLimits` holds the two limits of the block that tells an agent what the others logged, for the hook that writes it.
 
 The read group `settingsImport` holds what the store migration takes from its caller to import the settings files of a vault: `BRAIN_YAML_KEYS`, `brainConfigKey`, `brainKeyHome`, `DEFAULT_BRAIN_CONFIG`, `PERMISSIONS_DOCUMENT_REL`, `PERMISSIONS_DOCUMENT_SETTING`, `legacyPermissionsConflict` and `storedPermissionsText`. It loads no settings writer, and `DEFAULT_BRAIN_CONFIG` is the binding of the group `settings`.
 

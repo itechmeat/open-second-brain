@@ -19,7 +19,7 @@ setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
 const ROOT = "src/core/upkeep/";
 const DOOR = `${ROOT}index.ts`;
-const MEMBER_COUNT = 70;
+const MEMBER_COUNT = 72;
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();
 const members = Object.values(UPKEEP_GROUPS).flatMap((files) => Object.values(files).flat());
 const openerTypes = [
@@ -37,7 +37,6 @@ const DELIVERY = "a synchronous reader; ends when `core/delivery` is declared";
 const RECORDED: Readonly<Record<string, string>> = {
   "hooks/hygiene-digest.ts -> hygiene/scan.ts": NO_ROOM,
   "src/cli/brain/verbs/forget-source.ts -> governance/store-unreachable.ts": NO_ROOM,
-  "src/cli/brain/verbs/health-baseline.ts -> health-baseline.ts": NO_ROOM,
   "src/cli/brain/verbs/storage.ts -> storage/forecast.ts": NO_ROOM,
   "src/core/brain/temporal/review-candidates.ts -> page-lint.ts": NO_ROOM,
   "src/core/brain/session-recall.ts -> hygiene/session-recall-search.ts": NO_ROOM,

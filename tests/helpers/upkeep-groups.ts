@@ -118,6 +118,9 @@ export const UPKEEP_GROUPS: Readonly<
   vitals: {
     "./vitals.ts": ["computeVaultVitals"],
   },
+  healthBaseline: {
+    "./health-baseline.ts": ["readHealthBaseline", "writeHealthBaseline"],
+  },
   deadWeight: {
     "./dead-weight.ts": ["computeDeadWeight"],
   },

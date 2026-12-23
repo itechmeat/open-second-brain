@@ -1,6 +1,4 @@
 {"rule":"D1","file":"src/mcp/brain/admin-tools.ts","target":"src/core/maintenance/board-dream-work.ts"}
-{"rule":"D1","file":"src/mcp/brain/board-tools.ts","target":"src/core/install/board-host.ts"}
-{"rule":"D1","file":"src/mcp/brain/board-tools.ts","target":"src/core/pages/html-state.ts"}
 {"rule":"D1","file":"src/mcp/brain/brief-view-tools.ts","target":"src/core/maintenance/board-dream-work.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/brain/context-active-tools.ts","target":"src/core/rules/scoped-rules.ts"}
@@ -9,7 +7,6 @@
 {"rule":"D1","file":"src/mcp/brain/dream-tools.ts","target":"src/core/maintenance/board-dream-work.ts"}
 {"rule":"D1","file":"src/mcp/brain/entity-tools.ts","target":"src/core/claims/entities/types.ts"}
 {"rule":"D1","file":"src/mcp/brain/evidence-tools.ts","target":"src/core/maintenance/board-dream-work.ts"}
-{"rule":"D1","file":"src/mcp/brain/feedback-tool.ts","target":"src/core/brain/policy/permissions/document-source.ts"}
 {"rule":"D1","file":"src/mcp/brain/feedback-tools.ts","target":"src/core/pulse/notice-rule.ts"}
 {"rule":"D1","file":"src/mcp/brain/feedback-tools.ts","target":"src/core/rules/expiration-set.ts"}
 {"rule":"D1","file":"src/mcp/brain/notes-shared.ts","target":"src/core/brain/policy/write-binding/index.ts"}
@@ -22,9 +19,7 @@
 {"rule":"D1","file":"src/mcp/brain/reach-readable.ts","target":"src/core/rules/preferences-collect.ts"}
 {"rule":"D1","file":"src/mcp/brain/rules-tools.ts","target":"src/core/rules/rule-classify.ts"}
 {"rule":"D1","file":"src/mcp/brain/rules-tools.ts","target":"src/core/rules/rule-subject.ts"}
-{"rule":"D1","file":"src/mcp/brain/synthesis-tools.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"src/mcp/brain/topic-tools.ts","target":"src/core/maintenance/board-dream-work.ts"}
-{"rule":"D1","file":"src/mcp/brain/write-batch-tools.ts","target":"src/core/rules/trust/role.ts"}
 {"rule":"D1","file":"src/mcp/dream-executor.ts","target":"src/core/install/board-host.ts"}
 {"rule":"D1","file":"src/mcp/owner-scope-refusal.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/mcp/pulse-instructions.ts","target":"src/core/pulse/ask-rule.ts"}

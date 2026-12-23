@@ -62,12 +62,8 @@ import {
   pulseWatchUnitPlace,
   pulseWatchUnitWantsLink,
 } from "../../core/pages/pulse/watch-unit.ts";
-import type { PulseWatchUnitPlace } from "../../core/pages/index.ts";
-import {
-  runningPulseWatch,
-  stopPulseWatchService,
-  type PulseWatchState,
-} from "../../core/pages/pulse/watch-state.ts";
+import type { PulseWatchState, PulseWatchUnitPlace } from "../../core/pages/index.ts";
+import { runningPulseWatch, stopPulseWatchService } from "../../core/pages/pulse/watch-state.ts";
 import { PULSE_WEB_PORT, readPulseWebSettings } from "../../core/pages/pulse/web-settings.ts";
 import { compareVersions } from "../../core/text/index.ts";
 import type { InstallStep } from "../../core/install/index.ts";

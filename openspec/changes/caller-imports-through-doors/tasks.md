@@ -13,19 +13,19 @@ One pull request. All of it waits for the changes named in the proposal.
 ## 1. Before
 
 - [x] 1.1 Check `loads-before.json`, written by `import-path-rewrite`: measure the parent of the rewrite commit again and compare, if it can still be fetched. Add the numbers of the routes of the callers from the same revision, or from the parent of the merged change when only that is left.
-- [ ] 1.2 Failing first: the comparison of loads refuses a point and a route above its number, and a point without a number that grows.
+- [x] 1.2 Failing first: the comparison of loads refuses a point and a route above its number, and a point without a number that grows.
 - [x] 1.3 On the merged base, save the loads and list the caller edges of the baseline by module.
 - [ ] 1.4 Run the type check on a scratch copy with every edge turned to its door. The errors are the exact list of missing names. Correct [names.md](names.md).
-- [ ] 1.5 Compute the room of each route with the real files behind each door, and mark each edge as fitting or staying. State the number beside the forecast.
+- [x] 1.5 Compute the room of each route with the real files behind each door, and mark each edge as fitting or staying. State the number beside the forecast.
 
 ## 2. Per module, in the order of the design
 
-- [ ] 2.1 Failing first: a contract test that takes each new name through the door, and for a name with a condition a test of that condition.
-- [ ] 2.2 Add the names to the door or a group, with the contract page.
-- [ ] 2.3 Move every import of a type to the door, since it loads nothing.
-- [ ] 2.4 Move the other callers that fit: when no load point and no route passes its ceiling.
-- [ ] 2.5 Compare numbers and sets. Undo the callers whose route passes. Write the accepted door files.
-- [ ] 2.6 Run the tests of the module, of the commands, tools and hooks concerned.
+- [x] 2.1 Failing first: a contract test that takes each new name through the door, and for a name with a condition a test of that condition.
+- [x] 2.2 Add the names to the door or a group, with the contract page.
+- [x] 2.3 Move every import of a type to the door, since it loads nothing.
+- [x] 2.4 Move the other callers that fit: when no load point and no route passes its ceiling.
+- [x] 2.5 Compare numbers and sets. Undo the callers whose route passes. Write the accepted door files.
+- [x] 2.6 Run the tests of the module, of the commands, tools and hooks concerned.
 
 The modules: rules, policy, decision model, pulse, upkeep, secrets, claims, view, dream, sessions, serving, topics, search, board, install.
 
@@ -33,7 +33,7 @@ The modules: rules, policy, decision model, pulse, upkeep, secrets, claims, view
 
 - [x] 3.1 The baseline by its update.
 - [x] 3.2 Failing first: the form of `boundaries/callers/reasons.jsonl`, a stale line, an unknown reason, and the counts in the report.
-- [ ] 3.3 A line for every inner edge of a caller that stays, those of earlier declarations included.
+- [x] 3.3 A line for every inner edge of a caller that stays, those of earlier declarations included.
 
 ## 4. Acceptance
 

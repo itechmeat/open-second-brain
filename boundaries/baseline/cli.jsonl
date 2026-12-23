@@ -100,7 +100,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/hallways.ts","target":"src/core/claims/entities/registry.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/hallways.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/handoff.ts","target":"src/core/brain/sessions/registry.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/health-baseline.ts","target":"src/core/upkeep/health-baseline.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/health.ts","target":"src/core/maintenance/board-store.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/health.ts","target":"src/core/runtime/markdown-neutralize-mode.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/health.ts","target":"src/core/runtime/owner-acl.ts"}

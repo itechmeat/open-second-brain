@@ -71,13 +71,14 @@ import { DreamReplayBehindError } from "../core/dream/replay/behind.ts";
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
 import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
 import { PinnedBatchError } from "../core/delivery/pinned.ts";
-import {
-  BrainSettingError,
-  type BrainSettingErrorCode,
-} from "../core/brain/policy/settings-write.ts";
+import { BrainSettingError } from "../core/brain/policy/settings-write.ts";
 import { ResponseCheckError, SEMANTIC_VIOLATION_CODES } from "../core/answers/response-checks.ts";
 import { ResponseShapeError, SHAPE_VIOLATION_CODES } from "../core/answers/response-shape.ts";
-import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy/index.ts";
+import {
+  SafeguardAbortError,
+  SafeguardTimeoutError,
+  type BrainSettingErrorCode,
+} from "../core/brain/policy/index.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";

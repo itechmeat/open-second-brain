@@ -33,6 +33,7 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   consolidate: 1,
   deadLetters: 1,
   deadWeight: 1,
+  healthBaseline: 1,
   dreamSteps: 3,
   hygieneApply: 6,
   hygieneScan: 13,

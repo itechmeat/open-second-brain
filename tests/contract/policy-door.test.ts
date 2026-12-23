@@ -84,10 +84,11 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
   "./signals/naming.ts": { values: [], types: ["DoctorIssueNaming"] },
   "./embedding-sunset.ts": { values: [], types: ["EmbeddingSunsetDeclaration"] },
   "./blocks/lessons.ts": { values: [], types: ["LessonsPromotionScopesResolution"] },
+  "./settings-names.ts": { values: [], types: ["BrainSettingErrorCode"] },
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 38;
+const TYPE_COUNT = 39;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -235,6 +236,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   diagnosticSignals: ["REPAIR_CODE", "resolveSignal"],
   attestationSignals: ["ATTESTATIONS_ABSENT_CODE", "ATTESTATION_STORE_DAMAGED_CODE"],
+  catchupLimits: ["LOG_CATCHUP_MAX_CHARS", "LOG_CATCHUP_MAX_LINES"],
 };
 
 interface DoorStatements extends Forwarded {
@@ -502,6 +504,7 @@ describe("the door of core/brain/policy", () => {
       await handle.diagnosticSettings(),
       await handle.diagnosticSignals(),
       await handle.attestationSignals(),
+      await handle.catchupLimits(),
     ]) {
       for (const [name, member] of Object.entries(group)) {
         const owner = owners[name];
@@ -538,6 +541,7 @@ describe("the door of core/brain/policy", () => {
         "diagnosticSettings",
         "diagnosticSignals",
         "attestationSignals",
+        "catchupLimits",
         "rulePolicy",
         "groups",
         "close",

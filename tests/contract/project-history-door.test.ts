@@ -83,9 +83,6 @@ const HOLDERS = [
   "src/core/project-history/index.ts",
   "src/core/serving/diagnostic-host.ts",
   "src/mcp/dream-executor.ts",
-  "src/mcp/index.ts",
-  "src/mcp/server.ts",
-  "src/mcp/tools.ts",
 ];
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();

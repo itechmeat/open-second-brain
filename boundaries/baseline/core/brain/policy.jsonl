@@ -1,7 +1,6 @@
 {"rule":"D1","file":"hooks/answer-quote-check.ts","target":"src/core/brain/policy/untrusted-source.ts"}
 {"rule":"D1","file":"hooks/lib/active-context.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"hooks/lib/active-context.ts","target":"src/core/brain/policy/untrusted-source.ts"}
-{"rule":"D1","file":"hooks/log-catchup.ts","target":"src/core/brain/policy/blocks/active.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"scripts/feature-catalog.ts","target":"src/core/brain/policy/settings-keys.ts"}
 {"rule":"D1","file":"scripts/feature-catalog.ts","target":"src/core/brain/policy/settings-names.ts"}

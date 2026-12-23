@@ -48,11 +48,11 @@ import {
   ORIGIN_KINDS,
   WAITING_ON,
 } from "../../core/board/index.ts";
-import { boardPages } from "../../core/pages/html-state.ts";
+import { openPages } from "../../core/pages/index.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import type { BoardStoreSource } from "../../core/board/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { openInstall, type InstallBoardHostGroup } from "../../core/install/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { MCPError } from "../protocol.ts";
@@ -172,12 +172,13 @@ export function boardCallContext(
   ctx: ServerContext,
   request: { readonly workspace?: string; readonly session?: string },
   source: BoardStoreSource,
+  boardHost: InstallBoardHostGroup["BOARD_HOST"],
 ): BoardCallContext {
   const workspace = boardCallWorkspace(request);
   const options = {
     reach: TRANSPORT_REACH.local,
     homeDir: boardHomeDir(),
-    boardHost: BOARD_HOST,
+    boardHost,
     source,
   };
   const vault = contextVault(ctx);
@@ -289,6 +290,8 @@ async function toolBrainBoard(
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
   const { boardStoreSource } = await openMaintenance().boardStore();
+  const { BOARD_HOST } = await openInstall().boardHost();
+  const { boardPages } = await openPages().boardPage();
   const action = coerceStr(args, "action", true)!;
   if (!(BOARD_ACTIONS as ReadonlyArray<string>).includes(action)) {
     throw unknownOperationError(`${TOOL}: 'action' must be one of ${BOARD_ACTIONS.join(", ")}`);
@@ -311,7 +314,7 @@ async function toolBrainBoard(
     call =
       request.action === "capture"
         ? { workspace: boardCallWorkspace(request), project: null, captureProject: null }
-        : boardCallContext(board.resolveBoardProject, ctx, request, source);
+        : boardCallContext(board.resolveBoardProject, ctx, request, source, BOARD_HOST);
   } catch (err) {
     if (!(err instanceof BoardWorkspaceError)) throw err;
     return serializeBoardAnswer({

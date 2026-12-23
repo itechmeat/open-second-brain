@@ -197,6 +197,12 @@ export interface UpkeepDeadWeightGroup extends Pick<
   "computeDeadWeight"
 > {}
 
+/** The watermark before which the health advisories stay silent, read and written. */
+export interface UpkeepHealthBaselineGroup extends Pick<
+  typeof import("./health-baseline.ts"),
+  "readHealthBaseline" | "writeHealthBaseline"
+> {}
+
 /** The groups of the handle by name. */
 export interface UpkeepGroups {
   readonly hygieneScan: UpkeepHygieneScanGroup;
@@ -222,6 +228,7 @@ export interface UpkeepGroups {
   readonly vitals: UpkeepVitalsGroup;
   readonly watchdog: UpkeepWatchdogGroup;
   readonly deadWeight: UpkeepDeadWeightGroup;
+  readonly healthBaseline: UpkeepHealthBaselineGroup;
 }
 
 /** The name of a group of the handle. */
@@ -264,6 +271,7 @@ export interface UpkeepHandle {
   vitals(): Promise<UpkeepVitalsGroup>;
   watchdog(): Promise<UpkeepWatchdogGroup>;
   deadWeight(): Promise<UpkeepDeadWeightGroup>;
+  healthBaseline(): Promise<UpkeepHealthBaselineGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends ReadonlyArray<UpkeepGroupName>>(...names: K): Promise<UpkeepGroupsOf<K>>;
 }
@@ -489,6 +497,13 @@ export function openUpkeep(): UpkeepHandle {
       const deadWeight = await import("./dead-weight.ts");
       return {
         computeDeadWeight: deadWeight.computeDeadWeight,
+      };
+    },
+    async healthBaseline(): Promise<UpkeepHealthBaselineGroup> {
+      const healthBaseline = await import("./health-baseline.ts");
+      return {
+        readHealthBaseline: healthBaseline.readHealthBaseline,
+        writeHealthBaseline: healthBaseline.writeHealthBaseline,
       };
     },
     async groups<K extends ReadonlyArray<UpkeepGroupName>>(
