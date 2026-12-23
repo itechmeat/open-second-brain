@@ -1,0 +1,207 @@
+{
+  "moves": [
+    {
+      "from": "src/core/brain/applier-capability.ts",
+      "to": "src/core/audit/applier-capability.ts"
+    },
+    {
+      "from": "src/core/brain/authored-at-backfill.ts",
+      "to": "src/core/repairs/authored-at-backfill.ts"
+    },
+    {
+      "from": "src/core/brain/count-guard.ts",
+      "to": "src/core/answers/count-guard.ts"
+    },
+    {
+      "from": "src/core/brain/dedup-index-cache.ts",
+      "to": "src/core/audit/dedup-index-cache.ts"
+    },
+    {
+      "from": "src/core/brain/deep-synthesis.ts",
+      "to": "src/core/brain/temporal/deep-synthesis.ts"
+    },
+    {
+      "from": "src/core/brain/delivery-shaping.ts",
+      "to": "src/core/answers/delivery-shaping.ts"
+    },
+    {
+      "from": "src/core/brain/diarization.ts",
+      "to": "src/core/brain/temporal/diarization.ts"
+    },
+    {
+      "from": "src/core/brain/document-retire.ts",
+      "to": "src/core/snapshots/document-retire.ts"
+    },
+    {
+      "from": "src/core/brain/exact-state.ts",
+      "to": "src/core/commitments/exact-state.ts"
+    },
+    {
+      "from": "src/core/brain/explorer-console.ts",
+      "to": "src/core/brain/temporal/explorer-console.ts"
+    },
+    {
+      "from": "src/core/brain/explorer.ts",
+      "to": "src/core/brain/temporal/explorer.ts"
+    },
+    {
+      "from": "src/core/brain/freshness.ts",
+      "to": "src/core/sources/freshness.ts"
+    },
+    {
+      "from": "src/core/brain/generation-reports.ts",
+      "to": "src/core/audit/generation-reports.ts"
+    },
+    {
+      "from": "src/core/brain/idea-discovery.ts",
+      "to": "src/core/brain/temporal/idea-discovery.ts"
+    },
+    {
+      "from": "src/core/brain/llm-step.ts",
+      "to": "src/core/answers/llm-step.ts"
+    },
+    {
+      "from": "src/core/brain/log-chain.ts",
+      "to": "src/core/audit/log-chain.ts"
+    },
+    {
+      "from": "src/core/brain/log-days.ts",
+      "to": "src/core/audit/log-days.ts"
+    },
+    {
+      "from": "src/core/brain/marginal-value-stop.ts",
+      "to": "src/core/answers/marginal-value-stop.ts"
+    },
+    {
+      "from": "src/core/brain/mcp-route-metrics.ts",
+      "to": "src/core/audit/mcp-route-metrics.ts"
+    },
+    {
+      "from": "src/core/brain/model-window.ts",
+      "to": "src/core/answers/model-window.ts"
+    },
+    {
+      "from": "src/core/brain/next-step.ts",
+      "to": "src/core/answers/next-step.ts"
+    },
+    {
+      "from": "src/core/brain/offset-cursor.ts",
+      "to": "src/core/answers/offset-cursor.ts"
+    },
+    {
+      "from": "src/core/brain/owner-scope-view.ts",
+      "to": "src/core/sources/owner-scope-view.ts"
+    },
+    {
+      "from": "src/core/brain/planted-rows.ts",
+      "to": "src/core/repairs/planted-rows.ts"
+    },
+    {
+      "from": "src/core/brain/privacy-marker-restamp.ts",
+      "to": "src/core/repairs/privacy-marker-restamp.ts"
+    },
+    {
+      "from": "src/core/brain/profile-doc.ts",
+      "to": "src/core/brain/temporal/profile-doc.ts"
+    },
+    {
+      "from": "src/core/brain/progress.ts",
+      "to": "src/core/answers/progress.ts"
+    },
+    {
+      "from": "src/core/brain/reach-view.ts",
+      "to": "src/core/sources/reach-view.ts"
+    },
+    {
+      "from": "src/core/brain/repeat-call.ts",
+      "to": "src/core/answers/repeat-call.ts"
+    },
+    {
+      "from": "src/core/brain/report-snapshot.ts",
+      "to": "src/core/brain/temporal/report-snapshot.ts"
+    },
+    {
+      "from": "src/core/brain/response-checks.ts",
+      "to": "src/core/answers/response-checks.ts"
+    },
+    {
+      "from": "src/core/brain/response-shape.ts",
+      "to": "src/core/answers/response-shape.ts"
+    },
+    {
+      "from": "src/core/brain/review-candidates.ts",
+      "to": "src/core/brain/temporal/review-candidates.ts"
+    },
+    {
+      "from": "src/core/brain/semantics-backfill.ts",
+      "to": "src/core/repairs/semantics-backfill.ts"
+    },
+    {
+      "from": "src/core/brain/set-primary.ts",
+      "to": "src/core/repairs/set-primary.ts"
+    },
+    {
+      "from": "src/core/brain/surprisal.ts",
+      "to": "src/core/brain/temporal/surprisal.ts"
+    },
+    {
+      "from": "src/core/brain/vault-dirty.ts",
+      "to": "src/cli/vault-dirty.ts"
+    },
+    {
+      "from": "src/core/identity-reminder.ts",
+      "to": "src/openclaw/identity-reminder.ts"
+    },
+    {
+      "from": "src/core/removed-surfaces.ts",
+      "to": "src/core/repairs/removed-surfaces.ts"
+    },
+    {
+      "from": "src/core/route-scope.ts",
+      "to": "src/core/answers/route-scope.ts"
+    }
+  ],
+  "resources": [],
+  "located": [
+    {
+      "file": "src/core/brain/explorer.ts",
+      "reads": ["templates/brain-explorer.html"],
+      "adjusts": true
+    },
+    {
+      "file": "src/core/identity-reminder.ts",
+      "reads": ["templates/identity-reminder.txt"],
+      "adjusts": false
+    }
+  ],
+  "manual": [
+    {
+      "file": "src/core/brain/explorer.ts",
+      "reason": "finds its page template by its own place, which is one folder deeper after the move"
+    },
+    {
+      "file": "src/core/search/visibility-surface-registry.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    },
+    {
+      "file": "tests/core/architecture/log-reader-census.test.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    },
+    {
+      "file": "tests/core/architecture/source-archive-stamp-census.test.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/continuity-generation-report.test.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    },
+    {
+      "file": "tests/core/brain/session-identity-check.test.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    },
+    {
+      "file": "tests/scripts/test-selection-real.test.ts",
+      "reason": "names a moved path in a form the program does not rewrite"
+    }
+  ]
+}
