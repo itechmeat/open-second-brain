@@ -39,7 +39,7 @@ const HEAD_PINS: Readonly<Record<string, number>> = {
   feedback: 439,
   "apply-evidence": 328,
   retention: 354,
-  reject: 443,
+  reject: 442,
   merge: 426,
   audit: 328,
   lifecycle: 428,

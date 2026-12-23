@@ -37,7 +37,7 @@ setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 3);
 
 /** The resolved files each route loads in a fresh process on this head. */
 const HEAD_PINS = {
-  noteMove: 615,
+  noteMove: 614,
   sessionSubmit: 391,
   sessionApprove: 387,
   panelSubmit: 387,

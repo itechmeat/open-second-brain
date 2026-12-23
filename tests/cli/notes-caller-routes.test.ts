@@ -125,7 +125,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["today", "--json"],
     opens: true,
-    pin: 427,
+    pin: 426,
     base: 462,
     answer: { errors: [] },
   },
@@ -148,14 +148,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 528,
+    pin: 519,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 940,
+    pin: 894,
     base: 1088,
     answer: { ok: true },
   },
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--json"],
     opens: true,
-    pin: 918,
+    pin: 915,
     base: 1068,
     answer: {},
     exitCode: 1,
@@ -185,14 +185,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--json"],
     opens: true,
-    pin: 912,
+    pin: 909,
     base: 1068,
     answer: {},
   },
   {
     args: ["health"],
     opens: true,
-    pin: 896,
+    pin: 886,
     base: 1038,
     exitCode: 1,
     says: "[ERROR]",
@@ -200,7 +200,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 990,
+    pin: 982,
     base: 1114,
     answer: {},
   },
@@ -216,7 +216,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 908,
+    pin: 898,
     base: 1046,
     answer: {},
   },
@@ -227,7 +227,7 @@ const ROUTES: ReadonlyArray<Route> = [
     exitCode: 1,
     opens: false,
     without: /^src\/core\/(?:brain\/doctor\/|store-migration\/(?:index|open)\.ts)/u,
-    pin: 528,
+    pin: 416,
     base: 1119,
     says: "could not be parsed, so the graph would be incomplete",
   },
@@ -277,7 +277,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["doctor", "--repair", "--apply", "--yes", "--json"],
     opens: true,
-    pin: 912,
+    pin: 909,
     base: 1068,
     answer: {},
   },
@@ -285,7 +285,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 568,
+    pin: 566,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },

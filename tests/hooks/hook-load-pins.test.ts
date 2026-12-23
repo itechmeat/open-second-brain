@@ -109,15 +109,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 488,
+    pin: 486,
     base: 647,
-    decisionPin: 502,
+    decisionPin: 500,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 488,
+    pin: 486,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -126,7 +126,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 503,
+    pin: 501,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -138,7 +138,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 484,
+    pin: 482,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -149,13 +149,13 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "recall-inject",
     event: "UserPromptSubmit",
-    pin: 532,
+    pin: 531,
     base: 567,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_RECALL_INJECT_ENABLED: "true" },
     reaches: "src/core/search/search.ts",
     indexed: true,
-    decisionPin: 534,
+    decisionPin: 533,
   },
   { name: "nav-inject", event: "UserPromptSubmit", pin: 217, base: 525 },
   {
@@ -169,7 +169,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     indexed: true,
     decisionPin: 329,
   },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 348, base: 558, decisionPin: 350 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 347, base: 558, decisionPin: 349 },
   { name: "counterparty-brief", event: "UserPromptSubmit", pin: 80, base: 249 },
   {
     name: "counterparty-brief",
@@ -180,7 +180,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     env: { OPEN_SECOND_BRAIN_COUNTERPARTY_BRIEF_ENABLED: "true" },
     reaches: "src/core/commitments/counterparty-brief.ts",
   },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 364, base: 533 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 359, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 84, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 14, base: 84 },
   {
@@ -209,9 +209,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 771,
+    pin: 763,
     base: 930,
-    decisionPin: 773,
+    decisionPin: 765,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -237,7 +237,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: "src/core/brain/sessions/mining-census.ts",
   },
   { name: "log-catchup", event: "SessionStart", pin: 221, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 458, base: 487 },
+  { name: "view-render", event: "SessionStart", pin: 457, base: 487 },
   { name: "stop-log-guardrail", event: "Stop", pin: 265, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 263, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 80, base: 160 },
@@ -254,17 +254,17 @@ const HOOKS: ReadonlyArray<HookPin> = [
     decisionPin: 504,
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 80, base: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 355, base: 525 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 350, base: 525 },
   { name: "gap-promote", event: "SessionEnd", pin: 281, base: 536 },
   {
     name: "gap-promote",
     event: "SessionEnd",
-    pin: 455,
+    pin: 454,
     base: 536,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true" },
     indexed: true,
-    decisionPin: 468,
+    decisionPin: 467,
   },
 ];
 

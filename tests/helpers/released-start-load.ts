@@ -96,7 +96,7 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["vault", "--help"], released: 896 },
   { args: ["topic", "list"], released: 378 },
   { args: ["brain", "--help"], released: 279, pin: 286, above: KERNEL_DOORS },
-  { args: ["brain", "settings", "list"], released: 290, pin: 341, above: KERNEL_DOORS },
+  { args: ["brain", "settings", "list"], released: 290, pin: 337, above: KERNEL_DOORS },
   {
     args: ["brain", "query", "--preference", "pref-concise-notes"],
     released: 341,
@@ -104,10 +104,10 @@ export const RELEASED_LIGHT_COMMANDS: ReadonlyArray<CommandLoad> = [
     above: KERNEL_DOORS,
   },
   { args: ["brain", "note", "A milestone."], released: 401 },
-  { args: ["brain", "pulse", "list"], released: 399, pin: 453, above: KERNEL_DOORS },
-  { args: ["brain", "board", "show"], released: 371, pin: 465, above: KERNEL_DOORS },
-  { args: ["brain", "today"], released: 345, pin: 427, above: KERNEL_DOORS },
-  { args: ["brain", "digest"], released: 468, pin: 528, above: KERNEL_DOORS },
+  { args: ["brain", "pulse", "list"], released: 399, pin: 448, above: KERNEL_DOORS },
+  { args: ["brain", "board", "show"], released: 371, pin: 463, above: KERNEL_DOORS },
+  { args: ["brain", "today"], released: 345, pin: 426, above: KERNEL_DOORS },
+  { args: ["brain", "digest"], released: 468, pin: 519, above: KERNEL_DOORS },
 ];
 
 /** The commands that load a large part of the core. */
@@ -116,7 +116,7 @@ export const RELEASED_WIDE_COMMANDS: ReadonlyArray<CommandLoad> = [
   { args: ["search", "status"], released: 950 },
   { args: ["search", "notes"], released: 995 },
   { args: ["brain", "status"], released: 1042 },
-  { args: ["brain", "doctor"], released: 912, pin: 918, above: KERNEL_DOORS },
+  { args: ["brain", "doctor"], released: 912, pin: 915, above: KERNEL_DOORS },
   { args: ["brain", "hygiene", "scan"], released: 936 },
   { args: ["brain", "context-pack", "--query", "notes", "--max-tokens", "2000"], released: 924 },
   { args: ["tool-call", "brain_context"], released: 1484 },
