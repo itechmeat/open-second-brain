@@ -1415,7 +1415,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "preference or retired record the caller cannot read is absent from every row and count, " +
       "with the log events, backlink sources and action targets naming one, and the agent " +
       "summary counts only the events the caller may read; the token-footprint action " +
-      "measures the whole vault. Delivery shaping (delivery-trust, lane A): the delivered " +
+      "measures only the pages the caller may read. Delivery shaping (delivery-trust, lane A): the delivered " +
       "markdown is fenced at remote reach through the shared delivery shaper, named for the " +
       "compiled-digest render's own absence of stamps (the same probe the active and lessons " +
       "readers make); local keeps the bytes.",

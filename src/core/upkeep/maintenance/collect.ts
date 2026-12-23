@@ -25,7 +25,7 @@ import {
 } from "../lint-consolidate.ts";
 import { findDuplicateCandidates } from "../page-dedup.ts";
 import { vaultRelative } from "../../path-safety.ts";
-import { computeTokenFootprint } from "../../audit/token-footprint.ts";
+import { computeTokenFootprint, type FootprintStorePages } from "../../audit/token-footprint.ts";
 import { scoreActions, type ActionItem } from "./action-scorer.ts";
 
 import type {
@@ -66,7 +66,7 @@ export interface CollectMaintenanceActionsOptions {
    */
   readonly onError?: (error: MaintenanceCollectError) => void;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: FootprintStorePages;
   /**
    * Whether the caller may see an artifact reference - a page id, a
    * vault-relative path, or a wikilink-spelled one; the same grammar
@@ -80,7 +80,7 @@ export interface CollectMaintenanceActionsOptions {
    * fewer actions (or none) while visible lower-ranked ones existed, a
    * shortfall that itself hinted at withheld rows. Omitted, every
    * candidate is ranked and the output is byte-identical to the plain
-   * call.
+   * call. The token footprint measures only the pages it keeps.
    */
   readonly visible?: (ref: string | null | undefined) => boolean;
   /**
@@ -169,6 +169,7 @@ export function collectMaintenanceActions(
   const footprint = collectSignal("token-footprint", onError, () =>
     computeTokenFootprint(vault, {
       withholdsPrivate: opts.withholdsPrivate === true,
+      ...(opts.visible === undefined ? {} : { pageVisible }),
       storePagesIn: opts.storePagesIn,
     }),
   );
