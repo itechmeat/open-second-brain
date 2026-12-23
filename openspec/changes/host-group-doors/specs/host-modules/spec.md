@@ -51,7 +51,7 @@ The runtime SHALL have a static door over the six files its contract test names.
 
 ### Requirement: Host modules take foreign operations from the caller
 
-The install settings, the two claims at the creation of a store, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
+The install settings, the claim of the view at the creation of a store, that of the dream from `dream-door` on, the configuration reader of an upgrade, the settings of the quote check and the paths of the token map SHALL be passed by the caller. An ownership statement SHALL open the secrets door only when a configured key refers to the store.
 
 #### Scenario: No key in the store
 
@@ -70,14 +70,14 @@ The install settings, the two claims at the creation of a store, the configurati
 
 ### Requirement: A missing operation is refused by name
 
-An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. An operation needed only under a condition SHALL be checked where the condition holds, still before the first effect. No catch before the last write SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
+An entry of a host module SHALL check every operation its run needs before its first effect, and raise an error that names the missing member. One needed only under a condition SHALL be checked where the condition holds, still before the first effect. A check after the last write reports it as a failed step. No catch before that write SHALL turn that error into another answer. A hook or worker that is best effort SHALL name the member on standard error and keep its exit code.
 
 #### Scenario: Install without the settings reader
 
 - **WHEN** an install that reads the committed settings runs without the reader
 - **THEN** it is refused by name and no host file is written
 
-#### Scenario: A creation without its claims
+#### Scenario: A creation without the claim of the view
 
 - **WHEN** `brain init` creates a store without the claim of the view
 - **THEN** it is refused by name and no store exists

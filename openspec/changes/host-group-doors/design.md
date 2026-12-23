@@ -34,7 +34,7 @@ grep -n 'core/runtime' docs/module-store-remainder.md
 
 | Agreed earlier | Now | Why |
 | --- | --- | --- |
-| Every domain door merges first | `search-door` and the move of the store creation for the first pull request, six named changes for the second | install and serving keep no edge into a unit a neighbour declares; pages and maintenance keep about thirty (Decision 7) |
+| Every domain door merges first | `search-door` and the move of the store creation for the first pull request, six named changes for the second | install and serving keep no edge into a unit a neighbour declares, except that of the store creation into the dream until `dream-door`; pages and maintenance keep about thirty (Decision 7) |
 | One pull request, six declarations in catalogue order | two | install and serving can be declared today; the runtime still gains files and importers, and pages and maintenance need the doors of their neighbours |
 | Six static doors | one static door over light files (runtime), one static file with a loader (pages), three light doors, and the serving door as it is | a static door loads its whole unit at every caller of one name |
 | A runtime file with a loader for each host file of the earlier doors | none | entry code imports those files by recorded edges, and no declared module needs them |
@@ -177,7 +177,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 | Operation | Entries that pass it |
 | --- | --- |
 | install settings | the callers of `buildInstallEnv`: `src/cli/install/install.ts`, `init-interactive.ts`, `uninstall-target.ts`, `src/cli/setup.ts`, `src/cli/update.ts`, `src/cli/bootstrap/run.ts`, `src/mcp/wiring-tools.ts`, and `install/doctor-readiness.ts`, which builds its own environment and opens the policy door inside its asynchronous probe |
-| the two claims | `src/cli/brain/verbs/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`. `bootstrapBrain` creates a store only when it is called without a vault (M) |
+| the claim of the view, and that of the dream with `dream-door` | `src/cli/brain/verbs/init.ts`, `src/cli/dispatch.ts`, `src/cli/store-migration-host.ts`. `bootstrapBrain` creates a store only when it is called without a vault (M) |
 | configuration of an upgrade | `src/cli/brain/verbs/upgrade.ts`, `src/cli/brain/upgrade-render.ts`, `src/cli/store-migration-host.ts`, and the callers of `ensureVaultCurrent`: `src/cli/dispatch.ts`, `src/cli/mcp-shared.ts`, `hooks/active-inject.ts` |
 | settings of the quote check | `hooks/active-inject.ts`, `hooks/answer-quote-check.ts` |
 | paths of the token map | copying: `src/cli/store-migration-host.ts`, which serves `migrate-store` with and without `--resume`, the update and the worker. Undoing: the rollback form in `src/cli/brain/verbs/migrate-store-forms.ts`. The removal of the legacy tree reads no token path (M) |
@@ -194,7 +194,7 @@ Whichever change merges second drops the edits the other made. Validated shims s
 
 ## Decision 5. Refusals
 
-1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requirePolicyOperations`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write.
+1. An entry point checks every operation its run needs before the first read, write, start or early return, with `requirePolicyOperations`. It raises `MissingOperationError`. One operation is needed only under a condition: the install settings, when the payload of a target is built or its hook limit is read. It is checked at that point, which lies in the plan and therefore before the first host write. The self-test of rule 2 is the one check after it.
 2. A catch that would turn the error into another answer rethrows it first. The self-test at the end of `o2b setup --apply` is the exception: it runs after the writes, so its refusal is a failed step that names the member and the report of what was written is kept.
 3. A hook or a worker whose own block is best effort names the member on standard error and keeps its exit code.
 
