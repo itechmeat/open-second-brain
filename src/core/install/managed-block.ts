@@ -13,14 +13,7 @@
 
 // The markers and the read side of the block are facts the writeback
 // contract of the notes reads as well; they live in
-// `paths/host-memory-facts.ts` and are re-exported here by name.
-export {
-  DEFAULT_BEGIN_MARKER,
-  DEFAULT_END_MARKER,
-  extractManagedBlock,
-  hasManagedBlock,
-  type BlockOpts,
-} from "../paths/index.ts";
+// `paths/host-memory-facts.ts`.
 import {
   findBlockMarkers as findMarkers,
   resolveBlockMarkers as resolve,

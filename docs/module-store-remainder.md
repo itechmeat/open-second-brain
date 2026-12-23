@@ -59,8 +59,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/constants.ts | domain | SETTING_TOPIC_MIN_NOTES, SETTING_TOPIC_MIN_NOTE_DAYS, SETTING_TOPIC_MIN_NOTE_SESSIONS, SETTING_TOPIC_MIN_RECORDS, SETTING_TOPIC_MIN_SESSIONS, SETTING_TOPIC_QUIET_DAYS | core/topics | symbols-gone | Topic setting keys |
 | src/core/store/constants.ts | domain | SETTING_VIEW_ABOUT_ME_LIMIT | core/view | symbols-gone | View setting key |
 | src/core/store/content-write-gates.ts | domain | * | core/store-engine | file-gone | Content write gate of a store-only write |
-| src/core/store/device-retirement.ts | compatibility | latestRetirements | core/store-engine | symbols-gone | Shared through the door for seen-shard exemptions |
-| src/core/store/device-retirement.ts | portable | lastRecords, returnedAfterRetirement, wroteAfter | core/store-engine | symbols-gone | Roster projections kept in the former adapter; device id predicate from host configuration |
+| src/core/store/device-retirement.ts | portable | * | core/store-engine | file-gone | Roster projections kept in the former adapter; device id predicate from host configuration |
 | src/core/store/device-roster.ts | portable | * | core/store-engine | file-gone | Roster functions over retirement records; reads the configured device |
 | src/core/store/device-state-files.ts | portable | * | core/store-engine | file-gone | Device-local repairs file names and JSON reads the append requirement gate shares |
 | src/core/store/device-state-scan.ts | portable | * | core/store-engine | file-gone | Foreign device entries of the device-local state directory; reads the configured device |
@@ -97,7 +96,6 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/lane-reach-guard.ts | domain | * | core/store-engine | file-gone | Access verdict of lane entries below local reach |
 | src/core/store/lane-records.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
 | src/core/store/lane-standing.ts | domain | * | core/store-engine | file-gone | Page projection of lane entries; storage reads the file itself |
-| src/core/store/legacy-kept.ts | compatibility | * | core/store-engine | file-gone | Re-export of the archive path of a kept legacy file, so its existing callers keep their path |
 | src/core/store/legacy-tree.ts | portable | * | core/store-engine | file-gone | Switch fact of a vault that keeps a legacy brain |
 | src/core/store/local-lock.ts | host | BACKGROUND_LOCK_WAIT_MS, BackgroundLockWait, DirLockOptions, LOCK_HOLDER_SUFFIX, STORE_LOCK_STALE_MS, acquireDirLock, describeLockHolder, isLockBusy, isLockContention, pidRuns, refusedByBusyLock, storeLockWaitMs, withBackgroundLockWait, withLocalLock, withLockWaitCap | core/runtime | symbols-gone | Host-side locking bound into the engine through the lock services; reads the wait budget and probes processes |
 | src/core/store/local-lock.ts | compatibility | LockBusyError | core/store-engine | symbols-gone | Re-exported door error |
@@ -170,5 +168,5 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/verified-prefixes.ts | compatibility | * | core/store-engine | file-gone | Legacy verified-prefix memory over the default resource object with its process mode flags |
 | src/core/vault-adapter/bases.ts | domain | * | core/store-engine | file-gone | Bundled Bases view templates, template content of notes; storage reads the file itself |
 | src/core/vault-adapter/index.ts | domain | BASES_TEMPLATE_DIR, BASE_TEMPLATES, BaseStampResult, BaseTemplate, basesFor, stampBaseTemplates | core/store-engine | symbols-gone | Re-exported Bases templates of bases.ts, which storage reads itself |
-| src/core/vault-adapter/index.ts | portable | VAULT_ADAPTER_REQUIRED_CODE, VAULT_BINDING_MISMATCH_CODE, VaultAdapterRequiredError, VaultBinding, VaultBindingMismatchError, VaultBindingStatus, VaultBindingsUnreadableError, assertNoteVaultForWrite, assertVaultBindingForWrite, bindVaultToStore, requireVaultAdapter, vaultAdapterActive, vaultBindingStatus | core/store-engine | symbols-gone | Vault adapter requirement and vault binding that storage retains |
+| src/core/vault-adapter/index.ts | portable | VAULT_BINDING_MISMATCH_CODE, VaultAdapterRequiredError, VaultBinding, VaultBindingMismatchError, VaultBindingStatus, VaultBindingsUnreadableError, assertNoteVaultForWrite, assertVaultBindingForWrite, bindVaultToStore, requireVaultAdapter, vaultAdapterActive, vaultBindingStatus | core/store-engine | symbols-gone | Vault adapter requirement and vault binding that storage retains |
 | src/core/vault-adapter/vault-binding.ts | portable | * | core/store-engine | file-gone | Vault binding of a store-only vault, portable binding that storage retains; reads configuration |

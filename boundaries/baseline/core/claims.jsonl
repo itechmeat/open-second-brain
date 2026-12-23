@@ -254,7 +254,6 @@
 {"rule":"D1","file":"tests/core/store/dual-write-legacy-bytes.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/store/dual-write-private-regions.test.ts","target":"src/core/claims/truth/store.ts"}
 {"rule":"D1","file":"tests/core/store/dual-write.test.ts","target":"src/core/claims/truth/store.ts"}
-{"rule":"D1","file":"tests/core/store/fixtures/settings-230/fold-setting-lists.ts","target":"src/core/claims/schema-vocab.ts"}
 {"rule":"D1","file":"tests/core/store/format-doc.test.ts","target":"src/core/claims/schema-integrity.ts"}
 {"rule":"D1","file":"tests/core/store/format-doc.test.ts","target":"src/core/claims/schema-pack-store.ts"}
 {"rule":"D1","file":"tests/core/store/shard-quarantine.test.ts","target":"src/core/claims/entities/index-builder.ts"}

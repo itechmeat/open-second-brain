@@ -121,7 +121,7 @@ describe("the predicate is independent of the caller's requested scope", () => {
 // --- The informal marker at the two path roots -------------------------------
 //
 // `access: private` and its siblings are not visibility tokens (see
-// graph/privacy-markers.ts): no caller scope can name them, and they never
+// paths/privacy-markers.ts): no caller scope can name them, and they never
 // enter `pageVisibility`. What they do is reserve the page against a remote
 // read, at the same two roots that enforce the reserved token - the by-path
 // verdict (`isPathReadableAtReach`, root A/C) and the vault walk

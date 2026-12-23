@@ -36,16 +36,7 @@ import { posix } from "node:path";
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 
 // The benchmark layout names are facts of the kernel paths module
-// (`core/paths/skill-benchmark-path.ts`), re-exported here by name so
-// every importer keeps its path.
-export {
-  SKILL_BENCHMARKS_DIR,
-  SKILL_BENCHMARKS_ROOT_REL,
-  SKILL_BENCHMARK_SPEC_FILE,
-  SKILL_BENCHMARK_TASKS_FILE,
-  SKILL_BENCH_SKILL_NAME_RE,
-  skillBenchmarkRelPath,
-} from "../paths/index.ts";
+// (`core/paths/skill-benchmark-path.ts`).
 import { SKILL_BENCH_SKILL_NAME_RE, skillBenchmarkRelPath } from "../paths/index.ts";
 
 /** The closed task-kind vocabulary. One kind today; the union keeps a

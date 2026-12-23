@@ -5,7 +5,7 @@ import { defaultConfigPath, readDeviceId } from "../../../src/core/config.ts";
  * (write-honesty review, fold regression).
  *
  * The read roots deny a remote read for a page saying `access: private`
- * (`graph/privacy-markers.ts`), but every page DERIVED from such a page -
+ * (`paths/privacy-markers.ts`), but every page DERIVED from such a page -
  * a preference the dream pass drafts from its signals, a cross-topic rule
  * promoted from its sources, a counterparty-brief item drawn from a
  * pledge - folds the `visibility:` tokens of its inputs. A fold fed only

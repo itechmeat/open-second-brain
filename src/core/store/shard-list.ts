@@ -36,9 +36,6 @@ export function isReadableDeviceDir(
   return isValidDeviceId(name) && !(platform === "win32" && isWindowsReservedDeviceId(name));
 }
 
-/** One shard of a stream: the store engine's shape. */
-export type { ShardEntry } from "../store-engine/index.ts";
-
 /**
  * Every shard of `ref` in the partition at `partitionRoot`, sorted by
  * relative path. A shard name that is a symbolic link is listed too, as is

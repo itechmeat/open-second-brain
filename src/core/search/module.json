@@ -54,10 +54,6 @@
       "until": "core/audit claims this file and the import uses its door"
     },
     {
-      "imports": "core/audit/receipts/char-budget.ts",
-      "until": "core/audit claims this file and the import uses its door"
-    },
-    {
       "imports": "core/audit/token-impact.ts",
       "until": "core/audit claims this file and the import uses its door"
     },

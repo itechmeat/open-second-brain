@@ -2,7 +2,7 @@
  * The one rule that decides whether a page (or a record carrying a page's
  * frontmatter) is private: the reserved `visibility` token, or an informal
  * marker such as `access: private`, as search and remote reads judge it
- * (`graph/privacy-markers.ts`). A leaf, so the dual-write builders, the
+ * (`paths/privacy-markers.ts`). A leaf, so the dual-write builders, the
  * reference judge and the store-backed read facades share it without
  * importing each other.
  */
@@ -16,7 +16,7 @@ import { parseFrontmatterWithNotices } from "../vault.ts";
 /**
  * Whether a page's frontmatter reserves it as private, by the same rule
  * search and remote reads use: the reserved `visibility` token, or an
- * informal marker such as `access: private` (`graph/privacy-markers.ts`).
+ * informal marker such as `access: private` (`paths/privacy-markers.ts`).
  * Such a page's records go to the `private` partition.
  */
 export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknown>>): boolean {

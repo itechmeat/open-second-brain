@@ -1,6 +1,6 @@
 /**
  * Recoverability vocabulary and classification. The bodies are facts of
- * the policy module (`brain/policy/recoverability.ts`), re-exported here
+ * the policy vocabulary (`paths/policy-vocabulary.ts`), re-exported here
  * by name so every importer keeps its path. The docblocks of the
  * classification live with the bodies there.
  */

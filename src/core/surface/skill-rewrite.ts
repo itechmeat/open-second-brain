@@ -72,9 +72,6 @@ export {
 /** The step name a rewrite task envelope answers. */
 export const SKILL_REWRITE_STEP = "skill-rewrite-task";
 
-/** Subdirectory of the skill's benchmark folder holding round transcripts. */
-export { SKILL_REWRITE_ROUNDS_DIR } from "../paths/index.ts";
-
 /** Which round an envelope belongs to. The dev rounds are the baseline
  * (incumbent body) and the candidate; `heldout` exists but is never a
  * dev round - its envelope builder is the single post-promotion check. */
@@ -117,16 +114,7 @@ export function isSkillRewriteRoundArm(value: unknown): value is SkillRewriteRou
 }
 
 // The rewrite-mode vocabulary and its resolver are facts of the kernel
-// paths module (`core/paths/config-values.ts`), re-exported here by name
-// so every importer keeps its path.
-export {
-  isSkillRewriteMode,
-  resolveSkillRewriteMode,
-  SkillRewriteError,
-  SKILL_REWRITE_MODE,
-  SKILL_REWRITE_MODES,
-} from "../paths/index.ts";
-export type { SkillRewriteMode } from "../paths/index.ts";
+// paths module (`core/paths/config-values.ts`).
 import { SkillRewriteError } from "../paths/index.ts";
 
 /** One scored transcript: which dev or held-out task, and which checks failed. */

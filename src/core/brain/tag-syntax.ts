@@ -20,10 +20,6 @@ import {
   titleKeySlug,
 } from "../text/index.ts";
 
-export { TagSyntaxError, requireObsidianTagValue } from "../text/index.ts";
-
-export { isObsidianTagValue };
-
 /**
  * The `brain/topic/<value>` segment of a topic: its {@link titleKeySlug}
  * (letters of any script stay, so a topic of two non-Latin words tags as

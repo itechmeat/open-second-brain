@@ -422,7 +422,7 @@
       "surfaces": {},
       "docs": ["docs/observability.md#note-writes", "docs/architecture.md#runtime-adapters"],
       "code": [
-        "src/core/agent-identity.ts",
+        "src/core/paths/agent-identity.ts",
         "src/core/identity-reminder.ts",
         "src/core/origin-channel.ts"
       ],
@@ -464,8 +464,8 @@
         "docs/mcp.md#vault-relative-paths-are-forward-slash-on-every-host"
       ],
       "code": [
-        "src/core/graph/transport-reach.ts",
-        "src/core/graph/visibility.ts",
+        "src/core/paths/transport-reach.ts",
+        "src/core/paths/visibility.ts",
         "src/mcp/reach-refusal.ts"
       ],
       "keywords": [

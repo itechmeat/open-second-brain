@@ -3,7 +3,7 @@
  * title, or body back to a caller, measured rather than described
  * (nothing-writes-silently).
  *
- * `graph/visibility.ts`'s `visibility:` frontmatter is caller-liftable
+ * `paths/visibility.ts`'s `visibility:` frontmatter is caller-liftable
  * scoping, not a boundary, and it is wired into exactly ONE place:
  * `search()`'s pool-filters pipeline. This file is the coverage map that
  * fact needs, in the shape `write-site-census.test.ts` already

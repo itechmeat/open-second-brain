@@ -27,10 +27,6 @@ const WIKILINK_RE = /\[\[[^\]]+\]\]/g;
 /** Line separator for LF and CRLF bodies alike. */
 const LINE_SPLIT_RE = /\r?\n/;
 
-// Which lines sit inside a fenced code block is a fact of the kernel text
-// module, shared with the write-time neutralizer; re-exported by name.
-export { fencedLineMask } from "../text/index.ts";
-
 /** The string members of a frontmatter list field; anything else reads as empty. */
 export function stringArrayField(meta: FrontmatterMap, key: string): ReadonlyArray<string> {
   const value = meta[key];

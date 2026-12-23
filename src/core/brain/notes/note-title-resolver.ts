@@ -44,8 +44,6 @@ import {
   type NoteWalkPolicy,
 } from "./note-walk.ts";
 
-export { NoteTitleResolutionError } from "../../paths/index.ts";
-
 /**
  * Resolve a marker target (bare text or `[[wikilink]]`-wrapped) to
  * exactly one vault-relative note path. Throws

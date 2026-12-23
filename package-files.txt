@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9395714 bytes
-# Maximum unpacked size: 32381385 bytes
+# Maximum packed size: 9389896 bytes
+# Maximum unpacked size: 32362304 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -429,7 +429,6 @@ src/cli/vault/verbs/status.ts
 src/cli/version.ts
 src/cli/view.ts
 src/cli/windows-path-hint.ts
-src/core/agent-identity.ts
 src/core/audit/agent-source/diff.ts
 src/core/audit/agent-source/freeze.ts
 src/core/audit/agent-source/query.ts
@@ -550,8 +549,6 @@ src/core/brain/checkpoint-store.ts
 src/core/brain/claude-memory-manifest.ts
 src/core/brain/claude-memory-parser.ts
 src/core/brain/claude-memory-paths.ts
-src/core/brain/claude-memory-plan.ts
-src/core/brain/claude-memory-render.ts
 src/core/brain/config-template.ts
 src/core/brain/content-hash.ts
 src/core/brain/count-guard.ts
@@ -657,7 +654,6 @@ src/core/brain/idempotency-ledger.ts
 src/core/brain/idempotency-reach.ts
 src/core/brain/import-census.ts
 src/core/brain/import-claude-memory.ts
-src/core/brain/index.ts
 src/core/brain/intent-review.ts
 src/core/brain/ledger-shards.ts
 src/core/brain/link-graph/alias-index.ts
@@ -695,7 +691,6 @@ src/core/brain/model-window.ts
 src/core/brain/near-duplicate.ts
 src/core/brain/next-step.ts
 src/core/brain/no-vault.ts
-src/core/brain/note-path.ts
 src/core/brain/notes/blank-overwrite-guard.ts
 src/core/brain/notes/create-note-privacy.ts
 src/core/brain/notes/create-note.ts
@@ -799,8 +794,6 @@ src/core/brain/policy/primary-agent.ts
 src/core/brain/policy/protect-targets.ts
 src/core/brain/policy/protect.ts
 src/core/brain/policy/read-memo.ts
-src/core/brain/policy/recoverability.ts
-src/core/brain/policy/rule-caps.ts
 src/core/brain/policy/safeguard.ts
 src/core/brain/policy/safety/context-guard.ts
 src/core/brain/policy/settings-entry-authority.ts
@@ -827,7 +820,6 @@ src/core/brain/policy/vault-scope/index.ts
 src/core/brain/policy/write-binding/index.ts
 src/core/brain/policy/write-binding/prefix.ts
 src/core/brain/policy/write-gate.ts
-src/core/brain/policy/write-refusal-exit.ts
 src/core/brain/portability/bundle-import.ts
 src/core/brain/portability/bundle.ts
 src/core/brain/portability/export.ts
@@ -885,7 +877,6 @@ src/core/brain/semantics-backfill.ts
 src/core/brain/session-checkpoint.ts
 src/core/brain/session-lifecycle.ts
 src/core/brain/session-recall.ts
-src/core/brain/session-scope.ts
 src/core/brain/session-summary.ts
 src/core/brain/sessions/checkpoint.ts
 src/core/brain/sessions/claude.ts
@@ -934,7 +925,6 @@ src/core/brain/text/sanitize-principle.ts
 src/core/brain/text/text-budget.ts
 src/core/brain/text/tokenizer.ts
 src/core/brain/thread-topics.ts
-src/core/brain/time.ts
 src/core/brain/tool-outcome.ts
 src/core/brain/types.ts
 src/core/brain/undated-quantity.ts
@@ -981,7 +971,6 @@ src/core/claims/schema-mutate.ts
 src/core/claims/schema-pack-store.ts
 src/core/claims/schema-pack.ts
 src/core/claims/schema-report.ts
-src/core/claims/schema-vocab.ts
 src/core/claims/tension-verdicts.ts
 src/core/claims/tensions.ts
 src/core/claims/truth/aggregate.ts
@@ -1232,14 +1221,10 @@ src/core/fs/regular-file.ts
 src/core/fs/repository-root.ts
 src/core/fs/unexaminable.ts
 src/core/fs/vault-layout.ts
-src/core/graph/agent-scope.ts
 src/core/graph/frontmatter-relations.ts
 src/core/graph/mcp-config.ts
-src/core/graph/privacy-markers.ts
 src/core/graph/relation-vocab.ts
-src/core/graph/transport-reach.ts
 src/core/graph/unique-match.ts
-src/core/graph/visibility.ts
 src/core/identity-reminder.ts
 src/core/install/adapters/_json-mcp.ts
 src/core/install/adapters/aider-wrapper.ts
@@ -1555,7 +1540,6 @@ src/core/rules/rule-subject-store.ts
 src/core/rules/rule-subject-summary.ts
 src/core/rules/rule-subject-write.ts
 src/core/rules/rule-subject.ts
-src/core/rules/scoped-rule-axis.ts
 src/core/rules/scoped-rule-key.ts
 src/core/rules/scoped-rules.ts
 src/core/rules/session-mining-ledger.ts
@@ -1737,7 +1721,6 @@ src/core/search/query.ts
 src/core/search/rank-adjust.ts
 src/core/search/ranker.ts
 src/core/search/recall-adequacy.ts
-src/core/search/recall-budget.ts
 src/core/search/recall-hint.ts
 src/core/search/recall-telemetry.ts
 src/core/search/recall-types.ts
@@ -1898,7 +1881,6 @@ src/core/sources/provenance/provenance.ts
 src/core/sources/provenance/reach-read.ts
 src/core/sources/provenance/source-archive.ts
 src/core/sources/provenance/store-record-path.ts
-src/core/sources/provenance/trust-order.ts
 src/core/sources/research/external-fetch.ts
 src/core/sources/research/extract.ts
 src/core/sources/research/providers/brave.ts
@@ -2057,7 +2039,6 @@ src/core/store/lane-raw.ts
 src/core/store/lane-reach-guard.ts
 src/core/store/lane-records.ts
 src/core/store/lane-standing.ts
-src/core/store/legacy-kept.ts
 src/core/store/legacy-tree.ts
 src/core/store/local-lock.ts
 src/core/store/migration-availability.ts

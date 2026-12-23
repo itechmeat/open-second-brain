@@ -183,7 +183,7 @@ export interface ServerContext {
   /**
    * How far the caller of this process had to reach to get here, minted
    * by the transport that accepted the request (see
-   * `src/core/graph/transport-reach.ts`).
+   * `src/core/paths/transport-reach.ts`).
    *
    * Optional on the TYPE and mandatory in EFFECT: read it through
    * {@link contextReach}, never directly. A context assembled by hand -

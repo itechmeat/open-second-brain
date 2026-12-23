@@ -15,7 +15,7 @@
  * from "this session recorded no decisions".
  *
  * What is recognised now is the SHAPE of a labelled line - an opening
- * label, a colon, and a body - exactly as {@link ../graph/agent-scope.ts}
+ * label, a colon, and a body - exactly as {@link ../paths/agent-scope.ts}
  * treats an owner token: an opaque, language-neutral identifier, never a
  * closed enum. The label itself becomes the record's `extract_type`,
  * normalized to one token. English input is byte-identical to before
@@ -113,7 +113,7 @@ const DEFAULT_MAX_CHARS = 40_000;
  * `null` when the candidate is not a label at all.
  *
  * NFC + case-fold + collapse each internal whitespace run to `_`, which is
- * the same normalization {@link ../graph/agent-scope.ts} applies to an
+ * the same normalization {@link ../paths/agent-scope.ts} applies to an
  * owner token, plus the word joiner that keeps `Open question` and
  * `open_question` the same key. At least one letter is required so a clock
  * time (`10:30`) or a numbered list (`1: ...`) is never read as a label.

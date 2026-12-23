@@ -20,9 +20,8 @@ import {
 } from "../store/lane-pages.ts";
 import { brainScopedRulePath, brainStandingRulesPath } from "../brain/paths.ts";
 import { scopedRuleKey } from "./scoped-rule-key.ts";
-import type { ScopedRuleAxis } from "./scoped-rule-axis.ts";
 import { readOperatorRuleFile } from "./standing-rules.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import type { PlatformDirsEnv, ScopedRuleAxis } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "../brain/types.ts";
 
 /** Which rules: the vault-wide constitution, or one scoped rule file. */

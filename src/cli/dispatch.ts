@@ -1177,7 +1177,6 @@ function quoteRefusedValue(value: string): string {
   );
 }
 
-export type { McpLaunch } from "../core/serving/index.ts";
 import type { McpSharedOps } from "./mcp-shared.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import type { TokenSourceContext } from "../core/serving/index.ts";

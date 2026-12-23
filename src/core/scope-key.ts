@@ -15,7 +15,7 @@
  * Language-agnostic: every axis is an opaque identifier normalized purely
  * structurally (NFC / case / slug), never matched against any word list. The
  * owner axis reuses the v1.6 agent-scope normalization; session and project
- * use the scoped-rule key (`brain/scoped-rule-key.ts`), the rule a record's
+ * use the scoped-rule key (`rules/scoped-rule-key.ts`), the rule a record's
  * project is stamped with: letters, marks and digits of every script are
  * kept, so a key the writer stamps reads back unchanged and a name in
  * another script or with an accent is its own scope. ASCII values key

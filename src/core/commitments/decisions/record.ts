@@ -84,8 +84,6 @@ const TITLE_MAX_LEN = 200;
  * obligation does not re-fire for a year.
  */
 export const DECISION_REVIEW_CADENCE = "yearly";
-/** Default jaccard floor for {@link findSimilarDecisions} (declared with `jaccard` in `../similarity.ts`). */
-export { DECISION_SIMILARITY_THRESHOLD } from "../../text/index.ts";
 /** Prefix applied to the review-obligation title. */
 const REVIEW_OBLIGATION_TITLE_PREFIX = "Review decision:";
 /** Inclusive lower bound of a decision rating (B2). */

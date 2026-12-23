@@ -3,7 +3,7 @@
  *
  * The read roots deny a remote read for a page saying `access: private`,
  * `confidentiality: secret` or `sensitivity: confidential` (see
- * `graph/privacy-markers.ts`), so those pages are already withheld from a
+ * `paths/privacy-markers.ts`), so those pages are already withheld from a
  * remote caller. What they do NOT carry is the formal `visibility:`
  * declaration, and every consumer that reads that key directly - derived
  * pages stamped through `strictestVisibility`, an export filtering on the

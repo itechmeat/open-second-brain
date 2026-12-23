@@ -39,8 +39,6 @@ import { resolveDeviceId } from "../config.ts";
 import { LEDGER_SHARD_ID_PATTERN as SHARD_ID_PATTERN, shardedFileName } from "../paths/index.ts";
 import { JSONL_LEDGER_EXT } from "./path-constants.ts";
 
-export { LEDGER_SHARD_ID_PATTERN, LEDGER_SHARD_ID_RE, shardedFileName } from "../paths/index.ts";
-
 /**
  * A Syncthing conflict copy is named `<stem>.sync-conflict-<stamp>.<ext>`,
  * so its middle segment can pass the shard-id shape. Named once because

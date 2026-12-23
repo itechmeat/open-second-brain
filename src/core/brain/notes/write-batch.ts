@@ -841,7 +841,7 @@ function mutationChannelStamp(existing: FrontmatterMap): FrontmatterMap {
  * `sensitivity`). Unlike {@link RESERVED_UPDATE_FRONTMATTER_KEYS} these are
  * boundary state one layer over: the read roots resolve a deny value under
  * any of them to the same reserved remote-deny token
- * (`graph/privacy-markers.ts`). A caller-named update may rewrite a
+ * (`paths/privacy-markers.ts`). A caller-named update may rewrite a
  * marker's VALUE freely while the note's deny status stands still - an
  * `access: read-only`, or a move from `access: public` to `access: team`,
  * changes nothing the read roots act on - but a merge that would CLEAR the

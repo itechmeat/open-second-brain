@@ -131,7 +131,7 @@ export function pageEgressFacts(absPath: string | null): PageEgressFacts {
     const [meta] = parseFrontmatter(absPath);
     const text = readFileSync(absPath, "utf8");
     // The tokens fold in an informal privacy marker's reservation
-    // (graph/privacy-markers.ts), so a marker-only page cannot leave.
+    // (paths/privacy-markers.ts), so a marker-only page cannot leave.
     return {
       visibility: remoteDenyVisibilityTokens(meta),
       privateRegions: privateRegionTexts(text),

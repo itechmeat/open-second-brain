@@ -53,7 +53,7 @@ import { TRANSPORT_REACH, type TransportReach } from "../paths/index.ts";
  * host can spawn a stdio subprocess - and the alternative, minting
  * `remote` here, would take an operator's own reserved pages away from
  * their own editor and their own CLI. The limit is stated rather than
- * papered over; see `src/core/graph/transport-reach.ts`.
+ * papered over; see `src/core/paths/transport-reach.ts`.
  */
 export const STDIO_TRANSPORT_REACH: TransportReach = TRANSPORT_REACH.local;
 

@@ -50,7 +50,6 @@
       "units": ["core/paths"],
       "groups": [
         "core/vault*.ts",
-        "core/agent-identity.ts",
         "core/record-path.ts",
         "core/scope-key.ts",
         "core/origin-channel.ts",
@@ -58,8 +57,6 @@
         "core/validate.ts",
         "core/version.ts",
         "core/brain/path-constants.ts",
-        "core/brain/note-path.ts",
-        "core/brain/time.ts",
         "core/brain/present-time.ts",
         "core/brain/scope-identity.ts",
         "core/brain/project-identity.ts",

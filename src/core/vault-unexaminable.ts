@@ -6,19 +6,10 @@
  * The class and the looks are defined in the kernel file module
  * (`fs/unexaminable.ts`, exported through its door), so the path-safety
  * check below every layer reaches them; this file keeps the refusal of a
- * missing vault and re-exports the rest, so no importer changes.
+ * missing vault.
  */
 
 import { lookAtDirectory, VaultUnexaminableError } from "./fs/index.ts";
-
-export {
-  isUnexaminableLook,
-  lookAtDirectory,
-  pathPresent,
-  unexaminablePath,
-  VaultUnexaminableError,
-} from "./fs/index.ts";
-export type { DirectoryLook } from "./fs/index.ts";
 
 /**
  * The refusal for a vault root that is not there, or cannot be examined.

@@ -109,9 +109,6 @@ export const PROCESS_PRIVATE_ENV: readonly string[] = Object.freeze([
   "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
 ]);
 
-/** Variables the shared process never starts with (`core/runtime/connection-context.ts`). */
-export { SHARED_SESSION_ONLY_ENV };
-
 /**
  * The process-wide variables that name a path. A relative value would
  * resolve against the shared process's folder (`/`) instead of the

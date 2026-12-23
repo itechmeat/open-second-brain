@@ -4,10 +4,9 @@
  * merge and the promotions-manifest record shapes. Each body is pure -
  * no filesystem, clock or store read - and both readers (the audit
  * promote kernel and the sessions import lane) may import the kernel
- * paths module, so the facts live here; `claude-memory-plan.ts`,
- * `claude-memory-render.ts`, `import-claude-memory.ts`,
+ * paths module, so the facts live here; `import-claude-memory.ts`,
  * `host-memory-write.ts` and `host-memory-promotions.ts` import them
- * downward and keep their exports.
+ * downward.
  */
 
 import { requireObsidianTagValue } from "../text/index.ts";

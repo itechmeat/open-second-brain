@@ -31,12 +31,6 @@
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference-page-write.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference-store.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/rules/preference.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/brain/link-graph/backlinks.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/brain/policy/config-exports.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/dream/dream-gates.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/dream/dream-step.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/rules/active.ts"}
-{"rule":"D1","file":"src/core/brain/index.ts","target":"src/core/rules/lessons.ts"}
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/rules/expiration.ts"}
 {"rule":"D1","file":"src/core/brain/intent-review.ts","target":"src/core/rules/memory-pages.ts"}
@@ -99,8 +93,6 @@
 {"rule":"L4","file":"src/core/brain/claude-memory-manifest.ts","count":1}
 {"rule":"L4","file":"src/core/brain/claude-memory-parser.ts","count":1}
 {"rule":"L4","file":"src/core/brain/claude-memory-paths.ts","count":1}
-{"rule":"L4","file":"src/core/brain/claude-memory-plan.ts","count":1}
-{"rule":"L4","file":"src/core/brain/claude-memory-render.ts","count":1}
 {"rule":"L4","file":"src/core/brain/config-template.ts","count":1}
 {"rule":"L4","file":"src/core/brain/content-hash.ts","count":1}
 {"rule":"L4","file":"src/core/brain/count-guard.ts","count":1}
@@ -128,7 +120,6 @@
 {"rule":"L4","file":"src/core/brain/idempotency-reach.ts","count":1}
 {"rule":"L4","file":"src/core/brain/import-census.ts","count":1}
 {"rule":"L4","file":"src/core/brain/import-claude-memory.ts","count":1}
-{"rule":"L4","file":"src/core/brain/index.ts","count":1}
 {"rule":"L4","file":"src/core/brain/intent-review.ts","count":1}
 {"rule":"L4","file":"src/core/brain/ledger-shards.ts","count":1}
 {"rule":"L4","file":"src/core/brain/llm-step.ts","count":1}
@@ -145,7 +136,6 @@
 {"rule":"L4","file":"src/core/brain/near-duplicate.ts","count":1}
 {"rule":"L4","file":"src/core/brain/next-step.ts","count":1}
 {"rule":"L4","file":"src/core/brain/no-vault.ts","count":1}
-{"rule":"L4","file":"src/core/brain/note-path.ts","count":1}
 {"rule":"L4","file":"src/core/brain/offset-cursor.ts","count":1}
 {"rule":"L4","file":"src/core/brain/owner-scope-view.ts","count":1}
 {"rule":"L4","file":"src/core/brain/pack-stamp.ts","count":1}
@@ -178,7 +168,6 @@
 {"rule":"L4","file":"src/core/brain/session-checkpoint.ts","count":1}
 {"rule":"L4","file":"src/core/brain/session-lifecycle.ts","count":1}
 {"rule":"L4","file":"src/core/brain/session-recall.ts","count":1}
-{"rule":"L4","file":"src/core/brain/session-scope.ts","count":1}
 {"rule":"L4","file":"src/core/brain/session-summary.ts","count":1}
 {"rule":"L4","file":"src/core/brain/set-primary.ts","count":1}
 {"rule":"L4","file":"src/core/brain/surprisal.ts","count":1}
@@ -186,7 +175,6 @@
 {"rule":"L4","file":"src/core/brain/tag-syntax.ts","count":1}
 {"rule":"L4","file":"src/core/brain/temporal-extract.ts","count":1}
 {"rule":"L4","file":"src/core/brain/thread-topics.ts","count":1}
-{"rule":"L4","file":"src/core/brain/time.ts","count":1}
 {"rule":"L4","file":"src/core/brain/tool-outcome.ts","count":1}
 {"rule":"L4","file":"src/core/brain/types.ts","count":1}
 {"rule":"L4","file":"src/core/brain/undated-quantity.ts","count":1}

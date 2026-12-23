@@ -29,8 +29,6 @@ import { opencodeAdapter } from "./opencode.ts";
 import { isSessionAdapterId } from "../../paths/index.ts";
 import type { SessionAdapter } from "./types.ts";
 
-export { isSessionAdapterId };
-
 /** An id-keyed adapter set. Insertion order is autodetect probe order. */
 export type SessionAdapterRegistry = ReadonlyMap<string, SessionAdapter>;
 
@@ -99,8 +97,6 @@ export function detectAdapter(
   }
   return null;
 }
-
-export { SESSION_DETECT_HEAD_BYTES, SESSION_DETECT_HEAD_LINES } from "../../paths/index.ts";
 
 /**
  * Decide the adapter from the head's lines. The first line keeps its

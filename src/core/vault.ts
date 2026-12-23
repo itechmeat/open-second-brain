@@ -1384,7 +1384,7 @@ export interface VaultWalkOptions {
 export interface ListVaultPagesOptions extends VaultWalkOptions {
   /**
    * How far the caller of this walk reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`). REQUIRED, and deliberately so.
+   * (`src/core/paths/transport-reach.ts`). REQUIRED, and deliberately so.
    *
    * This walker is one of the three roots every callable surface reaches
    * page content through, and the two ways to get it wrong fail in

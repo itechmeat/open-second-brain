@@ -57,16 +57,14 @@ const PULSE_PAGE_FILES: ReadonlyArray<string> = [
 ];
 
 const REMOVAL_MARKER = "src/core/store/removal-marker.ts";
-const LEGACY_KEPT = "src/core/store/legacy-kept.ts";
 const OWNER_ONLY_COPY = "src/core/brain/secrets/owner-copy.ts";
 const DEVICE_CONFIG = "src/core/runtime/device-config.ts";
 
-/** The one list of the twenty-two paths the combined relocation moves. */
+/** The list of the paths the combined relocation moves that still stand. */
 const MOVING: ReadonlyArray<string> = [
   ...BOARD_PAGE_FILES,
   ...PULSE_PAGE_FILES,
   REMOVAL_MARKER,
-  LEGACY_KEPT,
   OWNER_ONLY_COPY,
   DEVICE_CONFIG,
 ];
@@ -225,7 +223,7 @@ const REAL = collect(ROOT);
 const REAL_PLANNED = planned(ROOT, REAL.graph);
 
 describe("the relocation seams on the source tree", () => {
-  test("the twenty-two paths exist on the tree, so a renamed file fails the seam cases", () => {
+  test("the twenty-one paths exist on the tree, so a renamed file fails the seam cases", () => {
     const missing = MOVING.filter((path) => !existsSync(join(ROOT, path)));
     expect(missing).toEqual([]);
   });
@@ -248,10 +246,10 @@ describe("the relocation seams on the source tree", () => {
     expect(REAL.edges.filter(isViewSeam)).toEqual(KNOWN.view);
   });
 
-  test("case 4: the two migration files import only kernel or storage files, and each other", () => {
+  test("case 4: the migration file imports only kernel or storage files", () => {
     const bad = REAL.edges
-      .filter((edge) => edge.from === REMOVAL_MARKER || edge.from === LEGACY_KEPT)
-      .filter((edge) => edge.to !== REMOVAL_MARKER && edge.to !== LEGACY_KEPT)
+      .filter((edge) => edge.from === REMOVAL_MARKER)
+      .filter((edge) => edge.to !== REMOVAL_MARKER)
       .filter((edge) => {
         const module = REAL_PLANNED.moduleOf.get(edge.to);
         const layer = module === undefined ? undefined : REAL_PLANNED.layers.get(module);

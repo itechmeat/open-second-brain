@@ -19,8 +19,6 @@ import { STATE_SIGNALS } from "../../../src/core/brain/policy/signals/table-stat
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SIGNALS_DIR = "src/core/brain/policy/signals/";
-/** The one file outside the directory the facts read: a policy leaf of its own. */
-const POLICY_LEAVES: ReadonlySet<string> = new Set(["src/core/brain/policy/write-refusal-exit.ts"]);
 /**
  * The kernel doors the facts may read below them: the collision command lives
  * in the text kernel and the check codes in the paths kernel, which load no
@@ -47,11 +45,11 @@ const FRAGMENTS = ["table-repair-and-doctor.ts", "table-states.ts", "table-exits
 describe("the diagnostic facts below the repair driver", () => {
   const graph = buildGraph(ROOT);
 
-  test("every import of the facts stays among them or names a policy leaf", () => {
+  test("every import of the facts stays among them or names a kernel door", () => {
     const escaping = graph.edges
       .filter((edge) => edge.from.startsWith(SIGNALS_DIR))
       .filter((edge) => edge.external || !edge.to.startsWith(SIGNALS_DIR))
-      .filter((edge) => !POLICY_LEAVES.has(edge.to) && !KERNEL_DOORS.has(edge.to))
+      .filter((edge) => !KERNEL_DOORS.has(edge.to))
       .map(({ from, to }) => ({ from, to }));
     expect(escaping).toEqual([]);
   });

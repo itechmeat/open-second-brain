@@ -330,13 +330,6 @@ const TOPIC_REFUSAL_CODES = exhaustiveMembers<TopicRefusalCode>()([
 ]);
 
 /**
- * The leaf vocabulary, re-exported under the one name consumers of the
- * wire vocabulary already import from here. The canonical home stays in
- * the paths door; this only spares callers a second import path.
- */
-export { STORAGE_ERROR_CODES } from "../core/paths/index.ts";
-
-/**
  * The token a count-guard refusal is reported under on the wire. The core
  * `CountGuardError` carries `COUNT_GUARD`; `brain_note_lifecycle` has
  * always answered it as this lower-case token, and this registry keeps the

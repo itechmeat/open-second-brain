@@ -206,7 +206,7 @@ export interface MCPServerRuntimeOptions {
   readonly sendNotification?: (notification: JsonRpcNotification) => void;
   /**
    * The reach this transport establishes for every caller it accepts
-   * (`src/core/graph/transport-reach.ts`).
+   * (`src/core/paths/transport-reach.ts`).
    *
    * Absent means no transport minted one - an embedded caller, a probe,
    * a test - and that resolves to {@link TRANSPORT_REACH.remote}, the

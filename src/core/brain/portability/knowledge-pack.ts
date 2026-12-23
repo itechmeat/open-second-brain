@@ -522,7 +522,7 @@ function pageBlockReason(page: OkfPage): KnowledgePackBlockReason | null {
   if (pageVisibility(page.frontmatter).length > 0) return "visibility";
   // An informal privacy marker (`access: private` and its siblings) denies
   // a remote read just as the reserved token does
-  // (graph/privacy-markers.ts), so a marker-only page - which declares no
+  // (paths/privacy-markers.ts), so a marker-only page - which declares no
   // `visibility:` at all - is blocked under the same reason rather than
   // shipped with its body.
   if (hasPrivacyDenyMarker(page.frontmatter)) return "visibility";

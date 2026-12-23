@@ -2,7 +2,7 @@
  * What one caller may see, asked once per response
  * (a-label-is-not-a-boundary, U3).
  *
- * `isOwnerVisible` (`src/core/graph/agent-scope.ts`) is the vault's only
+ * `isOwnerVisible` (`src/core/paths/agent-scope.ts`) is the vault's only
  * ownership rule and `isPathOwnerVisible`
  * (`src/core/sources/provenance/reach-read.ts`) is the only place that rule meets
  * the filesystem. Neither is a second registry and nothing here becomes

@@ -72,9 +72,6 @@ import {
 /** Bumped whenever the file layout below changes; other versions are ignored. */
 const CACHE_VERSION = 1;
 
-/** A timestamp this close to the build is not trusted (racy-clean rule, `fs-stamp.ts`). */
-export { RACY_WINDOW_MS } from "../fs/index.ts";
-
 const CACHE_DIR_ENV = "OPEN_SECOND_BRAIN_DEDUP_CACHE_DIR";
 const CACHE_SWITCH_ENV = "OPEN_SECOND_BRAIN_DEDUP_CACHE";
 const CACHE_SUBDIR = "dedup-index";

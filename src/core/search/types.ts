@@ -803,7 +803,7 @@ export interface ExpandHitInput {
   readonly agentScope?: string;
   /**
    * How far this caller reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`). Absent resolves to the
+   * (`src/core/paths/transport-reach.ts`). Absent resolves to the
    * narrowest, on the same terms {@link SearchOptions.transportReach}
    * does.
    *
@@ -1165,7 +1165,7 @@ export interface SearchOptions {
    * Pages with no `visibility:` frontmatter are always returned;
    * a page that declares visibility values is returned only when this
    * scope includes one of them. Absent/empty = default scope (reaches
-   * untagged pages only). See src/core/graph/visibility.ts.
+   * untagged pages only). See src/core/paths/visibility.ts.
    *
    * This argument NARROWS and cannot lift: a scope naming
    * {@link REMOTE_DENY_VISIBILITY_TOKEN} does not make a page reserved
@@ -1176,7 +1176,7 @@ export interface SearchOptions {
   /**
    * How far the caller of this search had to reach to get here, minted by
    * the transport that accepted the request
-   * (`src/core/graph/transport-reach.ts`).
+   * (`src/core/paths/transport-reach.ts`).
    *
    * Absent resolves to {@link TRANSPORT_REACH.remote}, the narrowest: a
    * search whose caller nobody established anything about is not a search
@@ -1201,7 +1201,7 @@ export interface SearchOptions {
    * declares an `owner:` frontmatter token is returned only if its owner
    * equals this scope; ownerless (shared) pages are always returned.
    * Absent/empty = no ownership filtering at all, so results are
-   * byte-identical to today. See src/core/graph/agent-scope.ts.
+   * byte-identical to today. See src/core/paths/agent-scope.ts.
    */
   readonly agentScope?: string;
   /**

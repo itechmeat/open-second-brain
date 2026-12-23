@@ -4,7 +4,7 @@
  * A vault written before `visibility:` was the only reservation spelling
  * tends to say `access: private`, `confidentiality: secret` or
  * `sensitivity: confidential` instead. The visibility layer reads only the
- * `visibility` key (see `graph/visibility.ts`), so those pages resolve to
+ * `visibility` key (see `paths/visibility.ts`), so those pages resolve to
  * default visibility and are handed to remote readers.
  *
  * This module is the predicate that recognises the informal spelling. It

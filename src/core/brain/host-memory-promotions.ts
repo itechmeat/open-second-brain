@@ -11,12 +11,6 @@ import type {
   LoadedPromotionsManifest,
 } from "../paths/index.ts";
 
-export type {
-  HostMemoryPromotionEntry,
-  HostMemoryPromotionsManifest,
-  LoadedPromotionsManifest,
-} from "../paths/index.ts";
-
 const MANIFEST_SEGMENTS = [BRAIN_ROOT_REL, ".imports", "host-memory-promotions.json"] as const;
 
 /** The manifest: in the vault, or in the device-local state once switched (D14). */

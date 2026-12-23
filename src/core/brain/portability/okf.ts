@@ -1496,7 +1496,7 @@ export interface OkfImportResult {
  * `visibility` is deliberately NOT in this set. It is the page's
  * read-scope, and every token it can carry only NARROWS reach (a page
  * with no `visibility:` is reachable by every consumer; see
- * `graph/visibility.ts`). Stripping it could only widen what a page
+ * `paths/visibility.ts`). Stripping it could only widen what a page
  * exposes - a private page in the operator's own bundle would land
  * public in the review lane - while preserving it can at worst hide a
  * staged page from a remote read, which the review lane survives.

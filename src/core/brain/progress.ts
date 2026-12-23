@@ -381,6 +381,3 @@ export function progressReasonForError(error: unknown): ProgressReason | null {
   if (error instanceof SafeguardTimeoutError) return PROGRESS_REASON.timedOut;
   return null;
 }
-
-/** Re-exported so a call site needs one import to emit progress. */
-export { OPERATION, type Operation };

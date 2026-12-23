@@ -26,15 +26,6 @@ import {
 } from "../../paths/index.ts";
 import type { SecretReference } from "../../paths/index.ts";
 
-export {
-  SecretReferenceError,
-  invalidSecretReferenceBody,
-  isSecretReferenceValue,
-  parseSecretReference,
-  storeSecretName,
-};
-export type { SecretReference };
-
 const REDACTED = "***REDACTED***";
 
 export function resolveSecretReference(

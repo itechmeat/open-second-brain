@@ -8,7 +8,6 @@ import {
 } from "../rules/preference-page-write.ts";
 import { mergePreservingEvidence } from "../paths/index.ts";
 
-export { mergePreservingEvidence } from "../paths/index.ts";
 import { preferencesStoreOnly } from "../rules/preference-store.ts";
 
 import { digestVerifies, sealWithDigest, sha256Hex } from "../integrity/index.ts";

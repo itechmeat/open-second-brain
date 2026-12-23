@@ -207,7 +207,6 @@ export function searchAdvisoryStream(
   return { command: "search", argv, jsonRequested };
 }
 
-// ── Re-exports (the barrel that verb handlers import from) ──────────────────
+// ── Re-exports (the names that verb handlers import from here) ──────────────
 
 export { CliError, parseFlags } from "../argparse.ts";
-export type { ResolvedSearchConfig };

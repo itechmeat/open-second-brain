@@ -13,8 +13,6 @@ import {
 } from "../store-engine/index.ts";
 import { legacyStoreResources } from "./clock-floor.ts";
 
-export type { AppendStamp };
-
 /**
  * How many appends this process has noted since it started. A reader that
  * keeps what it read over a span of time ({@link appendedByThisProcess}

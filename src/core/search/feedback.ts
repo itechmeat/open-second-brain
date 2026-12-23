@@ -501,7 +501,7 @@ export interface CaptureRecallFeedbackInput {
   readonly nowMs?: number;
   /**
    * How far this caller reached, minted by the transport
-   * (`src/core/graph/transport-reach.ts`).
+   * (`src/core/paths/transport-reach.ts`).
    *
    * Load-bearing rather than decorative: {@link
    * CaptureRecallFeedbackOutcome.resultFound} reports whether the judged

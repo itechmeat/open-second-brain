@@ -33,9 +33,6 @@ import type { NotesWalkGroup, NoteWalkPolicy } from "../notes/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../paths/index.ts";
 import { normalizeCitationName, parseCitations } from "../../text/index.ts";
 
-export { normalizeCitationName, parseCitations } from "../../text/index.ts";
-export type { CitationMarker, CitationParseResult, MalformedCitation } from "../../text/index.ts";
-
 /** Per-file scan cap, matching the inline-marker scanner (1 MiB). */
 const MAX_FILE_SIZE_BYTES = 1_048_576;
 

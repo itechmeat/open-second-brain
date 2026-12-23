@@ -14,9 +14,6 @@ import { latestRetirements } from "../store-engine/index.ts";
 import { compareCodeUnits } from "./compare.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 
-/** The latest human retirement of each device, in fold order: the store engine's rule. */
-export { latestRetirements };
-
 /** The last record each device wrote, in fold order. */
 export function lastRecords(records: ReadonlyArray<StoreRecord>): Map<string, StoreRecord> {
   const out = new Map<string, StoreRecord>();

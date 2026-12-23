@@ -29,8 +29,6 @@ import { clamp01 } from "../math.ts";
 import type { BrainSearchResult } from "./search-result.ts";
 import type { RankAdjustExclusion, RankAdjustVerdict } from "../rules/index.ts";
 
-export type { RankAdjustExclusion, RankAdjustVerdict };
-
 const KEEP: RankAdjustVerdict = Object.freeze({ kind: "keep" });
 
 /** Keep the candidate unchanged. */

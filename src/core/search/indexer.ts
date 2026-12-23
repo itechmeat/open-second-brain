@@ -780,7 +780,7 @@ async function indexIntoRun(
           //
           // The measurement is the UNION of the declared `visibility:`
           // tokens and any informal privacy marker's reservation
-          // (`graph/privacy-markers.ts`), because the column is what a read
+          // (`paths/privacy-markers.ts`), because the column is what a read
           // root consults for bytes already captured: stamping the
           // declaration alone would let a page reserved by
           // `access: private` serve its snippet remotely after the file

@@ -4,7 +4,7 @@
  * or EXCLUDED with a written reason (nothing-writes-silently, unit H,
  * form B).
  *
- * `graph/visibility.ts`'s `visibility:` field carries two independent
+ * `paths/visibility.ts`'s `visibility:` field carries two independent
  * rules, and this list is about the second of them:
  *
  *   - the caller's requested SCOPE, which any caller may lift by asking
@@ -30,7 +30,7 @@
  * HISTORY, because a stale claim here is worse than none. This module
  * shipped as a pure measurement, and its header said so: "makes NO
  * enforcement change ... a future enforcement wave (Unit H form A,
- * parked)". That wave is this branch. `graph/visibility.ts`, the indexer
+ * parked)". That wave is this branch. `paths/visibility.ts`, the indexer
  * and `listVaultPages` are all touched now, the reserved token is
  * enforced at the three roots, and the reasons below say per row which
  * root covers a surface - so the header that described the parked state

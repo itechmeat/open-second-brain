@@ -89,7 +89,7 @@ import { processDirsEnv } from "../core/runtime/index.ts";
 // Entry code wires the named-secret resolver before any configuration use.
 installNamedSecretResolver({ resolveNamedSecret });
 
-// normalizeAgentArgument lives in `src/core/agent-identity.ts` so the
+// normalizeAgentArgument lives in `src/core/paths/agent-identity.ts` so the
 // OpenClaw native plugin shares the same normalisation without reaching
 // across to the MCP module.
 
