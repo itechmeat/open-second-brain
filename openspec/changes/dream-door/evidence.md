@@ -224,10 +224,12 @@ The first run leaves 928 and 935 files on both sides. In the second every folder
 - Both convergence rows hold by construction and are candidates: under the ordinary rule the fold does not read the order of arrival. A row that inserts each arriving record by its store key was measured and not kept: within the 360 seconds of one check it reached step 8 of ten with two receivers in `arrival`, and step 7 with the three devices of `convergence`, and its time more than doubles with each step.
 - The generated histories run in ten files with fixed counters for each part, whose sums are held to the least number. On a disk whose synced writes are slow, one owner history takes about four seconds, and on a memory file system a fifth of one; a test holds four histories of the owner or five hand-overs.
 - The replay tests build the brain they start from once and put a copy of it back for each case, the history shared by the daily passes and the replay runs once, and the matrix of the stop points is six tests over the same 11 points. On that disk, about 18 milliseconds for one synced write, the matrix took 54 seconds in one test and takes 4 to 8 in each of six; the gap of thirty days went from 43 to 31, the two tests of a frozen rollup from 38 and 30 to 18 and 5. What is left is mostly the synced writes of the passes under test: 1559 in the gap of thirty days, 734 in the longer rollup test. No limit was raised.
-- `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 774 seconds in sum, on a machine that ran other work. The limits are 900 and 360.
+- `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 767 seconds in sum and 98 at most, on a machine under a load of about 20 on 16 processors. The limits are 900 and 360.
 
 ## Acceptance (tasks 9.2 and 9.3)
 
 - Dream and topics were accepted together, on the main branch with the door of the search.
 - `boundaries:check`, `fmt:check`, `check:paths:strict`, `catalog:check`, the pack list, the plugin mirrors, the version check, the type check, the linter and the strict validation of both changes pass.
 - The unpatched copy agrees with the checkout, and each of the nine seeded faults is caught. All 33 traces agree.
+- The whole suite ran once in four shards: 3293 files, 45327 tests pass, 75 are skipped, 4 fail. The four look for the transcripts of Codex below the home folder, while the run had named another folder for them in the environment; without that variable their two files pass. One shard passed the memory limit of its first run and ran again with two workers instead of four.
+- The Python plugin tests: 232 run, 2 skipped, none fails.
