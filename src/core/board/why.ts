@@ -27,7 +27,7 @@
 import { listObligations, obligationStemRel } from "../commitments/obligations.ts";
 import { listPledges } from "../commitments/pledges.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import type { BoardCard, BoardFold } from "./fold-types.ts";
 import { normaliseTitle } from "./normalise.ts";
 import type { BoardItem } from "./projection.ts";

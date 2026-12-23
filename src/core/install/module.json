@@ -63,10 +63,6 @@
       "until": "core/text claims this file and the import uses its door"
     },
     {
-      "imports": "core/dream/owner/create.ts",
-      "until": "core/dream claims this file and the import uses its door"
-    },
-    {
       "imports": "core/egress/provider-vectors.ts",
       "until": "core/egress claims this file and the import uses its door"
     },

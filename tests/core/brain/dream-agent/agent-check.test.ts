@@ -3,16 +3,14 @@
  * `dream-launched-agent`, design D5; spec "The command is verified by a
  * real call"; task 4.1). The session is the fake agent.
  */
+import { testAgentStateDir, testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 
 import { checkDreamAgent } from "../../../helpers/dream-assembly.ts";
 import * as agentExecutor from "../../../../src/core/dream/queue/agent-executor.ts";
 import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
-import {
-  dreamAgentStateDir,
-  dreamAgentVerification,
-} from "../../../../src/core/dream/queue/agent-verified.ts";
+import { dreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
 import { readStreamRecords } from "../../../../src/core/store/read/stream-read.ts";
 import { storesStateDir } from "../../../../src/core/store/store-paths.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
@@ -47,14 +45,14 @@ describe("checkDreamAgent", () => {
     const command = x.command("check");
     const before = brainRecords();
     const states = storeStates();
-    const result = await checkDreamAgent(command, { configPath: x.f.configPath });
+    const result = await checkDreamAgent(command, { place: testPlace(x.f.configPath) });
     expect(result).toMatchObject({ ok: true, agent: "custom", model: "fake-model-1" });
-    expect(dreamAgentVerification(command)).toMatchObject({
+    expect(dreamAgentVerification(command, testAgentStateDir())).toMatchObject({
       agent: "custom",
       model: "fake-model-1",
     });
     // The throwaway store is gone, and nothing reached the brain's store.
-    expect(readdirSync(dreamAgentStateDir()).filter((n) => n.startsWith("check-"))).toEqual([]);
+    expect(readdirSync(testAgentStateDir()).filter((n) => n.startsWith("check-"))).toEqual([]);
     expect(storeStates()).toEqual(states);
     expect(brainRecords()).toBe(before);
     // The worker uses the verified command; a changed one is unverified again.
@@ -62,17 +60,17 @@ describe("checkDreamAgent", () => {
     const ran = await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(command, { OPEN_SECOND_BRAIN_DREAM_AGENT_BUDGET_MS: "30000" }),
     });
     expect(ran.status).toBe("ran");
     x.text("b");
     const changed = x.command("check-changed");
-    expect(dreamAgentVerification(changed)).toBeNull();
+    expect(dreamAgentVerification(changed, testAgentStateDir())).toBeNull();
     const refused = await runAgentExecutor(x.f.queue, x.owner(), {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       env: x.env(changed),
     });
     expect(refused).toEqual({ status: "skipped", reason: "unverified" });
@@ -91,7 +89,7 @@ describe("checkDreamAgent", () => {
     let result;
     try {
       result = await checkDreamAgent(command, {
-        configPath: x.f.configPath,
+        place: testPlace(x.f.configPath),
         env: { ...x.env(command), OPEN_SECOND_BRAIN_DREAM_AGENT_ITEMS: "1" },
       });
     } finally {
@@ -110,12 +108,12 @@ describe("checkDreamAgent", () => {
   ] as const) {
     test(`fails when the session is ${mode}, says what it saw, and stays unverified`, async () => {
       const command = x.command(mode);
-      const result = await checkDreamAgent(command, { configPath: x.f.configPath });
+      const result = await checkDreamAgent(command, { place: testPlace(x.f.configPath) });
       expect(result.ok).toBe(false);
       if (result.ok) return;
       expect(result.reason).toBe(reason);
       expect(result.seen).toContain(seen);
-      expect(dreamAgentVerification(command)).toBeNull();
+      expect(dreamAgentVerification(command, testAgentStateDir())).toBeNull();
     }, 60_000);
   }
 
@@ -130,13 +128,13 @@ describe("checkDreamAgent", () => {
     expect(result.returncode).toBe(1);
     expect(result.stdout).toContain("the session did not end successfully");
     expect(result.stdout).toContain("exited 1");
-    expect(dreamAgentVerification(command)).toBeNull();
+    expect(dreamAgentVerification(command, testAgentStateDir())).toBeNull();
   }, 60_000);
 
   test("a session that never takes a canary fails within the limit", async () => {
     const started = Date.now();
     const result = await checkDreamAgent(x.command("hang-before"), {
-      configPath: x.f.configPath,
+      place: testPlace(x.f.configPath),
       limitMs: 3_000,
     });
     expect(Date.now() - started).toBeLessThan(20_000);

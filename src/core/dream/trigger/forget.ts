@@ -10,13 +10,16 @@
 
 import { existsSync } from "node:fs";
 
-import { discoverConfig } from "../../config.ts";
-import { dreamTriggerLocation, updateDreamTriggerRecord } from "./record.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
+import type { DreamPlace } from "../place.ts";
+import { dreamTriggerLocation, requireTriggerPlace, updateDreamTriggerRecord } from "./record.ts";
 
 /** Clear the cached owner check of this machine's record. Best effort: never throws. */
-export function forgetDreamOwnerCheck(configPath: string | undefined): void {
+export function forgetDreamOwnerCheck(place: DreamPlace): void {
+  requireTriggerPlace(place, "forgetDreamOwnerCheck");
+  requirePolicyOperations(place, ["config"], "forgetDreamOwnerCheck");
   try {
-    const { storeRoot, recordPath: path } = dreamTriggerLocation(discoverConfig(configPath));
+    const { storeRoot, recordPath: path } = dreamTriggerLocation(place.config(), place);
     // No record, no cached answer: nothing is made.
     if (!existsSync(path)) return;
     updateDreamTriggerRecord(path, storeRoot, (r) =>

@@ -30,14 +30,16 @@ import { join } from "node:path";
 
 import {
   CROSS_TOPIC_LEDGER_VERSION,
+  readCrossTopicLedger,
+} from "../../../src/core/dream/replay/window-ledgers.ts";
+import type { CrossTopicLedger } from "../../../src/core/dream/replay/window-ledgers.ts";
+import {
   DEFAULT_CROSS_TOPIC_JACCARD,
   DEFAULT_CROSS_TOPIC_MIN_TOPICS,
   MIN_CROSS_TOPIC_JACCARD,
   planCrossTopicRules,
-  readCrossTopicLedger,
   resolveCrossTopicConfig,
   writeCrossTopicLedger,
-  type CrossTopicLedger,
   type ResolvedCrossTopicConfig,
 } from "../../../src/core/dream/dream-plan-cross-topic.ts";
 import {

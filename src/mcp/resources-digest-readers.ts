@@ -18,7 +18,7 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest } from "../core/delivery/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import {
   MAINTENANCE_COLLECT_POLICY_MEMBERS,
@@ -161,6 +161,7 @@ export function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
+  topicReview: RenderDigestOptions["topicReview"],
 ): ResourceContent {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const mergedLinks = Object.fromEntries(
@@ -172,6 +173,7 @@ export function readDigestLatest(
     {
       policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MaintenanceCollectPolicy) },
       storePagesIn,
+      topicReview,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

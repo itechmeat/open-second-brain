@@ -17,8 +17,9 @@
 
 import type { StoreRecord } from "../store/envelope.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics, type TopicFold } from "../topics/fold.ts";
+import { foldTopics } from "../topics/fold.ts";
 import { isTopicRecordKind } from "../topics/records.ts";
+import type { TopicFold } from "../topics/index.ts";
 import {
   BOARD_UNDO_KIND,
   CARD_ACK_KIND,

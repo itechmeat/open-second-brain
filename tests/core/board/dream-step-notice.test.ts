@@ -8,6 +8,7 @@
  * pending and holds nothing of the card; a server on a loopback transport
  * announces the digest.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -42,6 +43,7 @@ function quietQuestion(prefix: string): { d: DreamEnv; identity: string } {
   writeSource(d.e.vault);
   const identity = card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

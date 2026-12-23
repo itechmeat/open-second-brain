@@ -31,8 +31,9 @@
  */
 
 import { sha256Hex } from "../integrity/index.ts";
-import { TOPIC_STATUSES, type TopicItemKind, type TopicStatus } from "../topics/constants.ts";
+import { TOPIC_DORMANT_STATUS } from "../topics/constants.ts";
 import { topicBodyRejection } from "../topics/records.ts";
+import type { TopicItemKind, TopicShownStatus, TopicStatus } from "../topics/index.ts";
 import type { EditRecord } from "./edit-record.ts";
 import { VIEW_STRINGS } from "./i18n.ts";
 
@@ -84,6 +85,11 @@ function bare(text: string): string {
   return text.replace(LIST_MARKER_RE, "").trim();
 }
 
+/** The statuses a status line may set: every one a page shows but dormant, which nobody sets. */
+const EDIT_STATUSES = (Object.keys(S.topicStatus) as TopicShownStatus[]).filter(
+  (status): status is TopicStatus => status !== TOPIC_DORMANT_STATUS,
+);
+
 /** The status a status line names, with its done day. */
 function parseStatus(text: string): { status: TopicStatus; resolved?: string } | null {
   const match = new RegExp(
@@ -92,7 +98,7 @@ function parseStatus(text: string): { status: TopicStatus; resolved?: string } |
   ).exec(text.trim());
   if (match === null) return null;
   const label = match[1]!.toLowerCase();
-  const status = TOPIC_STATUSES.find((st) => S.topicStatus[st].toLowerCase() === label);
+  const status = EDIT_STATUSES.find((st) => S.topicStatus[st].toLowerCase() === label);
   if (status === undefined) return null;
   const day = new RegExp(DAY).exec(match[2] ?? "")?.[0];
   return status === "done" && day !== undefined ? { status, resolved: day } : { status };
@@ -165,7 +171,7 @@ export const isTopicEditRefusal = (edit: TopicEdit): edit is TopicEditRefusal =>
 const STATUS_REFUSAL: TopicEditRefusal = {
   refused:
     `the status line names no status; write ${S.statusLabel}: followed by one of ` +
-    `${TOPIC_STATUSES.map((st) => S.topicStatus[st]).join(", ")}`,
+    `${EDIT_STATUSES.map((st) => S.topicStatus[st]).join(", ")}`,
 };
 
 function itemCorrection(

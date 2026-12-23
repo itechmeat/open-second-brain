@@ -16,7 +16,7 @@
  *  - An operation without `serve` is handed its stored payload, as before.
  */
 
-import { DREAM_WORK_TAKE } from "./dream-session.ts";
+import { DREAM_WORK_TAKE, MissingOperationError } from "../../paths/index.ts";
 import { fairTakeOrder, type DreamWorkShare } from "./fair-share.ts";
 import type { DreamWorkItem } from "./fold.ts";
 import {
@@ -25,7 +25,13 @@ import {
   dreamWorkServe,
   type DreamWorkContext,
 } from "./operations.ts";
-import { readDreamWork, releaseWork, takeWorkBatch, type DreamQueue } from "./queue.ts";
+import {
+  dreamWorkContext,
+  readDreamWork,
+  releaseWork,
+  takeWorkBatch,
+  type DreamQueue,
+} from "./queue.ts";
 
 /** The outcome of the one diagnostic line a serve that threw leaves (fixed words). */
 export const DREAM_WORK_SERVE_FAILED = "serve-failed";
@@ -48,25 +54,14 @@ export interface ServedWork {
   readonly failed: number;
 }
 
-/** The context an operation's serve and reread get for `queue` at `now`, as the queue builds it. */
-export function serveContext(queue: DreamQueue, now: number): DreamWorkContext {
-  return {
-    store: queue.store,
-    vault: queue.vault,
-    now,
-    ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
-    ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
-    ...(queue.boardHost !== undefined ? { boardHost: queue.boardHost } : {}),
-  };
-}
-
 /**
  * Walk the ready, due items `filter` admits, in the fair order of the
  * run (`fair-share.ts`), until `want`
  * of them may be handed: an item of an operation without `serve` as it
  * is, one whose serve answers a payload with it. One whose serve answers
  * nothing or throws is passed over, and is stale when its `currentInput`
- * answers `null` too. Reads only; never throws past a serve.
+ * answers `null` too. Reads only; of what a serve throws, only a missing
+ * operation is passed on.
  */
 export async function serveReadyWork(
   queue: DreamQueue,
@@ -78,7 +73,7 @@ export async function serveReadyWork(
     readonly share?: DreamWorkShare;
   },
 ): Promise<ServedWork> {
-  const context = serveContext(queue, input.now);
+  const context = dreamWorkContext(queue, input.now);
   const state = readDreamWork(queue.store, {
     now: input.now,
     ...(queue.reads !== undefined ? { reads: queue.reads } : {}),
@@ -107,7 +102,8 @@ export async function serveReadyWork(
     try {
       // oxlint-disable-next-line no-await-in-loop -- one item after the other, until enough are served
       payload = await serve(item, context);
-    } catch {
+    } catch (err) {
+      if (err instanceof MissingOperationError) throw err;
       payload = null;
       failed += 1;
     }
@@ -125,7 +121,8 @@ export async function serveReadyWork(
 function inputGone(item: DreamWorkItem, context: DreamWorkContext): boolean {
   try {
     return dreamWorkOperation(item.body.operation)?.currentInput(item, context) === null;
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     return false;
   }
 }
@@ -136,7 +133,7 @@ function inputGone(item: DreamWorkItem, context: DreamWorkContext): boolean {
  * ones whose subject is gone; one that reads current again by then is
  * leased and released at once, handed to nobody (a release costs no
  * attempt). A queue that cannot be entered now leaves them to a later
- * take. Never throws.
+ * take. Throws nothing but the refusal of a missing operation.
  */
 export function closeStaleWork(queue: DreamQueue, stale: ReadonlySet<string>): void {
   if (stale.size === 0) return;
@@ -154,7 +151,8 @@ export function closeStaleWork(queue: DreamQueue, stale: ReadonlySet<string>): v
         reason: NOT_SERVED,
       });
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) throw err;
     // A busy or unreadable queue: a later take closes them.
   }
 }

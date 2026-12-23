@@ -421,6 +421,7 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
         "dreamSteps",
         "lane",
       );
+      const { collectBetweenSteps } = await import("../../../core/runtime/collect-garbage.ts");
       const lane = buildLaneTasks(
         {
           ...(await laneTaskOperations(config)),
@@ -428,7 +429,12 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
           env: process.env,
           o2bCommand,
           boardHost: BOARD_HOST,
-          dreamHost: dreamPassHostAtStart(BOARD_HOST, PULSE_VIEW_OPERATIONS, config),
+          dreamHost: dreamPassHostAtStart(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            config,
+            collectBetweenSteps,
+          ),
           vault,
           configPath: config,
           warn: permissionWarningSinkFor(vault, config),

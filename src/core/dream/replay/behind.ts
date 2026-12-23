@@ -9,13 +9,10 @@
 
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
-import { isoDate } from "../../brain/time.ts";
+import { DREAM_REPLAY_BEHIND_CODE, isoDateAt } from "../../paths/index.ts";
 import type { DreamReplayState } from "./fold.ts";
 import { readReplayState } from "./pass.ts";
 import { daysFrom, nextDay } from "./records.ts";
-
-/** The code a staged action answers with while windows are behind. */
-export const DREAM_REPLAY_BEHIND_CODE = "dream_replay_behind";
 
 /** The command that replays the windows behind. */
 export const DREAM_REPLAY_COMMAND = "o2b brain dream";
@@ -44,7 +41,7 @@ export function readConfiguredReplay(
 /** The days before `now`'s day that a live pass would replay first. */
 export function daysBehind(state: DreamReplayState | null, now: Date): string[] {
   if (state === null) return [];
-  const yesterday = isoDate(new Date(now.getTime() - 86_400_000));
+  const yesterday = isoDateAt({ nowMs: now.getTime() - 86_400_000 });
   const open = state.open?.body.day ?? null;
   if (open !== null && open <= yesterday) return daysFrom(open, yesterday);
   if (state.lastCovered === null) return [];

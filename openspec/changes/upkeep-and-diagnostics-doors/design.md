@@ -387,7 +387,7 @@ The pins of the command and tool routes hold the measured figures of the head. A
 | `captureScope` | `auditArchiveStamps` |
 | `lane` | `runMaintenance`, `buildLaneTasks` |
 | `laneState` | `currentLease`, `MAINTENANCE_LEASE_NAME`, `listJournal`, `journalEntryWithoutCapacityReading`, `recordedPriceSource`, `customTasksOffNotice`, `isCustomLaneTask`, `resolveCustomTasks`; the last is here and not in `lane` because the status of the lane reads the configured tasks and starts none |
-| `dreamSteps` | `dreamPassHost`, `dreamPassHostAtStart`; both bind the heal step, so `heal-run.ts` and `heal-enrich.ts` are reached through this group and need none of their own |
+| `dreamSteps` | `dreamPassHost`, `dreamPassHostAtStart`; both bind the heal step, so `heal-run.ts` and `heal-enrich.ts` are reached through this group and need none of their own. The declaration of the dream adds `dreamPassHostFor` and `runHealEnrichment`, which its callers take from here |
 | `actions` | `collectMaintenanceActions`, `operatorSummaryMaintenance`, `closedCollectError`, `scoreActions` |
 | `pageLint` | `lintWrittenPages`, `pageLintField`, `PAGE_LINT_SKIP_REASON`, `collectWideningCandidates`, `wideningUnavailable`, `failureCode` |
 | `consolidate` | `lintConsolidate`, `MERGED_LINK_POLICY_MEMBERS` |

@@ -57,7 +57,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "note", "route pin note", "--json"],
     answer: { ok: true, logged_at: "2026-11-15T12:00:00Z" },
     opens: true,
-    pin: 391,
+    pin: 369,
     base: 457,
   },
   {

@@ -250,11 +250,17 @@ async function ensureStoreAndReport(
   const { openInstall } = await import("../core/install/index.ts");
   const { ensureBrainStore } = await openInstall().store();
   const { claimViewWriter } = await import("../core/view/writer.ts");
+  const { openDream } = await import("../core/dream/index.ts");
+  const { claimDreamOwnerOnCreate } = await openDream().creation();
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
     // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, claimViewWriter, dreamOwnerFor: { vault } });
+    store = ensureBrainStore({
+      configPath,
+      claimViewWriter,
+      dreamOwnerFor: { vault, claimDreamOwnerOnCreate },
+    });
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
     process.stderr.write(

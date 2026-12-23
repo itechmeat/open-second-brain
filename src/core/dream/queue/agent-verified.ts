@@ -9,12 +9,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { processDirsEnv, stateRootDir } from "../../runtime/platform-dirs.ts";
+import { stateRootDir, type PlatformDirsEnv } from "../../paths/index.ts";
 import { dreamAgentCommandHash, type DreamAgentCommand } from "./agent-config.ts";
 
 /** `<state root>/dream`: the machine's dream agent state. */
-export function dreamAgentStateDir(): string {
-  return join(stateRootDir(processDirsEnv()), "dream");
+export function dreamAgentStateDir(dirs: PlatformDirsEnv): string {
+  return join(stateRootDir(dirs), "dream");
 }
 
 export interface DreamAgentVerification {
@@ -55,16 +55,14 @@ const VERIFIED = "agent-verified.json";
 const LAST_RUN = "agent-last-run.json";
 
 /** Every verification recorded on this machine, by command hash. */
-export function readDreamAgentVerifications(
-  dir: string = dreamAgentStateDir(),
-): Record<string, DreamAgentVerification> {
+export function readDreamAgentVerifications(dir: string): Record<string, DreamAgentVerification> {
   return readJson<Record<string, DreamAgentVerification>>(join(dir, VERIFIED), {});
 }
 
 /** The verification of `command`, or `null` when it was never verified (or changed since). */
 export function dreamAgentVerification(
   command: DreamAgentCommand,
-  dir: string = dreamAgentStateDir(),
+  dir: string,
 ): DreamAgentVerification | null {
   return readDreamAgentVerifications(dir)[dreamAgentCommandHash(command)] ?? null;
 }
@@ -73,7 +71,7 @@ export function dreamAgentVerification(
 export function recordDreamAgentVerification(
   command: DreamAgentCommand,
   input: { agent: string; model: string; programVersion: string | null; now?: number },
-  dir: string = dreamAgentStateDir(),
+  dir: string,
 ): DreamAgentVerification {
   const all = readDreamAgentVerifications(dir);
   const entry: DreamAgentVerification = {
@@ -90,15 +88,10 @@ export function recordDreamAgentVerification(
 }
 
 /** The last run of the worker on this machine, or `null`. */
-export function readDreamAgentLastRun(
-  dir: string = dreamAgentStateDir(),
-): DreamAgentLastRun | null {
+export function readDreamAgentLastRun(dir: string): DreamAgentLastRun | null {
   return readJson<DreamAgentLastRun | null>(join(dir, LAST_RUN), null);
 }
 
-export function recordDreamAgentLastRun(
-  run: DreamAgentLastRun,
-  dir: string = dreamAgentStateDir(),
-): void {
+export function recordDreamAgentLastRun(run: DreamAgentLastRun, dir: string): void {
   writeJson(join(dir, LAST_RUN), run);
 }

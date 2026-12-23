@@ -497,7 +497,21 @@ var init_note_path = () => {};
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
-var init_time = () => {};
+var FRESHNESS_TRENDS, DEFAULT_TREND_WINDOWS;
+var init_time = __esm(() => {
+  FRESHNESS_TRENDS = Object.freeze([
+    "new",
+    "strengthening",
+    "stable",
+    "weakening",
+    "stale"
+  ]);
+  DEFAULT_TREND_WINDOWS = Object.freeze({
+    recentDays: 30,
+    staleDays: 60,
+    newDays: 14
+  });
+});
 
 // src/core/paths/context.ts
 function instantOf(context) {
@@ -804,7 +818,7 @@ var init_scoped_rule_axis = __esm(() => {
 });
 
 // src/core/paths/session-adapter.ts
-var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES;
+var SESSION_ADAPTER_ID, SESSION_ADAPTER_IDS, SESSION_DETECT_HEAD_BYTES, DREAM_SESSION_WORD = "open-second-brain-dream-session", LINE, DREAM_WORK_TAKE = "dream_work_take", DREAM_WORK_ANSWER = "dream_work_answer", DREAM_WORK_FINISH = "dream_work_finish", DREAM_EXECUTOR_TOOLS;
 var init_session_adapter = __esm(() => {
   SESSION_ADAPTER_ID = Object.freeze({
     claude: "claude",
@@ -821,6 +835,12 @@ var init_session_adapter = __esm(() => {
     SESSION_ADAPTER_ID.grok
   ]);
   SESSION_DETECT_HEAD_BYTES = 1024 * 1024;
+  LINE = new RegExp(`^\\s*${DREAM_SESSION_WORD} (\\S+)`);
+  DREAM_EXECUTOR_TOOLS = Object.freeze([
+    DREAM_WORK_TAKE,
+    DREAM_WORK_ANSWER,
+    DREAM_WORK_FINISH
+  ]);
 });
 
 // src/core/fs/fs-identity.ts
@@ -2099,7 +2119,7 @@ var init_policy_errors = __esm(() => {
 });
 
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10, INSTALL_TOOL_PROFILE_DEFAULT = "full", INSTALL_TOOL_PROFILE_NAMES, BRAIN_INSTALL_DEFAULTS, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10, INSTALL_TOOL_PROFILE_DEFAULT = "full", INSTALL_TOOL_PROFILE_NAMES, BRAIN_INSTALL_DEFAULTS, DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
 var init_policy_vocabulary = __esm(() => {
   init_policy_errors();
   RECOVERABILITY_STATE = Object.freeze({
@@ -2223,6 +2243,20 @@ var init_policy_vocabulary = __esm(() => {
     hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
     tool_profile: INSTALL_TOOL_PROFILE_DEFAULT
   });
+  DREAM_STEP = Object.freeze({
+    scan: "scan",
+    healEnrich: "heal-enrich"
+  });
+  DREAM_STEP_RUNNABLE = Object.freeze([
+    DREAM_STEP.scan,
+    DREAM_STEP.healEnrich
+  ]);
+  DREAM_GATE = Object.freeze({
+    healEnrich: "heal_enrich"
+  });
+  DREAM_GATE_NAMES = Object.freeze([
+    DREAM_GATE.healEnrich
+  ]);
   DEFAULT_SCAN_IDS = Object.freeze([
     "conflicts",
     "dedup",
@@ -2300,6 +2334,7 @@ var init_paths = __esm(() => {
   init_policy_vocabulary();
   init_visibility();
   init_host_memory_facts();
+  init_policy_vocabulary();
   init_policy_vocabulary();
   init_policy_errors();
 });
@@ -11807,6 +11842,10 @@ function processAlive(pid) {
     return error.code === "EPERM";
   }
 }
+var RUNNING_PROCESS;
+var init_process_alive = __esm(() => {
+  RUNNING_PROCESS = Object.freeze({ pid: process.pid, processAlive });
+});
 
 // src/core/runtime/process-identity.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
@@ -12080,6 +12119,7 @@ var HOLDER_PROBES, GATE_FILE = "migration-gate.json", PROGRESS_FILE = "migration
 var init_migration_gate = __esm(() => {
   init_fs_atomic();
   init_platform_dirs2();
+  init_process_alive();
   init_process_identity();
   HOLDER_PROBES = {
     alive: (pid) => processAlive(pid),
@@ -14094,6 +14134,7 @@ var init_process_lock = __esm(() => {
   init_fs_atomic();
   init_fs_lock();
   init_lock_wait_allowance();
+  init_process_alive();
   init_process_identity();
   init_local_lock();
   HOLDER_PROBES2 = {

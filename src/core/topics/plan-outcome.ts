@@ -14,10 +14,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
-import { readDeviceId } from "../config.ts";
 import { inspectStore } from "../store/store-open.ts";
 import { deviceStateDirFor, resolveConfiguredStoreRoot } from "../store/store-paths.ts";
-import { processDirsEnv } from "../runtime/platform-dirs.ts";
+import { requireOperationFacts, type PlatformDirsEnv } from "../paths/index.ts";
 import { VIEW_STATE_DIR } from "./constants.ts";
 
 /** The file, under the store's device-local view state. */
@@ -44,6 +43,13 @@ export interface TopicPlanOutcome extends TopicPlanCounts {
   readonly shared?: TopicPlanCounts;
 }
 
+/** The facts of this machine the outcome is found with; its caller reads them. */
+export interface TopicPlanHost {
+  /** The device id this machine writes under; null where it has none. */
+  readonly device: string | null;
+  readonly platformDirsEnv: PlatformDirsEnv;
+}
+
 function outcomePath(deviceStateDir: string): string {
   return join(deviceStateDir, VIEW_STATE_DIR, OUTCOME_FILE);
 }
@@ -64,14 +70,20 @@ function count(value: unknown): number | null {
 /**
  * The outcome of this machine's last planning pass for the configured
  * store, or `null` when there is none to read (no store, no device id, no
- * pass yet, a file that does not parse).
+ * pass yet, a file that does not parse). A host fact the caller left out
+ * is refused by name before anything is read, never answered as "no pass
+ * yet".
  */
-export function readTopicPlanOutcome(configPath?: string): TopicPlanOutcome | null {
+export function readTopicPlanOutcome(
+  configPath: string | undefined,
+  host: TopicPlanHost,
+): TopicPlanOutcome | null {
+  requireOperationFacts(host, ["device", "platformDirsEnv"], "the topic plan outcome");
   try {
     const root = resolveConfiguredStoreRoot(configPath).root;
     const store = inspectStore(root);
-    if (store === null || readDeviceId(configPath) === null) return null;
-    const dir = deviceStateDirFor(store.storeId, processDirsEnv());
+    if (store === null || host.device === null) return null;
+    const dir = deviceStateDirFor(store.storeId, host.platformDirsEnv);
     const parsed = JSON.parse(readFileSync(outcomePath(dir), "utf8")) as Record<string, unknown>;
     const created = count(parsed["created"]);
     const unassigned = count(parsed["unassigned"]);

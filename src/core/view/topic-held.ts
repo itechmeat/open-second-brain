@@ -25,7 +25,7 @@ import type { StoreRecord } from "../store/envelope.ts";
 import { foldSignals, SIGNAL_REMOVED_KIND, SIGNAL_STATE_KIND } from "../store/fold-signals.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import { topicCandidates } from "../topics/candidates.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import type { ViewCatchUp } from "./catch-up.ts";
 
 /** One held record a topic page lists. */

@@ -64,6 +64,7 @@ import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
 import {
   ensureBrainStore,
+  type DreamOwnerClaim,
   type EnsureBrainStoreResult,
   type ViewWriterClaim,
 } from "./init-store.ts";
@@ -353,6 +354,11 @@ export interface BootstrapBrainOptions {
    * without a vault creates the store and is refused by name without it.
    */
   readonly claimViewWriter?: ViewWriterClaim;
+  /**
+   * Claims the dream owner role (`claimDreamOwnerOnCreate` of the dream),
+   * under the same rule as {@link claimViewWriter}.
+   */
+  readonly claimDreamOwnerOnCreate?: DreamOwnerClaim;
   /** Overwrite `_brain.yaml` and `_BRAIN.md` if they already exist. */
   readonly force?: boolean;
   /**
@@ -455,7 +461,11 @@ export function bootstrapBrain(
   const configPath = opts.configPath ?? defaultConfigPath();
   // Only an init without a vault creates a store.
   if (vault === null) {
-    requirePolicyOperations(opts, ["claimViewWriter"], "an init without a vault");
+    requirePolicyOperations(
+      opts,
+      ["claimViewWriter", "claimDreamOwnerOnCreate"],
+      "an init without a vault",
+    );
   }
 
   // Refuse to run before the vault has been registered. The machine
@@ -482,7 +492,10 @@ export function bootstrapBrain(
     const store = ensureBrainStore({
       configPath,
       claimViewWriter: opts.claimViewWriter!,
-      dreamOwnerFor: { vault: null },
+      dreamOwnerFor: {
+        vault: null,
+        claimDreamOwnerOnCreate: opts.claimDreamOwnerOnCreate!,
+      },
     });
     // The switch record that keeps a fresh install store-only, as `o2b
     // init` writes it. It never fails the init (the store exists, and the

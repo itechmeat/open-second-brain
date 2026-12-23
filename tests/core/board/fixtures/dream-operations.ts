@@ -6,10 +6,10 @@
  * launched agent that takes and answers through the MCP dream executor in
  * this process. Nothing here keeps state between tests.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { withBoardApplyReads } from "../../../../src/core/board/board-candidates-operation.ts";
 import { runBoardDreamStep } from "../../../../src/core/board/dream-step.ts";
 import { readScanLedger, type ScanEntry } from "../../../../src/core/board/scan-ledger.ts";
 import { readDreamOwner } from "../../../../src/core/dream/owner/owner.ts";
@@ -20,7 +20,7 @@ import {
   readDreamWork,
   type DreamQueue,
 } from "../../../../src/core/dream/queue/queue.ts";
-import * as dreamSession from "../../../../src/core/dream/queue/dream-session.ts";
+import * as dreamSession from "../../../../src/core/paths/index.ts";
 import { createDreamRun } from "../../../../src/core/dream/queue/run-record.ts";
 import { writeVaultPointer } from "../../../../src/core/brain/portability/pointer.ts";
 import type { StoreHandle } from "../../../../src/core/store/store-open.ts";
@@ -29,6 +29,7 @@ import { openDreamExecutor } from "../../../../src/mcp/dream-executor.ts";
 import { dreamEnv, ownDream, readsOf, type DreamEnv } from "./dream.ts";
 import { writeClaudeTranscript, type FixtureTurn } from "./intake.ts";
 import { writeSource } from "./projection.ts";
+import { testDreamExecutor, testDreamOperations } from "../../../helpers/dream-operations.ts";
 
 export const CANDIDATES = "board-candidates";
 export const SAME = "board-same";
@@ -89,7 +90,13 @@ export function plainTurns(count: number, start = 0): FixtureTurn[] {
 
 /** The queue of the env's store, gated like any caller outside a pass. */
 export function queueOf(env: OpsEnv): DreamQueue {
-  return dreamQueueOn(env.store(), { vault: env.d.e.vault, writer: "o2b", boardHost: BOARD_HOST });
+  return dreamQueueOn(env.store(), {
+    place: testPlace(),
+    vault: env.d.e.vault,
+    writer: "o2b",
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    boardHost: BOARD_HOST,
+  });
 }
 
 /**
@@ -100,11 +107,12 @@ export function queueOf(env: OpsEnv): DreamQueue {
 export async function boardPass(env: OpsEnv) {
   const reads = await readsOf(env.d);
   try {
-    withBoardApplyReads(reads, () => applyAccepted(queueOf(env)));
+    applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
   } catch {
     // As the pass's own apply (`applyAtPassStart`): a queue that cannot be read applies nothing.
   }
   return runBoardDreamStep({
+    place: testPlace(),
     vault: env.d.e.vault,
     store: env.store(),
     nowMs: Date.now(),
@@ -120,7 +128,7 @@ export async function boardPass(env: OpsEnv) {
  */
 export async function applyWithReads(env: OpsEnv) {
   const reads = await readsOf(env.d);
-  return withBoardApplyReads(reads, () => applyAccepted(queueOf(env)));
+  return applyAccepted(queueOf(env), reads === null ? {} : { boardReads: reads });
 }
 
 /** The items of `operation` the queue holds, in queue order. */
@@ -174,10 +182,12 @@ export async function fakeAgent(
   const { record, ...credential } = run;
   const credentialEnv = String(
     Object.entries(dreamSession).find(
-      ([name]) => name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
+      ([name]) => name.startsWith("DREAM_") && name.endsWith("_ENV") && name !== "DREAM_RUN_ENV",
     )?.[1],
   );
   const opened = openDreamExecutor({
+    dream: testDreamExecutor,
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: {
       [dreamSession.DREAM_RUN_ENV]: record.run,
       [credentialEnv]: String(Object.values(credential)[0]),

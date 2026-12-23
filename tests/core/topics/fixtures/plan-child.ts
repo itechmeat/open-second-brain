@@ -5,11 +5,11 @@
  * plan at the same moment. Prints the report (or the error) and the time
  * it finished as JSON.
  */
+import { runTopicPlanning } from "../../../helpers/topic-operations.ts";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { openStore } from "../../../../src/core/store/store-open.ts";
-import { runTopicPlanning } from "../../../../src/core/topics/planning.ts";
 
 const [root, device, parent, start] = process.argv.slice(2) as [string, string, string, string];
 const store = openStore({

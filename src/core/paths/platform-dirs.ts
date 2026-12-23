@@ -217,7 +217,7 @@ export function requireOwnerProtection(
  * `TypeError`.
  */
 export class MissingOperationError extends TypeError {
-  override readonly name = "MissingOperationError";
+  override readonly name: string = "MissingOperationError";
 }
 
 /**

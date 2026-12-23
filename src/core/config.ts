@@ -40,6 +40,7 @@ import {
 } from "./paths/index.ts";
 import type {
   ConfigPathEnv,
+  PlatformDirsEnv,
   SkillRewriteMode,
   ViewTarget,
   ViewTargetHost,
@@ -213,6 +214,47 @@ export const VIEW_TARGET_HOST: ViewTargetHost = Object.freeze({
 });
 
 export { ViewTargetError };
+
+/** What a caller hands to a portable operation that reads this machine under one configuration. */
+export interface MachinePlace {
+  readonly configPath: string;
+  readonly dirs: () => PlatformDirsEnv;
+  readonly config: () => ConfigDiscovery;
+  readonly vault: (discovery?: ConfigDiscovery) => string | null;
+  readonly machineVault: (discovery: ConfigDiscovery) => string | null;
+  readonly readDeviceId: () => string | null;
+  readonly resolveDeviceId: () => string;
+  readonly agentName: () => string;
+  readonly viewTarget: ViewTargetHost;
+  readonly retireSiblings: () => boolean;
+  readonly resolveSecret: typeof resolveConfiguredSecret;
+  readonly writeWarning: (line: string) => void;
+  readonly at: (configPath: string) => MachinePlace;
+}
+
+/**
+ * This machine under the config at `configPath` (absent: the one this
+ * process resolves now). Each member is the resolver of this module of the
+ * same name, called when it is asked, so a setting that changes is seen.
+ */
+export function machinePlace(configPath?: string): MachinePlace {
+  const path = configPath ?? defaultConfigPath();
+  return {
+    configPath: path,
+    dirs: processDirsEnv,
+    config: () => discoverConfig(path),
+    vault: (discovery) => resolveVault(path, discovery === undefined ? {} : { discovery }),
+    machineVault: machineConfiguredVault,
+    readDeviceId: () => readDeviceId(path),
+    resolveDeviceId: () => resolveDeviceId(path),
+    agentName: () => resolveAgentName(path),
+    viewTarget: VIEW_TARGET_HOST,
+    retireSiblings: () => resolveNearDuplicateRetireSiblingsEnabled(path),
+    resolveSecret: resolveConfiguredSecret,
+    writeWarning: (line) => void process.stderr.write(line),
+    at: machinePlace,
+  };
+}
 
 /**
  * The device config data the secret-literal scan reads for the env legs

@@ -12,7 +12,8 @@ import type {
   BrainGuardrailConfig,
   ResolvedBrainGuardrailConfig,
 } from "../../types.ts";
-import { describe, requireNonNegativeInteger, requirePositiveInteger } from "../field-checks.ts";
+import { describe } from "../../../text/index.ts";
+import { requireNonNegativeInteger, requirePositiveInteger } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { BRAIN_GUARDRAIL_DEFAULTS, BrainConfigError } from "../../../paths/index.ts";
 

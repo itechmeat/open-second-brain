@@ -70,6 +70,18 @@ export {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
+  DREAM_EXECUTOR_SERVER_NAME,
+  DREAM_EXECUTOR_TOOLS,
+  DREAM_RUN_ENV,
+  DREAM_SESSION_WORD,
+  DREAM_TOKEN_ENV,
+  DREAM_WORK_ANSWER,
+  DREAM_WORK_FINISH,
+  DREAM_WORK_TAKE,
+  beginsWithDreamSessionLine,
+  dreamSessionLine,
+  dreamSessionRunOf,
+  insideDreamSession,
 } from "./session-adapter.ts";
 export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
 export {
@@ -82,7 +94,11 @@ export {
   skillBenchmarkRelPath,
 } from "./skill-benchmark-path.ts";
 export {
+  DEFAULT_TREND_WINDOWS,
+  FRESHNESS_TRENDS,
   MS_PER_DAY,
+  classifyFreshnessTrend,
+  parseFreshnessTrend,
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   boundaryToMs,
@@ -90,7 +106,14 @@ export {
   isValidAt,
   msToWholeDays,
 } from "./time.ts";
-export type { ValidityBounds } from "./time.ts";
+export type {
+  ClassifyFreshnessTrendInput,
+  FreshnessTrend,
+  FreshnessTrendReport,
+  TrendEvidenceEvent,
+  TrendWindows,
+  ValidityBounds,
+} from "./time.ts";
 export {
   APP_DIR_NAME,
   cacheBaseDir,
@@ -182,7 +205,7 @@ export {
   resolvePointerVault,
 } from "./vault-pointer.ts";
 export type { PointerProbe, ProfilesRegistry, VaultPointer } from "./vault-pointer.ts";
-export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";
 export {
   configuredViewTarget,
   configuredViewTargetDirWith,
@@ -511,6 +534,18 @@ export type {
   LineMatches,
   ResolvedOpts,
 } from "./host-memory-facts.ts";
+export {
+  DEFAULT_FACT_ROLLUP_THRESHOLD,
+  DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+  JACCARD_MERGE_SUGGEST_THRESHOLD,
+  DREAM_GATE,
+  DREAM_GATE_NAMES,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
+  DREAM_STEP,
+  DREAM_STEP_RUNNABLE,
+} from "./policy-vocabulary.ts";
+export type { DreamGateName, DreamStep } from "./policy-vocabulary.ts";
 export {
   ATTESTATION_CHECK_CODE,
   BRAIN_CONFIG_SUPPORTED_VERSIONS,

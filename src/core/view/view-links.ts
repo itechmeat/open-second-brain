@@ -18,7 +18,7 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import { heldRecordIds } from "../topics/held-records.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import { historyPagePath, isoWeek, plainText, type ViewEntry } from "./pages.ts";
 import { topicPagePath } from "./topic-pages.ts";
 

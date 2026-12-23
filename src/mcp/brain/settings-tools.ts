@@ -1,3 +1,6 @@
+import type { PolicyGroupsOf } from "../../core/brain/policy/index.ts";
+import { SETTING_DREAM_AUTO } from "../../core/store/constants.ts";
+import { openDream } from "../../core/dream/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
  * `brain_settings`: the agent's front door to the shared brain settings
@@ -16,10 +19,9 @@ import { defaultConfigPath } from "../../core/config.ts";
  * board's local-reach line answers before anything is written.
  */
 
-import { forgetDreamOwnerCheck } from "../../core/dream/trigger/forget.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { BOARD_SETTINGS } from "../../core/board/constants.ts";
-import { resolveAgentName } from "../../core/config.ts";
+import { resolveAgentName, machinePlace } from "../../core/config.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -56,6 +58,32 @@ function refusal(err: Error & { readonly code: string; readonly configKey?: stri
     code: err.code,
     ...(err.configKey !== undefined ? { config_key: err.configKey } : {}),
   });
+}
+
+/**
+ * What the write of the setting `name` calls when it set or unset `dream.auto`:
+ * only that key clears this machine's remembered owner check, so only for it
+ * the dream module is loaded, before the write. The writer calls it for no
+ * other key. A name it does not take is the writer's to refuse, in its words.
+ */
+async function forgetOwnerCheckFor(
+  { resolveSettingName }: Pick<PolicyGroupsOf<"settings">, "resolveSettingName">,
+  name: string,
+  configPath: string | undefined,
+): Promise<() => void> {
+  let key: string | null = null;
+  try {
+    key = resolveSettingName(name).key;
+  } catch {
+    // Refused by the writer below.
+  }
+  if (key !== SETTING_DREAM_AUTO) {
+    return () => {
+      throw new Error(`the write of ${name} never clears the remembered owner check`);
+    };
+  }
+  const { forgetDreamOwnerCheck } = await openDream().forget();
+  return () => forgetDreamOwnerCheck(machinePlace(configPath));
 }
 
 async function toolBrainSettings(
@@ -107,7 +135,11 @@ async function toolBrainSettings(
             // token), so the audit trail tells callers apart; the config's
             // agent on stdio.
             agent: ctx.requestIdentity?.agent ?? resolveAgentName(ctx.configPath ?? undefined),
-            forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(ctx.configPath ?? undefined),
+            forgetDreamOwnerCheck: await forgetOwnerCheckFor(
+              settings,
+              name!,
+              ctx.configPath ?? undefined,
+            ),
           };
           const result =
             action === "set"

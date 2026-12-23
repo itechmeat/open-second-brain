@@ -156,6 +156,7 @@
 {"rule":"D1","file":"src/cli/setup.ts","target":"src/core/install/payload.ts"}
 {"rule":"D1","file":"src/cli/setup.ts","target":"src/core/install/registry.ts"}
 {"rule":"D1","file":"src/cli/setup.ts","target":"src/core/install/types.ts"}
+{"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/dream/owner/owner.ts"}
 {"rule":"D1","file":"src/cli/store-migration-host.ts","target":"src/core/install/init-store.ts"}
 {"rule":"D1","file":"src/cli/store-partition.ts","target":"src/core/rules/compiled-digest-path.ts"}
 {"rule":"D1","file":"src/cli/uninstall.ts","target":"src/core/install/integrations.ts"}

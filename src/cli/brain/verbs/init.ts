@@ -42,12 +42,20 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
     }
   }
 
+  // Only an init with no vault creates a store, whose dream owner it claims.
+  const creation =
+    vault === null
+      ? await (await import("../../../core/dream/index.ts")).openDream().creation()
+      : undefined;
   let result;
   try {
     result = bootstrapBrain(vault, {
       force: Boolean(flags["force"]),
       configPath: config,
       claimViewWriter,
+      ...(creation !== undefined
+        ? { claimDreamOwnerOnCreate: creation.claimDreamOwnerOnCreate }
+        : {}),
       starter: Boolean(flags["starter"]),
       ...(primaryAgent !== undefined ? { primaryAgent } : {}),
       ...(starterPath !== undefined ? { starterPath } : {}),

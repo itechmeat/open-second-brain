@@ -1,3 +1,4 @@
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The quiet question on a card deferred until a condition (change
@@ -13,7 +14,7 @@ import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { quietCardQuestions, runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { humanContext, ok } from "./fixtures/actions.ts";
@@ -37,6 +38,7 @@ function quietPair(prefix: string): { d: DreamEnv; todo: string; deferred: strin
   const deferred = card(d.e.vault, "Fix the fence");
   ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
   runBoardDreamStep({
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

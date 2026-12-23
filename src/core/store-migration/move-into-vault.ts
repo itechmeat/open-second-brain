@@ -37,7 +37,7 @@ import { performance } from "node:perf_hooks";
 import { errorMessage } from "../strings.ts";
 
 import { resolveVault } from "../config.ts";
-import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./dream-owner-state.ts";
+import { DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "../paths/index.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import {

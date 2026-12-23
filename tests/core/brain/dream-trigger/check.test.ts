@@ -5,6 +5,9 @@
  * through the spawn helper's seam (`spawnSelfDetached`), spied and never
  * run; the clock is injected.
  */
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { RUNNING_PROCESS } from "../../../../src/core/runtime/process-alive.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   chmodSync,
@@ -29,7 +32,7 @@ import {
   emptyDreamTriggerRecord,
   writeDreamTriggerRecord,
 } from "../../../../src/core/dream/trigger/record.ts";
-import { DREAM_RUN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV } from "../../../../src/core/paths/index.ts";
 import { readDreamAuto } from "../../../../src/core/dream/trigger/auto.ts";
 import { holdDreamRunClaim } from "../../../../src/core/dream/trigger/outcome.ts";
 import * as localLock from "../../../../src/core/store/local-lock.ts";
@@ -198,8 +201,8 @@ describe("the due path", () => {
 
   test("a day closed ahead of the clock while the check took its claim gives the claim back", () => {
     const original = claim.createClaim;
-    const spy = spyOn(claim, "createClaim").mockImplementation((path, at) => {
-      const token = original(path, at);
+    const spy = spyOn(claim, "createClaim").mockImplementation((path, at, pid) => {
+      const token = original(path, at, pid);
       writeDreamTriggerRecord(f.recordPath, {
         ...(f.record() ?? emptyDreamTriggerRecord(f.storeRoot)),
         closed: true,
@@ -233,7 +236,7 @@ describe("the due path", () => {
     const other = join(f.tmp, "other-state");
     const env = { ...process.env, XDG_STATE_HOME: other, LOCALAPPDATA: other };
     expect(run({ env }).started).toBe(true);
-    const path = record.dreamTriggerRecordPath(f.storeRoot, env);
+    const path = record.dreamTriggerRecordPath(f.storeRoot, { ...processDirsEnv(), env });
     expect(path.startsWith(other)).toBe(true);
     expect(record.readDreamTriggerRecord(path, f.storeRoot)?.owner).toMatchObject({ mine: true });
     expect(existsSync(dreamTriggerClaimPath(path))).toBe(true);
@@ -244,8 +247,8 @@ describe("the due path", () => {
 
   test("a day a pass closed while the check took its claim gives the claim back", () => {
     const original = claim.createClaim;
-    const spy = spyOn(claim, "createClaim").mockImplementation((path, at) => {
-      const token = original(path, at);
+    const spy = spyOn(claim, "createClaim").mockImplementation((path, at, pid) => {
+      const token = original(path, at, pid);
       // Another pass closed the day between the fast path's read and the claim.
       writeDreamTriggerRecord(f.recordPath, {
         ...(f.record() ?? emptyDreamTriggerRecord(f.storeRoot)),
@@ -265,8 +268,8 @@ describe("the due path", () => {
 
   test("a retry time a pass wrote while the check took its claim gives the claim back", () => {
     const original = claim.createClaim;
-    const spy = spyOn(claim, "createClaim").mockImplementation((path, at) => {
-      const token = original(path, at);
+    const spy = spyOn(claim, "createClaim").mockImplementation((path, at, pid) => {
+      const token = original(path, at, pid);
       // A failed pass set its retry time between the fast path's read and the claim.
       writeDreamTriggerRecord(f.recordPath, {
         ...(f.record() ?? emptyDreamTriggerRecord(f.storeRoot)),
@@ -455,10 +458,10 @@ describe("the claim", () => {
   test("the claim is the last step before the spawn: the log is ready before it", () => {
     const original = claim.createClaim;
     const order: string[] = [];
-    const created = spyOn(claim, "createClaim").mockImplementation((path, at) => {
+    const created = spyOn(claim, "createClaim").mockImplementation((path, at, pid) => {
       order.push(existsSync(join(dirname(dreamWorkerLogPath(f.store("dev-a"))))) ? "log-dir" : "");
       order.push("claim");
-      return original(path, at);
+      return original(path, at, pid);
     });
     spawnSpy.mockImplementation(((argv: ReadonlyArray<string>) => {
       order.push("spawn");
@@ -574,7 +577,7 @@ describe("the claim", () => {
   });
 
   test("a whole run's claim whose release failed does not stand for the rest of the process", () => {
-    const release = holdDreamRunClaim(f.configPath, process.env, clock);
+    const release = holdDreamRunClaim(testPlace(f.configPath), RUNNING_PROCESS, process.env, clock);
     const path = dreamTriggerClaimPath(f.recordPath);
     expect(JSON.parse(readFileSync(path, "utf8")).worker_pid).toBe(process.pid);
     const lock = spyOn(localLock, "withLocalLock").mockImplementation(() => {
@@ -588,7 +591,7 @@ describe("the claim", () => {
     // Left behind, carrying this live process's pid.
     expect(existsSync(path)).toBe(true);
     // The next run of this process takes the claim, and the day check after it starts a worker.
-    const next = holdDreamRunClaim(f.configPath, process.env, clock);
+    const next = holdDreamRunClaim(testPlace(f.configPath), RUNNING_PROCESS, process.env, clock);
     next();
     expect(existsSync(path)).toBe(false);
     expect(run().started).toBe(true);
@@ -836,14 +839,14 @@ describe("a claim this process failed to give back", () => {
     rmSync(path, { recursive: true });
     writeFileSync(path, held);
     // Readable again: the next claim gives the queued one back first.
-    expect(claim.createClaim(path, NOW)).not.toBeNull();
+    expect(claim.createClaim(path, NOW, process.pid)).not.toBeNull();
   });
 });
 
 // Open Second Brain 2.0.5 keyed the record by the root resolved as if
 // no vault were configured: the per-user default, which holds no store.
 const legacyRoot = (): string => defaultStoreRoot();
-const legacyPath = (): string => record.dreamTriggerRecordPath(legacyRoot());
+const legacyPath = (): string => record.dreamTriggerRecordPath(legacyRoot(), processDirsEnv());
 
 function seedLegacy(over: Partial<record.DreamTriggerRecord>): void {
   writeDreamTriggerRecord(legacyPath(), { ...emptyDreamTriggerRecord(legacyRoot()), ...over });
@@ -891,7 +894,7 @@ describe("a record an earlier install wrote under the old key", () => {
     mkdirSync(other, { recursive: true });
     process.env["VAULT_DIR"] = other;
     try {
-      const there = record.dreamTriggerLocation(f.config());
+      const there = record.dreamTriggerLocation(f.config(), testPlace(f.configPath));
       expect(there.storeRoot).not.toBe(f.storeRoot);
       expect(existsSync(there.recordPath)).toBe(false);
       expect(existsSync(legacyPath())).toBe(true);
@@ -910,12 +913,12 @@ describe("a record an earlier install wrote under the old key", () => {
     seedLegacy({ day: TODAY, failures: 2, retry_at: retryAt, owner: MINE });
     const legacyClaim = dreamTriggerClaimPath(legacyPath());
     writeFileSync(legacyClaim, "{}\n");
-    record.dreamTriggerLocation(f.config());
+    record.dreamTriggerLocation(f.config(), testPlace(f.configPath));
     expect(existsSync(f.recordPath)).toBe(false);
     expect(existsSync(legacyPath())).toBe(true);
     expect(existsSync(legacyClaim)).toBe(true);
     rmSync(legacyClaim);
-    record.dreamTriggerLocation(f.config());
+    record.dreamTriggerLocation(f.config(), testPlace(f.configPath));
     expect(f.record()).toMatchObject({ store_root: f.storeRoot, failures: 2, retry_at: retryAt });
     expect(existsSync(legacyPath())).toBe(false);
   });

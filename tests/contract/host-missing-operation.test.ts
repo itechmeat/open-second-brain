@@ -4,10 +4,10 @@
  * no catch on the way turns the refusal into another answer
  * (`docs/modules/core/install.md`).
  *
- * The entries open the policy door and the view themselves, so the doors
- * are stood in for here with the one member missing. The entries run in
- * this process on a scratch home, in the form that writes nothing where a
- * form of the command has one.
+ * The entries open the policy door, the dream door and the view themselves,
+ * so the doors are stood in for here with the one member missing. The
+ * entries run in this process on a scratch home, in the form that writes
+ * nothing where a form of the command has one.
  */
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -28,6 +28,7 @@ const realOs = { ...os };
 mock.module("node:os", () => ({ ...realOs, default: realOs, homedir: () => home }));
 
 const policy = { ...(await import("../../src/core/brain/policy/index.ts")) };
+const dream = { ...(await import("../../src/core/dream/index.ts")) };
 const view = { ...(await import("../../src/core/view/writer.ts")) };
 const fixture = await import("../helpers/host-install-fixture.ts");
 
@@ -72,6 +73,7 @@ beforeAll(() => {
 
 afterAll(() => {
   mock.module("../../src/core/brain/policy/index.ts", () => policy);
+  mock.module("../../src/core/dream/index.ts", () => dream);
   mock.module("../../src/core/view/writer.ts", () => view);
   mock.module("node:os", () => ({ ...realOs, default: realOs }));
   for (const [name, value] of Object.entries(saved)) {
@@ -276,6 +278,37 @@ describe("the creation of a store without the claim of the view writer", () => {
   });
 });
 
+describe("the creation of a store without the claim of the dream owner", () => {
+  test("the creation itself, an init with no vault and the command refuse it by name", async () => {
+    const bare = join(root, "bare.yaml");
+    writeFileSync(bare, 'agent_name: "claude-vps"\ndevice_id: "scratch"\n');
+    const { claimViewWriter } = view;
+    // The test before this one leaves the view without its member.
+    mock.module("../../src/core/view/writer.ts", () => view);
+    const { ensureBrainStore } = await import("../../src/core/install/init-store.ts");
+    const { bootstrapBrain } = await import("../../src/core/install/init.ts");
+    const creation = { configPath: bare, claimViewWriter };
+    for (const call of [
+      () => ensureBrainStore({ ...creation, dreamOwnerFor: { vault: null } } as never),
+      () => bootstrapBrain(null, creation),
+    ]) {
+      expectMissing(await refusalOf(call), "claimDreamOwnerOnCreate");
+    }
+    mock.module("../../src/core/dream/index.ts", () => ({
+      ...dream,
+      openDream: () => ({
+        ...dream.openDream(),
+        creation: async () => ({ claimDreamOwnerOnCreate: undefined }),
+      }),
+    }));
+    const { cmdBrainInit } = await import("../../src/cli/brain/verbs/init.ts");
+    expectMissing(
+      await refusalOf(() => cmdBrainInit(["--config", bare])),
+      "claimDreamOwnerOnCreate",
+    );
+  });
+});
+
 /** The members of the object handed to each call of `callee` in the shipped sources, by file. */
 function handedTo(callee: string): Array<{ path: string; members: Map<string, string> }> {
   const calls: Array<{ path: string; members: Map<string, string> }> = [];
@@ -337,6 +370,18 @@ describe("every caller", () => {
     ]);
     for (const { path, members } of callers) {
       expect([path, members.has("claimViewWriter")]).toEqual([path, true]);
+    }
+    // The migration moves a brain that exists, so it asks for no dream owner.
+    const newBrains = callers.filter(({ members }) => members.has("dreamOwnerFor"));
+    expect(newBrains.map(({ path }) => path).toSorted()).toEqual([
+      "src/cli/dispatch.ts",
+      "src/core/install/init.ts",
+    ]);
+    for (const { path, members } of newBrains) {
+      expect([path, members.get("dreamOwnerFor")]).toEqual([
+        path,
+        expect.stringContaining("claimDreamOwnerOnCreate"),
+      ]);
     }
   });
 });

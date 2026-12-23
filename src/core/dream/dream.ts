@@ -55,11 +55,15 @@
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
 import { withLogReadPass } from "../brain/log-days.ts";
-import { withConfigFile } from "../paths/index.ts";
+import {
+  compactRunStampAt,
+  isoDateAt,
+  MissingOperationError,
+  withConfigFile,
+} from "../paths/index.ts";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { regenerateActiveQuiet } from "../rules/active.ts";
 import {
   runHealEnrichmentSafely,
   applyDreamPlan,
@@ -71,21 +75,19 @@ import {
 import { planAutoRetires } from "./dream-plan-retires.ts";
 import { planTopics, topicKeyContentionWarnings } from "./dream-plan-topics.ts";
 import type { PlanState, ScanResult } from "./dream-plan.ts";
-import {
-  planCrossTopicRules,
-  readCrossTopicLedger,
-  resolveCrossTopicConfig,
-} from "./dream-plan-cross-topic.ts";
+import { readCrossTopicLedger } from "./replay/window-ledgers.ts";
+import { planCrossTopicRules, resolveCrossTopicConfig } from "./dream-plan-cross-topic.ts";
 import { planRefresh, scanApplyEvidence } from "./dream-refresh.ts";
 import { writeDreamLog } from "./dream-report.ts";
-import { assertDreamOwner, underDreamPassLock } from "./owner/gate.ts";
+import { assertDreamOwner, requireDreamPlace, underDreamPassLock } from "./owner/gate.ts";
 import { dreamOwnerGateOptions, withOwnerTag, type DreamOwnerTag } from "./owner/pass-record.ts";
 import { scanBrain } from "./dream-scan.ts";
-import { planSignalArchive } from "../rules/signal-archive.ts";
 import { buildChangedSummary, buildNoOpSummary } from "./dream-summary.ts";
 import {
   requireDreamHost,
+  requireDreamOperations,
   type DreamHost,
+  type DreamOperations,
   type DreamOptions,
   type DreamPassStages,
   type DreamRunSummary,
@@ -109,12 +111,9 @@ import {
   progressReasonForError,
   type ProgressCounter,
 } from "../brain/progress.ts";
-import { regenerateLessonsQuiet } from "../rules/lessons.ts";
 import { brainDirsForWrite, collisionCandidateName } from "../brain/paths.ts";
 import { isStoreOnly } from "../store/store-only.ts";
-import { collectBetweenSteps } from "../runtime/collect-garbage.ts";
 import { repairLaneEntryIds } from "../store-migration/lane-id-repair.ts";
-import { loadBrainConfig } from "../brain/policy/config-exports.ts";
 import { buildReconcileOutcomes } from "./reconcile-outcomes.ts";
 import { buildRollupPlan, memoizedLinkCandidates } from "./dream-rollup.ts";
 import { collectWarnings, hasStateChange, withRetireSiblings } from "./dream-outcome.ts";
@@ -127,7 +126,6 @@ import {
   type DreamQueuePass,
 } from "./queue/pass.ts";
 import { withDestructiveSnapshot } from "../snapshots/snapshot-gate.ts";
-import { compactRunStamp, isoDate } from "../brain/time.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../brain/types.ts";
 
 // ----- Public surface ------------------------------------------------------
@@ -228,6 +226,20 @@ function scanAsAdmitted(
 }
 
 /**
+ * What a live pass takes from its caller, checked before the caller's work
+ * ahead of the pass: that work writes questions and answers to the store
+ * and may start an agent, so a missing operation is refused before it.
+ */
+export function requireDreamPass(
+  input: Pick<DreamOptions, "operations" | "place"> & { readonly host: DreamHost },
+  consumer: string,
+): void {
+  requireDreamOperations(input.operations, consumer);
+  requireDreamPlace(input.place, consumer);
+  requireDreamHost(input.host);
+}
+
+/**
  * Run one consolidation pass.
  *
  * A thin shell around {@link dreamRun} for one reason: a pass that stops
@@ -238,8 +250,10 @@ function scanAsAdmitted(
  * the whole distinction `SafeguardAbortError` exists to preserve.
  */
 export function dream(vault: string | null, opts: DreamOptions, host?: DreamHost): DreamRunSummary {
+  requireDreamOperations(opts?.operations, "dream");
+  requireDreamPlace(opts.place, "dream");
   // The config the pass was given holds for every read and write below it.
-  return withConfigFile(opts.configPath, () => ownedDream(vault, opts, host));
+  return withConfigFile(opts.place.configPath, () => ownedDream(vault, opts, host));
 }
 
 function ownedDream(
@@ -256,10 +270,10 @@ function ownedDream(
   // to the next look; `o2b dream owner --release` refuses after the wait.
   const gate = assertDreamOwner(vault, dreamOwnerGateOptions(opts));
   if (gate.status === "preview")
-    return dreamPass(vault, opts, null, null, null, passHost, opts.configPath);
+    return dreamPass(vault, opts, null, null, null, passHost, opts.place.configPath);
   if (gate.status === "unbound") {
     return underDreamPassLock(vault, gate, () =>
-      dreamPass(vault, opts, null, null, gate.store, passHost, opts.configPath),
+      dreamPass(vault, opts, null, null, gate.store, passHost, opts.place.configPath),
     );
   }
   return underDreamPassLock(vault, gate, (current) => {
@@ -276,7 +290,7 @@ function ownedDream(
     );
     return withModelWork(
       withOwnerTag(
-        dreamPass(vault, opts, owner, queue, gate.store, passHost, opts.configPath),
+        dreamPass(vault, opts, owner, queue, gate.store, passHost, opts.place.configPath),
         owner,
         opts.agentName,
       ),
@@ -337,6 +351,7 @@ function dreamPass(
       },
     };
     let summary = afterStep(
+      host,
       withLogReadPass(() =>
         dreamRun(vault, opts, progress, progressFaults, owner, queue, store, host, configPath),
       ),
@@ -346,6 +361,7 @@ function dreamPass(
     // ends the pass here, as the nested steps did before the hand-over.
     for (const step of steps) {
       summary = afterStep(
+        host,
         step.run({
           summary,
           opts,
@@ -369,9 +385,12 @@ function dreamPass(
   }
 }
 
-/** `value`, once the garbage of the step that made it is collected (`collect-garbage.ts`). */
-function afterStep<T>(value: T): T {
-  collectBetweenSteps();
+/**
+ * `value`, once a live pass collected the garbage of the step that made it.
+ * A dry run has one step and no host record, so nothing follows to collect for.
+ */
+function afterStep<T>(host: DreamHost | null, value: T): T {
+  host?.collectBetweenSteps();
   return value;
 }
 
@@ -394,19 +413,19 @@ function withLateProgressFault(
 const NO_VAULT_RUN_ID_ATTEMPTS = 100;
 
 /** The first `<base>[-N]` run id whose workrun journal in `vault` does not exist yet. */
-function uniqueRunId(vault: string, base: string): string {
+function uniqueRunId(vault: string, base: string, configPath: string): string {
   for (let attempt = 1; attempt <= NO_VAULT_RUN_ID_ATTEMPTS; attempt++) {
     const candidate = collisionCandidateName(base, attempt);
-    if (!existsSync(workrunPath(vault, candidate))) return candidate;
+    if (!existsSync(workrunPath(vault, candidate, configPath))) return candidate;
   }
   throw new Error(`dream: no free run id after ${NO_VAULT_RUN_ID_ATTEMPTS} attempts (${base})`);
 }
 
 /** The first `<base>[-N]` run id whose no-vault workrun journal does not exist yet. */
-function uniqueNoVaultRunId(base: string): string {
+function uniqueNoVaultRunId(base: string, configPath: string): string {
   for (let attempt = 1; attempt <= NO_VAULT_RUN_ID_ATTEMPTS; attempt++) {
     const candidate = collisionCandidateName(base, attempt);
-    if (!existsSync(workrunPath(null, candidate))) return candidate;
+    if (!existsSync(workrunPath(null, candidate, configPath))) return candidate;
   }
   throw new Error(`dream: no free run id after ${NO_VAULT_RUN_ID_ATTEMPTS} attempts (${base})`);
 }
@@ -418,13 +437,14 @@ function uniqueNoVaultRunId(base: string): string {
  * a store-only one (design D14 item 7), which this warms.
  */
 function regenerateDigestPages(
+  operations: DreamOperations,
   vault: string | null,
   now: Date,
   configPath: string,
   policy: import("../rules/index.ts").RuleCallerPort,
 ): void {
-  regenerateActiveQuiet(vault, { now, configPath, policy });
-  regenerateLessonsQuiet(vault, configPath, { now, policy });
+  operations.regenerateActiveQuiet(vault, { now, configPath, policy });
+  operations.regenerateLessonsQuiet(vault, configPath, { now, policy });
 }
 
 /** What one window of a pass runs with (design D1). */
@@ -492,31 +512,22 @@ function dreamRun(
   // apart.
   progress.start(DREAM_STAGE.scan);
   opts.safeguard?.checkpoint();
-  const cfg = loadBrainConfig(vault, configPath);
+  const cfg = opts.operations.loadBrainConfig(vault, configPath);
   // Lane entries an earlier release filed under another path's id are
   // moved to their own (`store-migration/lane-id-repair.ts`); a no-op once
   // repaired, and never a reason to fail the pass.
-  if (!dryRun && (vault === null || isStoreOnly({ vault }))) {
+  if (!dryRun && (vault === null || isStoreOnly({ vault, configPath }))) {
     try {
       repairLaneEntryIds(vault);
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       // The next pass tries again.
     }
   }
   // Answers accepted since the last pass are applied first, on the
   // owner's device only (dream-queue/pass.ts; never on a dry run).
   // A board-candidates apply takes its log's turns from the reads made before the pass.
-  // The apply runs exactly once; a step's `beforePass` wraps it.
-  if (queue !== null && !dryRun) {
-    let applyAccepted: () => void = () => applyAtPassStart(queue);
-    for (const step of host?.passSteps ?? []) {
-      const before = step.beforePass;
-      if (before === undefined) continue;
-      const inner = applyAccepted;
-      applyAccepted = () => before({ opts, applyAccepted: inner });
-    }
-    applyAccepted();
-  }
+  if (queue !== null && !dryRun) applyAtPassStart(queue, opts.boardReads);
   const runId = formatRunId(now);
   const base = {
     vault,
@@ -535,7 +546,13 @@ function dreamRun(
   const replay = openReplayPass(vault, store, opts, now, runId, owner?.device ?? null);
   if (replay === null) {
     return dreamWindow(
-      { ...base, day: isoDate(now), instant: now, replay: false, scanOpen: true },
+      {
+        ...base,
+        day: isoDateAt({ nowMs: now.getTime() }),
+        instant: now,
+        replay: false,
+        scanOpen: true,
+      },
       configPath,
     );
   }
@@ -581,13 +598,9 @@ function dreamRun(
   // once, after its last window; the digests too (design D1).
   const healEnrichEnabled = opts.gates?.heal_enrich ?? cfg.dream.heal_enrich_enabled === true;
   if (healEnrichEnabled && replayed.windows.covered > 0) {
-    runHealEnrichmentSafely(
-      vault,
-      opts.safeguard,
-      requireDreamHost(host ?? undefined).healEnrichment,
-    );
+    runHealEnrichmentSafely(vault, opts.safeguard, requireDreamHost(host ?? undefined));
   }
-  regenerateDigestPages(vault, now, configPath, opts.policy);
+  regenerateDigestPages(opts.operations, vault, now, configPath, opts.policy);
   return {
     ...replayed.summary,
     windows: {
@@ -630,7 +643,11 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
   //    the whole `Brain/` tree between two of the pass's five
   //    checkpoints; the stream, by contrast, is this counter's, which
   //    already owns a `scan` stage.
-  const fullScan = scanBrain(vault, opts.safeguard ? { safeguard: opts.safeguard } : {});
+  const fullScan = scanBrain(vault, {
+    operations: opts.operations,
+    configPath,
+    ...(opts.safeguard ? { safeguard: opts.safeguard } : {}),
+  });
   opts.onScanPreferences?.(fullScan.preferences);
   const scan =
     opts.previewReadable === undefined
@@ -638,7 +655,9 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       : scanAsAdmitted(vault, fullScan, opts.previewReadable);
   // Inside a replayed window the scan read the window's view: a signal the
   // admission gave another time is judged by that time.
-  const signalTimes = run.replay ? readStoreEntities(opts.configPath)?.signalTimes : undefined;
+  const signalTimes = run.replay
+    ? readStoreEntities(opts.place.configPath)?.signalTimes
+    : undefined;
   const context = createWindowContext(run.instant, scan, signalTimes);
   // The retired_by stamp names the audit shard for this window.
   const wikilinkToRun = logShardWikilink(context.day);
@@ -661,7 +680,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
 
     // 1-2. Plan per-topic transitions: new unconfirmed preferences,
     //      same-sign noted-redundant moves, rebuttal accumulation.
-    const plan = planTopics(context.signals, cfg, context.instant);
+    const plan = planTopics(context.signals, cfg, context.instant, opts.operations);
     // A folded topic key claimed by two preferences is an ambiguity the pass
     // refuses to settle by scan order, so it planned nothing for that key. The
     // warning is how it says so - on the no-op summary as well as the changed
@@ -673,7 +692,13 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // candidate again, so they leave the inbox for `inbox/archived/`.
     // Planned after the topic plan so a consumed signal is never archived.
     warnings.push(
-      ...planSignalArchive(context.signals, cfg, context.instant, context.wallClock, plan),
+      ...opts.operations.planSignalArchive(
+        context.signals,
+        cfg,
+        context.instant,
+        context.wallClock,
+        plan,
+      ),
     );
 
     // 3. Plan refresh: applied / violated / last_evidence / confidence,
@@ -684,9 +709,10 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // The two walks that grow with the history: a pass past its deadline
     // stops inside them, before it has written anything.
     const checkpoint = (): void => opts.safeguard?.checkpoint();
-    context.setEvidence(readWindowEvidence(vault, context.signals, checkpoint));
+    context.setEvidence(readWindowEvidence(opts.operations, vault, context.signals, checkpoint));
     const evidence = scanApplyEvidence(context.evidence);
     const refresh = planRefresh(
+      opts.operations,
       vault,
       scan,
       evidence,
@@ -728,7 +754,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       ledger: crossTopicConfig
         ? run.ledgers !== undefined
           ? run.ledgers.crossTopic
-          : readCrossTopicLedger(vault)
+          : readCrossTopicLedger(vault, configPath)
         : null,
       now: context.instant,
       day: context.day,
@@ -755,6 +781,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // `dream.salience_threshold` unset the gate is open and reads nothing,
     // which is why an un-opted-in vault pays no I/O here.
     const { verdict: salienceGate, admitted_ids: admittedIds } = gateSalience({
+      operations: opts.operations,
       vault,
       preferences: context.signals.preferences,
       cfg,
@@ -783,6 +810,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // byte-identical.
     const rollupPlan = buildRollupPlan(
       vault,
+      configPath,
       cfg,
       salienceGate.admitted,
       runId,
@@ -808,7 +836,9 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       : (() => {
           progress.start(DREAM_STAGE.plan, scan.preferences.length);
           context.setEvidence(
-            readWindowEvidence(vault, context.signals, () => opts.safeguard?.checkpoint()),
+            readWindowEvidence(opts.operations, vault, context.signals, () =>
+              opts.safeguard?.checkpoint(),
+            ),
           );
           warnings.push(...resume.warnings);
           return {
@@ -862,7 +892,8 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     reconciliation.entries.length === 0 &&
     (resume?.unrecoverable ?? run.unrecoverable ?? 0) === 0
   ) {
-    if (!dryRun && !run.replay) regenerateDigestPages(vault, now, configPath, opts.policy);
+    if (!dryRun && !run.replay)
+      regenerateDigestPages(opts.operations, vault, now, configPath, opts.policy);
     // A run that changed nothing still finished (`dream` ends the stream
     // after the tail steps). Reporting it as an unterminated stream would
     // make an idempotent rerun - the common case - indistinguishable from
@@ -920,7 +951,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       // A replayed window's admission and plan record are written here,
       // with the run id final, before its first effect (design D5).
       run.beforeEffects?.(frozen());
-      const handle = openWorkrun(vault, runId);
+      const handle = openWorkrun(vault, runId, configPath);
       // Truthful checkpoints (no-dead-ends, Unit E). A marker means every
       // durable effect attributed to that phase is already on disk, so a
       // crash leaves a journal whose last marker names work that genuinely
@@ -933,12 +964,13 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       handle.checkpoint(WORKRUN_PHASE.clusterComplete);
       handle.checkpoint(WORKRUN_PHASE.closeComplete);
       const applied = applyDreamPlan({
+        operations: opts.operations,
         vault,
         policy: opts.policy,
         platformDirsEnv: opts.platformDirsEnv,
         warn: opts.warn,
         configPath,
-        healEnrichment: requireDreamHost(host ?? undefined).healEnrichment,
+        host: requireDreamHost(host ?? undefined),
         cfg,
         plan,
         refresh,
@@ -965,10 +997,14 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       // the window, so a pass of many windows never runs the run id ladder dry.
       const base =
         run.replay && run.window !== undefined ? `${runId}-${run.window.replace("#", "-")}` : runId;
-      runId = vault === null ? uniqueNoVaultRunId(base) : uniqueRunId(vault, base);
+      runId =
+        vault === null
+          ? uniqueNoVaultRunId(base, configPath)
+          : uniqueRunId(vault, base, configPath);
       if (rollupPlan.fired && runId !== baseRunId && resume === undefined) {
         rollupPlan = buildRollupPlan(
           vault,
+          configPath,
           cfg,
           salienceGate.admitted,
           runId,
@@ -992,6 +1028,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
           if (rollupPlan.fired && runId !== baseRunId && resume === undefined) {
             rollupPlan = buildRollupPlan(
               vault,
+              configPath,
               cfg,
               salienceGate.admitted,
               runId,
@@ -1009,7 +1046,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
           // The dream run id names the workrun as well as the archive, so a
           // candidate free in `.snapshots/` is not enough. This is the claim
           // that used to live in a second ladder in this module.
-          available: (candidate) => !existsSync(workrunPath(vault, candidate)),
+          available: (candidate) => !existsSync(workrunPath(vault, candidate, configPath)),
           configPath,
         },
       );
@@ -1051,8 +1088,9 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // A replayed window reports what its plan moved and the store now
     // holds moved, whichever run moved it: a resumed window writes the
     // audit an uninterrupted one writes (design D4.4).
-    const settled = run.replay ? settledMoves(plan, opts.configPath) : null;
+    const settled = run.replay ? settledMoves(plan, opts.place.configPath) : null;
     writeDreamLog({
+      configPath,
       vault,
       now: context.instant,
       runId,
@@ -1091,7 +1129,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
     // this run creates no further archives - and the gate is where the
     // refusal and the removal list are reported, so a second prune here
     // would be a second rule for one directory.
-    if (!run.replay) regenerateDigestPages(vault, now, configPath, opts.policy);
+    if (!run.replay) regenerateDigestPages(opts.operations, vault, now, configPath, opts.policy);
   }
 
   // Pre-finalize safeguard checkpoint (no-dead-ends, Unit E). Everything
@@ -1121,7 +1159,7 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
       : {
           // A store-only machine writes `log-event` records, no day file.
           log_path:
-            vault === null || isStoreOnly({ vault })
+            vault === null || isStoreOnly({ vault, configPath })
               ? NO_VAULT_LOG_PATH
               : join(brainDirsForWrite(vault).log, `${context.day}.md`),
         },
@@ -1146,7 +1184,8 @@ function dreamWindow(run: WindowRun, configPath: string): DreamRunSummary {
   const failedSlugs = new Set(exec.failedRetires.map((f) => f.slug));
   const landed = { ...plan, retires: plan.retires.filter((r) => !failedSlugs.has(r.slug)) };
   return withRetireSiblings(summary, scan, landed, {
-    enabled: opts.retireSiblingsEnabled,
+    operations: opts.operations,
+    enabled: () => opts.retireSiblingsEnabled ?? opts.place.retireSiblings(),
     gatedRetires: exec.gatedRetires,
     // A dry run applies nothing, so it gates nothing; the preview asks the
     // same confirmed-evidence gate the apply step will.
@@ -1189,5 +1228,5 @@ function formatRunId(d: Date): string {
   // <reason>-YYYY-MM-DD-HHMMSS. The prefix is the snapshot-reason
   // constant rather than a literal, so the archive's filename and the
   // provenance stamped into its sidecar are one string.
-  return `${BRAIN_SNAPSHOT_REASON.dream}-${compactRunStamp(d)}`;
+  return `${BRAIN_SNAPSHOT_REASON.dream}-${compactRunStampAt({ nowMs: d.getTime() })}`;
 }

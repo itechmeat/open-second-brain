@@ -40,7 +40,6 @@ const BASE_SETS: Readonly<Record<string, ReadonlyArray<string>>> = {
     "src/core/decision-model/run.ts",
     "src/core/decision-model/state.ts",
     "src/core/decision-model/thresholds.ts",
-    "src/core/decision-model/topic-operation-vocabulary.ts",
     "src/core/decision-model/use-thresholds.ts",
   ],
   "hooks/active-inject.ts": [

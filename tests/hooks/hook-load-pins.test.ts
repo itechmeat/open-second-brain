@@ -169,7 +169,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   },
   { name: "neighbour-updates", event: "UserPromptSubmit", pin: 348, base: 558, decisionPin: 350 },
   { name: "counterparty-brief", event: "UserPromptSubmit", pin: 247, base: 249 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 528, base: 533 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 526, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 158, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
   {
@@ -198,9 +198,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 833,
+    pin: 827,
     base: 930,
-    decisionPin: 835,
+    decisionPin: 829,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -225,17 +225,17 @@ const HOOKS: ReadonlyArray<HookPin> = [
     decisionPin: 505,
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 90, base: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 520, base: 525 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 518, base: 525 },
   { name: "gap-promote", event: "SessionEnd", pin: 282, base: 536 },
   {
     name: "gap-promote",
     event: "SessionEnd",
-    pin: 456,
+    pin: 455,
     base: 536,
     route: "enabled",
     env: { OPEN_SECOND_BRAIN_GAP_LOOP_ENABLED: "true" },
     indexed: true,
-    decisionPin: 469,
+    decisionPin: 468,
   },
 ];
 

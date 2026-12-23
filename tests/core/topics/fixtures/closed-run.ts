@@ -1,4 +1,9 @@
-import { defaultConfigPath } from "../../../../src/core/config.ts";
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+  runTopicPlanning,
+} from "../../../helpers/topic-operations.ts";
+import { testPlace } from "../../../helpers/dream-place.ts";
 /**
  * Test helper of the closed questions: produce the questions of a
  * fixture store, let the decision model executor answer them with an
@@ -6,12 +11,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { answerWork, takeWork } from "../../../../src/core/dream/queue/queue.ts";
 import { runDecisionExecutor } from "../../../../src/core/dream/queue/decision-executor.ts";
-import { readTopicQuestionState } from "../../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../../src/core/topics/decide-produce.ts";
-import {
-  runTopicPlanning,
-  type TopicPlanningReport,
-} from "../../../../src/core/topics/planning.ts";
+import type { TopicPlanningReport } from "../../../../src/core/topics/planning.ts";
 import type { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import type { ClosedFixture } from "./closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
@@ -28,19 +28,15 @@ export async function ask(
     until: Number.POSITIVE_INFINITY,
     clock: f.still,
   });
-  return runDecisionExecutor(
-    f.queue,
-    {
-      platformDirsEnv: processDirsEnv(),
-      protectToOwner: restrictToOwner,
-      until: Number.POSITIVE_INFINITY,
-      clock: f.still,
-      configPath: f.configPath,
-      ...(provider !== undefined ? { provider } : {}),
-      env: { ...f.env(uses), ...extraEnv },
-    },
-    defaultConfigPath(),
-  );
+  return runDecisionExecutor(f.queue, {
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    until: Number.POSITIVE_INFINITY,
+    clock: f.still,
+    place: testPlace(f.configPath),
+    ...(provider !== undefined ? { provider } : {}),
+    env: { ...f.env(uses), ...extraEnv },
+  });
 }
 
 /** One topic planning pass on the fixture device. */

@@ -11,6 +11,7 @@ import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
 import { TOPIC_MILESTONE_KIND } from "../../../src/core/topics/constants.ts";
 import { readTopicReview, renderTopicReview } from "../../../src/core/topics/review.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { TopicWriteError } from "../../../src/core/topics/write.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
@@ -43,7 +44,7 @@ test("control: a whole read says nothing of it, and an unknown id is absent", ()
   expect(act({ action: "list" })).not.toHaveProperty("incomplete");
   expect(show(known)).not.toHaveProperty("incomplete");
   expect(thrown(() => show(absent)).message).toBe(`no topic with id ${absent}`);
-  expect(renderTopicReview(readTopicReview(f.still(), f.configPath))).toBe("");
+  expect(renderTopicReview(readTopicReview(f.still(), f.configPath, topicReview))).toBe("");
 });
 
 describe("a topics shard read only in part", () => {
@@ -92,7 +93,7 @@ describe("a topics shard read only in part", () => {
   });
 
   test("the digest says that nothing could be asked", () => {
-    const section = renderTopicReview(readTopicReview(f.still(), f.configPath));
+    const section = renderTopicReview(readTopicReview(f.still(), f.configPath, topicReview));
     expect(section).toStartWith("## Topics\n");
     expect(section).toContain("could not be read in full");
     expect(section).not.toContain(SHARD);
