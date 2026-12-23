@@ -21,21 +21,26 @@ import { callerEnv } from "../../core/runtime/connection-context.ts";
  * core tensions module so the on-disk shape cannot drift.
  */
 
+import { join } from "node:path";
+
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import {
+  contextReach,
   contextVault,
   type ServerContext,
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
+import { listVaultNotePaths, parseFrontmatterWithNotices } from "../../core/vault.ts";
+import { readerRefView } from "../../core/brain/artifact-ref-view.ts";
+import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { coerceBool, coerceStr, unknownOperationError } from "../coerce.ts";
 import {
-  namesNoPage,
+  recordedRefShown,
   readableAtContextReachOrUndefined,
   type ReadablePredicate,
 } from "./reach-readable.ts";
@@ -85,48 +90,77 @@ async function tensionNotes() {
  * quotes back. A note that is gone reserves nothing.
  *
  * A subject is named by its path, or by the `id:` its note declares. The
- * second kind is looked up in one walk over the note folders, made only
- * when a tension carries such an id.
+ * second kind is looked up in one walk over the notes, made only when a
+ * tension carries such an id.
  */
 async function tensionNotesShown(ctx: ServerContext): Promise<TensionShown | undefined> {
   const readable = readableAtContextReachOrUndefined(ctx);
   if (readable === undefined) return undefined;
   const vault = laneVault(ctx);
-  const withheldIds =
-    contextVault(ctx) === null
-      ? () => new Set<string>()
-      : await withheldNoteIds(vault, readable, ctx);
+  const ids = contextVault(ctx) === null ? () => NO_NOTE_IDS : await noteIds(vault, readable, ctx);
+  const belowLocal = contextReach(ctx) !== TRANSPORT_REACH.local;
+  const named = recordedRefShown(vault, readable, readerRefView(vault, readable, belowLocal));
+  // An id no readable note declares may be the one of a withheld note whose
+  // frontmatter could not be read.
+  const idShown = (subject: string): boolean => {
+    const { withheld, declared, unknown } = ids();
+    if (withheld.has(subject)) return false;
+    return !unknown || isNotePath(subject) || declared.has(subject);
+  };
   const shown = (subject: string): boolean =>
-    readable(subject) ||
-    (namesNoPage(vault, subject) && (isNotePath(subject) || !withheldIds().has(subject)));
+    readable(subject) || (named(subject) && idShown(subject));
   return (t) => shown(t.subjectA) && shown(t.subjectB);
 }
 
 const isNotePath = (subject: string): boolean => subject.endsWith(".md");
 
-/** The ids declared by the notes the caller may not read, walked once when first asked. */
-async function withheldNoteIds(
+/** The ids the notes of the vault declare, as one caller may ask about them. */
+interface NoteIds {
+  /** Declared by a note the caller may not read. */
+  readonly withheld: ReadonlySet<string>;
+  /** Declared by a note it may read. */
+  readonly declared: ReadonlySet<string>;
+  /** A withheld note could not be read, so the id it declares is not known. */
+  readonly unknown: boolean;
+}
+
+const NO_NOTE_IDS: NoteIds = Object.freeze({
+  withheld: new Set<string>(),
+  declared: new Set<string>(),
+  unknown: false,
+});
+
+/**
+ * The ids the notes declare, walked once when first asked: the notes of the
+ * configured folders, and every other note of the vault, since a note may
+ * have left those folders after a tension named it.
+ */
+async function noteIds(
   vault: string,
   readable: ReadablePredicate,
   ctx: ServerContext,
-): Promise<() => ReadonlySet<string>> {
+): Promise<() => NoteIds> {
   const { noteWalk, policy } = await tensionNotes();
   const configPath = ctx.configPath ?? defaultConfigPath();
-  let ids: Set<string> | undefined;
+  let ids: NoteIds | undefined;
   return () => {
     if (ids !== undefined) return ids;
-    ids = new Set();
     const roots = noteWalk.roots(vault, configPath, processDirsEnv(), policy);
-    if (roots.length === 0) return ids;
-    for (const file of noteWalk.files(vault, configPath, roots, policy)) {
-      if (readable(file.relPath)) continue;
-      try {
-        const id = parseFrontmatter(file.absPath)[0]["id"];
-        if (typeof id === "string" && id.trim() !== "") ids.add(id.trim());
-      } catch {
-        // A note with no readable frontmatter declares no id.
-      }
+    const notes = new Set(listVaultNotePaths(vault));
+    if (roots.length > 0) {
+      for (const file of noteWalk.files(vault, configPath, roots, policy)) notes.add(file.relPath);
     }
+    const withheld = new Set<string>();
+    const declared = new Set<string>();
+    let unknown = false;
+    for (const rel of notes) {
+      const shown = readable(rel);
+      const [meta, , notices] = parseFrontmatterWithNotices(join(vault, rel), { site: TOOL });
+      if (!shown && notices.length > 0) unknown = true;
+      const id = meta["id"];
+      if (typeof id === "string" && id.trim() !== "") (shown ? declared : withheld).add(id.trim());
+    }
+    ids = { withheld, declared, unknown };
     return ids;
   };
 }

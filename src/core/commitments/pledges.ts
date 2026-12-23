@@ -262,7 +262,7 @@ export function readableWithPledgeSource(
     if (!readable(rel)) return false;
     if (posix.dirname(rel) !== BRAIN_PLEDGES_REL) return true;
     const source = parsePage(vault, posix.basename(rel, ".md"))?.source ?? "";
-    return source === "" || sourceShown(source);
+    return source.trim() === "" || sourceShown(normalizePledgeSource(source));
   };
 }
 

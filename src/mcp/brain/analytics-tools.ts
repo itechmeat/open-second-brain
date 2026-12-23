@@ -14,8 +14,10 @@ import {
   type IngestDedupSurface,
 } from "../../core/audit/dedup-telemetry.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
-import { namesNoPage } from "./reach-readable.ts";
-import { contextReach } from "../tool-contract.ts";
+import {
+  type FrontmatterCache,
+  isPathReadableAtReach,
+} from "../../core/sources/provenance/reach-read.ts";
 import { TRANSPORT_REACH } from "../../core/graph/transport-reach.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { buildTimelineIndex } from "../../core/brain/temporal/build-index.ts";
@@ -31,7 +33,7 @@ import { normaliseWikilinkTarget } from "../../core/brain/wikilink.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
-import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
+import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
@@ -51,7 +53,7 @@ import {
   recordRefs,
   requestRefView,
 } from "./reach-events.ts";
-import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined, recordedRefShown } from "./reach-readable.ts";
 
 function coerceEventKind(tool: string, raw: unknown): BrainLogEventKind | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -346,6 +348,7 @@ async function toolBrainDedup(
   const since = coerceIsoTimestampOrDate("brain_analytics", "since", args["since"]);
   const until = coerceIsoTimestampOrDate("brain_analytics", "until", args["until"]);
   const atReach = reachView(ctx.vault, contextReach(ctx));
+  const pages: FrontmatterCache = new Map();
   const summary = summarizeIngestDedup(ctx.vault, {
     ...(typeof surface === "string" ? { surface: surface as IngestDedupSurface } : {}),
     ...(since !== undefined ? { since } : {}),
@@ -353,7 +356,11 @@ async function toolBrainDedup(
     ...(atReach.filtersNothing
       ? {}
       : {
-          readable: (ref: string) => atReach.visible(ref) || namesNoPage(ctx.vault, ref),
+          readable: recordedRefShown(
+            ctx.vault,
+            (rel) => isPathReadableAtReach(ctx.vault, rel, contextReach(ctx), pages),
+            atReach,
+          ),
         }),
   });
   // `by_source[].ref` is the one field here with a per-artifact subject:

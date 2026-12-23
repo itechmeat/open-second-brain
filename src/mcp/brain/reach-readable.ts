@@ -34,7 +34,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { lstatSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { join, posix, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
 import { remoteDenyVisibilityTokens } from "../../core/graph/privacy-markers.ts";
@@ -48,9 +48,15 @@ import {
   type LanePage,
 } from "../../core/store/lane-pages.ts";
 import { BRAIN_ROOT_REL } from "../../core/brain/path-constants.ts";
-import { laneRefMatch, storeLaneEntryAt } from "../../core/brain/artifact-ref-resolve.ts";
+import type { ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
+import {
+  laneRefMatch,
+  resolveArtifactRef,
+  storeLaneEntryAt,
+} from "../../core/brain/artifact-ref-resolve.ts";
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { pathIsInside, posixRel } from "../../core/path-safety.ts";
+import { memorySource, storeMemoryRel } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
   isPathOwnerVisible,
@@ -88,19 +94,62 @@ export function pageKeepAtContextReach(
 }
 
 /**
- * Whether a vault-relative path names nothing at all: no store record and
- * no file. The reach rules refuse such a path, because a page that cannot
- * be read may be reserved; a recorded source whose note is gone reserves
- * nothing. A path whose record or file cannot be asked about is not gone.
+ * Whether a recorded reference names nothing at all: no store record and
+ * no file, neither as it is spelled nor at the page its spelling resolves
+ * to (a bare id, a wikilink, a path without `.md`). The reach rules refuse
+ * a path that is gone, because a page that cannot be read may be reserved;
+ * a recorded source whose note is gone reserves nothing. A reference whose
+ * record or file cannot be asked about is not gone.
  */
-export function namesNoPage(vault: string, rel: string): boolean {
-  const path = resolve(vault, rel);
-  if (!pathIsInside(path, resolve(vault)) || laneRefMatch(vault, rel).kind !== "none") return false;
+export function namesNoPage(vault: string, ref: string): boolean {
   try {
-    return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+    if (memorySource(vault) === "none") return false;
+    if (laneRefMatch(vault, ref).kind !== "none" || !pathIsGone(vault, ref)) return false;
+    const named = resolveArtifactRef(vault, ref);
+    return named === null || pathIsGone(vault, named);
   } catch {
     return false;
   }
+}
+
+/**
+ * May the reader see what a recorded source names? A file at the path the
+ * source spells is judged as that path: read as a reference, a name that
+ * holds `#` or `|` would be cut there. Any other spelling (an id, a link, a
+ * path without `.md`) is judged by `refs`, and a source that names no page
+ * any more reserves nothing.
+ */
+export function recordedRefShown(
+  vault: string,
+  readable: ReadablePredicate,
+  refs: Pick<ArtifactRefView, "visible">,
+): (ref: string) => boolean {
+  return (ref) =>
+    readable(ref) ||
+    namesNoPage(vault, ref) ||
+    (spelledPathIsGone(vault, ref) && refs.visible(ref));
+}
+
+/** {@link pathIsGone}, answering no for a path that cannot be asked about. */
+function spelledPathIsGone(vault: string, rel: string): boolean {
+  try {
+    return pathIsGone(vault, rel);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the path `rel` inside the vault holds no file and, where memory
+ * lives in the store, no preference or signal record.
+ */
+function pathIsGone(vault: string, rel: string): boolean {
+  const path = resolve(vault, rel);
+  return (
+    pathIsInside(path, resolve(vault)) &&
+    lstatSync(path, { throwIfNoEntry: false }) === undefined &&
+    storeMemoryRel(vault, posix.basename(posixRel(rel), ".md")) !== posixRel(rel)
+  );
 }
 
 /**
