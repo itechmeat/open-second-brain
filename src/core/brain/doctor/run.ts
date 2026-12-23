@@ -380,7 +380,8 @@ type BrainRootProbe =
  *    predicate says this machine is store-only for a reason other than
  *    the very absence being judged: it holds its own switch record, or
  *    the vault is the one init or the migration bound to the store
- *    (`../vault-adapter/vault-binding.ts`).
+ *    (`../vault-adapter/vault-binding.ts`). Also a store that is there and
+ *    does not open: that is the finding, whatever vault asks.
  *  - `unbound-store`: there is a store, but nothing says this vault is
  *    the intended one. That is the shape a mis-resolved root takes on a
  *    legacy machine whose store phase 1 dual write created
@@ -391,7 +392,10 @@ function storeOnlyShape(
   vault: string,
   configPath: string | undefined,
 ): "store-only" | "unbound-store" | "none" {
-  if (lookAtConfiguredStore(configPath) === "absent") return "none";
+  const look = lookAtConfiguredStore(configPath);
+  if (look === "absent") return "none";
+  // The store-side checks name what is wrong; no advice to initialise over it.
+  if (look === "damaged") return "store-only";
   const mode = storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) });
   if (mode.reason === "device-switched") return "store-only";
   const binding = vaultBindingStatus(vault, configPath !== undefined ? { configPath } : {});

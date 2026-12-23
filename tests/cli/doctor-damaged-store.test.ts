@@ -85,6 +85,14 @@ for (const [name, code, damage] of DAMAGE) {
       expect(report.text).not.toContain("run `o2b brain init`");
     });
 
+    test("is named when the machine has not switched and nothing binds the vault to the store", async () => {
+      env = makeStoreEnv("o2b-damaged-store-", { legacyTree: false, dualWrite: false });
+      damage(join(env.storeRoot, "shared", STORE_IDENTITY_FILE));
+      const report = await doctor(env);
+      expect(report.codes).toContain(code);
+      expect(report.codes).not.toContain("brain-root-absent");
+    });
+
     test("is named by a repair, which writes nothing to the legacy pages", async () => {
       env = makeStoreEnv("o2b-damaged-store-", { dualWrite: false });
       const page = join(env.vault, "Brain/preferences/pref-worn.md");
