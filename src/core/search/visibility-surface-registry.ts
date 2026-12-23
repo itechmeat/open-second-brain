@@ -221,8 +221,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "aggregateSources (core/brain/portability/sources.ts) reads Brain's own signal registry " +
-      "under readdirSync, with no visibility check - the field is not part of a signal's schema " +
-      "and the reader never looks at a general vault page.",
+      "and answers counts, agents and source types, never a note path, title or body; below " +
+      "local reach a signal page readableAtContextReach(ctx) refuses is counted in no row, " +
+      "topic or total.",
   },
   {
     // The four source-ingest-suite tools joined the swept population when
@@ -874,9 +875,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "reports install/config/vault status blocks - no note path, title, or body crosses this " +
-      "surface, but its Brain block is computeBrainStatus over the whole Brain layer, so the " +
-      "preference counts and the last apply-evidence time move with a reserved record (a " +
-      "stated, deferred residual); included " +
+      "surface. Below local reach the counts, times and debt of its Brain block (computeBrainStatus) " +
+      "are taken over the records and log events the request's reference view shows, and the " +
+      "vault block counts only the files the caller may read; the search block states the size " +
+      "of the whole index, so it moves with a reserved page (a stated, deferred residual); included " +
       "for the file-level sweep (tools.ts imports listVaultPages for second_brain_query, defined " +
       "in the same file).",
   },
@@ -1315,7 +1317,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.excluded,
     reason:
       "src/cli/brain/verbs/sources.ts calls aggregateSources, the same Brain signal-registry " +
-      "read brain_sources uses, with no visibility check either.",
+      "read brain_sources uses, unfiltered: the caller is the operator's own shell.",
   },
   {
     surface: "brain audit",
@@ -1423,9 +1425,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     kind: K.mcpResource,
     category: C.excluded,
     reason:
-      "computeBrainStatus() output, same unfiltered whole-vault-reader class; no visibility " +
-      "check, so its preference and retired counts move with a reserved record (a stated, " +
-      "deferred residual).",
+      "computeBrainStatus() output: counts, times and the maintenance debt, no note path, title " +
+      "or body. Below local reach they are taken over the records and log events the request's " +
+      "reference view shows.",
   },
   {
     surface: "o2b://preference/{id}",

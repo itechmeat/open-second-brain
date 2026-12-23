@@ -67,6 +67,7 @@ import {
   openRulePolicy,
 } from "../tool-contract.ts";
 import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { reachView } from "../../core/brain/reach-view.ts";
 import { deliveryView } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { toolPath } from "./device-path.ts";
@@ -180,9 +181,11 @@ export async function toolBrainContext(ctx: ServerContext): Promise<Record<strin
   // `computeMaintenanceOverdueFlag`'s docblock for the cost bound. This
   // is the always-loaded path, so the full `maintenance_debt` derivation
   // on `computeBrainStatus` never runs here.
-  const maintenanceOverdue = computeMaintenanceOverdueFlag(vault, {
-    withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-  });
+  const reach = contextReach(ctx);
+  const maintenanceOverdue = computeMaintenanceOverdueFlag(
+    vault,
+    reach === TRANSPORT_REACH.local ? {} : { refs: reachView(vault, reach) },
+  );
 
   // The operator's standing rules, resolved before anything else this
   // surface assembles - INCLUDING the no-Brain return below. `brain_context`

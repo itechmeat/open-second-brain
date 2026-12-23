@@ -45,6 +45,8 @@ import { pageSlice } from "../core/brain/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
 import { buildStoreStatusBlock } from "../core/delivery/store-status.ts";
 import { storeStatusForCaller } from "./brain/device-path.ts";
+import { readableAtContextReach } from "./brain/reach-readable.ts";
+import { requestRefView } from "./brain/reach-events.ts";
 import { TOOL_HYDRATE_NAME } from "./hydrate-tool.ts";
 import {
   composeTools,
@@ -157,10 +159,14 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
     broken === null ? Object.keys(discovery.data).toSorted() : unresolvedField(broken);
   // Safe to call on a vault that has no Brain layer yet — returns
   // `present: false` with zero counts.
+  // Below local reach every count is taken over what the caller may read.
+  const restricted = contextReach(ctx) !== TRANSPORT_REACH.local;
   const brain = vaultExists
-    ? computeBrainStatus(ctx.vault, ctx.configPath ?? defaultConfigPath(), {
-        withholdsPrivate: contextReach(ctx) !== TRANSPORT_REACH.local,
-      })
+    ? computeBrainStatus(
+        ctx.vault,
+        ctx.configPath ?? defaultConfigPath(),
+        restricted ? { refs: requestRefView(ctx) } : {},
+      )
     : unexaminable;
   // On the broken branch this gate is unresolvable, so the block is built
   // rather than skipped: `buildSearchStatusBlock` resolves its own config
@@ -188,7 +194,13 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   if (vaultExists) {
     try {
       const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
-      const walk = walkVaultScope(ctx.vault, scope);
+      const readable = restricted ? readableAtContextReach(ctx) : undefined;
+      const walk = walkVaultScope(
+        ctx.vault,
+        scope,
+        // Only a page carries a reservation; another file is not opened.
+        readable && ((rel) => !rel.toLowerCase().endsWith(".md") || readable(rel)),
+      );
       vault = {
         ignore_source: scope.source,
         rules: scope.rules.ignore.map((r) => ({ raw: r.raw, kind: r.kind })),

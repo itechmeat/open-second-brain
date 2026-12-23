@@ -385,8 +385,12 @@ function refuseFile(relPath: string, rules: VaultScopeRules): ExcludedEntry | nu
   return null;
 }
 
-export function walkVaultScope(vault: string, scope: VaultScope): VaultScopeWalk {
-  const detail = walkVaultScopeDetail(vault, scope);
+export function walkVaultScope(
+  vault: string,
+  scope: VaultScope,
+  keep?: (relPath: string) => boolean,
+): VaultScopeWalk {
+  const detail = walkVaultScopeDetail(vault, scope, keep);
   return Object.freeze({
     includedFiles: detail.includedFiles,
     includedDirs: detail.includedDirs,
@@ -414,7 +418,17 @@ interface VaultScopeWalkDetail extends VaultScopeWalk {
   readonly includedPaths: ReadonlyArray<string>;
 }
 
-function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkDetail {
+/**
+ * `keep` is asked about each file the walk reaches: one it refuses is
+ * counted nowhere. With it a directory counts only when it shows the
+ * reader something, so one that holds refused files alone reads as an
+ * empty one does.
+ */
+function walkVaultScopeDetail(
+  vault: string,
+  scope: VaultScope,
+  keep?: (relPath: string) => boolean,
+): VaultScopeWalkDetail {
   const vaultReal = (() => {
     try {
       return realpathSync(vault);
@@ -429,12 +443,14 @@ function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkD
   let includedDirs = 0;
   const seenDirs = new Set<string>([vaultReal]);
 
-  function walk(absDir: string, relDir: string): void {
+  /** Answers whether the directory shows the reader anything. */
+  function walk(absDir: string, relDir: string): boolean {
+    let shows = false;
     let entries: Dirent[];
     try {
       entries = readdirSync(absDir, { withFileTypes: true, encoding: "utf8" });
     } catch {
-      return;
+      return false;
     }
     entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     for (const entry of entries) {
@@ -451,6 +467,7 @@ function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkD
         const refusal = refuseDirectory(rel, scope.rules);
         if (refusal !== null) {
           excludedDirs.push(refusal);
+          shows = true;
           continue;
         }
         let real: string;
@@ -462,8 +479,10 @@ function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkD
         if (real !== vaultReal && !real.startsWith(vaultReal + sep)) continue;
         if (seenDirs.has(real)) continue;
         seenDirs.add(real);
-        includedDirs++;
-        walk(abs, rel);
+        if (walk(abs, rel) || keep === undefined) {
+          shows = true;
+          includedDirs++;
+        }
         continue;
       }
       if (!stat.isFile()) continue;
@@ -481,6 +500,8 @@ function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkD
         }
         if (real !== vaultReal && !real.startsWith(vaultReal + sep)) continue;
       }
+      if (keep !== undefined && !keep(rel)) continue;
+      shows = true;
       const refusal = refuseFile(rel, scope.rules);
       if (refusal !== null) {
         excludedFiles.push(refusal);
@@ -489,6 +510,7 @@ function walkVaultScopeDetail(vault: string, scope: VaultScope): VaultScopeWalkD
       includedFiles++;
       includedPaths.push(rel);
     }
+    return shows;
   }
 
   walk(vaultReal, "");
