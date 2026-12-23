@@ -209,8 +209,9 @@ export function recordedRefShown(
  * then whether it has the form of a page at all ({@link pageForms}). A source
  * longer than {@link LONGEST_SOURCE} is not looked at, and neither is one with
  * several links once the request has read {@link MOST_LINKS} of them; it is
- * shown only when it names nothing ({@link namesNothing}). Both limits hold for
- * every answer of the judge. A reader of everything has nothing withheld.
+ * shown only when it is an address of the web or one run of plain text
+ * ({@link oneName}) and what is left of it without its padding is shown. Both
+ * limits hold for every answer of the judge. A reader of everything has nothing withheld.
  *
  * What the names of one request are judged by (the state of the store, the
  * folders, the places links lead to) is worked out once and shared.
@@ -224,7 +225,9 @@ export function recordedSources(
   const placesOf = vaultPlaces(vault);
   const scope = artifactRefScope(vault);
   const lookAt = pageLooks(vault, scope);
-  const named = vaultless ? () => [] : notesByName(vault);
+  const notes = vaultless ? NO_NOTES : notesByName(vault);
+  const named = notes.named;
+  const padsWithheld = (text: string): boolean => !notes.padded(text).every(shownAt);
   const formOf = pageForms(vault);
   const vaultName = basename(resolve(vault));
   const shownAt = remembered(
@@ -255,7 +258,12 @@ export function recordedSources(
     if (readable === READ_EVERYTHING || lookedAt(source)) {
       return withReferenceFold(() => namesOf(source).every(nameShown));
     }
-    return namesNothing(source, formOf);
+    const text = trimmed(source, WRAPPING_RE);
+    if (WEB_ADDRESS_RE.test(text)) return true;
+    if (!oneName(text, formOf) || padsWithheld(text)) return false;
+    // What only pads a name to that length leaves it a name, judged as that name is.
+    const inner = trimmed(text, AROUND_NAME_RE);
+    return inner === "" || inner.length > LONGEST_SOURCE || SHOWN.has(judged(inner));
   });
   const findsPage = remembered((name) => placesOf(name)?.some((rel) => lookAt(rel).page) === true);
   const unfound = (link: SourceLink): Verdict => {
@@ -264,12 +272,12 @@ export function recordedSources(
       const record = places.map((rel) => recordNow(vault, rel, scope)).find((rel) => rel !== null);
       if (record !== undefined) return refs.visible(record) ? "page" : "withheld";
       if (target.includes("/")) continue;
-      const notes = named(link.linked ? target.replace(/\.md$/iu, "") : target);
-      if (notes.length > 0) return notes.every(shownAt) ? "page" : "withheld";
+      const found = named(link.linked ? target.replace(/\.md$/iu, "") : target);
+      if (found.length > 0) return found.every(shownAt) ? "page" : "withheld";
     }
     // It can only withhold: the note it finds may be another one than was meant.
     const loose = [...link.targets, ...link.forms].flatMap((name) => looseNames(name, vaultName));
-    if (!loose.flatMap(named).every(shownAt)) return "withheld";
+    if (!loose.flatMap(named).every(shownAt) || loose.some(padsWithheld)) return "withheld";
     const pageLike = link.forms.some((name) => {
       // With no vault a path is judged as it is written.
       const places = vaultless ? [name] : placesOf(name);
@@ -478,24 +486,30 @@ const CUTS_NAME_RE = /[/\\%#|^:([]|\.md/iu;
 /** An address of the web alone, with no text or link beside it. */
 const WEB_ADDRESS_RE = /^https?:\/\/[^\s[\]]+$/iu;
 
+/** The verdicts of a source that is shown. */
+const SHOWN: ReadonlySet<Verdict> = new Set(["page", "none"]);
+
 /**
- * Whether a source over {@link LONGEST_SOURCE}, which nobody looks at, names
- * no page in any part: it is an address of the web, or one run of plain text
- * longer than a name.
+ * Whether a source nobody looks at is one run of plain text, with no part that
+ * may name a page by itself.
  */
-function namesNothing(source: string, formOf: (path: string, linked: boolean) => boolean): boolean {
-  const text = trimmed(source, WRAPPING_RE);
-  if (WEB_ADDRESS_RE.test(text)) return true;
-  // What only pads a name to that length leaves it a name.
-  const inner = trimmed(text, AROUND_NAME_RE);
-  return inner.length > LONGEST_SOURCE && !CUTS_NAME_RE.test(text) && !formOf(text, false);
-}
+const oneName = (text: string, formOf: (path: string, linked: boolean) => boolean): boolean =>
+  !CUTS_NAME_RE.test(text) && !formOf(text, false);
 
 /** `text` without the characters `of` at its ends; one step for each of them. */
 function trimmed(text: string, of: RegExp): string {
   let [start, end] = [0, text.length];
-  while (start < end && of.test(text[start]!)) start += 1;
-  while (end > start && of.test(text[end - 1]!)) end -= 1;
+  while (start < end) {
+    const first = String.fromCodePoint(text.codePointAt(start)!);
+    if (!of.test(first)) break;
+    start += first.length;
+  }
+  while (end > start) {
+    // A character beyond the first plane takes two units.
+    const pair = end - 2 >= start && text.codePointAt(end - 2)! > 0xffff;
+    if (!of.test(text.slice(pair ? end - 2 : end - 1, end))) break;
+    end -= pair ? 2 : 1;
+  }
   return text.slice(start, end);
 }
 
@@ -503,8 +517,10 @@ function trimmed(text: string, of: RegExp): string {
 const LOCAL_ADDRESS_RE = /^(?:file|obsidian):\/*/iu;
 /** The quotes, the brackets and the spaces around an address. */
 const WRAPPING_RE = /[\p{Quotation_Mark}\x60<>\s]/u;
-/** What may stand around a name: spaces, marks and characters nobody sees. */
-const AROUND_NAME_RE = /[\p{P}\p{S}\p{Cf}\s]/u;
+/** The characters nobody sees, some of which count as letters. */
+const UNSEEN_RE = /\p{Default_Ignorable_Code_Point}+/gu;
+/** What may stand around a name: all that is no letter and no digit, or that nobody sees. */
+const AROUND_NAME_RE = /[^\p{L}\p{N}]|\p{Default_Ignorable_Code_Point}/u;
 /** What follows the name of a note file: a place, a remark or the closing quote. */
 const AFTER_NOTE_FILE_RE = /\.md(?![\p{L}\p{N}]).*$/isu;
 /** A place after a name without an extension: `: 10`, `(lines 3-5)`. */
@@ -522,7 +538,7 @@ const ESCAPES_RE = /(?:%[0-9a-f]{2})+/giu;
  * names no note, and a word before a colon is a label when a path follows it.
  */
 function looseNames(name: string, vaultName: string): ReadonlyArray<string> {
-  let text = trimmed(name, WRAPPING_RE);
+  let text = trimmed(name.replace(UNSEEN_RE, ""), WRAPPING_RE);
   if (LOCAL_ADDRESS_RE.test(text)) {
     const query = /[?&](?:file|(?:file)?path)=([^&#]*)/iu.exec(text);
     text = query?.[1] ?? text.replace(LOCAL_ADDRESS_RE, "/");
@@ -694,15 +710,39 @@ function recordNow(vault: string, target: string, scope: ArtifactRefScope): stri
   return null;
 }
 
+/** The notes of a vault, asked for by what a source calls them. */
+interface NoteNames {
+  /** By name, or by the end of their path. */
+  readonly named: (name: string) => ReadonlyArray<string>;
+  /** Those `text` calls by name, or by the end of their path, whatever stands around it. */
+  readonly padded: (text: string) => ReadonlyArray<string>;
+}
+
+const NO_NOTES: NoteNames = { named: () => [], padded: () => [] };
+
+/** A name as {@link wears} compares it: without the case and what nobody sees. */
+const plainName = (name: string): string =>
+  name.replace(UNSEEN_RE, "").normalize("NFC").toLowerCase();
+
 /**
- * The notes of a vault by name, or by the end of their path, whatever the case;
- * walked once when a name is first asked for.
+ * Whether `text` is `name` with nothing but padding around it: the same from
+ * the first letter or digit to the last, and the marks of the name are there.
+ * So `C` is not `C++`, and a line of marks is the name of a note only when
+ * that name is among them. Both are {@link plainName}s.
  */
-function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
+const wears = (text: string, name: string): boolean =>
+  name !== "" &&
+  text.includes(name) &&
+  trimmed(text, AROUND_NAME_RE) === trimmed(name, AROUND_NAME_RE);
+
+/** The notes of a vault by name, whatever the case; walked once when a name is first asked for. */
+function notesByName(vault: string): NoteNames {
   const key = (name: string): string => name.normalize("NFC").toLowerCase();
   let index: Map<string, string[]> | undefined;
+  /** The same notes by their name from its first letter or digit to its last. */
+  const byCore = new Map<string, string[]>();
   const pathKey = new Map<string, string>();
-  return (name) => {
+  const walked = (): Map<string, string[]> => {
     if (index === undefined) {
       index = new Map();
       for (const path of listVaultNotePaths(vault, { skipFiles: [] })) {
@@ -712,13 +752,29 @@ function notesByName(vault: string): (name: string) => ReadonlyArray<string> {
         pathKey.set(rel, `/${key(rel)}`);
         if (held === undefined) index.set(stem, [rel]);
         else held.push(rel);
+        const core = trimmed(plainName(stem), AROUND_NAME_RE);
+        const alike = byCore.get(core);
+        if (alike === undefined) byCore.set(core, [rel]);
+        else alike.push(rel);
       }
     }
-    const held = index.get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
+    return index;
+  };
+  const named = (name: string): ReadonlyArray<string> => {
+    const held = walked().get(key(name.slice(name.lastIndexOf("/") + 1))) ?? [];
     if (held.length === 0 || !name.includes("/")) return held;
     const asked = `/${key(name)}.md`;
     return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
   };
+  const padded = (text: string): ReadonlyArray<string> => {
+    walked();
+    const asked = plainName(text).split("/").toReversed();
+    return (byCore.get(trimmed(asked[0]!, AROUND_NAME_RE)) ?? []).filter((rel) => {
+      const parts = plainName(rel.replace(/\.md$/iu, "")).split("/").toReversed();
+      return asked.every((part, at) => parts[at] !== undefined && wears(part, parts[at]));
+    });
+  };
+  return { named, padded };
 }
 
 /** The entry at `path`, if any: a name too long for the disk or below a file has none. */

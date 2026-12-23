@@ -122,6 +122,27 @@ describe("readableAtContextReach", () => {
   });
 });
 
+/**
+ * What may be put around a name: marks, characters nobody sees (a space of no
+ * width, a tag, a variation selector, a joiner, a filler that counts as a letter),
+ * a control character, a picture and a mark that joins the character before it.
+ */
+const PADDING = [
+  ".",
+  "-",
+  "*",
+  "\u200b",
+  "\u00ad",
+  "\u{e0020}",
+  "\ufe0f",
+  "\u034f",
+  "\u3164",
+  "\u0001",
+  "\u{1f600}",
+  "\u0336",
+  "\ue000",
+];
+
 describe("recordedRefShown", () => {
   const shownAt = (reach: ServerContext["reach"]): ((ref: string) => boolean) => {
     const context = ctx(reach);
@@ -206,14 +227,44 @@ describe("recordedRefShown", () => {
     );
     expect(spelledShown(named)).toBe(false);
     // A name padded to that length is still a name, whatever pads it.
-    for (const pad of [".", "-", "\u200b", "*"]) {
+    for (const pad of PADDING) {
       const padded = `${pad.repeat(5000)}theirs${pad.repeat(5000)}`;
       expect([pad, shownAt(TRANSPORT_REACH.local)(padded)]).toEqual([pad, false]);
       expect([pad, spelledShown(padded)]).toEqual([pad, false]);
     }
-    for (const nothing of [words, `https://example.com/?q=${"a".repeat(5000)}`]) {
+    for (const nothing of [
+      words,
+      `https://example.com/?q=${"a".repeat(5000)}`,
+      // A line of marks, and a text that is short once they are gone.
+      "-".repeat(5000),
+      "- ".repeat(2500),
+      `${"a".repeat(4090)}${".".repeat(10)}`,
+      `${".".repeat(5000)}plain`,
+    ]) {
       expect(shownAt(TRANSPORT_REACH.local)(nothing)).toBe(true);
       expect(spelledShown(nothing)).toBe(true);
+    }
+  });
+
+  test("a private name is withheld whatever stands around it, at any length", () => {
+    for (const name of ["C++", "plan \u{1f525}", "\u2605"]) {
+      writeFileSync(join(vault, "Notes", `${name}.md`), "---\nvisibility: private\n---\nbody\n");
+    }
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    for (const pad of PADDING) {
+      for (const name of ["secret", "Notes/secret", "C++", "plan \u{1f525}", "\u2605"]) {
+        for (const times of [3, 1500, 5000]) {
+          const source = `${pad.repeat(times)}${name}${pad.repeat(times)}`;
+          expect([pad, name, times, shown(source)]).toEqual([pad, name, times, false]);
+        }
+      }
+    }
+    // What only shares its letters with such a name, or is no more than marks, is not it.
+    for (const other of ["C", "C#", "plan", "a plan", "secret too", "---", "\u{1f525}", "\u2606"]) {
+      expect([other, shown(other)]).toEqual([other, true]);
+    }
+    for (const open of PADDING.map((pad) => `${pad.repeat(3)}open${pad.repeat(3)}`)) {
+      expect([open, shown(open)]).toEqual([open, true]);
     }
   });
 
