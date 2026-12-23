@@ -36,12 +36,7 @@ import {
   PULSE_PREVIEW_BUDGET,
   PULSE_WAITING,
 } from "../../core/pulse/constants.ts";
-import {
-  openPulse,
-  type PulseCallGroup,
-  type PulseCaller,
-  type PulseWriteInput,
-} from "../../core/pulse/index.ts";
+import { openPulse, type PulseCaller, type PulseWriteInput } from "../../core/pulse/index.ts";
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
@@ -268,10 +263,9 @@ const isLocal = (ctx: ServerContext): boolean =>
  * server's, and the session the host started this server for (none below
  * local reach or under a token).
  */
-function callerOf(
-  ctx: ServerContext,
-  { pulseEarlierProjectOf, pulseFolderKeyOf, pulseProjectOf, pulseSessionOf }: PulseCallGroup,
-): PulseCaller {
+async function callerOf(ctx: ServerContext): Promise<PulseCaller> {
+  const { pulseEarlierProjectOf, pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } =
+    await openPulse().call();
   const session = isLocal(ctx) ? pulseSessionOf(callerEnv(), ctx.ruleScope?.harness ?? null) : null;
   const agent = ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
   const dir = ctx.ruleScope?.workspaceDir ?? null;
@@ -321,20 +315,20 @@ async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>)
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);
   const configPath = { configPath: ctx.configPath ?? defaultConfigPath() };
-  const calls = await openPulse().call();
+  const { pulseRead, pulseWrite } = await openPulse().call();
   if (op === "read")
-    return calls.pulseRead(
-      { caller: callerOf(ctx, calls), ...configPath, view: await pulseViewOperations() },
+    return pulseRead(
+      { caller: await callerOf(ctx), ...configPath, view: await pulseViewOperations() },
       readInput(args),
     );
   const input = writeInput(args);
   const relay = await transcriptFor(ctx, input);
-  const caller = callerOf(ctx, calls);
+  const caller = await callerOf(ctx);
   // A relayed display name is the one change that writes a setting.
   const settings = (input.changes ?? []).some((c) => c.action === "name")
     ? { settings: await pulseSettingsOperations({ vault: contextVault(ctx), ...configPath }) }
     : {};
-  return calls.pulseWrite(
+  return pulseWrite(
     {
       caller: relay === undefined ? caller : { ...caller, transcript: relay.transcript },
       ...(relay?.quotes !== undefined ? { quotes: relay.quotes } : {}),
