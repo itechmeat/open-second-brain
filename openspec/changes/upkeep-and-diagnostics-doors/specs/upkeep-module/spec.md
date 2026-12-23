@@ -46,12 +46,17 @@ The door `src/core/upkeep/index.ts` SHALL export the value `openUpkeep` and type
 
 ### Requirement: Host values come from the caller
 
-The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a host file, start a program, or read the environment, the home folder or the working directory of the process. No function SHALL fall back to a default configuration when its caller gave none; the value SHALL be required. The one exception is `isPayloadRemotelyReadable`, which takes no configuration path: it locates the payloads by the default configuration, as the payload registry that serves the read does, so the decision and the read look at the same place.
+The configuration path, the platform folders, the device, the agent and the served vault SHALL arrive from the caller. No file of the module SHALL import a value of a host file, start a program, or read the environment, the home folder or the working directory of the process. No function SHALL fall back to a default configuration when its caller gave none; the value SHALL be required.
 
 #### Scenario: The watchdog
 
 - **WHEN** the watchdog runs with a configuration that places the search index elsewhere
 - **THEN** it looks at that place and not at the one of the default configuration
+
+#### Scenario: The one read by the default configuration
+
+- **WHEN** `isPayloadRemotelyReadable`, which takes no configuration path, decides about a payload
+- **THEN** it locates the payload by the default configuration, as the payload registry that serves the read does
 
 #### Scenario: A process started in the module
 
