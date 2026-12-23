@@ -82,10 +82,10 @@ import {
   isInBrainLane,
   isUnderBrainRoot,
 } from "../../paths.ts";
-import { requireNextStep } from "../../next-step.ts";
 import { loadBrainConfig } from "../config-exports.ts";
 import { brainSettingsFromStore } from "../load.ts";
 import type { PolicyReadMemo } from "../read-memo.ts";
+import { DIAGNOSTIC_SIGNALS } from "../signals/registry.ts";
 import { stampKey } from "../../../fs/index.ts";
 import { realVaultRelative, toPosix } from "../../../path-safety.ts";
 import { normaliseWriteBindingPrefix, writeBindingPrefixCovers } from "./prefix.ts";
@@ -103,9 +103,22 @@ export const WRITE_BINDING_REFUSED_CODE = "write-binding-refused";
  * Resolved at module scope on purpose. A refusal whose value is telling
  * the operator where to look is meaningless without its exit, so an
  * unregistered code is registry drift and fails at import rather than
- * inside the very refusal it was meant to explain (see `next-step.ts`).
+ * inside the very refusal it was meant to explain. The text is the one
+ * `next-step.ts` gives for any unregistered code; this module reads the
+ * registry of its own module and does not import that reader.
  */
-const REFUSED_EXIT = requireNextStep(WRITE_BINDING_REFUSED_CODE).nextCommand;
+const REFUSED_EXIT = registeredExit(WRITE_BINDING_REFUSED_CODE);
+
+function registeredExit(code: string): string {
+  const signal = DIAGNOSTIC_SIGNALS.get(code);
+  if (signal === undefined) {
+    throw new Error(
+      `no diagnostic signal is registered for code ${JSON.stringify(code)}; ` +
+        "add an entry to DIAGNOSTIC_SIGNALS naming the command that resolves it",
+    );
+  }
+  return signal.nextCommand;
+}
 
 /** The declared binding in force for one vault. Never empty when present. */
 export interface WriteBinding {
