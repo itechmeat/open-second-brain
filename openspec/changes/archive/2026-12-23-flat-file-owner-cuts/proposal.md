@@ -10,7 +10,7 @@
 2. The inventory of snapshot files leaves `src/core/brain/manifest.ts` for the unit of snapshots.
 3. Every input that is handed over is required. A caller that forgets it is refused by name and never gets a quiet default.
 
-No answer, no stored byte and no message changes. The command `o2b brain event-trace` reads unfiltered today; it stays so and now says so by name.
+No answer and no stored byte changes, and one message differs in one character: the error of a missing template of the operating manual now has a hyphen where it had a longer dash. The command `o2b brain event-trace` reads unfiltered today; it stays so and now says so by name.
 
 ## Capabilities
 
