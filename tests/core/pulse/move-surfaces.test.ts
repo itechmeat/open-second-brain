@@ -1,3 +1,4 @@
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Listings, session block, compact answer, board document and trigger
@@ -108,7 +109,7 @@ describe("listings, board document, notifications and trigger after a move", () 
       writePulseProjectName(store, "beta-app", "Beta Service", {
         vault: null,
         agent: "owner",
-        forgetDreamOwnerCheck: () => {},
+        settings: PULSE_SETTINGS,
         configPath: defaultConfigPath(),
       }),
     );

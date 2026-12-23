@@ -21,6 +21,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_CHILD_ROLE, SESSION_ROLE_ENV } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   pulseRead,
   pulseWrite,
@@ -50,7 +51,10 @@ import {
 import { withChangeText } from "./fixtures/change-text.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 const stores: TestStore[] = [];
@@ -438,7 +442,14 @@ function documentBoard(prefix: string) {
     owner: (input: PulseWriteInput) => run(owner, input),
     async send(): Promise<Document[]> {
       hold();
-      expect(await runPulseDispatcher(handle, { configPath: config, now: Date.now })).toBe(0);
+      expect(
+        await runPulseDispatcher(handle, {
+          configPath: config,
+          now: Date.now,
+          host: pulseDispatcherHost(),
+          settings: PULSE_HOST_FACTS,
+        }),
+      ).toBe(0);
       const calls = commandCalls(out) as unknown as Document[];
       const fresh = calls.slice(sent);
       sent = calls.length;

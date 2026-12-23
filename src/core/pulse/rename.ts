@@ -8,7 +8,7 @@
  * agent renames its own project through a `rename` change: with `quote`
  * it relays the owner's request, and the server finds the quote in an
  * owner's turn of the calling session by the check the task board applies
- * to a relayed request (`locateQuote`, then `checkCaptureQuote` on the
+ * to a relayed request (`locateQuote`, then `checkTurnsQuote` on the
  * turn it stands in: at least two words, no board identity, a turn the
  * owner wrote, not one the host, a model or a sub-agent wrote into the
  * user's role), with the letters standing as a word of their own in the
@@ -40,11 +40,7 @@ import { join } from "node:path";
 import { CLAUDE_CODE_SESSION_ENV } from "../text/index.ts";
 import type { SessionHost } from "../paths/index.ts";
 import type { SessionIntakeSource, SessionTurnsRead } from "../board/index.ts";
-import { checkTurnsQuote as checkCaptureQuote } from "../board/intake.ts";
 import { claudeSessionRootsSetting } from "../paths/index.ts";
-import { locateQuote, readSessionTurns } from "../board/provenance.ts";
-import { discoverConfig } from "../config.ts";
-import { resolveSessionRootsFor, SESSION_RUNTIME_ID } from "../runtime/host-facts.ts";
 import {
   PULSE_OUTSIDE_GROUP,
   PULSE_QUOTE_MAX,
@@ -52,10 +48,13 @@ import {
   type PulseAuthority,
 } from "./constants.ts";
 import type { PulseFold } from "./fold.ts";
+import type { PulseHostFacts } from "./host-facts.ts";
 import type { ChangeRefusal, PlannedRecord, PulseChangeInput } from "./outcomes.ts";
 import { ownerRenameCommand } from "./owner-command.ts";
 import type { FoldedProject } from "./projects.ts";
+import type { PulseQuoteOperations } from "./quote-operations.ts";
 import { isPulseLetters } from "./records.ts";
+import { requireMembers, rethrowMissingOperation } from "./view-operations.ts";
 
 export type { SessionTurnsRead };
 
@@ -80,20 +79,23 @@ export async function readCallerTranscript(input: {
   readonly home: string;
   readonly configPath?: string;
   readonly sessions: SessionHost;
+  readonly quotes: Pick<PulseQuoteOperations, "readSessionTurns">;
+  readonly host: Pick<PulseHostFacts, "config" | "claudeSessionRoots">;
 }): Promise<SessionTurnsRead | null> {
+  requireMembers("readCallerTranscript", input, ["env", "home", "sessions"]);
+  requireMembers("readCallerTranscript", input.sessions, ["detectAdapterFromHead"]);
+  requireMembers("readCallerTranscript", input.quotes, ["readSessionTurns"]);
+  requireMembers("readCallerTranscript", input.host, ["config", "claudeSessionRoots"]);
   if (input.harness !== "claude-code") return null;
   const id = input.env[CLAUDE_CODE_SESSION_ENV]?.trim() ?? "";
   if (!SESSION_FILE_ID_RE.test(id)) return null;
-  const roots = resolveSessionRootsFor(SESSION_RUNTIME_ID.claudeCode, {
+  const roots = await input.host.claudeSessionRoots({
     home: input.home,
     env: input.env,
-    claudeSessionRoots: extraSessionRoots(input.env, input.configPath),
+    claudeSessionRoots: extraSessionRoots(input.env, input.configPath, input.host),
   });
-  const path = sessionLogPath(
-    roots.map((root) => root.path),
-    `${id}.jsonl`,
-  );
-  return path === null ? null : await readSessionTurns(path, input.sessions);
+  const path = sessionLogPath(roots, `${id}.jsonl`);
+  return path === null ? null : await input.quotes.readSessionTurns(path, input.sessions);
 }
 
 /**
@@ -105,10 +107,12 @@ export async function readCallerTranscript(input: {
 function extraSessionRoots(
   env: Readonly<Record<string, string | undefined>>,
   configPath: string | undefined,
+  host: Pick<PulseHostFacts, "config">,
 ): ReadonlyArray<string> {
   try {
-    return claudeSessionRootsSetting(discoverConfig(configPath).data, env).roots;
-  } catch {
+    return claudeSessionRootsSetting(host.config(configPath).data, env).roots;
+  } catch (err) {
+    rethrowMissingOperation(err);
     return claudeSessionRootsSetting({}, env).roots;
   }
 }
@@ -134,6 +138,15 @@ function sessionLogPath(roots: ReadonlyArray<string>, name: string): string | nu
   return null;
 }
 
+/** Refuse, by name, a transcript that comes without the operations its quotes are checked with. */
+export function requirePulseQuoteOperations(
+  operation: string,
+  quotes: PulseQuoteOperations | undefined,
+): PulseQuoteOperations {
+  requireMembers(operation, quotes, ["locateQuote", "checkTurnsQuote"]);
+  return quotes!;
+}
+
 /**
  * The owner's turns of `transcript` that `quote` stands in, by the task
  * board's check of a relayed request, newest first, as the owner typed
@@ -145,6 +158,7 @@ function sessionLogPath(roots: ReadonlyArray<string>, name: string): string | nu
 export function ownerQuoteTurns(
   quote: string,
   transcript: SessionTurnsRead | null | undefined,
+  operations: PulseQuoteOperations | undefined,
 ): { readonly problem: string } | { readonly turns: ReadonlyArray<string> } {
   if (transcript === null || transcript === undefined) {
     return {
@@ -153,6 +167,10 @@ export function ownerQuoteTurns(
         "found; only the owner's command o2b brain pulse rename renames here",
     };
   }
+  const { locateQuote, checkTurnsQuote } = requirePulseQuoteOperations(
+    "ownerQuoteTurns",
+    operations,
+  );
   const source: SessionIntakeSource = {
     kind: "session",
     session: "",
@@ -164,7 +182,7 @@ export function ownerQuoteTurns(
   const turns: string[] = [];
   for (const turn of transcript.turns.toReversed()) {
     if (turn.role !== "user" || locateQuote(quote, turn.text) === null) continue;
-    const checked = checkCaptureQuote({ quote, turn: turn.index, role: "user" }, source, "mcp");
+    const checked = checkTurnsQuote({ quote, turn: turn.index, role: "user" }, source, "mcp");
     if ("quote" in checked) turns.push(turn.text);
     else first ??= checked.message;
   }
@@ -180,8 +198,9 @@ export function ownerQuoteTurns(
 export function ownerQuoteProblem(
   quote: string,
   transcript: SessionTurnsRead | null | undefined,
+  operations: PulseQuoteOperations | undefined,
 ): string | null {
-  const found = ownerQuoteTurns(quote, transcript);
+  const found = ownerQuoteTurns(quote, transcript, operations);
   return "problem" in found ? found.problem : null;
 }
 
@@ -222,6 +241,7 @@ export function planRename(
     readonly group: string | null;
     readonly authority: PulseAuthority;
     readonly transcript?: SessionTurnsRead | null;
+    readonly quotes?: PulseQuoteOperations;
   },
   change: PulseChangeInput,
   index: number,
@@ -294,7 +314,7 @@ export function planRename(
   }
   if (agent && quote !== null) {
     const cmd = ownerRenameCommand(project.letters, letters);
-    const found = ownerQuoteTurns(quote, ctx.transcript);
+    const found = ownerQuoteTurns(quote, ctx.transcript, ctx.quotes);
     if ("problem" in found) {
       return refuse("quote", `${found.problem}; ${OWN_RENAME_HINT}. Owner command: ${cmd}`, cmd);
     }

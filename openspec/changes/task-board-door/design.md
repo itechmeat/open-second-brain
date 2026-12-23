@@ -261,8 +261,9 @@ The door is admitted by rule D6. `open.ts`, `board-store.ts` and `board-dream-wo
 | `dreamLogs` | `dream-reads.ts`: `readBoardDreamLogs` | `brain dream`, `dream run`, `brain_dream`, the lane |
 | `session` | `session-block.ts`: `boardSessionBlock`, `boardSessionStore`, `sessionBoardSource`; `quiet-notice-day.ts`: `recordQuietNoticeDay` | the session hook |
 | `settings` | `machine-settings.ts`: `boardMachineSettings` | `brain pulse open` |
+| `quotes` | `intake.ts`: `checkTurnsQuote`; `provenance.ts`: `locateQuote`, `readSessionTurns` | the pulse board's check of the owner's quoted words, handed over by `src/core/maintenance/pulse-operations.ts` |
 
-A group exists only for a caller that moves now. The briefs, the pulse board, the view and the pages get theirs when their own modules are declared, as stated additions. An asynchronous handler awaits its groups before its first read and passes members down; the session hook awaits `session` and `project` inside the guard that surrounds the block today. One synchronous function becomes asynchronous, `buildBoard` of the session hook, whose caller is asynchronous already. `brain pulse open` loads the door at the point of use, so that `brain pulse show` does not load it. `recordNoticeDelivered` stays synchronous and receives the member that keeps the day.
+A group exists only for a caller that moves now. The briefs, the view and the pages get theirs when their own modules are declared, as stated additions. An asynchronous handler awaits its groups before its first read and passes members down; the session hook awaits `session` and `project` inside the guard that surrounds the block today. One synchronous function becomes asynchronous, `buildBoard` of the session hook, whose caller is asynchronous already. `brain pulse open` loads the door at the point of use, so that `brain pulse show` does not load it. `recordNoticeDelivered` stays synchronous and receives the member that keeps the day.
 
 **Recorded edges.** An importer that does not move keeps its edge with one disposition of `docs/module-graduation.md`. Type imports move to the door in every case.
 
@@ -273,7 +274,7 @@ A group exists only for a caller that moves now. The briefs, the pulse board, th
 | `board-check.ts`, `dream-queue-check.ts` of the doctor | Synchronous checks | 3 |
 | `dream-pass-steps.ts` | The step of a synchronous pass | 3 |
 | `board-dream-work.ts` of upkeep | The registration at load, for every surface that reads the queue | 3 |
-| `rename.ts` of the pulse board; seven files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
+| Seven files of `src/core/view/`; `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of undeclared modules | 3 |
 | `store-partition.ts` of the commands | The door would pass the base of its load | 3 |
 | `session-lifecycle.ts` | Synchronous, and two files more would pass the base of `session-capture` | 3 |
 
@@ -293,6 +294,8 @@ Layer `domain`, tier 1, level declared. `allow` and `exceptions` are the lines t
 | `readTopics`, `readTopicsOf`, `topicBodyRejection`, `topicsUnreadable`, `writeTopicEvents` | `BoardActionContext.topics` and the options of `completeItem` | the command and the tool, through the groups `reads` and `writes` |
 
 An entry refuses a missing one by name before its first read, and so does a work operation whose queue was made without them. The dream does not know the types of the topics, which lie above it: the member of its queue is opaque, and the operation checks it by name. The capture of a session needs only the look at the store, which `boardStoreLook` gives without the topics. The instructions of the server are built synchronously, so the server hands them the source. One fold of the records of a read serves the cards and the topics; a record of another kind changes nothing in it, so the filter by kind that two callers applied first is gone.
+
+**The pulse board.** It is declared in the same pull request, so its edge from `rename.ts` cannot be recorded. It takes the three functions of the group `quotes` as a value; what counts as the owner's words is decided by the same code.
 
 **The remainder of storage.** Three rows of `docs/module-store-remainder.md` name the board: its setting names, `partition-leave.ts`, and the page paths in `store-paths.ts`. They stay; a leave of the partition must work without loading the board.
 

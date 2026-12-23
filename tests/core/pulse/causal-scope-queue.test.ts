@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_TRIGGER_SCHEMA } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import { pulseWrite, type PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import { resolveSpelling } from "../../../src/core/pulse/resolver.ts";
 import {
@@ -44,7 +45,10 @@ import { putRecords, type Machine } from "./fixtures/machines.ts";
 import { repoProject } from "./fixtures/project.ts";
 import { projectRec, raiseRec, ref, transitionRec } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const stores: TestStore[] = [];
 afterEach(() => {
@@ -150,7 +154,12 @@ describe("the queue the dispatcher sends (change pulse-causal-scope)", () => {
   }
 
   const dispatch = (): Promise<number> =>
-    runPulseDispatcher(handle, { configPath: config, now: Date.now });
+    runPulseDispatcher(handle, {
+      configPath: config,
+      now: Date.now,
+      host: pulseDispatcherHost(),
+      settings: PULSE_HOST_FACTS,
+    });
 
   test("a queue an earlier release left with 53 renamed changes of one rename is sent as one project change", async () => {
     // A snapshot of the board, which the delivery reads.

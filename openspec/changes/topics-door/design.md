@@ -316,7 +316,6 @@ A group exists when a consumer of this change uses it. The groups `fold`, `reads
 | Importers | Values |
 | --- | --- |
 | 14 files of `src/core/view/` | the same, the held records and `runTopicShow` |
-| `src/core/pulse/snapshot.ts` | `foldViewWriter` |
 | 3 files of `src/core/repairs/` | constants and the fold |
 | `heads.ts`, `topic-tail.ts` and `store-status.ts` of `src/core/delivery/` | constants, the outcome of the last planning |
 | `src/core/brain/doctor/review-obligation-check.ts` | the titles of decisions |

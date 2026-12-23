@@ -22,9 +22,7 @@ import { assertVaultIdentityForWrite } from "../../../src/core/brain/vault-ident
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
-import { adoptPulseGroup } from "../../../src/core/pulse/adopt.ts";
-import { pulseWrite, type PulseCaller } from "../../../src/core/pulse/handler.ts";
-import { movePulseItem } from "../../../src/core/pulse/move.ts";
+import { openPulse, type PulseCaller } from "../../../src/core/pulse/index.ts";
 import { readBackoffs } from "../../../src/core/repairs/local-state.ts";
 import { REPAIR_RULES } from "../../../src/core/repairs/registry.ts";
 import { runRepairs } from "../../../src/core/repairs/runner.ts";
@@ -51,6 +49,7 @@ import { version } from "../repairs/fixtures/rule-subjects-follow-rules.ts";
 import { append, repairsOn } from "../repairs/helpers.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 
+const { adoptPulseGroup, movePulseItem, pulseWrite } = await openPulse().groups("call", "owner");
 const { classifyRules } = await openRules().groups("subjects");
 const { tombstone } = await openRules().lifecycle();
 

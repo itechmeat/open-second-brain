@@ -5,6 +5,10 @@
  *
  *  - The watch service's renumbers go to the store the service holds, also
  *    once the machine config names another one.
+ *  - A service whose machine config is switched to another brain takes over
+ *    neither its token, nor its view folder, nor its change command: the
+ *    web page closes and the Markdown page waits until the config names
+ *    the service's own brain again.
  *  - A renumber a frozen store refuses waits: the check goes on, the page
  *    file and the web page follow the board, the log names the reason once
  *    for each freeze, and the first check after the freeze appends it.
@@ -12,6 +16,7 @@
  *    is written to either partition, since the board reads `shared` only
  *    and a private operation writes nothing there.
  */
+import { PULSE_SETTINGS } from "../../helpers/pulse-settings.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appendFileSync,
@@ -32,7 +37,13 @@ import {
   recordMigrationGateProgress,
   releaseMigrationGate,
 } from "../../../src/core/migration-gate.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
+import { heldCommandSettings } from "../../../src/core/pages/pulse/watch-state.ts";
+import { openPulse } from "../../../src/core/pulse/index.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import {
   runWatchTick,
   startPulseWatch,
@@ -68,6 +79,7 @@ import type { TestStore } from "../../helpers/test-store.ts";
 import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { withChangeText } from "./fixtures/change-text.ts";
+import { viewWith } from "./fixtures/host-record.ts";
 import {
   deliver,
   foldOn,
@@ -187,7 +199,11 @@ describe("the renumbers of the watch service", () => {
     const summary = "Arrived after the edit";
     const item = claimAndItem({ at: Date.now(), device: "dev-b", project: "zy", summary });
     putRecords(a.machine, item.records);
-    expect(await until(() => (a.page() ?? "").includes(summary))).toBe(true);
+    // The checks go on over the brain it holds; its page waits, since the config names another one.
+    const { readPulseSnapshot } = await openPulse().groups("board");
+    const checked = () => JSON.stringify(readPulseSnapshot(a.store)).includes(summary);
+    expect(await until(checked)).toBe(true);
+    expect(a.page() ?? "").not.toContain(summary);
     expect(recordsOfKind(a.machine, PULSE_RENUMBER_KIND)).toEqual([]);
     unfreezeVaultFile(vault);
     expect(await until(() => a.log().some((line) => line.includes("renumbered ")))).toBe(true);
@@ -276,6 +292,169 @@ function displacedKeepingPages() {
     });
   return { a, vault, check };
 }
+
+const TOKEN_A = "token-of-brain-a-1234";
+const TOKEN_B = "token-of-brain-b-5678";
+
+describe("a running watch service whose machine config is switched to another brain", () => {
+  /** A machine config with a view folder, a store, a vault and a token of its own. */
+  interface Brain {
+    readonly machine: Machine;
+    readonly text: string;
+    readonly view: string;
+    readonly vault: string;
+  }
+
+  function brainOf(dir: string, machine: Machine, token: string, store = machine): Brain {
+    const [view, vault] = [join(dir, "view"), join(dir, "vault")];
+    for (const folder of [view, vault]) mkdirSync(folder, { recursive: true });
+    const text =
+      `agent_name: watch-agent\nstore_root: '${store.root}'\nvault: '${vault}'\n` +
+      `view_target: '${view}'\npulse_web_token: '${token}'\npulse_watch_interval_s: '5'\n`;
+    return { machine, text, view, vault };
+  }
+
+  /** The service of brain a, whose config file is then written by `write`. */
+  async function running(second: "store" | "vault") {
+    const a = watchedMachine(stores, mkTemp, "dev-a", { writer: true });
+    const [other, sender] = machines(stores, "dev-a", "dev-c") as [Machine, Machine];
+    raiseOn(a.machine, caller, "Only on a");
+    raiseOn(other, caller, "Only on b");
+    const brainA = brainOf(mkTemp("o2b-pulse-brain-a-"), a.machine, TOKEN_A);
+    const brainB = brainOf(
+      mkTemp("o2b-pulse-brain-b-"),
+      other,
+      TOKEN_B,
+      second === "store" ? other : a.machine,
+    );
+    const port = rememberFreePort(a.store);
+    leave.push(enterMachine(a));
+    delete process.env[STORE_ROOT_ENV];
+    writeFileSync(a.config, brainA.text);
+    const clock = new TestClock();
+    const started = await startPulseWatch(a.store, {
+      view: PULSE_VIEW_OPERATIONS,
+      configPath: a.config,
+      clock,
+    });
+    if (started.kind !== "started") throw new Error("the service did not start");
+    services.push(started.service);
+    /** The status a reader with `token` gets, 0 when nothing listens. */
+    const status = async (token: string): Promise<number> => {
+      try {
+        const res = await fetch(`http://127.0.0.1:${port}/board.json`, {
+          headers: { authorization: `Bearer ${token}` },
+        });
+        await res.arrayBuffer();
+        return res.status;
+      } catch {
+        return 0;
+      }
+    };
+    const checks = async (): Promise<void> => {
+      const from = clock.sleeps.length;
+      expect(await until(() => clock.sleeps.length > from + 3)).toBe(true);
+    };
+    /** A record of brain a another machine wrote arrives by sync. */
+    const arrive = (summary: string): void => {
+      raiseOn(sender, caller, summary);
+      deliver(sender, a.machine);
+    };
+    return { a, arrive, brainA, brainB, service: started.service, status, checks };
+  }
+
+  for (const second of ["store", "vault"] as const) {
+    test(`stops publishing while the config names another ${second}, says why, and goes on after`, async () => {
+      const w = await running(second);
+      expect(await w.status(TOKEN_A)).toBe(200);
+      expect(await w.status(TOKEN_B)).not.toBe(200);
+      expect(readFileSync(join(w.brainA.view, VIEW_PULSE_PAGE), "utf8")).toContain("Only on a");
+
+      writeFileSync(w.a.config, w.brainB.text);
+      await w.checks();
+      w.arrive("Later on a");
+      await w.checks();
+      expect({
+        "with the token of a": await w.status(TOKEN_A),
+        "with the token of b": await w.status(TOKEN_B),
+        "in the view folder of b": readdirSync(w.brainB.view),
+      }).toEqual({
+        "with the token of a": 0,
+        "with the token of b": 0,
+        "in the view folder of b": [],
+      });
+      expect(w.service.web.message).toContain(
+        second === "store" ? w.brainB.machine.root : w.brainB.vault,
+      );
+      expect(w.a.log().filter((line) => line.includes("no longer names the brain"))).toHaveLength(
+        1,
+      );
+
+      writeFileSync(w.a.config, w.brainA.text);
+      expect(await until(() => w.service.web.state === "running")).toBe(true);
+      expect(await w.status(TOKEN_A)).toBe(200);
+      expect(await w.status(TOKEN_B)).not.toBe(200);
+      const page = () => readFileSync(join(w.brainA.view, VIEW_PULSE_PAGE), "utf8");
+      expect(await until(() => page().includes("Later on a"))).toBe(true);
+      expect(readdirSync(w.brainB.view)).toEqual([]);
+    });
+  }
+});
+
+test("the change command of another brain gets nothing from the queue of this one", async () => {
+  const a = watchedMachine(stores, mkTemp, "dev-a");
+  const [b] = machines(stores, "dev-b") as [Machine];
+  leave.push(enterMachine(a));
+  delete process.env[STORE_ROOT_ENV];
+  const config = (root: string, command: string): void =>
+    writeFileSync(
+      a.config,
+      `agent_name: watch-agent\nstore_root: '${root}'\npulse_command: '${command}'\n` +
+        "pulse_command_window_ms: '0'\n",
+    );
+  config(a.machine.root, "command-of-a");
+  const view = viewWith();
+  const { refreshPulse, runPulseDispatcher } = await openPulse().groups("board", "dispatch");
+  const refresh = () => refreshPulse(a.store, { view, now: Date.now, configPath: a.config });
+  const raise = (summary: string): void => {
+    pulseWrite(
+      { view, caller, configPath: a.config },
+      withChangeText({ changes: [{ action: "raise", kind: "notice", summary }] }),
+    );
+  };
+  raise("The baseline");
+  raise("Queued on a");
+  refresh();
+  const commands: string[] = [];
+  const dispatch = () =>
+    runPulseDispatcher(a.store, {
+      now: Date.now,
+      configPath: a.config,
+      settings: heldCommandSettings(PULSE_HOST_FACTS, { store: a.store, vault: null }),
+      host: {
+        ...pulseDispatcherHost(),
+        runCommand: async ({ command }) => {
+          commands.push(command);
+          return {
+            status: 0,
+            signal: null,
+            timedOut: false,
+            error: null,
+            truncated: false,
+            stdout: "",
+            stderr: "",
+            stopFailure: null,
+          };
+        },
+      },
+    });
+  config(b.root, "command-of-b");
+  await dispatch();
+  expect(commands).toEqual([]);
+  config(a.machine.root, "command-of-a");
+  await dispatch();
+  expect(commands).toEqual(["command-of-a"]);
+});
 
 /** A store-only machine that writes the page and holds a displaced item. */
 interface Displaced {
@@ -462,7 +641,7 @@ describe("a board write inside a private operation", () => {
       vault: null,
       configPath: a.config,
       agent: "owner",
-      forgetDreamOwnerCheck: () => undefined,
+      settings: PULSE_SETTINGS,
     };
     const ctx = { configPath: a.config, agent: "owner", view: PULSE_VIEW_OPERATIONS };
     expect({

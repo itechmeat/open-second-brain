@@ -119,7 +119,9 @@ function storeInUse(configPath: string | undefined): StoreHandle | null {
 
 /** One render pass for `options.trigger`; `null` when the store is not in use here. */
 export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null {
-  const pulse = requirePulseViewOperations(options.pulse, "runAutoViewPass");
+  const pulse = requirePulseViewOperations(options.pulse, "runAutoViewPass", {
+    view: ["servedAddress", "outdatedServers"],
+  });
   if (
     options.trigger !== "session-start" &&
     (options.boardPage as BoardPageStep | null | undefined) === undefined

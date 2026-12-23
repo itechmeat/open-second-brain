@@ -55,6 +55,7 @@
  * exit code.
  */
 
+import { MissingOperationError } from "../core/paths/index.ts";
 import { parseFlags } from "./argparse.ts";
 import { constants, closeSync, fchmodSync, fstatSync, lstatSync, openSync } from "node:fs";
 import {
@@ -284,16 +285,17 @@ async function cliLinksStep(): Promise<CliLinksReport> {
  */
 async function startWatchAgain(configPath: string): Promise<number | null> {
   try {
-    const { openPulseStore } = await import("../core/pulse/handler.ts");
+    const { openPulseStore } = await (await import("../core/pulse/index.ts")).openPulse().call();
     const { spawnPulseWatch } = await import("../core/pages/pulse/watch.ts");
     const { PULSE_VIEW_OPERATIONS } = await import("../core/maintenance/pulse-operations.ts");
-    const opened = openPulseStore(configPath);
+    const opened = openPulseStore(configPath, PULSE_VIEW_OPERATIONS.host);
     if (opened.store === null) return null;
     // As the shared process that ran it, whatever this shell's switch says.
     return spawnPulseWatch(opened.store, configPath, PULSE_VIEW_OPERATIONS.launch, {
       shared: true,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof MissingOperationError) process.stderr.write(`warning: ${err.message}\n`);
     return null;
   }
 }

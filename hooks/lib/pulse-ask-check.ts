@@ -126,11 +126,16 @@ import { defaultConfigPath } from "../../src/core/config.ts";
  * most once (`stop_hook_active`). Never throws.
  */
 
+import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { sessionStamp } from "../../src/core/delivery/agent-context/session-identity.ts";
-import { resolvePulseAskCheckEnabled } from "../../src/core/config.ts";
-import { decisionModelModeFor } from "../../src/core/decision-model/config.ts";
+import {
+  discoverConfig,
+  readDeviceId,
+  resolvePulseAskCheckEnabled,
+} from "../../src/core/config.ts";
 import {
   askVerdictConfig,
+  askVerdictMode,
   askVerdictRequest,
   fencedLineMask,
   runAskVerdict,
@@ -142,7 +147,7 @@ import { detectHookRuntime, runsPulseToolWrite } from "./detect.ts";
 import { automatedRun } from "./automated-run.ts";
 import { resolveHookModelVault } from "./hook-vault.ts";
 import type { HookPayloadBase } from "./stdin.ts";
-import type { DecisionProvider } from "../../src/core/decision-model/contract.ts";
+import type { DecisionProvider } from "../../src/core/decision-model/index.ts";
 import type { ToolResult, TurnSignal } from "./transcript.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -681,8 +686,11 @@ export async function pulseAskVerdict(
       options.vault === undefined && options.vaultUnexaminable === undefined
         ? resolveHookModelVault(configPath)
         : { vault: options.vault ?? null, examinable: options.vaultUnexaminable !== true };
+    const model = (await import("../../src/core/decision-model/index.ts")).openDecisionModel();
+    const settings = await model.groups("config", "thresholds");
     const config = examinable
       ? askVerdictConfig(
+          { ...settings, discoverConfig },
           configPath ?? defaultConfigPath(),
           vault,
           restrictToOwner,
@@ -691,13 +699,13 @@ export async function pulseAskVerdict(
           hookResolveSecret,
         )
       : null;
-    const modelOn = config !== null && decisionModelModeFor(config, "pulse_ask") !== "off";
+    const modelOn = config !== null && askVerdictMode(settings, config) !== "off";
     if (questions.length === 0 && !modelOn) return null;
     const [{ openPulseStore }, { pulseSnapshotCurrent, readPulseSnapshot }] = await Promise.all([
       import("../../src/core/pulse/handler.ts"),
       import("../../src/core/pulse/snapshot.ts"),
     ]);
-    const store = openPulseStore(configPath).store;
+    const store = openPulseStore(configPath, { deviceId: readDeviceId }).store;
     if (store === null) return null;
     const snapshot = readPulseSnapshot(store);
     if (snapshot === null) return null;
@@ -740,7 +748,9 @@ export async function pulseAskVerdict(
     // Only now, with the model to be asked, is the text prepared, as the
     // request prepares it (`askVerdictRequest`): nothing of it means no
     // request.
+    const operations = { ...settings, ...(await model.groups("run", "questions")) };
     const prepared = askVerdictRequest(
+      operations,
       message,
       turn?.userPrompt ?? null,
       restrictToOwner,
@@ -756,7 +766,7 @@ export async function pulseAskVerdict(
     const verdict =
       options.verdict ??
       ((request) =>
-        runAskVerdict(config, {
+        runAskVerdict(operations, config, {
           ...request,
           ...(options.provider !== undefined ? { provider: options.provider } : {}),
         }));
@@ -768,7 +778,11 @@ export async function pulseAskVerdict(
     });
     if (answer !== "waiting") return null;
     return { text: pulseAskText([last], "model"), source: "model" };
-  } catch {
+  } catch (err) {
+    // The composer of the board is not loaded here, so the member is named in place.
+    if (err instanceof MissingOperationError) {
+      process.stderr.write(`the pulse ask check: ${err.message}\n`);
+    }
     return null;
   }
 }

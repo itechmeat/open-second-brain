@@ -1162,7 +1162,7 @@ export const WORKER_SPAWN_SITES: Readonly<Record<string, SpawnSite>> = Object.fr
   },
   // Runs the operator's change command in a process group of its own,
   // awaited and stopped with what it started at its time limit (design D7).
-  "src/core/pulse/trigger-run.ts": {
+  "src/core/runtime/pulse-command.ts": {
     calls: 1,
     starts: ["pulse change command (the operator's own)"],
   },

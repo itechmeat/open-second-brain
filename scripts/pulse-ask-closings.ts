@@ -31,8 +31,9 @@ import { resolveNamedSecret } from "../src/core/brain/secrets/index.ts";
  * resolves), `--min-recall <0..1>` (default 1), `--max-fp <0..1>`
  * (default 0.05).
  */
-import { resolveVault } from "../src/core/config.ts";
+import { discoverConfig, resolveVault } from "../src/core/config.ts";
 import { decisionTokenImpactSource } from "../src/core/decision-model/contract.ts";
+import { openDecisionModel } from "../src/core/decision-model/index.ts";
 import { prepareAskProse } from "../src/core/pulse/ask-prose.ts";
 import { askVerdictConfig, askVerdictMode, judgeAnswer } from "../src/core/pulse/ask-verdict.ts";
 import { lookAtDirectory } from "../src/core/vault-unexaminable.ts";
@@ -62,7 +63,9 @@ if (vault !== null && lookAtDirectory(vault) !== "present") {
   );
   process.exit(2);
 }
+const model = await openDecisionModel().groups("config", "thresholds", "run", "questions");
 const cfg = askVerdictConfig(
+  { ...model, discoverConfig },
   config,
   vault,
   restrictToOwner,
@@ -76,7 +79,7 @@ if (cfg === null || cfg.status !== "active") {
   );
   process.exit(2);
 }
-const mode = askVerdictMode(cfg);
+const mode = askVerdictMode(model, cfg);
 if (mode !== "enforce") {
   console.error(
     `The pulse_ask use runs in ${mode} on this machine, so no verdict could be measured: ` +
@@ -103,7 +106,7 @@ async function verdicts(cases: ReadonlyArray<ClosingCase>): Promise<Map<string, 
     // The hook's own preparation and time limit (`judgeAnswer`), so the
     // rate measured here is the rate of the Stop hook.
     // oxlint-disable-next-line no-await-in-loop -- one request at a time, as the hook sends them
-    const verdict = await judgeAnswer(cfg, c.closing, c.prompt ?? null, {
+    const verdict = await judgeAnswer(model, cfg, c.closing, c.prompt ?? null, {
       protectToOwner: restrictToOwner,
       env: process.env,
       resolveSecret: resolveNamedSecret,

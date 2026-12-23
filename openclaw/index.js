@@ -11839,7 +11839,7 @@ var init_process_alive = __esm(() => {
 
 // src/core/runtime/process-identity.ts
 import { spawnSync as spawnSync2 } from "node:child_process";
-import { readFileSync as readFileSync21 } from "node:fs";
+import { closeSync as closeSync16, openSync as openSync13, readFileSync as readFileSync21, readlinkSync as readlinkSync5, readSync as readSync9, statSync as statSync19 } from "node:fs";
 function linuxIdentity(pid) {
   const stat = readFileSync21(`/proc/${pid}/stat`, "utf8");
   const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
@@ -11932,7 +11932,7 @@ var QUERY_TIMEOUT_MS2 = 15000;
 
 // src/core/migration-gate.ts
 import { AsyncLocalStorage as AsyncLocalStorage3 } from "node:async_hooks";
-import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync6, statSync as statSync19, unlinkSync as unlinkSync10 } from "node:fs";
+import { mkdirSync as mkdirSync17, readFileSync as readFileSync22, realpathSync as realpathSync6, statSync as statSync20, unlinkSync as unlinkSync10 } from "node:fs";
 import { basename as basename14, dirname as dirname25, isAbsolute as isAbsolute9, join as join34, relative as relative11, resolve as resolve20, sep as sep8 } from "node:path";
 function gateRunKind(gate) {
   if (gate.run_id.startsWith("migrate-"))
@@ -12084,7 +12084,7 @@ function gateNamesCached(text, gate, vault) {
 function fsIdentity(path) {
   statCount++;
   try {
-    const stat = statSync19(path, { bigint: true, throwIfNoEntry: false });
+    const stat = statSync20(path, { bigint: true, throwIfNoEntry: false });
     return stat === undefined ? "missing" : `${stat.dev}:${stat.ino}`;
   } catch {
     return "unreadable";
@@ -12209,7 +12209,7 @@ var init_migration_gate = __esm(() => {
 });
 
 // src/core/brain/vault-identity.ts
-import { existsSync as existsSync8, readFileSync as readFileSync23, statSync as statSync20 } from "node:fs";
+import { existsSync as existsSync8, readFileSync as readFileSync23, statSync as statSync21 } from "node:fs";
 import { join as join35, resolve as resolve21 } from "node:path";
 function vaultIdentityPath(vault) {
   return ensureInsideVault(join35(vault, BRAIN_ROOT_REL, VAULT_IDENTITY_FILE), vault);
@@ -12240,7 +12240,7 @@ function currentVaultId(root) {
   const readAtMs = Date.now();
   let stat;
   try {
-    stat = statSync20(path, { bigint: true, throwIfNoEntry: false });
+    stat = statSync21(path, { bigint: true, throwIfNoEntry: false });
   } catch {
     stat = undefined;
   }
@@ -12797,9 +12797,9 @@ var init_wikilink = __esm(() => {
 });
 
 // src/core/fs-utils.ts
-import { statSync as statSync21 } from "node:fs";
+import { statSync as statSync22 } from "node:fs";
 function statOrAbsent(p) {
-  return statSync21(p, { throwIfNoEntry: false });
+  return statSync22(p, { throwIfNoEntry: false });
 }
 function isDir(p) {
   try {
@@ -13455,7 +13455,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash11 } from "node:crypto";
-import { closeSync as closeSync16, readFileSync as readFileSync25, readSync as readSync9, statSync as statSync22 } from "node:fs";
+import { closeSync as closeSync17, readFileSync as readFileSync25, readSync as readSync10, statSync as statSync23 } from "node:fs";
 import { join as join38, resolve as resolve23 } from "node:path";
 function ledgerPath2(root) {
   const key = createHash11("sha256").update(resolve23(root)).digest("hex").slice(0, 32);
@@ -13463,7 +13463,7 @@ function ledgerPath2(root) {
 }
 function stampOf3(path) {
   const observedAtMs = Date.now();
-  const stat = statSync22(path, { bigint: true, throwIfNoEntry: false });
+  const stat = statSync23(path, { bigint: true, throwIfNoEntry: false });
   return stat === undefined ? "absent" : stampKey(stat, observedAtMs);
 }
 function quarantineStamp(root) {
@@ -13489,7 +13489,7 @@ var init_shard_quarantine = __esm(() => {
 });
 
 // src/core/store/read/store-entities.ts
-import { lstatSync as lstatSync13, statSync as statSync23 } from "node:fs";
+import { lstatSync as lstatSync13, statSync as statSync24 } from "node:fs";
 function sharedCountersOf(history, privateIds) {
   const out = Object.fromEntries(PREFERENCE_COUNTER_FIELDS.map((name) => [name, 0]));
   for (const record of history) {
@@ -13545,7 +13545,7 @@ function fingerprintOf(store) {
 `);
 }
 function shardFileStamp(path) {
-  const s = statSync23(path, { bigint: true });
+  const s = statSync24(path, { bigint: true });
   const id = identityOfStats(s);
   const identity = id === null ? "no-identity" : `${id.dev}:${id.ino}`;
   return `${identity}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
@@ -13967,7 +13967,7 @@ var REPAIRS_DIR = "repairs", REQUIREMENTS_FILE = "requirements.json";
 var init_device_state_files = () => {};
 
 // src/core/store/requirement-gate.ts
-import { statSync as statSync24 } from "node:fs";
+import { statSync as statSync25 } from "node:fs";
 function readKeptRequirements(deviceStateDir) {
   const raw = readJsonObject(repairsPath(deviceStateDir, REQUIREMENTS_FILE));
   const list = raw?.["requirements"];
@@ -14011,7 +14011,7 @@ function assertKindsAllowed(deviceStateDir, inputs) {
   const path = repairsPath(deviceStateDir, REQUIREMENTS_FILE);
   let stamp;
   try {
-    const st = statSync24(path);
+    const st = statSync25(path);
     stamp = `${st.size}:${st.mtimeMs}`;
   } catch {
     return;
@@ -14067,7 +14067,7 @@ var init_requirement_gate = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync27, statSync as statSync25, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
+import { readFileSync as readFileSync27, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -14087,7 +14087,7 @@ function readHolder(path) {
   let text;
   let mtimeMs;
   try {
-    mtimeMs = statSync25(path).mtimeMs;
+    mtimeMs = statSync26(path).mtimeMs;
     text = readFileSync27(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
@@ -14470,7 +14470,7 @@ var init_protection_store = __esm(() => {
 
 // src/core/store/lane-fold-cache.ts
 import { createHash as createHash12 } from "node:crypto";
-import { statSync as statSync26 } from "node:fs";
+import { statSync as statSync27 } from "node:fs";
 function laneFoldIncomplete(fold) {
   return fold.unreadable.length > 0 || fold.pendingBlobs.some((blob) => blob.startsWith("private/"));
 }
@@ -14488,7 +14488,7 @@ function laneFingerprintOf(store, partitions) {
     for (const shard of listShards2(partitionDir2(store.root, partition), { stream: "events" })) {
       let stamp = "missing";
       try {
-        const stat = statSync26(shard.path);
+        const stat = statSync27(shard.path);
         stamp = `${stat.size}:${stat.mtimeMs}`;
       } catch {}
       parts.push(`${partition}/${shard.rel}=${stamp}`);
@@ -14775,7 +14775,7 @@ var init_memory_ids = __esm(() => {
 
 // src/core/brain/artifact-ref-resolve.ts
 import { isAbsolute as isAbsolute10, join as join41 } from "node:path";
-import { existsSync as existsSync9, statSync as statSync27 } from "node:fs";
+import { existsSync as existsSync9, statSync as statSync28 } from "node:fs";
 function laneShaped(bare) {
   if (bare.trim() === "" || /[\r\n]/.test(bare))
     return false;
@@ -14987,7 +14987,7 @@ function isVaultFile(vault, rel) {
   if (!pathIsInside(join41(vault, rel), vault))
     return false;
   try {
-    return statSync27(join41(vault, rel)).isFile();
+    return statSync28(join41(vault, rel)).isFile();
   } catch {
     return false;
   }
@@ -15066,7 +15066,7 @@ var init_private_region = __esm(() => {
 });
 
 // src/core/store/reference-privacy.ts
-import { existsSync as existsSync10, statSync as statSync28 } from "node:fs";
+import { existsSync as existsSync10, statSync as statSync29 } from "node:fs";
 import { resolve as resolve24 } from "node:path";
 function namesAPage(ref) {
   const trimmed = ref.trim();
@@ -15205,7 +15205,7 @@ import {
   readFileSync as readFileSync28,
   realpathSync as realpathSync7,
   renameSync as renameSync3,
-  statSync as statSync29
+  statSync as statSync30
 } from "node:fs";
 import { basename as basename17, dirname as dirname29, join as join42, resolve as resolve25 } from "node:path";
 function vaultBindingPath() {
@@ -15221,7 +15221,7 @@ function realPathOf2(vault) {
 function identityOf(vault) {
   const path = realPathOf2(vault);
   try {
-    const stat = statSync29(path, { bigint: true });
+    const stat = statSync30(path, { bigint: true });
     if (stat.ino === 0n)
       return { path, dev: null, ino: null };
     return { path, dev: stat.dev.toString(), ino: stat.ino.toString() };
@@ -15921,7 +15921,7 @@ var init_store_write = __esm(() => {
 });
 
 // src/core/reliability/audit.ts
-import { closeSync as closeSync17, fsyncSync as fsyncSync7, mkdirSync as mkdirSync22, openSync as openSync13, writeFileSync as writeFileSync6 } from "node:fs";
+import { closeSync as closeSync18, fsyncSync as fsyncSync7, mkdirSync as mkdirSync22, openSync as openSync14, writeFileSync as writeFileSync6 } from "node:fs";
 import { basename as basename18, join as join45 } from "node:path";
 function appendAuditRecord(auditRoot, record, vault, options = {}) {
   const timestamp = new Date(record.timestamp);
@@ -16213,13 +16213,13 @@ function trailInsideVault(auditRoot, vault) {
 function appendLegacyAuditLine(auditRoot, timestamp, line) {
   mkdirSync22(auditRoot, { recursive: true });
   const path = join45(auditRoot, shardedFileName(isoWeekLabel(timestamp), resolveAppendShardId(), JSONL_LEDGER_EXT));
-  const fileDescriptor = openSync13(path, "a", 384);
+  const fileDescriptor = openSync14(path, "a", 384);
   try {
     writeFileSync6(fileDescriptor, line + `
 `, "utf8");
     fsyncSync7(fileDescriptor);
   } finally {
-    closeSync17(fileDescriptor);
+    closeSync18(fileDescriptor);
   }
   return path;
 }
@@ -16320,9 +16320,9 @@ var init_value_cipher = () => {};
 import { randomBytes as randomBytes7, scryptSync, timingSafeEqual } from "node:crypto";
 import {
   chmodSync as chmodSync3,
-  closeSync as closeSync18,
+  closeSync as closeSync19,
   fsyncSync as fsyncSync8,
-  openSync as openSync14,
+  openSync as openSync15,
   readFileSync as readFileSync32,
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
@@ -16535,19 +16535,19 @@ function writeRawKeyfileBytes(keyPath, dek) {
   const tmp = `${keyPath}.raw-tmp`;
   let fd = null;
   try {
-    fd = openSync14(tmp, "wx", 384);
+    fd = openSync15(tmp, "wx", 384);
     let written = 0;
     while (written < dek.byteLength) {
       written += writeSync8(fd, dek, written, dek.byteLength - written);
     }
     fsyncSync8(fd);
-    closeSync18(fd);
+    closeSync19(fd);
     fd = null;
     renameWithRetry(tmp, keyPath);
   } catch (err) {
     if (fd !== null) {
       try {
-        closeSync18(fd);
+        closeSync19(fd);
       } catch {}
     }
     try {
@@ -16556,11 +16556,11 @@ function writeRawKeyfileBytes(keyPath, dek) {
     throw err;
   }
   try {
-    const dfd = openSync14(dirname32(keyPath), "r");
+    const dfd = openSync15(dirname32(keyPath), "r");
     try {
       fsyncSync8(dfd);
     } finally {
-      closeSync18(dfd);
+      closeSync19(dfd);
     }
   } catch {}
 }
@@ -16632,10 +16632,10 @@ var init_envelope3 = __esm(() => {
 import { randomBytes as randomBytes8 } from "node:crypto";
 import {
   chmodSync as chmodSync4,
-  closeSync as closeSync19,
+  closeSync as closeSync20,
   existsSync as existsSync12,
   mkdirSync as mkdirSync23,
-  openSync as openSync15,
+  openSync as openSync16,
   readFileSync as readFileSync33,
   writeFileSync as writeFileSync7,
   writeSync as writeSync9
@@ -16684,7 +16684,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
   const key = randomBytes8(KEY_BYTES);
   let fd;
   try {
-    fd = openSync15(keyPath, "wx", 384);
+    fd = openSync16(keyPath, "wx", 384);
   } catch (exc) {
     if (exc.code === "EEXIST") {
       return loadOrCreateKey(keyPath, protectToOwner);
@@ -16694,7 +16694,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
   try {
     writeSync9(fd, key);
   } finally {
-    closeSync19(fd);
+    closeSync20(fd);
   }
   protectToOwner(keyPath, "file");
   return key;
@@ -16775,7 +16775,7 @@ import {
   readFileSync as readFileSync34,
   renameSync as renameSync4,
   rmSync,
-  statSync as statSync30,
+  statSync as statSync31,
   writeFileSync as writeFileSync8
 } from "node:fs";
 import { randomBytes as randomBytes9 } from "node:crypto";
@@ -16789,7 +16789,7 @@ function secretsDir(vault, protectToOwner) {
 function adoptVaultSecrets(legacy, dir, protectToOwner) {
   if (legacy === dir || existsSync13(dir) || !existsSync13(legacy))
     return;
-  const names = readdirSync8(legacy).filter((name) => statSync30(join47(legacy, name)).isFile());
+  const names = readdirSync8(legacy).filter((name) => statSync31(join47(legacy, name)).isFile());
   if (names.length === 0)
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
@@ -17036,7 +17036,7 @@ function readStore(vault, protectToOwner) {
   protectToOwner(path, "file");
   if (process.platform !== "win32") {
     try {
-      if ((statSync30(path).mode & 511) !== 384)
+      if ((statSync31(path).mode & 511) !== 384)
         chmodSync6(path, 384);
     } catch (err) {
       protectToOwner.warn(`warning: could not re-apply owner-only mode to the secrets store: ` + `${path}: ${err instanceof Error ? err.message : String(err)}
@@ -17396,13 +17396,13 @@ import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
 import {
-  closeSync as closeSync20,
+  closeSync as closeSync21,
   constants as constants8,
   fstatSync as fstatSync13,
   lstatSync as lstatSync14,
   opendirSync,
-  openSync as openSync16,
-  readSync as readSync10,
+  openSync as openSync17,
+  readSync as readSync11,
   realpathSync as realpathSync10
 } from "node:fs";
 import { basename as basename19, dirname as dirname36, isAbsolute as isAbsolute11, join as join49, relative as relative14, resolve as resolve29 } from "node:path";
@@ -17523,7 +17523,7 @@ var NO_WAIT = constants8.O_NONBLOCK ?? 0;
 function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
   let fd;
   try {
-    fd = openSync16(path, constants8.O_RDONLY | NO_FOLLOW4 | NO_WAIT);
+    fd = openSync17(path, constants8.O_RDONLY | NO_FOLLOW4 | NO_WAIT);
   } catch {
     return null;
   }
@@ -17538,7 +17538,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
     const buffer = Buffer.alloc(maxBytes + 1);
     let length = 0;
     while (length < buffer.length) {
-      const read = readSync10(fd, buffer, length, buffer.length - length, length);
+      const read = readSync11(fd, buffer, length, buffer.length - length, length);
       if (read === 0)
         break;
       length += read;
@@ -17547,7 +17547,7 @@ function readSeenFile(path, seen, maxBytes = RECORD_MAX_BYTES) {
   } catch {
     return null;
   } finally {
-    closeSync20(fd);
+    closeSync21(fd);
   }
 }
 function trustedManifestVersion(real, identity) {
@@ -17974,7 +17974,7 @@ function pointerWorks(root, platform) {
 // src/core/install/launcher-entry-state.ts
 init_fs();
 init_platform_dirs2();
-import { existsSync as existsSync16, lstatSync as lstatSync16, readlinkSync as readlinkSync5, realpathSync as realpathSync12 } from "node:fs";
+import { existsSync as existsSync16, lstatSync as lstatSync16, readlinkSync as readlinkSync6, realpathSync as realpathSync12 } from "node:fs";
 import { dirname as dirname37, join as join51, resolve as resolve31, sep as sep11 } from "node:path";
 var LAUNCHER_MARKER = "rem open-second-brain launcher -> ";
 var LAUNCHER_CMD_MAX_BYTES = 64 * 1024;
@@ -18005,7 +18005,7 @@ function posixEntryState(link, name, launcherDir) {
   try {
     if (!lstatSync16(link).isSymbolicLink())
       return FILE;
-    raw = readlinkSync5(link);
+    raw = readlinkSync6(link);
   } catch (error) {
     return error.code === "ENOENT" ? ABSENT : { kind: "other", target: null, o2b: false, dangling: false };
   }
@@ -18192,12 +18192,12 @@ import {
   fchmodSync as fchmodSync2,
   lstatSync as lstatSync18,
   mkdirSync as mkdirSync25,
-  openSync as openSync17,
+  openSync as openSync18,
   readFileSync as readFileSync37,
   rmSync as rmSync2,
-  statSync as statSync31,
+  statSync as statSync32,
   writeSync as writeSync10,
-  closeSync as closeSync21
+  closeSync as closeSync22
 } from "node:fs";
 import { dirname as dirname39, join as join54 } from "node:path";
 
@@ -18598,8 +18598,8 @@ function checkVaultWriteable(vault) {
   }
   const probe = join54(vault, ".open-second-brain-doctor-test");
   try {
-    const fd = openSync17(probe, "w");
-    closeSync21(fd);
+    const fd = openSync18(probe, "w");
+    closeSync22(fd);
     rmSync2(probe);
   } catch (exc) {
     return {
@@ -18621,11 +18621,11 @@ function checkConfigWriteable(config) {
       chmodSync7(dir, 448);
     if (!existsSync18(config))
       createdForCheck = true;
-    const fd = openSync17(config, "a", 384);
+    const fd = openSync18(config, "a", 384);
     if (createdForCheck && process.platform !== "win32")
       fchmodSync2(fd, 384);
     writeSync10(fd, "");
-    closeSync21(fd);
+    closeSync22(fd);
     if (createdForCheck)
       rmSync2(config);
   } catch (exc) {
@@ -18647,7 +18647,7 @@ function checkConfigPermissions(config) {
     };
   }
   try {
-    const stat = statSync31(config, { throwIfNoEntry: false });
+    const stat = statSync32(config, { throwIfNoEntry: false });
     if (stat === undefined) {
       return {
         name: "config_permissions",

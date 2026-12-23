@@ -50,7 +50,7 @@ The file that registers the work operations of the board SHALL leave `src/core/b
 
 ### Requirement: Every operation is a member of a group
 
-`openBoard()` SHALL return a handle with the method `groups` and one method for each of its 7 groups: `actions`, `capture`, `project`, `export`, `dreamLogs`, `session` and `settings`. Each group method SHALL load the files pinned for it by literal relative dynamic imports and return the identical bindings those files declare. Opening the handle SHALL load no file and hold no state.
+`openBoard()` SHALL return a handle with the method `groups` and one method for each of its 8 groups: `actions`, `capture`, `project`, `export`, `dreamLogs`, `session`, `settings` and `quotes`. Each group method SHALL load the files pinned for it by literal relative dynamic imports and return the identical bindings those files declare. Opening the handle SHALL load no file and hold no state.
 
 #### Scenario: A group is loaded
 

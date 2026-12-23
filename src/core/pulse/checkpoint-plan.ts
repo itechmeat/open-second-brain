@@ -8,7 +8,7 @@
  * Imports types, the text shape and the key rule only.
  */
 
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
+import { scopedRuleKey } from "../text/index.ts";
 import {
   PULSE_CHECKPOINT_DECLARED_KIND,
   PULSE_OUTSIDE_GROUP,

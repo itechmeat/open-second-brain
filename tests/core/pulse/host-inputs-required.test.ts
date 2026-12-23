@@ -15,6 +15,7 @@ const VIEW_WITHOUT_LAUNCH = {
   refreshPage: () => "nothing",
   pageFile: () => null,
   pageLocation: () => null,
+  viewWriterOf: () => null,
 } as unknown as PulseViewOperations;
 
 function refreshWithoutView(): void {

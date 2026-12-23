@@ -15,7 +15,10 @@
  * store is open), and every path exits 0.
  */
 
-import { PULSE_VIEW_OPERATIONS } from "../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_VIEW_OPERATIONS,
+  noteMissingPulseOperation,
+} from "../src/core/maintenance/pulse-operations.ts";
 import { appendAuditRecord } from "../src/core/reliability/audit.ts";
 import { hookAuditDir } from "../src/core/state/machine-state-paths.ts";
 import { resolveVault } from "../src/core/config.ts";
@@ -93,5 +96,6 @@ async function main(): Promise<void> {
 // (`verified-prefixes.ts`): the catch-up reads every shard.
 trustVerifiedPrefixes();
 main().catch((err) => {
+  noteMissingPulseOperation("view-render", err);
   audit("view_render", false, { status: "error", error: (err as Error)?.message ?? String(err) });
 });

@@ -3,6 +3,7 @@
  * and route tests: owner edits, held rules, private rules, retired rules
  * and strike remedies, rendered through the view.
  */
+import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -31,12 +32,14 @@ const mkTemp = tempDirs();
 const PULSE_VIEW: PulseViewOperations = {
   renderPage: () => "",
   refreshPage: () => "nothing",
+  viewWriterOf: () => null,
   pageFile: () => null,
   pageLocation: () => null,
   launch: { o2bCommand: () => [], spawnSelfDetached: () => ({ pid: 0 }) },
   servedAddress: () => null,
   outdatedServers: () => NO_OUTDATED_SERVERS,
   boardPage: { load: async () => null },
+  host: PULSE_HOST_FACTS,
 };
 
 export interface Fixture {

@@ -32,13 +32,21 @@
 import { realpathSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
-import { writerSessionKey } from "../text/index.ts";
-import { repositoryRoot, repositoryRootNameBefore } from "../project-history/git/repo-root.ts";
+import { scopedRuleKey, writerSessionKey } from "../text/index.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { projectPlaceOf } from "../brain/project-identity.ts";
 import { resolveProjectScope } from "../brain/scope-identity.ts";
-import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { PULSE_OUTSIDE_GROUP, type PulseProjectOrigin } from "./constants.ts";
+import type { PulsePlaceHost } from "./host-facts.ts";
 import type { PulseSnapshot } from "./types.ts";
+
+/** Every member a reader of a folder's project uses, checked before its early answers. */
+const PLACE_HOST: ReadonlyArray<keyof PulsePlaceHost> = [
+  "homeDir",
+  "tempRoots",
+  "repositoryRoot",
+  "repositoryRootNameBefore",
+];
 
 /** A project a working folder resolves to. */
 export interface PulseProjectIdentity {
@@ -70,9 +78,10 @@ function canonical(path: string): string {
 export function pulseProjectOf(
   dir: string | null,
   vault: string | null,
+  host: PulsePlaceHost,
   known?: PulseKnownProject,
 ): PulseProject | null {
-  return pulseProjectAt(dir, vault, known)?.project ?? null;
+  return pulseProjectAt(dir, vault, host, known)?.project ?? null;
 }
 
 /**
@@ -101,15 +110,17 @@ export interface PulseProjectPlace {
 export function pulseProjectAt(
   dir: string | null,
   vault: string | null,
+  host: PulsePlaceHost,
   known?: PulseKnownProject,
 ): PulseProjectPlace | null {
+  requireOperationFacts(host, PLACE_HOST, "pulseProjectAt");
   if (dir === null || dir.trim() === "") return null;
   const folder = canonical(dir);
-  const place = projectOfFolder(folder, vault);
+  const place = projectOfFolder(folder, vault, host);
   if (known === undefined) return place;
-  const earlier = earlierProjectOf(folder, place.project);
+  const earlier = earlierProjectOf(folder, place.project, host);
   if (earlier === null || !known(earlier.key)) return place;
-  return { project: earlier, root: repositoryRoot(folder)?.folder ?? null };
+  return { project: earlier, root: host.repositoryRoot(folder)?.folder ?? null };
 }
 
 /**
@@ -131,16 +142,22 @@ export function pulseProjectAt(
 export function pulseEarlierProjectOf(
   dir: string | null,
   vault: string | null,
+  host: PulsePlaceHost,
 ): PulseProjectIdentity | null {
+  requireOperationFacts(host, PLACE_HOST, "pulseEarlierProjectOf");
   if (dir === null || dir.trim() === "") return null;
   const folder = canonical(dir);
-  return earlierProjectOf(folder, projectOfFolder(folder, vault).project);
+  return earlierProjectOf(folder, projectOfFolder(folder, vault, host).project, host);
 }
 
 /** {@link pulseEarlierProjectOf} of the real folder `dir`, whose project is now `now`. */
-function earlierProjectOf(dir: string, now: PulseProject): PulseProjectIdentity | null {
+function earlierProjectOf(
+  dir: string,
+  now: PulseProject,
+  host: PulsePlaceHost,
+): PulseProjectIdentity | null {
   if (now !== "outside" && now.origin === "association") return null;
-  const name = repositoryRootNameBefore(dir);
+  const name = host.repositoryRootNameBefore(dir);
   const key = name === null ? null : scopedRuleKey(name);
   if (name === null || key === null) return null;
   if (now !== "outside" && now.key === key) return null;
@@ -173,8 +190,15 @@ export function settledPulseProject(
 }
 
 /** The project of the real folder `dir` (see {@link pulseProjectOf}). */
-function projectOfFolder(dir: string, vault: string | null): PulseProjectPlace {
-  const place = projectPlaceOf(dir, vault);
+function projectOfFolder(
+  dir: string,
+  vault: string | null,
+  host: PulsePlaceHost,
+): PulseProjectPlace {
+  const place = projectPlaceOf(dir, vault, {
+    homeDir: host.homeDir(),
+    tempRoots: host.tempRoots(),
+  });
   if (place === null) return { project: "outside", root: null };
   const { key, name, via } = place.identity;
   const origin = via === "linked" || via === "named" ? "association" : "repository";
@@ -188,13 +212,18 @@ function projectOfFolder(dir: string, vault: string | null): PulseProjectPlace {
  * with no working directory or no key. A 2.2.0 group whose key equals it
  * is adopted by the caller's first write; it never names a project.
  */
-export function pulseFolderKeyOf(dir: string | null, vault: string | null): string | null {
+export function pulseFolderKeyOf(
+  dir: string | null,
+  vault: string | null,
+  host: Pick<PulsePlaceHost, "repositoryRootNameBefore">,
+): string | null {
+  requireOperationFacts(host, ["repositoryRootNameBefore"], "pulseFolderKeyOf");
   if (dir === null || dir.trim() === "") return null;
   if (vault !== null) {
     const linked = resolveProjectScope(dir, vault);
     if (linked !== null) return linked;
   }
-  const repository = repositoryRootNameBefore(dir);
+  const repository = host.repositoryRootNameBefore(dir);
   const fromRepository = repository === null ? null : scopedRuleKey(repository);
   if (fromRepository !== null) return fromRepository;
   return scopedRuleKey(basename(resolve(dir)));
@@ -209,9 +238,10 @@ export function pulseGroupKey(project: PulseProject): string {
 export function pulseGroupOf(
   dir: string | null,
   vault: string | null,
+  host: PulsePlaceHost,
   known?: PulseKnownProject,
 ): string | null {
-  const project = pulseProjectOf(dir, vault, known);
+  const project = pulseProjectOf(dir, vault, host, known);
   return project === null ? null : pulseGroupKey(project);
 }
 

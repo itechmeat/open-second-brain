@@ -58,7 +58,6 @@ const RECORDED_EDGES: Readonly<Record<string, string[]>> = {
   "src/core/pages/html-state.ts": ["board-pages.ts", "read.ts", "show-answer.ts"],
   "src/core/pages/opener.ts": ["machine-settings.ts"],
   "src/core/pages/render-html.ts": ["constants.ts", "render-text.ts"],
-  "src/core/pulse/rename.ts": ["intake.ts", "provenance.ts"],
   "src/core/upkeep/maintenance/board-dream-work.ts": [
     "board-candidates-operation.ts",
     "board-questions-operations.ts",

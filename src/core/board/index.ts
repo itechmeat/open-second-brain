@@ -15,6 +15,7 @@ export type {
   BoardExportGroup,
   BoardDreamLogsGroup,
   BoardSessionGroup,
+  BoardQuotesGroup,
   BoardSettingsGroup,
 } from "./open.ts";
 export {

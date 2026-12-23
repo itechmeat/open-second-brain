@@ -47,6 +47,12 @@ export interface BoardSessionGroup
       "boardSessionBlock" | "boardSessionStore" | "sessionBoardSource"
     > {}
 
+/** The quotes operation group: a session log read whole, and the check of the words relayed from it. */
+export interface BoardQuotesGroup
+  extends
+    Pick<typeof import("./intake.ts"), "checkTurnsQuote">,
+    Pick<typeof import("./provenance.ts"), "locateQuote" | "readSessionTurns"> {}
+
 /** The settings operation group. */
 export interface BoardSettingsGroup extends Pick<
   typeof import("./machine-settings.ts"),
@@ -61,6 +67,7 @@ export interface BoardGroups {
   readonly export: BoardExportGroup;
   readonly dreamLogs: BoardDreamLogsGroup;
   readonly session: BoardSessionGroup;
+  readonly quotes: BoardQuotesGroup;
   readonly settings: BoardSettingsGroup;
 }
 
@@ -82,6 +89,7 @@ export interface BoardHandle {
   export(): Promise<BoardExportGroup>;
   dreamLogs(): Promise<BoardDreamLogsGroup>;
   session(): Promise<BoardSessionGroup>;
+  quotes(): Promise<BoardQuotesGroup>;
   settings(): Promise<BoardSettingsGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends BoardGroupName>(...names: ReadonlyArray<K>): Promise<BoardGroupsOf<K>>;
@@ -132,6 +140,17 @@ export function openBoard(): BoardHandle {
         boardSessionBlock: sessionBlock.boardSessionBlock,
         boardSessionStore: sessionBlock.boardSessionStore,
         sessionBoardSource: sessionBlock.sessionBoardSource,
+      };
+    },
+    async quotes(): Promise<BoardQuotesGroup> {
+      const [intake, provenance] = await Promise.all([
+        import("./intake.ts"),
+        import("./provenance.ts"),
+      ]);
+      return {
+        checkTurnsQuote: intake.checkTurnsQuote,
+        locateQuote: provenance.locateQuote,
+        readSessionTurns: provenance.readSessionTurns,
       };
     },
     async settings(): Promise<BoardSettingsGroup> {

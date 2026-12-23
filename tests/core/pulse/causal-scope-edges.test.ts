@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { PULSE_STALE_MS, PULSE_TRIGGER_SCHEMA } from "../../../src/core/pulse/constants.ts";
+import { pulseDispatcherHost } from "../../../src/core/runtime/pulse-command.ts";
 import { pulseWrite, type PulseWriteInput } from "../../../src/core/pulse/handler.ts";
 import {
   pulseSnapshotPath,
@@ -47,7 +48,10 @@ import {
   transitionRec,
 } from "./fixtures/records.ts";
 import { commandCalls, commandLine, writeMachineConfig } from "./fixtures/trigger.ts";
-import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
+import {
+  PULSE_HOST_FACTS,
+  PULSE_VIEW_OPERATIONS,
+} from "../../../src/core/maintenance/pulse-operations.ts";
 
 const DEVICE = "dev-a";
 
@@ -88,7 +92,12 @@ function holdDispatcher(): void {
 }
 
 const dispatch = (): Promise<number> =>
-  runPulseDispatcher(handle, { configPath: config, now: Date.now });
+  runPulseDispatcher(handle, {
+    configPath: config,
+    now: Date.now,
+    host: pulseDispatcherHost(),
+    settings: PULSE_HOST_FACTS,
+  });
 
 const caller = {
   project: repoProject("alpha"),

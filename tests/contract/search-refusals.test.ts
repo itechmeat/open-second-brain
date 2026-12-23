@@ -672,6 +672,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/board/capture.ts": 3,
   "src/core/board/dream-step.ts": 2,
   "src/core/board/projection-sources.ts": 3,
+  "src/core/board/provenance.ts": 1,
   "src/core/board/route-completion.ts": 1,
   "src/core/brain/doctor/chunk-holds-check.ts": 1,
   "src/core/brain/doctor/embedding-sunset-check.ts": 1,
@@ -698,6 +699,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/install/doctor-readiness.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
   "src/core/maintenance/ensure-current.ts": 2,
+  "src/core/pulse/outdated-facts.ts": 1,
   "src/core/rules/trust/operator-summary.ts": 1,
   "src/core/search/brain-store/catch-up.ts": 1,
   "src/core/search/cross-vault.ts": 2,
@@ -721,8 +723,10 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/upkeep/hygiene/detectors/document-dedup.ts": 1,
   "src/core/upkeep/maintenance/lane.ts": 1,
   "src/mcp/brain/brief-view-tools.ts": 1,
+  "src/mcp/brain/context-active-tools.ts": 1,
   "src/mcp/brain/hygiene-tools.ts": 1,
   "src/mcp/brain/notes-write-tools.ts": 1,
+  "src/mcp/brain/owner-quote.ts": 1,
   "src/mcp/brain/pack-context-tools.ts": 1,
   "src/mcp/brain/review-tools.ts": 1,
   "src/mcp/decision-answerable.ts": 1,
@@ -730,8 +734,15 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/mcp/search-tools.ts": 1,
 };
 
-test("each catch of the list still rethrows a missing operation as its first statement", () => {
+/** The catches that stay up for their caller and say a missing operation by name instead of rethrowing it. */
+const SAYS: Readonly<Record<string, number>> = {
+  "hooks/lib/pulse-ask-check.ts": 1,
+  "src/cli/update.ts": 1,
+};
+
+test("each catch of the lists still rethrows a missing operation, or says it, as its first statement", () => {
   const found: Record<string, number> = {};
+  const said: Record<string, number> = {};
   for (const { path, text } of [...sourcesBelow("src"), ...sourcesBelow("hooks")]) {
     if (!text.includes("instanceof MissingOperationError")) continue;
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
@@ -739,15 +750,16 @@ test("each catch of the list still rethrows a missing operation as its first sta
       if (ts.isCatchClause(node)) {
         // A claim is released before the refusal leaves (`store-open.ts`).
         const [first, second] = node.block.statements;
-        const rethrows = [first, second].some(
-          (statement) =>
+        const asked = [first, second].filter(
+          (statement): statement is ts.IfStatement =>
             statement !== undefined &&
             ts.isIfStatement(statement) &&
-            statement.expression.getText(source).includes("instanceof MissingOperationError") &&
-            ts.isThrowStatement(statement.thenStatement),
+            statement.expression.getText(source).includes("instanceof MissingOperationError"),
         );
-        if (rethrows) {
+        if (asked.some(({ thenStatement }) => ts.isThrowStatement(thenStatement))) {
           found[path] = (found[path] ?? 0) + 1;
+        } else if (asked.some((one) => one.thenStatement.getText(source).includes("err.message"))) {
+          said[path] = (said[path] ?? 0) + 1;
         }
       }
       ts.forEachChild(node, visit);
@@ -755,4 +767,5 @@ test("each catch of the list still rethrows a missing operation as its first sta
     visit(source);
   }
   expect(found).toEqual(RETHROWS);
+  expect(said).toEqual(SAYS);
 });

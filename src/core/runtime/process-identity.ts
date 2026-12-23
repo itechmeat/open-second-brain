@@ -21,10 +21,16 @@
  * recorded holder from two identities lies in storage
  * (`core/store/holder-liveness.ts`), which takes this reader as an explicit
  * probe; the signal probe alone lies in `process-alive.ts` beside this file.
+ *
+ * Beside it lie the raw facts of a proven process of this user
+ * ({@link readProcessFacts}) and the account name. Whoever shows them names
+ * them and withholds what names the user.
  */
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readlinkSync, readSync, statSync } from "node:fs";
+import { userInfo } from "node:os";
+import { basename } from "node:path";
 
 /** How long one external query (PowerShell, ps) may take. */
 const QUERY_TIMEOUT_MS = 15_000;
@@ -115,4 +121,159 @@ export function processStartIdentity(
   }
   if (pid === process.pid) own = identity;
   return identity;
+}
+
+/** The start of this process, an ISO instant. */
+export function ownStartInstant(now: number = Date.now()): string {
+  return new Date(now - Math.round(process.uptime() * 1000)).toISOString();
+}
+
+/** The clock ticks a second of `/proc` counts (`USER_HZ`, 100 on every Linux the product runs on). */
+const USER_HZ = 100;
+
+/** The fields after a `/proc/<pid>/stat` line's command name. */
+function statFields(pid: number): string[] {
+  const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+  // The command name sits in parentheses and may hold spaces or ")".
+  return stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+}
+
+/** The boot time of this machine in seconds since the epoch, from `/proc/stat`. */
+function bootSeconds(): number | null {
+  const line = /^btime (\d+)$/m.exec(readFileSync("/proc/stat", "utf8"));
+  return line === null ? null : Number(line[1]);
+}
+
+/** The longest first argument read: a path is no longer on Linux. */
+const FIRST_ARGUMENT_MAX = 4096;
+
+/**
+ * The first argument in NUL-separated argument file `file` (a
+ * `/proc/<pid>/cmdline`), read a byte at a time up to its NUL, so no byte
+ * of a later argument (which may carry a secret) is ever read; `null` when
+ * it is longer than a path can be. Throws when the file cannot be read.
+ */
+export function firstArgument(file: string): string | null {
+  const fd = openSync(file, "r");
+  try {
+    const bytes = Buffer.alloc(FIRST_ARGUMENT_MAX);
+    for (let at = 0; at < FIRST_ARGUMENT_MAX; at += 1) {
+      if (readSync(fd, bytes, at, 1, null) === 0 || bytes[at] === 0) {
+        return bytes.subarray(0, at).toString("utf8");
+      }
+    }
+    return null;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** The program name process `pid` was started as: the last part of its first argument, else its command name. */
+function programName(pid: number): string | null {
+  try {
+    const first = firstArgument(`/proc/${pid}/cmdline`) ?? "";
+    const name = basename(first);
+    if (name !== "") return name;
+  } catch {
+    // fall back to the command name
+  }
+  try {
+    return readFileSync(`/proc/${pid}/comm`, "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function attempt<T>(read: () => T): T | null {
+  try {
+    return read();
+  } catch {
+    return null;
+  }
+}
+
+/** The user that owns process `pid`, from its `/proc` folder; `null` when it cannot be read. */
+const ownerOf = (pid: number): number | null => attempt(() => statSync(`/proc/${pid}`).uid);
+
+/** The start of process `pid` in clock ticks since boot, `null` when it cannot be read. */
+function startTicks(pid: number): string | null {
+  const ticks = attempt(() => statFields(pid))?.[19];
+  return ticks !== undefined && /^\d+$/.test(ticks) ? ticks : null;
+}
+
+/**
+ * The program name of the parent `parent` of a server started at
+ * `serverTicks`, read only of a parent of the same user `uid` that started
+ * no later than the server and is the same process after the read.
+ */
+function parentProgram(parent: number, serverTicks: string, uid: number): string | null {
+  if (!Number.isInteger(parent) || parent <= 0 || ownerOf(parent) !== uid) return null;
+  const before = startTicks(parent);
+  if (before === null || BigInt(before) > BigInt(serverTicks)) return null;
+  const name = programName(parent);
+  return startTicks(parent) === before ? name : null;
+}
+
+/** The account name this process runs as, `null` when there is no account entry. */
+export function ownAccount(): string | null {
+  return attempt(() => userInfo().username);
+}
+
+/** What {@link readProcessFacts} may take besides the process: for a test. */
+export interface ProcessFactsOptions {
+  /** The system (default `process.platform`); only Linux is read. */
+  readonly platform?: string;
+  /** Reads the start identity of process `pid` (default {@link processStartIdentity}). */
+  readonly identity?: (pid: number) => string | null;
+  /** The user the process must belong to (default the user this check runs as). */
+  readonly uid?: number;
+}
+
+/** What the process table holds of a proven process, before any name is given. */
+export interface ProcessFacts {
+  /** The program name of its parent. */
+  readonly parentProgram: string | null;
+  /** The path of its working folder. */
+  readonly cwd: string | null;
+  /** When it started, an ISO instant. */
+  readonly started: string | null;
+}
+
+/**
+ * What `/proc` holds of live process `pid` whose recorded start identity is
+ * `recorded`, on Linux; `null` elsewhere and when the process is not proven
+ * to be that one, of this user, before and after the reads. Each fact is
+ * read on its own, so one that cannot be read leaves the others. Never
+ * throws.
+ */
+export function readProcessFacts(
+  pid: number,
+  recorded: string,
+  options: ProcessFactsOptions = {},
+): ProcessFacts | null {
+  if ((options.platform ?? process.platform) !== "linux") return null;
+  const identity = options.identity ?? ((p: number) => processStartIdentity(p));
+  const uid = options.uid ?? process.getuid?.();
+  if (uid === undefined || recorded === "") return null;
+  // The process that holds the id now must be the one the record names,
+  if (attempt(() => identity(pid)) !== recorded) return null;
+  // and this user's, before its folder is read.
+  if (ownerOf(pid) !== uid) return null;
+  const fields = attempt(() => statFields(pid));
+  const ticks = fields?.[19];
+  const serverTicks = ticks !== undefined && /^\d+$/.test(ticks) ? ticks : null;
+  const program =
+    fields === null || serverTicks === null
+      ? null
+      : parentProgram(Number(fields[1]), serverTicks, uid);
+  const cwd = attempt(() => readlinkSync(`/proc/${pid}/cwd`));
+  const boot = attempt(bootSeconds);
+  const started =
+    serverTicks !== null && boot !== null
+      ? new Date((boot + Number(serverTicks) / USER_HZ) * 1000).toISOString()
+      : null;
+  // A process id reused while it was read describes another process: none of it is kept.
+  return attempt(() => identity(pid)) === recorded
+    ? { parentProgram: program, cwd, started }
+    : null;
 }

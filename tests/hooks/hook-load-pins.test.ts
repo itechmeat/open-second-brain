@@ -107,15 +107,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 495,
+    pin: 490,
     base: 647,
-    decisionPin: 509,
+    decisionPin: 504,
     reaches: NOTES_DOOR,
   },
   {
     name: "session-capture",
     event: "UserPromptSubmit",
-    pin: 495,
+    pin: 490,
     base: 647,
     route: "marked prompt",
     extra: { prompt: '@o2b feedback positive topic=pins principle="Pin every route"' },
@@ -124,7 +124,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "PostToolUse",
-    pin: 510,
+    pin: 505,
     base: 661,
     route: "replayed feedback call",
     extra: {
@@ -136,7 +136,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "session-capture",
     event: "SessionEnd",
-    pin: 491,
+    pin: 486,
     base: 647,
     route: "handoff note",
     extra: { transcript_path: TRANSCRIPT },
@@ -167,9 +167,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
     indexed: true,
     decisionPin: 336,
   },
-  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 354, base: 558, decisionPin: 356 },
+  { name: "neighbour-updates", event: "UserPromptSubmit", pin: 353, base: 558, decisionPin: 355 },
   { name: "counterparty-brief", event: "UserPromptSubmit", pin: 249, base: 249 },
-  { name: "pulse-reply", event: "UserPromptSubmit", pin: 525, base: 533 },
+  { name: "pulse-reply", event: "UserPromptSubmit", pin: 510, base: 533 },
   { name: "reground-deliver", event: "UserPromptSubmit", pin: 160, base: 160 },
   { name: "post-write-reminder", event: "PostToolUse", pin: 84, base: 84 },
   {
@@ -198,9 +198,9 @@ const HOOKS: ReadonlyArray<HookPin> = [
   {
     name: "active-inject",
     event: "SessionStart",
-    pin: 826,
+    pin: 821,
     base: 930,
-    decisionPin: 828,
+    decisionPin: 823,
     reaches: CLAIMS_DOOR,
     rendersMemory: true,
     indexed: true,
@@ -208,8 +208,8 @@ const HOOKS: ReadonlyArray<HookPin> = [
   { name: "gap-agenda", event: "SessionStart", pin: 235, base: 235 },
   { name: "backlog-nudge", event: "SessionStart", pin: 171, base: 171 },
   { name: "log-catchup", event: "SessionStart", pin: 223, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 485, base: 487 },
-  { name: "stop-log-guardrail", event: "Stop", pin: 509, base: 511 },
+  { name: "view-render", event: "SessionStart", pin: 482, base: 487 },
+  { name: "stop-log-guardrail", event: "Stop", pin: 486, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 265, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 159, base: 160 },
   {
@@ -225,7 +225,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     decisionPin: 506,
   },
   { name: "stop-advisory-deliver", event: "Stop", pin: 92, base: 92 },
-  { name: "pulse-session-end", event: "SessionEnd", pin: 517, base: 525 },
+  { name: "pulse-session-end", event: "SessionEnd", pin: 500, base: 525 },
   { name: "gap-promote", event: "SessionEnd", pin: 286, base: 536 },
   {
     name: "gap-promote",

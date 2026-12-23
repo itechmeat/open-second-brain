@@ -11,7 +11,7 @@ import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardDreamInputs, BoardStoreSource } from "../../board/index.ts";
 import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
 import type { BoardHost } from "../../paths/index.ts";
-import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
+import type { BoardPageStep, PulseViewOperations } from "../../pulse/index.ts";
 import { collectBetweenSteps } from "../../runtime/collect-garbage.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
 import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
@@ -27,7 +27,7 @@ export async function boardDreamInputs(
   source: BoardStoreSource,
 ): Promise<BoardDreamInputs> {
   const queue = await openDream().groups("queue", "owner");
-  const topics = await openTopics().groups("fold", "reads", "viewWriter");
+  const folds = await openTopics().groups("fold", "reads", "viewWriter");
   const {
     dreamQueueForPass,
     dreamWorkItemBody,
@@ -50,9 +50,9 @@ export async function boardDreamInputs(
       withDreamPassLock,
     },
     topics: {
-      foldTopics: topics.foldTopics,
-      readTopicsOf: topics.readTopicsOf,
-      readViewWriter: topics.readViewWriter,
+      foldTopics: folds.foldTopics,
+      readTopicsOf: folds.readTopicsOf,
+      readViewWriter: folds.readViewWriter,
     },
   };
 }

@@ -7,6 +7,7 @@
  * result are committed under `tests/fixtures/rules-output/`; this test
  * regenerates them from the same fixture and compares bytes.
  */
+import { PULSE_HOST_FACTS } from "../../src/core/maintenance/pulse-operations.ts";
 import { afterAll, beforeAll, describe, expect, setSystemTime, test } from "bun:test";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -37,12 +38,14 @@ const mkTemp = tempDirs();
 const PULSE_VIEW: PulseViewOperations = {
   renderPage: () => "",
   refreshPage: () => "nothing",
+  viewWriterOf: () => null,
   pageFile: () => null,
   pageLocation: () => null,
   launch: { o2bCommand: () => [], spawnSelfDetached: () => ({ pid: 0 }) },
   servedAddress: () => null,
   outdatedServers: () => NO_OUTDATED_SERVERS,
   boardPage: { load: async () => null },
+  host: PULSE_HOST_FACTS,
 };
 
 interface Fixture {

@@ -115,7 +115,7 @@ describe("a state file names a running service", () => {
     const w = machine();
     stateOf(w, { ageMs: 6 * 60 * MINUTE });
     expect(runs(w)).toBe(true);
-    expect(pulseWatchStatus(w.store, w.config).running).toBe(true);
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS).running).toBe(true);
     expect(servedPulseWebAddress(w.store)).toBe("http://127.0.0.1:7999/");
   });
 
@@ -123,7 +123,7 @@ describe("a state file names a running service", () => {
     const w = machine();
     stateOf(w, { pid: await goneProcess(), started: null });
     expect(runs(w)).toBe(false);
-    expect(pulseWatchStatus(w.store, w.config)).toMatchObject({
+    expect(pulseWatchStatus(w.store, w.config, PULSE_VIEW_OPERATIONS)).toMatchObject({
       running: false,
       web_address: null,
     });

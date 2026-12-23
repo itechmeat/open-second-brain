@@ -363,7 +363,8 @@ describe("the loop checks at the interval and at every boundary", () => {
       const clock = new TestClock();
       await start(a, clock);
       const checks = (): number => a.log().length + clock.sleeps.length;
-      const lastCheck = () => pulseWatchStatus(a.store, a.config).last_check_at;
+      const lastCheck = () =>
+        pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).last_check_at;
       const first = lastCheck();
       expect(first).not.toBeNull();
       // The loop is in its hour's wait; the write cuts it short.
@@ -397,13 +398,13 @@ describe("a partial sync keeps the last complete page (A11)", () => {
     mkdirSync(shard!.path);
     expect(await until(() => a.log().some((l) => / incomplete: /.test(l)))).toBe(true);
     expect(a.page()).toBe(kept);
-    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("incomplete");
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).snapshot).toBe("incomplete");
 
     // Whole again: the next check writes the page.
     rmSync(shard!.path, { recursive: true });
     deliver(b, a.machine);
     expect(await until(() => (a.page() ?? "").includes("Item three"))).toBe(true);
-    expect(pulseWatchStatus(a.store, a.config).snapshot).toBe("complete");
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).snapshot).toBe("complete");
     expect(readdirSync(a.view)).toEqual([VIEW_PULSE_PAGE]);
   });
 });
@@ -509,7 +510,7 @@ describe("a state file that cannot be written", () => {
       outcomes.push(outcome);
     }
     for (const outcome of outcomes) expect(outcome).toContain("state file cannot be written");
-    expect(pulseWatchStatus(a.store, a.config).running).toBe(false);
+    expect(pulseWatchStatus(a.store, a.config, PULSE_VIEW_OPERATIONS).running).toBe(false);
   });
 });
 

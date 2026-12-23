@@ -15,6 +15,10 @@ export const BOARD_GROUP_MEMBERS: Readonly<
     "./quiet-notice-day.ts": ["recordQuietNoticeDay"],
     "./session-block.ts": ["boardSessionBlock", "boardSessionStore", "sessionBoardSource"],
   },
+  quotes: {
+    "./intake.ts": ["checkTurnsQuote"],
+    "./provenance.ts": ["locateQuote", "readSessionTurns"],
+  },
   settings: { "./machine-settings.ts": ["boardMachineSettings"] },
 };
 

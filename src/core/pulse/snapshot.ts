@@ -63,7 +63,6 @@ import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { readOwnRegularFile } from "../fs/index.ts";
-import { foldViewWriter } from "../topics/writer-state.ts";
 import { atomicWriteText } from "../fs-atomic.ts";
 import { sha256Hex } from "../integrity/index.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
@@ -127,7 +126,12 @@ import {
   type SpellingIndex,
 } from "./resolver.ts";
 import { checkPulseQueue, queuePulseChanges } from "./trigger.ts";
-import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
+import {
+  requireMembers,
+  requirePulseViewOperations,
+  rethrowMissingOperation,
+  type PulseViewOperations,
+} from "./view-operations.ts";
 import {
   leaveOut,
   projectChanges,
@@ -1366,13 +1370,18 @@ export function readSettingsRecords(store: StoreHandle): ReadonlyArray<StoreReco
  * Whether this machine holds the view writer role and so writes the
  * Markdown page (design D10.1): from the `settings` stream of `shared`
  * read whole, as the refresh reads it; `null` when that stream cannot be
- * read whole or listed. Never throws.
+ * read whole or listed. Throws only for a missing operation, by its name.
  */
-export function pulseViewWriterRole(store: StoreHandle): boolean | null {
+export function pulseViewWriterRole(
+  store: StoreHandle,
+  view: Pick<PulseViewOperations, "viewWriterOf">,
+): boolean | null {
+  requireMembers("pulseViewWriterRole", view, ["viewWriterOf"]);
   try {
     const records = readSettingsRecords(store);
-    return records === null ? null : foldViewWriter(records).writer === store.device;
-  } catch {
+    return records === null ? null : view.viewWriterOf(records) === store.device;
+  } catch (err) {
+    rethrowMissingOperation(err);
     return null;
   }
 }
@@ -1399,7 +1408,7 @@ function readSettings(store: StoreHandle, options: RefreshOptions): BoardSetting
       names: new Map(),
     };
   return {
-    viewWriter: options.viewWriter ?? foldViewWriter(records).writer === store.device,
+    viewWriter: options.viewWriter ?? options.view.viewWriterOf(records) === store.device,
     whole: true,
     order: pulseProjectOrderOf(records),
     names: pulseProjectNamesOf(records),
@@ -1529,6 +1538,7 @@ function queueChanges(
     now,
     earlier,
     launch: options.view.launch,
+    host: options.view.host,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
   });
 }
@@ -1565,7 +1575,8 @@ function renderPage(
   const settled = outcome === "page" || (outcome === "nothing" && roleKnown);
   try {
     if (settled) rmSync(pagePendingPath(store), { force: true });
-    else atomicWriteText(pagePendingPath(store), "");
+    // A page that waits for long is noted once, so an idle watch writes nothing.
+    else if (!existsSync(pagePendingPath(store))) atomicWriteText(pagePendingPath(store), "");
   } catch {
     // best effort: the next render pass looks at the page anyway
   }
@@ -1596,6 +1607,7 @@ function checkQueue(
     now: options.now(),
     locked,
     launch: options.view.launch,
+    host: options.view.host,
     ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
     ...(deadline !== undefined ? { budgetMs: remaining(deadline) } : {}),
   });
