@@ -497,6 +497,7 @@ var init_note_path = () => {};
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
+var VALID_UNTIL_KEY = "valid_until";
 var init_time = () => {};
 
 // src/core/paths/context.ts
@@ -685,14 +686,16 @@ function isRemotelyReadable(pageTags, reach) {
     return true;
   return !pageTags.includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-var REMOTE_DENY_VISIBILITY_TOKEN = "private", LIFECYCLE_STATUS_KEY = "_status", TOMBSTONED_AT_KEY = "tombstoned_at", TOMBSTONE_REASON_KEY = "tombstone_reason", LIFECYCLE_STAMP_KEYS, PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
+var REMOTE_DENY_VISIBILITY_TOKEN = "private", LIFECYCLE_STATUS_KEY = "_status", TOMBSTONED_AT_KEY = "tombstoned_at", TOMBSTONE_REASON_KEY = "tombstone_reason", SUPERSEDED_BY_KEY = "superseded_by", LIFECYCLE_STAMP_KEYS, PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
 var init_visibility = __esm(() => {
   init_transport_reach();
+  init_time();
   LIFECYCLE_STAMP_KEYS = Object.freeze([
     LIFECYCLE_STATUS_KEY,
     TOMBSTONED_AT_KEY,
     TOMBSTONE_REASON_KEY,
-    "superseded_by"
+    SUPERSEDED_BY_KEY,
+    VALID_UNTIL_KEY
   ]);
   PAGE_LIFECYCLE = Object.freeze({
     draft: "draft",
@@ -6386,7 +6389,7 @@ var init_errors = __esm(() => {
   StoreClockDamagedError = class StoreClockDamagedError extends Error {
     path;
     constructor(path) {
-      super(`the saved clock of this device is damaged (${path} does not read as a clock), so nothing ` + "was written: a new record could order before an earlier one. Run `o2b store clock " + "restore` to set it again from the records on this machine");
+      super(`the saved clock of this device is damaged (${path} does not read as a clock), so no new ` + "record is stamped: it could order before an earlier one. Run `o2b store clock " + "restore` to set it again from the records on this machine");
       this.name = "StoreClockDamagedError";
       this.path = path;
     }
@@ -6795,7 +6798,7 @@ function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floo
     }
     const fault = unusableStamp(at);
     if (fault !== null)
-      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
+      throw new RangeError(`no record can be stamped: ${fault}`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}
 `, lock.processId);
     entry = at;
@@ -13346,10 +13349,11 @@ function boundaryOf(view, partition, stream) {
   }
   return out;
 }
-var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", LAST_DATE_MS = 8640000000000000, active = null;
+var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", LAST_DATE_MS, active = null;
 var init_read_view = __esm(() => {
   init_constants();
   init_store_engine();
+  LAST_DATE_MS = Date.UTC(1e4, 0, 1) - 1;
 });
 
 // src/core/store/read/viewed-read.ts
