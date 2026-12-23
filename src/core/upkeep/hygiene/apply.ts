@@ -167,7 +167,7 @@ async function executeFinding(
           value: winner,
           source: "[[hygiene-resolver]]",
         },
-        { resolveDeviceId: opts.resolveDeviceId },
+        { resolveDeviceId: opts.resolveDeviceId, configPath: opts.configPath },
       );
       return Object.freeze({
         finding_id: finding.id,

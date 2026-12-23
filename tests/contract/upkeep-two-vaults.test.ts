@@ -152,6 +152,34 @@ test("a hygiene plan is applied to its own vault only", async () => {
   });
 });
 
+test("a conflict is settled under the device of the configuration given", async () => {
+  await inTurn(async (env) => {
+    const finding = {
+      id: "conflict",
+      detector: "conflicts",
+      severity: "warning",
+      title: "two values",
+      targets: ["service#port"],
+      proposed_action: "supersede",
+      evidence: { resolver: { winner_value: "8080" } },
+    };
+    const result = await upkeep.applyHygienePlan(env.vault, { selected: [finding] } as never, {
+      snapshotGate: hygieneGate(env.configPath),
+      policy: testRulePolicy,
+      platformDirsEnv: foldersOf(env),
+      resolveDeviceId: (path) => (path === env.configPath ? "own" : "other"),
+      agent: "tester",
+      now: NOW,
+      configPath: env.configPath,
+    });
+    expect([result.errors, result.applied.map((x) => x.action)]).toEqual([[], ["supersede"]]);
+    const written = readdirSync(join(env.vault, "Brain"), { recursive: true, encoding: "utf8" });
+    expect(written.filter((path) => /claims.*\.(own|other)\./.test(path))).toEqual([
+      join("truth", "claims.own.jsonl"),
+    ]);
+  });
+});
+
 test("the clusters task writes the notes of its own vault, under its own lease and journal", async () => {
   const { openSearch } = await import("../../src/core/search/index.ts");
   const { indexVault, resolveSearchConfig } = await openSearch().groups("index", "config");
