@@ -7,15 +7,15 @@ import {
   type SnapshotListing,
 } from "../../../core/snapshots/snapshot.ts";
 import { restoreSnapshotWithRecoveryPoint } from "../../../core/snapshots/snapshot-gate.ts";
+import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../../core/brain/manifest.ts";
 import {
-  BRAIN_MANIFEST_SIDECAR_SINCE_VERSION,
   buildManifest,
   diffManifests,
   manifestDiffHasDrift,
   readManifestSidecar,
   renderManifestDriftJson,
   renderManifestDriftMarkdown,
-} from "../../../core/brain/manifest.ts";
+} from "../../../core/snapshots/snapshot-transient.ts";
 import { diffBrainTrees } from "../../../core/snapshots/snapshot-diff.ts";
 import {
   renderDiffJson,

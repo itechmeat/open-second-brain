@@ -27,7 +27,10 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { createSnapshot, listSnapshots } from "../../../src/core/snapshots/snapshot.ts";
-import { manifestSidecarPath, readManifestSidecar } from "../../../src/core/brain/manifest.ts";
+import {
+  manifestSidecarPath,
+  readManifestSidecar,
+} from "../../../src/core/snapshots/snapshot-transient.ts";
 import { readLogDay } from "../../../src/core/brain/log-jsonl.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";

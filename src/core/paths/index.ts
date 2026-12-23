@@ -51,7 +51,7 @@ export {
 } from "./host-ids.ts";
 export type { InstallTargetId, PluginHostId, SetupHostId } from "./host-ids.ts";
 export { FRONTMATTER_KEY_RE, KEY_VALUE_RE, matchFrontmatterBlock } from "./frontmatter-block.ts";
-export { resolveNotePath } from "./note-path.ts";
+export { normalisePathSegments, pathCovers, resolveNotePath } from "./note-path.ts";
 export type { ResolveNotePathOptions } from "./note-path.ts";
 export {
   hasPrivacyDenyMarker,

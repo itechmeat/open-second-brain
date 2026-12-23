@@ -45,7 +45,7 @@ import { delimiter, join } from "node:path";
 import lockfile from "proper-lockfile";
 
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
-import { buildManifest } from "../../../src/core/brain/manifest.ts";
+import { buildManifest } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { productTransientKind } from "../../../src/core/snapshots/snapshot-transient.ts";
 import * as safeFs from "../../../src/core/store/safe-fs.ts";
 import { brainDirs } from "../../../src/core/brain/paths.ts";

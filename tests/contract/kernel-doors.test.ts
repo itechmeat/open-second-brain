@@ -341,6 +341,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "FRONTMATTER_KEY_RE",
       "KEY_VALUE_RE",
       "matchFrontmatterBlock",
+      "normalisePathSegments",
+      "pathCovers",
       "resolveNotePath",
       "hasPrivacyDenyMarker",
       "hasPrivacyMarkerKey",

@@ -67,7 +67,7 @@ import {
   pruneSnapshots,
   restoreSnapshot,
 } from "../../../src/core/snapshots/snapshot.ts";
-import { manifestSidecarPath } from "../../../src/core/brain/manifest.ts";
+import { manifestSidecarPath } from "../../../src/core/snapshots/snapshot-transient.ts";
 import { loadSnapshotRetentionSafe } from "../../../src/core/brain/policy/config-exports.ts";
 import { BrainConfigError } from "../../../src/core/paths/index.ts";
 import { brainConfigPath, brainDirs } from "../../../src/core/brain/paths.ts";
