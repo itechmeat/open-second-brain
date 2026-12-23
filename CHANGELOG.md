@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A freeze you lifted stays lifted.** After a store migration was stopped twice, a freeze lifted between the two attempts could come back with the switch. It no longer does. The same holds for the way back: a rollback that was stopped and run again takes no freeze back that you lifted or replaced since the snapshot. A freeze another machine set is not lost either: when this machine is frozen too, the other freeze waits and takes effect once you lift this machine's own before the rollback is through.
 - **The repair of lane ids stays in the store it read, and a dream pass says when it failed.** The repair writes only into the store it has read, and a dream pass that could not finish it names the reason in its summary.
 - **An update during a store migration cannot stop it half way.** `o2b brain migrate-store` in all its forms, `o2b store move-into-vault`, `o2b state migrate`, `o2b state rollback` and `o2b update` load all code a migration needs before their first write, so an installation that is replaced meanwhile takes no file away from a run that has begun.
+- **A long run of spaces in the frontmatter of a page no longer holds up its reading.** A value with 64 KB of spaces in it took more than two seconds each time the page was read, and one that also held a line separator could take without end. Such a line is now read in one pass, with the same result.
 
 ## [2.6.4] - 2026-12-12
 

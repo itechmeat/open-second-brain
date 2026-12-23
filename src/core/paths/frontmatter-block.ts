@@ -101,4 +101,12 @@ export function matchFrontmatterBlock(text: string): { block: string; length: nu
  */
 const FRONTMATTER_KEY_PATTERN = "[a-zA-Z_][a-zA-Z0-9_-]*";
 export const FRONTMATTER_KEY_RE = new RegExp(`^${FRONTMATTER_KEY_PATTERN}$`);
-export const KEY_VALUE_RE = new RegExp(`^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(.*?)\\s*$`);
+/**
+ * A key line: the key, and its value without the spaces around it. The value
+ * is taken to its last character that is no space, and the spaces before it
+ * are never given back, so a long run of them is read once and not again from
+ * each of its places.
+ */
+export const KEY_VALUE_RE = new RegExp(
+  `^(${FRONTMATTER_KEY_PATTERN})\\s*:\\s*(?!\\s)((?:\\S|\\S.*\\S)?)\\s*$`,
+);
