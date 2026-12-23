@@ -15,7 +15,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const COMMON_TEMPLATE = "identity-reminder.txt";
@@ -23,14 +23,14 @@ const COMMON_TEMPLATE = "identity-reminder.txt";
 /**
  * The shipped `templates/` folder, as seen from where this code runs. The
  * OpenClaw bundle (`openclaw/index.js`) lies one folder below the package
- * root, this source file (`src/openclaw/`) two. Only the package's own
+ * root, this source file (`src/openclaw/`) two; their endings tell them
+ * apart, since the package may itself lie in a folder named `src`. Only the package's own
  * folder is ever named, so a `templates/` beside the package is not read.
  */
 function templatesDir(): string {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const above = dirname(here);
-  const root = basename(above) === "src" ? dirname(above) : above;
-  return resolve(root, "templates");
+  const self = fileURLToPath(import.meta.url);
+  const toRoot = self.endsWith(".ts") ? ["..", ".."] : [".."];
+  return resolve(dirname(self), ...toRoot, "templates");
 }
 
 const TEMPLATES_DIR = templatesDir();

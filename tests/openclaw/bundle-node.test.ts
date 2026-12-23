@@ -75,8 +75,8 @@ afterEach(() => {
 });
 
 /** The bundle and the templates where the package ships them, beside a stub of the host's SDK. */
-function layOutPackage(driver: string): string {
-  const app = join(root, "app");
+function layOutPackage(driver: string, folder = "app"): string {
+  const app = join(root, folder);
   const sdk = join(app, "node_modules", "openclaw");
   mkdirSync(join(sdk, "plugin-sdk"), { recursive: true });
   mkdirSync(join(app, "openclaw"));
@@ -147,10 +147,13 @@ describe("openclaw bundle under node", () => {
     30_000,
   );
 
-  test.skipIf(NODE === null)(
-    "the reminder of the agent's name finds the templates of the package",
-    () => {
-      const app = layOutPackage(REMINDER_DRIVER);
+  test.skipIf(NODE === null).each(["app", "src"])(
+    "the reminder of the agent's name finds the templates of a package in a folder %s",
+    (folder) => {
+      const app = layOutPackage(REMINDER_DRIVER, folder);
+      // Beside the package lies a folder of the same name that is not the product's.
+      mkdirSync(join(root, "templates"));
+      writeFileSync(join(root, "templates", "identity-reminder.txt"), "foreign {agent}");
 
       const proc = runInNode(app, join(root, "config.yaml"));
       expect(proc.stderr.toString()).not.toContain("Failed to load identity reminder template");

@@ -19199,14 +19199,13 @@ function doctor(opts) {
 
 // src/openclaw/identity-reminder.ts
 import { readFileSync as readFileSync38 } from "node:fs";
-import { basename as basename20, dirname as dirname41, resolve as resolve34 } from "node:path";
+import { dirname as dirname41, resolve as resolve34 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var COMMON_TEMPLATE = "identity-reminder.txt";
 function templatesDir() {
-  const here = dirname41(fileURLToPath3(import.meta.url));
-  const above = dirname41(here);
-  const root = basename20(above) === "src" ? dirname41(above) : above;
-  return resolve34(root, "templates");
+  const self = fileURLToPath3(import.meta.url);
+  const toRoot = self.endsWith(".ts") ? ["..", ".."] : [".."];
+  return resolve34(dirname41(self), ...toRoot, "templates");
 }
 var TEMPLATES_DIR = templatesDir();
 var TEMPLATE_PATH = resolve34(TEMPLATES_DIR, COMMON_TEMPLATE);

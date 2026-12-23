@@ -399,7 +399,7 @@ The `doors` command SHALL leave a statement unchanged with the reason `cycle` wh
 
 ### Requirement: The door rewrite reports one reason in a fixed order
 
-A kept statement SHALL carry the first reason that applies, in this order: `test-inner`, `form`, `declaration`, `boundary`, `withheld`, `load`, `order`, `mock` and `cycle`.
+A kept statement SHALL carry exactly one reason, that of the first check that keeps it, and the report SHALL list the reasons in this order: `test-inner`, `form`, `declaration`, `boundary`, `withheld`, `load`, `order`, `mock` and `cycle`.
 
 #### Scenario: A namespace import of an inner file in a test
 
