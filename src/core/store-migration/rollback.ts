@@ -1261,15 +1261,15 @@ export function rollbackMigration(
         }
         // Again: the import above may have taken minutes.
         refuseLinkedPlaces(vault, [BRAIN_ROOT_REL]);
-        const freezes = keepLateFreeze(
+        keepLateFreeze(
           vault,
           dir,
           store.device,
           migration.freeze,
           extracted.tmpRoot,
           noted.freezes ?? [],
+          (freezes) => (noted = writeRestoreRecord(dir, { ...noted, freezes })),
         );
-        noted = writeRestoreRecord(dir, { ...noted, freezes });
         const restored_files = restoreBrain(vault, extracted.brainRoot);
         const restored_backups = restoreMigrationBackups(vault, backup, options, (path) => {
           const rel = vaultParts(vault, path);

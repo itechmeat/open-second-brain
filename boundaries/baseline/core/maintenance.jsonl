@@ -31,8 +31,6 @@
 {"rule":"D1","file":"tests/contract/view-characterization.test.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"tests/core/architecture/verdict-vocabulary-census.test.ts","target":"src/core/maintenance/self-heal-reindex.ts"}
 {"rule":"D1","file":"tests/core/board/below-reach.test.ts","target":"src/core/maintenance/board-store.ts"}
-{"rule":"D1","file":"tests/core/board/board-work-registration.test.ts","target":"src/core/maintenance/board-dream-work.ts"}
-{"rule":"D1","file":"tests/core/board/digest-board-registration.test.ts","target":"src/core/maintenance/board-dream-work.ts"}
 {"rule":"D1","file":"tests/core/board/dream-step-pass.test.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"tests/core/board/fixtures/show.ts","target":"src/core/maintenance/board-store.ts"}
 {"rule":"D1","file":"tests/core/board/html-publish-review.test.ts","target":"src/core/maintenance/board-store.ts"}

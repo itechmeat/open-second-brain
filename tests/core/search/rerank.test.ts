@@ -16,6 +16,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   applyCrossEncoderRerank,
+  type ApplyCrossEncoderRerankOptions,
   type RerankTelemetryEvent,
 } from "../../../src/core/search/rerank/index.ts";
 import type { RerankProvider } from "../../../src/core/search/rerank/contract.ts";
@@ -73,6 +74,8 @@ describe("applyCrossEncoderRerank", () => {
     const input = Object.freeze([result(1, "a"), result(2, "b"), result(3, "c")]);
     const out = await applyCrossEncoderRerank(input, "q", BASE, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       env: process.env,
       resolveSecret: resolveNamedSecret,
     });
@@ -86,6 +89,8 @@ describe("applyCrossEncoderRerank", () => {
     try {
       await applyCrossEncoderRerank([result(1, "a")], "q", cfg, {
         protectToOwner: restrictToOwner,
+        resolveVisibility: () => [],
+        resolvePrivateRegions: () => [],
         env: {},
         resolveSecret: resolveNamedSecret,
       });
@@ -112,6 +117,8 @@ describe("applyCrossEncoderRerank", () => {
     );
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider,
       env: process.env,
       resolveSecret: resolveNamedSecret,
@@ -143,6 +150,8 @@ describe("applyCrossEncoderRerank", () => {
     const events: RerankTelemetryEvent[] = [];
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider,
       onTelemetry: (e) => events.push(e),
       env: process.env,
@@ -174,6 +183,8 @@ describe("applyCrossEncoderRerank", () => {
     );
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider,
       env: process.env,
       resolveSecret: resolveNamedSecret,
@@ -204,6 +215,8 @@ describe("applyCrossEncoderRerank", () => {
     };
     const out = await applyCrossEncoderRerank(input, "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider,
       env: process.env,
       resolveSecret: resolveNamedSecret,
@@ -224,10 +237,87 @@ describe("applyCrossEncoderRerank", () => {
     });
     const out = await applyCrossEncoderRerank([], "q", cfg, {
       protectToOwner: restrictToOwner,
+      resolveVisibility: () => [],
+      resolvePrivateRegions: () => [],
       provider: stubProvider(() => 1),
       env: process.env,
       resolveSecret: resolveNamedSecret,
     });
     expect(out).toEqual([]);
+  });
+});
+
+/** What may leave this machine is asked of the page, at every reach alike. */
+const SENT_CONFIG: ResolvedRerankConfig = Object.freeze({
+  ...BASE,
+  enabled: true,
+  baseUrl: "https://x/v1",
+  model: "rerank-1",
+  apiKey: "k",
+});
+
+describe("what the openai-compat kind sends", () => {
+  /** The texts sent, and the order that came back; a later text scores higher. */
+  async function run(
+    results: ReadonlyArray<BrainSearchResult>,
+    rules: Pick<ApplyCrossEncoderRerankOptions, "resolveVisibility" | "resolvePrivateRegions">,
+  ): Promise<{ sent: string[][]; order: number[]; out: ReadonlyArray<BrainSearchResult> }> {
+    const sent: string[][] = [];
+    const out = await applyCrossEncoderRerank(results, "q", SENT_CONFIG, {
+      protectToOwner: restrictToOwner,
+      env: {},
+      resolveSecret: resolveNamedSecret,
+      provider: {
+        name: "stub",
+        model: "stub",
+        rerank: async (_query, documents) => {
+          sent.push([...documents]);
+          return documents.map((_text, i) => i);
+        },
+      },
+      ...rules,
+    });
+    return { sent, order: out.map((r) => r.documentId), out };
+  }
+
+  test("a page that may not leave, or cannot be told, is not sent and keeps its place", async () => {
+    const results = [result(0, "a"), result(1, "b"), result(2, "c"), result(3, "d")];
+    const { sent, order, out } = await run(results, {
+      resolveVisibility: (path) =>
+        path === "note-1.md" ? ["private"] : path === "note-2.md" ? null : [],
+      resolvePrivateRegions: () => [],
+    });
+    expect(sent).toEqual([["a", "d"]]);
+    expect(order).toEqual([3, 1, 2, 0]);
+    expect(out[1]).toBe(results[1]!);
+  });
+
+  test("a private region is taken out, and a part of one withholds the text", async () => {
+    const region = "<private>\nzzfirst line\nzzsecond line\n</private>";
+    const results = [
+      result(0, `open ${region} text`),
+      result(1, "zzsecond line"),
+      result(2, "zzend</private> tail"),
+      result(3, "unread"),
+      result(4, "plain"),
+    ];
+    const { sent } = await run(results, {
+      resolveVisibility: () => [],
+      resolvePrivateRegions: (path) => (path === "note-3.md" ? null : [region]),
+    });
+    expect(sent).toEqual([["open ***PRIVATE*** text", "plain"]]);
+  });
+
+  test("nothing is sent when no page may leave or no rule was given", async () => {
+    const results = [result(0, "a"), result(1, "b")];
+    for (const rules of [
+      {},
+      { resolveVisibility: () => [] },
+      { resolveVisibility: () => ["private"], resolvePrivateRegions: () => [] },
+    ]) {
+      const { sent, out } = await run(results, rules);
+      expect(sent).toEqual([]);
+      expect(out).toBe(results);
+    }
   });
 });

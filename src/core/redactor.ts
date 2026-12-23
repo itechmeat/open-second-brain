@@ -1807,6 +1807,30 @@ export function privateRegionTexts(text: string): string[] {
   return privateRegionSpans(text).map((span) => text.slice(span.start, span.end));
 }
 
+const ORPHAN_PRIVATE_CLOSE_RE = /<\/private\s*>/i;
+
+/**
+ * Whether `text` (already stripped of whole regions) still carries a line
+ * of one of the page's private regions: the chunk boundary fell inside a
+ * region, so a tag is missing and stripping found nothing to remove. Any
+ * non-blank line that occurs inside a region counts, which errs towards
+ * withholding a public line that repeats private text.
+ */
+export function carriesPrivateText(text: string, regions: ReadonlyArray<string>): boolean {
+  // A close tag left after stripping has no matching open tag in this
+  // slice: the slice starts inside a region (a chunk or sentence boundary
+  // fell there), so the text before the tag is private, even when a public
+  // tail on the same line keeps the line from matching a region.
+  if (ORPHAN_PRIVATE_CLOSE_RE.test(text)) return true;
+  if (regions.length === 0) return false;
+  for (const raw of text.split("\n")) {
+    const line = raw.split(PRIVATE_REGION_PLACEHOLDER).join("").trim();
+    if (line === "") continue;
+    if (regions.some((region) => region.includes(line))) return true;
+  }
+  return false;
+}
+
 export interface RedactRawOutputOptions {
   /**
    * Maximum input length before the truncation guard fires. Defaults to

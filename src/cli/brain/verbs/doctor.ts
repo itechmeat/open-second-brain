@@ -652,7 +652,7 @@ function renderRepair(outcome: RepairOutcome, json: boolean): number {
   for (const f of outcome.applied) {
     process.stdout.write(`[${verb}] ${f.code}: ${f.detail}\n`);
     if (f.logError !== undefined) {
-      process.stdout.write(`  its log entry could not be written: ${f.logError}\n`);
+      process.stdout.write(`  not logged whole: ${f.logError}\n`);
     }
     if (f.diff) {
       for (const d of f.diff.split("\n")) process.stdout.write(`  ${d}\n`);

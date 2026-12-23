@@ -265,6 +265,18 @@ describe("a loose spelling of a page that is there", () => {
       `PREF-${rule.toUpperCase()}`,
       `brain/retired/ret-${rule}`,
       `brain/preferences/pref-${rule}.md`,
+      `./${path.toLowerCase()}`,
+      `${encodeURIComponent(path)}.md %ZZ`,
+      `note:${path}.md`,
+      `source: ${path}`,
+      `obsidian://adv-uri?vault=${vault}&filepath=${encodeURIComponent(path)}.md`,
+      `(${path})`,
+      `[${path}]`,
+      `*${path}*`,
+      `${path},`,
+      `${path}.`,
+      `@${path}`,
+      `\u200b${path}\u200b`,
     ];
   };
 
@@ -291,6 +303,35 @@ describe("a loose spelling of a page that is there", () => {
     expect(await shownOf(f, refs, true)).toEqual(refs.map((ref) => ref.id));
   });
 
+  test("is judged by that page when its own name holds what a place or a heading starts with", async () => {
+    const names = ["C# notes", "plan (v2)", "a: b 3", "index", "log"];
+    const at = (folder: string, reserved: boolean) =>
+      Object.fromEntries(
+        names.map((name) => [`${folder}/${name}.md`, notePage("Text.", { reserved })]),
+      );
+    // No colon in a file name of Windows.
+    const kept = names.filter((name) => !IS_WINDOWS || !name.includes(":"));
+    const pages = (folder: string, reserved: boolean) =>
+      Object.fromEntries(
+        Object.entries(at(folder, reserved)).filter(([rel]) => !IS_WINDOWS || !rel.includes(":")),
+      );
+    pair = privateEntryPair(pages("Open", false), pages("Closed", true));
+    const f = pair.withEntry;
+    const of = (folder: string) =>
+      kept.flatMap((name) => [`/${folder}/${name}.md`, `${folder.toLowerCase()}/${name}`]);
+    const refs = [...of("Closed"), ...of("Open")].map((id) => ({ id, kind: "session" }));
+    record(f, refs);
+    expect(await shownOf(f, refs)).toEqual(of("Open"));
+  });
+
+  test("is no word with a number beside it, but one with a place", async () => {
+    pair = privateEntryPair({}, { "Notes/call.md": notePage("Text.", { reserved: true }) });
+    const f = pair.withEntry;
+    const refs = ["call (2)", "call (lines 3-5)", "Notes/call (2)"].map((id) => ({ id }));
+    record(f, refs);
+    expect(await shownOf(f, refs)).toEqual(["call (2)"]);
+  });
+
   test("names no page of the web and no note another path only ends like", async () => {
     pair = privateEntryPair({}, { "Notes/closed.md": notePage("Text.", { reserved: true }) });
     const f = pair.withEntry;
@@ -304,6 +345,57 @@ describe("a loose spelling of a page that is there", () => {
     ].map((id) => ({ id }));
     record(f, refs);
     expect(await shownOf(f, refs)).toEqual(refs.map((ref) => ref.id));
+  });
+});
+
+describe("a source longer than a path can be", () => {
+  /** Far above what a linear reading takes on a slow machine, far below the square of the length. */
+  const BOUND_MS = 5_000;
+  const KB = 1024;
+  const vault = (): ReachLogFixture => {
+    pair = privateEntryPair(
+      { "Notes/open.md": notePage("Text.") },
+      { "Notes/closed.md": notePage("Text.", { reserved: true }) },
+    );
+    return pair.withEntry;
+  };
+  const listed = async (f: ReachLogFixture, refs: ReadonlyArray<Ref>): Promise<string[]> => {
+    record(f, refs);
+    const started = performance.now();
+    const shown = await shownOf(f, refs);
+    expect(performance.now() - started).toBeLessThan(BOUND_MS);
+    return shown;
+  };
+
+  test.each([16 * KB, 48 * KB, KB * KB])("of %d characters is withheld in time", async (size) => {
+    const f = vault();
+    const runs = [" ", "/", '"', `${basename(f.vault)}/`, "%2F", "[[a]]", "](", "(", ":1"];
+    const refs = runs.map((run) => ({
+      id: `Notes/closed${run.repeat(Math.ceil(size / run.length))}x`,
+      kind: "session",
+    }));
+    expect(await listed(f, refs)).toEqual([]);
+  });
+
+  test("is shown when no part of it can name a page", async () => {
+    const f = vault();
+    const refs = ["word ".repeat(KB), `https://example.com/?q=${"a".repeat(5 * KB)}`].map((id) => ({
+      id,
+    }));
+    const hidden = [
+      `${" ".repeat(5 * KB)}closed`,
+      `closed.md ${"word ".repeat(KB)}`,
+      `pref-${"a".repeat(5 * KB)}`,
+    ].map((id) => ({ id }));
+    expect(await listed(f, [...refs, ...hidden])).toEqual(refs.map((ref) => ref.id));
+  });
+
+  test("bounds the reading, which is linear below that length", async () => {
+    const f = vault();
+    const refs = [" ", '"'].flatMap((run) =>
+      Array.from({ length: 95 }, (_, n) => ({ id: `a${n}${run.repeat(4000)}x` })),
+    );
+    expect(await listed(f, refs)).toEqual(refs.map((ref) => ref.id));
   });
 });
 

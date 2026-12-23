@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -409,6 +410,97 @@ describe("a rollback stopped between its restore and the note of it, and run aga
     expect(existsSync(vaultMarker(a))).toBe(true);
     expect(frozenFor(a)).toBe("from another machine");
     await lift(a);
+    rollback(a.vault);
+    expect(frozenFor(a)).toBeNull();
+  });
+
+  /** Stopped at the first change of the tree, before anything of it is replaced. */
+  const stopBeforeRestore = (a: Machine): void => {
+    const faults = stopFs(1, [join(a.vault, "Brain")]);
+    try {
+      expect(() => rollback(a.vault)).toThrow(STOPPED);
+    } finally {
+      faults.restore();
+    }
+  };
+  for (const [when, stop] of [
+    ["before the restore", stopBeforeRestore],
+    ["after the restore", stopAfterRestore],
+  ] as const) {
+    test(`a freeze another machine set stands when this machine's own is lifted, stopped ${when}`, async () => {
+      const a = machine();
+      migrate(a);
+      await freeze(a, "of this machine");
+      setByAnother(a);
+      stop(a);
+      expect(frozenFor(a)).toBe("of this machine");
+      await lift(a);
+      // However often it is stopped.
+      stop(a);
+      rollback(a.vault);
+      expect(frozenFor(a)).toBe("from another machine");
+      await lift(a);
+      expect(frozenFor(a)).toBeNull();
+    });
+  }
+
+  test.skipIf(IS_WINDOWS)(
+    "what this machine keeps of a freeze is for its owner alone",
+    async () => {
+      const a = machine();
+      const mode = (path: string): number => statSync(path).mode & 0o777;
+      setByAnother(a);
+      migrate(a);
+      expect(mode(deviceMarker(a))).toBe(0o600);
+      await lift(a);
+      await freeze(a, "of this machine");
+      expect(mode(deviceMarker(a))).toBe(0o600);
+      setByAnother(a, OF_ANOTHER.replace("10:00", "11:00"));
+      stopBeforeRestore(a);
+      expect(mode(join(migrationDir(a.store()), "freeze-waiting.json"))).toBe(0o600);
+      await lift(a);
+      stopBeforeRestore(a);
+      expect(mode(deviceMarker(a))).toBe(0o600);
+      // The marker of the vault is for everyone the vault is for, whoever set it.
+      chmodSync(vaultMarker(a), 0o644);
+      rollback(a.vault);
+      expect(frozenFor(a)).toBe("from another machine");
+      expect(mode(vaultMarker(a))).toBe(0o644);
+      await lift(a);
+      await freeze(a, "in the vault");
+      expect(mode(vaultMarker(a)) & 0o444).toBe(0o444);
+    },
+  );
+
+  test("a run stopped while it takes a freeze over neither loses it nor brings it back", async () => {
+    for (const liftedBetween of [false, true]) {
+      const a = machine();
+      migrate(a);
+      setByAnother(a);
+      // The one change that puts the marker into the state of this machine.
+      const faults = stopFs(1, [deviceMarker(a)]);
+      try {
+        expect(() => rollback(a.vault)).toThrow(STOPPED);
+      } finally {
+        faults.restore();
+      }
+      expect(frozenFor(a)).toBe("from another machine");
+      if (liftedBetween) await lift(a);
+      rollback(a.vault);
+      expect(frozenFor(a)).toBe(liftedBetween ? null : "from another machine");
+      fleet?.cleanup();
+    }
+  });
+
+  test("a later migration and its rollback bring back no freeze an earlier one kept", async () => {
+    const a = machine();
+    migrate(a);
+    await freeze(a, "of this machine");
+    setByAnother(a);
+    rollback(a.vault);
+    expect(frozenFor(a)).toBe("of this machine");
+    await lift(a);
+    migrate(a);
     rollback(a.vault);
     expect(frozenFor(a)).toBeNull();
   });

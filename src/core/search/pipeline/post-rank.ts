@@ -20,7 +20,6 @@ import type { SearchReadOperations } from "./request.ts";
 import { applyRelationPolarityPhase } from "../graph-phases.ts";
 import { clamp01 } from "../../math.ts";
 import { isVisible, pageVisibility } from "../../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../../graph/privacy-markers.ts";
 import { SUPERSEDED_BY_RELATION } from "../../graph/relation-vocab.ts";
 import {
   couplingVerdict,
@@ -52,7 +51,7 @@ import {
   type FrontmatterCache,
 } from "../result-filters.ts";
 import { applyStructuredExclusions } from "../structured-lanes.ts";
-import { isPathOwnerVisible } from "../../sources/provenance/reach-read.ts";
+import { isPathOwnerVisible, sendableVisibility } from "../../sources/provenance/reach-read.ts";
 import type { HydratedChunk } from "../store/chunks.ts";
 import { noteDegradation, type RetrievalDegradationSink } from "../retrieval-trail.ts";
 import { RETRIEVAL_DEGRADATION } from "../vocabulary.ts";
@@ -325,6 +324,47 @@ function chainTipVerdict(
   });
 }
 
+/** The two rules that say what of a result may be sent to a reranker's endpoint. */
+export type PageSendRules = Required<
+  Pick<Parameters<typeof applyCrossEncoderRerank>[3], "resolveVisibility" | "resolvePrivateRegions">
+>;
+
+/**
+ * The rules of {@link PageSendRules} for the pages of `vault`, one build for
+ * every way to an endpoint, each page read once.
+ */
+export function pageSendRules(
+  vault: string | null,
+  frontmatterCache: FrontmatterCache,
+): PageSendRules {
+  const regionsByPath = new Map<string, ReadonlyArray<string> | null>();
+  return {
+    // A candidate leaves the machine only when its page's visibility
+    // resolves and does not carry `private`, whatever the kind.
+    resolveVisibility: (path) => sendableVisibility(vault, path, frontmatterCache),
+    // The index keeps a page's text whole, and a long `<private>` region
+    // can be split across chunks, so the page's own regions are read to
+    // tell whether a chunk carries part of one. Unreadable: null, withheld.
+    resolvePrivateRegions: (path) => {
+      if (regionsByPath.has(path)) return regionsByPath.get(path)!;
+      let regions: ReadonlyArray<string> | null;
+      try {
+        // A memory page the store rebuilds (store-only, or no vault) is
+        // read from the store; any other page from its file. No vault and
+        // no stored page: no page file, read as an unreadable one.
+        const stored = storedMemoryPageText(frontmatterCache, vault, path);
+        if (stored !== null) regions = privateRegionTexts(stored);
+        else if (vault === null) regions = null;
+        else regions = privateRegionTexts(readFileSync(join(vault, path), "utf8"));
+      } catch {
+        regions = null;
+      }
+      regionsByPath.set(path, regions);
+      return regions;
+    },
+  };
+}
+
 /**
  * The serve-with-correction coupling over the pool's retired-but-serveable
  * rows (truth-correctable-time-aware, contract item 3, Task 18). A row
@@ -545,7 +585,6 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
   // candidate can be promoted into the final `limit` window below.
   let decisionExtras: DecisionRerankExtras | undefined;
   let decisionFallback = false;
-  const regionsByPath = new Map<string, ReadonlyArray<string> | null>();
   const runRerank = (): Promise<ReadonlyArray<BrainSearchResult>> =>
     applyCrossEncoderRerank(reinforced, input.query, config.rerank, {
       protectToOwner: input.config.ownerProtection,
@@ -567,35 +606,7 @@ export async function applyPostRankPhases(input: PostRankInput): Promise<PostRan
           warnings.push(`rerank_degraded: ${failure.reason}`);
         });
       },
-      // Decision-model kind only: a candidate leaves the machine only when
-      // its page's visibility resolves and does not carry `private`. The
-      // tokens fold in an informal privacy marker's reservation
-      // (graph/privacy-markers.ts), so a marker-only page - which resolves
-      // to no caller-scope token at all - is withheld like a formal one.
-      resolveVisibility: (path) => {
-        const entry = readCachedFrontmatterEntry(frontmatterCache, config.vault, path);
-        return entry.unreadable ? null : remoteDenyVisibilityTokens(entry.meta);
-      },
-      // The index keeps a page's text whole, and a long `<private>` region
-      // can be split across chunks, so the page's own regions are read to
-      // tell whether a chunk carries part of one. Unreadable: null, withheld.
-      resolvePrivateRegions: (path) => {
-        if (regionsByPath.has(path)) return regionsByPath.get(path)!;
-        let regions: ReadonlyArray<string> | null;
-        try {
-          // A memory page the store rebuilds (store-only, or no vault) is
-          // read from the store; any other page from its file. No vault and
-          // no stored page: no page file, read as an unreadable one.
-          const stored = storedMemoryPageText(frontmatterCache, config.vault, path);
-          if (stored !== null) regions = privateRegionTexts(stored);
-          else if (config.vault === null) regions = null;
-          else regions = privateRegionTexts(readFileSync(join(config.vault, path), "utf8"));
-        } catch {
-          regions = null;
-        }
-        regionsByPath.set(path, regions);
-        return regions;
-      },
+      ...pageSendRules(config.vault, frontmatterCache),
       // Decision-model kind only: the declared `status` and `updated` of a
       // result's page travel beside its passage, so an archived or older
       // copy can be told from the current one. Nothing else is read.

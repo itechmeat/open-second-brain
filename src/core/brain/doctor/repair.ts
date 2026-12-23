@@ -69,7 +69,8 @@ import {
   isBrainArtifactId,
   normaliseWikilinkTarget,
 } from "../wikilink.ts";
-import { appendLogEvent } from "../log.ts";
+import { appendLogEvent, isEntryLogged } from "../log.ts";
+import { LockBusyError } from "../../store-engine/index.ts";
 import { everyArtifactRefView } from "../artifact-ref-view.ts";
 import { ownerScopeView } from "../owner-scope-view.ts";
 import { reachView } from "../reach-view.ts";
@@ -215,12 +216,18 @@ function failedWrite(error: unknown): string | null {
   if (error instanceof StoreWriteError) {
     return error.cause instanceof MissingOperationError ? null : error.message;
   }
-  // The errors of the file system carry the call that failed.
-  return error instanceof Error && "syscall" in error ? error.message : null;
+  // The errors of the file system carry the call that failed; a lock another
+  // process holds past the wait is no fault of the program either.
+  const refused = error instanceof LockBusyError || (error instanceof Error && "syscall" in error);
+  return refused ? error.message : null;
 }
 
 /** The reason of a failed fix for a caller that is not told which file refused it. */
 const WRITE_FAILED_REASON = "its write failed; run the repair on the machine that holds the brain";
+
+/** Which of the two records of a fix is missing, when it could not be logged whole. */
+const LOG_LACKS_ENTRY = "the log has no entry of it";
+const PAGE_LACKS_ENTRY = "the log has its entry, the Markdown page of the day has not";
 
 /** Doctor field name for the evidence list; its raw key is `_evidenced_by`. */
 const DOCTOR_EVIDENCE_FIELD = "evidenced_by";
@@ -783,7 +790,10 @@ export interface AppliedFix {
   readonly detail: string;
   /** Absolute path of the log file the typed event landed in (apply only). */
   readonly logPath?: string;
-  /** The fix is made and its log entry is missing, for this reason (apply only). */
+  /**
+   * The fix is made and not logged whole (apply only): which record of it is
+   * missing, the log entry or its line on the Markdown day page, and why.
+   */
   readonly logError?: string;
   /**
    * Unified diff of the fix, rendered by the shared core leaf against
@@ -1025,14 +1035,19 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
   const applied: AppliedFix[] = [];
   const leftForLater: RepairItem[] = [];
   // A failed write ends neither the run nor the list of what was done.
-  const written = <T>(write: () => T): T | { readonly failure: string } => {
+  const written = <T>(write: () => T): T | { readonly failure: string; error: unknown } => {
     try {
       return write();
     } catch (error) {
       const failure = failedWrite(error);
       if (failure === null) throw error;
-      return { failure: view.withholdsPrivate === true ? WRITE_FAILED_REASON : failure };
+      return { failure: view.withholdsPrivate === true ? WRITE_FAILED_REASON : failure, error };
     }
+  };
+  // Below local reach the reason would name a file.
+  const missingRecord = ({ failure, error }: { failure: string; error: unknown }): string => {
+    const missing = isEntryLogged(error) ? PAGE_LACKS_ENTRY : LOG_LACKS_ENTRY;
+    return view.withholdsPrivate === true ? missing : `${missing}: ${failure}`;
   };
   for (const item of applicable) {
     // The approved-preview pin (M6): a fix the consent preview did not
@@ -1076,7 +1091,7 @@ function repairUnderConfig(vault: string, opts: ApplyRepairOptions): RepairOutco
     );
     applied.push({
       ...result,
-      ...("failure" in res ? { logError: res.failure } : { logPath: res.logPath }),
+      ...("failure" in res ? { logError: missingRecord(res) } : { logPath: res.logPath }),
     });
   }
 

@@ -23,13 +23,23 @@
  */
 
 import { createHash } from "node:crypto";
-import { chmodSync, lstatSync, readFileSync, rmSync, statSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { BRAIN_INTERNAL_STATE_REL } from "../brain/path-constants.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { linkBelow } from "../path-safety.ts";
 import { MIGRATION_LOCAL_DIR } from "../state/layout.ts";
+import { RUN_RECORD_MODE } from "./journal.ts";
 import {
   FREEZE_MARKER_SCHEMA_VERSION,
   FREEZE_MARKER_UNREADABLE_REASON,
@@ -44,6 +54,12 @@ export const FREEZE_MARKER_REL = `${BRAIN_INTERNAL_STATE_REL}/${FROZEN_MARKER_FI
 type Found = { readonly bytes: Buffer } | { readonly unreadable: string } | null;
 
 const markerIn = (root: string): string => join(root, ...FREEZE_MARKER_REL.split("/"));
+
+/**
+ * A freeze of another machine a rollback has found and not yet made this
+ * machine's: it waits here while the machine has a freeze of its own.
+ */
+const waitingIn = (migrationDir: string): string => join(migrationDir, "freeze-waiting.json");
 
 const localRoot = (migrationDir: string): string => join(migrationDir, MIGRATION_LOCAL_DIR);
 
@@ -129,22 +145,24 @@ export function carryFreezeToDevice(
   if (typeof noted === "string") rmSync(markerIn(local), { recursive: true, force: true });
   note(printOf(found));
   if (found === null || markerAt(local) !== null) return false;
-  atomicWriteFileSync(markerIn(local), carried(found, device));
+  atomicWriteFileSync(markerIn(local), carried(found, device), { mode: RUN_RECORD_MODE });
   return true;
 }
 
 /**
  * Before a rollback replaces the legacy tree: a freeze that stands in the
  * vault and is not the one the switch carried was set since, by a machine
- * still on the legacy layout. It becomes this machine's, unless this machine
- * is frozen already. `noted` is undefined for a migration of a release that
- * carried no freeze; then every freeze in the vault stands.
+ * still on the legacy layout. It becomes this machine's, or waits beside the
+ * freeze this machine has of its own and takes its place when that one is
+ * lifted before the rollback is through. `noted` is undefined for a migration
+ * of a release that carried no freeze; then every freeze in the vault stands.
  *
  * `settled` are the markers a stopped run of the same rollback noted: the one
  * it judged here, and the one of the snapshot its restore puts into the vault.
- * Neither was set since, so neither is taken again. Returns the list with
- * those of this run (`snapshotRoot` holds the extracted tree), to be noted
- * before the restore.
+ * Neither was set since, so neither is taken again. `note` is told the list
+ * with those of this run (`snapshotRoot` holds the extracted tree) once the
+ * freeze is laid aside and before it is taken: one move takes it, so a stop at
+ * any point neither loses it nor brings it back once it was lifted.
  */
 export function keepLateFreeze(
   vault: string,
@@ -153,16 +171,27 @@ export function keepLateFreeze(
   noted: string | null | undefined,
   snapshotRoot: string,
   settled: ReadonlyArray<string>,
-): ReadonlyArray<string> {
+  note: (settled: ReadonlyArray<string>) => void,
+): void {
   const found = markerAt(vault);
   const print = printOf(found);
-  const local = localRoot(migrationDir);
   const late = print !== null && print !== noted && !settled.includes(print);
-  if (found !== null && late && markerAt(local) === null) {
-    atomicWriteFileSync(markerIn(local), carried(found, device));
+  // Nothing noted: what waits is of a rollback that was given up.
+  if (settled.length === 0) rmSync(waitingIn(migrationDir), { force: true });
+  if (found !== null && late && print !== printOf(markerAt(localRoot(migrationDir)))) {
+    atomicWriteFileSync(waitingIn(migrationDir), carried(found, device), { mode: RUN_RECORD_MODE });
   }
   const now = [print, printOf(markerAt(snapshotRoot))].filter((p) => p !== null);
-  return [...new Set([...settled, ...now])];
+  note([...new Set([...settled, ...now])]);
+  takeWaiting(migrationDir);
+}
+
+/** Make the freeze that waits this machine's, unless it has one. */
+function takeWaiting(migrationDir: string): void {
+  const target = markerIn(localRoot(migrationDir));
+  if (!existsSync(waitingIn(migrationDir)) || markerAt(localRoot(migrationDir)) !== null) return;
+  mkdirSync(dirname(target), { recursive: true });
+  renameSync(waitingIn(migrationDir), target);
 }
 
 /**
@@ -177,6 +206,7 @@ export function freezeBackToVault(
   device: string,
   noted: string | null | undefined,
 ): void {
+  takeWaiting(migrationDir);
   const found = markerAt(localRoot(migrationDir));
   if (found === null && noted === undefined) return;
   const target = markerIn(vault);
@@ -194,4 +224,5 @@ export function freezeBackToVault(
 export function dropDeviceFreeze(vault: string, migrationDir: string): void {
   if (linkBelow(dirname(markerIn(vault)), vault)) return;
   rmSync(markerIn(localRoot(migrationDir)), { recursive: true, force: true });
+  rmSync(waitingIn(migrationDir), { force: true });
 }

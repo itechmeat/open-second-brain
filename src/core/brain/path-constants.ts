@@ -389,7 +389,8 @@ export const BRAIN_PAGE_LANES_REL: ReadonlyArray<string> = Object.freeze([
  * trade for a machinery wall.
  */
 function foldSegment(segment: string): string {
-  return segment.replace(/[. ]+$/u, "").toLowerCase();
+  // Not from inside a run: a long one would be scanned once from each of its characters.
+  return segment.replace(/(?<![. ])[. ]+$/u, "").toLowerCase();
 }
 
 /**

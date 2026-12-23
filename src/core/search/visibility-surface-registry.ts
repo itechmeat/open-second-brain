@@ -669,16 +669,28 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "by name), and one that names no page, by its form or by the kind its record stores, " +
       "reserves nothing. A kind excuses only a page that is gone, never one that is there and " +
       "withheld. A looser reading, one for every lane (looseNames: another case, the end of a " +
-      "path, a leading slash, a path below the vault's folder, a file or obsidian address, " +
-      "percent escapes, quotes, angle brackets, a place after the name), withholds an entry " +
-      "when it finds a withheld note. What stays shown: a page that is there, named by its " +
-      "frontmatter alias as bare text or by a name inside a sentence, and one that is gone, " +
+      "path, a leading slash, dot segments, a path below the vault's folder, a file or obsidian " +
+      "address, percent escapes, quotes, brackets and marks around the name, a word and a colon " +
+      "before a path, a place after the name), withholds an entry when it finds a withheld " +
+      "note. A source longer than any path (LONGEST_SOURCE, 4096 characters) is not looked at " +
+      "and is withheld, unless it is an address of the web alone or plain text no name can be " +
+      "cut from; so is a source with several links once the request has read MOST_LINKS of them. " +
+      "Every lane has both limits, spelledShown included. What stays shown: a page that is there, named by its frontmatter alias as bare " +
+      "text, by a name inside a sentence, behind another name in the same text (the second of " +
+      "two paths, the label of a link, text after a link), by escapes made twice, by an address " +
+      "with a scheme of its own or a host before the path (vault://, file://localhost/), with a " +
+      "place that has no colon or parenthesis (L10), or as a word with a number alone beside it " +
+      "(call (2)), or as a bare name padded past the limit, and one that is gone, " +
       "named by a path without an extension, a bare name or a loose spelling, none of them a " +
       "link, or by the bare id of a decision, a source or an entity with one word after its " +
       "prefix. The price of the rule: a file of a repository named by a relative note path " +
       "(docs/mcp.md, README.md) with no kind is withheld when no such page exists, because it " +
       "cannot be told from a deleted note, and so are any other note file name (session.txt), a " +
-      "drive path of another system and a sentence that ends in a note path.",
+      "drive path of another system and a sentence that ends in a note path. " +
+      "The looser reading may find another note than was meant: a word with a remark that holds " +
+      "a number (call (2 people)) is withheld for a private note of that name, and a file below " +
+      "another folder that is called like the vault (/work/vault/README.md) for a private note " +
+      "at the same place, because a vault synced from another machine is spelled the same way.",
   },
   {
     surface: "brain_pinned_context",
@@ -1083,7 +1095,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "with it, and so does a subject that is neither a page nor an id a note declares. The " +
       "tension page keeps the visibility it was written with, so the readers of pages judge it " +
       "by its two notes as well: root A and root C in isPathReadableAtReach " +
-      "(quotedNotesReadable), root B in listVaultPages. Residual: a page that is no tension " +
+      "(quotedNotesReadable), root B in listVaultPages; a decision model outside this machine is " +
+      "sent it by the same rule (sendableVisibility). Residual: a page that is no tension " +
       "and quotes another one is judged by its own fields alone.",
   },
   {

@@ -546,6 +546,54 @@ export function namesWholePath(text: string, path: string): boolean {
   return wholePathPattern(path).test(text);
 }
 
+/** A stretch of the characters a path is written with, all of `PATH_BEFORE`. */
+const PATH_STRETCH = /[A-Za-z0-9_./-]+/g;
+const PATH_ONLY = /^[A-Za-z0-9_./-]+$/;
+
+/**
+ * Finds which of `paths` a text names as whole paths, with the answer of
+ * `namesWholePath` for each. The text is read once whatever the number
+ * of paths: a whole path starts where a stretch of path characters
+ * starts, or behind the `./` that starts one, and ends where
+ * `PATH_AFTER` allows it. A path with any other character is looked for
+ * by its pattern.
+ */
+export function wholePathFinder(paths: Iterable<string>): (text: string) => Set<string> {
+  const plain = new Set<string>();
+  const patterns: Array<readonly [string, RegExp]> = [];
+  for (const path of new Set(paths)) {
+    if (PATH_ONLY.test(path)) plain.add(path);
+    else patterns.push([path, wholePathPattern(path)]);
+  }
+  const longest = Math.max(0, ...[...plain].map((path) => path.length));
+  return (text) => {
+    const named = new Set<string>();
+    const consider = (start: number, end: number): void => {
+      if (end <= start || end - start > longest) return;
+      CHARACTER_AFTER.lastIndex = end;
+      if (CHARACTER_AFTER.test(text)) return;
+      const path = text.slice(start, end);
+      if (plain.has(path)) named.add(path);
+    };
+    for (const match of text.matchAll(PATH_STRETCH)) {
+      const stretch = match[0];
+      const from = match.index;
+      for (const lead of stretch.startsWith("./") ? [0, 2] : [0]) {
+        // Inside a stretch only a dot can stand behind a whole path.
+        for (let dot = stretch.indexOf(".", lead); dot >= 0; dot = stretch.indexOf(".", dot + 1)) {
+          consider(from + lead, from + dot);
+        }
+        consider(from + lead, from + stretch.length);
+      }
+    }
+    for (const [path, pattern] of patterns) {
+      pattern.lastIndex = 0;
+      if (pattern.test(text)) named.add(path);
+    }
+    return named;
+  };
+}
+
 /** One edit of a reference, with the plan source it belongs to. */
 export interface ReferenceEdit extends TextEdit {
   readonly source: string;

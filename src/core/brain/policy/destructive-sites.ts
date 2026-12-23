@@ -823,10 +823,10 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "rollback exporters write the legacy tree from the verified store fold and delete only a signal or lane page whose fold removed it; the migration backup and rollback journal stay until rollback completes.",
     },
     "src/core/store-migration/freeze-carry.ts": {
-      calls: ["rmSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_BRAIN_AND_OUTSIDE,
       reason:
-        "removes a freeze marker only where the freeze was lifted or its successor is written next: the device-local copy an earlier attempt placed, the marker a rollback restored after the owner lifted it, and the device-local one once the vault holds it.",
+        "removes a freeze marker only where the freeze was lifted or its successor is written next: the device-local copy an earlier attempt placed, the marker a rollback restored after the owner lifted it, and the device-local one once the vault holds it. A freeze a rollback laid aside in the device-local migration folder is renamed into the empty place of that marker, and is removed when the rollback is through or was given up.",
     },
     "src/core/store-migration/journal.ts": {
       calls: ["rmSync"],
