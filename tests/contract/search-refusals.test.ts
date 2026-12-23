@@ -714,6 +714,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "hooks/nav-inject.ts": 1,
   "src/cli/brain/verbs/digest.ts": 1,
   "src/cli/brain/verbs/init.ts": 1,
+  "src/cli/brain/verbs/repair.ts": 1,
   "src/cli/brain/verbs/summary.ts": 1,
   "src/cli/dispatch.ts": 2,
   "src/cli/search/helpers.ts": 1,

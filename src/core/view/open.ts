@@ -17,7 +17,7 @@ export interface ViewPassGroup extends Pick<typeof import("./render.ts"), "runVi
 /** The pass a trigger starts, and the report of it. */
 export interface ViewAutoGroup extends Pick<
   typeof import("./auto-render.ts"),
-  "autoViewAudit" | "describeAutoView" | "runAutoViewPass"
+  "autoViewAudit" | "describeAutoView" | "requireAutoViewPass" | "runAutoViewPass"
 > {}
 
 /** The step a dream pass ends with. */
@@ -115,6 +115,7 @@ export function openView(): ViewHandle {
       return {
         autoViewAudit: autoRender.autoViewAudit,
         describeAutoView: autoRender.describeAutoView,
+        requireAutoViewPass: autoRender.requireAutoViewPass,
         runAutoViewPass: autoRender.runAutoViewPass,
       };
     },

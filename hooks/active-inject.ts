@@ -661,7 +661,7 @@ async function main(): Promise<void> {
     // injects unsplit and leaves the ledger alone.
     const epochInput: RecordInjectionEpochInput = {
       sessionId: payload.session_id,
-      quoteCheckReads: startsEpoch ? await quoteCheckReads() : null,
+      quoteCheckReads: startsEpoch ? await ledgerSettingReads() : null,
       startSource: payload.source,
       loaderSource: source,
       memoryContext,
@@ -767,7 +767,7 @@ async function main(): Promise<void> {
 
 interface RecordInjectionEpochInput {
   readonly sessionId: unknown;
-  /** The reads of the quote check's modes; null for an event that starts no epoch. */
+  /** The reads of the quote check's modes; null for an event that starts no epoch, and when they did not load. */
   readonly quoteCheckReads: AnswerQuoteCheckReads | null;
   /** The SessionStart `source` (startup, resume, clear, compact), when sent. */
   readonly startSource: unknown;
@@ -781,6 +781,21 @@ interface RecordInjectionEpochInput {
 }
 
 /**
+ * The reads of the quote check's modes, which only the ledger takes. They
+ * load before stdout, so a load that fails must not cost the injection: it is
+ * named on standard error, and the ledger entry is skipped.
+ */
+async function ledgerSettingReads(): Promise<AnswerQuoteCheckReads | null> {
+  try {
+    return await quoteCheckReads();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`open-second-brain: injection ledger: ${reason}\n`);
+    return null;
+  }
+}
+
+/**
  * Start a new injection epoch in the per-session ledger: record the note
  * paths this injection committed for delivery - the emitted part and the
  * queued parts, never the parts the splitter dropped past its cap -
@@ -791,7 +806,8 @@ interface RecordInjectionEpochInput {
  * Written only when a consumer exists (`recall_inject_enabled`,
  * `reground_parts_enabled`, or the answer-time quote check with its
  * `active` phase not `off` - on by default, so a default install writes
- * it) and the host sent a real session id. Returns whether it was written.
+ * it), its settings could be loaded and the host sent a real session id.
+ * Returns whether it was written.
  *
  * FAIL-SOFT. Never throws; nothing here can change the exit code.
  */
@@ -801,7 +817,7 @@ function recordInjectionEpoch(
   delivery: Delivery,
 ): boolean {
   try {
-    if (!isRealSessionId(input.sessionId)) return false;
+    if (input.quoteCheckReads === null || !isRealSessionId(input.sessionId)) return false;
     if (!ledgerHasConsumer(vault, input.quoteCheckReads)) return false;
     const startSource = startSourceOf(input.startSource);
     const committed = delivery.parts.join(BLOCK_SEPARATOR);
@@ -835,7 +851,7 @@ function recordInjectionEpoch(
  * be read count as a consumer: the quote check raises on them by name, and
  * a missing ledger would only add a silent second failure.
  */
-function ledgerHasConsumer(vault: string, reads: AnswerQuoteCheckReads | null): boolean {
+function ledgerHasConsumer(vault: string, reads: AnswerQuoteCheckReads): boolean {
   if (resolveRecallInjectEnabled() || resolveRegroundPartsEnabled()) return true;
   if (!resolveQuoteCheckEnabled()) return false;
   try {

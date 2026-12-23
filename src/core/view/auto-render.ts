@@ -122,9 +122,13 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
   return withConfigFile(options.configPath, () => autoViewPass(options));
 }
 
-function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
+/**
+ * Refuse, by name, a pass whose caller left out an operation or the board
+ * page step. The pass asks this first; an entry that does other work before
+ * its pass asks it before that work.
+ */
+export function requireAutoViewPass(options: AutoViewOptions): void {
   requireViewAutoPorts(options, "runAutoViewPass");
-  const { pulse, board, host, steps, rules, topics } = options;
   if (
     options.trigger !== "session-start" &&
     (options.boardPage as BoardPageStep | null | undefined) === undefined
@@ -135,6 +139,11 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
     );
   }
   requireBoardPageMembers(options.boardPage ?? null, "runAutoViewPass");
+}
+
+function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
+  requireAutoViewPass(options);
+  const { pulse, board, host, steps, rules, topics } = options;
   const now = options.now ?? Date.now;
   try {
     // The board's page goes when the private partition is lost, before the

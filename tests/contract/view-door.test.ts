@@ -25,6 +25,7 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   auto: {
     autoViewAudit: "./auto-render.ts",
     describeAutoView: "./auto-render.ts",
+    requireAutoViewPass: "./auto-render.ts",
     runAutoViewPass: "./auto-render.ts",
   },
   dreamStep: { viewDreamPassStep: "./dream-view-step.ts" },

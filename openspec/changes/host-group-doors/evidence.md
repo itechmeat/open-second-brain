@@ -207,6 +207,7 @@ Not traced: the shared server and its clients, the installed watch service, the 
 | Maintenance: one worker, the cooldown and its end | `tests/core/maintenance/self-heal-upgrade.test.ts` |
 | Maintenance: values, order and comments; a malformed file; a held gate; two vaults | `tests/contract/maintenance-promises.test.ts` |
 | Maintenance and project history: a frozen vault | `tests/core/install/write-guards.test.ts` |
+| Maintenance: a load that fails costs the ledger entry and not the injection, and the pages and not the repairs; an operation left out stops a repair before its first write | `tests/contract/host-load-failures.test.ts` |
 | Project history: a commit id; no history and an empty one; the text of the operator | `tests/core/brain/git/reader.test.ts`, `tests/core/brain/git/ingest.test.ts`, `tests/core/brain/architect.test.ts` |
 | Pages: local reach, the private partition, the configuration given | `tests/contract/pages-promises.test.ts` |
 | Pages: owner only; one publisher; the token | `tests/core/board/state-modes.test.ts`, `tests/core/board/html-publish-fence.test.ts` and `html-publish-review.test.ts`, `tests/core/pulse/web-server.test.ts` |
@@ -242,6 +243,7 @@ The record of installs in the vault takes the time of a second run for aider, ge
 | `tests/core/pulse/web-server.test.ts` | no request is asked for the token | the refusal with 401 |
 | `tests/contract/maintenance-door.test.ts` | the opener imports the upgrade statically | the load of the door; the imports of a group |
 | `tests/contract/maintenance-promises.test.ts` | the settings are replaced and not merged; the plan accepts a file that does not parse; the migration gate; one folder of failures for all vaults | the lines of the user; the error of the plan; the refusal; the record of the other vault |
+| `tests/contract/host-load-failures.test.ts` | the load of the settings is not caught; the load of the page is not caught; the check of the pass before the repairs | the injection of the session start; the repairs that go on; nothing written before the refusal |
 | `tests/core/maintenance/self-heal-upgrade.test.ts` | failures are not counted; an upgrade clears nothing; a second worker goes on | the doubled cooldown; the cleared record; the worker lock |
 | `tests/core/maintenance/ensure-current.test.ts`, `ensure-current-auto-migrate.test.ts` | a failed step is thrown; the first step waits 200 ms | the reported error; the started worker one turn later |
 | `tests/contract/host-missing-operation.test.ts`, second pull request | the check of the plan; the check of the migration host | the refusal by name |
