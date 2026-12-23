@@ -140,13 +140,21 @@ function apply(
   }
   // An answer never lifts the reservation of the note it replaces, and one
   // the note declares itself stays as it is written.
-  const visibility = held["visibility"] ?? "";
-  const answered: FrontmatterMap = isPrivateFrontmatter({ visibility })
-    ? { ...authored, visibility }
-    : isPrivate || isPrivateFrontmatter(held)
-      ? { ...authored, visibility: "private" }
-      : authored;
-  const fields = keepHeldFields(withoutEarlierAnswer(held, context), answered);
+  const given = earlierAnswer(held, context);
+  const answered: FrontmatterMap = { ...authored };
+  const declared = held["visibility"];
+  if (declared !== undefined && isPrivateFrontmatter({ visibility: declared })) {
+    answered["visibility"] = declared;
+  } else if (isPrivate || isPrivateFrontmatter(held)) {
+    answered["visibility"] = "private";
+  } else if (
+    declared !== undefined &&
+    !sameField(given, "visibility", declared) &&
+    !isPrivateFrontmatter(authored)
+  ) {
+    answered["visibility"] = declared;
+  }
+  const fields = keepHeldFields(withoutEarlierAnswer(held, given), answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
@@ -160,22 +168,30 @@ function apply(
   return [target];
 }
 
-/**
- * `held` without the fields the answer that wrote the note gave it: they
- * describe the text now replaced. A field a person added or changed stays,
- * and so does a reservation, whoever wrote it.
- */
-function withoutEarlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
+/** The fields of the answer that wrote the note, none when it is not known. */
+function earlierAnswer(held: FrontmatterMap, context: DreamWorkContext): FrontmatterMap {
   const writer = held["written_by_item"];
-  if (typeof writer !== "string") return held;
+  if (typeof writer !== "string") return {};
   const text = readDreamWork(context.store).items.get(writer)?.answer?.text;
-  if (text === undefined) return held;
-  const [given] = parseFrontmatterText(text);
+  return text === undefined ? {} : parseFrontmatterText(text)[0];
+}
+
+/** Whether `given` holds `key` with this very value. */
+function sameField(given: FrontmatterMap, key: string, value: unknown): boolean {
+  return Object.hasOwn(given, key) && JSON.stringify(given[key]) === JSON.stringify(value);
+}
+
+/**
+ * `held` without the fields the earlier answer gave it: they describe the
+ * text now replaced. A field a person added or changed stays, and so does
+ * what limits who reads the note, whoever wrote it.
+ */
+function withoutEarlierAnswer(held: FrontmatterMap, given: FrontmatterMap): FrontmatterMap {
   return Object.fromEntries(
     Object.entries(held).filter(
       ([key, value]) =>
-        !Object.hasOwn(given, key) ||
-        JSON.stringify(given[key]) !== JSON.stringify(value) ||
+        key === "visibility" ||
+        !sameField(given, key, value) ||
         isPrivateFrontmatter({ [key]: value }),
     ),
   );

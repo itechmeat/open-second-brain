@@ -577,6 +577,22 @@ describe("produceRollupWork", () => {
     expect(next).toMatchObject({ house_key: "kept", mood: "changed" });
   });
 
+  test.each<[string, string, FrontmatterMap, string, string]>([
+    ["a person limited", "mood: calm", { visibility: "team" }, "visibility: public", "team"],
+    ["the earlier answer limited", "visibility: team", {}, "mood: calm", "team"],
+    ["the earlier answer limited anew", "visibility: team", {}, "visibility: public", "public"],
+    [
+      "the next answer reserves",
+      "mood: calm",
+      { visibility: "team" },
+      "visibility: private",
+      "private",
+    ],
+  ])("a note %s is read by those it names", (_who, first, added, second, visibility) => {
+    const answer = (field: string): string => `kind: rollup\n${field}`;
+    expect(answeredAgain(answer(first), added, answer(second))["visibility"]).toEqual(visibility);
+  });
+
   test("a note a person reserved stays reserved whatever the next answer says", () => {
     const next = answeredAgain(
       "kind: rollup",
