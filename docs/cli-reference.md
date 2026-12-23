@@ -4,7 +4,9 @@ The full set of `o2b` verbs. After `o2b install-cli` they are on PATH; the local
 
 Most verbs accept `--vault <path>` and `--config <path>`; the values default to the active profile from `o2b init`. JSON output is available via `--json` on every read verb. Commands that do not own a semantic JSON contract return a redacted fallback envelope when `--json` is passed.
 
-`brain`, `search`, `status`, `doctor`, `onboarding` and `decision-model` given `--config` run whole under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains they read and write only the brain it describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. `o2b topic create --config` writes into that brain too, but records the agent name of the configuration the environment names.
+A command given `--config` works under that file, whatever `OPEN_SECOND_BRAIN_CONFIG` names, so on a machine with two brains it reads and writes only the brain the file describes. `OPEN_SECOND_BRAIN_STORE_ROOT`, `VAULT_DIR` and a project pointer still win over the store root and the vault in the file. `o2b topic create --config` writes into that brain too, but records the agent name of the configuration the environment names.
+
+When the given file is not the one the environment names, the next step a command prints carries it: with `--config`, or, for a command that takes no `--config`, behind `OPEN_SECOND_BRAIN_CONFIG=<path>`. A sentence that names a command cannot carry it; the run then ends with one `note:` line on standard error that says what to set. A line on which another flag takes `--` or `--config` as its value beside a `--config` is refused before anything is written; write such a value as `--<flag>=<value>`.
 
 ## Core
 

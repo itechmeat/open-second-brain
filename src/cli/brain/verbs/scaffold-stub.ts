@@ -22,7 +22,11 @@ import {
   DANGLING_SCAN,
   type DanglingScanResult,
 } from "../../../core/search/dangling-targets.ts";
-import { CREATE_NOTE_IF_EXISTS, type CreateNoteIfExists } from "../../../core/paths/index.ts";
+import {
+  commandForGivenConfig,
+  CREATE_NOTE_IF_EXISTS,
+  type CreateNoteIfExists,
+} from "../../../core/paths/index.ts";
 import {
   normalizeFlagString,
   ok,
@@ -51,7 +55,7 @@ function renderScanJson(scan: DanglingScanResult): Record<string, unknown> {
     state: scan.state,
     targets: scan.targets.map((t) => ({ target: t.target, sources: [...t.sources] })),
     detail: scan.detail,
-    next_command: scan.nextCommand,
+    next_command: commandForGivenConfig(scan.nextCommand),
   };
 }
 
@@ -65,7 +69,7 @@ function renderScanText(scan: DanglingScanResult): string {
     return (
       `dangling targets: ${scan.state} (not measured)\n` +
       `  ${scan.detail ?? ""}\n` +
-      `  next: ${scan.nextCommand}`
+      `  next: ${commandForGivenConfig(scan.nextCommand)}`
     );
   }
   if (scan.targets.length === 0) return "dangling targets: measured, none";

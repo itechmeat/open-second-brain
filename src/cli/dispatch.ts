@@ -51,7 +51,14 @@ import {
   setConfigValue,
   validateTimezoneName,
 } from "../core/config.ts";
-import { withConfigFile } from "../core/paths/index.ts";
+import {
+  commandForGivenConfig,
+  type CommandLineConfig,
+  commandLineConfig,
+  configPathFromEnv,
+  withCommandLineConfig,
+  withConfigFile,
+} from "../core/paths/index.ts";
 import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
@@ -1878,24 +1885,32 @@ function runCommandLine(argv: string[]): Promise<number> {
  * The commands that read or write a brain with the config `--config` names
  * as the config of the whole run ({@link withConfigFile}): what they call
  * asks for the default on its own in many places, and would find the brain
- * of the environment there. `dream` opens the scope in its verbs and `mcp`
- * in its server; `topic` hands the path on and records the agent of the
- * environment; the rest hand the path on too, or write the config of a host
- * and compare it with the one the environment names.
+ * of the environment there. `dream` opens the scope in its verbs, `mcp`
+ * opens it in its server and here for its token verbs; `topic` hands the
+ * path on and records the agent of the environment; the rest hand the path
+ * on in every place they read one.
  */
 const CONFIG_SCOPED_COMMANDS: ReadonlySet<string> = new Set([
+  "bootstrap",
   "brain",
   "decision-model",
+  "discipline",
   "doctor",
+  "init",
+  "install",
   "onboarding",
   "search",
+  "setup",
   "status",
+  "uninstall",
 ]);
 
 /**
  * The value of `--config` on a command line, by the rules of `parseFlags`:
  * either spelling, the last one wins, nothing after `--` counts. A command
- * that takes no `--config` refuses the flag before it does anything.
+ * that takes no `--config` refuses the flag before it does anything, and
+ * `parseFlags` refuses a line on which a flag of the command takes `--` or
+ * `--config` as its value, so that the two would read different files.
  */
 function givenConfigPath(argv: ReadonlyArray<string>): string | undefined {
   let given: string | undefined;
@@ -1907,10 +1922,88 @@ function givenConfigPath(argv: ReadonlyArray<string>): string | undefined {
   return given;
 }
 
-/** Run one command line, under the config it names ({@link CONFIG_SCOPED_COMMANDS}). */
+/**
+ * What a printed command needs to act on `given`, or `undefined` when the
+ * environment names the same file and a plain command acts on it.
+ */
+async function printedConfig(given: string): Promise<CommandLineConfig["printed"]> {
+  const path = resolve(given);
+  if (path === resolve(configPathFromEnv(processDirsEnv()))) return undefined;
+  const { shellWord, windowsShellWords } = await import("../core/shell-quote.ts");
+  if (process.platform !== "win32") {
+    const word = shellWord(path);
+    return { flag: `--config ${word}`, variable: `OPEN_SECOND_BRAIN_CONFIG=${word}` };
+  }
+  const { cmd, powershell } = windowsShellWords(path);
+  return { flag: `--config ${cmd ?? powershell}`, variable: null };
+}
+
+/** A command of this product named in a line of text; `o2b mcp: ` at its start begins a message and names none. */
+const NAMED_COMMAND = /(?<![\w./-])(?!^o2b [a-z -]+:)o2b [a-z]/u;
+
+/**
+ * Run a command line given another config than the environment's and, when
+ * a sentence it wrote names an `o2b` command without that config, end with
+ * one line on stderr that says what the command needs: a next step carries
+ * the config itself, a sentence cannot. Nothing written is changed.
+ */
+async function sayingWhatACommandNeeds(
+  printed: NonNullable<CommandLineConfig["printed"]>,
+  run: () => Promise<number>,
+): Promise<number> {
+  const path = printed.flag.slice("--config ".length);
+  let named = false;
+  const streams = [process.stdout, process.stderr] as const;
+  const writes = streams.map((stream) => stream.write);
+  streams.forEach((stream, i) => {
+    stream.write = ((...args: Parameters<typeof stream.write>) => {
+      const [chunk] = args as [unknown];
+      named ||=
+        typeof chunk === "string" &&
+        chunk.split("\n").some((line) => NAMED_COMMAND.test(line) && !line.includes(path));
+      return writes[i]!.apply(stream, args);
+    }) as typeof stream.write;
+  });
+  let code: number;
+  try {
+    code = await run();
+  } finally {
+    streams.forEach((stream, i) => {
+      stream.write = writes[i]!;
+    });
+  }
+  // A usage error prints how the command is spelled, not one to run.
+  if (named && code !== 2) {
+    process.stderr.write(
+      "note: a command named above without a configuration acts on the brain of the " +
+        `environment; for the one of this run set OPEN_SECOND_BRAIN_CONFIG=${path}\n`,
+    );
+  }
+  return code;
+}
+
+/** Run `run` as the command line `command rest`, under the config it names ({@link CONFIG_SCOPED_COMMANDS}). */
+async function asCommandLine(
+  command: string,
+  rest: ReadonlyArray<string>,
+  run: () => Promise<number>,
+): Promise<number> {
+  const scoped = CONFIG_SCOPED_COMMANDS.has(command) || (command === "mcp" && rest[0] === "token");
+  if (!scoped) return await withCommandLineConfig(undefined, run);
+  const given = givenConfigPath(rest);
+  const printed = given === undefined || given === "" ? undefined : await printedConfig(given);
+  // A command line inside another one leaves the line at the end to it.
+  const inner = commandLineConfig()?.printed !== undefined;
+  return await withCommandLineConfig({ given, printed }, () =>
+    withConfigFile(given, () =>
+      printed === undefined || inner ? run() : sayingWhatACommandNeeds(printed, run),
+    ),
+  );
+}
+
+/** Run one command line, under the config it names. */
 export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
-  const given = CONFIG_SCOPED_COMMANDS.has(command) ? givenConfigPath(rest) : undefined;
-  return await withConfigFile(given, () => routeCommand(command, rest));
+  return await asCommandLine(command, rest, () => routeCommand(command, rest));
 }
 
 /**
@@ -1932,7 +2025,7 @@ async function routeCommand(command: string, rest: string[]): Promise<number> {
         return await (
           await import("./setup.ts")
         ).cmdSetup(rest, {
-          cmdInit: (argv) => cmdInit(argv, runCommandLine),
+          cmdInit: (argv) => asCommandLine("init", argv, () => cmdInit(argv, runCommandLine)),
           runMcpProbe,
           runMain: runCommandLine,
         });
@@ -2074,7 +2167,7 @@ function reportMigrationRefusal(
           code: "migration_in_progress",
           error: exc.message,
           retry: exc.retry,
-          next_command: exc.next_command,
+          next_command: exc.next_command === null ? null : commandForGivenConfig(exc.next_command),
         },
         sortedReplacer,
         2,
@@ -2101,7 +2194,7 @@ function reportFrozenRefusal(exc: VaultFrozenError, rest: string[]): number {
           frozen_at: exc.frozen_at,
           by: exc.by,
           reason: exc.reason,
-          next_command: exc.next_command,
+          next_command: commandForGivenConfig(exc.next_command),
         },
         sortedReplacer,
         2,
@@ -2119,7 +2212,7 @@ function reportFrozenRefusal(exc: VaultFrozenError, rest: string[]): number {
 function reportDamagedClock(exc: StoreClockDamagedError, rest: string[]): number {
   process.stderr.write(`error: ${exc.message}\n`);
   if (wantsJsonFlag(rest)) {
-    const next = "o2b store clock restore";
+    const next = commandForGivenConfig("o2b store clock restore");
     const body = { ok: false, code: "store_clock_damaged", error: exc.message, next_command: next };
     process.stdout.write(`${JSON.stringify(body, sortedReplacer, 2)}\n`);
   }

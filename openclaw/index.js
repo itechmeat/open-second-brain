@@ -1213,7 +1213,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig, commandLine, BRAIN_VERBS_WITH_CONFIG;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1234,6 +1234,8 @@ var init_config_file = __esm(() => {
     }
   };
   operationConfig = new AsyncLocalStorage2;
+  commandLine = new AsyncLocalStorage2;
+  BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
 // src/core/paths/config-values.ts

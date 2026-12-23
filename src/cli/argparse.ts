@@ -14,6 +14,8 @@
  * Throws `CliError` on bad input (unknown flag, missing required arg).
  */
 
+import { commandLineConfig } from "../core/paths/index.ts";
+
 export class CliError extends Error {}
 
 export interface FlagSpec {
@@ -29,6 +31,22 @@ export type FlagsSchema = Record<string, FlagSpec>;
 export interface ParsedArgs {
   readonly flags: Record<string, string | boolean | string[] | undefined>;
   readonly positional: string[];
+}
+
+/**
+ * Refuse a command line on which this parse and the router see two values
+ * of `--config`. The router reads it before any command is known, without
+ * the command's flags: a flag that takes `--` or `--config` itself as its
+ * value makes the two disagree, and the run would stand under one brain
+ * while the command acts on another.
+ */
+function refuseAmbiguousConfig(parsed: unknown): void {
+  const line = commandLineConfig();
+  if (line === undefined || line.given === parsed) return;
+  throw new CliError(
+    "--config cannot be read here: another flag takes `--` or `--config` as its value; " +
+      "write that value as --<flag>=<value>",
+  );
 }
 
 /**
@@ -82,6 +100,7 @@ export function parseFlags(argv: ReadonlyArray<string>, schema: FlagsSchema): Pa
     }
     positional.push(tok);
   }
+  refuseAmbiguousConfig(flags["config"]);
 
   // Apply defaults and check required flags.
   for (const [name, spec] of Object.entries(effectiveSchema)) {

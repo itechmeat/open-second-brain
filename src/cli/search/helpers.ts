@@ -12,6 +12,7 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
+import { configPathFromEnv, withConfigFile } from "../../core/paths/index.ts";
 import { resolveSearchConfig, type ResolvedSearchConfig } from "../../core/search/search-config.ts";
 import type { ParkedIndexTarget } from "../../core/search/parked-index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
@@ -136,18 +137,23 @@ export function requireSearchVault(config: ResolvedSearchConfig, command: string
  * store to index) leaves the defaults unknown, and every flag is spelled
  * out: a command that names the index is right, a command that names
  * nothing is not.
+ *
+ * A plain command acts under the config the environment names, whatever
+ * config this run was given.
  */
 export function resolveParkedTarget(cfg: ResolvedSearchConfig): ParkedIndexTarget {
-  const configPath = defaultConfigPath();
+  const configPath = configPathFromEnv(processDirsEnv());
   let defaultDbPath = "";
   let defaultVaultPath: string | null = null;
   try {
-    const plain = resolveSearchConfig({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-      vault: resolveVault(configPath),
-      configPath,
-    });
+    const plain = withConfigFile(configPath, () =>
+      resolveSearchConfig({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        vault: resolveVault(configPath),
+        configPath,
+      }),
+    );
     defaultDbPath = plain.dbPath;
     defaultVaultPath = plain.vault;
   } catch {
