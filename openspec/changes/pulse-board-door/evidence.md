@@ -114,3 +114,11 @@ The figures of 39 hook routes were read again, and 312 readings of commands and 
 The comparison of the 724 load points, with the accepted lists of the four changes, names no file of the two boards that is not listed. Its remaining findings belong to the list of `dream-door`: one entry names the old place of `init-store.ts`, and eleven list a file that no longer arrives; one more of that kind stands in the list of `topics-door`.
 
 What the join changed in this module is held by tests: `missing-operation.test.ts` refuses a call without `viewWriterOf` and a relayed word without its operations; `renumber-store.test.ts` shows that a service whose configuration names another store goes on checking the brain it holds, holds a renumber back by the freeze of that brain's vault, and leaves its page for later.
+
+Each was switched off once in a disposable copy:
+
+| Switched off | Test | Failing assertion |
+| --- | --- | --- |
+| `viewWriterOf` among the required members (`view-operations.ts`) | `missing-operation.test.ts` | 12 cases, one for each entry that needs it |
+| the check of the operations that find the owner's words (`handler.ts`) | `missing-operation.test.ts` | the environment is read before the refusal; 2 cases fail |
+| the held vault passed to a renumber (`src/core/pages/pulse/watch.ts`) | `renumber-store.test.ts` | the item is renumbered while the held vault is frozen, expected no record |
