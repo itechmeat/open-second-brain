@@ -44,7 +44,6 @@ import type {
   HygieneScanPort,
   LaneSettingsPort,
   PayloadReferencesPort,
-  RecompilePort,
   RelinkAnchorsPort,
   StorageGatePort,
   StorageReportPort,
@@ -91,7 +90,7 @@ export const snapshotHygieneScan: SnapshotHygieneScan = (vault, options) =>
   runHygieneScan(vault, { ...options, operations: hygieneScanPort });
 
 /** The recompile operations the entry files hand to a hygiene apply. */
-export const recompileOperations: RecompilePort = { archivePage, executeRecompile, planRecompile };
+export const recompileOperations = { archivePage, executeRecompile, planRecompile };
 
 /** The recovery point gate of a run with this configuration. */
 export function hygieneGate(configPath: string): DestructiveSnapshotGate {

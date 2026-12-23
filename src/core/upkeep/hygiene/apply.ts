@@ -51,8 +51,8 @@ import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import type { WriteSubject } from "../../rules/index.ts";
 import { assertHygieneActionAtReach } from "./members-at-reach.ts";
 import type { HygienePlan } from "./plan.ts";
-import type { HygieneFinding } from "./types.ts";
-import type { HygieneApplyPort, RecompilePort } from "../ports.ts";
+import type { HygieneFinding, RecompilePort } from "./types.ts";
+import type { HygieneApplyPort } from "../ports.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 
 /** What the executors below read from the caller: a merge, a retirement, a digest. */

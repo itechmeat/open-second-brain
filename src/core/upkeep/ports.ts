@@ -23,8 +23,6 @@ import type {
   PolicyUpkeepSettingsGroup,
   RulePolicyPort,
 } from "../brain/policy/index.ts";
-import type { DestructiveSnapshotGate } from "../brain/types.ts";
-import type { RecompilePlan, RecompileResult } from "./hygiene/types.ts";
 import type {
   RulesGroupsOf,
   RulesUpkeepRecordsGroup,
@@ -61,38 +59,6 @@ export interface HygieneApplyPort
     HygieneMembersPort,
     Pick<ClaimsLedgerGroup, "appendClaimEvent">,
     Pick<RulesUpkeepWorkGroup, "MERGE_POLICY_MEMBERS" | "mergePreferences"> {}
-
-/**
- * The recompile of stale derived pages, which re-reads the transcripts of the
- * sessions, and the move of a page into the archive. The caller hands them
- * over beside the snapshot gate.
- */
-export interface RecompilePort {
-  /** The pages a recompile would touch; reads only. */
-  readonly planRecompile: (
-    vault: string,
-    options: { readonly configPath: string; readonly policy: RulePolicyPort },
-  ) => RecompilePlan;
-  /** Runs a plan; a failed page is one entry of `errors`. */
-  readonly executeRecompile: (
-    vault: string,
-    plan: RecompilePlan,
-    snapshotGate: DestructiveSnapshotGate,
-    options: {
-      readonly policy: RulePolicyPort;
-      readonly agent: string;
-      readonly now: Date;
-      readonly configPath: string;
-    },
-  ) => Promise<RecompileResult>;
-  /** Moves a page into the dated archive folder and returns its new path. */
-  readonly archivePage: (
-    vault: string,
-    page: string,
-    now: Date,
-    snapshotGate: DestructiveSnapshotGate,
-  ) => string;
-}
 
 /** The operations of the decision model the verdicts on duplicates call. */
 export interface DedupDecisionPort

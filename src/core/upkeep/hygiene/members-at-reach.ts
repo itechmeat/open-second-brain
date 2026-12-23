@@ -33,8 +33,8 @@ import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 import { laneFoldIncomplete, wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
 import { detectDocumentDedup } from "./detectors/document-dedup.ts";
-import type { HygieneFinding, RecompileEntry } from "./types.ts";
-import type { HygieneMembersPort, RecompilePort } from "../ports.ts";
+import type { HygieneFinding, RecompileEntry, RecompilePort } from "./types.ts";
+import type { HygieneMembersPort } from "../ports.ts";
 import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 
 /** What the counting pass of a retirement reads from its caller. */

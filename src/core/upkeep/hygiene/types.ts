@@ -9,6 +9,8 @@
  * never throw past the scan boundary.
  */
 
+import type { RulePolicyPort } from "../../brain/policy/index.ts";
+import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import type { HygieneDetectorId } from "../../paths/index.ts";
 import type { HygieneScanPort } from "../ports.ts";
 
@@ -129,4 +131,36 @@ export interface RecompileResult {
   readonly archived: ReadonlyArray<string>;
   readonly manual: ReadonlyArray<string>;
   readonly errors: ReadonlyArray<{ page: string; message: string }>;
+}
+
+/**
+ * The recompile of stale derived pages, which re-reads the transcripts of the
+ * sessions, and the move of a page into the archive. The caller hands them
+ * over beside the snapshot gate.
+ */
+export interface RecompilePort {
+  /** The pages a recompile would touch; reads only. */
+  readonly planRecompile: (
+    vault: string,
+    options: { readonly configPath: string; readonly policy: RulePolicyPort },
+  ) => RecompilePlan;
+  /** Runs a plan; a failed page is one entry of `errors`. */
+  readonly executeRecompile: (
+    vault: string,
+    plan: RecompilePlan,
+    snapshotGate: DestructiveSnapshotGate,
+    options: {
+      readonly policy: RulePolicyPort;
+      readonly agent: string;
+      readonly now: Date;
+      readonly configPath: string;
+    },
+  ) => Promise<RecompileResult>;
+  /** Moves a page into the dated archive folder and returns its new path. */
+  readonly archivePage: (
+    vault: string,
+    page: string,
+    now: Date,
+    snapshotGate: DestructiveSnapshotGate,
+  ) => string;
 }
