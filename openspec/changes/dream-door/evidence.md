@@ -47,6 +47,8 @@ Of one hundred traced routes four load more files than on the base, all of them 
 
 `tests/contract/dream-door.test.ts` holds the 18 groups, the files each one loads, the types and the places that load on demand. `tests/contract/dream-callers.test.ts` leaves one operation out of the assembly of `dream run`, `brain dream`, the lane, the summary and a rejection. Each refuses it by name before its claim, its handlers or its first write. The lane reported such a defect as a failed task before; it gives its lease back and raises it now.
 
+`dream run`, `brain dream`, the dream task of the lane and `brain_dream` check the operations, the place and the host record before the closed questions, which write to the queue. The check was removed at each of the four in turn, and the case of that entry failed each time.
+
 The due day of the server and of the hook is covered in `tests/mcp/dream-day-check.test.ts` and `tests/hooks/active-inject-dream-day.test.ts`: one worker for two calls in parallel, the mark taken back after a failure, none started by a stale server, and a missing operation named on standard error while the answer goes on.
 
 Two faults of this change were found by existing tests and repaired. The server answered a `tools/list` sent directly after `initialize` first, because `initialize` waits now; a request waits for the opening in progress. And the settings verb refused the name of a device setting before the writer did, with a message that lacked the value; the writer refuses it again.
@@ -59,17 +61,32 @@ The census of durable writes and the visibility census follow the handle of the 
 
 The same run found an import cycle of types among `dream-types.ts`, `dream-refresh.ts`, `salience-gate.ts` and `replay/window.ts`, which this change had made. The three readers take the type of the rules group they use.
 
-The recorded edges past the door are 60 in 30 shipped files, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
+The recorded edges past the door are 44 in 25 shipped files, since the topics take the dream from its door, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
 
-The declaration lists 7 modules and 60 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 60 exceptions, 60 entries of the baseline and one exception on the contract page are open.
+The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 44 entries of the baseline and one exception on the contract page are open.
 
-Against the saved base the measurement reports 665 load points, 41 files that arrive, all of them in `accepted-loads.json`, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
+Dream and topics are measured together against the main branch: 679 load points, 45 files that arrive, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
 
 ## Pins of the commands, and times (task 6.5)
 
-`tests/cli/dream-routes.test.ts` pins 24 commands. Each loads as many files as before or fewer: a pass 825 in place of 829, the status of the owner 725 in place of 804, a change of the primary agent 374 in place of 407, a note 383 in place of 409. The two pins of `brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge.
+`tests/cli/dream-routes.test.ts` pins 24 commands, each at the measured figure. Files of `src` loaded, on the main branch and with both doors:
 
-The pins of the other modules that had slack are lowered to the measured figure in 15 files; none was exceeded. The tools of the server load 41 files fewer than their pins allowed at most.
+| Command | Main | Now |
+| --- | --- | --- |
+| `brain dream`, `brain dream --dry-run` | 820 | 813 |
+| `brain dream --step scan` | 820 | 791 |
+| `brain dream list`, `brain dream stage` | 820 | 805 |
+| `brain dream` with an unknown flag | 800 | 682 |
+| `dream run` | 815 | 804 |
+| `dream status`, `dream owner`, `dream queue` | 795 | 705, 704, 697 |
+| `dream owner --take`, `dream agent` | 795 | 672 |
+| `brain reject`, `brain set-primary` | 389, 397 | 384, 364 |
+| `brain settings list`, `brain note` | 350, 400 | 347, 373 |
+| `brain summary`, `brain doctor`, `brain status`, `brain health` | 995, 985, 1030, 950 | 986, 982, 1022, 940 |
+| `brain maintenance status` | 846 | 738 |
+| `store status`, `brain migrate-store --dry-run`, `status` | 529, 720, 566 | 513, 714, 565 |
+
+`brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge. No pin of another module is exceeded. The times below were taken before the topics had their door and were not taken again.
 
 Median of 20 runs, base and head by turns on one machine, each run on a fresh copy of the fixture, in milliseconds:
 
@@ -181,6 +198,9 @@ Every removal was made alone in a disposable copy of the change, and the named t
 | the check of the members at the entry of `dream` | `dream-operations.test.ts` 2 |
 | `due.ts` left out of the look of the day | `dream-door.test.ts` 1 |
 | the door without values of its own | `dream-door.test.ts` 2 |
+| the place handed to the topic plan | `dream-one-configuration.test.ts` 1 |
+| the configuration of the doctor's look at the queue | the same, 1 |
+| the row of the day record in the ownership table | `ownership.test.ts` 1 |
 
 The seventh promise, two brains in one process, fails with the claims not kept apart by brain. The seeded faults of the protocol are the same proof for its rows (section after the next).
 
@@ -189,9 +209,11 @@ The seventh promise, two brains in one process, fails with the claims not kept a
 The commands of the daily pass ran on the base and on the head with one fixed clock and were compared without identifiers, times, hashes and durations. Every command prints the same text and errors and ends with the same exit code.
 
 - On a new brain in files, 39 commands, and on a new store, 40: `brain dream` with `--dry-run`, `--step scan` and alone, `dream run`, `dream status`, `dream owner`, `dream queue`, `dream agent`, `brain summary`, `brain maintenance status`, `brain doctor`, a rejection, over days with signals, a day with none and forty days later.
+- `store init` with an owner, traced on the main branch and now: the same text and exit code, 529 files loaded before and 524 now. `brain_brief` with the digest: 1508 before, 1451 now.
+- The set and the order of the work operations at every surface stand in one table, "Work operations registered" in the evidence of `topics-door`.
 - On a new brain in files, 29 commands: `brain dream stage`, `list`, `validate`, `apply` and `discard`, the last after a stage that changes nothing, `settings set dream.auto` with `false` and `true` and the status after each, the refused first pass of a fresh claim, the pass of the next day, `brain maintenance run` and `brain summary --json`.
 
-The first run leaves 928 and 935 files on both sides. In the second every folder of the brain and its state holds the same number; only the cache Bun keeps of the files it loaded is smaller on the head, 851 against 857. The files themselves carry times and identifiers and were not compared field by field. Not compared this way: `store init` with an owner, `brain_brief`, and the tools, whose answers the tests hold.
+The first run leaves 928 and 935 files on both sides. In the second every folder of the brain and its state holds the same number; only the cache Bun keeps of the files it loaded is smaller on the head, 851 against 857. The files themselves carry times and identifiers and were not compared field by field. Not compared this way: the tools, whose answers the tests hold. The folder of the reports is not kept, so no checksums of it are recorded.
 
 ## The protocol (tasks 7.1 to 7.6)
 
@@ -201,13 +223,11 @@ The first run leaves 928 and 935 files on both sides. In the second every folder
 - The arrival row first ran out of its time. The checker copies the argument of a definition to every place that uses it, so the nested folds of five records grew with each record and the time went into that step, not into the search. The folds have names now. The row also follows two receivers instead of three, and each carries the lengths of the prefixes it holds.
 - Both convergence rows hold by construction and are candidates: under the ordinary rule the fold does not read the order of arrival. A row that inserts each arriving record by its store key was measured and not kept: within the 360 seconds of one check it reached step 8 of ten with two receivers in `arrival`, and step 7 with the three devices of `convergence`, and its time more than doubles with each step.
 - The generated histories run in ten files with fixed counters for each part, whose sums are held to the least number. On a disk whose synced writes are slow, one owner history takes about four seconds, and on a memory file system a fifth of one; a test holds four histories of the owner or five hand-overs.
-- `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 803 seconds in sum and 128 at most, on a machine under a load of about 20 on 16 processors. The limits are 900 and 360.
+- The replay tests build the brain they start from once and put a copy of it back for each case, the history shared by the daily passes and the replay runs once, and the matrix of the stop points is six tests over the same 11 points. On that disk, about 18 milliseconds for one synced write, the matrix took 54 seconds in one test and takes 4 to 8 in each of six; the gap of thirty days went from 43 to 31, the two tests of a frozen rollup from 38 and 30 to 18 and 5. What is left is mostly the synced writes of the passes under test: 1559 in the gap of thirty days, 734 in the longer rollup test. No limit was raised.
+- `bun run verify:models --only dream-owner`: all 24 checks have their expected word. They took 774 seconds in sum, on a machine that ran other work. The limits are 900 and 360.
 
 ## Acceptance (tasks 9.2 and 9.3)
 
-- The whole suite ran once in a separate copy, in four shards one after another: 3235 files, 44275 tests pass, 71 are skipped, 8 fail.
-- Three of the 8 came from this change and are corrected: two cases that pin the list of the protocol checks, and the ownership table, which did not name `src/core/dream/trigger/record.ts`. The files of both pass since; the whole suite did not run again.
-- Two are the `HEAD` cases of the board's web page and one the descriptor case of an idle connection; they fail on this machine without the change too. One depends on the name of the folder of the copy and passes in the checkout.
-- One is the share of the suite that a change of `tests/core/math.test.ts` selects: 395 of 3235 files, 12.21 percent against a limit of 12. The base is over it already with 389 of 3221, 12.08 percent. The limit is unchanged.
-- `boundaries:measure` against the saved base: 668 load points, 36 added, none removed, no finding beyond the accepted loads.
-- `boundaries:check`, `fmt:check`, `check:paths:strict`, `catalog:check`, the type check and the strict validation pass. No tool description changed, so the Python plugin tests did not run.
+- Dream and topics were accepted together, on the main branch with the door of the search.
+- `boundaries:check`, `fmt:check`, `check:paths:strict`, `catalog:check`, the pack list, the plugin mirrors, the version check, the type check, the linter and the strict validation of both changes pass.
+- The unpatched copy agrees with the checkout, and each of the nine seeded faults is caught. All 33 traces agree.

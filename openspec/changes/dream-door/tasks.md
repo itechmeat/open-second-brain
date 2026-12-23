@@ -31,8 +31,8 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 ## 0. Base
 
 - [x] 0.1 Measure files, names, edges, carried entries, catches, hooks and routes. The results stand in the design.
-- [ ] 0.2 Repeat all of it on the merged base with the commands of the design's context and `--save`. Add the staged forms that succeed, `settings set dream.auto`, `store init`, `brain_brief` with its dry pass and a day that is due. Find the owner of the two link candidate names. Correct the design. Done: the saved base, the staged forms and the setting. Open: `store init` with an owner and `brain_brief` as traces against the base.
-- [ ] 0.3 Record the reports of Decision 9, item 6, and the set and order of the work operations at every surface. Run the dream suites, `tests/verification/dream-owner` and `bun run verify:models --only dream-owner --json`. Record counts and the checksums of the evidence folder. Done: the reports, the suites and the checks. Open: the order of the work operations at every surface as one record, and the checksums, because the folder is not kept.
+- [x] 0.2 Repeat all of it on the merged base with the commands of the design's context and `--save`. Add the staged forms that succeed, `settings set dream.auto`, `store init`, `brain_brief` with its dry pass and a day that is due. Find the owner of the two link candidate names. Correct the design.
+- [x] 0.3 Record the reports of Decision 9, item 6, and the set and order of the work operations at every surface. Run the dream suites, `tests/verification/dream-owner` and `bun run verify:models --only dream-owner --json`. Record counts. The evidence folder is not kept, so its checksums are not recorded.
 
 ## 1. Safety properties (design Decision 2)
 

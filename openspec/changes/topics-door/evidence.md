@@ -27,6 +27,7 @@ Each guard was removed once in a disposable copy of the tree, the named test ran
 | T3 to T5 | the entry of the topic step, a dry run among them | the same, 18 cases | the summary comes back |
 | T3 to T5 | the entry of `prepareClosedQuestions` | the same, 21 cases | the answer is "no questions" |
 | T2 | the check of `loadBrainConfig` and `preferencePageProse` there | the same, two cases | the answer is "no questions" |
+| T3 to T5 | the check of the members in `topicDreamPassStep`, before the pass opens a window | `dream-callers.test.ts`, four cases | the call is not refused by name |
 | T6 | the entry of `registerTopicWorkOperations` | the same, 13 cases | a `TypeError` without the name |
 | T6 | the registration by the composer of a pass | `surface-registrations.test.ts`, eight surfaces | the eight operations are missing |
 | T6 | the board before the topics in the executor server | the same, one surface | another order |
@@ -92,6 +93,20 @@ Measured again with the ports, against the merged door of the dream. Only files 
 | the executor server | 534 | 530 |
 
 At the four entries that stay equal the composer arrives and the vocabulary file of the decision model leaves.
+
+Measured at the end with the doors of topics and dream, against the main branch, files of `src`. The two route tests pin these figures.
+
+| Entry | Main | Now |
+| --- | --- | --- |
+| `topic list`, `topic show`, `topic create`, `topic archive` | 413 | 373 |
+| `topic review` | 413 | 375 |
+| `brain note`, with `--topic` | 400, 425 | 373, 385 |
+| `brain digest` | 541 | 530 |
+| `brain_topic`, `brain_note` with a topic | 1494 | 1436, 1437 |
+| `brain_dream` with `dry_run` | 1501 | 1493 |
+| `o2b://topic/<id>`, `o2b://digest/latest` | 1504, 1510 | 1445, 1452 |
+
+The commands of the daily pass stand in the evidence of `dream-door`.
 
 ## Work operations registered
 
