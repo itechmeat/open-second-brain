@@ -125,6 +125,8 @@ Five more things are held for callers, because each would be a way round a list:
 - A code file under `src`, `hooks` or `plugins` ends in `.ts`; one with another ending is refused, since the gate does not read it.
 - An import of a hook or a plugin that does not resolve is an error, as it is under `src/`.
 
+Why an inner edge of a caller stays is written in `boundaries/callers/reasons.jsonl`, one line per edge: the file of the caller, the inner file and one reason. `room`: the route named in the line would load more files; it ends when the route has room or loads the door for another caller. `at-load`: the name is needed while the file is loaded. `condition`: the door does not offer the name with the reach, trust, lane or privacy the caller passes. `shim`: the caller is a shim and the edge ends with it. The lines are written by hand. The gate refuses a line of another form and a line without its edge, which the update removes; an edge without a line is counted by the report and refused by nothing.
+
 A program a caller starts as a child process, a worker, and text run as code are not seen. The report states for each caller, under the key `callers`, what goes through doors and what goes past them.
 
 ## The declaration

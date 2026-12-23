@@ -132,6 +132,8 @@ export interface CallerAnalysis {
   readonly targets: ReadonlyArray<CallerTarget>;
   readonly loads: ReadonlyArray<CallerLoad>;
   readonly edges: ReadonlyArray<CallerEdge>;
+  /** The import edges past the door of a declared module (rule D1). */
+  readonly innerEdges: ReadonlyArray<CallerEdge>;
   /** Imports of a code file that no list can hold. */
   readonly forbidden: ReadonlyArray<CallerEdge>;
   /** What rules D1 and R4 would refuse as an import and do not see as a `require`. */
@@ -456,6 +458,13 @@ export function analyseCallers(
       (a, b) => compareCodeUnits(a.file, b.file) || compareCodeUnits(a.form, b.form),
     ),
     edges: edges.toSorted(compareEdges),
+    innerEdges: context.records
+      .flatMap((record) =>
+        record.form === "edge" && record.rule === "D1" && callerOf(record.file) !== null
+          ? [{ file: record.file, target: record.target }]
+          : [],
+      )
+      .toSorted(compareEdges),
     forbidden: forbidden.toSorted(compareEdges),
     pastDoors: pastDoors.toSorted(compareEdges),
     unread,

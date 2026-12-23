@@ -1,0 +1,127 @@
+import { describe, expect, test } from "bun:test";
+
+import type { ModuleReport } from "../../scripts/boundaries/report.ts";
+import { callerGate } from "../helpers/boundaries-callers-fixture.ts";
+import { check, gateFixtures, read, run, update, write } from "../helpers/boundaries-gate.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+
+const fixtures = gateFixtures(tempDirs());
+const { recorded } = callerGate(fixtures);
+const { copyOf } = fixtures;
+
+const REASONS = "boundaries/callers/reasons.jsonl";
+const INNER = "src/core/fs/read.ts";
+const COMMAND = "src/cli/inner.ts";
+const TOOL = "src/mcp/inner.ts";
+const HOOK = "hooks/inner.ts";
+
+const takes = (path: string): string =>
+  `import { read } from "${path}";\nexport const taken = read;\n`;
+
+/** Three callers with one recorded inner edge each. */
+const BASE = recorded({
+  "package-files.txt": `# Maximum packed size: 1 bytes\n# Maximum unpacked size: 1 bytes\n${HOOK}\n`,
+  [COMMAND]: takes("../core/fs/read.ts"),
+  [TOOL]: takes("../core/fs/read.ts"),
+  [HOOK]: takes("../src/core/fs/read.ts"),
+});
+
+const line = (file: string, reason: string, route?: string): string =>
+  JSON.stringify({ file, target: INNER, reason, ...(route === undefined ? {} : { route }) });
+
+const ROOM = line(COMMAND, "room", COMMAND);
+const AT_LOAD = line(TOOL, "at-load");
+
+function withReasons(...lines: ReadonlyArray<string>): string {
+  const root = copyOf(BASE);
+  write(root, { [REASONS]: lines.map((entry) => `${entry}\n`).join("") });
+  return root;
+}
+
+function reportOf(root: string): ModuleReport {
+  const result = run(root, ["--report", "--json"]);
+  expect(result.stderr).toBe("");
+  expect(result.code).toBe(0);
+  return JSON.parse(result.stdout) as ModuleReport;
+}
+
+describe("the reason of a recorded inner edge of a caller", () => {
+  test("a file with a line for some edges passes, and an edge without one does not fail", () => {
+    expect(check(withReasons(ROOM, AT_LOAD), BASE).findings).toEqual([]);
+    expect(check(BASE, BASE).findings).toEqual([]);
+  });
+
+  test("every reason of the four is read", () => {
+    for (const reason of ["at-load", "condition", "shim"]) {
+      expect(check(withReasons(line(COMMAND, reason))).findings).toEqual([]);
+    }
+  });
+
+  test("an unknown reason and a line of another form are refused, and the update writes nothing", () => {
+    for (const bad of [
+      line(COMMAND, "later"),
+      line(COMMAND, "room"),
+      line(COMMAND, "room", ""),
+      line(COMMAND, "shim", COMMAND),
+      JSON.stringify({ target: INNER, file: COMMAND, reason: "shim" }),
+      JSON.stringify({ file: COMMAND, reason: "shim" }),
+      "room",
+    ]) {
+      const root = withReasons(bad);
+      const result = check(root);
+      expect(result.findings).toEqual([
+        `malformed - ${REASONS}: line 1 is no reason of an inner edge; write {"file","target","reason"} with the reason at-load, condition or shim, or the reason room and its "route"`,
+      ]);
+      expect(update(root).code).toBe(1);
+      expect(read(root, REASONS)).toBe(`${bad}\n`);
+    }
+  });
+
+  test("a line twice and lines out of order are refused, and the update orders them", () => {
+    const root = withReasons(AT_LOAD, ROOM);
+    expect(check(root).findings).toEqual([
+      `malformed - ${REASONS}: holds its lines out of order; run bun run boundaries:update -- --base origin/main`,
+    ]);
+    expect(update(root).code).toBe(0);
+    expect(read(root, REASONS)).toBe(`${ROOM}\n${AT_LOAD}\n`);
+    expect(check(withReasons(ROOM, ROOM)).findings).toHaveLength(1);
+  });
+
+  test("a line whose edge has ended is stale until the update removes it", () => {
+    const root = withReasons(ROOM, AT_LOAD);
+    write(root, { [COMMAND]: takes("../core/fs/index.ts") });
+    expect(update(copyOf(root)).code).toBe(0);
+    expect(check(root, BASE).findings).toContain(
+      `stale D1 ${REASONS} -> ${INNER}: ${COMMAND} imports it no more; run bun run boundaries:update -- --base origin/main`,
+    );
+    expect(update(root, BASE).code).toBe(0);
+    expect(read(root, REASONS)).toBe(`${AT_LOAD}\n`);
+    expect(check(root, BASE).findings).toEqual([]);
+  });
+
+  test("a line for a test is stale, since a test is no caller", () => {
+    const file = "tests/inner.test.ts";
+    const root = recorded({ [file]: takes("../src/core/fs/read.ts") });
+    write(root, { [REASONS]: `${line(file, "shim")}\n` });
+    expect(check(root).findings).toHaveLength(1);
+  });
+});
+
+describe("the reasons in the report", () => {
+  test("the edges are counted by reason, and those without one apart", () => {
+    const { callers } = reportOf(withReasons(ROOM, AT_LOAD));
+    expect(callers["cli"]).toMatchObject({ innerByReason: { room: 1 }, innerWithoutReason: 0 });
+    expect(callers["mcp"]).toMatchObject({
+      innerByReason: { "at-load": 1 },
+      innerWithoutReason: 0,
+    });
+    expect(callers["hooks"]).toMatchObject({ innerByReason: {}, innerWithoutReason: 1 });
+  });
+
+  test("the text form gives both sums", () => {
+    const text = run(withReasons(ROOM, AT_LOAD), ["--report"]).stdout;
+    expect(text).toMatch(/^callers\.cli: .*, innerWithoutReason 0$/m);
+    expect(text).toMatch(/^callers\.hooks: .*, innerWithoutReason 1$/m);
+    expect(text).toMatch(/^callers\.mcp: .*, inner\.at-load 1, innerWithoutReason 0$/m);
+  });
+});

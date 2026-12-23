@@ -45,6 +45,8 @@ const NOTHING = {
   withoutOwner: 0,
   unresolvedLoads: {},
   entryEdges: 0,
+  innerByReason: {},
+  innerWithoutReason: 0,
 };
 
 describe("the callers in the report", () => {
@@ -61,6 +63,8 @@ describe("the callers in the report", () => {
         withoutOwner: 2,
         unresolvedLoads: { "import()": 1 },
         entryEdges: 2,
+        innerByReason: {},
+        innerWithoutReason: 1,
       },
       // The inner file a hook loads by `require` counts as past the door.
       hooks: {
@@ -70,6 +74,9 @@ describe("the callers in the report", () => {
         listedEdges: { flatRoots: 1, units: 0 },
         listedByOwner: { "core/paths": 1 },
         unresolvedLoads: { require: 1 },
+        innerByReason: {},
+        // The gate refuses the edge of a `require`, so no reason is asked of it.
+        innerWithoutReason: 0,
       },
       mcp: {
         ...NOTHING,
@@ -125,10 +132,10 @@ describe("the callers in the report", () => {
   test("the text form has one line per caller", () => {
     const lines = run(treeOf(PAST_DOOR), ["--report"]).stdout.split("\n");
     expect(lines.filter((line) => line.startsWith("callers."))).toEqual([
-      "callers.cli: doorEdges 1, innerEdges 1, shimEdges 1, listedTargets.flatRoots 2, listedTargets.units 1, listedEdges.flatRoots 3, listedEdges.units 1, withoutOwner 2, unresolvedLoads 1, entryEdges 2",
-      "callers.hooks: doorEdges 0, innerEdges 1, shimEdges 0, listedTargets.flatRoots 1, listedTargets.units 0, listedEdges.flatRoots 1, listedEdges.units 0, withoutOwner 0, unresolvedLoads 1, entryEdges 0",
-      "callers.mcp: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 1, listedTargets.units 0, listedEdges.flatRoots 1, listedEdges.units 0, withoutOwner 1, unresolvedLoads 0, entryEdges 0",
-      "callers.plugins: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 0, listedTargets.units 0, listedEdges.flatRoots 0, listedEdges.units 0, withoutOwner 0, unresolvedLoads 0, entryEdges 0",
+      "callers.cli: doorEdges 1, innerEdges 1, shimEdges 1, listedTargets.flatRoots 2, listedTargets.units 1, listedEdges.flatRoots 3, listedEdges.units 1, withoutOwner 2, unresolvedLoads 1, entryEdges 2, innerWithoutReason 1",
+      "callers.hooks: doorEdges 0, innerEdges 1, shimEdges 0, listedTargets.flatRoots 1, listedTargets.units 0, listedEdges.flatRoots 1, listedEdges.units 0, withoutOwner 0, unresolvedLoads 1, entryEdges 0, innerWithoutReason 0",
+      "callers.mcp: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 1, listedTargets.units 0, listedEdges.flatRoots 1, listedEdges.units 0, withoutOwner 1, unresolvedLoads 0, entryEdges 0, innerWithoutReason 0",
+      "callers.plugins: doorEdges 0, innerEdges 0, shimEdges 0, listedTargets.flatRoots 0, listedTargets.units 0, listedEdges.flatRoots 0, listedEdges.units 0, withoutOwner 0, unresolvedLoads 0, entryEdges 0, innerWithoutReason 0",
     ]);
   });
 });

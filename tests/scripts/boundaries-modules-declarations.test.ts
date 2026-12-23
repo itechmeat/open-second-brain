@@ -227,7 +227,7 @@ function reportJson(root: string): ModuleReport {
 describe("the report and Windows", () => {
   test("case 24: the report of F counts its modules, one schema above the gate", () => {
     const report = reportJson(RECORDED_F);
-    expect(report.schema).toBe(6);
+    expect(report.schema).toBe(7);
     expect(report.modules).toEqual({
       declared: 2,
       exceptions: 0,
