@@ -4,7 +4,7 @@
  * so seen-shard exemptions and the device roster agree.
  */
 
-import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND } from "../store/constants.ts";
+import { AUTHORITY_FIELD, DEVICE_RETIRE_KIND } from "./layout.ts";
 import { compareRecords, type StoreRecord } from "./envelope.ts";
 import { isValidDeviceId } from "./ids.ts";
 

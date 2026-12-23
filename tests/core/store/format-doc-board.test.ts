@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 
 import { BOARD_RECORD_KINDS, BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
-import { STORE_STREAMS } from "../../../src/core/store/constants.ts";
+import { STORE_STREAMS } from "../../../src/core/store-engine/index.ts";
 import { shippedFormatDoc } from "../../../src/core/store/format-doc.ts";
 
 const doc = shippedFormatDoc();

@@ -29,7 +29,7 @@ import {
   BLOB_REF_KEY,
   COMPACTED_KIND,
   STORE_LINE_CAP_BYTES,
-} from "../store/constants.ts";
+} from "./layout.ts";
 import { readBlobBody } from "./blob-read.ts";
 import { isBlobRef, verifyEnvelope, type RecordBody, type StoreRecord } from "./envelope.ts";
 import { isValidDeviceId } from "./ids.ts";

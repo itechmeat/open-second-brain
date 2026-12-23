@@ -21,7 +21,7 @@
  *    move;
  *  - `src/core/integrity/digest.ts`, whole: `canonicalJson` and `sha256Hex`,
  *    the text a body's checksum is taken over and the hash;
- *  - `src/core/store/constants.ts`: `STORE_FORMAT_VERSION` (the only
+ *  - `src/core/store-engine/layout.ts`: `STORE_FORMAT_VERSION` (the only
  *    version a line may carry), `ENVELOPE_FIELDS` (the fields a line must
  *    have), `BLOB_REF_KEY` and `BLOB_REF_BYTES_KEY` (the shape of a blob
  *    reference, whose hash must equal `sum`), `STORE_BODY_MAX_DEPTH`;
@@ -73,7 +73,7 @@ const RULES_PARTS: ReadonlyArray<Part> = [
   { file: "src/core/store-engine/envelope.ts" },
   { file: "src/core/integrity/digest.ts" },
   {
-    file: "src/core/store/constants.ts",
+    file: "src/core/store-engine/layout.ts",
     names: [
       "STORE_FORMAT_VERSION",
       "ENVELOPE_FIELDS",
@@ -108,24 +108,25 @@ const LAYOUT_PARTS: ReadonlyArray<Part> = [
  * cannot judge any line differently (a comment, a reflow, a move whose
  * verdicts the corpus proves unchanged), and say so in the commit. The
  * whole-file digest of the engine's `envelope.ts` was re-pinned when the
- * check moved into the engine; every declaration digest is the one it had.
+ * check moved into the engine, and again when the format names it imports
+ * moved to `layout.ts`; every declaration digest is the one it had.
  */
 const PINNED_RULES: { readonly version: number; readonly parts: Record<string, string> } = {
   version: 1,
   parts: {
     "src/core/store-engine/envelope.ts":
-      "ddd6ac8d14b4f2de94a9b0ac6272124ef8db02e1bc84afc62d4d4b408a401888",
+      "77357d838c6748367fa9e1e6ad438c2951d28818a2e0bc88784f2fda24e31099",
     "src/core/integrity/digest.ts":
       "914920f8d809849315d467749b7e80ecd2cb52de66537cc48d6777bacdf8dddf",
-    "src/core/store/constants.ts#STORE_FORMAT_VERSION":
+    "src/core/store-engine/layout.ts#STORE_FORMAT_VERSION":
       "a630660bf3a0a98c5d7cbb195a893472b40132d9d128347b4c265bb34740f3ba",
-    "src/core/store/constants.ts#ENVELOPE_FIELDS":
+    "src/core/store-engine/layout.ts#ENVELOPE_FIELDS":
       "290cfb68d65932e6a1112d90584209269e7fb35a1057a44ca1779013d5d16500",
-    "src/core/store/constants.ts#BLOB_REF_KEY":
+    "src/core/store-engine/layout.ts#BLOB_REF_KEY":
       "e5a606bb052e9b656a8872788444afcfd0145f3a507095b2663f66c12553b09f",
-    "src/core/store/constants.ts#BLOB_REF_BYTES_KEY":
+    "src/core/store-engine/layout.ts#BLOB_REF_BYTES_KEY":
       "8fc4012e5639620806586e6430db33fa63b8e09b9ec52972ace46ba5a804d090",
-    "src/core/store/constants.ts#STORE_BODY_MAX_DEPTH":
+    "src/core/store-engine/layout.ts#STORE_BODY_MAX_DEPTH":
       "d57ea509540e30843a55338e3beff9b2413cd1109da3bdb984dfe3e1039b83dd",
     "src/core/store-engine/hlc.ts#HLC_RE":
       "90c37248bf960a66369935120bae8e2155e9bb28a7fdae5cdaae11a7ac8b55e7",
@@ -169,15 +170,15 @@ const PINNED_LAYOUT: { readonly version: number; readonly parts: Record<string, 
 /** What the engine's `envelope.ts` imports, by module: a new one may be a new part of the check. */
 const ENVELOPE_IMPORTS: Record<string, ReadonlyArray<string>> = {
   "../integrity/index.ts": ["canonicalJson", "sha256Hex"],
-  "../store/constants.ts": [
+  "./hlc.ts": ["compareHlc", "parseHlc"],
+  "./ids.ts": ["isUlid", "isValidDeviceId"],
+  "./layout.ts": [
     "BLOB_REF_BYTES_KEY",
     "BLOB_REF_KEY",
     "ENVELOPE_FIELDS",
     "STORE_BODY_MAX_DEPTH",
     "STORE_FORMAT_VERSION",
   ],
-  "./hlc.ts": ["compareHlc", "parseHlc"],
-  "./ids.ts": ["isUlid", "isValidDeviceId"],
 };
 
 function normalised(text: string): string {

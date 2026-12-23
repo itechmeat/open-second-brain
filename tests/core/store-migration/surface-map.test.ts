@@ -7,7 +7,8 @@ import { describe, expect, test } from "bun:test";
 
 import { BOARD_RECORD_KINDS, BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { STATE_SURFACE_ID, STATE_SURFACE_IDS } from "../../../src/core/state/surfaces.ts";
-import { DUAL_WRITE_RECORD_KINDS, FOLD_RECORD_KINDS } from "../../../src/core/store/constants.ts";
+import { DUAL_WRITE_RECORD_KINDS } from "../../../src/core/store/constants.ts";
+import { FOLD_RECORD_KINDS } from "../../../src/core/store/format-doc.ts";
 import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";
 import { LANE_RECORD_KINDS } from "../../../src/core/store/lane-records.ts";
 import {

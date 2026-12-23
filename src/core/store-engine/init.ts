@@ -19,7 +19,7 @@ import {
   STORE_FORMAT_VERSION,
   STORE_IDENTITY_FILE,
   STORE_PARTITIONS,
-} from "../store/constants.ts";
+} from "./layout.ts";
 import { sleepSyncMs } from "./atomic.ts";
 import { createFileOnce } from "./blob-write.ts";
 import {

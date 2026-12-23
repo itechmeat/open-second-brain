@@ -19,7 +19,7 @@
 import { readdirSync, type Dirent } from "node:fs";
 import { join, posix } from "node:path";
 
-import { GC_HINT_EVERY } from "../store/constants.ts";
+import { GC_HINT_EVERY } from "./layout.ts";
 import { PartitionUnavailableError } from "./errors.ts";
 import { parseHlc, compareHlc, type Hlc } from "./hlc.ts";
 import {

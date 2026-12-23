@@ -12,7 +12,7 @@
 import { mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
-import { SEEN_SHARDS_FILE, STORE_PARTITIONS } from "../store/constants.ts";
+import { SEEN_SHARDS_FILE, STORE_PARTITIONS } from "./layout.ts";
 import { publishText } from "./atomic.ts";
 import type { StoreRecord } from "./envelope.ts";
 import { latestRetirements } from "./retirement.ts";

@@ -242,7 +242,7 @@ async function scenario(
   const { initStore } = await import("../src/core/store/store-init.ts");
   const { openStore } = await import("../src/core/store/store-open.ts");
   const { appendRecords } = await import("../src/core/store/appender.ts");
-  const { STORE_STREAMS } = await import("../src/core/store/constants.ts");
+  const { STORE_STREAMS } = await import("../src/core/store-engine/index.ts");
   const { buildDigestBody } = await import("../src/core/store/state-digest.ts");
   const { TOPIC_DIGEST_CONTRIBUTOR } = await import("../src/core/topics/digest-contributor.ts");
   const { newUlid } = await import("../src/core/store/ulid.ts");

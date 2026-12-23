@@ -1,123 +1,15 @@
 /**
- * Names of the brain store: the one place that spells every directory,
- * file, stream, partition, envelope field and store-level record kind.
+ * Names of the brain store that the store engine does not read: where the
+ * store lies, its setting keys, the record kinds and fields of the features
+ * that write to it, and the windows of its digests. The names of the format
+ * itself (files, folders, streams, partitions, envelope fields, limits) are
+ * declared in the engine and offered by its door. This file imports nothing
+ * from the engine, so a hook that reads one setting key loads none of it.
  *
- * The brain store (design D1) is the open, documented, append-only home of
- * every piece of Open Second Brain machine data outside the user's notes.
- * Every other store module builds its paths and validates its records
- * against the names here, and the `FORMAT.md` doc test checks that the
- * shipped format document names each of them, so the code and the public
- * format cannot drift apart silently.
+ * The `FORMAT.md` doc test checks that the shipped format document names
+ * each record kind, so the code and the public format cannot drift apart
+ * silently.
  */
-
-import type { StoreStream } from "../store-engine/index.ts";
-
-export type { StorePartition, StoreStream } from "../store-engine/index.ts";
-
-/** Format version written into every record envelope (`v`). */
-export const STORE_FORMAT_VERSION = 1;
-
-/** Whether an identity file's `format` is one this release knows; an absent one is the present format. */
-export function isKnownStoreFormat(format: unknown): boolean {
-  return format === undefined || format === STORE_FORMAT_VERSION;
-}
-
-/** The format document shipped into the store root and every partition. */
-export const STORE_FORMAT_FILE = "FORMAT.md";
-
-/** Per-partition identity file: the store id and the format version that created it. */
-export const STORE_IDENTITY_FILE = "store.json";
-
-/** Sensitivity partitions, each a separate top-level folder synced on its own. */
-export const STORE_PARTITIONS = Object.freeze(["shared", "private"] as const);
-
-/**
- * Streams inside a partition. `ledgers` carries one more path segment, the
- * ledger name (`ledgers/<name>/<device>/<YYYY-MM>.jsonl`).
- */
-export const STORE_STREAMS = Object.freeze([
-  "events",
-  "log",
-  "ledgers",
-  "topics",
-  "settings",
-  "digests",
-  "dream-work",
-  "dream-replay",
-  "board",
-  "pulse",
-] as const);
-
-/** The stream whose files sit one directory deeper, under a ledger name. */
-export const LEDGER_STREAM: StoreStream = "ledgers";
-
-/** Content-addressed blob directory inside a partition. */
-export const STORE_BLOBS_DIR = "blobs";
-
-/** Extension of every shard file. */
-export const STORE_SHARD_EXT = "jsonl";
-
-/**
- * Envelope fields in the order the appender writes them. `topic` and
- * `scope` may be `null`; every other field is always present.
- */
-export const ENVELOPE_FIELDS = Object.freeze([
-  "v",
-  "id",
-  "hlc",
-  "device",
-  "agent",
-  "kind",
-  "scope",
-  "topic",
-  "sum",
-  "body",
-] as const);
-export type EnvelopeField = (typeof ENVELOPE_FIELDS)[number];
-
-/**
- * Reserved key of a blob reference body: `{ "$blob": <sha256>, "bytes": <n> }`.
- * A record whose body was spilled into `blobs/` carries this body on its
- * line; the real body is the blob's content.
- */
-export const BLOB_REF_KEY = "$blob";
-
-/** The byte-count key that rides beside {@link BLOB_REF_KEY}. */
-export const BLOB_REF_BYTES_KEY = "bytes";
-
-/** Store-level record kind: a compaction replaced one set of shards with another. */
-export const COMPACTED_KIND = "compacted";
-
-/**
- * Record kinds the store layer itself defines and understands. Domain
- * kinds (signals, topics, settings) are defined by the modules that own
- * them, in later waves.
- */
-export const STORE_RECORD_KINDS = Object.freeze([COMPACTED_KIND] as const);
-
-/**
- * Line-size cap in bytes, newline included. A record whose line would be
- * longer is written with its body spilled into a blob.
- */
-export const STORE_LINE_CAP_BYTES = 16 * 1024;
-
-/**
- * Deepest nesting of objects and arrays a record body may have, the body
- * object itself counting as one level. A deeper body is never written and
- * is read as a corrupt record, so checksumming a body peer-planted in a
- * blob can never exhaust the stack.
- */
-export const STORE_BODY_MAX_DEPTH = 64;
-
-/**
- * Largest blob a reader loads. A spilled body is a record body (a pinned
- * text, a signal, a ledger row), far below this; a larger file in a
- * synced `blobs/` folder is refused unread rather than allocated.
- */
-export const STORE_BLOB_MAX_BYTES = 64 * 1024 * 1024;
-
-/** Records or rows a long read handles between two hints to the garbage collector. */
-export const GC_HINT_EVERY = 32_768;
 
 /** Machine-config key that sets the store root. */
 export const STORE_ROOT_CONFIG_KEY = "store_root";
@@ -128,8 +20,6 @@ export const STORE_ROOT_ENV = "OPEN_SECOND_BRAIN_STORE_ROOT";
 /** Directory name of the default store root under the per-user data directory. */
 export const STORE_DEFAULT_DIR = "store";
 
-export { STORE_VAULT_DIR } from "../fs/index.ts";
-
 /**
  * The command a person runs, with the agent sessions closed, to move a
  * store that 2.0.0 left at the per-user default into the vault's reserved
@@ -137,40 +27,16 @@ export { STORE_VAULT_DIR } from "../fs/index.ts";
  */
 export const MOVE_INTO_VAULT_COMMAND = "o2b store move-into-vault";
 
-/**
- * File in a store root the store was relocated away from (the 2.0.0
- * default outside the vault): names the store id and the new root. The old
- * root stays as an inactive recovery copy; nothing writes it again.
- */
-export const STORE_RELOCATED_FILE = "relocated.json";
-
 /** File in a store root while its store is being relocated: writers wait. */
 export const STORE_RELOCATING_FILE = "relocating.json";
 
 /** Directory under the tool's state root that holds one device-local directory per store id. */
 export const STORE_STATE_DIR = "stores";
 
-/** Device-local subdirectory of shard append locks (never inside the synced store). */
-export const STORE_LOCKS_DIR = "locks";
-
-/** Device-local subdirectory of the persisted hybrid logical clock. */
-export const STORE_CLOCK_DIR = "clock";
-
-/**
- * Device-local file (in a store's device-local directory, one per store
- * root, the root's hash before the extension) listing every shard this
- * machine has seen, so a shard that later goes missing reads as
- * unreadable rather than as "no records" (`seen-shards.ts`).
- */
-export const SEEN_SHARDS_FILE = "seen-shards.json";
-
 // ---------------------------------------------------------------------------
 // Folds of mutable entities and state digests (tasks 1.6 and 1.7, design D4
 // and D6). One block, so it merges cleanly beside other additions.
 // ---------------------------------------------------------------------------
-
-/** Body field that carries the authority of a mutable-entity record. */
-export const AUTHORITY_FIELD = "authority";
 
 /**
  * Body field every dual-written record carries: the id of the vault the
@@ -216,25 +82,8 @@ export const SETTING_UNSET_KIND = "setting-unset";
  */
 export const SETTING_ENTRY_KIND = "setting-entry";
 
-/** A human record that takes a device off the digest roster (`settings` stream). */
-export const DEVICE_RETIRE_KIND = "device-retire";
-
 /** A published state digest (`digests` stream). */
 export const STATE_DIGEST_KIND = "state-digest";
-
-/** Every record kind the folds and digests define; FORMAT.md documents each. */
-export const FOLD_RECORD_KINDS = Object.freeze([
-  PREFERENCE_SET_KIND,
-  PREFERENCE_REMOVE_KIND,
-  PREFERENCE_EVIDENCE_KIND,
-  PINNED_SET_KIND,
-  PINNED_CLEAR_KIND,
-  SETTING_SET_KIND,
-  SETTING_UNSET_KIND,
-  SETTING_ENTRY_KIND,
-  DEVICE_RETIRE_KIND,
-  STATE_DIGEST_KIND,
-] as const);
 
 /** Results an evidence record may carry. */
 export const EVIDENCE_RESULTS = Object.freeze(["applied", "violated", "outdated"] as const);
@@ -459,19 +308,6 @@ export const DUAL_WRITE_RECORD_KINDS = Object.freeze([
  * doctor can report them.
  */
 export const DUAL_WRITE_STATUS_FILE = "dual-write.json";
-
-/**
- * Device-local subdirectory where blob temp files are written before they
- * are linked into the store, when it is on the store's filesystem.
- */
-export const STORE_TMP_DIR = "tmp";
-
-/**
- * Prefix of a blob temp file written inside `blobs/` (when the device-local
- * directory is on another filesystem). Readers and sync setups ignore
- * names that start with a dot.
- */
-export const BLOB_TEMP_PREFIX = ".tmp-";
 
 /** The agent a store operation of a person names when no agent name resolves. */
 export const FALLBACK_AGENT_NAME = "o2b-migrate-store";

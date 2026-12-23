@@ -19,7 +19,7 @@ import {
   STORE_LINE_CAP_BYTES,
   STORE_LOCKS_DIR,
   STORE_TMP_DIR,
-} from "../store/constants.ts";
+} from "./layout.ts";
 import { writeBlob } from "./blob-write.ts";
 import { reserveStamps } from "./clock.ts";
 import { canonicalBodyText, type StoreRecord } from "./envelope.ts";

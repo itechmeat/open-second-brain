@@ -9,7 +9,6 @@ import { PULSE_RECORD_KINDS, PULSE_V2_RECORD_KINDS } from "../../../src/core/pul
 import {
   AUTHORITIES,
   DUAL_WRITE_RECORD_KINDS,
-  FOLD_RECORD_KINDS,
   PREFERENCE_COUNTER_FIELDS,
   SETTING_KEYS,
   STATE_DIGEST_FOLDS,
@@ -31,6 +30,7 @@ import {
   STORE_STREAMS,
 } from "../../../src/core/store-engine/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../../../src/core/store/dual-write-records.ts";
+import { FOLD_RECORD_KINDS } from "../../../src/core/store/format-doc.ts";
 import { formatDocVersion, shippedFormatDoc } from "../../../src/core/store/format-doc-text.ts";
 import {
   IF_DECIDED_BY_FIELD,

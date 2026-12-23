@@ -7,7 +7,7 @@
  * must not churn the hash every machine trusts verified lines by.
  */
 
-import { BLOB_REF_KEY, STORE_FORMAT_VERSION } from "../store/constants.ts";
+import { BLOB_REF_KEY, STORE_FORMAT_VERSION } from "./layout.ts";
 import {
   BODY_TOO_DEEP_REASON,
   bodyChecksum,

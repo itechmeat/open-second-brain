@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { STORE_LINE_CAP_BYTES } from "../store/constants.ts";
+import { STORE_LINE_CAP_BYTES } from "./layout.ts";
 import { isPartition, quarantineLedgerPath } from "./layout.ts";
 
 /** The ledger `version` this engine reads. */

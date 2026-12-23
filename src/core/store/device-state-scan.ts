@@ -29,7 +29,7 @@ import {
   STORE_LOCKS_DIR,
   STORE_PARTITIONS,
   STORE_STREAMS,
-} from "./constants.ts";
+} from "../store-engine/index.ts";
 
 /** One foreign device and the entries that carry its id. */
 export interface ForeignDeviceEntries {
