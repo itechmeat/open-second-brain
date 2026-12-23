@@ -297,6 +297,34 @@ describe("a tension named by the ids its notes declare", () => {
     },
   );
 
+  test("an id two notes declare is withheld with either of them", async () => {
+    const { f, slug } = await detected("note-closed");
+    writeFileSync(join(f.vault, "Notes/twin.md"), declaring("note-closed", "Text."));
+    expect(await list(f)).toContain(slug);
+    reserve(f, "Notes/twin.md");
+    expect(await list(f)).not.toContain(slug);
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "under the ownership gate an id no note declares waits for a note no one can read",
+    async () => {
+      const { f, slug } = await detected("note-closed");
+      const config = join(f.vault, "Brain/_brain.yaml");
+      appendFileSync(config, "\nintegrity:\n  owner_scope_delivery: fail\n");
+      const local = () => answerOf(f, "brain_tension", { action: "list" }, true);
+      rmSync(join(f.vault, "Notes/closed.md"));
+      expect(await local()).toContain(slug);
+      const shut = join(f.vault, "Shut");
+      mkdirSync(shut);
+      chmodSync(shut, 0);
+      try {
+        expect(await local()).not.toContain(slug);
+      } finally {
+        chmodSync(shut, 0o700);
+      }
+    },
+  );
+
   test("a withheld note whose id was read hides no other tension", async () => {
     const { f, slug } = await detected("note-closed");
     const aside =

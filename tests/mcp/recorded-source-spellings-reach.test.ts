@@ -205,6 +205,7 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
 /** Withheld too: each has the form of a page, and the page is not there. */
 const GONE: Readonly<Record<string, string>> = {
   gone: "Notes/gone.md:3",
+  "gone-file": "Notes/plan.canvas",
   "gone-rule": "pref-gone",
   "signal-gone": "Brain/inbox/sig-2026-06-01-gone.md",
 };
@@ -217,6 +218,8 @@ const SHOWN = (vault: string): Readonly<Record<string, string>> => ({
   slash: "Notes/open.md/",
   embedded: "![[Notes/open]]",
   markdown: "[the note](Notes/open.md)",
+  "markdown-title": "[the note](Notes/open.md 'Title')",
+  "markdown-title-parentheses": "[the note](Notes/open.md (Title))",
   "markdown-broken": "[the note](Notes/100%.md)",
   backslash: "Notes\\open.md",
   retired: "Brain/preferences/pref-open.md",

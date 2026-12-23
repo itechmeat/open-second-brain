@@ -93,7 +93,10 @@ function writeObservation(sessionRef: string | undefined): string {
   return result.path;
 }
 
-function issuesFor(logs: LogRecords = readLogSnapshot(vault).records): ReadonlyArray<DoctorIssue> {
+function issuesFor(
+  logs: LogRecords = readLogSnapshot(vault).records,
+  withholdsPrivate = false,
+): ReadonlyArray<DoctorIssue> {
   const issues: DoctorIssue[] = [];
   const uncertain: UncertainEntry[] = [];
   orphanSessionCheck.run(
@@ -104,6 +107,7 @@ function issuesFor(logs: LogRecords = readLogSnapshot(vault).records): ReadonlyA
       // builds it: the lifecycle half of the resolution reads from here.
       logs,
       policy: testRulePolicy,
+      withholdsPrivate,
     } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
     { issues, uncertain },
   );
@@ -119,6 +123,12 @@ describe("a session_ref that resolves to nothing is an orphan", () => {
     expect(issues[0]!.path).toBe(path);
     expect(issues[0]!.fix).toBe(ORPHAN_SESSION_REPAIR_COMMAND);
     expect(issues[0]!.message).toContain("session:sess-gone#turn-1");
+  });
+
+  test("a brain kept in files names it below local reach too", () => {
+    writeObservation("session:sess-gone#turn-1");
+    const issues = issuesFor(undefined, true).filter((i) => i.code === ORPHAN_SESSION_REF_CODE);
+    expect(issues.length).toBe(1);
   });
 
   test("a bare session id (the extract-signals form) with no raw turns is an orphan", () => {

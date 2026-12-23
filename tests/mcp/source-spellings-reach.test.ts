@@ -340,6 +340,7 @@ test("a server with no vault withholds what quotes a note and shows the rest", a
     const sources = {
       "by-note": "Notes/a.md",
       "by-link": "[[a]]",
+      "by-path": join(lane.env.storeRoot, "Notes/a.md"),
       "by-call": "a call with Ann",
       "by-address": "https://example.com/a.md",
     };
@@ -378,7 +379,7 @@ test("a server with no vault withholds what quotes a note and shows the rest", a
     const remote = await ask("brain_pledge", { operation: "list" });
     for (const slug of Object.keys(sources)) expect(local).toContain(slug);
     for (const slug of ["by-call", "by-address"]) expect(remote).toContain(slug);
-    for (const slug of ["by-note", "by-link"]) expect(remote).not.toContain(slug);
+    for (const slug of ["by-note", "by-link", "by-path"]) expect(remote).not.toContain(slug);
     // The other readers of a recorded source need a vault at every reach.
     for (const [tool, args] of [
       ["brain_foresight", {}],

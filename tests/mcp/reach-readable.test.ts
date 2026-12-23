@@ -18,6 +18,7 @@ import {
 import { basename, join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import {
   readableAtContextReach,
@@ -178,6 +179,37 @@ describe("recordedRefShown", () => {
       expect(shown(join(dir, "dangling", "page.md"))).toBe(true);
     },
   );
+
+  test("a source that is gone is withheld below local reach alone", () => {
+    for (const source of ["Notes/gone.md", "[[gone]]", "pref-gone"]) {
+      expect([source, shownAt(TRANSPORT_REACH.remote)(source)]).toEqual([source, false]);
+      expect([source, shownAt(TRANSPORT_REACH.local)(source)]).toEqual([source, true]);
+    }
+    expect(shownAt(undefined)("Notes/gone.md")).toBe(false);
+  });
+
+  test("a signal that moved is another owner's at local reach too", () => {
+    const moved = join(vault, "Brain", "inbox", "processed");
+    mkdirSync(moved, { recursive: true });
+    writeFileSync(join(moved, "sig-theirs.md"), "---\nowner: other-agent\n---\nText.\n");
+    expect(shownAt(TRANSPORT_REACH.local)("Brain/inbox/sig-theirs.md")).toBe(true);
+    setOwnerGate("fail");
+    expect(shownAt(TRANSPORT_REACH.local)("Brain/inbox/sig-theirs.md")).toBe(false);
+  });
+
+  test("an operation that is missing is refused by name, not taken for a withheld page", () => {
+    mkdirSync(join(vault, "Brain", "retired"), { recursive: true });
+    writeFileSync(join(vault, "Brain", "retired", "ret-tabs.md"), "Text.\n");
+    const refs = {
+      visible: (ref: unknown): boolean => {
+        if (String(ref).startsWith("Brain/")) throw new MissingOperationError("visible");
+        return true;
+      },
+    };
+    const reach = { belowLocal: true, vaultless: false };
+    const shown = recordedRefShown(vault, () => true, refs, reach);
+    expect(() => shown("[[pref-tabs]]")).toThrow(MissingOperationError);
+  });
 
   test("a log page is withheld through another name of the vault when its folder is a link", () => {
     const { dir } = outside();
