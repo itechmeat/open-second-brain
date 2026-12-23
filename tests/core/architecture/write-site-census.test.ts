@@ -247,6 +247,8 @@ const SHARED_WRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "writeFrontmatter",
   // The Brain log's append writer (`src/core/brain/log-append-io.ts`):
   // one append per event to a JSONL shard or its markdown twin.
@@ -1050,6 +1052,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   "src/core/snapshots/snapshot.ts": {
     categories: [C.archiveTransfer, C.retentionDelete],
     calls: [
+      "chmodSync",
       "cpSync",
       "linkSync",
       "renameSync",
@@ -1069,6 +1072,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "store. The unlink removes a partial store archive whose snapshot was refused. " +
       "The gzip fallback writes the archive one compressed member at a time (`writeSync` " +
       "on a descriptor opened `wx`) so a Brain tree of any size never sits in memory. " +
+      "The chmod closes the uncompressed payload in its temporary folder to others, since zstd " +
+      "gives the archive the mode of its input. " +
       "Both compressors write a partial name, and the archive is published under its " +
       "final name by an exclusive hard link (`linkSync`, or a checked rename where the " +
       "filesystem has no links), so a killed compression never leaves a torn archive.",
@@ -1301,7 +1306,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "non-empty directory, so the empty shell goes and a directory holding anything else " +
       "stays. The page moves and removals go through the lane page store.",
   },
-  "src/core/brain/policy/trust.ts": {
+  "src/core/install/pretool-host-backup.ts": {
     categories: [C.metadataOnly],
     calls: ["writeFileSync"],
     reason:
@@ -1841,7 +1846,7 @@ const DIRECT_WRITE_ROWS = 101;
  * shared row the way `fs-atomic.ts` does for its own writers.
  *
  * 139 -> 140: the store-aware index location
- * (`src/core/search/brain-store/location.ts`) records the store root it
+ * (`src/core/store/index-location.ts`) records the store root it
  * last read in device-local state, through the shared atomic writer, so
  * an unknown probe keeps only an index of the same root.
  *
@@ -2188,7 +2193,7 @@ const UNSTAMPED_DIRECT_ROWS = 100;
  * (`src/core/brain/log-append-io.ts`) is a shared row by its own
  * declaration and stamps nothing; `log.ts`, its caller, stamps.
  * 134 -> 135: the store-aware index location's remembered store root
- * (`src/core/search/brain-store/location.ts`) is device-local machine
+ * (`src/core/store/index-location.ts`) is device-local machine
  * state, not a note, and carries no origin channel.
  * 135 -> 136: the store-only predicate's switch marker
  * (`src/core/store/store-only.ts`) is device-local machine state, not a

@@ -576,6 +576,15 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "state nobody observed",
   },
   {
+    code: "payload-scan-incomplete",
+    reason:
+      "a place that may name a payload could not be read: a file or folder without read " +
+      "permission, a link that leads nowhere, a vault bound to the brain store that is not " +
+      "there, or a part of the store that has not arrived or does not verify. What makes it " +
+      "readable depends on which it is, and at local reach the finding names it; until then no " +
+      "payload is called unreferenced and the payload gc removes nothing",
+  },
+  {
     code: "payload-missing",
     reason:
       "the exact bytes a placeholder stands for are gone from the payload store. Nothing in this " +

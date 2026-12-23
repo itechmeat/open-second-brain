@@ -31,6 +31,7 @@ import {
   type InstallTargetId,
 } from "../../../src/core/runtime/host-facts.ts";
 import { isSessionAdapterId } from "../../../src/core/brain/sessions/types.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 const HOME = "/home/operator";
 
@@ -41,6 +42,7 @@ function envFor(extra: Readonly<Record<string, string>> = {}): InstallEnv {
     cwd: "/srv/projects/example",
     env: extra,
     now: new Date("2026-08-16T09:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

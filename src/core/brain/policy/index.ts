@@ -24,11 +24,13 @@ export type { EmbeddingSunsetDeclaration } from "./embedding-sunset.ts";
 export type {
   PolicyBindingGroup,
   PolicyCheckpointGroup,
+  PolicyDiagnosticSettingsGroup,
   PolicyGroupName,
   PolicyGroupsOf,
   PolicyScopeGroup,
   PolicySettingReadsGroup,
   PolicySettingsImportGroup,
+  PolicyUpkeepSettingsGroup,
   RulePolicyPort,
 } from "./open.ts";
 export type { InspectResult, VaultScope } from "./vault-scope/index.ts";

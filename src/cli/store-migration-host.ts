@@ -88,7 +88,7 @@ export async function storeMigrationHost(): Promise<StoreMigrationHost> {
     placeDeviceTokens,
     permissionWarningSink: permissionWarningSinkFor,
     createStore: (options) => {
-      ensureBrainStore(options);
+      ensureBrainStore({ ...options, claimViewWriter });
     },
     runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
     claimViewWriter: (store, options) => claimViewWriter(store, options),

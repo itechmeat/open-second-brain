@@ -1,9 +1,3 @@
-import { defaultConfigPath } from "../core/config.ts";
-import type {
-  ReindexStartInput,
-  SearchConfigOperations,
-  SearchGroupsOf,
-} from "../core/search/index.ts";
 /**
  * Shared CLI utilities used across subcommand modules.
  */
@@ -17,6 +11,11 @@ import { landingPath } from "../core/path-safety.ts";
 import { configuredViewTargetDirWith, LEGACY_VIEW_DEFAULT_DIR } from "../core/paths/index.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
 import { CliError } from "./argparse.ts";
+import type {
+  ReindexStartInput,
+  SearchConfigOperations,
+  SearchGroupsOf,
+} from "../core/search/index.ts";
 
 export const NO_VAULT_ERROR =
   "error: no vault configured. Pass --vault <path> explicitly, " +

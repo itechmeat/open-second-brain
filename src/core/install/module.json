@@ -1,0 +1,186 @@
+{
+  "layer": "host",
+  "tier": 1,
+  "allow": [
+    "core/brain/notes",
+    "core/brain/policy",
+    "core/brain/secrets",
+    "core/brain/sessions",
+    "core/decision-model",
+    "core/fs",
+    "core/integrity",
+    "core/paths",
+    "core/search",
+    "core/text"
+  ],
+  "exceptions": [
+    {
+      "imports": "core/board/regular-file.ts",
+      "until": "core/board claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/config-template.ts",
+      "until": "a module claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/gitignore-guard.ts",
+      "until": "a module claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/manifest.ts",
+      "until": "a module claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/path-constants.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/types.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/vault-identity.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/brain/vault-seed.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/config.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/delivery/pre-compact-extract.ts",
+      "until": "core/delivery claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/diff.ts",
+      "until": "core/text claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/dream/owner/create.ts",
+      "until": "core/dream claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/egress/provider-vectors.ts",
+      "until": "core/egress claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/fs-atomic.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/migration-gate.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/origin-channel.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/path-safety.ts",
+      "until": "core/fs claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/redactor.ts",
+      "until": "core/egress claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/reliability/audit.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/connection-context.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/host-facts.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/platform-dirs.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/short-name.ts",
+      "until": "a module claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/sources/research/research.ts",
+      "until": "core/sources claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/machine-state-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/state/machine-state.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/constants.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/content-write-gates.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/fresh-switch.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-identity.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-init.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-only.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-open.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/store-paths.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/store/ulid.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/types.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/validate.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault-adapter/index.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault-backing.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/vault.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/version.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    }
+  ]
+}

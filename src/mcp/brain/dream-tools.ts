@@ -13,7 +13,6 @@ import { PULSE_VIEW_OPERATIONS } from "../../core/maintenance/pulse-operations.t
 import "../../core/board/dream-operations.ts";
 import { resolveAgentName, resolveNearDuplicateRetireSiblingsEnabled } from "../../core/config.ts";
 import { dream, type DreamGateOverrides } from "../../core/dream/dream.ts";
-import { dreamPassHost } from "../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../core/install/board-host.ts";
 import { o2bCommand } from "../../core/maintenance/o2b-command.ts";
 import {
@@ -210,6 +209,11 @@ export async function toolBrainDream(
   // Deliberately checked before any environment work: a step the pass
   // cannot honour is refused by name, carrying the specific reason and
   // the runnable set, and nothing is read or written on that path.
+  const { dreamPassHost } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   if (stepArg) {
     if (action !== "run") {
       throw new MCPError(

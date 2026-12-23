@@ -51,7 +51,11 @@
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import "../../core/install/adapters/all.ts";
-import { buildInstallEnv, VAULT_NOT_CONFIGURED_REASON } from "../../core/install/env.ts";
+import {
+  buildInstallEnv,
+  openInstallBlockReader,
+  VAULT_NOT_CONFIGURED_REASON,
+} from "../../core/install/env.ts";
 import { buildPayload, PayloadError } from "../../core/install/payload.ts";
 import { defaultRegistry } from "../../core/install/registry.ts";
 import { InstallError } from "../../core/install/types.ts";
@@ -169,7 +173,8 @@ function resolveBootstrapVault(explicit: string | null, configPath: string): str
 
 /** The payload exactly as `o2b install` builds it: config, then env. */
 function buildBootstrapPayload(vault: string, configPath: string) {
-  const env = buildInstallEnv({ vault, configPath });
+  // The payload of the machine; the adapter adds the settings of its host.
+  const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe: null });
   return buildPayload({
     vault,
     agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
@@ -234,7 +239,7 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
       );
     }
     try {
-      return runRemove({ target: removeResolved.target, vault, configPath: args.config });
+      return await runRemove({ target: removeResolved.target, vault, configPath: args.config });
     } catch (e) {
       if (e instanceof BootstrapReceiptError || e instanceof McpTokenStoreError) {
         process.stderr.write(`error: ${e.message}\n`);
@@ -291,9 +296,13 @@ export async function cmdBootstrap(argv: string[]): Promise<number> {
         mode,
         vault,
         name,
-        env: buildInstallEnv({ vault, configPath: args.config }),
+        env: buildInstallEnv({
+          vault,
+          configPath: args.config,
+          loadInstallBlockSafe: await openInstallBlockReader(),
+        }),
       });
-    return runProvision({ args, target, mode, agent, name, vault, existing, now });
+    return await runProvision({ args, target, mode, agent, name, vault, existing, now });
   } catch (e) {
     if (e instanceof BootstrapReceiptError) {
       process.stderr.write(`error: ${e.message}\n`);
@@ -420,8 +429,10 @@ interface ProvisionInput {
   readonly now: string;
 }
 
-function runProvision(input: ProvisionInput): number {
+async function runProvision(input: ProvisionInput): Promise<number> {
   const { args, target, mode, agent, name, vault, existing, now } = input;
+  // Opened before a token is minted: only an adapter reads a setting.
+  const loadInstallBlockSafe = mode === "verify-only" ? null : await openInstallBlockReader();
 
   // ----- token plan -----------------------------------------------------
   let tokenMaterial: string | null = null;
@@ -482,7 +493,7 @@ function runProvision(input: ProvisionInput): number {
         `bootstrap target ${target} has no install adapter. Available: ${BOOTSTRAP_TARGET_LIST}`,
       );
     }
-    const env = buildInstallEnv({ vault, configPath: args.config });
+    const env = buildInstallEnv({ vault, configPath: args.config, loadInstallBlockSafe });
 
     // Byte-identical no-op: with no token event of its own, a clean
     // adapter verify and a consistent receipt mean there is nothing to
@@ -675,7 +686,7 @@ interface RemoveInput {
  * remove finds no entry and exits clean; a failed uninstall keeps the
  * entry so a retry can find it.
  */
-function runRemove(input: RemoveInput): number {
+async function runRemove(input: RemoveInput): Promise<number> {
   const { target, vault, configPath } = input;
   const entry = readBootstrapReceipt(vault).entries[target];
   if (entry === undefined) {
@@ -694,7 +705,11 @@ function runRemove(input: RemoveInput): number {
         `bootstrap target ${target} has no install adapter. Available: ${BOOTSTRAP_TARGET_LIST}`,
       );
     }
-    const env = buildInstallEnv({ vault, configPath });
+    const env = buildInstallEnv({
+      vault,
+      configPath,
+      loadInstallBlockSafe: await openInstallBlockReader(),
+    });
     let result: UninstallResult;
     try {
       result = adapter.uninstall(env, {

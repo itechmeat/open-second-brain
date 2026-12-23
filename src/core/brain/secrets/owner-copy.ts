@@ -16,7 +16,8 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 
 import { atomicCopyFileSync, type AtomicWriteOptions } from "../../fs-atomic.ts";
-import { requireOwnerProtection, type OwnerProtection } from "./owner-protection.ts";
+import { requireOwnerProtection } from "../../paths/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;

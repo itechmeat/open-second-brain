@@ -2,6 +2,7 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
+import { laneTaskPorts } from "./upkeep-ports.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
@@ -51,7 +52,10 @@ export function dreamDayCheck(
 }
 
 export function buildLaneTasks(
-  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "boardHost" | "dreamHost"> & {
+  options: Omit<
+    lane.LaneTaskBuildOptions,
+    "o2bCommand" | "boardHost" | "dreamHost" | keyof ReturnType<typeof laneTaskPorts>
+  > & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
     boardHost?: lane.LaneTaskBuildOptions["boardHost"];
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
@@ -59,6 +63,7 @@ export function buildLaneTasks(
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks(
     {
+      ...laneTaskPorts(options.configPath),
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,

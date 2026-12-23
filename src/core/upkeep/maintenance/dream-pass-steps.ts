@@ -9,7 +9,7 @@ import { runHealEnrichment } from "../heal-run.ts";
 import { boardDreamPassStep } from "../../board/dream-step.ts";
 import type { BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep, PulseViewOperations } from "../../pulse/view-operations.ts";
-import type { PreferenceBodies } from "../../store-migration/destinations.ts";
+import type { RulesGroupsOf } from "../../rules/index.ts";
 import { topicDreamPassStep } from "../../topics/dream-topic-step.ts";
 import { viewDreamPassStep } from "../../view/dream-view-step.ts";
 import type { DreamHost } from "../../dream/dream-types.ts";
@@ -25,7 +25,7 @@ export function dreamPassHost(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   boardPage: BoardPageStep | null,
-  preferenceText: PreferenceBodies | null,
+  preferenceText: RulesGroupsOf<"preferenceText"> | null,
 ): DreamHost {
   return {
     passSteps: [
@@ -48,7 +48,7 @@ export function dreamPassHostAtStart(
   boardHost: BoardHost,
   pulse: PulseViewOperations,
   configPath: string,
-  preferenceText: () => Promise<PreferenceBodies>,
+  preferenceText: () => Promise<RulesGroupsOf<"preferenceText">>,
 ): () => Promise<DreamHost> {
   return async () =>
     dreamPassHost(boardHost, pulse, await pulse.boardPage.load(configPath), await preferenceText());

@@ -446,7 +446,7 @@ through unchanged:
 - the `brain_expire` refusals, sent under their error class names:
   `ExpirationValueError` (the date is not one the server can compare),
   `ExpirationTargetNotFoundError` (no signal or preference has that id)
-  and `InvalidExpirationTargetError` (the id has no addressable shape).
+  and `InvalidExpirationTargetError` (the id has no addressable shape, or its page cannot be changed safely; the message says which).
 
 The canonical list is `TOOL_ERROR_CODES` in `src/mcp/tool-error-codes.ts`.
 
@@ -1477,7 +1477,9 @@ once, and starts no shared process. Otherwise the forwarder:
    session's identity and the host's pipes stay with that session;
 3. sends a hello: protocol number, installed version, code root, the
    launcher's argv, its working folder and its whole environment, and
-   reads one line back;
+   reads one line back. A process that hangs up without an answer is one
+   that is ending: the forwarder connects again, within the bound of
+   step 2, and starts the next process when nothing listens any more;
 4. copies whole lines both ways, noting each request the session sends
    (a top-level `id`, a JSON number or string, and a top-level `method`;
    nested members and a line that is no JSON object are never taken for

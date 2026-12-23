@@ -16,8 +16,9 @@ import { callerCwd } from "../runtime/connection-context.ts";
 import { homedir } from "node:os";
 
 import { discoverConfig } from "../config.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { installOrigin } from "./origin.ts";
-import type { InstallEnv } from "./types.ts";
+import type { InstallBlockReader, InstallEnv } from "./types.ts";
 
 /**
  * Why a run with no vault refuses instead of verifying.
@@ -41,6 +42,21 @@ export interface InstallEnvInput {
   readonly cwd?: string;
   readonly env?: Readonly<Record<string, string>>;
   readonly now?: Date;
+  /**
+   * The read of the `install:` settings, from {@link openInstallBlockReader}
+   * or a policy handle; `null` for a run that asks for no setting. Required,
+   * so a caller says which of the two it is.
+   */
+  readonly loadInstallBlockSafe: InstallBlockReader | null;
+}
+
+/** The read of the `install:` settings, from the policy door. */
+export async function openInstallBlockReader(): Promise<InstallBlockReader> {
+  const { openPolicy } = await import("../brain/policy/index.ts");
+  const reads = await openPolicy({ vault: null, configPath: "unused" }).groups("settingReads");
+  // Named where a run asks for it, so no entry reads or writes before the refusal.
+  requirePolicyOperations(reads, ["loadInstallBlockSafe"], "an install environment");
+  return reads.loadInstallBlockSafe;
 }
 
 /**
@@ -66,5 +82,8 @@ export function buildInstallEnv(input: InstallEnvInput): InstallEnv {
     env,
     now: input.now ?? new Date(),
     origin: installOrigin(),
+    ...(input.loadInstallBlockSafe === null
+      ? {}
+      : { loadInstallBlockSafe: input.loadInstallBlockSafe }),
   };
 }

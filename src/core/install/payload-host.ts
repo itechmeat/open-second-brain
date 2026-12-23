@@ -29,6 +29,8 @@
  * reports no drift.
  */
 
+import { deriveRuntimeAgentName } from "../paths/index.ts";
+import { buildPayload } from "./payload.ts";
 import { installSettingsSource, resolveInstallToolProfile } from "./settings.ts";
 import type { InstallEnv, McpPayload, McpServerEntry } from "./types.ts";
 import { INSTALL_TARGET_ID, type InstallTargetId } from "../runtime/host-facts.ts";
@@ -157,4 +159,144 @@ export function payloadAsWritten(
 /** One entry with `extra` appended; argument order is the byte identity. */
 function withArgs(entry: McpServerEntry, extra: ReadonlyArray<string>): McpServerEntry {
   return { ...entry, args: [...entry.args, ...extra] };
+}
+
+// ----- Identity --------------------------------------------------------------
+
+/**
+ * Per-runtime Brain identity.
+ *
+ * Rule: a runtime attributes its Brain writes to ITS OWN, host-qualified name -
+ * the runtime's vendor token (the same id it uses as its session-import
+ * `defaultAgent` and its install `target`: `opencode`, `grok`, ...) combined
+ * with the host segment of the operator's configured `agent_name`. So on a box
+ * whose operator name is `claude-vps-agent`, opencode logs as `opencode-vps-agent`
+ * and grok as `grok-vps-agent`. See {@link deriveRuntimeAgentName} for the
+ * derivation; it names no other runtime and discards the source vendor token.
+ *
+ * Without this, every runtime that registers the MCP servers would write under
+ * the single operator `agent_name` from the shared config, so e.g. opencode
+ * would log under whatever that name is (commonly a Claude one) and be
+ * indistinguishable - one agent masquerading as another. Host-qualifying the
+ * runtime's own id additionally keeps a shared multi-device vault able to tell
+ * the same runtime apart across machines.
+ *
+ * The operator name is read from the payload's own `VAULT_AGENT_NAME` (which
+ * `buildPayload` populates from the resolved config), so `apply` and `verify`
+ * derive the identical value from the identical input - the install stays
+ * idempotent and `--check` reports no drift after an apply.
+ */
+function withIdentity(entry: McpServerEntry, runtimeId: string): McpServerEntry {
+  const name = deriveRuntimeAgentName(runtimeId, entry.env?.["VAULT_AGENT_NAME"]);
+  return { ...entry, env: { ...entry.env, VAULT_AGENT_NAME: name } };
+}
+
+/**
+ * Return a copy of the payload whose `VAULT_AGENT_NAME` is the runtime's own
+ * host-qualified id, preserving the other env keys (timezone, ...).
+ */
+export function payloadWithRuntimeIdentity(payload: McpPayload, runtimeId: string): McpPayload {
+  return {
+    full: withIdentity(payload.full, runtimeId),
+    writer: withIdentity(payload.writer, runtimeId),
+  };
+}
+
+/**
+ * The single host-qualified identity a runtime stamps everywhere (MCP env and,
+ * for grok, the hooks env), derived from the payload's operator name. Callers
+ * that write more than one artifact (grok writes both config.toml and a hooks
+ * file) use this so every artifact agrees on one name.
+ */
+export function runtimeAgentNameFromPayload(payload: McpPayload, runtimeId: string): string {
+  return deriveRuntimeAgentName(runtimeId, payload.full.env?.["VAULT_AGENT_NAME"]);
+}
+
+// ----- Comparison with the disk ----------------------------------------------
+
+/**
+ * The payload `verify()` compares the disk against, rebuilt from the
+ * `InstallEnv` and the adapter's own target - the two things every
+ * adapter has on both the apply and the verify path. Nothing else may
+ * enter it: a dimension only one of the two paths can see would make a
+ * freshly applied install report drift against itself.
+ */
+export function expectedPayloadFromEnv(env: InstallEnv, target: InstallTargetId): McpPayload {
+  return payloadForHost(
+    target,
+    buildPayload({
+      vault: env.vault,
+      agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
+      timezone: env.env["VAULT_TIMEZONE"] ?? null,
+      origin: env.origin,
+      configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
+    }),
+    env,
+  );
+}
+
+/**
+ * Strict structural equality over JSON-shaped values. Used by adapters
+ * with a custom on-disk entry shape (`serializeEntry`) to compare the
+ * current entry against the re-serialized canonical payload: any added,
+ * removed, or changed field counts as drift, matching the
+ * "drift via payload re-construction" model.
+ */
+export function deepJsonEquals(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepJsonEquals(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (
+    a !== null &&
+    b !== null &&
+    typeof a === "object" &&
+    typeof b === "object" &&
+    !Array.isArray(a) &&
+    !Array.isArray(b)
+  ) {
+    const ka = Object.keys(a as Record<string, unknown>).toSorted();
+    const kb = Object.keys(b as Record<string, unknown>).toSorted();
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i++) {
+      if (ka[i] !== kb[i]) return false;
+      const k = ka[i]!;
+      if (!deepJsonEquals((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+export function payloadKeyEquals(
+  current: Record<string, unknown> | undefined,
+  expected: McpServerEntry,
+): boolean {
+  if (!current) return false;
+  if (current["command"] !== expected.command) return false;
+  const args = current["args"];
+  if (!Array.isArray(args) || args.length !== expected.args.length) return false;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== expected.args[i]) return false;
+  }
+  const env = current["env"];
+  if (expected.env) {
+    if (!env || typeof env !== "object") return false;
+    const e = env as Record<string, unknown>;
+    const expectedKeys = Object.keys(expected.env).toSorted();
+    const actualKeys = Object.keys(e).toSorted();
+    if (expectedKeys.length !== actualKeys.length) return false;
+    for (const k of expectedKeys) {
+      if (e[k] !== expected.env[k]) return false;
+    }
+  } else if (env !== undefined) {
+    return false;
+  }
+  return true;
 }

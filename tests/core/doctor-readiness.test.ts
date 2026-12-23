@@ -43,6 +43,7 @@ import { WRITEBACK_CONTRACT_RECOVERY } from "../../src/core/brain/notes/writebac
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
 // The probes read the embedding config through `resolveSearchConfig`, which
@@ -365,6 +366,7 @@ describe("probeInstalledRuntimes", () => {
       cwd: tmp,
       env: {} as Record<string, string>,
       now: new Date(),
+      loadInstallBlockSafe,
     };
     const payload = buildPayload({
       vault: tmp,

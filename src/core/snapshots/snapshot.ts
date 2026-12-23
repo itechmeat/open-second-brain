@@ -91,6 +91,7 @@ import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:ch
 import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
+  chmodSync,
   closeSync,
   cpSync,
   existsSync,
@@ -125,7 +126,7 @@ import { extractTarArchive } from "./tar-extract.ts";
 import { readTarMemberNames, type TarMemberName, type TarRead } from "./tar-names.ts";
 import { classifyRecoverability, type RecoverabilityVerdict } from "../paths/index.ts";
 import { sha256HexOfFile } from "../integrity/index.ts";
-import { resolveConfiguredIndexPath } from "../search/paths.ts";
+import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import { compareKey, foldsCase, isStoreFamilyEntry } from "../search/store-family.ts";
 
 export { isStoreFamilyEntry };
@@ -1605,6 +1606,8 @@ function compressInto(
   // never ends in the archive suffix, so nothing lists it.
   const partial = `${outPath}${PARTIAL_ARCHIVE_INFIX}${process.pid}-${randomBytes(4).toString("hex")}`;
   try {
+    // zstd gives its output the mode of its input.
+    chmodSync(payload.path, ARCHIVE_MODE);
     if (tools.zstd) {
       runCompressor("zstd", ["-19", "-q", "-o", partial, payload.path], runId);
     } else {
@@ -1639,6 +1642,12 @@ function discardPartial(partial: string): void {
     );
   }
 }
+
+/**
+ * An archive holds every file of `Brain/`, a private one among them, so it
+ * is private from its first byte.
+ */
+const ARCHIVE_MODE = 0o600;
 
 /** Infix of a partial archive's name: `<archive>.partial-<pid>-<hex>`. */
 const PARTIAL_ARCHIVE_INFIX = ".partial-";
@@ -1762,7 +1771,7 @@ const GZIP_MEMBER_INPUT_BYTES = 8 * 1024 * 1024;
 function gzipFileExclusive(source: string, outPath: string, runId: string): void {
   let out: number;
   try {
-    out = openSync(outPath, "wx");
+    out = openSync(outPath, "wx", ARCHIVE_MODE);
   } catch (err) {
     throw new BrainSnapshotError(
       `failed to write ${outPath}: ${(err as Error).message ?? String(err)}`,

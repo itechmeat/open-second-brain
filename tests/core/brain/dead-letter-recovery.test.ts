@@ -58,6 +58,8 @@ import {
   commitExtractedSignals,
   type ExtractedSignalItem,
 } from "../../../src/core/rules/extract-signals.ts";
+import { openPolicy } from "../../../src/core/brain/policy/index.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import { computeDedupHash } from "../../../src/core/brain/dedup-hash.ts";
 import { redactRawOutput } from "../../../src/core/redactor.ts";
 import { DURABILITY_DENYLIST_ENV_KEY } from "../../../src/core/rules/gates/durability.ts";
@@ -1305,6 +1307,38 @@ describe("the apply", () => {
     ).toThrow(/items\[1\]:release-notes-style/);
     // Nothing was written under the letter's session either.
     expect(existsSync(join(vault, "Brain", "inbox"))).toBe(false);
+  });
+
+  test("a recovery on a frozen vault writes nothing, and the same one succeeds once the freeze is gone", async () => {
+    const letter = v2Letter([item()], ["items[0]:release-notes-style"]);
+    const freeze = await openPolicy({
+      vault,
+      configPath: defaultConfigPath(),
+      deviceProvider: () => "test-device",
+    }).freeze();
+    const recover = () =>
+      applyRecovery(
+        vault,
+        letter,
+        {
+          policy: testRulePolicy,
+          configPath: defaultConfigPath(),
+          env: process.env,
+          agent: AGENT,
+          now: NOW,
+          platformDirsEnv: processDirsEnv(),
+        },
+        defaultConfigPath(),
+      );
+    freeze.freezeVault({ agent: "@operator", reason: "move" });
+    const before = treeSnapshot(join(vault, "Brain"));
+    expect(recover).toThrow("vault-frozen");
+    expect(treeSnapshot(join(vault, "Brain"))).toEqual(before);
+    expect(readDeadLetter(vault, letter.id)).toEqual(letter);
+    freeze.unfreezeVault({ agent: "@operator" });
+    recover();
+    const inbox = readdirSync(join(vault, "Brain", "inbox"));
+    expect(inbox.filter((name) => name.startsWith("sig-"))).toHaveLength(1);
   });
 });
 

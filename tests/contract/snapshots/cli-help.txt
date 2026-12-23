@@ -375,7 +375,7 @@ o2b brain payload - Read, list, and collect externalized session payloads:
   brain payload list  List stored and missing payloads with reference counts
       flags: --vault --json
   brain payload gc    Remove unreferenced payloads (dry-run by default)
-      flags: --vault --apply --json
+      flags: --vault --apply --ignore-unread --json
 
 o2b brain rules - Whom the confirmed rules are about: list the unclassified ones, or classify rules as the owner:
   brain rules unclassified  List the confirmed rules no subject classifies yet

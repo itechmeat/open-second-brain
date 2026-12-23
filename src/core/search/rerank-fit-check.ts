@@ -330,8 +330,9 @@ export async function rerankFitCheck(
   // query is isolated: a rejection degrades to null (no signal), exactly like a
   // query that carried too few candidates. If every query fails or yields no
   // signal, the empty-correlations guard below reports inapplicable/
-  // insufficient-signal - never a silent "fits".
-  const perQuery = await Promise.all(
+  // insufficient-signal - never a silent "fits". A missing operation leaves by
+  // name, once every query has settled, so no probe runs on behind the refusal.
+  const settled = await Promise.allSettled(
     queries.slice(0, maxQueries).map(async (query) => {
       try {
         return await correlateQuery(query, fetchCandidates, provider);
@@ -341,7 +342,11 @@ export async function rerankFitCheck(
       }
     }),
   );
-  const correlations = perQuery.filter((c): c is number => c !== null);
+  const correlations: number[] = [];
+  for (const result of settled) {
+    if (result.status === "rejected") throw result.reason;
+    if (result.value !== null) correlations.push(result.value);
+  }
 
   if (correlations.length === 0) {
     return inapplicable(

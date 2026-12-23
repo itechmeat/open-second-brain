@@ -10,7 +10,7 @@
  * detail so an operator knows where to do the union+dedup merge.
  */
 
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -34,7 +34,7 @@ import { BRAIN_SKILL_PROPOSALS_REL } from "../../../src/core/brain/path-constant
 import { brainDirs, prefAuditDir } from "../../../src/core/brain/paths.ts";
 import { hookAuditDir } from "../../../src/core/state/machine-state-paths.ts";
 import { schemaMutationAuditDir } from "../../../src/core/claims/schema-integrity.ts";
-import { watchdogFallbackAuditDir } from "../../../src/core/upkeep/watchdog.ts";
+import { watchdogFallbackAuditDir } from "../../../src/core/audit/attestation/store-facts.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";

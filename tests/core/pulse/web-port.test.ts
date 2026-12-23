@@ -20,7 +20,6 @@ import { join } from "node:path";
 
 import { parsePulseWebShell } from "../../../src/core/pages/pulse/web-page.ts";
 import {
-  PULSE_WEB_PORT,
   PULSE_WEB_PORT_FILE,
   PULSE_WEB_SECRET_FILE,
   provesSameProduct,
@@ -36,7 +35,11 @@ import {
   PulseWebRevision,
   pulseStoreFingerprint,
 } from "../../../src/core/pages/pulse/web-server.ts";
-import { webAddress, type PulseWebSettings } from "../../../src/core/pages/pulse/web-settings.ts";
+import {
+  PULSE_WEB_PORT,
+  webAddress,
+  type PulseWebSettings,
+} from "../../../src/core/pages/pulse/web-settings.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
 import { untilAsync } from "./fixtures/watch.ts";
 import { webBody } from "./fixtures/web-boards.ts";

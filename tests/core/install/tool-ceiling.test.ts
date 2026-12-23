@@ -65,6 +65,7 @@ import { evaluateToolCapabilities } from "../../../src/mcp/capabilities.ts";
 import { resolveToolSurface } from "../../../src/mcp/profiles.ts";
 import { buildToolTable } from "../../../src/mcp/tools.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -90,6 +91,7 @@ function makeEnv(overrides: Record<string, string> = {}): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-vps", VAULT_TIMEZONE: "UTC", ...overrides },
     now: new Date("2026-08-16T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 
@@ -151,7 +153,7 @@ describe("the declared-ceiling census", () => {
       const ceiling = RUNTIME_FACTS[target].toolCeiling;
       if (ceiling.kind !== TOOL_CEILING_KIND.declared) throw new Error("derivation drifted");
       const resolved = resolveInstallToolProfile(
-        { vault, configPath: join(home, "config.yaml") },
+        { vault, configPath: join(home, "config.yaml"), loadInstallBlockSafe },
         target,
       );
       expect(resolved.value).not.toBeNull();
@@ -275,7 +277,7 @@ describe("the generated registration is an argv this CLI accepts", () => {
 
 describe("tool-profile precedence, three layers, highest first", () => {
   function source() {
-    return { vault, configPath: join(home, "config.yaml") };
+    return { vault, configPath: join(home, "config.yaml"), loadInstallBlockSafe };
   }
 
   test("the committed vault block beats the host row", () => {
@@ -419,7 +421,10 @@ describe("an environment variable cannot reach the written payload", () => {
 
   test("the resolver itself ignores the variable", () => {
     expect(
-      resolveInstallToolProfile({ vault, configPath: join(home, "config.yaml") }, "cursor"),
+      resolveInstallToolProfile(
+        { vault, configPath: join(home, "config.yaml"), loadInstallBlockSafe },
+        "cursor",
+      ),
     ).toEqual({ value: "catalog", origin: CONFIG_ORIGIN.default });
   });
 });

@@ -29,6 +29,7 @@ import {
   backlinkIndexOperation,
   openRulePolicy,
   doctorReadOperations,
+  snapshotHygieneScan,
 } from "../helpers.ts";
 import type { BacklinkIndexPort } from "../../../core/brain/link-graph/index.ts";
 import { runDoctor } from "../../../core/brain/doctor/run.ts";
@@ -171,6 +172,7 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
       platformDirsEnv: processDirsEnv(),
       warn: permissionWarningSinkFor(vault, config),
       configPath: config ?? defaultConfigPath(),
+      hygieneScan: await snapshotHygieneScan(),
       doctorPass: (target, options) =>
         runDoctor(
           target,

@@ -3,6 +3,8 @@ import {
   WriteRefusedError,
   PENDING_STAGED_DIAGNOSTIC_CODE,
   PendingStageConflictError,
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  StorageCapacityError,
 } from "../../core/paths/index.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -21,21 +23,13 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { PLAN_ID_LABEL } from "../../core/sources/ingest/checkpoint.ts";
 import { assertCheckpointId } from "../../core/brain/checkpoint-store.ts";
-import { STORAGE_CAPACITY_CRITICAL_CODE } from "../../core/brain/policy/signals/check-codes.ts";
-import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/upkeep/maintenance/lane.ts";
-import {
-  StorageCapacityError,
-  type StorageErrorCode,
-} from "../../core/upkeep/storage/capacity-error.ts";
-import {
-  CAPACITY_GATE_DECISION,
-  evaluateCapacityGate,
-  type CapacityGateDecision,
-} from "../../core/upkeep/storage/gate.ts";
-import {
-  loadGateStorageConfig,
-  StorageGateConfigError,
-} from "../../core/upkeep/storage/gate-config.ts";
+import { MAINTENANCE_CAPACITY_REMEDY } from "../../core/sources/capture/capacity-remedy.ts";
+import type { StorageErrorCode } from "../../core/paths/index.ts";
+import type {
+  CapacityGateDecision,
+  StorageGatePort,
+  UpkeepAdmissionGroup,
+} from "../../core/upkeep/index.ts";
 import { ingestSource } from "../../core/sources/ingest/ingest.ts";
 import type { PartsOutcome, TableOutcome } from "../../core/sources/ingest/extract-source.ts";
 import type { CodeEdgeSeed, PreExtractResult } from "../../core/sources/ingest/pre-extract.ts";
@@ -78,7 +72,6 @@ import {
   withDestructiveSnapshot,
 } from "../../core/snapshots/snapshot-gate.ts";
 import type { DestructiveSnapshotGate } from "../../core/brain/types.ts";
-import { storeUnreachable } from "../../core/upkeep/governance/store-unreachable.ts";
 
 export const TOOL = "brain_ingest_source";
 export const SEARCH_TOOL = "brain_search_by_source";
@@ -127,12 +120,22 @@ export function refuseWhenVaultExhausted(
   reach: TransportReach,
   now: Date,
   configPath: string | null,
+  policy: StorageGatePort,
+  {
+    CAPACITY_GATE_DECISION,
+    evaluateCapacityGate,
+    loadGateStorageConfig,
+  }: Pick<
+    UpkeepAdmissionGroup,
+    "CAPACITY_GATE_DECISION" | "evaluateCapacityGate" | "loadGateStorageConfig"
+  >,
 ): void {
-  const storage = loadGateStorageConfig(vault, defaultConfigPath());
+  const storage = loadGateStorageConfig(vault, defaultConfigPath(), policy);
   if (storage.cap_bytes === null) return;
   const decision = evaluateCapacityGate(vault, {
     now,
-    ...(configPath ? { configPath } : {}),
+    configPath: configPath || defaultConfigPath(),
+    platformDirsEnv: processDirsEnv(),
     capBytes: storage.cap_bytes,
     warnPercent: storage.warn_percent,
     criticalPercent: storage.critical_percent,
@@ -230,6 +233,12 @@ export async function toolBrainIngestSource(
     claimedAgent ??
     resolveAgentName(ctx.configPath ?? undefined);
 
+  const {
+    CAPACITY_GATE_DECISION,
+    StorageGateConfigError,
+    evaluateCapacityGate,
+    loadGateStorageConfig,
+  } = await (await import("../../core/upkeep/index.ts")).openUpkeep().admission();
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
     // The admission wall, in the validate phase: past this call the write
     // path opens, and the commit phase ahead of it is never rolled back.
@@ -237,7 +246,14 @@ export async function toolBrainIngestSource(
     // envelope here, before the generic wrapper could flatten it into an
     // internal error.
     try {
-      refuseWhenVaultExhausted(ctx.vault, contextReach(ctx), new Date(), ctx.configPath ?? null);
+      refuseWhenVaultExhausted(
+        ctx.vault,
+        contextReach(ctx),
+        new Date(),
+        ctx.configPath ?? null,
+        await (await import("../rule-claims-operations.ts")).policyGroups("upkeepSettings"),
+        { CAPACITY_GATE_DECISION, evaluateCapacityGate, loadGateStorageConfig },
+      );
     } catch (err) {
       if (err instanceof StorageCapacityError) throw capacityRefusalEnvelope(err);
       // A broken config the gate cannot see through refuses by name, with
@@ -605,6 +621,14 @@ export async function toolBrainDeleteBySource(
   const includeOriginals = coerceBoolOptional(args, "include_originals") ?? false;
   const agent = coerceStr(args, "agent", false) ?? undefined;
   const { expect, strict } = readCountGuardArgs(args);
+  const { openRules } = await import("../../core/rules/index.ts");
+  const { memoryFromStore } = await openRules().groups("pages");
+  const { storeUnreachable } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .sourceRemoval();
+  const unreachable = (target: string): string[] => storeUnreachable(target, { memoryFromStore });
   const now = new Date();
   // An original the caller may not read at its reach is planned and
   // deleted exactly as an absent one: never confirmed, never removed.
@@ -632,7 +656,7 @@ export async function toolBrainDeleteBySource(
           ...opts,
           configPath: ctx.configPath ?? defaultConfigPath(),
         }),
-      storeUnreachable,
+      storeUnreachable: unreachable,
     },
     { confirm: false, ...baseOpts },
   );
@@ -659,7 +683,7 @@ export async function toolBrainDeleteBySource(
       const plan = deleteBySource(
         ctx.vault,
         sourceFile,
-        { snapshotGate, storeUnreachable },
+        { snapshotGate, storeUnreachable: unreachable },
         { confirm: true, ...baseOpts },
       );
       archiveEntries = orphanedArchiveEntries(ctx.vault, stamped, new Set(plan.deleted)).filter(

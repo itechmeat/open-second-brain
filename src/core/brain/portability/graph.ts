@@ -20,24 +20,32 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 
 import {
+  editFrontmatterText,
   EXCLUDED_DIRS,
   extractWikilinks,
+  FrontmatterEditError,
   listVaultPages,
+  matchFrontmatterBlock,
   parseFrontmatter,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
   writeFrontmatterAtomic,
 } from "../../vault.ts";
 import type { FrontmatterMap } from "../../types.ts";
+import { endsInsideOpenFence } from "../../text/index.ts";
 import {
   extractFrontmatterRelations,
   normalizeRelationTarget,
 } from "../../graph/frontmatter-relations.ts";
+import { relationFromFrontmatterField } from "../../graph/relation-vocab.ts";
 import { REDACTION_PLACEHOLDER } from "../../redactor.ts";
 import { BRAIN_ROOT_REL, ensureInsideVault, isUnderBrainRoot } from "../paths.ts";
 import { isViewPageFile } from "../../fs-atomic.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../graph/transport-reach.ts";
-import { renderStub } from "../wikilink.ts";
+import { isLiveWikilinkSpan, maskCodeRegions, RICH_WIKILINK_RE, renderStub } from "../wikilink.ts";
 import {
   requirePlatformDirsEnv,
   requirePolicyOperations,
@@ -203,16 +211,112 @@ function hasRedactedIdentity(node: GraphNodeInput): boolean {
   return node.title !== undefined && node.title.includes(REDACTION_PLACEHOLDER);
 }
 
-function readExisting(path: string): { links: string[]; relations: Record<string, string[]> } {
-  const [meta, body] = parseFrontmatter(path);
-  const links = extractWikilinks(body)
-    .map((t) => normalizeRelationTarget(t))
-    .filter((t): t is string => t !== null);
-  const relations: Record<string, string[]> = {};
-  for (const edge of extractFrontmatterRelations(meta)) {
-    (relations[edge.relation] ??= []).push(edge.target);
+/**
+ * Add to the page at `path` the links and relations it lacks. A relation of
+ * the known vocabulary the page has no value for becomes a field when it
+ * names one target; every other new target is a link in the text.
+ */
+function mergeIntoPage(
+  path: string,
+  title: string,
+  links: ReadonlyArray<string>,
+  relations: Readonly<Record<string, ReadonlyArray<string>>>,
+): void {
+  const raw = readPageForEdit(path);
+  const [meta, body] = parseFrontmatterText(raw);
+  const linked = new Set(normalizedTargets(extractWikilinks(body)));
+  const live = liveWikilinks(body);
+  const held = extractFrontmatterRelations(meta);
+  const changes: Record<string, string> = Object.hasOwn(meta, "title") ? {} : { title };
+  const added = new Set<string>();
+  const link = (target: string): void => {
+    if (linked.has(target)) return;
+    // A media target is no link to `extractWikilinks`, so look for a live one.
+    const isMedia = extractWikilinks(`[[${target}]]`).length === 0;
+    if (isMedia) {
+      const present = wikilinkRepresentable(target)
+        ? live.targets.has(target)
+        : LIVE_WIKILINK_ENDS.some((end) => live.masked.includes(`[[${target}${end}`));
+      if (present) return;
+    }
+    added.add(target);
+  };
+  for (const target of normalizedTargets(links)) link(target);
+  for (const [name, targets] of Object.entries(relations)) {
+    const relation = relationFromFrontmatterField(name);
+    const own = held.filter((edge) => edge.relation === relation);
+    const fresh = normalizedTargets(targets).filter(
+      (target) => !own.some((edge) => edge.target === target),
+    );
+    const key = Object.keys(meta).find((name) => relationFromFrontmatterField(name) === relation);
+    // A value that names no page (`"[[#Section]]"`) is a value all the same.
+    const free = key === undefined || String(meta[key]) === "";
+    if (relation !== null && free && own.length === 0 && fresh.length === 1) {
+      changes[key ?? relation] = `[[${fresh[0]}]]`;
+      held.push({ relation, target: fresh[0]! });
+    } else {
+      for (const target of fresh) link(target);
+    }
   }
-  return { links, relations };
+  const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
+  const appended = lines.join("\n");
+  if (
+    added.size > 0 &&
+    endsInsideOpenFence([rawBody(raw), appended].filter(Boolean).join("\n\n"))
+  ) {
+    throw new FrontmatterEditError("its text ends inside an open code fence");
+  }
+  const next = lines.length === 0 ? body : [body, appended].filter(Boolean).join("\n\n");
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+}
+
+const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
+const BYTE_ORDER_MARK = 0xfeff;
+
+/** The body text as written, keeping the indentation `parseFrontmatterText` trims. */
+function rawBody(raw: string): string {
+  const text = raw.charCodeAt(0) === BYTE_ORDER_MARK ? raw.slice(1) : raw;
+  const block = matchFrontmatterBlock(text);
+  if (block === null) return text;
+  // The matcher folds whitespace after the closing fence into its length;
+  // start at the line break before the first body line to keep its indent.
+  const start = text.slice(0, block.length).lastIndexOf("\n") + 1;
+  return text.slice(start);
+}
+
+/** Whether `target` can appear in a wikilink the parser reads back. */
+function wikilinkRepresentable(target: string): boolean {
+  const link = `[[${target}]]`;
+  for (const match of link.matchAll(RICH_WIKILINK_RE)) {
+    if (match[0] === link && isLiveWikilinkSpan(link, 0, link.length)) return true;
+  }
+  return false;
+}
+
+interface LiveWikilinks {
+  /** `body` with code regions blanked. */
+  readonly masked: string;
+  /** Normalized targets of its live wikilinks. */
+  readonly targets: ReadonlySet<string>;
+}
+
+/** Every live wikilink target in `body`, outside code and escapes, read once. */
+function liveWikilinks(body: string): LiveWikilinks {
+  const masked = maskCodeRegions(body, (region) => " ".repeat(region.length));
+  const targets = new Set<string>();
+  for (const match of masked.matchAll(RICH_WIKILINK_RE)) {
+    if (!isLiveWikilinkSpan(masked, match.index!, match.index! + match[0].length)) continue;
+    // In a table cell the alias pipe is written `\|`.
+    const target = normalizeRelationTarget(match[1]!.replaceAll("\\|", "|"));
+    if (target !== null) targets.add(target);
+  }
+  return { masked, targets };
+}
+
+function normalizedTargets(targets: ReadonlyArray<string>): string[] {
+  return [...new Set(targets.map((target) => normalizeRelationTarget(target)))].filter(
+    (target): target is string => target !== null,
+  );
 }
 
 /** The view folder guard the imports and the pack uninstall read from their caller. */
@@ -235,7 +339,8 @@ export const GRAPH_IMPORT_MEMBERS: ReadonlyArray<keyof GraphImportPolicy> = Obje
 /**
  * Reconstruct vault page stubs from a graph under one conflict mode.
  * `skip` (default) never overwrites and is idempotent; `overwrite`
- * replaces; `merge` unions wikilinks + relations with the existing page.
+ * replaces; `merge` adds the wikilinks and relations the existing page
+ * lacks and keeps everything else on it.
  * Every write is guarded by {@link ensureInsideVault}.
  */
 export function importVaultGraph(
@@ -359,25 +464,22 @@ export function importVaultGraph(
       continue;
     }
 
-    let links: ReadonlyArray<string> = incomingLinks;
-    let relations: Record<string, ReadonlyArray<string>> = { ...incomingRelations };
     if (exists && mode === "merge") {
-      const prev = readExisting(path);
-      links = [...new Set([...prev.links, ...incomingLinks])];
-      const merged: Record<string, string[]> = {};
-      for (const [rel, targets] of Object.entries(prev.relations)) merged[rel] = [...targets];
-      for (const [rel, targets] of Object.entries(incomingRelations)) {
-        merged[rel] = [...new Set([...(merged[rel] ?? []), ...targets])];
+      try {
+        mergeIntoPage(path, title, incomingLinks, incomingRelations);
+        result.merged.push(node.path);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        result.rejected.push(node.path); // left as it is
       }
-      relations = merged;
+      continue;
     }
 
-    const [meta, body] = renderStub(title, links, relations);
+    const [meta, body] = renderStub(title, incomingLinks, incomingRelations);
     mkdirSync(dirname(path), { recursive: true });
     writeFrontmatterAtomic(path, meta, body, { overwrite: true, vaultForRelativePath: vault });
 
     if (!exists) result.created.push(node.path);
-    else if (mode === "merge") result.merged.push(node.path);
     else result.overwritten.push(node.path);
   }
 

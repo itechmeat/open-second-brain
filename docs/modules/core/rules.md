@@ -14,6 +14,8 @@ The group `vaultMap` holds the vault map readers a note walk takes, and the grou
 
 The read group `preferenceText` holds `preferencePageBody` and `withPreferenceProse` of `preference-body.ts` and loads that file alone. The store migration takes both from its caller, for the preference pages it imports and writes back.
 
+The groups `upkeepScan`, `upkeepRecords`, `upkeepWork`, `upkeepRecovery`, `diagnosticReads` and `diagnosticWork` are read groups for `core/upkeep` and the checks of a brain: they repeat members, with the policy member list of the merge beside them, over the files those runs load anyway. `upkeepScan` and `upkeepRecords` load no merge, no extraction and no write gate.
+
 ## State
 
 The module writes the preference, preference-evidence and preference-remove records, signal states and removals, rule subjects, rule strikes and the setting `rules.strike_limit` that a vault holds. It owns the signals and their states, the preference records and their evidence, rule subjects, holds and strikes, the standing and scoped rules, the per-preference audit trail and the edit history of a vault; the folds of storage read them. Every door function that touches a vault, a store or an identity receives it as a parameter or a context field; no module-level value depends on a vault. The claims operations the module uses arrive from the caller with the policy operations, typed `RuleCallerPort`, so loading the door loads no claims code.

@@ -87,6 +87,13 @@ describe("o2b brain payload get", () => {
 });
 
 describe("o2b brain payload list and gc", () => {
+  test("gc with no payload stored says so and names no vault as read", async () => {
+    const empty = await runCli(["brain", "payload", "gc"], { env: env() });
+    expect(empty.returncode).toBe(0);
+    expect(empty.stdout).toContain("no unreferenced payloads to remove");
+    expect(empty.stdout).not.toContain("vaults read:");
+  });
+
   test("list separates live, orphaned and missing; gc is a dry run until --apply", async () => {
     const live = importBlob();
     const orphan = new PayloadRegistry({ vault, maxInlineChars: 10 }).externalizeOversized(
@@ -117,10 +124,12 @@ describe("o2b brain payload list and gc", () => {
     const dry = await runCli(["brain", "payload", "gc"], { env: env() });
     expect(dry.returncode).toBe(0);
     expect(dry.stdout).toContain("--apply");
+    expect(dry.stdout).toContain(`vaults read: ${vault}\n`);
     expect(existsSync(orphanFile)).toBe(true);
 
     const applied = await runCli(["brain", "payload", "gc", "--apply", "--json"], { env: env() });
     expect(applied.returncode).toBe(0);
+    expect(JSON.parse(applied.stdout)).toMatchObject({ vaults_read: [vault] });
     const result = JSON.parse(applied.stdout) as { removed: string[]; snapshot: string | null };
     expect(result.removed).toHaveLength(1);
     expect(result.snapshot).toStartWith("payload-gc-");

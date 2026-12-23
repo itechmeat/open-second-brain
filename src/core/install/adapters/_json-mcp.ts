@@ -19,12 +19,16 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import {
+  HOST_FILE_WRITE,
+  atomicWriteFileSync,
+  hostFileExists,
+  readHostFile,
+} from "../../fs-atomic.ts";
 import { renderUnifiedDiff } from "../../diff.ts";
 import { redactStructured } from "../../redactor.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { handshakeNote, probeHost, probeRefutedVerdict, probeRefutes } from "../host-probe.ts";
-import { payloadWithRuntimeIdentity } from "../identity.ts";
 import {
   mergeMcpServers,
   removeMcpServers,
@@ -32,9 +36,14 @@ import {
   O2B_KEY_FULL,
   O2B_KEY_WRITER,
 } from "../json-merge.ts";
-import { payloadForHost } from "../payload-host.ts";
+import {
+  deepJsonEquals,
+  expectedPayloadFromEnv,
+  payloadForHost,
+  payloadKeyEquals,
+  payloadWithRuntimeIdentity,
+} from "../payload-host.ts";
 import { assertManifestWritable, recordEntry, readManifest, removeEntry } from "../manifest.ts";
-import { deepJsonEquals, expectedPayloadFromEnv, payloadKeyEquals } from "../payload-equals.ts";
 import {
   InstallError,
   type ApplyOpts,
@@ -414,7 +423,7 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
       const contentChanged = merged !== onDisk.raw;
       if (!opts.dryRun && contentChanged) {
         ensureParent(path);
-        atomicWriteFileSync(path, merged);
+        atomicWriteFileSync(path, merged, HOST_FILE_WRITE);
       }
 
       // Re-apply with byte-identical content: keep the previous
@@ -462,16 +471,16 @@ export function createJsonMcpAdapter(spec: JsonMcpAdapterSpec): InstallAdapter {
         );
       }
 
-      if (!existsSync(path)) {
+      if (!hostFileExists(path)) {
         skipped.push([path, "config file no longer present"]);
         if (!opts.dryRun) removeEntry(env.vault, spec.target);
         return { target: spec.target, removed_keys, removed_paths, skipped };
       }
 
-      const raw = readFileOrEmpty(path);
+      const raw = readHostFile(path);
       const next = removeMcpServers(raw, { topLevelKey: topKey });
       if (!opts.dryRun && next !== raw) {
-        atomicWriteFileSync(path, next);
+        atomicWriteFileSync(path, next, HOST_FILE_WRITE);
       }
       removed_keys.push(`${topKey}.${O2B_KEY_FULL}`, `${topKey}.${O2B_KEY_WRITER}`);
       if (!opts.dryRun) removeEntry(env.vault, spec.target);

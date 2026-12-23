@@ -33,7 +33,7 @@ import { join } from "node:path";
 
 import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
-import { STORAGE_ERROR_CODES } from "../../src/core/upkeep/storage/capacity-error.ts";
+import { STORAGE_ERROR_CODES } from "../../src/core/paths/index.ts";
 import { STORAGE_USAGE_METRIC_SURFACE } from "../../src/core/upkeep/storage/forecast.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import { INVALID_PARAMS } from "../../src/core/serving/index.ts";

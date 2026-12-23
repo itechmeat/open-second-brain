@@ -85,7 +85,7 @@ import { preferenceLockTarget } from "../../rules/preference-store.ts";
 import { authorityFromOrigin } from "../../store/dual-write.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { routeWrite } from "../../store/store-write.ts";
-import { isoSecond } from "../time.ts";
+import { isoSecondAt } from "../../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND, type DoctorIssue } from "../types.ts";
 import { fencedLineMask } from "../../sources/source-links.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
@@ -906,7 +906,7 @@ export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutc
   }
 
   const agent = normalizeAgentArgument(opts.agent ?? null) ?? resolveAgentName(opts.configPath);
-  const timestamp = isoSecond(opts.now ?? new Date());
+  const timestamp = isoSecondAt({ nowMs: (opts.now ?? new Date()).getTime() });
   const approved = opts.approvedTargets === undefined ? null : new Set(opts.approvedTargets);
   const applied: AppliedFix[] = [];
   for (const item of applicable) {

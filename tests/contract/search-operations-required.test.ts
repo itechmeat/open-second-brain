@@ -83,12 +83,32 @@ import {
 } from "../helpers/search-ports.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import { searchMembers } from "../helpers/search-members.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
+
+/** A setting that names a stored value; no value stands in a test. */
+const NAMED_REFERENCE = "$secret:example-name";
+
+/** The variables that override the settings the cases write; every case starts without them. */
+const VARIABLES = [
+  "OPEN_SECOND_BRAIN_EMBEDDING_PROVIDER",
+  "OPEN_SECOND_BRAIN_SEARCH_RERANK_KIND",
+] as const;
 
 let env: ReturnType<typeof createTempVault>;
+let saved: Record<string, string | undefined>;
 beforeEach(() => {
   env = createTempVault("search-operations");
+  saved = Object.fromEntries(VARIABLES.map((name) => [name, process.env[name]]));
+  for (const name of VARIABLES) delete process.env[name];
 });
-afterEach(() => env.cleanup());
+afterEach(() => {
+  for (const name of VARIABLES) {
+    const value = saved[name];
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
+  env.cleanup();
+});
 
 /**
  * `port` without `member`, every function that is left recorded: a refusal
@@ -265,19 +285,26 @@ describe("the scope of a walk", () => {
       measureVault(env.vault, restrictToOwner, processDirsEnv(), searchOperations, "unused", scope),
     );
     // A vault that is not there: the refusal comes before the measurement looks at it.
-    await expectEachRequired<SearchConfigOperations>(
-      searchOperations,
-      SEARCH_CONFIG_MEMBERS.always,
-      (operations) =>
-        measureVault(
-          join(env.vault, "absent"),
-          restrictToOwner,
-          processDirsEnv(),
-          operations,
-          "unused",
-          walkScope,
-        ),
-    );
+    const configPath = join(env.vault, "machine-config.yaml");
+    const measureAbsent = (operations: SearchConfigOperations) =>
+      measureVault(
+        join(env.vault, "absent"),
+        restrictToOwner,
+        processDirsEnv(),
+        operations,
+        configPath,
+        walkScope,
+      );
+    const needs = [
+      ["", SEARCH_CONFIG_MEMBERS.always],
+      [`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`, SEARCH_CONFIG_MEMBERS.custody],
+      ["search_rerank_kind: decision-model\n", SEARCH_CONFIG_MEMBERS.decision],
+    ] as const;
+    for (const [settings, members] of needs) {
+      writeFileSync(configPath, settings);
+      // oxlint-disable-next-line no-await-in-loop -- one configuration at a time
+      await expectEachRequired<SearchConfigOperations>(searchOperations, members, measureAbsent);
+    }
   });
 
   test("an index that does not open is still an unmeasured count", async () => {
@@ -426,7 +453,7 @@ describe("operations of a search configuration", () => {
   test("a resolution refuses each member its configuration needs by name", async () => {
     configure("");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.always, resolveWith);
-    configure('embedding_api_key: "$secret:example-name"\n');
+    configure(`embedding_api_key: ${JSON.stringify(NAMED_REFERENCE)}\n`);
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.custody, resolveWith);
     configure("search_rerank_kind: decision-model\n");
     await expectEachRequired(searchOperations, SEARCH_CONFIG_MEMBERS.decision, resolveWith);
@@ -473,7 +500,11 @@ describe("operations of a search configuration", () => {
       }),
     );
     await each((port) =>
-      detectSemanticDedup(env.vault, { ...host, searchOperations: port }, configPath),
+      detectSemanticDedup(
+        env.vault,
+        { operations: hygieneScanPort, ...host, searchOperations: port },
+        configPath,
+      ),
     );
     await each((port) =>
       detectSemanticDocumentDedup(env.vault, { ...host, searchOperations: port }, configPath),
@@ -536,6 +567,9 @@ describe("operations of a search configuration", () => {
       searchOperations,
     );
     expect(evidence.state).toBe("unreadable");
-    expect((await detectSemanticDedup(env.vault, host, configPath)).method).toBe("lexical");
+    expect(
+      (await detectSemanticDedup(env.vault, { ...host, operations: hygieneScanPort }, configPath))
+        .method,
+    ).toBe("lexical");
   });
 });

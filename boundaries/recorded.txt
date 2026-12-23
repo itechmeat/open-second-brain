@@ -8,12 +8,15 @@ module core/brain/sessions
 module core/claims
 module core/decision-model
 module core/fs
+module core/install
 module core/integrity
 module core/paths
 module core/rules
 module core/search
+module core/serving
 module core/store-engine
 module core/text
+module core/upkeep
 rule C2
 rule C3
 rule D2

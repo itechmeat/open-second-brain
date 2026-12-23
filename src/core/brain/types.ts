@@ -1417,12 +1417,6 @@ export interface BrainInstallConfig {
   readonly tool_profile?: string;
 }
 
-/** {@link BrainInstallConfig} with every field decided. */
-export interface ResolvedBrainInstallConfig {
-  readonly hook_timeout_seconds: number;
-  readonly tool_profile: string;
-}
-
 export interface BrainLessonsConfig {
   /** Exponential half-life of the recency decay, in days. */
   readonly half_life_days?: number;
@@ -2090,6 +2084,7 @@ export interface BrainHealthConfig {
 }
 
 export type { ResolvedBrainHealthConfig } from "../paths/index.ts";
+export type { ResolvedBrainInstallConfig } from "../paths/index.ts";
 
 /**
  * Optional `integrity:` block (context-integrity-gates). Chooses where

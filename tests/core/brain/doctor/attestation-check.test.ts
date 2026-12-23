@@ -11,7 +11,7 @@
  * attestations at all is silent - there is no expectation to have missed.
  */
 
-import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {

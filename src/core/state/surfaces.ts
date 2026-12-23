@@ -439,7 +439,7 @@ export const STATE_SURFACES: ReadonlyArray<StateSurface> = Object.freeze([
       "The SQLite store holding a copy of every indexed chunk, plus the query cache table. " +
       "Rebuildable with `o2b search index`, so nothing is lost by deleting it - but the " +
       "override can put that copy of your vault text anywhere on the machine.",
-    sources: ["src/core/search/paths.ts"],
+    sources: ["src/core/store/index-location.ts"],
   },
   {
     id: STATE_SURFACE_ID.searchWriterLock,

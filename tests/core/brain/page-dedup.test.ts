@@ -1,6 +1,6 @@
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,6 +11,7 @@ import {
 } from "../../../src/core/upkeep/page-dedup.ts";
 import { MergeChainError } from "../../../src/core/brain/notes/page-meta/page-id.ts";
 import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
+import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 
 let vault: string;
@@ -47,7 +48,7 @@ describe("findDuplicateCandidates", () => {
   test("returns empty when no duplicates", () => {
     writePref("a", { topic: "x", principle: "alpha" });
     writePref("b", { topic: "y", principle: "beta" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(2);
     expect(report.candidates.length).toBe(0);
   });
@@ -63,7 +64,7 @@ describe("findDuplicateCandidates", () => {
       principle: "USE IMPERATIVE VOICE",
       created_at: "2026-05-01T00:00:00Z",
     });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     const c = report.candidates[0]!;
     expect(c.pages.length).toBe(2);
@@ -83,7 +84,7 @@ describe("findDuplicateCandidates", () => {
       principle: "Ｈｅｌｌｏ",
       created_at: "2026-02-01T00:00:00Z",
     });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     expect(report.candidates[0]!.canonical.id).toBe("pref-ascii");
   });
@@ -92,7 +93,7 @@ describe("findDuplicateCandidates", () => {
     writePref("a", { topic: "x", principle: "alpha" });
     writePref("b", { topic: "x", principle: "beta" });
     writePref("c", { topic: "x", principle: "alpha" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates.length).toBe(1);
     expect(report.candidates[0]!.pages.map((p) => p.id).toSorted()).toEqual(["pref-a", "pref-c"]);
   });
@@ -126,7 +127,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
   test("a merged secondary is not proposed for the same merge again", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(2);
     expect(report.candidates).toHaveLength(0);
   });
@@ -141,7 +142,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
       principle: "something else",
       created_at: "2025-01-01T00:00:00Z",
     });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a chain that leaves the group and comes back resolves the page", () => {
@@ -153,20 +154,20 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
       created_at: "2025-01-01T00:00:00Z",
       merged_into: "pref-a",
     });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a dangling pointer does not resurrect the page as a candidate", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-gone" });
-    expect(findDuplicateCandidates(vault).candidates).toHaveLength(0);
+    expect(findDuplicateCandidates(vault, testRulePolicy).candidates).toHaveLength(0);
   });
 
   test("a group left with fewer than two live members proposes nothing", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
     writePref("c", { ...DUPE, created_at: "2026-03-01T00:00:00Z", merged_into: "pref-a" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.scanned).toBe(3);
     expect(report.candidates).toHaveLength(0);
   });
@@ -175,7 +176,7 @@ describe("findDuplicateCandidates skips pages a merge already resolved", () => {
     writePref("a", { ...DUPE, created_at: "2026-01-01T00:00:00Z" });
     writePref("b", { ...DUPE, created_at: "2026-02-01T00:00:00Z", merged_into: "pref-a" });
     writePref("c", { ...DUPE, created_at: "2026-03-01T00:00:00Z" });
-    const report = findDuplicateCandidates(vault);
+    const report = findDuplicateCandidates(vault, testRulePolicy);
     expect(report.candidates).toHaveLength(1);
     const candidate = report.candidates[0]!;
     expect(candidate.canonical.id).toBe("pref-a");
@@ -302,6 +303,23 @@ describe("mergePage", () => {
     expect(readFileSync(log, "utf8")).toContain("[[pref-old]]");
     // canonical untouched
     expect(readFileSync(oldPath, "utf8")).not.toContain("merged_into:");
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("a page that cannot be read refuses the merge whole", () => {
+    writePref("old", { topic: "x", principle: "y" });
+    const secondary = writePref("new", { topic: "x", principle: "y" });
+    const before = readFileSync(secondary, "utf8");
+    const log = join(vault, "Brain", "log", "2026-05-25.md");
+    writeFileSync(log, "applied [[pref-new]] today\n");
+    chmodSync(log, 0o000);
+    try {
+      expect(() =>
+        mergePage(vault, "pref-new", "pref-old", defaultConfigPath(), testRulePolicy),
+      ).toThrow("Brain/log/2026-05-25.md");
+      expect(readFileSync(secondary, "utf8")).toBe(before);
+    } finally {
+      chmodSync(log, 0o600);
+    }
   });
 
   test("second merge is idempotent (no extra wikilink rewrites)", () => {

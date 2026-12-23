@@ -14,7 +14,7 @@ import { createSnapshot } from "../../../src/core/snapshots/snapshot.ts";
 import { takeSnapshot } from "../../helpers/snapshot-gate.ts";
 import { computeBrainStatus } from "../../../src/core/delivery/status.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../../../src/core/brain/types.ts";
-import { resolveConfiguredIndexPath } from "../../../src/core/search/paths.ts";
+import { resolveConfiguredIndexPath } from "../../../src/core/store/index-location.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { switchDevice } from "./store-only/fixtures.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";

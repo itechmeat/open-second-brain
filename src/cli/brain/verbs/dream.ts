@@ -70,7 +70,6 @@ import {
   type PrepareClosedQuestionsOptions,
 } from "../../../core/topics/decide-auto.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
-import { dreamPassHost } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
@@ -155,6 +154,7 @@ function printStepResult(result: DreamStepResult): void {
   }
   ok(`scanned: ${result.scanned}`);
   ok(`enriched: ${result.enriched}`);
+  for (const page of result.skipped) ok(`left as it was: ${page.path}: ${page.reason}`);
   if (result.pages.length > 0) ok(`pages: ${result.pages.join(", ")}`);
 }
 
@@ -327,6 +327,11 @@ async function brainDream(argv: string[]): Promise<number> {
       ),
     });
 
+  const { dreamPassHost } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   if (wantsStep) {
     // A step is a whole run on this surface, so it is guarded and
     // watched like one: `scan` walks the Brain tree and `heal-enrich`

@@ -10,7 +10,7 @@
  * reported a missing config, and the watchdog reported a critical problem
  * and, remediating, recreated a legacy `Brain/` tree in the vault.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
@@ -38,6 +38,12 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import {
+  snapshotHygieneScan,
+  healthBaselinePort,
+  machinePlaces,
+  settingsPort,
+} from "../../helpers/upkeep-ports.ts";
 
 let env: StoreEnv | null = null;
 afterEach(() => {
@@ -55,10 +61,14 @@ function switchedVault(): StoreEnv {
 describe("settings readers on a switched vault", () => {
   test("the storage gate reads the cap from the store", () => {
     env = switchedVault();
-    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBeNull();
+    expect(
+      loadGateStorageConfig(env.vault, defaultConfigPath(), settingsPort).cap_bytes,
+    ).toBeNull();
     // `storage` is a device block: the machine config holds it.
     appendFileSync(env.configPath, "brain_storage_cap_bytes: 5000000\n");
-    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBe(5_000_000);
+    expect(loadGateStorageConfig(env.vault, defaultConfigPath(), settingsPort).cap_bytes).toBe(
+      5_000_000,
+    );
   });
 
   test("the storage gate validates only the storage block, as it does on a legacy vault", () => {
@@ -72,7 +82,9 @@ describe("settings readers on a switched vault", () => {
       agent: "operator",
       body: { authority: "human", key: "brain.health.materialize_max_age_days", value: "invalid" },
     });
-    expect(loadGateStorageConfig(env.vault, defaultConfigPath()).cap_bytes).toBe(5_000_000);
+    expect(loadGateStorageConfig(env.vault, defaultConfigPath(), settingsPort).cap_bytes).toBe(
+      5_000_000,
+    );
   });
 
   test("a machine config the gate cannot read refuses without naming its path", () => {
@@ -82,7 +94,7 @@ describe("settings readers on a switched vault", () => {
     mkdirSync(env.configPath);
     let message = "";
     try {
-      loadGateStorageConfig(env.vault, defaultConfigPath());
+      loadGateStorageConfig(env.vault, defaultConfigPath(), settingsPort);
     } catch (err) {
       expect(err).toBeInstanceOf(StorageGateConfigError);
       message = (err as Error).message;
@@ -95,7 +107,9 @@ describe("settings readers on a switched vault", () => {
   test("a storage block that does not validate refuses by name", () => {
     env = switchedVault();
     appendFileSync(env.configPath, "brain_storage_cap_bytes: -3\n");
-    expect(() => loadGateStorageConfig(env!.vault, defaultConfigPath())).toThrow(/storage/);
+    expect(() => loadGateStorageConfig(env!.vault, defaultConfigPath(), settingsPort)).toThrow(
+      /storage/,
+    );
   });
 
   test("the discipline report runs when the store enables it", () => {
@@ -127,16 +141,19 @@ describe("settings readers on a switched vault", () => {
 
   test("the health baseline is set and cleared as a store setting, with no Brain/ written", async () => {
     env = switchedVault();
-    await writeHealthBaseline(env.vault, defaultConfigPath(), "2026-11-01");
-    expect(readHealthBaseline(env.vault, defaultConfigPath())).toBe("2026-11-01");
-    await writeHealthBaseline(env.vault, defaultConfigPath(), null);
-    expect(readHealthBaseline(env.vault, defaultConfigPath())).toBeNull();
+    await writeHealthBaseline(env.vault, defaultConfigPath(), "2026-11-01", healthBaselinePort);
+    expect(readHealthBaseline(env.vault, defaultConfigPath(), healthBaselinePort)).toBe(
+      "2026-11-01",
+    );
+    await writeHealthBaseline(env.vault, defaultConfigPath(), null, healthBaselinePort);
+    expect(readHealthBaseline(env.vault, defaultConfigPath(), healthBaselinePort)).toBeNull();
     expect(existsSync(join(env.vault, "Brain"))).toBe(false);
   });
 
   test("the operator snapshot reports no missing config", async () => {
     env = switchedVault();
     const snap = await buildOperatorSnapshot(env.vault, {
+      hygieneScan: snapshotHygieneScan,
       searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
@@ -165,7 +182,11 @@ describe("settings readers on a switched vault", () => {
 
   test("the watchdog neither reports the legacy config missing nor recreates Brain/", () => {
     env = switchedVault();
-    const result = runBrainWatchdog(env.vault, defaultConfigPath(), { remediate: true });
+    const result = runBrainWatchdog(env.vault, defaultConfigPath(), {
+      policy: settingsPort,
+      ...machinePlaces(),
+      remediate: true,
+    });
     const config = result.report.checks.find((c) => c.name === "brain-config");
     expect(config?.status).toBe("ok");
     expect(result.report.checks.some((c) => c.name.startsWith("dir:Brain"))).toBe(false);

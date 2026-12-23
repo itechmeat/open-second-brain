@@ -13,6 +13,7 @@ import { detectCaptureScope } from "../../../../src/core/upkeep/hygiene/detector
 import { detectDocumentDedup } from "../../../../src/core/upkeep/hygiene/detectors/document-dedup.ts";
 import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+import { hygieneScanPort } from "../../../helpers/upkeep-ports.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -44,7 +45,7 @@ test("capture-scope reads the lane pages of the store on a vault with no Brain/"
   sourcePage(env.vault, "remote", NEAR_A, "https://example.com/a");
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 
-  const findings = detectCaptureScope(env.vault);
+  const findings = detectCaptureScope(env.vault, hygieneScanPort);
   expect(findings.map((f) => f.targets)).toEqual([["Brain/sources/src-remote.md"]]);
   expect(existsSync(join(env.vault, "Brain"))).toBe(false);
 });

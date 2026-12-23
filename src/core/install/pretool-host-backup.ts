@@ -4,10 +4,9 @@
  *
  * When an agent's file-tool call targets a host client's Claude
  * settings file, the hook backs the current file up - into the stamped
- * backup root beside the target, per the trust conventions
- * (src/core/brain/policy/trust.ts), the stamp naming the backup file inside it -
- * appends one audit receipt, and only then
- * allows the write. A failed backup denies the call: if the snapshot
+ * backup root beside the target, the stamp naming the backup file
+ * inside it - appends one audit receipt, and only then allows the
+ * write. A failed backup denies the call: if the snapshot
  * cannot be taken, the write never proceeds (the snapshot-gate
  * semantic, one level down).
  *
@@ -30,17 +29,13 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, resolve, sep } from "node:path";
 
 import { atomicCreateFileSyncExclusive, isFileAlreadyExists } from "../fs-atomic.ts";
 import { appendAuditRecord } from "../reliability/audit.ts";
-import {
-  backupFolderStamp,
-  backupRootFor,
-  ensureBackupRootIgnored,
-} from "../brain/policy/trust.ts";
 import { collisionCandidateName } from "../brain/paths.ts";
+import { compactRunStampAt } from "../paths/index.ts";
 import { hookAuditDir } from "../state/machine-state-paths.ts";
 
 /**
@@ -213,6 +208,65 @@ function isProtectedSettingsPath(canonical: string): boolean {
   const dir = dirname(canonical);
   if (basename(dir) !== PROTECTED_DIR_NAME) return false;
   return PROTECTED_SETTINGS_NAMES.has(basename(canonical));
+}
+
+// ─── Backup layout ────────────────────────────────────────────────────
+
+/**
+ * Directory name of the per-file backup root the host-backup hook uses:
+ * a sibling `.o2b-backups/` beside the protected file, holding one
+ * folder per protected file name. Each backup inside that folder is a
+ * FILE named by {@link backupFolderStamp} (a same-second collision
+ * ladders `-2`, `-3`, ... onto the name) - the stamp is the backup's
+ * file name, not a folder of its own. Kept beside the target (not under
+ * `~/.claude` at large) so the backup of a file is findable next to the
+ * file it protects.
+ */
+export const BACKUP_DIR_NAME = ".o2b-backups";
+
+/**
+ * The file name for one backup: the repo's compact UTC run stamp,
+ * `YYYY-MM-DD-HHMMSS`. Whole-second precision; a second backup within
+ * the same second ladders the name (`collisionCandidateName`), never
+ * overwrites.
+ */
+export function backupFolderStamp(d: Date): string {
+  return compactRunStampAt({ nowMs: d.getTime() });
+}
+
+/**
+ * Backup root for one protected target `<dir>/<name>`:
+ * `<dir>/.o2b-backups/<name>/`.
+ */
+export function backupRootFor(target: string): string {
+  return join(join(dirname(target), BACKUP_DIR_NAME), basename(target));
+}
+
+/**
+ * The git-ignore marker written into a `.o2b-backups/` root on first
+ * use. A project-level backup root lives inside someone's repository,
+ * and a `.claude/settings.local.json` copy can hold local permissions,
+ * env values and tokens - without the marker the next `git add -A`
+ * commits the backup. `*` ignores every backup; `!.gitignore` keeps
+ * the marker itself committable so a fresh clone is covered too.
+ */
+export const BACKUP_IGNORE_FILE_TEXT = "*\n!.gitignore\n";
+
+/**
+ * Drop {@link BACKUP_IGNORE_FILE_TEXT} into the `.o2b-backups/` root
+ * that owns `backupRoot` (`<dir>/.o2b-backups/<name>`), creating that
+ * root if needed, unless the marker is already there. Returns `true`
+ * when the marker was written. Throws on an unwritable location -
+ * callers treat that as hygiene, not as a guard, and decide their own
+ * failure policy.
+ */
+export function ensureBackupRootIgnored(backupRoot: string): boolean {
+  const backupsDir = dirname(backupRoot);
+  mkdirSync(backupsDir, { recursive: true });
+  const marker = join(backupsDir, ".gitignore");
+  if (existsSync(marker)) return false;
+  writeFileSync(marker, BACKUP_IGNORE_FILE_TEXT, { mode: 0o644 });
+  return true;
 }
 
 // ─── Fail-closed backup executor ──────────────────────────────────────

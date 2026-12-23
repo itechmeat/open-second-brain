@@ -78,7 +78,7 @@ async function cmdAiderWrap(argv: string[]): Promise<number> {
 
   const configPath = (flags["config"] as string | undefined) ?? defaultConfigPath();
   const vault = requireVault(flags["vault"] as string | undefined, configPath);
-  const env = buildInstallEnv({ vault, configPath });
+  const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe: null });
   const payload = buildPayload({
     vault,
     agent_name: env.env["VAULT_AGENT_NAME"] ?? null,

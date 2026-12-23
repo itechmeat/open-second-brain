@@ -20,7 +20,7 @@
  * command. A type-only import costs nothing and stays static.
  */
 
-import { MissingOperationError } from "../core/paths/index.ts";
+import { MissingOperationError, BrainConfigError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
   isToolScope,
@@ -38,7 +38,12 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
+import type {
+  EnsureBrainStoreResult,
+  ReadinessReport,
+  ReadinessStatus,
+  SelftestReport,
+} from "../core/install/index.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -52,7 +57,6 @@ import {
   setConfigValue,
   validateTimezoneName,
 } from "../core/config.ts";
-import { BrainConfigError } from "../core/brain/policy/errors.ts";
 import { EGRESS_OUTCOME, redactForEgress } from "../core/egress/guard.ts";
 // The named-secret resolver fills `config.ts`'s port
 // (`installNamedSecretResolver`), which `resolveInstallationSecret` and
@@ -70,8 +74,6 @@ import {
 } from "../core/brain/secrets/secret-resolver.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { listSecretReferences } from "../core/brain/secrets/secret-ref.ts";
-import type { ReadinessReport, ReadinessStatus } from "../core/install/doctor-readiness.ts";
-import type { SelftestReport } from "../core/install/doctor-selftest.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { describeErrorChain } from "./output.ts";
 import type { McpSignalDrainHandle } from "./mcp-drain.ts";
@@ -93,9 +95,7 @@ import { renderHelp, renderUsage } from "./help-render.ts";
 import { ownsInternalJson, wantsJsonFlag } from "./json-helpers.ts";
 import { windowsPathHint } from "./windows-path-hint.ts";
 import { cmdVersion } from "./version.ts";
-import { planUninstall, renderPlan } from "./uninstall.ts";
 import { CLI_COMMAND_MANIFEST, manifestForJson } from "./command-manifest.ts";
-import { COMPLETION_SHELLS, isCompletionShell, renderCompletions } from "./completions.ts";
 import { CLI_TRANSPORT_REACH } from "./transport-reach.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../core/version.ts";
 import {
@@ -247,13 +247,16 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/install/init-store.ts");
+  const { openInstall } = await import("../core/install/index.ts");
+  const { ensureBrainStore } = await openInstall().store();
+  const { claimViewWriter } = await import("../core/view/writer.ts");
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
     // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, dreamOwnerFor: { vault } });
+    store = ensureBrainStore({ configPath, claimViewWriter, dreamOwnerFor: { vault } });
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     process.stderr.write(
       `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
     );
@@ -636,7 +639,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   // the store): loaded here, so no other command pays for them.
   const [{ doctor }, { checkHermesResolverParity }, { checkSelfHealUpgrade }] = await Promise.all([
     import("../core/doctor.ts"),
-    import("../core/install/doctor-hermes-parity.ts"),
+    import("../core/install/index.ts").then(({ openInstall }) => openInstall().resolverParity()),
     import("../core/maintenance/self-heal-upgrade-state.ts"),
   ]);
   let results;
@@ -681,8 +684,11 @@ async function cmdDoctor(argv: string[]): Promise<number> {
   if (flags["readiness"]) {
     // The probes (and their status vocabulary) are opt-in: loaded only when
     // asked for.
-    const { runReadinessProbes, READINESS_STATUS } =
-      await import("../core/install/doctor-readiness.ts");
+    const { runReadinessProbes, READINESS_STATUS } = await (
+      await import("../core/install/index.ts")
+    )
+      .openInstall()
+      .readiness();
     readinessTag = {
       [READINESS_STATUS.pass]: "PASS",
       [READINESS_STATUS.fail]: "FAIL",
@@ -836,8 +842,11 @@ const DOCTOR_SELFTEST_VERB = "selftest";
 async function cmdDoctorSelftest(json: boolean): Promise<number> {
   // The harness opens a real store; only this verb needs it, so only this
   // verb loads it.
-  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } =
-    await import("../core/install/doctor-selftest.ts");
+  const { runDoctorSelftest, selftestJsonPayload, SELFTEST_STAGE_NAMES } = await (
+    await import("../core/install/index.ts")
+  )
+    .openInstall()
+    .selftest();
   let report: SelftestReport;
   try {
     report = await runDoctorSelftest({
@@ -1405,7 +1414,7 @@ async function cmdMcp(argv: string[]): Promise<number> {
   // is dispatched through the same switch-case-visible `mcp` command, so
   // the manifest census stays untouched.
   if (argv[0] === "token") {
-    const { handleMcpTokenCommand } = await import("./bootstrap/index.ts");
+    const { handleMcpTokenCommand } = await import("./bootstrap/token-cli.ts");
     return await handleMcpTokenCommand(argv.slice(1));
   }
   // The shared MCP process's own verbs (`serve`, `status`, `drain`):
@@ -1765,6 +1774,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
     : null;
   // A service that still runs keeps its configuration: nothing machine-local
   // is removed under it, and the run exits non-zero.
+  const { planUninstall, renderPlan } = await import("./uninstall.ts");
   const plan = planUninstall({
     configPath: config,
     applyLocal: Boolean(flags["apply-local"]) && watch?.serviceStillRuns !== true,
@@ -1872,7 +1882,7 @@ function cmdHelp(argv: ReadonlyArray<string>): number {
   return 0;
 }
 
-function cmdCompletions(argv: ReadonlyArray<string>): number {
+async function cmdCompletions(argv: ReadonlyArray<string>): Promise<number> {
   // The shell is named either way: `--shell zsh`, the form the manifest
   // declares and the reference shows, or the positional `zsh`.
   // A list, so a second `--shell` is counted and refused rather than
@@ -1880,6 +1890,8 @@ function cmdCompletions(argv: ReadonlyArray<string>): number {
   const { flags, positional } = parseFlags(argv, { shell: { type: "string-array" } });
   const named = Array.isArray(flags["shell"]) ? flags["shell"] : [];
   const shells = [...named, ...positional];
+  const { COMPLETION_SHELLS, isCompletionShell, renderCompletions } =
+    await import("./completions.ts");
   if (shells.length !== 1) {
     process.stderr.write(
       `error: completions requires one shell, as --shell <name> or a positional name (${COMPLETION_SHELLS.join("|")})\n`,
@@ -1946,7 +1958,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "install":
         return await (await import("./install/install.ts")).cmdInstall(rest);
       case "bootstrap":
-        return await (await import("./bootstrap/index.ts")).cmdBootstrap(rest);
+        return await (await import("./bootstrap/run.ts")).cmdBootstrap(rest);
       case "update":
         return await (await import("./update.ts")).cmdUpdate(rest);
       case "uninstall":
@@ -1958,7 +1970,7 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       case "help":
         return cmdHelp(rest);
       case "completions":
-        return cmdCompletions(rest);
+        return await cmdCompletions(rest);
       // A string literal like every sibling case, and not the constant
       // the entry point matches the root flag's synonym through
       // (`main.ts`): `tests/cli/manifest-completeness.test.ts` reads this

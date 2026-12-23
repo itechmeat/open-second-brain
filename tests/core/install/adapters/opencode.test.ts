@@ -36,6 +36,7 @@ import {
 import { readManifest } from "../../../../src/core/install/manifest.ts";
 import { InstallError } from "../../../../src/core/install/types.ts";
 import { JsoncEditError, parseJsoncObject } from "../../../../src/core/install/jsonc.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -60,6 +61,7 @@ function env(extraEnv: Record<string, string> = {}) {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-dev-agent", VAULT_TIMEZONE: "UTC", ...extraEnv },
     now: new Date("2026-06-10T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

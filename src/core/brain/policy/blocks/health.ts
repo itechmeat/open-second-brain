@@ -12,10 +12,9 @@
  */
 
 import type { BrainConfig, BrainHealthConfig, ResolvedBrainHealthConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import { isValidIsoInstant } from "../../../text/index.ts";
-import { BRAIN_HEALTH_DEFAULTS } from "../../../paths/index.ts";
+import { BRAIN_HEALTH_DEFAULTS, BrainConfigError } from "../../../paths/index.ts";
 
 export { BRAIN_HEALTH_DEFAULTS };
 

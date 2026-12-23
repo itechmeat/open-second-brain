@@ -62,7 +62,7 @@ function switchedBench(): MigrationBench {
 
 test("the forget plan names the store's lane entries and records", () => {
   bench = switchedBench();
-  const plan = buildForgetPlan(bench.vault, { source: SOURCE });
+  const plan = buildForgetPlan(bench.vault, { operations: testRulePolicy, source: SOURCE });
   expect(plan.entries.map((e) => e.path)).toEqual([
     "Brain/inbox/2026-11-10-leaked.md",
     "Brain/sources/leaked.md",
@@ -84,7 +84,7 @@ test("a lane entry's plan id is the store page's, not a stale legacy file's", ()
     join(vault, "Brain", "sources", "leaked.md"),
     `---\nid: source-old\nkind: brain-source\nsource_path: ${SOURCE}\n---\n\nStale.\n`,
   );
-  const plan = buildForgetPlan(vault, { source: SOURCE });
+  const plan = buildForgetPlan(vault, { operations: testRulePolicy, source: SOURCE });
   expect(plan.entries.map((e) => [e.path, e.id])).toEqual([
     ["Brain/sources/leaked.md", "source-current"],
   ]);
@@ -125,7 +125,9 @@ test("delete_by_source removes the derived store records and writes no Brain/", 
   const pages = storeRecordPages(vault, { signalStates: "all" });
   expect(pages.some((p) => p.rel.includes("leaked"))).toBe(false);
   expect(readLaneText(vault, join(vault, "Brain", "sources", "leaked.md"))).toBeNull();
-  expect(buildForgetPlan(vault, { source: SOURCE }).entries).toEqual([]);
+  expect(buildForgetPlan(vault, { operations: testRulePolicy, source: SOURCE }).entries).toEqual(
+    [],
+  );
   // The original note is the user's and stays without --include-originals.
   expect(existsSync(join(vault, SOURCE))).toBe(true);
   expect(existsSync(join(vault, "Brain"))).toBe(false);
@@ -151,7 +153,7 @@ test.skipIf(CHMOD_CANNOT_DENY)("the forget plan names the store shards it could 
   const shards = eventShards(bench);
   try {
     for (const shard of shards) chmodSync(shard, 0o000);
-    const plan = buildForgetPlan(bench.vault, { source: SOURCE });
+    const plan = buildForgetPlan(bench.vault, { operations: testRulePolicy, source: SOURCE });
     expect(plan.audit.unreachable?.length ?? 0).toBeGreaterThan(0);
     expect(plan.audit.unreachable!.every((rel) => rel.startsWith("shared/"))).toBe(true);
   } finally {

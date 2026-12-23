@@ -125,9 +125,11 @@ import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import {
+  assertReferencesRead,
   BASENAME_REWRITE,
   namesSameEntry,
   relocateFileBytes,
+  unreadAtReach,
   type IndexEvidence,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
@@ -1179,6 +1181,8 @@ export async function folderLifecycle(
   // A page of the human view keeps its links, and is named all the same.
   const inboundFiles = [...probe.matched, ...probe.viewPages].filter(reported).toSorted();
   const filesScanned = vaultFiles.filter(reported).length;
+  const unreadFiles = unreadAtReach(probe.unread, input.readable);
+  if (apply) assertReferencesRead(unreadFiles);
 
   assertExpectedCount({
     matched: inboundFiles.length,
@@ -1483,6 +1487,7 @@ export async function folderLifecycle(
     references: Object.freeze({
       filesScanned,
       inboundFiles: Object.freeze([...inboundFiles]),
+      unreadFiles,
       filesRewritten: rewritten.length,
       rewrittenSpellings: Object.freeze([...(apply ? appliedPairs : plannedPairs)]),
       rewriteFailures: Object.freeze([...rewriteFailures]),

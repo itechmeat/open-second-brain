@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { EmbeddingProvider } from "../../../src/core/search/embeddings/contract.ts";
-import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/upkeep/hygiene/types.ts";
+import { DEFAULT_SCAN_IDS, HYGIENE_DETECTOR_IDS } from "../../../src/core/paths/index.ts";
 import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import { buildHygienePlan } from "../../../src/core/upkeep/hygiene/plan.ts";
 import { runHygieneScan } from "../../../src/core/upkeep/hygiene/scan.ts";
@@ -38,6 +38,7 @@ import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { hygieneScanPort, hygieneGate } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -356,6 +357,7 @@ describe("detectDocumentDedup", () => {
   test("every member with a direct pair still retires through the pipeline", () => {
     const { a, b } = seedChain();
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["document-dedup"],
       now: new Date(0),
       configPath: defaultConfigPath(),
@@ -370,6 +372,7 @@ describe("detectDocumentDedup", () => {
     // directly similar to the canonical (B) and leave the transitive
     // member (A) on disk.
     return applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -397,12 +400,14 @@ describe("document-dedup registration", () => {
     writeSourcePage("scan-b", { body: NEAR_B, createdAt: "2026-01-02T00:00:00Z" });
 
     const defaultSweep = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       now: new Date(0),
       configPath: defaultConfigPath(),
     });
     expect(defaultSweep.counts["document-dedup"]).toBeUndefined();
 
     const explicit = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["document-dedup"],
       now: new Date(0),
       configPath: defaultConfigPath(),

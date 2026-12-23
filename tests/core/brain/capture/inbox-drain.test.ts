@@ -44,7 +44,7 @@ import { capitalised, ideographs, wordsOutsideLatin } from "../../../helpers/uni
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
-import { evaluateIngestAdmission } from "../../../../src/core/upkeep/storage/gate.ts";
+import { admitIngest } from "../../../helpers/upkeep-ports.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 const { createIdeaHubStager } = await openLinkGraph().hubs();
@@ -98,7 +98,7 @@ test("dry-run is the default: it classifies every capture and writes nothing", (
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: false,
     agent: "tester",
@@ -126,7 +126,7 @@ test("apply routes each class and archives the processed captures", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -152,7 +152,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -165,7 +165,7 @@ test("rerun after apply is a no-op via the processed-marker idempotency", () => 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -190,7 +190,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -208,7 +208,7 @@ test("an idea whose slug already exists merges instead of forking", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -236,7 +236,7 @@ test("an obligation marker without a title is unroutable and left in place", () 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -270,7 +270,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -292,7 +292,7 @@ test("a route that succeeds but whose archive fails is a distinct state; a re-ru
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -339,7 +339,7 @@ describe("the drain's ingest route under a capacity cap", () => {
         policy: testRulePolicy,
         stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
         obligations: CAPTURE_DRAIN_OBLIGATIONS,
-        admitIngest: evaluateIngestAdmission,
+        admitIngest,
         readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
         apply,
         agent: "tester",
@@ -377,7 +377,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -407,7 +407,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -431,7 +431,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -455,6 +455,7 @@ describe("the drain's ingest route under a capacity cap", () => {
     });
     writeCaptureNote(vault, {
       ...testMarkerGrammar,
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(2),
@@ -463,7 +464,7 @@ describe("the drain's ingest route under a capacity cap", () => {
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -488,7 +489,7 @@ test("an obligation marker defaults the cadence when none is given", () => {
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -515,6 +516,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
   function seedIdea(): void {
     writeCaptureNote(vault, {
       ...testMarkerGrammar,
+      ...testMarkerGrammar,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       body: "a standalone atomic idea",
       provenance: prov(1),
@@ -528,7 +530,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -558,7 +560,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: false,
       agent: "tester",
@@ -587,7 +589,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -607,7 +609,7 @@ describe("writeIdeaNote — declared page_types vocabulary (t_151a564c)", () => 
       policy: testRulePolicy,
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -645,7 +647,7 @@ test("two ideas that differ only in their words outside the Latin script land in
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -679,7 +681,7 @@ test("an idea whose words are a Windows device name never lands in a note named 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -711,7 +713,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -739,7 +741,7 @@ test("an idea stored under its old Latin-only slug takes the same idea again, a 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -768,7 +770,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -791,7 +793,7 @@ test("a replayed multiline idea resolves to the old Latin-only note that holds i
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -817,7 +819,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -835,7 +837,7 @@ test("a multiline idea replayed into its own note is not appended twice", () => 
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -861,7 +863,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -883,7 +885,7 @@ test("an obligation marker whose title an older release stored under the Latin-o
     policy: testRulePolicy,
     stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
     obligations: CAPTURE_DRAIN_OBLIGATIONS,
-    admitIngest: evaluateIngestAdmission,
+    admitIngest,
     readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
     apply: true,
     agent: "tester",
@@ -907,7 +909,7 @@ describe("required operations", () => {
     return {
       stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
       obligations: CAPTURE_DRAIN_OBLIGATIONS,
-      admitIngest: evaluateIngestAdmission,
+      admitIngest,
       readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
       apply: true,
       agent: "tester",
@@ -940,4 +942,42 @@ describe("required operations", () => {
     ).toThrow("drainInbox requires obligations from the entry");
     expectNothingRouted();
   });
+});
+
+test("an idea joins an existing note without touching its fields, or names the note it left alone", () => {
+  const drainIdea = (seconds: number) => {
+    writeCaptureNote(vault, {
+      ...testMarkerGrammar,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      body: "a standalone atomic idea",
+      provenance: prov(seconds),
+    });
+    return drainInbox(vault, SNAPSHOT_GATE, {
+      policy: testRulePolicy,
+      stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+      obligations: CAPTURE_DRAIN_OBLIGATIONS,
+      admitIngest,
+      readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+      apply: true,
+      agent: "tester",
+      now: NOW,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    }).items.at(-1)!;
+  };
+  const rel = drainIdea(1).target!;
+  const note = join(vault, rel);
+  const block = "---\n# mine\nplace:\n  city: Lyon\n";
+  writeFileSync(note, `${block}---\nMy text.\n`);
+  expect(drainIdea(2).target).toBe(rel);
+  const merged = readFileSync(note, "utf8");
+  expect(merged.startsWith(`${block}updated_at: `)).toBe(true);
+  expect(merged).toEndWith("---\nMy text.\n\na standalone atomic idea\n");
+
+  const latin = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+  writeFileSync(note, latin);
+  const refused = drainIdea(3);
+  expect(refused).toMatchObject({ classification: "unroutable", target: null });
+  expect(refused.reason).toContain(`${rel} was left as it is`);
+  expect(readFileSync(note)).toEqual(latin);
 });

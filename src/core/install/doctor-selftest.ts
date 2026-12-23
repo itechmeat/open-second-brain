@@ -56,8 +56,8 @@ import {
   type SearchConfigOperations,
   type Store,
 } from "../search/index.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
+import { MissingOperationError } from "../paths/index.ts";
+import type { OwnerProtection, PlatformDirsEnv } from "../paths/index.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -338,6 +338,7 @@ async function runSelftestStage(
       ...(outcome.timingMs !== undefined ? { timingMs: outcome.timingMs } : {}),
     });
   } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
     return Object.freeze({
       name: spec.name,
       ok: false,
@@ -483,7 +484,8 @@ const indexStage: SelftestStageSpec = {
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
     const { indexVault } = await (await import("../search/index.ts")).openSearch().index();
-    const stats = await indexVault(requireConfig(ctx));
+    // No metric: it would go to the brain store of this machine.
+    const stats = await indexVault(requireConfig(ctx), { recordMetric: false });
     if (stats.errors.length > 0) {
       const first = stats.errors[0]!;
       throw new SearchError(

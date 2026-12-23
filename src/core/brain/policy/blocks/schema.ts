@@ -10,13 +10,13 @@
  */
 
 import type { BrainSchemaConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
 import { requireArrayField } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 import {
   SCHEMA_VOCAB_CATEGORIES,
   SchemaVocabularyError,
   validateSchemaDeclarations,
+  BrainConfigError,
 } from "../../../paths/index.ts";
 
 const BLOCK = "schema";

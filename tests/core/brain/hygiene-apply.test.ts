@@ -25,6 +25,7 @@ import { applyHygienePlan } from "../../../src/core/upkeep/hygiene/apply.ts";
 import { resolveConflictFindings } from "../../../src/core/upkeep/hygiene/resolve-conflicts.ts";
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { hygieneScanPort, hygieneGate, resolveConflict } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -63,6 +64,7 @@ describe("buildHygienePlan", () => {
   test("review findings are structurally excluded", () => {
     writePref("solo", "lonely-topic", "a principle that nobody recalled");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["usefulness"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -80,6 +82,7 @@ describe("applyHygienePlan", () => {
     writePref("dup-a", "same-topic", "collect metrics before optimizing the code");
     writePref("dup-b", "same-topic", "collect metrics before optimizing the code base");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["dedup"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -87,6 +90,7 @@ describe("applyHygienePlan", () => {
     const plan = buildHygienePlan(report);
     expect(plan.selected.length).toBeGreaterThan(0);
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -105,12 +109,14 @@ describe("applyHygienePlan", () => {
     writePref("dup-a", "same-topic", "collect metrics before optimizing the code");
     writePref("dup-b", "same-topic", "collect metrics before optimizing the code base");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["dedup"],
       now: NOW,
       configPath: defaultConfigPath(),
     });
     const plan = buildHygienePlan(report);
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -153,6 +159,7 @@ describe("applyHygienePlan", () => {
       { resolveDeviceId },
     );
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["conflicts"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -176,6 +183,7 @@ describe("applyHygienePlan", () => {
     let withVerdicts: ReturnType<typeof resolveConflictFindings>;
     try {
       withVerdicts = resolveConflictFindings(vault, report.findings, {
+        resolveConflict,
         resolverCmd: `"${process.execPath}" "${resolverScript}"`,
       });
     } finally {
@@ -183,6 +191,7 @@ describe("applyHygienePlan", () => {
     }
     const plan = buildHygienePlan({ ...report, findings: withVerdicts });
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -214,6 +223,7 @@ describe("applyHygienePlan", () => {
       vault,
       { selected: [finding], excluded_review: [], unknown_ids: [] },
       {
+        snapshotGate: hygieneGate(defaultConfigPath()),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         resolveDeviceId,

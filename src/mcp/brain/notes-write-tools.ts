@@ -31,17 +31,11 @@ import type {
 } from "../../core/brain/notes/index.ts";
 import type { ReadableRef } from "../../core/brain/near-duplicate.ts";
 import { nextCommandField } from "../../core/brain/next-step.ts";
-import {
-  lintWrittenPages,
-  pageLintField,
-  type LintWrittenPagesOptions,
-  type PageLintField,
-} from "../../core/upkeep/page-lint.ts";
-import {
-  collectWideningCandidates,
-  wideningUnavailable,
-  type WideningResult,
-} from "../../core/upkeep/page-lint-widening.ts";
+import type {
+  LintWrittenPagesOptions,
+  PageLintField,
+  WideningResult,
+} from "../../core/upkeep/index.ts";
 import { resolveNearDuplicateWriteWideningEnabled } from "../../core/config.ts";
 import { ROUTE_STAGE, timeStage, timeStageSync } from "../../core/route-scope.ts";
 import { rethrowVaultFrozen } from "../frozen-refusal.ts";
@@ -531,6 +525,11 @@ export async function noteWriteResult<T extends Record<string, unknown>>(
           widening: widening.status,
           ...(widening.detail !== undefined ? { wideningDetail: widening.detail } : {}),
         };
+  const { lintWrittenPages, pageLintField } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .pageLint();
   const report = timeStageSync(ROUTE_STAGE.lint, () => lintWrittenPages(ctx.vault, pages, opts));
   return { ...receipt, ...pageLintField(report) };
 }
@@ -550,6 +549,11 @@ export async function widenNearDuplicates(
   const configPath = ctx.configPath ?? defaultConfigPath();
   if (!resolveNearDuplicateWriteWideningEnabled(configPath)) return undefined;
   let config: ResolvedSearchConfig;
+  const { wideningUnavailable, collectWideningCandidates } = await (
+    await import("../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .pageLint();
   try {
     const { resolveSearchConfig } = await (
       await import("../../core/search/index.ts")

@@ -5,7 +5,7 @@
  * handle, nor `store init` uses either root while it stays unreadable.
  * And a relocation lock whose holder cannot be examined counts as held.
  */
-import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { doctorRulePolicy as testRulePolicy } from "../../helpers/doctor-policy.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -40,6 +40,7 @@ import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
 import { migrationSite } from "../../helpers/store-migration-site.ts";
+import { claimViewWriter } from "../../../src/core/view/writer.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -88,7 +89,7 @@ describe("a moved root whose relocation marker cannot be read", () => {
       // A handle opened before the move is refused the same way.
       expect(() => appendRecord(stale, EVENT)).toThrow(RelocatedStoreUnavailableError);
       // `store init` creates no store of another id beside it.
-      expect(() => ensureBrainStore()).toThrow(RelocatedStoreUnavailableError);
+      expect(() => ensureBrainStore({ claimViewWriter })).toThrow(RelocatedStoreUnavailableError);
       expect(recordIds(a.externalStore)).toEqual(oldIds);
       expect(recordIds(a.vaultStore)).toEqual(newIds);
     });

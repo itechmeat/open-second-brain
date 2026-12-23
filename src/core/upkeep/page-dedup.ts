@@ -16,8 +16,10 @@
 import { statSync } from "node:fs";
 
 import { compositeScopeKey, scopeFromFrontmatter } from "../scope-key.ts";
-import { memoryFolderPages, type MemoryPage, type StoreMemoryPage } from "../rules/memory-pages.ts";
+import type { MemoryPage, StoreMemoryPage } from "../rules/index.ts";
+import type { PageDuplicatesPort } from "./ports.ts";
 import {
+  MissingOperationError,
   isMergeResolved,
   mergePointerLookup,
   readMergedInto,
@@ -73,7 +75,7 @@ export interface DedupReport {
  * one ({@link memoryFolderPages}), so the dedup scan sees the same pages
  * in both modes.
  */
-function readPageRecords(vault: string): PageRecord[] {
+function readPageRecords(vault: string, { memoryFolderPages }: PageDuplicatesPort): PageRecord[] {
   const out: PageRecord[] = [];
   const sources: Array<{ folder: "preferences" | "retired"; prefix: string }> = [
     { folder: "preferences", prefix: "pref-" },
@@ -87,7 +89,8 @@ function readPageRecords(vault: string): PageRecord[] {
       let meta: Record<string, unknown>;
       try {
         [meta] = page.read();
-      } catch {
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
         continue;
       }
       const id = typeof meta["id"] === "string" ? meta["id"] : name.replace(/\.md$/, "");
@@ -140,8 +143,12 @@ function pageMtimeMs(page: MemoryPage): number {
  * (where the ordering falls back to an mtime the merge itself moved) the
  * second pass reversed the pair and wrote a cycle.
  */
-export function findDuplicateCandidates(vault: string): DedupReport {
-  const records = readPageRecords(vault);
+export function findDuplicateCandidates(
+  vault: string,
+  operations: PageDuplicatesPort,
+): DedupReport {
+  requirePolicyOperations(operations, ["memoryFolderPages"], "findDuplicateCandidates");
+  const records = readPageRecords(vault, operations);
   const pointerOf = mergePointerLookup(records.map((r) => [r.id, r.mergedInto] as const));
   const byKey = new Map<string, PageRecord[]>();
   for (const r of records) {
@@ -297,6 +304,16 @@ export function mergePage(
 ): MergePageResult {
   // Before the pointer lands: a policy value that cannot rewrite the links refuses the merge whole.
   requirePolicyOperations(policy, PAGE_MERGE_POLICY_MEMBERS, "mergePage");
+  // Also before it: a page that cannot be read may link to the secondary.
+  const [unread] = policy.retargetWikilinks(vault, configPath, [{ from: secondaryId }], {
+    policy,
+    apply: false,
+  }).unread;
+  if (unread !== undefined) {
+    throw new Error(
+      `nothing was merged, because ${unread.path} may link to ${secondaryId} and ${unread.reason}`,
+    );
+  }
   policy.setMergedInto(vault, secondaryId, canonicalId);
   const touched = patchWikilinks(vault, configPath, secondaryId, canonicalId, policy);
   return Object.freeze({

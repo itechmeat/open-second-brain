@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9115972 bytes
-# Maximum unpacked size: 31218001 bytes
+# Maximum packed size: 9190863 bytes
+# Maximum unpacked size: 31534405 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -123,7 +123,6 @@ skills/schema-author/SKILL.md
 src/cli/advisory-rail.ts
 src/cli/aider.ts
 src/cli/argparse.ts
-src/cli/bootstrap/index.ts
 src/cli/bootstrap/receipt.ts
 src/cli/bootstrap/run.ts
 src/cli/bootstrap/targets.ts
@@ -782,7 +781,6 @@ src/core/brain/policy/config-exports.ts
 src/core/brain/policy/defaults.ts
 src/core/brain/policy/destructive-sites.ts
 src/core/brain/policy/embedding-sunset.ts
-src/core/brain/policy/errors.ts
 src/core/brain/policy/field-checks.ts
 src/core/brain/policy/freeze.ts
 src/core/brain/policy/index.ts
@@ -810,10 +808,8 @@ src/core/brain/policy/settings-source.ts
 src/core/brain/policy/settings-store-commit.ts
 src/core/brain/policy/settings-write.ts
 src/core/brain/policy/settings-yaml-edit.ts
-src/core/brain/policy/signals/check-codes.ts
 src/core/brain/policy/signals/codes.ts
 src/core/brain/policy/signals/consent.ts
-src/core/brain/policy/signals/lint-kinds.ts
 src/core/brain/policy/signals/naming.ts
 src/core/brain/policy/signals/registry.ts
 src/core/brain/policy/signals/signal.ts
@@ -1268,7 +1264,7 @@ src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
-src/core/install/identity.ts
+src/core/install/index.ts
 src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
@@ -1281,18 +1277,18 @@ src/core/install/launcher-entry-state.ts
 src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
+src/core/install/module.json
+src/core/install/open.ts
 src/core/install/opencode-plugin-asset.ts
 src/core/install/origin.ts
 src/core/install/ownership-measure.ts
 src/core/install/ownership.ts
-src/core/install/payload-equals.ts
 src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
-src/core/install/semver.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
 src/core/install/types.ts
@@ -1392,7 +1388,9 @@ src/core/project-history/git/ingest.ts
 src/core/project-history/git/reader.ts
 src/core/project-history/git/repo-root.ts
 src/core/project-history/git/store.ts
+src/core/project-history/index.ts
 src/core/project-history/note-history.ts
+src/core/project-history/open.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
@@ -1458,7 +1456,6 @@ src/core/redactor.ts
 src/core/reliability/audit.ts
 src/core/reliability/command-bridge.ts
 src/core/reliability/lock.ts
-src/core/reliability/probe.ts
 src/core/removed-surfaces.ts
 src/core/repairs/batches.ts
 src/core/repairs/fingerprint.ts
@@ -1466,7 +1463,6 @@ src/core/repairs/kill-switch.ts
 src/core/repairs/local-state.ts
 src/core/repairs/records.ts
 src/core/repairs/registry.ts
-src/core/repairs/requirement-gate.ts
 src/core/repairs/requirements.ts
 src/core/repairs/rules/leaked-test-samples.ts
 src/core/repairs/rules/obsolete-local-files.ts
@@ -1573,6 +1569,7 @@ src/core/rules/trust/untrusted-provenance.ts
 src/core/rules/write-disposition.ts
 src/core/runtime/collect-garbage.ts
 src/core/runtime/connection-context.ts
+src/core/runtime/custom-task-host.ts
 src/core/runtime/device-config.ts
 src/core/runtime/host-facts.ts
 src/core/runtime/markdown-neutralize-mode.ts
@@ -1616,7 +1613,6 @@ src/core/search/brain-store/entity-filter.ts
 src/core/search/brain-store/forgotten.ts
 src/core/search/brain-store/index-summary.ts
 src/core/search/brain-store/ingest.ts
-src/core/search/brain-store/location.ts
 src/core/search/brain-store/orphans.ts
 src/core/search/brain-store/prefix-hash.ts
 src/core/search/brain-store/record-text.ts
@@ -1691,7 +1687,6 @@ src/core/search/open.ts
 src/core/search/pack-stamp.ts
 src/core/search/parked-index.ts
 src/core/search/parked-set-aside.ts
-src/core/search/paths.ts
 src/core/search/pipeline/assemble.ts
 src/core/search/pipeline/attribution.ts
 src/core/search/pipeline/cache-slot.ts
@@ -1815,6 +1810,7 @@ src/core/serving/http.ts
 src/core/serving/index.ts
 src/core/serving/json-rpc.ts
 src/core/serving/load-transports.ts
+src/core/serving/module.json
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts
@@ -2027,6 +2023,7 @@ src/core/store/fresh-switch.ts
 src/core/store/gc-hint.ts
 src/core/store/held-ledger.ts
 src/core/store/holder-liveness.ts
+src/core/store/index-location.ts
 src/core/store/lane-authority.ts
 src/core/store/lane-dual-moves.ts
 src/core/store/lane-entry-store.ts
@@ -2202,6 +2199,7 @@ src/core/upkeep/hygiene/scan.ts
 src/core/upkeep/hygiene/session-recall-search.ts
 src/core/upkeep/hygiene/stale-dependency-join.ts
 src/core/upkeep/hygiene/types.ts
+src/core/upkeep/index.ts
 src/core/upkeep/lint-consolidate.ts
 src/core/upkeep/maintenance/action-scorer.ts
 src/core/upkeep/maintenance/collect.ts
@@ -2215,13 +2213,17 @@ src/core/upkeep/maintenance/lane.ts
 src/core/upkeep/maintenance/lease.ts
 src/core/upkeep/maintenance/reindex-task.ts
 src/core/upkeep/maintenance/relink-anchors-task.ts
+src/core/upkeep/module.json
+src/core/upkeep/open.ts
 src/core/upkeep/page-dedup.ts
 src/core/upkeep/page-lint-widening.ts
 src/core/upkeep/page-lint.ts
 src/core/upkeep/payload-inventory.ts
+src/core/upkeep/payload-reach.ts
+src/core/upkeep/payload-store-references.ts
+src/core/upkeep/ports.ts
 src/core/upkeep/stale-dependency.ts
 src/core/upkeep/staleness.ts
-src/core/upkeep/storage/capacity-error.ts
 src/core/upkeep/storage/forecast.ts
 src/core/upkeep/storage/gate-config.ts
 src/core/upkeep/storage/gate.ts

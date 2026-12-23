@@ -41,6 +41,7 @@ import {
 } from "../../../../src/core/install/settings.ts";
 import { CONFIG_ORIGIN } from "../../../../src/core/validate.ts";
 import { TOOL_SURFACE_PROFILES } from "../../../../src/mcp/profiles.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let configHome: string;
@@ -69,7 +70,7 @@ function writeUserConfig(body: string): void {
 }
 
 function source() {
-  return { vault, configPath };
+  return { vault, configPath, loadInstallBlockSafe };
 }
 
 function parse(body: string) {

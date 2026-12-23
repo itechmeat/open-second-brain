@@ -1,0 +1,19 @@
+{
+  "src/core/install/doctor-readiness.ts": ["src/core/decision-model/open.ts"],
+  "src/core/serving/http.ts": [
+    "src/core/brain/secrets/attestation-paths.ts",
+    "src/core/brain/secrets/bundle.ts",
+    "src/core/brain/secrets/exec.ts",
+    "src/core/brain/secrets/secret-resolver.ts",
+    "src/core/brain/secrets/sync-exposure.ts",
+    "src/core/strings.ts"
+  ],
+  "src/core/serving/token-source.ts": [
+    "src/core/brain/secrets/attestation-paths.ts",
+    "src/core/brain/secrets/bundle.ts",
+    "src/core/brain/secrets/exec.ts",
+    "src/core/brain/secrets/secret-resolver.ts",
+    "src/core/brain/secrets/sync-exposure.ts",
+    "src/core/strings.ts"
+  ]
+}

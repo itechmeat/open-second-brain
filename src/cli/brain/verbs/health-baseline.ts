@@ -12,6 +12,7 @@ import {
   ok,
   okJson,
   parse,
+  policyGroups,
   usageError,
 } from "../helpers.ts";
 
@@ -41,7 +42,7 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   if (sub === "get") {
     const { vault, config } = brainVerbContext(flags);
     try {
-      const baseline = readHealthBaseline(vault, config);
+      const baseline = readHealthBaseline(vault, config, await policyGroups("upkeepSettings"));
       if (json) okJson(baseline === null ? { present: false } : { present: true, baseline });
       else ok(baseline === null ? "no health baseline set" : baseline);
       return 0;
@@ -61,7 +62,8 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
     }
     const { vault, config } = brainVerbContext(flags);
     try {
-      await writeHealthBaseline(vault, config, value, resolveBrainAgent(flags, config));
+      const policy = await policyGroups("upkeepSettings", "settings");
+      await writeHealthBaseline(vault, config, value, policy, resolveBrainAgent(flags, config));
       if (json) okJson({ baseline: value });
       else ok(`health baseline set to ${value}`);
       return 0;
@@ -73,8 +75,9 @@ export async function cmdBrainHealthBaseline(argv: string[]): Promise<number> {
   if (sub === "clear") {
     const { vault, config } = brainVerbContext(flags);
     try {
-      const existed = readHealthBaseline(vault, config) !== null;
-      await writeHealthBaseline(vault, config, null, resolveBrainAgent(flags, config));
+      const policy = await policyGroups("upkeepSettings", "settings");
+      const existed = readHealthBaseline(vault, config, policy) !== null;
+      await writeHealthBaseline(vault, config, null, policy, resolveBrainAgent(flags, config));
       if (json) okJson({ cleared: existed });
       else ok(existed ? "health baseline cleared" : "no health baseline set");
       return 0;
