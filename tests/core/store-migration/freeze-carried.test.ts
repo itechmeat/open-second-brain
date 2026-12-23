@@ -43,7 +43,7 @@ import {
 } from "../../../src/core/store-migration/journal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
-import { runCli } from "../../helpers/run-cli.ts";
+import { processEnvCopy, runCli } from "../../helpers/run-cli.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { MIGRATION_STEP, runMigration, type MigrationHooks } from "./fixtures/migrate.ts";
 import { rollback } from "./fixtures/outcome.ts";
@@ -516,9 +516,7 @@ describe("a rollback stopped between its restore and the note of it, and run aga
 
 test("the commands move a frozen brain there and back, and each side can be unfrozen", async () => {
   const a = machine();
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined),
-  );
+  const env = processEnvCopy();
   const run = async (...args: string[]) => {
     const result = await runCli(["brain", ...args, "--vault", a.vault], { env });
     expect([args, result.returncode, result.stderr]).toEqual([args, 0, expect.any(String)]);

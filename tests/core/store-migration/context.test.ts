@@ -149,7 +149,10 @@ describe("the machine the caller names, not the one of the environment", () => {
     const outcome = migrateStore(bench.vault, { at, host: HOST, settleMs: 0 });
     expect(outcome).toMatchObject({ ok: true, device: DEVICE });
     expect(switched()).toBe(true);
-    expect(readFileSync(vaultBindingPath(given.dirs), "utf8")).toContain(bench.vault);
+    // Quoted as the JSON file holds it: a Windows path stands there escaped.
+    expect(readFileSync(vaultBindingPath(given.dirs), "utf8")).toContain(
+      JSON.stringify(bench.vault),
+    );
     expect(existsSync(migrationGatePath(given.dirs))).toBe(false);
     expectDecoyUntouched();
 
