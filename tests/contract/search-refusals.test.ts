@@ -841,3 +841,28 @@ test("each catch of the list still rethrows a missing operation as its first sta
   }
   expect(found).toEqual(RETHROWS);
 });
+
+test("a pass over the store alone refuses what it lacks of the dream by name", () => {
+  for (const member of ["queueStatus", "dreamOwnerStatus", "privateDecisionTitlesOf"]) {
+    const calls: string[] = [];
+    const policy = Object.fromEntries(
+      Object.entries(testRulePolicy)
+        .filter(([name]) => name !== member)
+        .map(([name, value]) => [
+          name,
+          typeof value === "function" ? () => calls.push(name) : value,
+        ]),
+    );
+    let refusal: unknown;
+    try {
+      runStoreSideDoctor({ ...doctorOptions(), policy } as never);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(MissingOperationError);
+    expect((refusal as Error).message).toBe(
+      `runStoreSideDoctor requires the policy operation ${member} from the caller`,
+    );
+    expect(calls).toEqual([]);
+  }
+});

@@ -652,8 +652,8 @@ function requireRepairSignals(policy: DoctorRepairPolicy, consumer: string): voi
  * the same findings, each with its next-command hint.
  */
 export function planRepair(vault: string, opts: PlanRepairOptions): RepairPlan {
-  requireDoctorPolicy(opts?.policy, "planRepair");
-  requireRepairSignals(opts.policy, "planRepair");
+  requireRepairSignals(opts?.policy, "planRepair");
+  requireDoctorPolicy(opts.policy, "planRepair");
   const issues =
     opts.issues ??
     collectDoctorIssues(
@@ -883,9 +883,9 @@ const REPAIR_WORK_MEMBERS = Object.freeze([
  * changed disk. Idempotent: a second non-dry-run call finds nothing to do.
  */
 export function applyRepair(vault: string, opts: ApplyRepairOptions): RepairOutcome {
-  requireDoctorPolicy(opts?.policy, "applyRepair");
-  requireRepairSignals(opts.policy, "applyRepair");
+  requireRepairSignals(opts?.policy, "applyRepair");
   requirePolicyOperations(opts.policy, REPAIR_WORK_MEMBERS, "applyRepair");
+  requireDoctorPolicy(opts.policy, "applyRepair");
   requireDoctorHost(opts?.host, "applyRepair");
   // The plan, the fixes and their log events belong to the brain of the
   // given configuration, whatever the environment names.

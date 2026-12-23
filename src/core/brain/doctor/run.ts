@@ -1170,12 +1170,13 @@ export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): voi
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_DREAM_MEMBERS, consumer);
   requireOperationFacts(policy, ["WORKRUN_PHASE"], consumer);
-  policy.requireDreamScanOperations(policy, consumer);
-  requireDreamAndTopicReads(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_READ_MEMBERS, consumer);
   requirePolicyOperations(policy, DOCTOR_MIGRATION_MEMBERS, consumer);
   requireOperationFacts(policy, DOCTOR_READ_FACTS, consumer);
   requireFactShape(typeof policy.ORPHAN_SESSION_SITE === "string", "ORPHAN_SESSION_SITE", consumer);
+  // Last: these two ask an operation of the policy for the members behind it.
+  requireDreamAndTopicReads(policy, consumer);
+  policy.requireDreamScanOperations(policy, consumer);
 }
 
 /** Refuse by name, before any read, a policy value without the marker grammar or one of its readers. */

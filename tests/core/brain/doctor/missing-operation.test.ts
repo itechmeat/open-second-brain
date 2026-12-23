@@ -189,6 +189,53 @@ const PASS_FACTS = [
   "STORE_SETTINGS_SOURCE",
   "UNSTAGED_STATES",
 ];
+/** What a pass and a repair call of the dream and the topics. */
+const DREAM_AND_TOPICS = [
+  "DreamReplayUnreadableError",
+  "configuredAgentName",
+  "daysBehind",
+  "describeWaitingGroup",
+  "dreamAgentStateDir",
+  "dreamAgentVerification",
+  "dreamDayStatus",
+  "dreamOwnerStatus",
+  "isDecisionPageInput",
+  "pageReadComplete",
+  "policyDigest",
+  "privateDecisionTitlesOf",
+  "queueStatus",
+  "readConfiguredReplay",
+  "readDreamAgentLastRun",
+  "replayWaitsForSync",
+  "requireDecisionReads",
+  "requireDreamScanOperations",
+  "resolveDreamAgentConfig",
+  "scanDanglingWorkruns",
+  "scanInboxForArchive",
+  "topicKey",
+  "waitingByOperation",
+  "windowBounds",
+];
+const DREAM_FACTS = [
+  "DREAM_AUTO_ENV",
+  "DREAM_OWNER_COMMAND",
+  "DREAM_OWNER_HERE_COMMAND",
+  "DREAM_QUEUE_COMMAND",
+  "DREAM_REPLAY_COMMAND",
+  "DREAM_WORK_BACKLOG_MS",
+  "WORKRUN_PHASE",
+];
+/** What the dream takes behind its own reads: its check of the caller names the member. */
+const BEHIND_THE_DREAM = [
+  "buildChainLookup",
+  "decisionModelModeFor",
+  "decisionThresholdsPathFor",
+  "legacyMemoryPage",
+  "mayShareRecord",
+  "parseSignalPage",
+  "resolveDecisionModelConfig",
+  "storeMemoryPages",
+];
 const WRITES = [
   "preferenceLockTarget",
   "preferencePrivacy",
@@ -222,27 +269,27 @@ const annotate = (operations: never) =>
 const ENTRIES: ReadonlyArray<Entry> = [
   {
     entry: "runDoctor",
-    operations: PASS,
-    facts: PASS_FACTS,
+    operations: [...PASS, ...DREAM_AND_TOPICS],
+    facts: [...PASS_FACTS, ...DREAM_FACTS],
     call: (policy) => doctor.runDoctor(vault, passOptions(policy), configPath),
   },
   {
     // With no vault only the checks of the store run: the refusal does not wait for them.
     entry: "runDoctor",
-    operations: PASS,
-    facts: PASS_FACTS,
+    operations: [...PASS, ...DREAM_AND_TOPICS],
+    facts: [...PASS_FACTS, ...DREAM_FACTS],
     call: (policy) => doctor.runDoctor(null, passOptions(policy), configPath),
   },
   {
     entry: "planRepair",
-    operations: [...PASS, "resolveSignal"],
-    facts: [...PASS_FACTS, "REPAIR_CODE"],
+    operations: [...PASS, ...DREAM_AND_TOPICS, "resolveSignal"],
+    facts: [...PASS_FACTS, ...DREAM_FACTS, "REPAIR_CODE"],
     call: (policy) => planRepair(vault, passOptions(policy)),
   },
   {
     entry: "applyRepair",
-    operations: [...PASS, ...WRITES, "resolveSignal"],
-    facts: [...PASS_FACTS, "REPAIR_CODE"],
+    operations: [...PASS, ...DREAM_AND_TOPICS, ...WRITES, "resolveSignal"],
+    facts: [...PASS_FACTS, ...DREAM_FACTS, "REPAIR_CODE"],
     call: (policy) => applyRepair(vault, { ...passOptions(policy), dryRun: false }),
   },
   {
@@ -395,6 +442,25 @@ describe("a doctor entry refuses a missing member by name", () => {
 
 /** The entries that take the whole port of a pass, by the first words of their refusal. */
 const PASS_ENTRIES = ENTRIES.slice(0, 4);
+
+test("a member only the dream reads is refused by name before any read", async () => {
+  const checks = new Set(["requireDecisionReads", "requireDreamScanOperations"]);
+  for (const { entry, call } of PASS_ENTRIES) {
+    for (const member of BEHIND_THE_DREAM) {
+      const calls: string[] = [];
+      const { [member]: gone, ...rest } = testRulePolicy as unknown as Port;
+      expect([member, typeof gone]).toEqual([member, "function"]);
+      // eslint-disable-next-line no-await-in-loop
+      const err = await refusalOf(() => call(noting(rest, calls) as never));
+      expect(err).toBeInstanceOf(MissingOperationError);
+      expect((err as Error).message).toBe(
+        `${entry} requires the policy operation ${member} from the caller`,
+      );
+      expect(calls.filter((name) => !checks.has(name))).toEqual([]);
+      expect([existsSync(vault), readdirSync(parent)]).toEqual([false, []]);
+    }
+  }
+});
 
 test("a constant of another shape is refused as a missing one", async () => {
   for (const { entry, call } of PASS_ENTRIES) {
