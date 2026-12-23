@@ -27,16 +27,7 @@ import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts"
 import { existsSync } from "node:fs";
 import { isAbsolute, join, normalize, relative } from "node:path";
 
-import {
-  TENSION_QUESTIONS,
-  advisoryDecisionConfig,
-  advisoryUseActive,
-  decisionModelModeFor,
-  mayLeaveMachine,
-  orderByVerdicts,
-  pageEgressFacts,
-  runPairVerdicts,
-} from "../decision-model/index.ts";
+import { openDecisionModel } from "../decision-model/index.ts";
 import type {
   AdvisoryDecisionOptions,
   AnnotatedItem,
@@ -168,12 +159,17 @@ export async function verifyTensions(
     throw new TypeError("verifyTensions: the note walk is required");
   }
   const platformDirsEnv = requirePlatformDirsEnv(opts.markSource, "verifyTensions");
+  const { advisoryDecisionConfig, advisoryUseActive, pageEgressFacts } =
+    await openDecisionModel().advisory();
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "tension")) {
     return { available: false, reason: "decision_model_off", rows: plain(records) };
   }
+  const { decisionModelModeFor } = await openDecisionModel().config();
   const mode = decisionModelModeFor(cfg, "tension") as "shadow" | "enforce";
   if (records.length === 0) return { available: true, mode, rows: [] };
+  const { TENSION_QUESTIONS, mayLeaveMachine, orderByVerdicts, runPairVerdicts } =
+    await openDecisionModel().groups("questions", "run", "verdicts");
 
   const subjects = resolveSubjects(
     vault,

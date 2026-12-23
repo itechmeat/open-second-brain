@@ -20,6 +20,7 @@
  * index instead of assuming the upgrade failed.
  */
 
+import { MissingOperationError } from "../paths/index.ts";
 import { existsSync } from "node:fs";
 
 import { refreshEntitiesInPlace } from "./entity-refresh.ts";
@@ -113,6 +114,7 @@ export async function healIndex(
     try {
       await upgradeIndexInPlace(config);
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       if (inspectIndex(config) === "current") return { kind: "migrated" };
       if (e instanceof SearchError && e.code === "INDEX_LOCKED") throw e;
       // eslint-disable-next-line no-console

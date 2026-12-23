@@ -91,6 +91,7 @@ import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:ch
 import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
+  chmodSync,
   closeSync,
   cpSync,
   existsSync,
@@ -181,6 +182,7 @@ import {
   unparkSqliteFileSet,
 } from "../sqlite-file-set.ts";
 import { machineStateRoot } from "../state/machine-state.ts";
+import { processDirsEnv } from "../runtime/platform-dirs.ts";
 
 // ----- Errors ---------------------------------------------------------------
 
@@ -1301,7 +1303,7 @@ function fileSizeOrNull(path: string): number | null {
  * and importing it back closes a cycle the architecture ratchet refuses.
  */
 function liveDerivedStorePath(vault: string): string {
-  return resolveConfiguredIndexPath(vault);
+  return resolveConfiguredIndexPath(vault, processDirsEnv());
 }
 
 /**
@@ -1604,6 +1606,8 @@ function compressInto(
   // never ends in the archive suffix, so nothing lists it.
   const partial = `${outPath}${PARTIAL_ARCHIVE_INFIX}${process.pid}-${randomBytes(4).toString("hex")}`;
   try {
+    // zstd gives its output the mode of its input.
+    chmodSync(payload.path, ARCHIVE_MODE);
     if (tools.zstd) {
       runCompressor("zstd", ["-19", "-q", "-o", partial, payload.path], runId);
     } else {
@@ -1638,6 +1642,12 @@ function discardPartial(partial: string): void {
     );
   }
 }
+
+/**
+ * An archive holds every file of `Brain/`, a private one among them, so it
+ * is private from its first byte.
+ */
+const ARCHIVE_MODE = 0o600;
 
 /** Infix of a partial archive's name: `<archive>.partial-<pid>-<hex>`. */
 const PARTIAL_ARCHIVE_INFIX = ".partial-";
@@ -1761,7 +1771,7 @@ const GZIP_MEMBER_INPUT_BYTES = 8 * 1024 * 1024;
 function gzipFileExclusive(source: string, outPath: string, runId: string): void {
   let out: number;
   try {
-    out = openSync(outPath, "wx");
+    out = openSync(outPath, "wx", ARCHIVE_MODE);
   } catch (err) {
     throw new BrainSnapshotError(
       `failed to write ${outPath}: ${(err as Error).message ?? String(err)}`,

@@ -14,7 +14,8 @@ import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts
 import { skillProposalPendingPath, skillProposalRejectedPath } from "../../src/core/brain/paths.ts";
 import { listPendingSkillProposals } from "../../src/core/surface/skill-proposals.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../src/core/graph/visibility.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import {
   laneEntryInPrivate,
   readLaneText,
@@ -26,6 +27,7 @@ import type { LaneEnv } from "../core/lanes/fixtures/lane-env.ts";
 import { REGION, call, localServer } from "./lane-private-partition-reach-writes-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 
@@ -147,6 +149,7 @@ export async function seedBridgeIndex(
   );
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

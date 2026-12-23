@@ -36,6 +36,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { createTempVault, makeConfig, writeMd } from "../helpers/search-fixtures.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -413,7 +414,7 @@ test.skipIf(!VEC_LOADABLE)(
     expect(result.blocked).toBe(true);
     expect(result.pending).toBeGreaterThan(0);
 
-    const advice = backfillNextStep(result, "win32");
+    const advice = backfillNextStep(result, searchMembers, "win32");
     expect(advice.command).toBeUndefined();
     const written: string[] = [];
     const spy = spyOn(process.stdout, "write").mockImplementation((chunk) => {

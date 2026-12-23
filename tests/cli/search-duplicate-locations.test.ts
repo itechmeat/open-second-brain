@@ -17,6 +17,7 @@ import { describe, expect, test } from "bun:test";
 import { jsonForOutcome, renderOutcomeHuman } from "../../src/cli/search/outcome-render.ts";
 import type { DuplicatePassageLocation } from "../../src/core/search/search-result.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../src/core/search/types.ts";
+import { searchMembers } from "../helpers/search-members.ts";
 
 const QUERY = "quantum entanglement";
 
@@ -61,7 +62,8 @@ function outcomeWith(duplicates?: ReadonlyArray<DuplicatePassageLocation>): Sear
 }
 
 function jsonRows(outcome: SearchOutcome): Array<Record<string, unknown>> {
-  return (jsonForOutcome(outcome) as { results: Array<Record<string, unknown>> }).results;
+  return (jsonForOutcome(outcome, searchMembers) as { results: Array<Record<string, unknown>> })
+    .results;
 }
 
 describe("search duplicate locations on the CLI", () => {
@@ -85,14 +87,14 @@ describe("search duplicate locations on the CLI", () => {
   });
 
   test("the human transcript names the folded locations as line pointers", () => {
-    const rendered = renderOutcomeHuman(outcomeWith([FOLDED]), false, QUERY);
+    const rendered = renderOutcomeHuman(outcomeWith([FOLDED]), false, QUERY, searchMembers);
     expect(rendered.split("\n")).toContain(
       `    duplicates: ${FOLDED.path}:L${FOLDED.startLine}-L${FOLDED.endLine}`,
     );
   });
 
   test("the human transcript renders no duplicates line when nothing was merged", () => {
-    const rendered = renderOutcomeHuman(outcomeWith(), false, QUERY);
+    const rendered = renderOutcomeHuman(outcomeWith(), false, QUERY, searchMembers);
     expect(rendered).not.toContain("duplicates:");
   });
 });

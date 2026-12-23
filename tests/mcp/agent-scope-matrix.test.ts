@@ -50,7 +50,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig, search } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { search } from "../../src/core/search/search.ts";
 import { GATE_MODE } from "../../src/core/integrity/stamp.ts";
 import { brainActivePath, brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { regenerateActive } from "../../src/core/rules/active.ts";
@@ -94,6 +96,7 @@ import type { TransportReach } from "../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../helpers/reindex-start-input.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /**
  * HOME is pinned for THIS file, and nothing pins it globally.
@@ -146,6 +149,7 @@ beforeEach(async () => {
   ctx = { protectToOwner: restrictToOwner, vault, configPath, repoRoot: null, agentName: OWNER_B };
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -403,6 +407,7 @@ test("brain_retrieval_plan refuses a caller that names another owner", async () 
 
 test("brain_search_expand refuses another owner's chunk as if it were absent", async () => {
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -731,6 +736,7 @@ async function seedTwoOwnerFixture(): Promise<void> {
 
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

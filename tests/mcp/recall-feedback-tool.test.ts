@@ -11,16 +11,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SEARCH_TOOLS } from "../../src/mcp/search-tools.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import { feedbackDir } from "../../src/core/search/feedback.ts";
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { RETRIEVAL_DEGRADATION } from "../../src/core/search/retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION } from "../../src/core/search/vocabulary.ts";
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../helpers/fake-http.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -37,6 +39,7 @@ beforeEach(async () => {
   ctx = { vault, configPath };
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -109,6 +112,7 @@ describe("brain_recall_feedback discloses a gated re-run", () => {
     atomicWriteFileSync(configPath, lines(0));
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,

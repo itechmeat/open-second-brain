@@ -42,7 +42,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // Tests here run full migrations and the doctor, seconds each on a loaded
 // machine; see tests/helpers/cli-timeout.ts.
@@ -94,6 +95,7 @@ describe("a device retired by silence comes back on an old release", () => {
     const back = runDoctor(
       a.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -146,6 +148,7 @@ describe("a device retired by silence comes back on the new release", () => {
     fleet!.syncStore("dev-a", "dev-c");
     c.use();
     await ensureVaultCurrent(c.vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       background: false,

@@ -43,25 +43,34 @@
  * enforced one.
  */
 
-import { DecisionProviderError, type DecisionResponse } from "../../decision-model/contract.ts";
-import {
-  decisionModelModeFor,
-  type ResolvedDecisionModelConfig,
-} from "../../decision-model/config.ts";
 import type {
   DecisionAnswerableSignal,
+  DecisionModelGroupsOf,
   DecisionModelMode,
   DecisionProvider,
-} from "../../decision-model/contract.ts";
-import { RERANK_QUESTIONS } from "../../decision-model/questions.ts";
-import { runDecision } from "../../decision-model/run.ts";
-import { buildCandidateState, clip, mayLeaveMachine } from "../../decision-model/state.ts";
-
+  DecisionResponse,
+  ResolvedDecisionModelConfig,
+  ResolveDecisionSecret,
+} from "../../decision-model/index.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { BrainSearchResult } from "../search-result.ts";
 import type { ResolvedRerankConfig } from "../types.ts";
 import type { RerankProvider } from "./contract.ts";
-import type { OwnerProtection } from "../../brain/secrets/index.ts";
-import type { ResolveDecisionSecret } from "../../decision-model/index.ts";
+import type { OwnerProtection } from "../../paths/index.ts";
+
+/** What one decision rerank reads of the decision model module (groups `rerank`, `config`). */
+export type DecisionRerankOperations = DecisionModelGroupsOf<"rerank"> &
+  Pick<DecisionModelGroupsOf<"config">, "decisionModelModeFor">;
+
+/** The functions of {@link DecisionRerankOperations} the rerank requires before a request. */
+export const DECISION_RERANK_MEMBERS = Object.freeze([
+  "DecisionProviderError",
+  "buildCandidateState",
+  "clip",
+  "decisionModelModeFor",
+  "mayLeaveMachine",
+  "runDecision",
+] as const satisfies ReadonlyArray<keyof DecisionRerankOperations>);
 
 /** Stands in for a private or unresolvable page in accounting records. */
 const WITHHELD_PATH = "(withheld)";
@@ -92,6 +101,8 @@ interface RerankAnswers {
 }
 
 export interface DecisionModelRerankProviderOptions {
+  /** The members of the decision model module the request reads. */
+  readonly operations: DecisionRerankOperations;
   readonly protectToOwner: OwnerProtection;
   /** Visibility tokens per document, aligned with `rerank`'s `documents`. */
   readonly visibility: ReadonlyArray<ReadonlyArray<string> | null>;
@@ -172,6 +183,14 @@ export class DecisionModelRerankProvider implements RerankProvider {
    */
   async rerank(query: string, documents: ReadonlyArray<string>): Promise<number[]> {
     this.lastAnswers = null;
+    const {
+      DecisionProviderError,
+      RERANK_QUESTIONS,
+      buildCandidateState,
+      decisionModelModeFor,
+      mayLeaveMachine,
+      runDecision,
+    } = this.opts.operations;
     const n = documents.length;
     const withAnswerable = decisionModelModeFor(this.cfg, "answerable") !== "off";
     const minScore = this.opts.minScore ?? 0;
@@ -339,7 +358,10 @@ export interface ApplyDecisionModelRerankOptions {
    * The `status` and `updated` frontmatter values of a result's page, as
    * strings; null or absent when the page declares none or cannot be read.
    */
-  readonly resolveMeta?: (path: string) => Readonly<Record<string, string>> | null;
+  readonly resolveMeta?: (
+    path: string,
+    fields: ReadonlyArray<string>,
+  ) => Readonly<Record<string, string>> | null;
   /** Receives the extra answers (e.g. `answerable`) when a reply arrived. */
   readonly onExtras?: (extras: DecisionRerankExtras) => void;
   /**
@@ -374,6 +396,7 @@ function isFrontmatterOnlyChunk(result: Pick<BrainSearchResult, "content" | "sta
 function candidateFields(
   result: BrainSearchResult,
   meta: Readonly<Record<string, string>> | null,
+  { RERANK_QUESTIONS, clip }: DecisionRerankOperations,
 ): Readonly<Record<string, string>> {
   const fields: Record<string, string> = {};
   const title = (result.title ?? "").trim();
@@ -397,6 +420,35 @@ export async function applyDecisionModelRerank(
   config: ResolvedRerankConfig,
   opts: ApplyDecisionModelRerankOptions,
 ): Promise<ReadonlyArray<BrainSearchResult>> {
+  if (config.decisionModel === undefined || results.length === 0) return results;
+  const decision = await (
+    await import("../../decision-model/index.ts")
+  )
+    .openDecisionModel()
+    .groups("config", "rerank");
+  const operations: DecisionRerankOperations = {
+    DecisionProviderError: decision.DecisionProviderError,
+    RERANK_QUESTIONS: decision.RERANK_QUESTIONS,
+    buildCandidateState: decision.buildCandidateState,
+    clip: decision.clip,
+    decisionModelModeFor: decision.decisionModelModeFor,
+    mayLeaveMachine: decision.mayLeaveMachine,
+    runDecision: decision.runDecision,
+  };
+  return await runDecisionModelRerank(results, query, config, operations, opts);
+}
+
+/** The rerank of {@link applyDecisionModelRerank} over the loaded operations. */
+export async function runDecisionModelRerank(
+  results: ReadonlyArray<BrainSearchResult>,
+  query: string,
+  config: ResolvedRerankConfig,
+  operations: DecisionRerankOperations,
+  opts: ApplyDecisionModelRerankOptions,
+): Promise<ReadonlyArray<BrainSearchResult>> {
+  requirePolicyOperations(operations, DECISION_RERANK_MEMBERS, "applyDecisionModelRerank");
+  requireOperationFacts(operations, ["RERANK_QUESTIONS"], "applyDecisionModelRerank");
+  const { RERANK_QUESTIONS, mayLeaveMachine } = operations;
   const cfg = config.decisionModel;
   if (cfg === undefined || results.length === 0) return results;
   const topK = Math.min(Math.max(1, config.topK), results.length);
@@ -409,6 +461,7 @@ export async function applyDecisionModelRerank(
     mayLeaveMachine(visibility[i] ?? null) ? (opts.resolvePrivateRegions?.(r.path) ?? null) : null,
   );
   const provider = new DecisionModelRerankProvider(cfg, {
+    operations,
     protectToOwner: opts.protectToOwner,
     env: opts.env,
     resolveSecret: opts.resolveSecret,
@@ -418,7 +471,11 @@ export async function applyDecisionModelRerank(
     // Title and metadata are read only for pages that may leave at all.
     fields: head.map((r, i) =>
       mayLeaveMachine(visibility[i] ?? null)
-        ? candidateFields(r, opts.resolveMeta?.(r.path) ?? null)
+        ? candidateFields(
+            r,
+            opts.resolveMeta?.(r.path, RERANK_QUESTIONS.metaFields) ?? null,
+            operations,
+          )
         : null,
     ),
     skip: head.map((r) => isFrontmatterOnlyChunk(r)),

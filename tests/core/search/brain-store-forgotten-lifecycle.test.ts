@@ -30,7 +30,8 @@ import {
   applyStoreEntityFilter,
   precomputedAnswerAdmitted,
 } from "../../../src/core/search/brain-store/entity-filter.ts";
-import { expandHit, planRead } from "../../../src/core/search/search-config.ts";
+import { expandHit } from "../../../src/core/search/cards.ts";
+import { planRead } from "../../../src/core/search/graph-prepass.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import type { BrainSearchResult, ResolvedSearchConfig } from "../../../src/core/search/types.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -368,7 +369,7 @@ test("records the search withholds still count for the backfill, never for the t
     const pool = applyPoolFilters(
       [row(gone[0]!, 1), row(gone[1]!, 2), row(kept, 3)],
       resolvePoolFilters({ query: "grebe", limit: 2, transportReach: TRANSPORT_REACH.local }),
-      { vault: config.vault, store: index, frontmatterCache: new Map() },
+      { vault: config.vault, store: index, frontmatterCache: new Map(), snapshot: undefined },
     );
     expect(pool.visible.map((r) => r.path)).toEqual([storeRecordPath("shared", kept)]);
     // The backfill sees the two withheld rows; the trail's baseline does not.

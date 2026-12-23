@@ -1,4 +1,5 @@
 import { OWNER_SCOPE_DELIVERY_POLICY } from "../owner-scope-refusal.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
 /**
@@ -30,7 +31,6 @@ import { defaultConfigPath } from "../../core/config.ts";
 
 import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
 import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../core/search/post-write-refresh.ts";
 import {
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
@@ -45,10 +45,6 @@ import type {
   NoteReferenceReport,
   FolderLifecycleResult,
 } from "../../core/brain/notes/index.ts";
-import {
-  DANGLING_SCAN_DEFAULT_LIMIT,
-  listDanglingTargets,
-} from "../../core/search/dangling-targets.ts";
 import { CountGuardError } from "../../core/brain/count-guard.ts";
 import { gatedOwnerScopeView } from "../../core/brain/owner-scope-view.ts";
 import { pageSlice } from "../../core/brain/offset-cursor.ts";
@@ -59,7 +55,7 @@ import { COUNT_GUARD_WIRE_CODE, TOOL_ERROR_CODE } from "../tool-error-codes.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { coerceBoolOptional, coerceStr, unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeInteger, readCountGuardArgs } from "./shared.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -77,6 +73,9 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
   return {
     files_scanned: refs.filesScanned,
     inbound_files: [...refs.inboundFiles],
+    // Absent-when-empty: a place that could not be read, so the list above
+    // may fall short and an apply is refused.
+    ...(refs.unreadFiles.length > 0 ? { unread_files: refs.unreadFiles } : {}),
     files_rewritten: refs.filesRewritten,
     rewritten_spellings: refs.rewrittenSpellings.map((s) => ({
       from: s.from,
@@ -199,6 +198,11 @@ async function toolBrainNoteLifecycle(
   const { expect, strict } = readCountGuardArgs(args);
 
   try {
+    const { noteRefreshOperations } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .freshness();
     // What the note and folder targets and the link retarget read, loaded
     // here, where the tool runs.
     const { noteLifecycleOperations } = await import("../rule-claims-operations.ts");
@@ -227,7 +231,9 @@ async function toolBrainNoteLifecycle(
       }
       const res = await folderLifecycle(ctx.vault, {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -242,7 +248,7 @@ async function toolBrainNoteLifecycle(
         // is refused exactly as a missing one - the folder lifecycle
         // judges its move set by the same predicate the file surface
         // judges its subject by.
-        readable: readableAtContextReach(ctx),
+        readable: readableAtContextReachOrUndefined(ctx),
         ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
       });
       return renderFolderResult(res);
@@ -251,7 +257,9 @@ async function toolBrainNoteLifecycle(
       ctx.vault,
       {
         configPath: ctx.configPath ?? defaultConfigPath(),
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(
+          await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
+        ),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -266,7 +274,7 @@ async function toolBrainNoteLifecycle(
         strict,
         // A note the caller may not read at its reach is refused exactly
         // as a missing one.
-        readable: readableAtContextReach(ctx),
+        readable: readableAtContextReachOrUndefined(ctx),
         // The post-write refresh resolves through the server's own config
         // path, like every other search-resolving call in this file.
         ...(ctx.configPath !== null ? { refreshConfigPath: ctx.configPath } : {}),
@@ -422,6 +430,11 @@ async function toolBrainScaffoldStub(
   assertArgumentsMatchAction(args, action);
 
   if (action === STUB_SCAFFOLD_ACTION.list) {
+    const { listDanglingTargets, DANGLING_SCAN_DEFAULT_LIMIT } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .links();
     const limit = coerceNonNegativeInteger(STUB_TOOL, "limit", args["limit"]);
     const offset = cursorOffsetArg(STUB_TOOL, args);
     // `sources` are vault-relative document paths and `target` is the
@@ -438,6 +451,7 @@ async function toolBrainScaffoldStub(
       {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
         limit: Number.MAX_SAFE_INTEGER,
         ownerScope: gatedOwnerScopeView(
           ctx.vault,

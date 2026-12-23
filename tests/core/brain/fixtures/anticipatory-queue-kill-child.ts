@@ -10,6 +10,6 @@
 import { drainAnticipatoryQueue } from "../../../../src/core/delivery/anticipatory-queue.ts";
 
 const [vault] = process.argv.slice(2) as [string];
-drainAnticipatoryQueue(vault, () => {
+await drainAnticipatoryQueue(vault, () => {
   process.kill(process.pid, "SIGKILL");
 });

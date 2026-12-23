@@ -48,12 +48,8 @@ import { readdirSync } from "node:fs";
 
 import { resolveRecallInjectEnabled } from "../../config.ts";
 import { hookAuditDir } from "../../state/machine-state-paths.ts";
-import {
-  RECALL_CHANNEL,
-  RECALL_CHANNELS,
-  summarizeRecallTelemetry,
-  type RecallChannel,
-} from "../../search/recall-telemetry.ts";
+import { summarizeRecallTelemetry } from "../../search/recall-telemetry.ts";
+import { RECALL_CHANNEL, RECALL_CHANNELS, type RecallChannel } from "../../audit/gate-telemetry.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 import { pushUncertain, sweptFailureReason } from "../../integrity/index.ts";

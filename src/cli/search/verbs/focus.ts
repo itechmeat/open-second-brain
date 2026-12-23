@@ -4,13 +4,7 @@
  * expires.
  */
 
-import {
-  clearSessionFocus,
-  normalizeSessionFocus,
-  readSessionFocus,
-  writeSessionFocus,
-} from "../../../core/search/search-config.ts";
-import type { SearchSessionFocus } from "../../../core/search/search-config.ts";
+import type { SearchSessionFocus } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -40,12 +34,17 @@ export async function cmdSearchFocus(argv: ReadonlyArray<string>): Promise<numbe
     "ttl-minutes": { type: "string", default: DEFAULT_TTL_MINUTES },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   // Session-scoped focus (t_5b478e47): --session binds the focus to
   // one session's file under search-focus/ instead of the global file.
   const session = flagString(flags, "session");
   const json = flagBoolean(flags, "json");
 
+  const { normalizeSessionFocus, writeSessionFocus, clearSessionFocus, readSessionFocus } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .focus();
   if (action === "set") {
     const ttlMinutes = Number(flags["ttl-minutes"] ?? DEFAULT_TTL_MINUTES);
     const focus = normalizeSessionFocus(

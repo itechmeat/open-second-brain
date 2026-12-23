@@ -43,7 +43,8 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // The archived-tree case runs a migration and a doctor pass.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -119,6 +120,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
     const result = runDoctor(
       e.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -147,6 +149,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -167,6 +170,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -190,6 +194,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -215,6 +220,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           null,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -240,6 +246,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           a.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -269,6 +276,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
           runDoctor(
             e.vault,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -293,6 +301,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -307,6 +316,7 @@ describe("board-capture-silent (WP10 10.4)", () => {
         runDoctor(
           e.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

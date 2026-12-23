@@ -25,6 +25,7 @@ import {
   DECISION_CHANGE_REASON,
   queryDecisionChangeHistory,
 } from "../../../../src/core/commitments/decisions/receipts.ts";
+import { recordReads } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -381,7 +382,7 @@ describe("rating and rationale (B2)", () => {
 
   test("rated decisions do not pollute signal/preference recall", () => {
     recordDecision(vault, baseInput({ title: "deploy runtime choice", chosen: "Bun", rating: 5 }));
-    const recall = queryByRuleTopic(vault, "deploy");
+    const recall = queryByRuleTopic(vault, "deploy", recordReads);
     expect(recall.signals.length).toBe(0);
     expect(recall.preference).toBeNull();
   });

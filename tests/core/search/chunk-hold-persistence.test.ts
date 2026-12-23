@@ -43,6 +43,7 @@ import type {
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { embeddingPhase } from "../../helpers/search-ports.ts";
 
 const WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
 
@@ -159,7 +160,7 @@ async function runOnceUntilHold(): Promise<{ heldId: number }> {
   const config = cfg();
   const store = await openSeeded(config, [OVER_CONTENT, FITTING]);
   try {
-    await runEmbeddingPhase(store, config, EMPTY_TALLY(), {});
+    await runEmbeddingPhase(store, config, EMPTY_TALLY(), embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -238,7 +239,7 @@ test("a second run with the same config never re-embeds and never re-spends", as
   const store = await Store.open(config, { mode: "write" });
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -260,7 +261,7 @@ test("raising the declared window releases the hold and the chunk embeds", async
     const hold = chunkHoldExclusion(wider);
     expect(store.countChunksWithoutEmbeddings(undefined, hold ?? undefined)).toBe(1);
     const before = server!.callCount();
-    await runEmbeddingPhase(store, wider, EMPTY_TALLY(), {});
+    await runEmbeddingPhase(store, wider, EMPTY_TALLY(), embeddingPhase, {});
     expect(server!.callCount()).toBeGreaterThan(before);
   } finally {
     await store.close();
@@ -303,7 +304,7 @@ test("a model change releases the hold under the old model's key", async () => {
   const store2 = await Store.open(other, { mode: "write" });
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store2, other, tally, {});
+    await runEmbeddingPhase(store2, other, tally, embeddingPhase, {});
   } finally {
     await store2.close();
   }
@@ -348,7 +349,7 @@ test("an undeclared window holds nothing and records nothing", async () => {
   const config = cfg({ model: "acme/custom-embed-9000" });
   const store = await openSeeded(config, [OVER_CONTENT]);
   try {
-    await runEmbeddingPhase(store, config, EMPTY_TALLY(), {});
+    await runEmbeddingPhase(store, config, EMPTY_TALLY(), embeddingPhase, {});
   } finally {
     await store.close();
   }

@@ -10,11 +10,10 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public KNOWLEDGE_TOOLS surface.
  */
 
+import { FrontmatterEditError } from "../../core/vault.ts";
 import { join } from "node:path";
 import { existsSync } from "node:fs";
 import { resolveTriggerCooldownDays } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { Store } from "../../core/search/store.ts";
 import { appendMetric } from "../../core/audit/metrics.ts";
 import { OPERATION } from "../../core/brain/policy/index.ts";
 import type { ProgressSink } from "../../core/brain/progress.ts";
@@ -52,6 +51,7 @@ import { withPrivateShown } from "../../core/store/caller-reach.ts";
 import { assertLaneWriteAtReach } from "../../core/store/lane-reach-guard.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * Who may see a lane page by its vault-relative path: the reach view of
@@ -250,6 +250,7 @@ export async function toolBrainBridges(
     } catch (exc) {
       const message = (exc as Error).message ?? String(exc);
       if (
+        exc instanceof FrontmatterEditError ||
         /outside the vault|does not exist|link constraint|drive-relative note path/.test(message)
       ) {
         throw new MCPError(INVALID_PARAMS, `brain_bridges accept: ${message}`);
@@ -310,11 +311,17 @@ export async function toolBrainBridges(
   ) {
     throw new MCPError(INVALID_PARAMS, "brain_bridges discover: min_similarity must be in (0, 1]");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { vec_available: false, proposals: [], reason: "index not built" };
@@ -435,11 +442,17 @@ export async function toolBrainClusters(
   if (batchSize !== undefined && (!Number.isInteger(batchSize) || (batchSize as number) < 1)) {
     throw new MCPError(INVALID_PARAMS, "brain_clusters run: batch_size must be an integer >= 1");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (!existsSync(searchConfig.dbPath)) {
     return { communities: [], reason: "index not built" };
@@ -637,14 +650,22 @@ export async function toolBrainDeepSynthesis(
   }
   const enqueue = coerceBool(args, "triggers");
   const now = new Date();
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   const agentScope = coerceAgentScope(ctx, args, false);
+  const { policyGroups } = await import("../rule-claims-operations.ts");
   const report = await deepSynthesis(searchConfig, topic, {
+    walkScope: await policyGroups("scope"),
     now,
     limit,
     ...(agentScope !== undefined ? { agentScope } : {}),

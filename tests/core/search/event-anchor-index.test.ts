@@ -208,3 +208,33 @@ test(
   },
   INDEX_TEST_TIMEOUT_MS,
 );
+
+test(
+  "a note that names a date or a duration outside the calendar is indexed and found",
+  async () => {
+    const odd: Readonly<Record<string, string>> = {
+      "notes/duration.md": "P999999Y",
+      "notes/dated-duration.md": "2026-03-04 P999999Y",
+      "notes/day-duration.md": "2026-13-45 P1D",
+      "notes/day.md": "2026-02-31",
+    };
+    for (const [path, token] of Object.entries(odd)) writeMd(vault, path, noteMd(token));
+    const config = makeConfig({ vault, dbPath });
+    const stats = await indexVault(config, { embeddings: false });
+
+    expect(stats.errors).toEqual([]);
+    expect(await anchors(config, Object.keys(odd))).toEqual([
+      null,
+      { ...dayWindow("2026-03-04"), source: EVENT_ANCHOR_SOURCE.body },
+      null,
+      null,
+    ]);
+    const outcome = await search(config, {
+      query: "reconciliation",
+      limit: 10,
+      backgroundBuild: hostReindexStartInput(),
+    });
+    expect(outcome.results.map((r) => r.path).toSorted()).toEqual(Object.keys(odd).toSorted());
+  },
+  INDEX_TEST_TIMEOUT_MS,
+);

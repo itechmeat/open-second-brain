@@ -78,7 +78,7 @@ import { SafeguardAbortError, SafeguardTimeoutError } from "../core/brain/policy
 import type { StorageErrorCode } from "../core/upkeep/storage/capacity-error.ts";
 import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import { ConfigReadError } from "../core/config.ts";
-import { SEARCH_ERROR_CODES, SearchError } from "../core/search/search-error.ts";
+import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
 import type { TopicRefusalCode } from "../core/topics/write.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
@@ -213,6 +213,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "exists",
   "target_missing",
   "target_unreadable",
+  "target_changed",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
   "reserved_frontmatter_key",
@@ -242,6 +243,7 @@ const NOTE_LIFECYCLE_CODES = exhaustiveMembers<NoteLifecycleErrorCode>()([
   "source_missing",
   "destination_required",
   "destination_forbidden",
+  "reference_scan_incomplete",
   "destination_occupied",
   "destination_unchanged",
   "destination_inside_source",

@@ -52,6 +52,7 @@ import type {
 import { createTempVault, makeConfig } from "../../helpers/search-fixtures.ts";
 import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
+import { embeddingPhase } from "../../helpers/search-ports.ts";
 
 /** The curated window of the shipped recommendation, read from the table. */
 const WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
@@ -220,7 +221,7 @@ test("a provably-over chunk is never sent while fitting and undecided-band chunk
   const store = await openSeeded(cfg(), [FITTING, OVER_CONTENT, BAND_CONTENT, UNDECIDED_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, cfg(), tally, {});
+    await runEmbeddingPhase(store, cfg(), tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -239,7 +240,7 @@ test("held prose reaches no vector store: embeddings rows exactly match what was
   await captureProvider();
   const store = await openSeeded(cfg(), [FITTING, OVER_CONTENT, BAND_CONTENT, UNDECIDED_CONTENT]);
   try {
-    await runEmbeddingPhase(store, cfg(), EMPTY_TALLY(), {});
+    await runEmbeddingPhase(store, cfg(), EMPTY_TALLY(), embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -266,7 +267,7 @@ test("English prose the average estimate would hold fits the window and is embed
   const store = await openSeeded(cfg(), [BAND_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, cfg(), tally, {});
+    await runEmbeddingPhase(store, cfg(), tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -282,7 +283,7 @@ test("the phase records each held chunk with its bound, the window and the reaso
   const store = await openSeeded(cfg(), [FITTING, OVER_CONTENT, BAND_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, cfg(), tally, {});
+    await runEmbeddingPhase(store, cfg(), tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -302,7 +303,7 @@ test("a run that holds nothing records no hold tally at all", async () => {
   const store = await openSeeded(cfg(), [FITTING]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, cfg(), tally, {});
+    await runEmbeddingPhase(store, cfg(), tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -324,7 +325,7 @@ test("everything held: no provider call, no receipt, no refusal under a gate the
   const store = await openSeeded(config, [OVER_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -346,7 +347,7 @@ test("the gate and the receipt read the embeddable census, not the held one", as
   const store = await openSeeded(config, [FITTING, OVER_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -364,7 +365,7 @@ test("an undeclared window proves nothing: an oversized chunk is embedded as bef
   const store = await openSeeded(config, [OVER_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -379,7 +380,7 @@ test("an operator-declared window arms the hold even for an uncurated model", as
   const store = await openSeeded(config, [OVER_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -412,7 +413,7 @@ test("the local embedder has no window and holds nothing", async () => {
   const store = await openSeeded(config, [OVER_CONTENT]);
   const tally = EMPTY_TALLY();
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }

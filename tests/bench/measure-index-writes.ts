@@ -28,6 +28,7 @@ import { indexVault } from "../../src/core/search/indexer.ts";
 import { Store } from "../../src/core/search/store.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 function writeBytes(): number {
   const m = /write_bytes:\s+(\d+)/.exec(readFileSync("/proc/self/io", "utf8"));
@@ -73,6 +74,7 @@ async function measured(label: string, vault: string): Promise<void> {
   const t0 = performance.now();
   const stats = await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -116,6 +118,7 @@ try {
   console.log(`copied ${source} -> ${vault}; building the index...`);
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

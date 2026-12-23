@@ -35,6 +35,7 @@ import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -249,6 +250,7 @@ describe("o2b decision-model eval", () => {
 
     // The doctor probe names the measured state for the active config.
     const verdict = await probeDecisionModel({
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       vault,

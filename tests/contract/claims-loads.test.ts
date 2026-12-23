@@ -11,13 +11,17 @@ import { join, resolve } from "node:path";
 
 import { openClaims } from "../../src/core/claims/index.ts";
 import { measureTree } from "../../scripts/boundaries/measure-save.ts";
-import { CLAIMS_GROUP_FILES as GROUP_FILES } from "../helpers/claims-groups.ts";
+import { CLAIMS_GROUP_FILES, CLAIMS_READ_GROUP_FILES } from "../helpers/claims-groups.ts";
 import { OUTSIDE_A_METHOD, openerFacts } from "../helpers/opener-facts.ts";
 
 setDefaultTimeout(60_000);
 
 const REPO = resolve(import.meta.dir, "..", "..");
 const DOOR = "src/core/claims/index.ts";
+const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  ...CLAIMS_GROUP_FILES,
+  ...CLAIMS_READ_GROUP_FILES,
+};
 const OPEN = join(REPO, "src", "core", "claims", "open.ts");
 
 describe("the load shape of the claims door", () => {

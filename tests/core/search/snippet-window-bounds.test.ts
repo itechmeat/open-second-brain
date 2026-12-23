@@ -36,6 +36,7 @@ import {
   windowStartWithin,
 } from "../../../src/core/search/snippet-window.ts";
 import type { BrainSearchResult, SearchOutcome } from "../../../src/core/search/types.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 /** Mirrors `CARD_SNIPPET_CHARS` in `src/core/search/cards.ts`. */
 const CARD_SNIPPET_CHARS = 240;
@@ -103,7 +104,7 @@ function outcomeWith(content: string): SearchOutcome {
 
 /** The transcript line carrying the snippet body, indent stripped. */
 function transcriptSnippet(content: string, query: string): string {
-  const lines = renderOutcomeHuman(outcomeWith(content), false, query).split("\n");
+  const lines = renderOutcomeHuman(outcomeWith(content), false, query, searchMembers).split("\n");
   const line = lines.find((l) => l.startsWith(CLI_SNIPPET_INDENT) && !l.includes("line 1-9"));
   expect(line).toBeDefined();
   return line!.slice(CLI_SNIPPET_INDENT.length);

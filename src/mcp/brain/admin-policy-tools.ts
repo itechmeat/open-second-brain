@@ -15,8 +15,6 @@ import { relative } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/brain/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
-import { resolveSearchConfig } from "../../core/search/search-config.ts";
-import { Store } from "../../core/search/store.ts";
 import { StandingRulesWriteRefusedError } from "../../core/rules/standing-rules.ts";
 import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
@@ -24,11 +22,10 @@ import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
-import { writeFrontmatterAtomic } from "../../core/vault.ts";
+import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/types.ts";
 import { readLabels } from "../../core/text/index.ts";
-import { parseFrontmatter } from "../../core/vault.ts";
 import { normalizeAgentArgument } from "../../core/agent-identity.ts";
 import { coerceStrList, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -36,6 +33,7 @@ import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /**
  * `brain_labels suggest`: advisory decision-model suggestions (use
@@ -206,11 +204,17 @@ export async function toolBrainTiers(
   if (op !== "check" && op !== "restore" && op !== "accept") {
     throw unknownOperationError("brain_tiers: operation must be check|restore|accept");
   }
+  const { resolveSearchConfig, Store } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "store");
   const searchConfig = resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: ctx.vault,
     configPath: ctx.configPath ?? defaultConfigPath(),
+    searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
   });
   if (op === "check") {
     // Fail-soft: a vault that was never indexed has no snapshots and
@@ -265,12 +269,19 @@ export async function toolBrainTiers(
     }
     if (op === "restore") {
       const absolute = vaultContainedPath(ctx.vault, path, "brain_tiers restore");
-      const [metadata, body] = parseFrontmatter(absolute);
-      const next = { ...metadata };
+      const next: Record<string, ReturnType<typeof frontmatterValueFromSnapshot>> = {};
       for (const r of rows) {
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
-      writeFrontmatterAtomic(absolute, next, body, { overwrite: true });
+      try {
+        editPageFrontmatter(absolute, next);
+      } catch (err) {
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        throw new MCPError(
+          INVALID_PARAMS,
+          `brain_tiers restore: ${path} was left as it is: ${err.message}`,
+        );
+      }
       for (const r of rows) store.clearTierDrift(docId, r.field);
       return { restored: rows.map((r) => r.field), path };
     }

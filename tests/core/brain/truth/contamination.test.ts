@@ -18,6 +18,7 @@ import {
 import { indexVault } from "../../../../src/core/search/indexer.ts";
 import { createTempVault, makeConfig, writeMd } from "../../../helpers/search-fixtures.ts";
 import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";
+import { walkScope } from "../../../helpers/search-ports.ts";
 
 function person(id: string, name: string, aliases: string[] = []): ContaminationEntityLike {
   return { id, name, aliases, status: "active" };
@@ -182,6 +183,7 @@ describe("deepSynthesis wiring", () => {
     await indexVault(config);
 
     const report = await deepSynthesis(config, "canary rollout", {
+      walkScope,
       backgroundBuild: hostReindexStartInput(),
       now,
     });
@@ -198,6 +200,7 @@ describe("deepSynthesis wiring", () => {
     const config = makeConfig({ vault, dbPath });
     await indexVault(config);
     const report = await deepSynthesis(config, "canary rollout", {
+      walkScope,
       backgroundBuild: hostReindexStartInput(),
       now,
     });

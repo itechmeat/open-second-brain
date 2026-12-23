@@ -44,7 +44,8 @@ import {
 } from "../../store-migration/fixtures/migration-env.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let bench: MigrationBench | null = null;
 afterEach(() => {
@@ -78,6 +79,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 
   const preview = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -95,6 +97,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(planned[0]!.diff).toContain("+ _evidenced_by: []");
 
   const out = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -108,6 +111,7 @@ test("a dead evidenced_by of a stored preference is pruned in the store", () => 
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual([]);
   expect(existsSync(legacyPage)).toBe(false);
   const again = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -162,6 +166,7 @@ test("a held private preference stays private when its evidence is pruned", () =
 
   const before = ofDelta().length;
   const out = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -215,6 +220,7 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   rmSync(peerShard);
 
   const out = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -257,6 +263,7 @@ test("a pruned evidence link leaves the stored prose of the preference too", () 
   expect(storeMemoryPageAt(vault, PROSE_PAGE)?.body).toContain("[[sig-never-existed]]");
 
   const out = applyRepair(vault, {
+    searchOperations,
     policy: testRulePolicy,
     platformDirsEnv: processDirsEnv(),
     readIndexStamp: attestationIndexStamp,
@@ -347,6 +354,7 @@ test("the pruned evidence list stays the agent's, so a later dream refresh super
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
     applyRepair(vault, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,
@@ -487,6 +495,7 @@ test("a retired rule whose prose an earlier release stored with its list shows t
   setOriginChannel(ORIGIN_CHANNEL.cli);
   try {
     const out = applyRepair(vault, {
+      searchOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       readIndexStamp: attestationIndexStamp,

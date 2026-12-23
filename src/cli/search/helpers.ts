@@ -12,11 +12,15 @@
  */
 
 import { defaultConfigPath, resolveVault } from "../../core/config.ts";
-import { configPathFromEnv, withConfigFile } from "../../core/paths/index.ts";
-import { resolveSearchConfig, type ResolvedSearchConfig } from "../../core/search/search-config.ts";
-import type { ParkedIndexTarget } from "../../core/search/parked-index.ts";
+import { configPathFromEnv, MissingOperationError } from "../../core/paths/index.ts";
+import type { ParkedIndexTarget, ResolvedSearchConfig } from "../../core/search/index.ts";
 import { CliError, type FlagsSchema } from "../argparse.ts";
-import { NoVaultConfiguredError, requireVaultFor, resolveOptionalVault } from "../helpers.ts";
+import {
+  NoVaultConfiguredError,
+  requireVaultFor,
+  resolveOptionalVault,
+  searchConfigOperations,
+} from "../helpers.ts";
 import type { AdvisoryStream } from "../advisory-rail.ts";
 import { restrictToOwner } from "../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../core/runtime/platform-dirs.ts";
@@ -83,7 +87,7 @@ export function resolveConfigPath(flags: SearchVerbFlags): string {
  * records only, keyed by the store id; a verb that needs vault notes asks
  * {@link requireSearchVault}. An explicit `--vault ""` is still an error.
  */
-export function resolveConfig(flags: SearchVerbFlags): ResolvedSearchConfig {
+export async function resolveConfig(flags: SearchVerbFlags): Promise<ResolvedSearchConfig> {
   const configPath = resolveConfigPath(flags);
   // The shared rule (`resolveOptionalVault`: a trimmed flag, an explicit
   // empty one refused), with the search verbs' error type.
@@ -108,11 +112,17 @@ export function resolveConfig(flags: SearchVerbFlags): ResolvedSearchConfig {
       ? { semantic: { concurrency: Number(concurrencyFlag) } }
       : {}),
   };
+  const { resolveSearchConfig } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .config();
   return resolveSearchConfig({
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
     configPath,
+    searchOperations: await searchConfigOperations(configPath),
     overrides,
   });
 }
@@ -139,34 +149,41 @@ export function requireSearchVault(config: ResolvedSearchConfig, command: string
  * nothing is not.
  *
  * A plain command acts under the config the environment names, whatever
- * config this run was given.
+ * config this run was given. A run given another one spells every flag out
+ * for that reason alone, so the defaults stay unknown and the brain of the
+ * environment is not resolved: a resolution notes the store it found in
+ * the state of that brain.
  */
-export function resolveParkedTarget(cfg: ResolvedSearchConfig): ParkedIndexTarget {
+export async function resolveParkedTarget(cfg: ResolvedSearchConfig): Promise<ParkedIndexTarget> {
   const configPath = configPathFromEnv(processDirsEnv());
-  let defaultDbPath = "";
-  let defaultVaultPath: string | null = null;
-  try {
-    const plain = withConfigFile(configPath, () =>
-      resolveSearchConfig({
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault: resolveVault(configPath),
-        configPath,
-      }),
-    );
-    defaultDbPath = plain.dbPath;
-    defaultVaultPath = plain.vault;
-  } catch {
-    // Unresolvable plain target: keep the defaults unknown.
-  }
-  return Object.freeze({
+  const target = {
     dbPath: cfg.dbPath,
     vaultPath: cfg.vault,
     configPath: cfg.configPath ?? null,
-    defaultDbPath,
-    defaultVaultPath,
     defaultConfigPath: configPath,
-  });
+  };
+  const unknown = Object.freeze({ ...target, defaultDbPath: "", defaultVaultPath: null });
+  if (target.configPath !== null && target.configPath !== configPath) return unknown;
+  try {
+    const searchOperations = await searchConfigOperations(configPath);
+    const { resolveSearchConfig } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .config();
+    const plain = resolveSearchConfig({
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: resolveVault(configPath),
+      configPath,
+      searchOperations,
+    });
+    return Object.freeze({ ...target, defaultDbPath: plain.dbPath, defaultVaultPath: plain.vault });
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
+    // Unresolvable plain target: keep the defaults unknown.
+    return unknown;
+  }
 }
 
 /**

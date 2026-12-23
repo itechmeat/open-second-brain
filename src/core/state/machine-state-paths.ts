@@ -37,7 +37,7 @@ import {
   validateRunId,
   validateSlug,
 } from "../brain/paths.ts";
-import { machineStatePath } from "./machine-state.ts";
+import { machineStatePath, machineStatePathIn, machineStateRoot } from "./machine-state.ts";
 
 /**
  * The runtime hooks' audit root: `<vault>/.open-second-brain/hook-audit`,
@@ -98,9 +98,14 @@ export function writeImagePath(vault: string, sha256: string): string {
   return join(writeImagesDir(vault), sha256);
 }
 
-/** The payload registry's store: `Brain/.payloads/`. */
-export function payloadsDir(vault: string): string {
-  return machineStatePath(vault, BRAIN_PAYLOADS_REL);
+/**
+ * The payload registry's store: `Brain/.payloads/`. `configPath` names the
+ * machine config the brain store is found by (default: the discovered one):
+ * a caller that counts references under one config must list and remove
+ * payloads under the same one.
+ */
+export function payloadsDir(vault: string, configPath?: string): string {
+  return machineStatePathIn(machineStateRoot(vault, configPath), BRAIN_PAYLOADS_REL);
 }
 
 /**
@@ -111,14 +116,14 @@ export function payloadsDir(vault: string): string {
  * have hand-edited, and a separator smuggled through it would be a
  * traversal out of the store.
  */
-export function payloadPath(vault: string, sha256: string): string {
+export function payloadPath(vault: string, sha256: string, configPath?: string): string {
   if (!SHA256_HEX_RE.test(sha256)) {
     throw new Error(
       `payloadPath: invalid payload digest ${JSON.stringify(sha256)} - ` +
         "expected 64 lowercase hexadecimal characters",
     );
   }
-  return join(payloadsDir(vault), `${sha256}.txt`);
+  return join(payloadsDir(vault, configPath), `${sha256}.txt`);
 }
 
 /** Accept-journal path: `Brain/skill-proposals/accept-journal/<slug>.json`. */

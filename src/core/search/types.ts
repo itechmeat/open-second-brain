@@ -14,17 +14,17 @@
  */
 
 import type {
+  DecisionAnswerableSignal,
+  DecisionModelGroupsOf,
   ResolvedDecisionModelConfig,
   ResolveDecisionSecret,
-} from "../decision-model/config-types.ts";
-import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
-import type { PlatformDirsEnv } from "../paths/index.ts";
-import type { DecisionAnswerableSignal } from "../decision-model/contract.ts";
+} from "../decision-model/index.ts";
+import type { PlatformDirsEnv, OwnerProtection } from "../paths/index.ts";
 import type { TransportReach } from "../graph/transport-reach.ts";
 import type { DegradationNotice } from "../integrity/index.ts";
 import type { StampMismatch } from "../integrity/index.ts";
 import type { ReconciliationOutcome, ReconciliationReport } from "../reconciliation-report.ts";
-import type { VaultPathRule, VaultScopeRules } from "../brain/policy/index.ts";
+import type { PolicyScopeGroup, VaultPathRule, VaultScopeRules } from "../brain/policy/index.ts";
 import type { NeedsLlmStep } from "../brain/llm-step.ts";
 import type { MaintenanceSpendReceipt } from "./maintenance-spend-receipt.ts";
 import type { EmbeddingPriceOverride, EmbeddingPriceSource } from "./embeddings/pricing.ts";
@@ -35,11 +35,8 @@ import type { TemporalIntent } from "./temporal-intent.ts";
 import type { FtsMatchMode } from "./fts-match-mode.ts";
 import type { DisclosureMode } from "./disclosure-mode.ts";
 import type { BrainSearchResult, ScoreBreakdown, TrustMetadata } from "./search-result.ts";
-import type {
-  MemoryTrustAssessment,
-  RetrievalDecisionTrace,
-} from "../rules/trust/retrieval-receipts.ts";
-import type { SearchTrustGateMode } from "../rules/trust/retrieval-gate.ts";
+import type { RulesRetrievalGroup } from "../rules/index.ts";
+import type { SearchTrustGateMode } from "./trust-gate-mode.ts";
 import type { RetrievalTrail } from "./retrieval-trail.ts";
 import type { ProviderProbeState } from "./provider-probe.ts";
 import type { KeptParkedIndex } from "./parked-index.ts";
@@ -1044,6 +1041,8 @@ export interface ReindexChildConfigRequest {
   readonly vault: string;
   readonly configPath: string;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
 }
 
@@ -1604,8 +1603,8 @@ export interface SearchOutcome {
    * pack's trust posture. Their concrete shapes live in
    * src/core/rules/trust/retrieval-receipts.ts.
    */
-  readonly retrievalDecisionTrace?: RetrievalDecisionTrace;
-  readonly memoryTrustAssessment?: MemoryTrustAssessment;
+  readonly retrievalDecisionTrace?: ReturnType<RulesRetrievalGroup["buildRetrievalDecisionTrace"]>;
+  readonly memoryTrustAssessment?: ReturnType<RulesRetrievalGroup["buildMemoryTrustAssessment"]>;
   /**
    * Summary-search router verdict (t_7b96f242). Present only when the query
    * was structurally routed to the summary surface (`"summary"`); absent on
@@ -2036,6 +2035,21 @@ export interface ResolvedFreshenConfig {
   readonly configPath: string | null;
 }
 
+/**
+ * The operations a resolution of the search configuration takes from its
+ * caller. The vault scope and the device id are required always, the
+ * custody and decision members when `searchConfigNeeds` answers so for
+ * the configuration: a caller loads their modules only then.
+ */
+export type SearchConfigOperations = {
+  readonly resolveVaultScope: PolicyScopeGroup["resolveVaultScopeAt"];
+  /** The device id of this machine, read without minting one. */
+  readonly readDeviceId: (configPath?: string | null) => string | null;
+} & Partial<
+  Pick<typeof import("../brain/secrets/index.ts"), "resolveMergedValue" | "resolveNamedSecret">
+> &
+  Partial<DecisionModelGroupsOf<"config">>;
+
 export interface ResolvedSearchConfig {
   readonly vault: string | null;
   /**
@@ -2044,6 +2058,8 @@ export interface ResolvedSearchConfig {
    * background-build child check) supply the same required input.
    */
   readonly ownerProtection: OwnerProtection;
+  /** The operations handed to this resolution, carried likewise. */
+  readonly searchOperations: SearchConfigOperations;
   /** Platform directories handed to this resolution, carried likewise. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The caller environment the resolution read, carried to its rerank stage. */

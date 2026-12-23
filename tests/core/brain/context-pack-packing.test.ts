@@ -55,6 +55,7 @@ import { isPackingPolicy } from "../../../src/core/search/recall-budget.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const promptPrefix = await openNotes().promptPrefix();
 
@@ -145,6 +146,7 @@ describe("context pack packing policy", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     // Unified order: tier first, recency inside the tier - the retired
     // core page sits between the two preferences exactly as before any
@@ -164,6 +166,7 @@ describe("context pack packing policy", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const r = packContext(
       vault,
@@ -174,6 +177,7 @@ describe("context pack packing policy", () => {
         packingPolicy: "facts_first",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     // Same population, different order: the preference lane emits as a
     // block before the retired page, which the unified order slotted by
@@ -206,6 +210,7 @@ describe("context pack packing policy", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const retTokens = tokensOf(unified, "ret-old");
     const r = packContext(
@@ -217,6 +222,7 @@ describe("context pack packing policy", () => {
         packingPolicy: "retired_first",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["ret-old"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget", "over-budget"]);
@@ -238,6 +244,7 @@ describe("context pack packing policy", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const factsDemand = tokensOf(unified, "pref-alpha") + tokensOf(unified, "pref-beta");
     const r = packContext(
@@ -249,6 +256,7 @@ describe("context pack packing policy", () => {
         packingPolicy: "facts_first",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-alpha", "pref-beta"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget"]);
@@ -326,6 +334,7 @@ describe("context pack packing policy", () => {
         query: "needle",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const needleTokens = tokensOf(unified, "pref-a");
     const r = packContext(
@@ -338,6 +347,7 @@ describe("context pack packing policy", () => {
         query: "needle",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-a"]);
     const reasons = new Set(r.skipped.map((s) => s.reason));
@@ -362,6 +372,7 @@ describe("context pack packing policy", () => {
           receipt: { trigger: "context_pack", host: "packing-test" },
         },
         defaultConfigPath(),
+        searchMembers,
       );
     } catch (e) {
       caught = e;
@@ -386,6 +397,7 @@ describe("context pack packing policy", () => {
           packingPolicy: "retired_first",
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).toThrow(/facts lane is empty/);
   });
@@ -405,6 +417,7 @@ describe("context pack packing policy", () => {
           packingPolicy: "facts_first",
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).toThrow(ContextPackPackingLaneEmptyError);
     expect(() =>
@@ -417,6 +430,7 @@ describe("context pack packing policy", () => {
           packingPolicy: "facts_first",
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).toThrow(/facts_first needs a positive token budget/);
     // The refusal runs before the funnel: no delivery record exists.
@@ -430,6 +444,7 @@ describe("context pack packing policy", () => {
         maxTokens: 0,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items).toEqual([]);
     expect(r.tokensUsed).toBe(0);
@@ -449,6 +464,7 @@ describe("context pack packing policy", () => {
         attentionFlowIds: ["open-loops"],
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const attentionTokens = charged.items.find((i) => i.id === "attention-flows")!.tokens;
     expect(attentionTokens).toBeGreaterThan(0);
@@ -471,6 +487,7 @@ describe("context pack packing policy", () => {
             receipt: { trigger: "context_pack", host: "packing-test" },
           },
           defaultConfigPath(),
+          searchMembers,
         );
       } catch (e) {
         caught = e;
@@ -502,6 +519,7 @@ describe("context pack packing policy", () => {
           packingPolicy: "facts_first",
         },
         defaultConfigPath(),
+        searchMembers,
       ),
     ).toThrow(/the facts and pages lanes are empty/);
   });
@@ -529,6 +547,7 @@ describe("context pack packing policy", () => {
         maxTotalChars: 40,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.warnings?.some((w) => w.startsWith('owner scope "agent-a"'))).toBe(true);
     // The dropped tail is still the char-budget drop, by name.
@@ -545,6 +564,7 @@ describe("context pack packing policy", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const retTokens = tokensOf(unified, "ret-old");
     // Keep every body, then cap the total so exactly the lowest-priority
@@ -560,6 +580,7 @@ describe("context pack packing policy", () => {
         maxTotalChars: keptChars,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-alpha", "pref-beta"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-char-budget"]);
@@ -586,6 +607,7 @@ describe("context pack packing policy", () => {
         attentionFlowIds: ["open-loops"],
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items[0]!.id).toBe("attention-flows");
     const attentionTokens = r.items[0]!.tokens;
@@ -610,6 +632,7 @@ describe("context pack packing policy", () => {
         receipt: { trigger: "context_pack", host: "packing-test" },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const unnamedRecord = getContextReceipt(vault, unnamed.receiptId!)!;
     const unnamedBudget = unnamedRecord.payload["budget"] as Record<string, unknown>;
@@ -625,6 +648,7 @@ describe("context pack packing policy", () => {
         receipt: { trigger: "context_pack", host: "packing-test" },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const namedRecord = getContextReceipt(vault, named.receiptId!)!;
     const namedBudget = namedRecord.payload["budget"] as Record<string, unknown>;
@@ -643,6 +667,7 @@ describe("context pack packing policy", () => {
         telemetry: { host: "packing-test", channel: RECALL_CHANNEL.cli },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(named.telemetryId).toStartWith("ctn_");
     const records = listRecallTelemetry(vault, { mode: "context_pack" });
@@ -664,6 +689,7 @@ describe("context pack packing policy", () => {
         promptPrefix,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const before = listMetrics(vault, { surface: PROMPT_PREFIX_SURFACE });
     expect(before).toHaveLength(1);
@@ -686,6 +712,7 @@ describe("context pack packing policy", () => {
         promptPrefix,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const after = listMetrics(vault, { surface: PROMPT_PREFIX_SURFACE });
     expect(after).toHaveLength(2);

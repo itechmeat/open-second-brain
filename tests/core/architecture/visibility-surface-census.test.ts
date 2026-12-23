@@ -403,6 +403,8 @@ const RULES_DOOR = doorOf("rules", "openRules");
 const NOTES_DOOR = doorOf("brain/notes", "openNotes");
 const PORTABILITY_DOOR = doorOf("brain/portability", "openPortability");
 const LINK_GRAPH_DOOR = doorOf("brain/link-graph", "openLinkGraph");
+const DECISION_MODEL_DOOR = doorOf("decision-model", "openDecisionModel");
+const SEARCH_DOOR = doorOf("search", "openSearch");
 /** The doors whose handles the census follows. */
 const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   CLAIMS_DOOR,
@@ -410,6 +412,8 @@ const CENSUS_DOORS: ReadonlyArray<CensusDoor> = [
   NOTES_DOOR,
   PORTABILITY_DOOR,
   LINK_GRAPH_DOOR,
+  DECISION_MODEL_DOOR,
+  SEARCH_DOOR,
 ];
 const DYNAMIC_DESTRUCTURE_RE =
   /(?:const|let|var)\s*\{([^}]*)\}\s*(?::[^=;]+)?=\s*await\s+import\(\s*["']([^"']+)["']\s*\)/g;
@@ -768,8 +772,13 @@ function reasonProblems(entries: ReadonlyArray<VisibilitySurfaceEntry>): {
  */
 /** 88 -> 89: `brain_skill_rewrite_status` (agent-presence, Lane A) joins as a
  * read-only, excluded-class status surface - it names no note content.
+ *
+ * 89 -> 90: `brain_changes` takes the operations of its search
+ * configuration from the composer file that also binds page readers for
+ * other tools, so the file-level sweep now sees it. It answers record ids
+ * and counts at local reach only and is classified excluded.
  */
-const MCP_TOOL_POPULATION_SIZE = 89;
+const MCP_TOOL_POPULATION_SIZE = 90;
 /** Measured: MCP resources + templates. */
 const MCP_RESOURCE_POPULATION_SIZE = 9;
 /**

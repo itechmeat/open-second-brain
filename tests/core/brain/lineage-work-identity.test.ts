@@ -69,6 +69,7 @@ import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { discoverConfig } from "../../../src/core/config.ts";
+import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 
@@ -777,6 +778,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -807,6 +810,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
           prompt: "hi",
         },
         {
+          searchOperations,
+          stampReads,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -835,6 +840,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -862,6 +869,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -875,6 +884,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -903,6 +914,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
         prompt: "hi",
       },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -916,6 +929,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-2", cwd: WORKTREE_A, prompt: "again" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -936,6 +951,8 @@ describe("captureSessionLifecycleEvent - sourcing the declaration", () => {
       vault,
       { hook_event_name: "UserPromptSubmit", session_id: "c-1", cwd: WORKTREE_A, prompt: "hi" },
       {
+        searchOperations,
+        stampReads,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

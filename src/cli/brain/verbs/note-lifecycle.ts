@@ -36,7 +36,7 @@
  * residue, with the "only Markdown moves" statement in the line).
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../core/search/post-write-refresh.ts";
+import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath } from "../../../core/config.ts";
 import type {
   FolderLifecycleResult,
@@ -77,6 +77,9 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
   return {
     files_scanned: refs.filesScanned,
     inbound_files: [...refs.inboundFiles],
+    // Absent-when-empty: a place that could not be read, so the list above
+    // may fall short and an apply is refused.
+    ...(refs.unreadFiles.length > 0 ? { unread_files: refs.unreadFiles } : {}),
     files_rewritten: refs.filesRewritten,
     rewritten_spellings: refs.rewrittenSpellings.map((s) => ({
       from: s.from,
@@ -100,6 +103,15 @@ function renderReferences(refs: NoteReferenceReport): Record<string, unknown> {
     refresh: refs.refresh,
     refresh_reason: refs.refreshReason,
   };
+}
+
+/** The places a plan could not read, one line each. */
+function renderUnread(refs: NoteReferenceReport): string {
+  if (refs.unreadFiles.length === 0) return "";
+  return (
+    "  NOT read (may hold more references; --apply is refused):\n" +
+    refs.unreadFiles.map((f) => `    ${f.path}: ${f.reason}\n`).join("")
+  );
 }
 
 /** The receipt, snake_cased exactly as the MCP tool renders it. */
@@ -202,6 +214,7 @@ function renderText(res: NoteLifecycleResult): string {
     `${mode}: ${where}\n` +
     `  inbound references: ${refs.inboundFiles.length} file(s) of ${refs.filesScanned} scanned, ` +
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
+    renderUnread(refs) +
     cascade +
     split +
     `  recoverability: ${res.recoverability.state}` +
@@ -265,6 +278,7 @@ function renderFolderText(res: FolderLifecycleResult): string {
     dangling +
     `  inbound references: ${refs.inboundFiles.length} file(s) of ${refs.filesScanned} scanned, ` +
     `${refs.filesRewritten} rewritten (basename: ${refs.basename})\n` +
+    renderUnread(refs) +
     `  recoverability: ${res.recoverability.state}` +
     (res.recoverability.blockers.length > 0 ? ` (${res.recoverability.blockers.join(", ")})` : "") +
     "\n" +
@@ -316,6 +330,11 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
   const vault = resolveBrainVault(flags["vault"] as string | undefined, config);
 
   try {
+    const { noteRefreshOperations } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .freshness();
     // What the note and folder targets and the link retarget read, loaded
     // here, where the command runs.
     const policy = await noteLifecycleOperations();
@@ -340,7 +359,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       }
       const res = await folderLifecycle(vault, {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),
@@ -364,7 +383,7 @@ export async function cmdBrainNoteLifecycle(argv: string[]): Promise<number> {
       vault,
       {
         configPath: config,
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(await searchConfigOperations(config)),
         policy,
         refreshSpawn: hostFreshenSpawn,
         platformDirsEnv: processDirsEnv(),

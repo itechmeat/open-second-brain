@@ -4,7 +4,6 @@
  * for a permutation the base ranker already had right?
  */
 
-import { rerankFitCheck } from "../../../core/search/rerank-fit-check.ts";
 import {
   CliError,
   flagBoolean,
@@ -22,7 +21,7 @@ export async function cmdSearchRerankFit(argv: ReadonlyArray<string>): Promise<n
     "top-k": { type: "string" },
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const maxQueriesFlag = flagString(flags, "max-queries");
   const topKFlag = flagString(flags, "top-k");
   const maxQueries = maxQueriesFlag !== undefined ? Number(maxQueriesFlag) : undefined;
@@ -33,6 +32,11 @@ export async function cmdSearchRerankFit(argv: ReadonlyArray<string>): Promise<n
   if (topK !== undefined && !isIntegerWithin(topK, { min: 2 })) {
     throw new CliError(`--top-k must be an integer >= 2, got '${topKFlag}'`);
   }
+  const { rerankFitCheck } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .bench();
   const report = await rerankFitCheck(cfg, {
     ...(maxQueries !== undefined ? { maxQueries } : {}),
     ...(topK !== undefined ? { topK } : {}),

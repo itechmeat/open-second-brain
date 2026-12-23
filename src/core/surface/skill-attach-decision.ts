@@ -249,7 +249,8 @@ function planStage2(response: DecisionResponse, context: Stage2Context, maxSkill
 export async function buildSkillAttachmentWithDecision(
   opts: DecisionSkillAttachmentOptions,
 ): Promise<DecisionSkillAttachment> {
-  const baseline = buildSkillAttachment(opts);
+  const { isRareTerm } = await (await import("../search/index.ts")).openSearch().text();
+  const baseline = buildSkillAttachment(opts, { isRareTerm });
   const cfg = opts.config;
   const configured = decisionModelModeFor(cfg, "skills");
   if (configured === "off" || cfg === null || cfg === undefined) {
@@ -260,7 +261,7 @@ export async function buildSkillAttachmentWithDecision(
   const deadline = clock() + cfg.timeoutMs;
   const maxSkills = opts.maxSkills ?? DEFAULT_MAX_SKILLS;
   const maxChars = opts.maxChars ?? DEFAULT_MAX_CHARS;
-  const shortlist = rankSkillCandidates(opts, SKILLS_SHORTLIST_MAX);
+  const shortlist = rankSkillCandidates(opts, SKILLS_SHORTLIST_MAX, { isRareTerm });
   const notApplied = (extra: Partial<SkillDecisionInfo> = {}): DecisionSkillAttachment => ({
     ...baseline,
     decisionModel: { mode, applied: false, ...extra },

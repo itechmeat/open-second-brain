@@ -1,5 +1,5 @@
 /**
- * The policy handle: one context, seven operation groups loaded on demand
+ * The policy handle: one context, nine operation groups loaded on demand
  * and one owned run memo.
  *
  * `openPolicy(context)` is synchronous and reads nothing. Opening a handle
@@ -187,6 +187,27 @@ export interface PolicyScopeGroup {
   resolveVaultScopeAt: typeof import("./vault-scope/index.ts").resolveVaultScope;
   /** Inspect one path against a resolved scope of an explicit vault. */
   inspectPathAt: typeof import("./vault-scope/index.ts").inspectPath;
+  /** Whether the index admits a vault-relative path, and why not. */
+  admitToIndex: typeof import("./vault-scope/index-admission.ts").admitToIndex;
+}
+
+/**
+ * The setting reads of an explicit vault and configuration path: a read
+ * group that loads no settings writer.
+ */
+export interface PolicySettingReadsGroup {
+  /** Explicit-context safe integrity read. */
+  loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
+  /** The settings the store holds for a vault, with the source they came from. */
+  readBrainSettingsFromStore: typeof import("./settings-source.ts").readBrainSettingsFromStore;
+  /** Whether the settings of an explicit vault are read from its store. */
+  readSettingsInStore: typeof import("./load.ts").brainSettingsFromStore;
+}
+
+/** The cancellation check of a running operation. */
+export interface PolicyCheckpointGroup {
+  /** Throw when the signal is aborted, naming the operation. */
+  throwIfAborted: typeof import("./safeguard.ts").throwIfAborted;
 }
 
 /** The write binding operation group. */
@@ -227,6 +248,8 @@ export interface PolicyGroupMap {
   protection: PolicyProtectionGroup;
   scope: PolicyScopeGroup;
   binding: PolicyBindingGroup;
+  settingReads: PolicySettingReadsGroup;
+  checkpoint: PolicyCheckpointGroup;
 }
 
 /** The name of one operation group. */
@@ -239,7 +262,7 @@ export type PolicyGroupsOf<K extends PolicyGroupName> = (
   ? I
   : never;
 
-/** The policy handle: seven operation groups and close. */
+/** The policy handle: nine operation groups and close. */
 export interface PolicyHandle {
   settings(): Promise<PolicySettingsGroup>;
   permissions(): Promise<PolicyPermissionsGroup>;
@@ -248,6 +271,8 @@ export interface PolicyHandle {
   protection(): Promise<PolicyProtectionGroup>;
   scope(): Promise<PolicyScopeGroup>;
   binding(): Promise<PolicyBindingGroup>;
+  settingReads(): Promise<PolicySettingReadsGroup>;
+  checkpoint(): Promise<PolicyCheckpointGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -487,8 +512,12 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
 
     async scope(): Promise<PolicyScopeGroup> {
       const loadModule = () =>
-        Promise.all([import("./vault-scope/index.ts"), import("./vault-scope/defaults.ts")]);
-      return load(loadModule, ([scope, defaults]) => {
+        Promise.all([
+          import("./vault-scope/index.ts"),
+          import("./vault-scope/defaults.ts"),
+          import("./vault-scope/index-admission.ts"),
+        ]);
+      return load(loadModule, ([scope, defaults, admission]) => {
         return {
           resolveVaultScope: guard(() => {
             const configPath = requireConfigPath(ctx, "resolveVaultScope");
@@ -507,6 +536,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           pathCovers: guard(defaults.pathCovers),
           resolveVaultScopeAt: guard(scope.resolveVaultScope),
           inspectPathAt: guard(scope.inspectPath),
+          admitToIndex: guard(admission.admitToIndex),
         };
       });
     },
@@ -527,6 +557,24 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             GovernedPathWriteRefusedError: binding.GovernedPathWriteRefusedError,
           };
         },
+      );
+    },
+
+    async settingReads(): Promise<PolicySettingReadsGroup> {
+      const loadModule = () => Promise.all([import("./load.ts"), import("./settings-source.ts")]);
+      return load(loadModule, ([loadOps, source]) => {
+        return {
+          loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
+          readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
+          readSettingsInStore: guard(loadOps.brainSettingsFromStore),
+        };
+      });
+    },
+
+    async checkpoint(): Promise<PolicyCheckpointGroup> {
+      return load(
+        () => import("./safeguard.ts"),
+        (safeguard) => ({ throwIfAborted: guard(safeguard.throwIfAborted) }),
       );
     },
 

@@ -37,6 +37,8 @@ import * as processIdentity from "../../../src/core/runtime/process-identity.ts"
 import * as o2bCommand from "../../../src/core/maintenance/o2b-command.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const DEVICE = "dev-a";
 const ENV_KEYS = [
@@ -152,6 +154,7 @@ function watchStart(): { workers: () => number; removals: () => number } {
 async function start(): Promise<string | null> {
   forgetMachineStateCache();
   const result = await ensureVaultCurrent(vault, {
+    searchOperations,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     configPath,
@@ -160,11 +163,13 @@ async function start(): Promise<string | null> {
   collectRuntimeNotices(
     vault,
     {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       oneTime: true,
     },
     configPath,
+    searchMembers,
   );
   return result.migrationSpawn;
 }

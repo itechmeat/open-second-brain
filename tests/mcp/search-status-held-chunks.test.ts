@@ -25,6 +25,7 @@ import { createTempVault } from "../helpers/search-fixtures.ts";
 import { FAKE_PROVIDER_KEY } from "../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const WINDOW = declaredInputWindowTokens(RECOMMENDED_EMBEDDING_MODEL)!;
 
@@ -50,6 +51,7 @@ afterEach(() => tmp.cleanup());
 
 test("the MCP status block reports held chunks as a total, without item paths", async () => {
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: tmp.vault,

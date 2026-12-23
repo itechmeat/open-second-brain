@@ -9,7 +9,7 @@
  */
 
 import { CONTEXT_PACK_QUERY_MODES } from "../../core/delivery/context-pack.ts";
-import { PACKING_POLICIES } from "../../core/search/recall-budget.ts";
+import { PACKING_POLICIES } from "../../core/audit/receipts/char-budget.ts";
 import { CONTEXT_RECEIPT_TRIGGERS } from "../../core/audit/context-receipts.ts";
 import { CURSOR_SCHEMA } from "./pagination.ts";
 import type { ToolDefinition } from "../tool-contract.ts";

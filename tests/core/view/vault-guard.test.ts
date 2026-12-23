@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  */
 
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +21,7 @@ import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { isInViewFolder } from "../../../src/core/view/vault-guard.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let parent: string;
 let vault: string;
@@ -89,7 +90,7 @@ describe("a view folder inside the vault", () => {
       await expect(
         folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -108,7 +109,7 @@ describe("a view folder inside the vault", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -121,7 +122,7 @@ describe("a view folder inside the vault", () => {
     ).rejects.toThrow(/human view folder/);
     await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,

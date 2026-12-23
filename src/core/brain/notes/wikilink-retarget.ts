@@ -84,6 +84,14 @@ export interface WikilinkRetargetReport {
    */
   readonly failed: ReadonlyArray<WikilinkRewriteFailure>;
   /**
+   * Pages and folders the pass could not read, sorted by path: what they
+   * link to is unknown, so {@link matched} may fall short. A pass that
+   * applies lists them in {@link failed} too, because a link there was not
+   * rewritten. With a `readable` predicate a folder is called `.`, since the
+   * predicate judges pages and cannot say whether its name may be told.
+   */
+  readonly unread: ReadonlyArray<WikilinkRewriteFailure>;
+  /**
    * Pages of the human view that hold a matched spelling, sorted. They are
    * passed over, by a counting pass too, and never stand in `matched`; an
    * applying pass names only those whose links it would have changed.
@@ -324,6 +332,7 @@ function markdownFilesUnder(
   dir: string,
   rules: VaultScopeRules,
   policy: Pick<WikilinkWalkPolicy, "matchScope" | "mayDescend">,
+  miss: (rel: string, err: unknown, folder: boolean) => void = () => {},
 ): WalkedFile[] {
   const out: WalkedFile[] = [];
   const stack: WalkedFile[] = [{ abs: dir, rel: relOf(vault, dir) }];
@@ -335,7 +344,8 @@ function markdownFilesUnder(
     let entries: Dirent[];
     try {
       entries = readdirSync(current.abs, { withFileTypes: true });
-    } catch {
+    } catch (err) {
+      miss(current.rel, err, true);
       continue;
     }
     // Sorted so that which of two aliasing spellings of one directory
@@ -350,7 +360,14 @@ function markdownFilesUnder(
       let info;
       try {
         info = statSync(abs);
-      } catch {
+      } catch (err) {
+        // The listing says what a plain file is, and one that is not a page
+        // holds no link. Any other name may be a folder of pages.
+        const page = entry.name.endsWith(".md");
+        const mayHoldLinks = entry.isFile()
+          ? page && policy.matchScope(rel, rules).inScope
+          : !RETARGET_SKIP_DIRS.has(entry.name) && policy.mayDescend(rel, rules);
+        if (mayHoldLinks) miss(rel, err, !page);
         continue;
       }
       if (info.isDirectory()) {
@@ -421,6 +438,7 @@ export function retargetWikilinks(
     matched: Object.freeze([]),
     rewritten: Object.freeze([]),
     failed: Object.freeze([]),
+    unread: Object.freeze([]),
     viewPages: Object.freeze([]),
     withheld: 0,
   });
@@ -440,8 +458,22 @@ export function retargetWikilinks(
   const matched: string[] = [];
   const rewritten: string[] = [];
   const failed: WikilinkRewriteFailure[] = [];
+  const unread: WikilinkRewriteFailure[] = [];
   const viewPages: string[] = [];
   let withheld = 0;
+  const miss = (rel: string, err: unknown, folder: boolean): void => {
+    // Gone since it was listed: it links to nothing any more. The legacy
+    // tree is not asked once switched, readable or not.
+    if ((err as NodeJS.ErrnoException | null)?.code === "ENOENT") return;
+    if (storeOnly && policy.pathCovers(BRAIN_ROOT_REL, rel)) return;
+    if (readable !== undefined && !folder && !readable(rel)) {
+      withheld += 1;
+      return;
+    }
+    const code = (err as NodeJS.ErrnoException | null)?.code ?? "unknown error";
+    const path = rel === "" || (folder && readable !== undefined) ? "." : rel;
+    unread.push({ path, reason: `it could not be read (${code})` });
+  };
 
   const rewriteText = (raw: string): string | null => {
     const segments = segmentCode(raw);
@@ -481,7 +513,8 @@ export function retargetWikilinks(
     }
   }
 
-  for (const file of existsSync(abs) ? markdownFilesUnder(vault, abs, rules, policy) : []) {
+  const walked = existsSync(abs) ? markdownFilesUnder(vault, abs, rules, policy, miss) : [];
+  for (const file of walked) {
     // The legacy tree is read-only once switched (see above).
     if (storeOnly && policy.pathCovers(BRAIN_ROOT_REL, file.rel)) continue;
     // Asked BEFORE the read, so a file the caller may not read contributes
@@ -493,7 +526,8 @@ export function retargetWikilinks(
     let raw: string;
     try {
       raw = readFileSync(file.abs, "utf8");
-    } catch {
+    } catch (err) {
+      miss(file.rel, err, false);
       continue;
     }
     files.push(file.rel);
@@ -520,13 +554,16 @@ export function retargetWikilinks(
     }
   }
 
+  if (apply) failed.push(...unread);
+
+  const byPath = (a: WikilinkRewriteFailure, b: WikilinkRewriteFailure): number =>
+    a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
   return Object.freeze({
     files: Object.freeze(files.toSorted()),
     matched: Object.freeze(matched.toSorted()),
     rewritten: Object.freeze(rewritten.toSorted()),
-    failed: Object.freeze(
-      failed.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
-    ),
+    failed: Object.freeze(failed.toSorted(byPath)),
+    unread: Object.freeze(unread.toSorted(byPath)),
     viewPages: Object.freeze(viewPages.toSorted()),
     withheld,
   });

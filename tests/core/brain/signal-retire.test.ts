@@ -29,6 +29,7 @@ import {
   SignalAlreadyRetiredError,
   SignalNotFoundError,
 } from "../../../src/core/rules/signal-retire.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -101,12 +102,16 @@ describe("retireSignal", () => {
   test("the retired signal is excluded from dream intake but stays readable", () => {
     const id = seedSignal("fact-url", "fact-url-topic");
     // Before retirement the dream-intake surface (inbox + processed) sees it.
-    expect(queryByRuleTopic(vault, "fact-url-topic").signals.map((s) => s.id)).toContain(id);
+    expect(
+      queryByRuleTopic(vault, "fact-url-topic", recordReads).signals.map((s) => s.id),
+    ).toContain(id);
 
     const res = retireSignal(vault, id, { reason: "no longer relevant", now: NOW });
 
     // The dream signal-collection surface no longer sees it.
-    expect(queryByRuleTopic(vault, "fact-url-topic").signals.map((s) => s.id)).not.toContain(id);
+    expect(
+      queryByRuleTopic(vault, "fact-url-topic", recordReads).signals.map((s) => s.id),
+    ).not.toContain(id);
     // But it remains readable in the retired directory.
     const reread = parseSignal(res.path);
     expect(reread.id).toBe(id);

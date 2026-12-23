@@ -214,21 +214,27 @@ describe("brain_context and brain_pinned_context", () => {
 });
 
 describe("o2b:// resource readers", () => {
-  test("o2b://preference/{id} fences the page at remote and serves bytes at local", () => {
+  test("o2b://preference/{id} fences the page at remote and serves bytes at local", async () => {
     const raw = readFileSync(join(vault, "Brain/preferences/pref-legacy.md"), "utf8");
-    const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://preference/legacy");
-    const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://preference/legacy");
+    const local = await readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://preference/legacy");
+    const remote = await readResource(
+      resourceCtx(TRANSPORT_REACH.remote),
+      "o2b://preference/legacy",
+    );
     expect(local.text).toBe(raw);
     // The whole file - frontmatter included - is what this reader hands
     // back, so the fence wraps the whole delivery.
     expect(remote.text).toBe(fenced(LEGACY_LABEL, raw));
     // The agent-stamped page names its stamp.
-    const agented = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://preference/agented");
+    const agented = await readResource(
+      resourceCtx(TRANSPORT_REACH.remote),
+      "o2b://preference/agented",
+    );
     expect(agented.text).toContain(`<${UNTRUSTED_SOURCE_TAG} origin="${AGENT_LABEL}">`);
     expect(agented.text).toContain(FENCE_CLOSE);
   });
 
-  test("o2b://preferences/active and o2b://lessons fence at remote, bytes at local", () => {
+  test("o2b://preferences/active and o2b://lessons fence at remote, bytes at local", async () => {
     // The stored text each digest quotes: the active digest lists the
     // preference principles; the lessons corpus carries the dead-end's
     // approach (a bare confirmed preference is not a lesson until apply
@@ -238,23 +244,23 @@ describe("o2b:// resource readers", () => {
       "o2b://lessons": DEAD_END_APPROACH,
     };
     for (const uri of ["o2b://preferences/active", "o2b://lessons"] as const) {
-      const local = readResource(resourceCtx(TRANSPORT_REACH.local), uri);
-      const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), uri);
+      const local = await readResource(resourceCtx(TRANSPORT_REACH.local), uri);
+      const remote = await readResource(resourceCtx(TRANSPORT_REACH.remote), uri);
       expect(local.text).not.toContain(`<${UNTRUSTED_SOURCE_TAG}`);
       expect(local.text).toContain(stored[uri]!);
       expectClosedFenceSpan(remote.text, LEGACY_LABEL, stored[uri]!);
     }
   });
 
-  test("o2b://topic/{slug} fences at remote naming the topic's rule", () => {
-    const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://topic/agented");
-    const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://topic/agented");
+  test("o2b://topic/{slug} fences at remote naming the topic's rule", async () => {
+    const local = await readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://topic/agented");
+    const remote = await readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://topic/agented");
     expect(local.text).toContain(PRINCIPLE);
     expect(local.text).not.toContain(`<${UNTRUSTED_SOURCE_TAG}`);
     expectClosedFenceSpan(remote.text, AGENT_LABEL, PRINCIPLE);
   });
 
-  test("the objection block is shaped at the counter-signal's own page, not the preference's", () => {
+  test("the objection block is shaped at the counter-signal's own page, not the preference's", async () => {
     // The one plain treatment: an operator-authored preference. Against
     // it, an agent-authored negative counter-signal from its own page.
     writePreference(
@@ -295,11 +301,17 @@ describe("o2b:// resource readers", () => {
       { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
     );
 
-    const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://topic/cliobjection");
+    const local = await readResource(
+      resourceCtx(TRANSPORT_REACH.local),
+      "o2b://topic/cliobjection",
+    );
     expect(local.text).toContain(OBJECTION_PRINCIPLE);
     expect(local.text).not.toContain(`<${UNTRUSTED_SOURCE_TAG}`);
 
-    const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://topic/cliobjection");
+    const remote = await readResource(
+      resourceCtx(TRANSPORT_REACH.remote),
+      "o2b://topic/cliobjection",
+    );
     // The cli-authored body ships plain: no fence names it.
     expect(remote.text).toContain("Current preference");
     expect(remote.text).not.toContain(AGENT_LABEL);
@@ -312,14 +324,17 @@ describe("o2b:// resource readers", () => {
     expectClosedFenceSpan(remote.text, LEGACY_LABEL, objectionLine);
   });
 
-  test("a withheld backlinks target answers exactly like an absent one", () => {
+  test("a withheld backlinks target answers exactly like an absent one", async () => {
     // The target exists and is stamped, but the remote caller may not
     // read it: the empty-document answer must carry the same unverified
     // label an absent target gets, or the fence's origin attribute
     // discloses that the page exists and what stamps it.
     stamp("Brain/preferences/pref-agented.md", `visibility: [${REMOTE_DENY_VISIBILITY_TOKEN}]\n`);
-    const absent = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://backlinks/pref-legacy");
-    const withheld = readResource(
+    const absent = await readResource(
+      resourceCtx(TRANSPORT_REACH.remote),
+      "o2b://backlinks/pref-legacy",
+    );
+    const withheld = await readResource(
       resourceCtx(TRANSPORT_REACH.remote),
       "o2b://backlinks/pref-agented",
     );
@@ -332,8 +347,11 @@ describe("o2b:// resource readers", () => {
     expect(absent.text.replace("pref-legacy", "pref-agented")).toBe(withheld.text);
   });
 
-  test("o2b://backlinks/{id} fences at remote; the status and log readers stay raw", () => {
-    const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://backlinks/pref-legacy");
+  test("o2b://backlinks/{id} fences at remote; the status and log readers stay raw", async () => {
+    const remote = await readResource(
+      resourceCtx(TRANSPORT_REACH.remote),
+      "o2b://backlinks/pref-legacy",
+    );
     // The rendered document carries no stored-record body (this fixture's
     // target has no inbound references), so the span shape is pinned
     // structurally: exactly one closed fence, closing at the end.
@@ -344,12 +362,12 @@ describe("o2b:// resource readers", () => {
     expect(remote.text.indexOf(FENCE_CLOSE)).toBe(remote.text.lastIndexOf(FENCE_CLOSE));
     expect(remote.text.trimEnd().endsWith(FENCE_CLOSE)).toBe(true);
     for (const uri of ["o2b://status", "o2b://log/2026-05-04"] as const) {
-      const out = readResource(resourceCtx(TRANSPORT_REACH.remote), uri);
+      const out = await readResource(resourceCtx(TRANSPORT_REACH.remote), uri);
       expect(out.text).not.toContain(`<${UNTRUSTED_SOURCE_TAG}`);
     }
   });
 
-  test("o2b://digest/latest fences the same stored principles the active reader fences", () => {
+  test("o2b://digest/latest fences the same stored principles the active reader fences", async () => {
     // The digest renders the current day's changes, so the fixture
     // records the preference today: the digest then quotes the stored
     // principle the same way o2b://preferences/active does, and one
@@ -377,8 +395,8 @@ describe("o2b:// resource readers", () => {
         configPath: defaultConfigPath(),
       },
     );
-    const local = readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://digest/latest");
-    const remote = readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://digest/latest");
+    const local = await readResource(resourceCtx(TRANSPORT_REACH.local), "o2b://digest/latest");
+    const remote = await readResource(resourceCtx(TRANSPORT_REACH.remote), "o2b://digest/latest");
     expect(local.text).toContain(FRESH_PRINCIPLE);
     expect(local.text).not.toContain(`<${UNTRUSTED_SOURCE_TAG}`);
     // The render is the system's own voice quoting stored text, named

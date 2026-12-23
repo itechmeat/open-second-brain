@@ -15,10 +15,11 @@ import { bootstrapBrain } from "../../src/core/install/init.ts";
 import { REVIEW_LANE } from "../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
-import { NOTE_REFRESH_OPERATIONS } from "../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../src/core/search/post-write-refresh.ts";
 import { NOTE_LIFECYCLE_EFFECTS, SNAPSHOT_GATE } from "../helpers/destructive-effects.ts";
 import { testRulePolicy as policy, testViewGuard } from "../helpers/rule-policy.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 setDefaultTimeout(60_000);
 
@@ -136,7 +137,7 @@ const move = (
       ...io(p),
       ...input,
       action: "rename",
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       refreshSpawn: async () => {},
       protectToOwner: restrictToOwner,
     },

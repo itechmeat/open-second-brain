@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline/promises";
+import { searchConfigOperations } from "./helpers.ts";
 import { posix, resolve, win32 } from "node:path";
 
 import { configuredVaultKey, defaultConfigPath, discoverConfig } from "../core/config.ts";
@@ -537,10 +538,25 @@ export async function cmdSetup(argv: string[], hive: SetupHive): Promise<number>
   }
 
   if (wrote) {
-    const selftest = await runDoctorSelftest({
-      protectToOwner: restrictToOwner,
-      platformDirsEnv: processDirsEnv(),
-    });
+    // Everything is written by now: a load that fails is a failed step of
+    // the report, never the loss of the report.
+    let selftest: Pick<Awaited<ReturnType<typeof runDoctorSelftest>>, "ok"> & {
+      readonly stages: ReadonlyArray<{
+        readonly name: string;
+        readonly ok: boolean;
+        readonly message: string;
+      }>;
+    };
+    try {
+      selftest = await runDoctorSelftest({
+        protectToOwner: restrictToOwner,
+        platformDirsEnv: processDirsEnv(),
+        searchOperations: await searchConfigOperations(defaultConfigPath()),
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      selftest = { ok: false, stages: [{ name: "load", ok: false, message }] };
+    }
     const failedStages = selftest.stages
       .filter((stage) => !stage.ok)
       .map((stage) => `${stage.name}: ${stage.message}`);

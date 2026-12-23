@@ -166,17 +166,19 @@ function normalise(f: Fixture, text: string): string {
   return out.replace(STAMP_RE, "<T>");
 }
 
-function read(f: Fixture, reach: TransportReach): string {
-  return readResource(
-    { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
-    ACTIVE_URI,
+async function read(f: Fixture, reach: TransportReach): Promise<string> {
+  return (
+    await readResource(
+      { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
+      ACTIVE_URI,
+    )
   ).text;
 }
 
 describe("the active digest resource over a stale file", () => {
-  test("answers identically at remote reach with and without a reserved record", () => {
-    const withheld = normalise(...pair(true));
-    const absent = normalise(...pair(false));
+  test("answers identically at remote reach with and without a reserved record", async () => {
+    const withheld = normalise(...(await pair(true)));
+    const absent = normalise(...(await pair(false)));
     expect(withheld).not.toContain(MARKER);
     expect(absent).toContain(LATE_PRINCIPLE);
     expect(absent).toContain("## Confirmed (2)");
@@ -186,25 +188,25 @@ describe("the active digest resource over a stale file", () => {
   });
 
   for (const withPrivate of [true, false]) {
-    test(`a remote read is the render stamped with the file's generated_at (reserved record: ${withPrivate})`, () => {
+    test(`a remote read is the render stamped with the file's generated_at (reserved record: ${withPrivate})`, async () => {
       const f = staleFixture(withPrivate);
       const stamp = GENERATED_AT_RE.exec(readFileSync(brainActivePath(f.vault), "utf8"))![1]!;
-      const remote = read(f, TRANSPORT_REACH.remote);
+      const remote = await read(f, TRANSPORT_REACH.remote);
       expect(remote).toContain(`generated_at: ${stamp}`);
       expect(remote).toContain(LATE_PRINCIPLE);
     });
   }
 
-  test("a local read is still the file's own bytes and names the reserved principle", () => {
+  test("a local read is still the file's own bytes and names the reserved principle", async () => {
     const f = staleFixture(true);
-    const local = read(f, TRANSPORT_REACH.local);
+    const local = await read(f, TRANSPORT_REACH.local);
     expect(local).toBe(readFileSync(brainActivePath(f.vault), "utf8"));
     expect(local).toContain(MARKER);
     expect(local).not.toContain(LATE_PRINCIPLE);
   });
 });
 
-function pair(withPrivate: boolean): [Fixture, string] {
+async function pair(withPrivate: boolean): Promise<[Fixture, string]> {
   const f = staleFixture(withPrivate);
-  return [f, read(f, TRANSPORT_REACH.remote)];
+  return [f, await read(f, TRANSPORT_REACH.remote)];
 }

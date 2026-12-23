@@ -52,7 +52,8 @@ import { useUnshardedLegacyLog } from "../../../helpers/device-id.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 // The legacy day log and ledgers are read under their un-sharded names.
 useUnshardedLegacyLog();
@@ -90,6 +91,7 @@ function append(count: number): void {
 
 function fixtureContext(now: Date): DoctorCheckContext {
   return {
+    searchOperations,
     policy: testRulePolicy,
     readIndexStamp: attestationIndexStamp,
     protectToOwner: restrictToOwner,

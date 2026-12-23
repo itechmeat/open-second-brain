@@ -47,6 +47,7 @@ import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtu
 import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { embeddingPhase } from "../../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -268,10 +269,15 @@ test("an index whose vector-less chunks are all held reports none pending and no
   {
     const store = await Store.open(heldWindow, { mode: "write" });
     try {
-      await runEmbeddingPhase(store, heldWindow, {
-        embeddingsComputed: 0,
-        embeddingsRetries: 0,
-      });
+      await runEmbeddingPhase(
+        store,
+        heldWindow,
+        {
+          embeddingsComputed: 0,
+          embeddingsRetries: 0,
+        },
+        embeddingPhase,
+      );
     } finally {
       await store.close();
     }

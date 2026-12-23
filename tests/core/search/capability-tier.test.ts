@@ -36,8 +36,8 @@ import {
   SEMANTIC_CAPABILITY_TIER,
   semanticCapabilityIsBlocked,
   semanticCapabilityLabel,
-  SEMANTIC_VECTOR_CODE,
 } from "../../../src/core/search/capability-tier.ts";
+import { SEMANTIC_VECTOR_CODE } from "../../../src/core/search/vocabulary.ts";
 import {
   providerProducesVectors,
   type EmbeddingProvider,
@@ -57,6 +57,7 @@ import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** An endpoint nothing listens on; used where no call may be made. */
 const REFUSED_ENDPOINT = "http://127.0.0.1:9";
@@ -260,6 +261,7 @@ describe("the four sites agree with the resolver", () => {
       for (const c of cases) {
         writeFileSync(configPath, `vault: "${tmp}"\n${c.body}`);
         const verdict = await probeEmbeddingProvider({
+          searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           vault: tmp,
@@ -416,6 +418,7 @@ describe("the capability predicate replaces the name sentinel", () => {
       const result = await detectSemanticDedup(
         prefVault,
         {
+          searchOperations,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
           provider,

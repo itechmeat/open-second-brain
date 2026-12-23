@@ -5,7 +5,7 @@
  * index.
  */
 
-import { expandHit, SearchError } from "../../../core/search/search-config.ts";
+import { SearchError } from "../../../core/search/index.ts";
 import {
   CliError,
   flagBoolean,
@@ -41,7 +41,7 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
       throw new CliError("--raw-limit must be a positive integer");
     }
   }
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
   const cursor = flagString(flags, "cursor");
   const agentScope = flagString(flags, "agent-scope");
   const visibility = flags["visibility"] as string[] | undefined;
@@ -50,6 +50,11 @@ export async function cmdSearchExpand(argv: ReadonlyArray<string>): Promise<numb
   const sessionScope = flagString(flags, "session-scope");
   const projectScope = flagString(flags, "project-scope");
   let result;
+  const { expandHit } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .expansion();
   try {
     result = await expandHit(cfg, {
       chunkId,

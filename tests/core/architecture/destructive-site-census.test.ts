@@ -169,6 +169,8 @@ const OVERWRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicCopyFileSync",
   "atomicWriteText",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
 ]);
 
 /**

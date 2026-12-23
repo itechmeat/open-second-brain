@@ -73,7 +73,8 @@ import { wordsOutsideLatin } from "../../helpers/unicode-samples.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // U+2018/U+2019 SINGLE, U+201C/U+201D DOUBLE, U+00AB/U+00BB GUILLEMET.
 const SINGLE_TYPO = "use-‘strict’";
@@ -344,6 +345,7 @@ describe("o2b brain doctor can find the pair the warning names", () => {
     const report = runDoctor(
       vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),

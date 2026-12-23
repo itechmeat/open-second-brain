@@ -16,6 +16,7 @@
  */
 
 import { beginsWithDreamSessionLine, insideDreamSession } from "../dream/queue/dream-session.ts";
+import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
 import { recordOriginOf } from "./record-origin.ts";
@@ -38,8 +39,6 @@ import type { NotesMarkersGroup } from "./notes/index.ts";
 import { FACT_ROUTE_HOST, writeSignal } from "../rules/signal.ts";
 import { isoDate, isoSecond } from "./time.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { clearSessionFocus, sessionFocusPath } from "../search/session-focus.ts";
 import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
 import type { HandoffNoteResult } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
@@ -61,7 +60,11 @@ import { type DegradationNotice, formatDegradationNotice } from "../integrity/in
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
 import type { OwnerProtection } from "./secrets/owner-protection.ts";
-import { requirePolicyOperations, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+  MissingOperationError,
+} from "../paths/index.ts";
 
 /** The marker operations of the notes module a capture reads from its caller. */
 export type CaptureMarkersPort = Pick<
@@ -84,7 +87,11 @@ export interface CaptureSessionLifecycleOptions {
    */
   readonly configPath: string;
   readonly env: Readonly<Record<string, string | undefined>>;
+  /** The setting and rule page reads the anticipatory cache stamps its bundle with. */
+  readonly stampReads: PackStampReads;
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The warning sink of the caller for the permissions document read. */
   readonly warn?: ((path: string, field: string, message: string) => void) | undefined;
@@ -309,6 +316,23 @@ export async function captureSessionLifecycleEvent(
 ): Promise<CaptureSessionLifecycleResult> {
   // The capture steps below are fail-soft: a missing operation refuses the call instead.
   requirePolicyOperations(opts?.policy, CAPTURE_POLICY_MEMBERS, "captureSessionLifecycleEvent");
+  const {
+    PACK_STAMP_READ_MEMBERS,
+    SEARCH_CONFIG_MEMBERS,
+    resolveSearchConfig,
+    sessionFocusPath,
+    clearSessionFocus,
+  } = await (
+    await import("../search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "focus", "packStamp");
+  requirePolicyOperations(opts.stampReads, PACK_STAMP_READ_MEMBERS, "captureSessionLifecycleEvent");
+  requirePolicyOperations(
+    opts.searchOperations,
+    SEARCH_CONFIG_MEMBERS.always,
+    "captureSessionLifecycleEvent",
+  );
   const now = opts.now ?? new Date();
   const normalized = normalizePayload(payload);
   // The dedup index is a walk of every `Brain/inbox/sig-*.md` (a read and
@@ -570,6 +594,7 @@ export async function captureSessionLifecycleEvent(
         configPath: opts.configPath,
         vault,
         protectToOwner: opts.protectToOwner,
+        searchOperations: opts.searchOperations,
         platformDirsEnv: opts.platformDirsEnv,
       });
       // Clear by file presence, not by activity: an already-expired
@@ -578,7 +603,8 @@ export async function captureSessionLifecycleEvent(
         clearSessionFocus(searchConfig, normalized.sessionId);
         focusCleared = true;
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       // ignore - lifecycle capture must survive a broken search config
     }
   }
@@ -685,17 +711,20 @@ export async function captureSessionLifecycleEvent(
         now,
       };
       if (opts.deferAnticipatoryRefresh === undefined || !opts.deferAnticipatoryRefresh(request)) {
-        refreshAnticipatoryCache(
+        await refreshAnticipatoryCache(
           vault,
           {
             ...request,
+            stampReads: opts.stampReads,
+            searchOperations: opts.searchOperations,
             protectToOwner: opts.protectToOwner,
             platformDirsEnv: opts.platformDirsEnv,
           },
           opts.configPath,
         );
       }
-    } catch {
+    } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       // The cache is an enhancement, never a capture blocker.
     }
   }

@@ -227,7 +227,7 @@ async function resource(f: Fixture, reach: TransportReach): Promise<string> {
   // `brain_context` regenerates the shared file first, so both vaults
   // read a digest of the same generation rules.
   await server(f, TRANSPORT_REACH.local).callTool("brain_context", {});
-  const content = readResource(
+  const content = await readResource(
     { policy: testRulePolicy, vault: f.vault, agentName: "claude", reach },
     ACTIVE_URI,
   );

@@ -40,6 +40,7 @@ export const COMMAND_REGISTRATIONS: ReadonlyArray<CliRegistration> = [
         command("gc", "Remove unreferenced payloads (dry-run by default)", [
           flag("vault", "string"),
           flag("apply", "boolean"),
+          flag("ignore-unread", "string-array"),
           flag("json", "boolean"),
         ]),
       ],

@@ -13,7 +13,7 @@
  * Neither this module nor its bindings is a registry: each one delegates
  * the per-PATH decision to the single place that rule meets the
  * filesystem (`isPathOwnerVisible` / `isPathReadableAtReach`, both in
- * `src/core/search/result-filters.ts`), so a report-shaped surface and a
+ * `src/core/sources/provenance/reach-read.ts`), so a report-shaped surface and a
  * ranked one cannot drift on what "hidden" means - including the
  * unreadable-file verdict, which an empty frontmatter map cannot express.
  *

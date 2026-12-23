@@ -16,12 +16,16 @@
  *
  * Both are grok-native sources (not Claude-compat). `GROK_HOME` overrides the
  * `~/.grok` base dir.
+ *
+ * A `config.toml` is not checked before our tables are added. The built-in
+ * TOML parser refuses files grok loads (a 64-bit integer; a date on the
+ * oldest supported Bun), so its refusal is no proof that the file is broken.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../config.ts";
 import type { InstallTargetId } from "../../runtime/host-facts.ts";
 import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
@@ -95,7 +99,7 @@ function hookTimeoutSeconds(env: InstallEnv): number {
 
 /** Compute the target config.toml + hooks content for the current env/payload. */
 function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
-  const currentToml = readFileOrEmpty(configPath(env));
+  const currentToml = readHostFile(configPath(env));
   const currentHooks = readFileOrEmpty(hooksPath(env));
   // The same host transform `syncState` re-computes from the env alone,
   // so an applied install is in sync with what verification expects.
@@ -195,12 +199,13 @@ export const grokAdapter = {
     if (state.nextToml !== state.currentToml) {
       const cfg = configPath(env);
       if (!existsSync(dirname(cfg))) mkdirSync(dirname(cfg), { recursive: true });
-      atomicWriteFileSync(cfg, state.nextToml);
+      atomicWriteFileSync(cfg, state.nextToml, HOST_FILE_WRITE);
       steps += 1;
     }
     if (state.hooksContent !== state.currentHooks) {
       const hp = hooksPath(env);
       if (!existsSync(dirname(hp))) mkdirSync(dirname(hp), { recursive: true });
+      // The product's own file, not the host's: uninstall deletes it whole.
       atomicWriteFileSync(hp, state.hooksContent);
       steps += 1;
     }
@@ -230,10 +235,10 @@ export const grokAdapter = {
     const skipped: Array<readonly [string, string]> = [];
 
     const cfg = configPath(env);
-    const currentToml = readFileOrEmpty(cfg);
+    const currentToml = readHostFile(cfg);
     if (SERVER_NAMES.some((n) => currentToml.includes(`[mcp_servers.${n}]`))) {
       const next = removeMcpServers(currentToml, [...SERVER_NAMES]).replace(/\s*$/, "") + "\n";
-      if (!opts.dryRun) atomicWriteFileSync(cfg, next === "\n" ? "" : next);
+      if (!opts.dryRun) atomicWriteFileSync(cfg, next === "\n" ? "" : next, HOST_FILE_WRITE);
       removedKeys.push(...SERVER_NAMES);
     }
 

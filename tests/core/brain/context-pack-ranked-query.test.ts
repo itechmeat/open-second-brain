@@ -32,6 +32,7 @@ import { join } from "node:path";
 import { packContext } from "../../../src/core/delivery/context-pack.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 let vault: string;
 
@@ -97,6 +98,7 @@ describe("context pack ranked query mode", () => {
         query: "pricing",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const explicit = packContext(
       vault,
@@ -108,6 +110,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "substring",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(JSON.stringify(explicit)).toBe(JSON.stringify(absent));
     expect(absent.items.map((i) => i.id)).toEqual(["pref-pricing"]);
@@ -125,6 +128,7 @@ describe("context pack ranked query mode", () => {
         query: PRICING_TURN,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items).toEqual([]);
     expect(r.skipped.every((s) => s.reason === "filter-miss")).toBe(true);
@@ -143,6 +147,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.skipped).toEqual([]);
     expect(r.items.map((i) => i.id)).toEqual(["pref-pricing", "pref-deploy", "pref-imports"]);
@@ -169,6 +174,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-deploy", "pref-pricing"]);
   });
@@ -185,6 +191,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const pricingTokens = full.items.find((i) => i.id === "pref-pricing")!.tokens;
     const r = packContext(
@@ -197,6 +204,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(r.items.map((i) => i.id)).toEqual(["pref-pricing"]);
     expect(r.skipped.map((s) => s.reason)).toEqual(["over-budget", "over-budget"]);
@@ -212,6 +220,7 @@ describe("context pack ranked query mode", () => {
         maxTokens: 10_000,
       },
       defaultConfigPath(),
+      searchMembers,
     );
     const ranked = packContext(
       vault,
@@ -222,6 +231,7 @@ describe("context pack ranked query mode", () => {
         queryMode: "ranked",
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(JSON.stringify(ranked)).toBe(JSON.stringify(plain));
   });
@@ -240,6 +250,7 @@ describe("context pack ranked query mode", () => {
         receipt: { trigger: "context_pack", host: "hermes" },
       },
       defaultConfigPath(),
+      searchMembers,
     );
     expect(typeof r.receiptId).toBe("string");
     expect(r.receiptId!.length).toBeGreaterThan(0);

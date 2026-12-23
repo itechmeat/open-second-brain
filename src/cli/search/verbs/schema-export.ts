@@ -27,8 +27,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { deriveSearchInputSchema } from "../../../core/search/search-options-descriptor.ts";
-import type { QueryIntent } from "../../../core/search/types.ts";
+import type { QueryIntent, SearchGroupsOf } from "../../../core/search/index.ts";
 import { info } from "../../output.ts";
 import { CliError, parseFlags } from "../helpers.ts";
 
@@ -121,7 +120,9 @@ export type SearchQueryArtifact = {
  * beside it. Any descriptor row change flows here and is caught by the
  * generator check until `export` re-commits it.
  */
-export function buildSearchQueryArtifact(): SearchQueryArtifact {
+export function buildSearchQueryArtifact({
+  deriveSearchInputSchema,
+}: Pick<SearchGroupsOf<"options">, "deriveSearchInputSchema">): SearchQueryArtifact {
   const served = deriveSearchInputSchema();
   return {
     $schema: DRAFT_2020_12,
@@ -138,8 +139,10 @@ export function buildSearchQueryArtifact(): SearchQueryArtifact {
 }
 
 /** The artifact serialized exactly the way `export` writes it. */
-export function renderSearchQueryArtifact(): string {
-  return `${JSON.stringify(buildSearchQueryArtifact(), null, 2)}\n`;
+export function renderSearchQueryArtifact({
+  deriveSearchInputSchema,
+}: Pick<SearchGroupsOf<"options">, "deriveSearchInputSchema">): string {
+  return `${JSON.stringify(buildSearchQueryArtifact({ deriveSearchInputSchema }), null, 2)}\n`;
 }
 
 function usageError(message: string): CliError {
@@ -173,6 +176,11 @@ function propertySetOf(schema: unknown): string {
  */
 export async function cmdSearchSchema(argv: ReadonlyArray<string>): Promise<number> {
   const sub = argv[0];
+  const { deriveSearchInputSchema } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .options();
   if (sub === "export") {
     const { flags } = parseFlags(argv.slice(1), {
       stdout: { type: "boolean" },
@@ -182,10 +190,14 @@ export async function cmdSearchSchema(argv: ReadonlyArray<string>): Promise<numb
       throw usageError("--json is check's output mode; export takes only --stdout");
     }
     if (flags["stdout"] === true) {
-      process.stdout.write(renderSearchQueryArtifact());
+      process.stdout.write(renderSearchQueryArtifact({ deriveSearchInputSchema }));
       return 0;
     }
-    writeFileSync(SEARCH_QUERY_SCHEMA_PATH, renderSearchQueryArtifact(), "utf8");
+    writeFileSync(
+      SEARCH_QUERY_SCHEMA_PATH,
+      renderSearchQueryArtifact({ deriveSearchInputSchema }),
+      "utf8",
+    );
     info(`search schema: wrote ${SEARCH_QUERY_SCHEMA_PATH}`);
     return 0;
   }
@@ -202,7 +214,9 @@ export async function cmdSearchSchema(argv: ReadonlyArray<string>): Promise<numb
       );
       return 2;
     }
-    const derived: unknown = JSON.parse(JSON.stringify(buildSearchQueryArtifact()));
+    const derived: unknown = JSON.parse(
+      JSON.stringify(buildSearchQueryArtifact({ deriveSearchInputSchema })),
+    );
     if (JSON.stringify(committed) === JSON.stringify(derived)) {
       if (asJson) {
         process.stdout.write(`${JSON.stringify({ ok: true, $id: "brain.search_query.v1" })}\n`);

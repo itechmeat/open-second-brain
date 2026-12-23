@@ -32,6 +32,7 @@ import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /**
  * Shape of a note-write id, as `noteWriteId` spells it (who-wrote-what,
@@ -116,6 +117,7 @@ async function stampIndexStale(): Promise<void> {
   const { LAST_INDEXED_AT_STATE_KEY, Store } = await import("../../src/core/search/store.ts");
   const store = await Store.open(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -215,6 +217,7 @@ describe("brain_update_note - the post-write refresh claim", () => {
     const { acquireWriterLockSync } = await import("../../src/core/search/store/writer-lock.ts");
     const { FRESHEN_PENDING_FILE, readFreshenPending } = await import(FRESHEN_MODULE);
     const dbPath = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -541,6 +544,13 @@ describe("writeBatchErrorToMcp", () => {
     expect(mapped).toBeInstanceOf(MCPError);
     expect(mapped.code).toBe(INTERNAL_ERROR);
     expect(mapped.message).toContain("disk exploded");
+  });
+
+  test("a note another program changed meanwhile is no fault of the arguments", () => {
+    const changed = new WriteBatchError("target_changed", 0, "note changed", {
+      path: "Notes/x.md",
+    });
+    expect(writeBatchErrorToMcp(changed, "brain_update_note").code).toBe(INTERNAL_ERROR);
   });
 
   test("maps a WriteBatchError onto a structured INVALID_PARAMS", () => {

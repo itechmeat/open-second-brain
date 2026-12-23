@@ -60,8 +60,9 @@ import {
 } from "../../../src/core/brain/vault-identity.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 /** Codes whose surface is one of the appliers, per the table. */
 function codesForSurface(surface: string): string[] {
@@ -266,6 +267,7 @@ describe("write-guard placement is identical across the three appliers", () => {
 
     expect(
       applyRepair(vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,
@@ -301,6 +303,7 @@ describe("write-guard placement is identical across the three appliers", () => {
 
     expect(() =>
       applyRepair(vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStamp,

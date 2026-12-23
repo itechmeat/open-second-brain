@@ -24,6 +24,9 @@ export type {
   RulesPreferencePagesGroup,
   RulesPreferencesGroup,
   RulesPrefilterGroup,
+  RulesRetrievalGroup,
+  RulesPinnedReadGroup,
+  RulesRecordReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,
   RulesSubjectsGroup,
@@ -91,7 +94,7 @@ export type {
   OperatorSummaryMaintenance,
 } from "./trust/maintenance-action.ts";
 export type { OperatorDreamSummary, SummaryDoctorPass } from "./trust/operator-summary.ts";
-export type { SearchTrustGateMode } from "./trust/retrieval-gate.ts";
+export type { RankAdjustExclusion, RankAdjustVerdict } from "./trust/rank-verdict.ts";
 export type { RetrievalTrustRefusal } from "./trust/retrieval-receipts.ts";
 export type { IntakeTrust } from "./trust/untrusted-provenance.ts";
 export type { ResolveWriteDispositionOptions, WriteSubject } from "./write-disposition.ts";

@@ -24,16 +24,7 @@
 
 import { basename } from "node:path";
 
-import {
-  CHOICE_MAX_OPTIONS,
-  LABELS_QUESTIONS,
-  advisoryDecisionConfig,
-  advisoryUseActive,
-  decisionModelModeFor,
-  estimateTokens,
-  mayLeaveMachine,
-  runDecision,
-} from "../decision-model/index.ts";
+import { openDecisionModel } from "../decision-model/index.ts";
 import type {
   AdvisoryDecisionOptions,
   DecisionAnswer,
@@ -177,10 +168,14 @@ export async function suggestNoteLabels(
 ): Promise<LabelSuggestResult> {
   const abs = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [meta, body] = parseFrontmatter(abs);
+  const { CHOICE_MAX_OPTIONS, advisoryDecisionConfig, advisoryUseActive } =
+    await openDecisionModel().advisory();
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "labels")) {
     return { available: false, reason: "decision_model_off", path: relPath };
   }
+  const { LABELS_QUESTIONS, decisionModelModeFor, estimateTokens, mayLeaveMachine, runDecision } =
+    await openDecisionModel().groups("config", "questions", "run");
   const mode = decisionModelModeFor(cfg, "labels") as "shadow" | "enforce";
 
   const dimensions = requestedDimensions(opts.pack, opts.dimensions);

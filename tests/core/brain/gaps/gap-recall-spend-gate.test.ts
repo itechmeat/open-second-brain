@@ -25,11 +25,12 @@ import { gapScopedRecallRetriever } from "../../../../src/core/search/gaps/gap-r
 import { brainGapTasksDir } from "../../../../src/core/brain/paths.ts";
 import type { RecallResultSet } from "../../../../src/core/delivery/recall-inject.ts";
 import { atomicWriteFileSync } from "../../../../src/core/fs-atomic.ts";
-import { indexVault, resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import {
   RETRIEVAL_DEGRADATION,
   type RetrievalDegradationCode,
-} from "../../../../src/core/search/retrieval-trail.ts";
+} from "../../../../src/core/search/vocabulary.ts";
 import { writeFrontmatterAtomic } from "../../../../src/core/vault.ts";
 import { FAKE_PROVIDER_KEY } from "../../../helpers/fake-credentials.ts";
 import { startFakeHttp, type FakeHttp } from "../../../helpers/fake-http.ts";
@@ -37,6 +38,7 @@ import { sqliteVecLoadable } from "../../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -69,6 +71,7 @@ beforeEach(async () => {
   if (sqliteVecLoadable()) {
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
         vault,
@@ -94,6 +97,7 @@ test.skipIf(!sqliteVecLoadable())(
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       hostReindexStartInput(),
     )("quarterly ledger", () => true);
     expect(server.callCount()).toBe(before);
@@ -148,6 +152,7 @@ test.skipIf(!sqliteVecLoadable())(
         vault,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         hostReindexStartInput(),
       ),
       {

@@ -35,6 +35,7 @@ import { Store } from "../../../src/core/search/store.ts";
 import { writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { walkScope, searchOperations } from "../../helpers/search-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -76,7 +77,14 @@ function measured(m: LinkRatchetMeasurement): number {
 
 describe("unresolved-after-the-ladder definition", () => {
   test("counts exactly the links the read-time ladder cannot resolve", async () => {
-    const m = await measureVault(vault, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    const m = await measureVault(
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     expect(m.measurable).toBe(true);
     expect(measured(m)).toBe(2);
     if (m.measurable) {
@@ -91,13 +99,22 @@ describe("unresolved-after-the-ladder definition", () => {
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
+      walkScope,
     );
     // `notes/c.md` exists and its basename is unambiguous, so `[[c]]` is
     // a healthy edit - the exact case that made the SQL predicate fire on
     // a vault written in Obsidian-style basename links.
     writeMd(vault, "notes/d.md", "# D\n\nSee [[c]].\n");
-    const after = await measureVault(vault, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    const after = await measureVault(
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     expect(measured(after)).toBe(measured(before));
   });
 
@@ -106,14 +123,23 @@ describe("unresolved-after-the-ladder definition", () => {
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
+      walkScope,
     );
     // Two nested documents named `dup` make `[[dup]]` unresolvable at read
     // time, so it is broken by the same definition the reader applies.
     writeMd(vault, "one/dup.md", "# Dup one\n");
     writeMd(vault, "two/dup.md", "# Dup two\n");
     writeMd(vault, "notes/e.md", "# E\n\nSee [[dup]].\n");
-    const after = await measureVault(vault, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    const after = await measureVault(
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     expect(measured(after)).toBe(measured(before) + 1);
   });
 
@@ -130,6 +156,7 @@ describe("unresolved-after-the-ladder definition", () => {
       join(tmp, "agree.sqlite"),
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
     );
     await indexVault(config, { force: true });
@@ -148,14 +175,28 @@ describe("unresolved-after-the-ladder definition", () => {
   test("a vault with no links measures zero, distinctly from unmeasurable", async () => {
     const clean = join(tmp, "clean");
     writeMd(clean, "solo.md", "# Solo\n\nno links here\n");
-    const m = await measureVault(clean, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    const m = await measureVault(
+      clean,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     expect(m.measurable).toBe(true);
     expect(measured(m)).toBe(0);
   });
 
   test("measuring never writes into the subject vault", async () => {
     const before = Bun.file(join(vault, "notes/a.md")).size;
-    await measureVault(vault, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    await measureVault(
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     expect(Bun.file(join(vault, "notes/a.md")).size).toBe(before);
     // The index run appends a metrics record into `<vault>/Brain/metrics`
     // when it is pointed at the subject directly; the hermetic copy is
@@ -166,12 +207,21 @@ describe("unresolved-after-the-ladder definition", () => {
 
 describe("determinism", () => {
   test("two measurements over an unchanged vault produce the same count", async () => {
-    const first = await measureVault(vault, restrictToOwner, processDirsEnv(), defaultConfigPath());
+    const first = await measureVault(
+      vault,
+      restrictToOwner,
+      processDirsEnv(),
+      searchOperations,
+      defaultConfigPath(),
+      walkScope,
+    );
     const second = await measureVault(
       vault,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
+      walkScope,
     );
     expect(measured(second)).toBe(measured(first));
     expect(second).toEqual(first);
@@ -186,6 +236,7 @@ describe("full-resolution precondition", () => {
       dbPath,
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
     );
     await indexVault(config, { force: true });
@@ -206,6 +257,7 @@ describe("full-resolution precondition", () => {
       join(tmp, "absent.sqlite"),
       restrictToOwner,
       processDirsEnv(),
+      searchOperations,
       defaultConfigPath(),
     );
     const m = await measureFromIndex(config);
@@ -325,7 +377,9 @@ describe("an empty subject is unmeasurable, not clean", () => {
         dir,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         defaultConfigPath(),
+        walkScope,
       );
       expect(measurement.measurable).toBe(false);
       if (!measurement.measurable) {
@@ -351,7 +405,9 @@ describe("an empty subject is unmeasurable, not clean", () => {
         dir,
         restrictToOwner,
         processDirsEnv(),
+        searchOperations,
         defaultConfigPath(),
+        walkScope,
       );
       expect(measurement.measurable).toBe(false);
       if (!measurement.measurable) {

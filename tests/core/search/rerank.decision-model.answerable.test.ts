@@ -32,6 +32,8 @@ import { createTempVault, writeMd } from "../../helpers/search-fixtures.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const KEY_VAR = "O2B_TEST_DECISION_ANSWERABLE_SEARCH_KEY";
 
@@ -74,6 +76,7 @@ function resolve(entries: Record<string, string>): ResolvedSearchConfig {
       .join("\n") + "\n",
   );
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -120,7 +123,9 @@ describe("search surfaces the answerable signal", () => {
         backgroundBuild: hostReindexStartInput(),
       });
       expect(out.decisionModel).toEqual(SIGNAL);
-      expect((jsonForOutcome(out) as Record<string, unknown>)["decision_model"]).toEqual(SIGNAL);
+      expect(
+        (jsonForOutcome(out, searchMembers) as Record<string, unknown>)["decision_model"],
+      ).toEqual(SIGNAL);
       expect((await brainSearch())["decision_model"]).toEqual(SIGNAL);
       // No extra request: the answer rides the one rerank request.
       expect(server.requests).toHaveLength(2);
@@ -137,6 +142,7 @@ describe("search surfaces the answerable signal", () => {
     const baseline = JSON.stringify(
       jsonForOutcome(
         await search(off, { query: "fox", limit: 10, backgroundBuild: hostReindexStartInput() }),
+        searchMembers,
       ),
     );
     const cfg = active("rerank:shadow");
@@ -146,7 +152,7 @@ describe("search surfaces the answerable signal", () => {
       backgroundBuild: hostReindexStartInput(),
     });
     expect(out.decisionModel).toBeUndefined();
-    expect(JSON.stringify(jsonForOutcome(out))).toBe(baseline);
+    expect(JSON.stringify(jsonForOutcome(out, searchMembers))).toBe(baseline);
     expect(Object.keys(server.requests[0]!.body["questions"] as object)).not.toContain(
       "answerable",
     );
@@ -157,6 +163,7 @@ describe("search surfaces the answerable signal", () => {
     const cfg = active("rerank:shadow,answerable:shadow");
     delete process.env[KEY_VAR];
     const inactive = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,
@@ -196,7 +203,9 @@ describe("search surfaces the answerable signal", () => {
       backgroundBuild: hostReindexStartInput(),
     });
     expect(out.decisionModel).toBeUndefined();
-    expect((jsonForOutcome(out) as Record<string, unknown>)["decision_model"]).toBeUndefined();
+    expect(
+      (jsonForOutcome(out, searchMembers) as Record<string, unknown>)["decision_model"],
+    ).toBeUndefined();
     expect(listDecisionModelCalls(vault)[0]!.payload["outcome"]).toBe("http_529");
   });
 

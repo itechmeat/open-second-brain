@@ -19,6 +19,7 @@ import { switchDevice } from "../brain/fixtures/memory-twins.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let env: StoreEnv | undefined;
 afterEach(() => {
@@ -57,6 +58,7 @@ test("a switched machine indexes the vault's notes without the legacy Brain/ tre
   seed(env.vault);
   switchDevice(env);
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,
@@ -86,6 +88,7 @@ test.skipIf(IS_WINDOWS)(
     writeFileSync(join(env.vault, "Other", "kept.md"), "# Kept\n\nKept note.\n");
     symlinkSync(join(env.vault, "Other"), join(env.vault, "OtherLink"));
     const config = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: env.vault,
@@ -104,6 +107,7 @@ test("a vault that never migrated keeps its Brain/ pages in the index", async ()
   env = makeStoreEnv("o2b-legacy-kept-", { dualWrite: false });
   seed(env.vault);
   const config = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: env.vault,

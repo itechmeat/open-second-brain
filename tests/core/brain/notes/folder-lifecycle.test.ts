@@ -19,7 +19,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  * failure doctrine of the file surface.
  */
 
-import { NOTE_REFRESH_OPERATIONS } from "../../../../src/core/search/post-write-refresh.ts";
+import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
@@ -57,6 +57,7 @@ import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -147,7 +148,7 @@ describe("required host inputs", () => {
       note("Projects/Alpha/One.md", "body\n");
       note("Ref.md", "see [[Projects/Alpha/One]]\n");
       const full = {
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -172,7 +173,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -186,7 +187,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -203,7 +204,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -217,7 +218,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -236,7 +237,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -251,7 +252,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -269,7 +270,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -287,7 +288,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -301,7 +302,7 @@ describe("the folder envelope", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -324,7 +325,7 @@ describe("the caller's reach over the folder", () => {
       try {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -353,7 +354,7 @@ describe("the caller's reach over the folder", () => {
       try {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -391,7 +392,7 @@ describe("the caller's reach over the folder", () => {
       try {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -421,7 +422,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -453,7 +454,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -480,7 +481,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -506,7 +507,7 @@ describe("move-folder", () => {
 
     await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -527,7 +528,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -549,7 +550,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -567,7 +568,7 @@ describe("move-folder", () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -587,7 +588,7 @@ describe("move-folder", () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -612,7 +613,7 @@ describe("move-folder", () => {
     try {
       await folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -636,7 +637,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -657,7 +658,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -677,7 +678,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -698,7 +699,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -719,7 +720,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -740,7 +741,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -771,7 +772,7 @@ describe("move-folder", () => {
     try {
       await folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -800,7 +801,7 @@ describe("move-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -818,7 +819,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -841,7 +842,7 @@ describe("move-folder", () => {
     note("Other/Sub/b.md", "beta\n");
     const clean = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -861,7 +862,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -895,7 +896,7 @@ describe("move-folder", () => {
       try {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -946,7 +947,7 @@ describe("move-folder", () => {
       try {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -985,7 +986,7 @@ describe("move-folder", () => {
       try {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1026,7 +1027,7 @@ describe("move-folder", () => {
       try {
         res = await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1061,7 +1062,7 @@ describe("move-folder", () => {
     // own, and the cleanup must not unlink bytes it did not write.
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1096,7 +1097,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1120,7 +1121,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1151,7 +1152,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1182,7 +1183,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1211,7 +1212,7 @@ describe("move-folder", () => {
       await expect(
         folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1232,7 +1233,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1259,7 +1260,7 @@ describe("move-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1285,7 +1286,7 @@ describe("rename-folder", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1309,7 +1310,7 @@ describe("rename-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1328,7 +1329,7 @@ describe("rename-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1347,7 +1348,7 @@ describe("rename-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1360,7 +1361,7 @@ describe("rename-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1381,7 +1382,7 @@ describe("rename-folder", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1407,7 +1408,7 @@ describe("the count guard over the folder move set", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1423,7 +1424,7 @@ describe("the count guard over the folder move set", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1445,7 +1446,7 @@ describe("the count guard over the folder move set", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1466,7 +1467,7 @@ describe("the folder result's evidence tail", () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1490,7 +1491,7 @@ describe("the folder result's evidence tail", () => {
     note("Projects/Old/a.md", "alpha\n");
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1512,7 +1513,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1530,7 +1531,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1556,7 +1557,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1574,7 +1575,7 @@ describe("the file surface keeps refusing folder subjects", () => {
         vault,
         {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1610,7 +1611,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     // The plan already shows the truth: only the folder's OWN note moves.
     const plan = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1624,7 +1625,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1664,7 +1665,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1698,7 +1699,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1730,7 +1731,7 @@ describe("symlinked entries in the move set (judged by real location)", () => {
     // created must be dropped even when it dangles.
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1772,7 +1773,7 @@ describe("the destination's real path and existence", () => {
       try {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1811,7 +1812,7 @@ describe("the destination's real path and existence", () => {
       try {
         await folderLifecycle(vault, {
           refreshSpawn: async () => {},
-          refresh: NOTE_REFRESH_OPERATIONS,
+          refresh: noteRefreshOperations(searchOperations),
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           protectToOwner: restrictToOwner,
@@ -1844,7 +1845,7 @@ describe("the destination's real path and existence", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1874,7 +1875,7 @@ describe("the destination's real path and existence", () => {
     await expect(
       folderLifecycle(vault, {
         refreshSpawn: async () => {},
-        refresh: NOTE_REFRESH_OPERATIONS,
+        refresh: noteRefreshOperations(searchOperations),
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -1912,7 +1913,7 @@ describe("relative links the move leaves dangling (M17)", () => {
     // The plan previews the same judgment from the planned set.
     const plan = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1928,7 +1929,7 @@ describe("relative links the move leaves dangling (M17)", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1963,7 +1964,7 @@ describe("relative links the move leaves dangling (M17)", () => {
 
     const res = await folderLifecycle(vault, {
       refreshSpawn: async () => {},
-      refresh: NOTE_REFRESH_OPERATIONS,
+      refresh: noteRefreshOperations(searchOperations),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
@@ -1976,5 +1977,101 @@ describe("relative links the move leaves dangling (M17)", () => {
 
     expect(res.moved).toHaveLength(2);
     expect(res.danglingRelativeLinks).toEqual([]);
+  });
+});
+
+describe("a page or folder that cannot be read", () => {
+  const input = () => ({
+    refreshSpawn: async () => {},
+    refresh: noteRefreshOperations(searchOperations),
+    policy: testRulePolicy,
+    platformDirsEnv: processDirsEnv(),
+    protectToOwner: restrictToOwner,
+    configPath,
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("is named by the plan, and the apply is refused", async () => {
+    note("Projects/Old.md", "x\n");
+    note("Seen.md", "[[Projects/Old]]\n");
+    note("Page.md", "[[Projects/Old]]\n");
+    note("Closed/Inner.md", "[[Projects/Old]]\n");
+    chmodSync(join(vault, "Page.md"), 0o000);
+    chmodSync(join(vault, "Closed"), 0o000);
+    try {
+      const remove = { ...input(), action: NOTE_LIFECYCLE_ACTION.delete, path: "Projects/Old.md" };
+      const plan = await noteLifecycle(vault, remove, NOTE_LIFECYCLE_EFFECTS);
+      expect(plan.references.inboundFiles).toEqual(["Seen.md"]);
+      expect(plan.references.unreadFiles.map((f) => f.path)).toEqual(["Closed", "Page.md"]);
+
+      const apply = { ...remove, apply: true, confirm: true, expect: 1 };
+      const refusal = { code: "reference_scan_incomplete" };
+      await expect(noteLifecycle(vault, apply, NOTE_LIFECYCLE_EFFECTS)).rejects.toMatchObject(
+        refusal,
+      );
+      const move = {
+        ...input(),
+        action: NOTE_LIFECYCLE_ACTION.moveFolder,
+        path: "Projects",
+        to: "Work",
+        apply: true,
+      };
+      await expect(folderLifecycle(vault, move)).rejects.toMatchObject(refusal);
+
+      // A caller of restricted reach learns that it is refused, and no name.
+      const error = await noteLifecycle(
+        vault,
+        { ...apply, readable: (rel) => rel !== "Page.md" },
+        NOTE_LIFECYCLE_EFFECTS,
+      ).catch((err: Error) => err);
+      expect(error).toBeInstanceOf(NoteLifecycleError);
+      expect((error as Error).message).not.toMatch(/Page|Closed/);
+      expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
+
+      // Readable again, both are counted and the delete goes through.
+      chmodSync(join(vault, "Page.md"), 0o600);
+      chmodSync(join(vault, "Closed"), 0o700);
+      const done = await noteLifecycle(vault, { ...apply, expect: 3 }, NOTE_LIFECYCLE_EFFECTS);
+      expect(done.applied).toBe(true);
+      expect(done.references.unreadFiles).toEqual([]);
+    } finally {
+      chmodSync(join(vault, "Page.md"), 0o600);
+      chmodSync(join(vault, "Closed"), 0o700);
+    }
+  });
+
+  test.skipIf(CHMOD_CANNOT_DENY)("is no obstacle when it holds no link to the note", async () => {
+    note("Projects/Old.md", "x\n");
+    // Listed, but nothing in it can be looked at: only its page counts.
+    note("Shelf/photo.png", "x");
+    // And not a folder the scan passes over.
+    note("Shelf/node_modules/Read.md", "[[Projects/Old]]\n");
+    note("Brain/_brain.yaml", "schema_version: 1\nvault:\n  ignore_paths:\n    - Drafts\n");
+    const remove = {
+      ...input(),
+      action: NOTE_LIFECYCLE_ACTION.delete,
+      path: "Projects/Old.md",
+      apply: true,
+      confirm: true,
+    };
+    // The note's own text cannot be read, and goes with the note.
+    chmodSync(join(vault, "Projects/Old.md"), 0o000);
+    chmodSync(join(vault, "Shelf"), 0o400);
+    try {
+      const plan = await noteLifecycle(vault, { ...remove, apply: false }, NOTE_LIFECYCLE_EFFECTS);
+      expect(plan.references.unreadFiles).toEqual([]);
+      chmodSync(join(vault, "Shelf"), 0o700);
+      note("Shelf/Page.md", "[[Projects/Old]]\n");
+      chmodSync(join(vault, "Shelf"), 0o400);
+      const held = await noteLifecycle(vault, { ...remove, apply: false }, NOTE_LIFECYCLE_EFFECTS);
+      expect(held.references.unreadFiles.map((f) => f.path)).toEqual(["Shelf/Page.md"]);
+      chmodSync(join(vault, "Shelf"), 0o700);
+      rmSync(join(vault, "Shelf/Page.md"));
+      chmodSync(join(vault, "Shelf"), 0o400);
+      const done = await noteLifecycle(vault, { ...remove, expect: 0 }, NOTE_LIFECYCLE_EFFECTS);
+      expect(done.applied).toBe(true);
+      expect(existsSync(join(vault, "Projects/Old.md"))).toBe(false);
+    } finally {
+      chmodSync(join(vault, "Shelf"), 0o700);
+    }
   });
 });

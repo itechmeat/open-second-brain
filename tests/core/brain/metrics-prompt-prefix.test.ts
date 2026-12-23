@@ -29,6 +29,7 @@ import { useUnshardedLegacyLog } from "../../helpers/device-id.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchMembers } from "../../helpers/search-members.ts";
 
 const promptPrefix = await openNotes().promptPrefix();
 
@@ -165,6 +166,7 @@ test("context-pack default path is byte-identical and writes no metric", () => {
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const again = packContext(
     vault,
@@ -175,6 +177,7 @@ test("context-pack default path is byte-identical and writes no metric", () => {
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   expect(again).toEqual(baseline);
   expect(existsSync(metricPath())).toBe(false);
@@ -195,6 +198,7 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
       promptPrefix,
     },
     defaultConfigPath(),
+    searchMembers,
   );
   const withoutGate = packContext(
     vault,
@@ -205,6 +209,7 @@ test("context-pack with the gate on emits a single-call prompt_prefix pass", () 
       query: "T",
     },
     defaultConfigPath(),
+    searchMembers,
   );
   // The report itself is unchanged by the opt-in metric.
   expect(withGate).toEqual(withoutGate);
@@ -229,6 +234,7 @@ test("a pack asked for the metric without one of its operations is refused by na
           promptPrefix: partial,
         },
         defaultConfigPath(),
+        searchMembers,
       );
     expect(pack).toThrow(TypeError);
     expect(pack).toThrow(new RegExp(member));

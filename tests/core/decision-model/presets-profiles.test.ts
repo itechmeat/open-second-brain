@@ -37,6 +37,7 @@ import {
 } from "../../helpers/fake-decision-provider.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 let server: FakeSystemOne;
 beforeAll(async () => {
@@ -537,6 +538,7 @@ describe("check and doctor for the new presets", () => {
           .join("\n") + "\n",
       );
       const verdict = await probeDecisionModel({
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,
@@ -771,6 +773,7 @@ describe("the converse preset", () => {
           .join("\n") + "\n",
       );
       const verdict = await probeDecisionModel({
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         vault: tmp,

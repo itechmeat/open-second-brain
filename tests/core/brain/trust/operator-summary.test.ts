@@ -15,9 +15,10 @@ import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 import { storePagesIn } from "../../../../src/core/rules/memory-pages.ts";
 import { operatorSummaryMaintenance } from "../../../../src/core/upkeep/maintenance/collect.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const mkTemp = tempDirs();
 /**
@@ -89,6 +90,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -131,6 +133,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -173,6 +176,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -198,6 +202,7 @@ describe("buildOperatorSummary - structural envelope", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -229,6 +234,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -263,6 +269,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -292,6 +299,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -319,6 +327,7 @@ describe("buildOperatorSummary - collect_errors (review M10)", () => {
           runDoctor(
             target,
             {
+              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -346,6 +355,7 @@ describe("renderOperatorSummaryMarkdown", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -375,6 +385,7 @@ describe("renderOperatorSummaryMarkdown", () => {
         runDoctor(
           target,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

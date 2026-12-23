@@ -57,6 +57,7 @@ import { writeSource } from "./fixtures/projection.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -176,6 +177,7 @@ const CALLERS: ReadonlyArray<readonly [string, (d: DreamEnv) => Promise<unknown>
         vault: d.e.vault,
         configPath: d.e.configPath,
         searchConfig: resolveSearchConfig({
+          searchOperations,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
           vault: d.e.vault,

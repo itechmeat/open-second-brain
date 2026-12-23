@@ -27,6 +27,7 @@ import { join } from "node:path";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -120,6 +121,7 @@ describe("upgrade on a switched machine", () => {
     const before = managed();
     const beforeTree = digestVaultTree(join(env.vault, "Brain"));
     const result = await ensureVaultCurrent(env.vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: env.configPath,
@@ -149,6 +151,7 @@ describe("upgrade on a switched machine", () => {
     expect(storeOnlyMode({ vault: env.vault, configPath: env.configPath }).storeOnly).toBe(true);
     rmSync(env.storeRoot, { recursive: true, force: true });
     const result = await ensureVaultCurrent(env.vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: env.configPath,
@@ -160,6 +163,7 @@ describe("upgrade on a switched machine", () => {
   test("session-start maintenance of a vault with no legacy tree still runs the index steps", async () => {
     env = makeStoreEnv("o2b-ensure-notree-", { legacyTree: false });
     const result = await ensureVaultCurrent(env.vault, {
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       configPath: env.configPath,

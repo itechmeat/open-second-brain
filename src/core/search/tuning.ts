@@ -41,11 +41,8 @@ import { BLOCKED_TIER_ERROR_CODE, type BlockedCapabilityTier } from "./capabilit
 import { COST_GATE_KEY } from "./embedding-spend.ts";
 import { EMBEDDING_PRICE_MODEL_KEY, EMBEDDING_PRICE_RATE_KEY } from "./embeddings/pricing.ts";
 import { INPUT_WINDOW_TOKENS_KEY } from "./embeddings/presets.ts";
-import {
-  RETRIEVAL_DEGRADATION,
-  semanticLaneMissing,
-  type RetrievalDegradationCode,
-} from "./retrieval-trail.ts";
+import { semanticLaneMissing } from "./retrieval-trail.ts";
+import { RETRIEVAL_DEGRADATION, type RetrievalDegradationCode } from "./vocabulary.ts";
 import {
   applyTunedParameters,
   TUNING_POOL_MULTIPLIERS,

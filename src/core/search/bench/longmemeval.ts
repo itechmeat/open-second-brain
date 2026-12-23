@@ -70,9 +70,6 @@ import {
   type BenchQuestion,
 } from "./types.ts";
 
-/** The suite's registered name in the bench verb's suite registry. */
-export const LONGMEMEVAL_SUITE_NAME = "longmemeval";
-
 /**
  * Provenance of the answer-judging prompts below, stated honestly: they
  * are SELF-WRITTEN in the spirit of the upstream evaluation - its

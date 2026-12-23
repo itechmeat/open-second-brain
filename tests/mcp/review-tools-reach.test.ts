@@ -44,6 +44,7 @@ import {
 } from "../helpers/reach-log-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 const WITHHELD_PREFIX = "zzwithheld-stale";
 const READABLE_SLUG = "public-stale";
@@ -368,6 +369,7 @@ describe("brain_review_candidates retire_siblings answer at the caller's reach",
     process.env[SIBLINGS_FLAG] = "1";
     const f = siblingFixture(false);
     const { dbPath } = resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: f.vault,

@@ -1,4 +1,5 @@
 import { defaultConfigPath } from "../../core/config.ts";
+import { searchConfigOperations } from "../rule-claims-operations.ts";
 /**
  * The preset and anticipatory tools of the pack family (task 3.19):
  * `brain_context_presets`, `brain_pre_compress_pack`,
@@ -162,6 +163,11 @@ export async function toolBrainPreCompressPack(
   const telemetry = telemetryOptionsFromArgs("brain_pre_compress_pack", args, "mcp");
   const agentScope = coerceAgentScope(ctx, args, true);
   const readable = readableAtContextReachOrUndefined(ctx);
+  const { emitRecallTelemetry, recallTelemetryEnvelope } = await (
+    await import("../../core/search/index.ts")
+  )
+    .openSearch()
+    .recallTelemetry();
   const pack = buildPreCompressPack(
     ctx.vault,
     {
@@ -181,6 +187,7 @@ export async function toolBrainPreCompressPack(
       ...(telemetry !== undefined ? { telemetry } : {}),
     },
     defaultConfigPath(),
+    { emitRecallTelemetry, recallTelemetryEnvelope },
   );
   return {
     vault_path: vaultPathField(ctx),
@@ -256,6 +263,9 @@ export async function toolBrainAnticipatoryContext(
   }
   const anticipatoryScope = coerceAgentScope(ctx, args, true);
   const now = new Date();
+  const { packStampOperations } = await import("../rule-claims-operations.ts");
+  const stampReads = await packStampOperations();
+  const searchOperations = await searchConfigOperations(defaultConfigPath());
   // Below local reach the bundle is built for this caller with the same
   // candidate filter `brain_context_pack` applies, and the shared cache is
   // neither read nor written: a cached bundle may hold pages this caller
@@ -266,9 +276,11 @@ export async function toolBrainAnticipatoryContext(
     // A refresh takes the caller's signal exactly as the cached path does;
     // a plain read has no cached signal to reuse here.
     const signal = coerceBool(args, "refresh") === true ? coerceStr(args, "signal_text") : null;
-    const result = buildReaderAnticipatoryContext(
+    const result = await buildReaderAnticipatoryContext(
       ctx.vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,
@@ -284,9 +296,11 @@ export async function toolBrainAnticipatoryContext(
   }
   if (coerceBool(args, "refresh") === true) {
     const signal = coerceStr(args, "signal_text");
-    refreshAnticipatoryCache(
+    await refreshAnticipatoryCache(
       ctx.vault,
       {
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         sessionId,
@@ -299,9 +313,11 @@ export async function toolBrainAnticipatoryContext(
       defaultConfigPath(),
     );
   }
-  const result = readAnticipatoryContext(
+  const result = await readAnticipatoryContext(
     ctx.vault,
     {
+      stampReads,
+      searchOperations,
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
       sessionId,

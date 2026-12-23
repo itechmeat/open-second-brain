@@ -16,9 +16,14 @@ import {
   type IndexBuildProgress,
   type StagingReadTicket,
 } from "../build-progress.ts";
+import { MissingOperationError } from "../../paths/index.ts";
 import { Store } from "../store.ts";
-import { SearchError } from "../types.ts";
-import type { ReindexStartInput, ResolvedSearchConfig, SearchErrorCode } from "../types.ts";
+import {
+  SearchError,
+  type ReindexStartInput,
+  type ResolvedSearchConfig,
+  type SearchErrorCode,
+} from "../types.ts";
 
 export interface OpenReadOptions {
   /**
@@ -125,9 +130,11 @@ async function backgroundBuildTarget(
       configPath,
       protectToOwner: config.ownerProtection,
       platformDirsEnv: config.platformDirsEnv,
+      searchOperations: config.searchOperations,
     });
     return indexShape(child) === indexShape(config) ? { vault: config.vault, configPath } : null;
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
 }
@@ -313,8 +320,9 @@ async function openStagingIndex(
       { ...config, dbPath: stagingIndexPath(config.dbPath) },
       { mode: "read" },
     );
-  } catch {
+  } catch (e) {
     ticket.release();
+    if (e instanceof MissingOperationError) throw e;
     return null;
   }
   try {
@@ -495,6 +503,7 @@ export async function openReadOrSelfHeal(
         // re-inspection skips a pointless write open.
         if (plan.kind === "upgrade-in-place") await heal.upgradeIndexInPlace(config);
       } catch (e) {
+        if (e instanceof MissingOperationError) throw e;
         upgraded = false;
         if (!heal.rebuildRepairsUpgradeFailure(e)) {
           // Another writer holds the index; a rebuild would only queue behind
@@ -520,6 +529,7 @@ export async function openReadOrSelfHeal(
     try {
       await heal.rebuildIndexForSelfHeal(config);
     } catch (e) {
+      if (e instanceof MissingOperationError) throw e;
       healFailure = e instanceof Error ? e.message : String(e);
     }
   }
@@ -527,7 +537,7 @@ export async function openReadOrSelfHeal(
   try {
     return await Store.open(config, { mode: "read" });
   } catch (e) {
-    if (healFailure === null) throw e;
+    if (healFailure === null || e instanceof MissingOperationError) throw e;
     const code: SearchErrorCode = e instanceof SearchError ? e.code : "INDEX_UNREADABLE";
     const symptom = e instanceof Error ? e.message : String(e);
     // Name what was tried: with no rebuild run, only the in-place upgrade.

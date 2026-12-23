@@ -44,7 +44,7 @@ import { canonicalJson } from "../../../../src/core/integrity/digest.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
 import { fakeCredential } from "../../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
-import { attestationIndexStamp } from "../../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
 
 /**
  * Passphrases assembled at runtime so no source line carries a literal

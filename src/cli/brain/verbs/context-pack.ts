@@ -29,7 +29,7 @@ import {
 import { resolveModelContextWindowEnvTokens } from "../../../core/config.ts";
 import { packContext } from "../../../core/delivery/context-pack.ts";
 import { loadBrainConfig } from "../../../core/brain/policy/config-exports.ts";
-import { RECALL_CHANNEL } from "../../../core/search/recall-telemetry.ts";
+import { RECALL_CHANNEL } from "../../../core/audit/gate-telemetry.ts";
 import { brainVerbContext, fail, okJson, parse } from "../helpers.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
@@ -107,6 +107,17 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
   // `<verb> failed: <cause>`.
   let report;
   try {
+    const {
+      sessionFocusIsActive,
+      scoreSessionFocusTarget,
+      buildPackStamp,
+      emitRecallTelemetry,
+      recallTelemetryEnvelope,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("recallTelemetry", "focus", "packStamp");
     report = packContext(
       vault,
       {
@@ -153,6 +164,13 @@ export async function cmdBrainContextPack(argv: string[]): Promise<number> {
           : {}),
       },
       defaultConfigPath(),
+      {
+        sessionFocusIsActive,
+        scoreSessionFocusTarget,
+        buildPackStamp,
+        emitRecallTelemetry,
+        recallTelemetryEnvelope,
+      },
     );
   } catch (exc) {
     return fail(`context-pack failed: ${(exc as Error).message ?? exc}`);

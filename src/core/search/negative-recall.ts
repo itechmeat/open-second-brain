@@ -108,7 +108,7 @@
  */
 
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
-import type { ClaimNode } from "../claims/claim-graph.ts";
+import type { ClaimNode } from "../claims/index.ts";
 import {
   type CoverageReceipt,
   NEGATIVE_RECALL_STATE,

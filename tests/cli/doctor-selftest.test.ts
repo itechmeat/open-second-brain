@@ -39,6 +39,7 @@ import { runCli, type RunResult } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -162,6 +163,7 @@ test("a deliberately broken stage fails with name and fix, and the temp vault is
       : spec,
   );
   const report = await runDoctorSelftest({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     stages,
@@ -207,6 +209,7 @@ test("the harness could not run when temp storage is unavailable", async () => {
 
 test("the concurrent-write stage exercises the writer lock with two writers", async () => {
   const report = await runDoctorSelftest({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
   });

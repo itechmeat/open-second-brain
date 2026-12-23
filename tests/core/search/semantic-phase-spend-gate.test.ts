@@ -36,11 +36,13 @@ import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { indexVault } from "../../../src/core/search/indexer.ts";
 import { runSemanticLane } from "../../../src/core/search/pipeline/semantic-lane.ts";
 import {
-  RETRIEVAL_DEGRADATION,
   describeRetrievalDegradation,
-  RETRIEVAL_DEGRADATION_CODES,
   semanticLaneMissing,
 } from "../../../src/core/search/retrieval-trail.ts";
+import {
+  RETRIEVAL_DEGRADATION,
+  RETRIEVAL_DEGRADATION_CODES,
+} from "../../../src/core/search/vocabulary.ts";
 import { search } from "../../../src/core/search/search.ts";
 import { runSemanticPhase } from "../../../src/core/search/semantic-phase.ts";
 import type { Store } from "../../../src/core/search/store.ts";
@@ -54,6 +56,7 @@ import { sqliteVecLoadable } from "../../helpers/sqlite-vec.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 const MODEL = "fake-model";
 const GATE_USD = 1;
@@ -438,6 +441,7 @@ async function mcpVault(): Promise<string> {
   atomicWriteFileSync(configPath, lines(0));
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

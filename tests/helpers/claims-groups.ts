@@ -49,3 +49,16 @@ export const CLAIMS_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>>
   decomposition: ["./atomic-facts.ts", "./truth/ingest.ts"],
   beliefs: ["./belief-semantic.ts"],
 };
+
+/**
+ * The files of the read groups, which repeat members of the groups above
+ * over fewer files; the door test names the members of each.
+ */
+export const CLAIMS_READ_GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
+  entityReads: [
+    "./entities/registry.ts",
+    "./entities/status-scope.ts",
+    "./entities/canonical.ts",
+    "./entities/person-variants.ts",
+  ],
+};

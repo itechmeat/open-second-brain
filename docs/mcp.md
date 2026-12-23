@@ -446,7 +446,7 @@ through unchanged:
 - the `brain_expire` refusals, sent under their error class names:
   `ExpirationValueError` (the date is not one the server can compare),
   `ExpirationTargetNotFoundError` (no signal or preference has that id)
-  and `InvalidExpirationTargetError` (the id has no addressable shape).
+  and `InvalidExpirationTargetError` (the id has no addressable shape, or its page cannot be changed safely; the message says which).
 
 The canonical list is `TOOL_ERROR_CODES` in `src/mcp/tool-error-codes.ts`.
 

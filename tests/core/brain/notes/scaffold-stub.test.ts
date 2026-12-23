@@ -53,6 +53,7 @@ import {
 } from "../../../../src/core/brain/link-graph/repair-lane.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -107,10 +108,7 @@ describe("listing dangling targets", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     const scan = await listDanglingTargets(
       vault,
-      {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(scan.state).toBe(DANGLING_SCAN.indexMissing);
@@ -122,6 +120,7 @@ describe("listing dangling targets", () => {
   test("refuses a partially-resolved index rather than reporting zero", async () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     const config = resolveSearchConfig({
+      searchOperations,
       configPath: defaultConfigPath(),
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
@@ -133,10 +132,7 @@ describe("listing dangling targets", () => {
     await indexVault(config, { force: false });
     const scan = await listDanglingTargets(
       vault,
-      {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(scan.state).toBe(DANGLING_SCAN.partialResolution);
@@ -147,6 +143,7 @@ describe("listing dangling targets", () => {
     note("Projects/A.md", "[[Projects/Ghost]]\n");
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -156,10 +153,7 @@ describe("listing dangling targets", () => {
     );
     const scan = await listDanglingTargets(
       vault,
-      {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(scan.state).toBe(DANGLING_SCAN.measured);
@@ -176,6 +170,7 @@ describe("listing dangling targets", () => {
     note("Projects/Shared.md", "[[Projects/SharedGhost]]\n");
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -186,10 +181,7 @@ describe("listing dangling targets", () => {
 
     const unscoped = await listDanglingTargets(
       vault,
-      {
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-      },
+      { searchOperations, protectToOwner: restrictToOwner, platformDirsEnv: processDirsEnv() },
       defaultConfigPath(),
     );
     expect(unscoped.targets.map((t) => t.target).toSorted()).toEqual([
@@ -200,6 +192,7 @@ describe("listing dangling targets", () => {
     const scoped = await listDanglingTargets(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ownerScope: "agent-b",
@@ -215,6 +208,7 @@ describe("listing dangling targets", () => {
     const asOwner = await listDanglingTargets(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ownerScope: "agent-a",
@@ -232,6 +226,7 @@ describe("listing dangling targets", () => {
     note("Projects/Shared.md", "[[Projects/Ghost]]\n");
     await indexVault(
       resolveSearchConfig({
+        searchOperations,
         configPath: defaultConfigPath(),
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -243,6 +238,7 @@ describe("listing dangling targets", () => {
     const scoped = await listDanglingTargets(
       vault,
       {
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         ownerScope: "agent-b",

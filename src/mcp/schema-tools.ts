@@ -5,12 +5,12 @@ import type {
   SchemaReportFinding,
   SchemaReportReads,
 } from "../core/claims/index.ts";
+import { searchConfigOperations } from "./rule-claims-operations.ts";
 import { defaultConfigPath } from "../core/config.ts";
 import { permissionWarningSinkFor } from "../core/runtime/permission-warnings.ts";
 import { WriteRefusedError } from "../core/rules/write-disposition.ts";
 import { reachView } from "../core/brain/reach-view.ts";
 import { TRANSPORT_REACH } from "../core/graph/transport-reach.ts";
-import { resolveSearchConfig } from "../core/search/search-config.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { coerceBool, coerceStr } from "./coerce.ts";
@@ -18,7 +18,6 @@ import { MCP_PREVIEW_BUDGET } from "./preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "./tool-contract.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../core/runtime/platform-dirs.ts";
-import { readBlockedRelationRows } from "../core/search/link-constraints.ts";
 import { refuseDocumentDeny } from "../core/rules/write-disposition.ts";
 import { resolveAgentName } from "../core/config.ts";
 import { signalPageRaw, storePagesIn } from "../core/rules/memory-pages.ts";
@@ -122,7 +121,12 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
   >
 > = {
   graph: (ctx, _args, schema) => schema.buildSchemaGraph(ctx.vault),
-  lint: (ctx, _args, schema, reads) => {
+  lint: async (ctx, _args, schema, reads) => {
+    const { readBlockedRelationRows, resolveSearchConfig } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "blockedRelations");
     const lint = schema.buildSchemaLint(
       ctx.vault,
       {
@@ -133,6 +137,7 @@ const SCHEMA_INSPECT_VIEWS: Readonly<
           platformDirsEnv: processDirsEnv(),
           vault: ctx.vault,
           configPath: ctx.configPath ?? defaultConfigPath(),
+          searchOperations: await searchConfigOperations(ctx.configPath ?? defaultConfigPath()),
         }).dbPath,
       },
       defaultConfigPath(),

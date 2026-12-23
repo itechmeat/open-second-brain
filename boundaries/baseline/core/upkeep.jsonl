@@ -66,10 +66,12 @@
 {"rule":"D1","file":"src/core/upkeep/storage/gate-config.ts","target":"src/core/brain/policy/load.ts"}
 {"rule":"D1","file":"src/core/upkeep/storage/gate-config.ts","target":"src/core/brain/policy/settings-source.ts"}
 {"rule":"D1","file":"src/core/upkeep/storage/report.ts","target":"src/core/brain/policy/config-exports.ts"}
+{"rule":"D1","file":"src/core/upkeep/storage/usage.ts","target":"src/core/search/paths.ts"}
 {"rule":"D1","file":"src/core/upkeep/vitals.ts","target":"src/core/rules/memory-page-records.ts"}
 {"rule":"D1","file":"src/core/upkeep/vitals.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/upkeep/vitals.ts","target":"src/core/rules/preference.ts"}
 {"rule":"D1","file":"src/core/upkeep/watchdog.ts","target":"src/core/brain/policy/load.ts"}
+{"rule":"D1","file":"src/core/upkeep/watchdog.ts","target":"src/core/search/paths.ts"}
 {"rule":"R4","file":"src/core/upkeep/maintenance/lane-tasks.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/upkeep/maintenance/reindex-task.ts","target":"src/core/brain/time.ts"}
 {"rule":"R4","file":"src/core/upkeep/stale-dependency.ts","target":"src/core/brain/time.ts"}

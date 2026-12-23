@@ -43,7 +43,12 @@ import {
   priceSpendPlan,
 } from "../embedding-spend.ts";
 import { makeProvider } from "../embeddings/provider.ts";
-import { indexVault, runEmbeddingPhase, type EmbeddingPhaseTally } from "../indexer.ts";
+import {
+  indexVault,
+  embeddingPhaseOperations,
+  runEmbeddingPhase,
+  type EmbeddingPhaseTally,
+} from "../indexer.ts";
 import { Store } from "../store.ts";
 import type { ResolvedSearchConfig } from "../types.ts";
 import type { BenchEmbeddingReceipt } from "./types.ts";
@@ -180,7 +185,7 @@ function writeVectorCache(runsDir: string, entries: Record<string, ReadonlyArray
 function storedEmbeddingModel(config: ResolvedSearchConfig): string | null {
   return (
     config.semantic.model ??
-    makeProvider({ ...config.semantic, configPath: config.configPath }).model
+    makeProvider({ ...config.semantic, configPath: config.configPath ?? null }).model
   );
 }
 
@@ -214,7 +219,7 @@ export async function embedBenchVaultIndex(opts: {
       "bench embedding: no embedding model is stored on the index; the capability path needs an indexed model to key vectors",
     );
   }
-  const provider = makeProvider({ ...config.semantic, configPath: config.configPath });
+  const provider = makeProvider({ ...config.semantic, configPath: config.configPath ?? null });
   const signature = benchEmbeddingSignature(
     config.semantic.provider,
     model,
@@ -292,7 +297,7 @@ export async function embedBenchVaultIndex(opts: {
     if (misses.length > 0) {
       // Only the misses are spend, and the phase prices and gates that
       // census itself - the verdict acted on is always the phase's own.
-      await runEmbeddingPhase(store, config, tally, {
+      await runEmbeddingPhase(store, config, tally, await embeddingPhaseOperations(), {
         plan: priceSpendPlan(
           misses.map((miss) => ({ chunkId: miss.chunkId, content: miss.content })),
           config,

@@ -135,6 +135,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
   "core/text": {
     values: [
       "fencedLineMask",
+      "endsInsideOpenFence",
+      "closedFencedSpans",
       "nearestName",
       "normalizeCitationName",
       "normalizeForDedup",
@@ -363,6 +365,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "describeBaseDir",
       "isWindows",
       "noVaultRootFrom",
+      "MissingOperationError",
+      "requireOperationFacts",
       "requireOwnerProtection",
       "requirePlatformDirsEnv",
       "requirePolicyOperations",

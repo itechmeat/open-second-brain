@@ -746,6 +746,7 @@ brain payload gc
   summary Remove unreferenced payloads (dry-run by default)
   flag --vault string
   flag --apply boolean
+  flag --ignore-unread string-array
   flag --json boolean
 brain bench
   summary Memory quality benchmark over a disposable fixture vault

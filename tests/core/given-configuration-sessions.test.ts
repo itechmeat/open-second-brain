@@ -19,6 +19,7 @@ import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
 import { SYNTHESIS_TOOLS } from "../../src/mcp/brain/synthesis-tools.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
+import { searchOperations, stampReads } from "../helpers/search-ports.ts";
 import {
   anyFileHolding,
   brainEntries,
@@ -48,6 +49,8 @@ describe("the lineage of a captured session", () => {
       { hook_event_name: "UserPromptSubmit", session_id: sessionId, cwd, prompt: "hi", ...more },
       {
         policy: testRulePolicy,
+        stampReads,
+        searchOperations,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         configPath: b.given.configPath,

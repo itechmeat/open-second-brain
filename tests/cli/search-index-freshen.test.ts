@@ -19,6 +19,8 @@ import {
   readFreshenState,
 } from "../../src/core/search/freshen.ts";
 import { acquireWriterLockSync } from "../../src/core/search/store/writer-lock.ts";
+import { homeEnv } from "../helpers/platform.ts";
+import { runWithRefusedLoad } from "../helpers/refused-search-load.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -209,4 +211,17 @@ test("a completed run clears a marker its scan covered and keeps one it cannot h
   const second = await freshenRun();
   expect(second.returncode).toBe(0);
   expect(readFreshenPending(derived)).not.toBeNull();
+});
+
+test("a run whose indexer cannot be loaded records the failure and releases the claim", async () => {
+  const token = claimFreshen(derived, Date.now());
+  expect(token).toBeString();
+  const args = ["search", "index", "--freshen", token!];
+  const result = await runWithRefusedLoad("src/cli/main.ts", args, ["index"], {
+    cwd: tmp,
+    env: { ...homeEnv(tmp), HOME: tmp, ...env() },
+  });
+  expect(result.exitCode).toBe(1);
+  expect(readFreshenState(derived).lastOutcome).toBe("failed");
+  expect(existsSync(join(derived, FRESHEN_CLAIM_FILE))).toBe(false);
 });

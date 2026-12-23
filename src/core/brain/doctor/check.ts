@@ -10,6 +10,7 @@
  */
 
 import type { TransportReach } from "../../graph/transport-reach.ts";
+import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
 import type { MarkdownNeutralizeMode, MarkerGrammarPort } from "../text/neutralize-markdown.ts";
 import type { BrainConfig, DoctorIssue } from "../types.ts";
@@ -108,6 +109,8 @@ export interface DoctorCheckContext {
    * make, supplied by host or entry code through the pass options.
    */
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   /** Platform directories of the host, for the attestation record check. */
   readonly platformDirsEnv: PlatformDirsEnv;
   /** The search index stamp read, for the attestation verify recompute. */

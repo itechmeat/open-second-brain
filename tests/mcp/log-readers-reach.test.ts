@@ -22,7 +22,8 @@ import { join } from "node:path";
 
 import { BRAIN_LOG_EVENT_KIND } from "../../src/core/brain/types.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/graph/transport-reach.ts";
-import { indexVault, resolveSearchConfig } from "../../src/core/search/search-config.ts";
+import { indexVault } from "../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../src/core/search/search-config.ts";
 import {
   buildReachLogFixture,
   maskVolatile,
@@ -34,6 +35,7 @@ import {
 } from "../helpers/reach-log-fixture.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../helpers/search-ports.ts";
 
 /** Relative ages ("1h ago") and durations, which tick between the two builds. */
 const AGE_RE = /\b\d+(?:ms|s|m|h|d)\b/g;
@@ -88,6 +90,7 @@ async function abRow(
 async function indexed(f: Fixture): Promise<void> {
   await indexVault(
     resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault: f.vault,

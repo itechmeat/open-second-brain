@@ -26,6 +26,7 @@ import { MAINTENANCE_CUSTOM_TASKS_ENV, defaultConfigPath } from "../../../../src
 import { resolveSearchConfig } from "../../../../src/core/search/search-config.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
 
 const NOW = new Date("2026-06-05T03:30:00Z");
 
@@ -64,6 +65,7 @@ function build(calls: LaneTask[] = [], signal?: AbortSignal) {
     vault,
     configPath,
     searchConfig: resolveSearchConfig({
+      searchOperations,
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),
       vault,

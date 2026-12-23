@@ -36,7 +36,8 @@ import {
 } from "../../../src/core/search/indexer.ts";
 import { planEmbeddingSpend } from "../../../src/core/search/embedding-spend.ts";
 import { planVectorBackfill } from "../../../src/core/search/vector-backfill.ts";
-import { indexVault, resolveSearchConfig } from "../../../src/core/search/search-config.ts";
+import { indexVault } from "../../../src/core/search/indexer.ts";
+import { resolveSearchConfig } from "../../../src/core/search/search-config.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import {
   resolveEmbeddingPrice,
@@ -53,6 +54,7 @@ import { startFakeHttp, type FakeHttp } from "../../helpers/fake-http.ts";
 import { FAKE_PROVIDER_KEY } from "../../helpers/fake-credentials.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { embeddingPhase, searchOperations } from "../../helpers/search-ports.ts";
 
 /** The builtin quote of the table model the gate fixtures price against. */
 const TABLE_QUOTE: KnownPriceQuote = (() => {
@@ -86,6 +88,7 @@ function configWith(embedding: Record<string, string>): ResolvedSearchConfig {
       "\n",
   );
   return resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault,
@@ -240,7 +243,7 @@ test("the phase records its own gate result on the tally, at the resolved model"
   const store = await openSeeded(config, contents);
   const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
     expect(tally.embeddingsComputed).toBe(2);
     expect(tally.spend).toEqual({
       model: LOCAL_EMBEDDING_MODEL,
@@ -270,7 +273,7 @@ test("a local receipt names the priced model while vectors keep the configured s
   const store = await openSeeded(config, ["alpha beta gamma"]);
   const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
   } finally {
     await store.close();
   }
@@ -292,7 +295,7 @@ test("nothing pending: the phase runs, embeds nothing, and records no receipt", 
   const store = await Store.open(config, { mode: "write" });
   const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
   try {
-    await runEmbeddingPhase(store, config, tally, {});
+    await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
     expect(tally.embeddingsComputed).toBe(0);
     expect(tally.spend).toBeUndefined();
   } finally {
@@ -319,14 +322,16 @@ test("a positive gate refuses unforced and records nothing; forced records the b
     try {
       // Unforced: refused before any provider contact, nothing recorded.
       const refused: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      await expect(runEmbeddingPhase(store, gateConfig, refused, {})).rejects.toThrow(SearchError);
+      await expect(
+        runEmbeddingPhase(store, gateConfig, refused, embeddingPhase, {}),
+      ).rejects.toThrow(SearchError);
       expect(refused.spend).toBeUndefined();
       expect(refused.embeddingsComputed).toBe(0);
       expect(server.callCount()).toBe(0);
 
       // Forced: the bypass is real provider spend and the receipt says so.
       const forced: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      await runEmbeddingPhase(store, gateConfig, forced, { forceCost: true });
+      await runEmbeddingPhase(store, gateConfig, forced, embeddingPhase, { forceCost: true });
       expect(forced.embeddingsComputed).toBe(1);
       expect(forced.spend?.forced).toBe(true);
       expect(forced.spend?.model).toBe("text-embedding-3-small");
@@ -356,7 +361,7 @@ test("--force-cost under the cap is not recorded as forced", async () => {
     const store = await openSeeded(config, ["a short chunk well under the cap"]);
     try {
       const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      await runEmbeddingPhase(store, config, tally, { forceCost: true });
+      await runEmbeddingPhase(store, config, tally, embeddingPhase, { forceCost: true });
       expect(tally.embeddingsComputed).toBe(1);
       expect(tally.spend?.forced).toBe(false);
     } finally {
@@ -397,6 +402,7 @@ test("embeddingSpendOf reads the receipt off a completed run's stats", async () 
       "embedding_model: text-embedding-3-small\n",
   );
   const offlineConfig = resolveSearchConfig({
+    searchOperations,
     protectToOwner: restrictToOwner,
     platformDirsEnv: processDirsEnv(),
     vault: offlineVault,
@@ -427,7 +433,7 @@ test("a positive gate refuses an unpriced model by name, before any provider con
     const store = await openSeeded(config, ["a short chunk the price of which nobody stated"]);
     try {
       const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      const refusal = await runEmbeddingPhase(store, config, tally, {}).then(
+      const refusal = await runEmbeddingPhase(store, config, tally, embeddingPhase, {}).then(
         () => null,
         (error: unknown) => error,
       );
@@ -446,7 +452,7 @@ test("a positive gate refuses an unpriced model by name, before any provider con
       expect(server.callCount()).toBe(0);
 
       const forced: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      await runEmbeddingPhase(store, config, forced, { forceCost: true });
+      await runEmbeddingPhase(store, config, forced, embeddingPhase, { forceCost: true });
       expect(forced.embeddingsComputed).toBe(1);
       expect(forced.spend).toMatchObject({
         model: UNPRICED_MODEL,
@@ -483,7 +489,9 @@ test("a handed-in plan is re-gated, so a forced or stale verdict cannot pass the
       for (const plan of [forcedPlan, stalePlan]) {
         const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
         // eslint-disable-next-line no-await-in-loop -- two plans, one after the other
-        const refusal = await runEmbeddingPhase(store, config, tally, { plan }).then(
+        const refusal = await runEmbeddingPhase(store, config, tally, embeddingPhase, {
+          plan,
+        }).then(
           () => null,
           (error: unknown) => error,
         );
@@ -504,7 +512,7 @@ test("the over-cap refusal keeps its code and message", async () => {
   const store = await openSeeded(config, ["pricing text repeated to exceed the gate. ".repeat(8)]);
   try {
     const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-    const refusal = await runEmbeddingPhase(store, config, tally, {}).then(
+    const refusal = await runEmbeddingPhase(store, config, tally, embeddingPhase, {}).then(
       () => null,
       (error: unknown) => error,
     );
@@ -552,7 +560,7 @@ test("preview, backfill dry run, status and the phase report one estimate and so
     const store = await Store.open(config, { mode: "write" });
     try {
       const tally: EmbeddingPhaseTally = { embeddingsComputed: 0, embeddingsRetries: 0 };
-      await runEmbeddingPhase(store, config, tally, {});
+      await runEmbeddingPhase(store, config, tally, embeddingPhase, {});
       expect(tally.spend).toMatchObject({
         tokens: preview?.tokens ?? -1,
         estimatedUsd: preview?.estimatedUsd ?? -1,

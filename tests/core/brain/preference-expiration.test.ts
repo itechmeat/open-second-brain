@@ -24,6 +24,7 @@ import {
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { queryByRuleTopic } from "../../../src/core/search/query.ts";
 import { BRAIN_CONFIDENCE, BRAIN_PREFERENCE_STATUS } from "../../../src/core/brain/types.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let vault: string;
 
@@ -133,13 +134,13 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
 
   test("default query drops a preference past its expiration_date", () => {
     seedExpiredPreference();
-    const res = queryByRuleTopic(vault, "deploy", { now });
+    const res = queryByRuleTopic(vault, "deploy", recordReads, { now });
     expect(res.preference).toBeNull();
   });
 
   test("showExpired: true re-includes the expired preference (audit path)", () => {
     seedExpiredPreference();
-    const res = queryByRuleTopic(vault, "deploy", { now, showExpired: true });
+    const res = queryByRuleTopic(vault, "deploy", recordReads, { now, showExpired: true });
     expect(res.preference).not.toBeNull();
     expect(res.preference?.id).toBe("pref-expired-rule");
   });
@@ -150,14 +151,14 @@ describe("queryByRuleTopic — default drops expired, showExpired re-includes", 
       platformDirsEnv: processDirsEnv(),
       configPath: defaultConfigPath(),
     });
-    const res = queryByRuleTopic(vault, "deploy", { now });
+    const res = queryByRuleTopic(vault, "deploy", recordReads, { now });
     expect(res.preference?.id).toBe("pref-live-rule");
   });
 
   test("an expired preference is FILTERED, not moved to Brain/retired/ (audit trail preserved)", () => {
     seedExpiredPreference();
     // A read that drops the expired preference must not touch disk.
-    queryByRuleTopic(vault, "deploy", { now });
+    queryByRuleTopic(vault, "deploy", recordReads, { now });
     expect(existsSync(join(vault, "Brain", "preferences", "pref-expired-rule.md"))).toBe(true);
     expect(existsSync(join(vault, "Brain", "retired", "ret-expired-rule.md"))).toBe(false);
   });

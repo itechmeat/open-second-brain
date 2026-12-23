@@ -58,7 +58,8 @@ import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../src/core/runtime/markdown-neutralize-mode.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
-import { attestationIndexStamp } from "../../../src/core/search/attestation-index-stamp.ts";
+import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
+import { searchOperations } from "../../helpers/search-ports.ts";
 
 // The concurrency case spawns processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -746,6 +747,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       runDoctor(
         env!.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -759,6 +761,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
       runDoctor(
         env!.vault,
         {
+          searchOperations,
           policy: testRulePolicy,
           protectToOwner: restrictToOwner,
           platformDirsEnv: processDirsEnv(),
@@ -783,6 +786,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     runDoctor(
       env.vault,
       {
+        searchOperations,
         policy: testRulePolicy,
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
@@ -798,6 +802,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         runDoctor(
           env.vault,
           {
+            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -821,6 +826,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // A clean store: the second snapshot trusts what the first verified.
     const plain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -846,6 +852,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     // than once, so each build verifies the store once and trusts the rest.
     const plainStart = counts();
     const outside = await buildOperatorSnapshot(env.vault, {
+      searchOperations,
       policy: testRulePolicy,
       configPath: defaultConfigPath(),
       platformDirsEnv: processDirsEnv(),
@@ -870,6 +877,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const firstStart = counts();
     const first = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -895,6 +903,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     const secondStart = counts();
     const second = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -931,6 +940,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     changeByte(path, "event 3", "event X");
     const corruptPlain = JSON.stringify(
       await buildOperatorSnapshot(env.vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
@@ -954,6 +964,7 @@ describe("the process-local scope (withVerifiedOnce)", () => {
     );
     const scoped = await withVerifiedOnceAsync(() =>
       buildOperatorSnapshot(env!.vault, {
+        searchOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,

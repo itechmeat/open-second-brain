@@ -48,15 +48,14 @@ import { dirname, join } from "node:path";
 
 import { sha256Hex } from "../integrity/index.ts";
 import { DERIVED_STORE_DIR, DERIVED_STORE_FILE } from "../brain/path-constants.ts";
-import { buildFtsMatch } from "../search/fts.ts";
-import { resolveSearchConfig } from "../search/search-config.ts";
-import { indexVault } from "../search/indexer.ts";
-import { LATEST_SCHEMA_VERSION } from "../search/schema.ts";
-import { SearchError } from "../search/search-error.ts";
-import { isWriterLockHeld } from "../search/store/writer-lock.ts";
-import { Store, type DocumentInput, type KeywordHit } from "../search/store.ts";
-import { planTrigramPrefilter } from "../search/trigram-prefilter.ts";
-import type { ResolvedSearchConfig } from "../search/types.ts";
+import {
+  SearchError,
+  type DocumentInput,
+  type KeywordHit,
+  type ResolvedSearchConfig,
+  type SearchConfigOperations,
+  type Store,
+} from "../search/index.ts";
 import type { OwnerProtection } from "../brain/secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 
@@ -235,6 +234,8 @@ export interface SelftestContext {
   heldStore: Store | null;
   /** Owner protection handed to the run, for the store-open stage's resolution. */
   protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  searchOperations: SearchConfigOperations;
   /** Platform directories handed to the run, likewise. */
   platformDirsEnv: PlatformDirsEnv;
 }
@@ -288,6 +289,8 @@ export interface SelftestReport {
 
 export interface SelftestRunOptions {
   readonly protectToOwner: OwnerProtection;
+  /** What a resolution of the search configuration takes from its caller. */
+  readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   /**
    * Stage list override. The default list is {@link SELFTEST_STAGES}; the
@@ -362,6 +365,7 @@ async function withWriteStore<T>(
   config: ResolvedSearchConfig,
   body: (store: Store) => Promise<T> | T,
 ): Promise<T> {
+  const { Store } = await (await import("../search/index.ts")).openSearch().store();
   const store = await Store.open(config, { mode: "write" });
   try {
     return await body(store);
@@ -419,10 +423,16 @@ const storeOpenStage: SelftestStageSpec = {
   name: "store-open",
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
+    const { resolveSearchConfig, Store, LATEST_SCHEMA_VERSION } = await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "store", "storeFiles");
     const resolved = resolveSearchConfig({
       vault: ctx.vault,
       configPath: ctx.configPath,
       protectToOwner: ctx.protectToOwner,
+      searchOperations: ctx.searchOperations,
       platformDirsEnv: ctx.platformDirsEnv,
       overrides: {
         dbPath: ctx.dbPath,
@@ -472,6 +482,7 @@ const indexStage: SelftestStageSpec = {
   name: "index",
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
+    const { indexVault } = await (await import("../search/index.ts")).openSearch().index();
     // No metric: it would go to the brain store of this machine.
     const stats = await indexVault(requireConfig(ctx), { recordMetric: false });
     if (stats.errors.length > 0) {
@@ -554,6 +565,11 @@ const searchStage: SelftestStageSpec = {
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
     const config = requireConfig(ctx);
+    const { Store, buildFtsMatch, planTrigramPrefilter } = await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .groups("store", "text");
     const store = await Store.open(config, { mode: "read" });
     try {
       const expectedId = store.getDocumentIdByPath(SELFTEST_TARGET_PATH);
@@ -633,6 +649,11 @@ const concurrentWriteStage: SelftestStageSpec = {
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
     const config = requireConfig(ctx);
+    const { Store, isWriterLockHeld } = await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .groups("maintenance", "store");
     const writerA = await Store.open(config, { mode: "write" });
     // Writer B's open STARTS here, while A holds the lock, and can only
     // resolve once A has released - the lock gates it, it cannot error past
@@ -705,6 +726,7 @@ const deleteStage: SelftestStageSpec = {
   name: "delete",
   fix: SELFTEST_FIX_STORE,
   run: async (ctx) => {
+    const { Store } = await (await import("../search/index.ts")).openSearch().store();
     const store = await Store.open(requireConfig(ctx), { mode: "write" });
     ctx.heldStore = store;
     if (store.getDocumentIdByPath(DIRECT_DOC.path) === null) {
@@ -742,6 +764,11 @@ const closeStage: SelftestStageSpec = {
     }
     ctx.heldStore = null;
     await store.close();
+    const { isWriterLockHeld } = await (
+      await import("../search/index.ts")
+    )
+      .openSearch()
+      .maintenance();
     if (isWriterLockHeld(requireConfig(ctx).dbPath)) {
       throw new SearchError("INDEX_LOCKED", "writer lock still held after an orderly close");
     }
@@ -787,6 +814,7 @@ export async function runDoctorSelftest(opts: SelftestRunOptions): Promise<Selft
     heldStore: null,
     protectToOwner: opts.protectToOwner,
     platformDirsEnv: opts.platformDirsEnv,
+    searchOperations: opts.searchOperations,
   };
   const results: SelftestStage[] = [];
   let harnessRan = false;

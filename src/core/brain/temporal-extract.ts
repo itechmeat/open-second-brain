@@ -19,7 +19,9 @@
  *   3. Lone ISO date `YYYY-MM-DD`
  *        -> { valid_from: <date>T00:00:00Z }
  *
- * No ISO token -> `{}`. The function never throws.
+ * A day the calendar does not have, or a duration whose end is no day of
+ * a four-digit year, is no constraint. No ISO token -> `{}`. The function
+ * never throws on any text.
  */
 
 import { isoSecond } from "./time.ts";
@@ -47,36 +49,39 @@ export function extractTemporalConstraints(text: string, opts: { now: Date }): T
 
   const interval = INTERVAL_RE.exec(text);
   if (interval) {
-    return {
-      valid_from: `${interval[1]}T00:00:00Z`,
-      valid_until: `${interval[2]}T00:00:00Z`,
-    };
+    const from = dayStart(interval[1]!);
+    const until = dayStart(interval[2]!);
+    return from === null || until === null ? {} : { valid_from: from, valid_until: until };
   }
 
   const lone = LONE_DATE_RE.exec(text);
+  const start = lone ? dayStart(lone[1]!) : null;
+  if (lone && start === null) return {};
   const duration = parseDuration(text);
   if (duration) {
     // Anchor the window to a co-occurring explicit start date when
     // present (so "from 2026-06-01 for P1Y" keeps June 1 as the start),
     // otherwise to `now`.
-    if (lone) {
-      const startIso = `${lone[1]}T00:00:00Z`;
-      return {
-        valid_from: startIso,
-        valid_until: isoSecond(addDuration(new Date(startIso), duration)),
-      };
-    }
-    return {
-      valid_from: isoSecond(opts.now),
-      valid_until: isoSecond(addDuration(opts.now, duration)),
-    };
+    const from = start ?? isoSecond(opts.now);
+    const until = instantText(addDuration(start === null ? opts.now : new Date(start), duration));
+    if (until !== null) return { valid_from: from, valid_until: until };
   }
 
-  if (lone) {
-    return { valid_from: `${lone[1]}T00:00:00Z` };
-  }
+  return start === null ? {} : { valid_from: start };
+}
 
-  return {};
+/** The instant in the stored form, or null when that form cannot hold it. */
+function instantText(at: Date): string | null {
+  if (Number.isNaN(at.getTime())) return null;
+  const text = isoSecond(at);
+  return /^\d{4}-/.test(text) ? text : null;
+}
+
+/** The start of an ISO day, or null when the calendar has no such day. */
+function dayStart(day: string): string | null {
+  const text = `${day}T00:00:00Z`;
+  // The parser rolls 31 February over into March; only a real day comes back unchanged.
+  return instantText(new Date(text)) === text ? text : null;
 }
 
 interface DurationParts {

@@ -357,3 +357,37 @@ describe("runRepairLane collected refusals", () => {
     expect(report.written).toBe(0);
   });
 });
+
+describe("runRepairLane and the rest of the source page", () => {
+  const run = (apply: boolean) =>
+    runRepairLane(vault, [candidate({})], {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      apply,
+      confirm: REPAIR_CONFIRM_PHRASE,
+      configPath: defaultConfigPath(),
+    });
+
+  test("an edge keeps every other byte and the line ends of the page", () => {
+    writeNote("Notes/b.md", "B", "body");
+    const page = "---\n# mine\nplace:\n  city: Lyon\n---\nText.\n".replaceAll("\n", "\r\n");
+    writeFileSync(join(vault, "Notes", "a.md"), page);
+    expect(run(true).written).toBe(1);
+    const text = noteBody("Notes/a.md");
+    expect(text.startsWith(page.trimEnd())).toBe(true);
+    expect(text).toContain("[[Notes/b.md]]\r\n");
+    expect(text.replaceAll("\r\n", "")).not.toContain("\n");
+  });
+
+  test("a page that cannot take the edge is told by the dry run as by the apply", () => {
+    writeNote("Notes/b.md", "B", "body");
+    const page = Buffer.from("---\ntitle: A\n---\nCaf\xe9\n", "latin1");
+    writeFileSync(join(vault, "Notes", "a.md"), page);
+    for (const apply of [false, true]) {
+      const report = run(apply);
+      expect(report.decisions.map((d) => d.action)).toEqual(["skip-unsafe"]);
+      expect(report.written).toBe(0);
+    }
+    expect(readFileSync(join(vault, "Notes", "a.md"))).toEqual(page);
+  });
+});

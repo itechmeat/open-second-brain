@@ -3,34 +3,15 @@
  * indexer named as the exit when there is no index at all.
  */
 
-import { formatEstimatedUsd } from "../../../core/search/embedding-spend.ts";
-import {
-  freshenStatus,
-  renderFreshenStatus,
-  serializeFreshenStatus,
-  type FreshenStatus,
-} from "../../../core/search/freshen.ts";
-import {
-  eventTimeStatus,
-  indexBehindCount,
-  indexStatus,
-  renderEventTimeStatus,
-  serializeEventTimeStatus,
-  serializeIndexStatus,
-} from "../../../core/search/search-config.ts";
-import type { EventTimeStatus, IndexStatusSnapshot } from "../../../core/search/search-config.ts";
+import type {
+  EventTimeStatus,
+  FreshenStatus,
+  IndexCensus,
+  IndexStatusSnapshot,
+  ParkedIndexStatus as ParkedIndexReport,
+  SearchGroupsOf,
+} from "../../../core/search/index.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
-import {
-  describeIndexEstimate,
-  estimateIndexBuild,
-  formatEstimateBytes,
-  readIndexCensus,
-  type IndexCensus,
-} from "../../../core/search/index-estimate.ts";
-import {
-  parkedIndexStatus,
-  type ParkedIndexStatus as ParkedIndexReport,
-} from "../../../core/search/parked-index.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import {
   flagBoolean,
@@ -46,14 +27,40 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
     ...VAULT_FLAGS,
     json: { type: "boolean" },
   });
-  const cfg = resolveConfig(flags);
+  const cfg = await resolveConfig(flags);
+  const { freshenStatus, serializeFreshenStatus, renderFreshenStatus } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .maintenance();
+  const {
+    eventTimeStatus,
+    readIndexCensus,
+    serializeIndexStatus,
+    serializeEventTimeStatus,
+    estimateIndexBuild,
+    formatEstimateBytes,
+    describeIndexEstimate,
+    renderEventTimeStatus,
+  } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("render", "eventTime");
+  const { indexStatus, indexBehindCount, parkedIndexStatus, formatEstimatedUsd } = await (
+    await import("../../../core/search/index.ts")
+  )
+    .openSearch()
+    .groups("index", "providers");
   const status = await indexStatus(cfg);
   // The event-time summary reads the index, so it exists only with one.
   const eventTime = status.exists ? await eventTimeStatus(cfg) : null;
   // The live behind walk (t_e4438152): only with an index to diff
   // against, best-effort null on failure - the freshen block then reads
   // "(not measured)", never a fabricated zero.
-  const behind = status.exists ? await indexBehindCount(cfg) : null;
+  const { openPolicy } = await import("../../../core/brain/policy/index.ts");
+  const scope = await openPolicy({ vault: null, configPath: "unused" }).groups("scope");
+  const behind = status.exists ? await indexBehindCount(cfg, scope) : null;
   const freshen = status.exists
     ? freshenStatus(cfg, status.lastIndexedAt, undefined, behind?.behind ?? null)
     : null;
@@ -67,7 +74,7 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
   const parked = parkedIndexStatus(
     cfg.dbPath,
     status.exists ? { present: true, vectors: status.embeddings } : { present: false },
-    resolveParkedTarget(cfg),
+    await resolveParkedTarget(cfg),
   );
   if (flagBoolean(flags, "json")) {
     process.stdout.write(
@@ -75,7 +82,7 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
         ...(serializeIndexStatus(status) as Record<string, unknown>),
         ...(eventTime !== null ? { event_time: serializeEventTimeStatus(eventTime) } : {}),
         ...(freshen !== null ? { freshen: serializeFreshenStatus(freshen) } : {}),
-        ...(census !== null ? censusJson(census) : {}),
+        ...(census !== null ? censusJson(census, { estimateIndexBuild }) : {}),
         // Conditional: an index with nothing parked beside it emits
         // exactly the payload it emitted before this field existed.
         ...(parked.length > 0 ? { parked_indexes: parkedJson(parked) } : {}),
@@ -86,7 +93,22 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
     );
     return 0;
   }
-  process.stdout.write(renderStatusHuman(status, eventTime, freshen, census, parked));
+  process.stdout.write(
+    renderStatusHuman(
+      status,
+      eventTime,
+      freshen,
+      census,
+      {
+        formatEstimateBytes,
+        describeIndexEstimate,
+        formatEstimatedUsd,
+        renderFreshenStatus,
+        renderEventTimeStatus,
+      },
+      parked,
+    ),
+  );
   // no-dead-ends, phase 3: the pointer used to be spliced into the
   // renderer's first line, which is a second emission mechanism AND
   // beyond the reach of a scan over writer call sites. The rail decides
@@ -100,7 +122,10 @@ export async function cmdSearchStatus(argv: ReadonlyArray<string>): Promise<numb
 }
 
 /** The JSON twin of the size and rebuild lines. */
-function censusJson(census: IndexCensus): Record<string, unknown> {
+function censusJson(
+  census: IndexCensus,
+  { estimateIndexBuild }: Pick<SearchGroupsOf<"render">, "estimateIndexBuild">,
+): Record<string, unknown> {
   const estimate = estimateIndexBuild(census);
   return {
     size_on_disk_bytes: census.sizeOnDiskBytes,
@@ -131,7 +156,10 @@ function parkedJson(parked: ReadonlyArray<ParkedIndexReport>): Record<string, un
  * is, what it occupies, whether a rebuild keeps it, why, and the one step
  * that releases it.
  */
-function renderParkedIndexes(parked: ReadonlyArray<ParkedIndexReport>): string[] {
+function renderParkedIndexes(
+  parked: ReadonlyArray<ParkedIndexReport>,
+  { formatEstimateBytes }: Pick<SearchGroupsOf<"render">, "formatEstimateBytes">,
+): string[] {
   if (parked.length === 0) return [];
   const lines = [`parked_indexes:     ${parked.length}`];
   for (const p of parked) {
@@ -150,13 +178,27 @@ function renderStatusHuman(
   eventTime: EventTimeStatus | null,
   freshen: FreshenStatus | null,
   census: IndexCensus | null,
+  {
+    formatEstimateBytes,
+    describeIndexEstimate,
+    formatEstimatedUsd,
+    renderFreshenStatus,
+    renderEventTimeStatus,
+  }: Pick<
+    SearchGroupsOf<"maintenance" | "render" | "providers" | "eventTime">,
+    | "formatEstimateBytes"
+    | "describeIndexEstimate"
+    | "formatEstimatedUsd"
+    | "renderFreshenStatus"
+    | "renderEventTimeStatus"
+  >,
   parked: ReadonlyArray<ParkedIndexReport> = [],
 ): string {
   if (!s.exists) {
     // A parked index beside no live index is the index: the next open of
     // it puts the parked one back. It is still reported, with the same
     // block a live index reports.
-    const parkedLines = renderParkedIndexes(parked);
+    const parkedLines = renderParkedIndexes(parked, { formatEstimateBytes });
     return (
       `index: not initialised\n  path: ${s.indexPath}\n` +
       (parkedLines.length > 0 ? parkedLines.join("\n") + "\n" : "")
@@ -198,6 +240,6 @@ function renderStatusHuman(
     );
   }
   for (const w of s.warnings) lines.push(`warning: ${w}`);
-  lines.push(...renderParkedIndexes(parked));
+  lines.push(...renderParkedIndexes(parked, { formatEstimateBytes }));
   return lines.join("\n") + "\n";
 }

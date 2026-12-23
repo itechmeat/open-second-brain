@@ -17,32 +17,32 @@ afterEach(() => {
   env = undefined;
 });
 
-const step = (vault: string | null, id: string, configPath: string) =>
-  buildOnboardingChecklist(vault, { configPath }).steps.find((s) => s.id === id);
+const step = async (vault: string | null, id: string, configPath: string) =>
+  (await buildOnboardingChecklist(vault, { configPath })).steps.find((s) => s.id === id);
 
 describe("onboarding on a store-only machine", () => {
-  test("a fresh vault with a store is scaffolded; without one it is pointed at o2b init --vault", () => {
+  test("a fresh vault with a store is scaffolded; without one it is pointed at o2b init --vault", async () => {
     env = makeStoreEnv("o2b-onboard-fresh-", { legacyTree: false });
-    expect(step(env.vault, "scaffold_brain", env.configPath)).toMatchObject({ done: true });
+    expect(await step(env.vault, "scaffold_brain", env.configPath)).toMatchObject({ done: true });
     env.cleanup();
     env = makeStoreEnv("o2b-onboard-fresh-nostore-", { legacyTree: false, partitions: [] });
-    const scaffold = step(env.vault, "scaffold_brain", env.configPath);
+    const scaffold = await step(env.vault, "scaffold_brain", env.configPath);
     expect(scaffold?.done).toBe(false);
     expect(scaffold?.command).toBe(`o2b init --vault "${env.vault}"`);
   });
 
-  test("an unreadable store points to the doctor", () => {
+  test("an unreadable store points to the doctor", async () => {
     env = makeStoreEnv("o2b-onboard-broken-", { legacyTree: false, configureVault: false });
     writeFileSync(join(env.storeRoot, "shared", "store.json"), "{");
-    const created = step(null, "store_initialized", env.configPath);
+    const created = await step(null, "store_initialized", env.configPath);
     expect(created?.done).toBe(false);
     expect(created?.command).toBe("o2b doctor");
   });
 
-  test("a fresh vault whose store cannot be read points to the doctor too", () => {
+  test("a fresh vault whose store cannot be read points to the doctor too", async () => {
     env = makeStoreEnv("o2b-onboard-fresh-broken-", { legacyTree: false });
     writeFileSync(join(env.storeRoot, "shared", "store.json"), "{");
-    const scaffold = step(env.vault, "scaffold_brain", env.configPath);
+    const scaffold = await step(env.vault, "scaffold_brain", env.configPath);
     expect(scaffold?.done).toBe(false);
     expect(scaffold?.command).toBe("o2b doctor");
     expect(scaffold?.hint).toContain("cannot be read");
@@ -50,10 +50,10 @@ describe("onboarding on a store-only machine", () => {
 
   test.skipIf(process.platform === "win32")(
     "a vault path a shell would expand is quoted so the command runs as shown",
-    () => {
+    async () => {
       env = makeStoreEnv("o2b-onboard-quote-", { legacyTree: false, partitions: [] });
       const odd = join(env.parent, "it's $HOME");
-      const scaffold = step(odd, "scaffold_brain", env.configPath);
+      const scaffold = await step(odd, "scaffold_brain", env.configPath);
       expect(scaffold?.command).toBe(`o2b init --vault '${odd.replaceAll("'", "'\\''")}'`);
     },
   );

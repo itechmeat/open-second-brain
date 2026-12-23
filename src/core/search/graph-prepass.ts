@@ -22,7 +22,8 @@
 
 import { storeRecordJudge } from "./brain-store/entity-filter.ts";
 import { Store } from "./store.ts";
-import { getGraphSnapshot } from "../brain/link-graph/graph-index.ts";
+import type { LinkGraphSnapshotGroup } from "../brain/link-graph/index.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 import { admitIndexRefs, resolvePoolFilters } from "./pipeline/pool-filters.ts";
 import type { ResolvedSearchConfig, SearchOptions } from "./types.ts";
 
@@ -109,8 +110,10 @@ function termMatchFraction(text: string | null, terms: ReadonlyArray<string>): n
 export function planReadShortlist(
   store: Store,
   query: string,
+  graph: Pick<LinkGraphSnapshotGroup, "getGraphSnapshot">,
   opts: GraphPrepassOptions = {},
 ): GraphPrepassResult {
+  requirePolicyOperations(graph, ["getGraphSnapshot"], "planReadShortlist");
   const indexOnly = opts.indexOnly === true;
   const seedLimit = Math.max(1, Math.floor(opts.seedLimit ?? 10));
   const maxHops = Math.max(0, Math.floor(opts.maxHops ?? 2));
@@ -119,13 +122,19 @@ export function planReadShortlist(
   const degreeWeight = opts.degreeWeight ?? 0.15;
   const summaryChars = Math.max(0, Math.floor(opts.summaryChars ?? 200));
 
-  const snapshot = getGraphSnapshot(store);
+  const snapshot = graph.getGraphSnapshot(store);
   const titles = store.documentTitles();
   // Only a page the caller may see is a seed, a hop target or an entry. It
   // is asked per page the plan touches (a title match, a neighbour), not
   // over the whole index: the filters read each page's frontmatter.
   const filters = resolvePoolFilters({ query, ...opts.filters });
-  const filterCtx = { vault: opts.vault ?? null, store, frontmatterCache: new Map() };
+  // `PlanReadFilters` holds no degree predicate, so no filter reads the graph.
+  const filterCtx = {
+    vault: opts.vault ?? null,
+    store,
+    frontmatterCache: new Map(),
+    snapshot: undefined,
+  };
   const verdicts = new Map<number, boolean>();
   const admitted = (id: number): boolean => {
     const known = verdicts.get(id);
@@ -269,9 +278,16 @@ export async function planRead(
   query: string,
   opts: GraphPrepassOptions = {},
 ): Promise<GraphPrepassResult> {
+  const snapshots = await (
+    await import("../brain/link-graph/index.ts")
+  )
+    .openLinkGraph()
+    .groups("snapshot");
+  const graph = { getGraphSnapshot: snapshots.getGraphSnapshot };
+  requirePolicyOperations(graph, ["getGraphSnapshot"], "planRead");
   const store = await Store.open(config, { mode: "read", loadVec: false });
   try {
-    return planReadShortlist(store, query, { ...opts, vault: config.vault });
+    return planReadShortlist(store, query, graph, { ...opts, vault: config.vault });
   } finally {
     await store.close();
   }

@@ -211,6 +211,16 @@ export function requireOwnerProtection(
 }
 
 /**
+ * The refusal of a call whose caller left out an operation it has to
+ * pass. A class of its own, so that a catch that absorbs a failed read can
+ * rethrow the defect of the composition and keep absorbing every other
+ * `TypeError`.
+ */
+export class MissingOperationError extends TypeError {
+  override readonly name = "MissingOperationError";
+}
+
+/**
  * Refuse, before any read or write, a policy value that lacks an
  * operation the caller's envelope reads. A missing value, or one without
  * a member, fails here with a `TypeError` naming the member, never later
@@ -222,13 +232,33 @@ export function requirePolicyOperations(
   consumer: string,
 ): void {
   if (policy === null || typeof policy !== "object") {
-    throw new TypeError(
+    throw new MissingOperationError(
       `${consumer} requires its policy operations from the caller; missing the policy value`,
     );
   }
   for (const member of members) {
     if (typeof (policy as Readonly<Record<string, unknown>>)[member] !== "function") {
-      throw new TypeError(`${consumer} requires the policy operation ${member} from the caller`);
+      throw new MissingOperationError(
+        `${consumer} requires the policy operation ${member} from the caller`,
+      );
+    }
+  }
+}
+
+/**
+ * Refuse a caller that left out a constant an operation reads beside its
+ * functions, by the name of the operation and of the constant.
+ */
+export function requireOperationFacts(
+  facts: unknown,
+  members: ReadonlyArray<string>,
+  consumer: string,
+): void {
+  for (const member of members) {
+    if ((facts as Readonly<Record<string, unknown>> | null | undefined)?.[member] === undefined) {
+      throw new MissingOperationError(
+        `${consumer} requires the policy fact ${member} from the caller`,
+      );
     }
   }
 }

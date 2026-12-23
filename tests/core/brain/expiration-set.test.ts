@@ -32,7 +32,15 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,6 +50,7 @@ import {
   EXPIRATION_CLEAR,
   ExpirationTargetNotFoundError,
   ExpirationValueError,
+  InvalidExpirationTargetError,
   setExpiration,
 } from "../../../src/core/rules/expiration-set.ts";
 import { queryByRuleTopic } from "../../../src/core/search/query.ts";
@@ -50,6 +59,7 @@ import { logShardJsonlPath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
+import { recordReads } from "../../helpers/search-ports.ts";
 
 let vault: string;
 let configHome: string;
@@ -350,17 +360,17 @@ describe("what an expiration is FOR", () => {
       configPath: defaultConfigPath(),
     });
 
-    const live = queryByRuleTopic(vault, "staging-endpoint", {
+    const live = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-15T12:00:00Z"),
     });
     expect(live.signals.map((s) => s.id)).toContain(signalId);
 
-    const lapsed = queryByRuleTopic(vault, "staging-endpoint", {
+    const lapsed = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-16T00:00:01Z"),
     });
     expect(lapsed.signals.map((s) => s.id)).not.toContain(signalId);
 
-    const audited = queryByRuleTopic(vault, "staging-endpoint", {
+    const audited = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2026-07-16T00:00:01Z"),
       showExpired: true,
     });
@@ -377,9 +387,27 @@ describe("what an expiration is FOR", () => {
       policy: testRulePolicy,
       configPath: defaultConfigPath(),
     });
-    const after = queryByRuleTopic(vault, "staging-endpoint", {
+    const after = queryByRuleTopic(vault, "staging-endpoint", recordReads, {
       now: new Date("2027-01-01T00:00:00Z"),
     });
     expect(after.signals.map((s) => s.id)).toContain(signalId);
   });
+});
+
+test("an artifact that cannot be changed safely is refused by its page name, and nothing is logged", () => {
+  for (const [id, folder] of [
+    [seedSignal(), "inbox"],
+    [seedPreference(), "preferences"],
+  ] as const) {
+    const page = join(vault, "Brain", folder, `${id}.md`);
+    appendFileSync(page, Buffer.from([0xe9, 0x0a]));
+    const before = readFileSync(page);
+    const log = logSnapshot();
+    const set = () =>
+      setExpiration(vault, id, "2026-07-15", { policy: testRulePolicy, configPath });
+    expect(set).toThrow(InvalidExpirationTargetError);
+    expect(set).toThrow(`Brain/${folder}/${id}.md was left as it is: the page is not valid UTF-8`);
+    expect(readFileSync(page)).toEqual(before);
+    expect(logSnapshot()).toBe(log);
+  }
 });
