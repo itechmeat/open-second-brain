@@ -412,16 +412,18 @@ export function removeTreeSync(
   try {
     for (;;) {
       let cause: unknown;
+      let held = false;
       try {
         remove(path);
         if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
       } catch (err) {
         const code = (err as { code?: string } | null)?.code ?? "";
-        const held = windows && WINDOWS_TRANSIENT_RENAME_CODES.has(code);
-        if (code !== "ENOTEMPTY" && (!held || now() + delay > deadline)) throw err;
+        held = windows && WINDOWS_TRANSIENT_RENAME_CODES.has(code);
+        if (code !== "ENOTEMPTY" && !held) throw err;
         cause = err;
       }
       if (now() + delay > deadline) {
+        if (held) throw cause;
         throw Object.assign(
           new Error(`${path} was not removed whole: another process keeps changing it`, { cause }),
           { code: "ENOTEMPTY" },

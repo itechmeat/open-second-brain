@@ -197,6 +197,28 @@ describe("removeTreeSync", () => {
     }
   });
 
+  test("on Windows looks again when the look at the folder is refused", () => {
+    const folder = filled(join(dir, "folder"));
+    const real = fs.lstatSync;
+    let looks = 0;
+    const spy = spyOn(fs, "lstatSync").mockImplementation(((...args: Parameters<typeof real>) => {
+      if (args[0] === folder && (looks += 1) === 1) {
+        throw Object.assign(new Error("being removed"), { code: "EPERM" });
+      }
+      return real(...args);
+    }) as typeof real);
+    try {
+      removeTreeSync(folder, {
+        ...clock(),
+        platform: "win32",
+        remove: (path) => fs.rmSync(path, { recursive: true, force: true }),
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect({ looks, there: fs.existsSync(folder) }).toEqual({ looks: 2, there: false });
+  });
+
   test("removes a link and leaves what it names", () => {
     const folder = filled(join(dir, "folder"));
     const link = join(dir, "link");
