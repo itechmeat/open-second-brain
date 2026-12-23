@@ -15,6 +15,7 @@ import {
   renameSync,
   rmSync,
   writeFileSync,
+  symlinkSync,
 } from "node:fs";
 import { join } from "node:path";
 
@@ -358,6 +359,38 @@ describe("a recorded source spelled as an id or a link", () => {
       expect(await answerOf(f, tool, args, true)).toContain("Close the merger");
     }
   });
+});
+
+test("a report from a source outside the vault stays, one from an absolute path of it is judged", async () => {
+  pair = privateEntryPair(
+    {},
+    { "Notes/open.md": notePage("Text."), "Notes/closed.md": notePage("Text.") },
+  );
+  const f = pair.withEntry;
+  const sources = {
+    repository: join(f.base, "repo/a.ts"),
+    climbing: "../repo/a.ts",
+    folder: "Notes",
+    absolute: join(f.vault, "Notes/open.md"),
+    withheld: join(f.vault, "Notes/closed.md"),
+    linked: join(f.base, "other-name/Notes/closed.md"),
+  };
+  symlinkSync(f.vault, join(f.base, "other-name"), "junction");
+  for (const [name, id] of Object.entries(sources)) {
+    appendContinuityRecord(f.vault, {
+      kind: "generation_report",
+      createdAt: yesterday(),
+      sourceRefs: [{ id }],
+      payload: { handoff: { kind: "context_pack", ref: `from-${name}` }, agent: "tester" },
+    });
+  }
+  reserve(f, "Notes/closed.md");
+  const remote = await answerOf(f, "brain_generation_reports", { action: "list" });
+  for (const name of ["repository", "climbing", "folder", "absolute"]) {
+    expect(remote).toContain(`from-${name}`);
+  }
+  expect(remote).not.toContain("from-withheld");
+  expect(remote).not.toContain("from-linked");
 });
 
 test("a commitment captured from a page reserved since is not foreseen", async () => {

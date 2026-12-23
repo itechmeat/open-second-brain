@@ -33,8 +33,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  * vault file.
  */
 
-import { lstatSync } from "node:fs";
-import { join, posix, relative, resolve, sep } from "node:path";
+import { lstatSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 
 import { isOwnerVisible, pageOwner } from "../../core/graph/agent-scope.ts";
 import { remoteDenyVisibilityTokens } from "../../core/graph/privacy-markers.ts";
@@ -126,13 +126,18 @@ export function recordedRefShown(
   refs: Pick<ArtifactRefView, "visible">,
 ): (ref: string) => boolean {
   const judged = new Map<string, boolean>();
-  const shown = (ref: string): boolean => {
+  const root = resolve(vault);
+  const shown = (spelled: string): boolean => {
+    // An absolute path of the vault is the page a relative one names.
+    const inside = isAbsolute(spelled) && pathIsInside(resolve(spelled), root);
+    const ref = inside ? posixRel(relative(root, resolve(spelled))) : spelled;
     let answer = judged.get(ref);
     if (answer === undefined) {
       answer =
         readable(ref) ||
+        liesOutside(vault, ref) ||
         namesNoPage(vault, ref) ||
-        (spelledPathIsGone(vault, ref) && refs.visible(ref));
+        (noFileAt(vault, ref) && refs.visible(ref));
       judged.set(ref, answer);
     }
     return answer;
@@ -158,10 +163,36 @@ function notePathsOf(ref: string): string[] {
     .map((name) => `${name}.md`);
 }
 
-/** {@link pathIsGone}, answering no for a path that cannot be asked about. */
-function spelledPathIsGone(vault: string, rel: string): boolean {
+/**
+ * Whether `ref` is a path that leaves the vault, such as a file of a
+ * repository, so no page of the vault is named. Links are followed: another
+ * spelling of the vault's own folder does not leave it.
+ */
+function liesOutside(vault: string, ref: string): boolean {
+  const path = resolve(vault, ref);
+  if (pathIsInside(path, resolve(vault))) return false;
   try {
-    return pathIsGone(vault, rel);
+    return !pathIsInside(realPathOf(path), realpathSync(vault));
+  } catch {
+    return false;
+  }
+}
+
+/** The real path of `path`, or of its nearest folder that exists. */
+function realPathOf(path: string): string {
+  let at = path;
+  while (lstatSync(at, { throwIfNoEntry: false }) === undefined) at = dirname(at);
+  return realpathSync(at);
+}
+
+/**
+ * Whether the path `rel` inside the vault holds no file: it is gone or it is a
+ * folder. No for a path that cannot be asked about.
+ */
+function noFileAt(vault: string, rel: string): boolean {
+  try {
+    const entry = lstatSync(resolve(vault, rel), { throwIfNoEntry: false });
+    return entry?.isDirectory() === true || pathIsGone(vault, rel);
   } catch {
     return false;
   }
