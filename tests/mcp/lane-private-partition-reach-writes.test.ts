@@ -145,6 +145,7 @@ describe("private-partition lane entries are withheld below local reach", () => 
   for (const { mode, tool, write } of lanes) {
     test(`a local list after a remote list sees the private-partition entry (${mode})`, async () => {
       const e = env(mode);
+      if (mode === "store") sourcePage(e);
       const hidden = write(e, "Zqentryhidden report", true);
       const shared = write(e, "Zqentryshared report", false);
       expect(laneEntryInPrivate(e.vault, hidden.path)).toBe(true);

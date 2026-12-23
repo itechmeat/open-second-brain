@@ -28,16 +28,19 @@ import { join } from "node:path";
 import { MissingOperationError } from "../../paths/index.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { brainDirs } from "../paths.ts";
-import { readableBelowLocal } from "./store-check.ts";
+import { readableBelowLocal, withholdsPrivate } from "./store-check.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
 /** The instant the next dream window is judged at: the end of the first day behind, or now. */
 function nextWindowInstant(ctx: DoctorCheckContext): Date {
-  const { now, policy, vault } = ctx;
+  const { now, policy, vault, configPath } = ctx;
   let behind: string[] = [];
   try {
-    behind = policy.daysBehind(policy.readConfiguredReplay(vault, ctx.configPath), now);
+    behind = policy.daysBehind(
+      policy.readConfiguredReplay(vault, configPath, { withholdPrivate: withholdsPrivate(ctx) }),
+      now,
+    );
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     behind = [];

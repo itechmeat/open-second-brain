@@ -7,12 +7,15 @@
  * validated. Read-only: no gate, no writes.
  */
 
+import type { StorePartition } from "../../store/constants.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { DREAM_REPLAY_BEHIND_CODE, isoDateAt } from "../../paths/index.ts";
 import type { DreamReplayState } from "./fold.ts";
 import { readReplayState } from "./pass.ts";
 import { daysFrom, nextDay } from "./records.ts";
+
+const SHARED_ONLY: ReadonlySet<StorePartition> = new Set(["shared"]);
 
 /** The command that replays the windows behind. */
 export const DREAM_REPLAY_COMMAND = "o2b brain dream";
@@ -22,10 +25,15 @@ export const DREAM_REPLAY_COMMAND = "o2b brain dream";
  * not served from it. Throws {@link DreamReplayUnreadableError} when the
  * stream cannot be read completely here: a fold of part of it would count
  * windows from a truncated history.
+ *
+ * `withholdPrivate` is for an answer below local reach: the state is folded
+ * from the `shared` partition alone, as on a machine that does not hold the
+ * `private` one, so neither its records nor damage to them reach the answer.
  */
 export function readConfiguredReplay(
   vault: string | null,
   configPath?: string,
+  options: { readonly withholdPrivate?: boolean } = {},
 ): DreamReplayState | null {
   if (
     vault !== null &&
@@ -35,7 +43,9 @@ export function readConfiguredReplay(
   }
   const store = configuredStore(configPath);
   if (store === null || !store.partitions.has("shared")) return null;
-  return readReplayState({ store });
+  return readReplayState({
+    store: options.withholdPrivate === true ? { ...store, partitions: SHARED_ONLY } : store,
+  });
 }
 
 /** The days before `now`'s day that a live pass would replay first. */

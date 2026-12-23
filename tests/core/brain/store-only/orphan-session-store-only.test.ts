@@ -205,6 +205,41 @@ test("the detach writes nothing while the signal fold is incomplete at write tim
   expect(storeSignal(id)?.frontmatter["session_ref"]).toBe("session:sess-gone#turn-1");
 });
 
+test("below local reach the check is silent, whether or not a private shard is there", () => {
+  env = makeStoreEnv("o2b-orphan-store-reach-", { legacyTree: false });
+  observe(env.vault, "orphan-lane", "session:sess-gone#turn-1");
+  const { storeRoot, vault } = env;
+  const run = (withholdsPrivate: boolean) => {
+    const issues: DoctorIssue[] = [];
+    const uncertain: UncertainEntry[] = [];
+    orphanSessionCheck.run(
+      {
+        vault,
+        now: new Date(NOW_MS),
+        logs: [],
+        policy: testRulePolicy,
+        withholdsPrivate,
+      } as unknown as Parameters<typeof orphanSessionCheck.run>[0],
+      { issues, uncertain },
+    );
+    return { issues: issues.length, told: JSON.stringify(uncertain) };
+  };
+  expect(run(false).issues).toBe(1);
+  expect(run(true)).toEqual({ issues: 0, told: "[]" });
+  // A shard another device wrote, read once and then gone.
+  const shard = appendRecord(openStore({ root: storeRoot, device: "dev-z" }), {
+    partition: "private",
+    stream: "events",
+    kind: "probe",
+    agent: "u",
+    body: {},
+  }).path;
+  run(false);
+  rmSync(shard);
+  expect(run(false).told).not.toBe("[]");
+  expect(run(true)).toEqual({ issues: 0, told: "[]" });
+});
+
 test("a detach without the state route is refused by name", () => {
   for (const policy of [undefined, {}]) {
     expect(() => detachStoreSessionRef("unused", "sig-a", "session:gone", policy as never)).toThrow(

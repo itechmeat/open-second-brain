@@ -320,11 +320,18 @@ export interface AttestationEntry {
  * first for an id, then the files of the device-local directory that no
  * record carries; a store shard that cannot be read lists last, as an
  * entry {@link readAttestationEntry} refuses.
+ *
+ * `withholdPrivate` is for an answer below local reach: only the `shared`
+ * partition, the one attestations are signed into, is read, so damage to the
+ * `private` one is not among the entries.
  */
-export function listAttestationRecordFiles(vault: string): ReadonlyArray<AttestationEntry> {
+export function listAttestationRecordFiles(
+  vault: string,
+  options: { readonly withholdPrivate?: boolean } = {},
+): ReadonlyArray<AttestationEntry> {
   const entries = new Map<string, AttestationEntry>();
   if (isStoreOnly({ vault })) {
-    for (const entry of storeAttestationEntries(vault)) {
+    for (const entry of storeAttestationEntries(vault, options.withholdPrivate === true)) {
       if (!entries.has(entry.name)) entries.set(entry.name, entry);
     }
   }
@@ -360,7 +367,7 @@ export function readAttestationEntry(entry: AttestationEntry): AttestationRecord
  * which holds every log event too, hides nothing but itself. A reader of
  * the newest entry (doctor, verify) therefore meets the damage first.
  */
-function storeAttestationEntries(vault: string): AttestationEntry[] {
+function storeAttestationEntries(vault: string, withholdPrivate = false): AttestationEntry[] {
   const source = readSource({ vault });
   if (source.kind !== "store") return [];
   if (source.store === null) {
@@ -377,6 +384,7 @@ function storeAttestationEntries(vault: string): AttestationEntry[] {
   const unreadable: { path: string; rel: string }[] = [];
   for (const partition of STORE_PARTITIONS) {
     if (!source.store.partitions.has(partition)) continue;
+    if (withholdPrivate && partition === "private") continue;
     const partitionRoot = partitionDir(root, partition);
     let shards: ReturnType<typeof listShards>;
     try {

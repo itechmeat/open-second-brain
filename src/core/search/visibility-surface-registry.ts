@@ -664,7 +664,12 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "folds recurring routines, open commitments and open questions from the recurrence ledger " +
       "and the captured extracts. Below local reach a private record is left out, and an " +
       "extract one of whose sources names a page the caller may not read is left out with that " +
-      "page; a source that is gone reserves nothing.",
+      "page or that names a page that cannot be found (recordedRefShown); a source is resolved in " +
+      "every spelling (without its extension, with an alias or an anchor, a record id, a link " +
+      "by name), and one that names no page, by its form or by the kind its record stores, " +
+      "reserves nothing. Two forms stay shown once their page is gone, because they cannot be " +
+      "told from the log's own names: a path without an extension and a bare name, neither " +
+      "written as a link.",
   },
   {
     surface: "brain_pinned_context",
@@ -735,7 +740,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "one; a concept-synthesis linker or mention from an unreadable page is dropped and a " +
       "refused target answers as an empty cluster. view=attention_flows leaves out a flow, a " +
       "proposal, a rule and a procedure whose page the caller cannot read, and view=dedup " +
-      "counts the readable sources of each run alone. Below local reach high_recurrence counts " +
+      "counts the readable sources of each run alone, a page that is gone not among them. " +
+      "Below local reach high_recurrence counts " +
       "no support that names a page the caller may not read. Residual: a run that tracked more " +
       "sources than the dedup summary keeps is counted by the kept ones.",
   },
@@ -961,7 +967,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "evidence quotes are verified against the page's raw bytes, refusing a withheld source " +
       "identically to an absent one, exactly as the intake beside it gates its whole batch. " +
       "A pledge quotes its source, so one whose source page was reserved after it was written " +
-      "is withheld with that page, and an entity the caller may not read is not named as a " +
+      "or whose source page cannot be found is withheld (on a server with no vault every one " +
+      "that names a note), and an entity the caller may not read is not named as a " +
       "counterparty. Residual: the pledge page keeps its own visibility for readers of pages, " +
       "such as search.",
   },
@@ -1063,7 +1070,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "confirm, dismiss and resolve transitions ask the same predicate about the tension page's " +
       "vault-relative path, answering a withheld one as absent ('no tension') before any write. " +
       "A tension is judged by its two notes as they are now, too: one reserved after the " +
-      "detection, named by its path or by the id it declares, takes the tension with it. " +
+      "detection or gone since, named by its path or by the id it declares, takes the tension " +
+      "with it, and so does a subject that is neither a page nor an id a note declares. " +
       "Residual: the tension page keeps the visibility it was written with for readers of " +
       "pages, such as search.",
   },

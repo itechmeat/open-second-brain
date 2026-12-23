@@ -43,6 +43,8 @@ import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   recordedRefShown,
+  type SourceShown,
+  sourceReach,
 } from "./reach-readable.ts";
 
 export { eventAtReach, recordRefs };
@@ -62,8 +64,13 @@ export function requestRefView(ctx: ServerContext): ArtifactRefView {
 }
 
 /** May the caller read what a recorded source names? See {@link recordedRefShown}. */
-export function sourceRefShown(ctx: ServerContext): (ref: string) => boolean {
-  return recordedRefShown(ctx.vault, readableAtContextReach(ctx), requestRefView(ctx));
+export function sourceRefShown(ctx: ServerContext): SourceShown {
+  return recordedRefShown(
+    ctx.vault,
+    readableAtContextReach(ctx),
+    requestRefView(ctx),
+    sourceReach(ctx),
+  );
 }
 
 /**

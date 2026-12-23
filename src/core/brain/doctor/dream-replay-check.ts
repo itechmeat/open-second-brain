@@ -18,11 +18,16 @@
  *  - `dream-replay-policy-changed` (advice): windows were planned under
  *    settings that have changed since.
  *
+ * Below local reach the section answers from the `shared` partition alone:
+ * no gap, left out or rebased shard of the `private` partition is named, and
+ * no figure counts its records.
+ *
  * Silent where there is no replay: a brain still in the legacy tree, a
  * machine with no store or without the `shared` partition.
  */
 
 import { MissingOperationError } from "../../paths/index.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
 
 export const DREAM_REPLAY_BEHIND_CODE = "dream-replay-behind";
@@ -35,9 +40,12 @@ export const DREAM_REPLAY_POLICY_CHANGED_CODE = "dream-replay-policy-changed";
 export const dreamReplayCheck: StoreSideDoctorCheck = {
   failSoft: true,
   run(ctx: StoreSideCheckContext, out: DoctorFindings): void {
+    const withholdPrivate = withholdsPrivate(ctx);
+    const shown = (at: { readonly partition: string }): boolean =>
+      !withholdPrivate || at.partition !== "private";
     let state: ReturnType<StoreSideCheckContext["policy"]["readConfiguredReplay"]>;
     try {
-      state = ctx.policy.readConfiguredReplay(ctx.vault, ctx.configPath);
+      state = ctx.policy.readConfiguredReplay(ctx.vault, ctx.configPath, { withholdPrivate });
     } catch (error) {
       if (!(error instanceof ctx.policy.DreamReplayUnreadableError)) throw error;
       // A count from part of the stream would be wrong: say it is unknown.
@@ -59,7 +67,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
       });
     }
     const latest = state.latestAdmission?.body ?? null;
-    for (const gap of latest?.gaps ?? []) {
+    for (const gap of (latest?.gaps ?? []).filter(shown)) {
       out.issues.push({
         severity: "warning",
         code: DREAM_REPLAY_GAP_CODE,
@@ -68,7 +76,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
           `which could not be read completely since ${gap.since}: ${gap.reason}`,
       });
     }
-    for (const left of latest?.left_out ?? []) {
+    for (const left of (latest?.left_out ?? []).filter(shown)) {
       out.issues.push({
         severity: "warning",
         code: DREAM_REPLAY_GAP_CODE,
@@ -78,14 +86,22 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
       });
     }
     for (const admission of state.admissions.values()) {
-      if (admission.body.rebased === null) continue;
+      const { day, rebased } = admission.body;
+      if (rebased === null) continue;
+      const shards = rebased.shards.filter((shard) =>
+        shown({ partition: shard.slice(0, shard.indexOf("/")) }),
+      );
+      if (shards.length === 0) continue;
       out.issues.push({
         severity: "warning",
         code: DREAM_REPLAY_REBASED_CODE,
         message:
-          `the dream window of ${admission.body.day} was admitted after shards were replaced or ` +
-          `rewritten (${admission.body.rebased.shards.join(", ")}); ` +
-          `${admission.body.rebased.seen} record(s) could not be told apart and were taken as seen`,
+          `the dream window of ${day} was admitted after shards were replaced or ` +
+          `rewritten (${shards.join(", ")}); ` +
+          // One figure covers the records of both partitions.
+          (withholdPrivate
+            ? "records that could not be told apart were taken as seen"
+            : `${rebased.seen} record(s) could not be told apart and were taken as seen`),
       });
     }
     try {
@@ -93,6 +109,7 @@ export const dreamReplayCheck: StoreSideDoctorCheck = {
         ctx.vault,
         state,
         ctx.host.machinePlace(ctx.configPath),
+        { withholdPrivate },
       );
       if (waiting !== null) {
         out.uncertain.push({ code: DREAM_REPLAY_WAITING_SYNC_CODE, message: waiting });

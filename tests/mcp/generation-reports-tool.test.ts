@@ -101,6 +101,8 @@ describe("brain_generation_reports tool", () => {
   });
 
   test("record with enable writes one report; list and summary read it back", async () => {
+    mkdirSync(join(vault, "Brain", "preferences"), { recursive: true });
+    atomicWriteFileSync(join(vault, "Brain/preferences/pref-foo.md"), "---\nid: pref-foo\n---\n");
     const server = new MCPServer({ vault, configPath });
     await initialize(server);
 

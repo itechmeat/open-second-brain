@@ -54,7 +54,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 
-import { heldInStore, storeEntry } from "../store/lane-entry-store.ts";
+import { heldInStore, storeEntry, storeEntryWithheld } from "../store/lane-entry-store.ts";
 import { laneFoldIncomplete, laneStoreFold } from "../store/lane-fold-cache.ts";
 import { rawParsesBack, renderLaneText } from "../store/lane-raw.ts";
 import { legacyArchivePath } from "./gates/legacy-archive.ts";
@@ -209,21 +209,19 @@ export function readOperatorRuleFile(
   const value = storeEntry(vault, path);
   if (value === null) {
     // The caller's fold, for the verdict and the names alike: below local
-    // reach a `private` gap is never named, yet the view then holds no
-    // entry (`partitionUnknown`), so the read fails rather than answer
-    // "no rules".
+    // reach a `private` gap is never named. The view then holds no entry
+    // (`partitionUnknown`): a rule file `shared` holds fails to read rather
+    // than answer "no rules", with no cause given, and one it does not hold
+    // is absent, as it is while the private partition can be read.
     const fold = laneStoreFold();
-    if (laneFoldIncomplete(fold) || fold.partitionUnknown === true) {
+    if (laneFoldIncomplete(fold)) {
       const missing = fold.unreadable;
       throw new Error(
         "the brain store could not be read whole" +
-          (missing.length > 0
-            ? ` (${missing.join(", ")})`
-            : fold.partitionUnknown === true
-              ? ""
-              : " (a record's body has not arrived)"),
+          (missing.length > 0 ? ` (${missing.join(", ")})` : " (a record's body has not arrived)"),
       );
     }
+    if (storeEntryWithheld(vault, path)) throw new Error("the entry cannot be shown now");
     const absent = new Error(
       `ENOENT: no standing rule entry for '${path}'`,
     ) as NodeJS.ErrnoException;

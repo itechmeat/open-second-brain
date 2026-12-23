@@ -250,18 +250,20 @@ export function pledgeRel(slug: string): string {
 /**
  * `readable` narrowed by the source each pledge quotes: a pledge page it
  * admits is refused when `sourceShown` refuses the page the quotes were
- * taken from. A path that names no pledge page is answered by `readable`.
+ * taken from; it is asked about the source as it is written, since the brackets
+ * of a link tell a page from free text. A path that names no pledge page is
+ * answered by `readable`.
  */
 export function readableWithPledgeSource(
   vault: string,
   readable: (rel: string) => boolean,
-  sourceShown: (rel: string) => boolean,
+  sourceShown: (source: string) => boolean,
 ): (rel: string) => boolean {
   return (rel) => {
     if (!readable(rel)) return false;
     if (posix.dirname(rel) !== BRAIN_PLEDGES_REL) return true;
     const source = parsePage(vault, posix.basename(rel, ".md"))?.source ?? "";
-    return source.trim() === "" || sourceShown(normalizePledgeSource(source));
+    return source.trim() === "" || sourceShown(source);
   };
 }
 

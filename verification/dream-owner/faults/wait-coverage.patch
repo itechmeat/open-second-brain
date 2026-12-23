@@ -1,6 +1,6 @@
 --- a/src/core/dream/replay/transfer.ts
 +++ b/src/core/dream/replay/transfer.ts
-@@ -245,6 +245,7 @@
+@@ -247,6 +247,7 @@
      if (own.device === device && compareWindows(window, covered.window) > 0) return null;
    }
    if (!state.coverage.has(covered.window)) {

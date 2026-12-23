@@ -114,6 +114,7 @@ async function toolBrainDreamOwner(
       replay: replayStatusJson(
         replayStatus(vault, {
           place,
+          withholdPrivate: !local,
           queue: queueStatus(vault, {
             place,
             withholdPrivate: !local,

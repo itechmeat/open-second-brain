@@ -164,17 +164,24 @@ describe("the re-ingest summary", () => {
     expect(remote.withEntry).toContain('"totals_exact":true');
   });
 
-  test("a source whose note is gone is no private page", async () => {
+  test("a source whose note is gone is withheld, one that names no note is counted", async () => {
     emitIngestDedupReport(pair.withoutEntry.vault, {
       surface: "scan_inline",
-      sources: [{ ref: "Notes/gone.md", exactDeduped: 3 }],
+      sources: [
+        { ref: "Notes/gone.md", exactDeduped: 3 },
+        { ref: "session-7f3a", exactDeduped: 4 },
+      ],
       createdAt: "2026-06-03T00:00:00.000Z",
     });
-    expect(await ask(pair.withoutEntry)).toMatchObject({
+    const remote = await ask(pair.withoutEntry);
+    expect(remote).toMatchObject({
       total_records: 2,
-      total_exact_deduped: 5,
-      totals_exact: true,
+      total_exact_deduped: 6,
+      totals_exact: false,
     });
+    expect(JSON.stringify(remote)).toContain("session-7f3a");
+    expect(JSON.stringify(remote)).not.toContain("Notes/gone.md");
+    expect(JSON.stringify(await ask(pair.withoutEntry, true))).toContain("Notes/gone.md");
   });
 });
 

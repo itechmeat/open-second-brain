@@ -19,7 +19,11 @@ import { basename, join } from "node:path";
 
 import { brainConfigPath } from "../../src/core/brain/paths.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
-import { readableAtContextReach, recordedRefShown } from "../../src/mcp/brain/reach-readable.ts";
+import {
+  readableAtContextReach,
+  recordedRefShown,
+  sourceReach,
+} from "../../src/mcp/brain/reach-readable.ts";
 import { requestRefView, sourceRefShown } from "../../src/mcp/brain/reach-events.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../helpers/platform.ts";
@@ -119,7 +123,12 @@ describe("readableAtContextReach", () => {
 describe("recordedRefShown", () => {
   const shownAt = (reach: ServerContext["reach"]): ((ref: string) => boolean) => {
     const context = ctx(reach);
-    return recordedRefShown(vault, readableAtContextReach(context), requestRefView(context));
+    return recordedRefShown(
+      vault,
+      readableAtContextReach(context),
+      requestRefView(context),
+      sourceReach(context),
+    );
   };
 
   test("a source outside the vault is looked at once, however often it is named", () => {

@@ -2,9 +2,11 @@
  * Every lane entry that carries a recorded source is judged by the same
  * answer: a generation report, a captured commitment, a pledge, a run of the
  * ingest that dropped repeats, and a tension. Below local reach an entry whose
- * source names a reserved page is absent, however the source spells it, and
- * one whose source names a readable page, a gone one or none at all stays.
- * Local reach shows them all.
+ * source names a reserved page is absent, however the source spells it, and so
+ * is one whose source has the form of a page and names none that is there. One
+ * whose source names a readable page or has no such form stays, except that a
+ * tension names two notes: a subject that is neither a page nor an id a note
+ * declares takes it with it. Local reach shows them all.
  */
 
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
@@ -37,6 +39,7 @@ function vaultOfSources(): ReachLogFixture {
   const pages = {
     "Notes/open.md": notePage("Text."),
     "Notes/closed.md": notePage("Text.", { reserved: true }),
+    "Notes/100%.md": notePage("Text."),
     "Notes/closed (1).md": notePage("Text.", { reserved: true }),
     "Notes/part#1.md": notePage("Text.", { reserved: true }),
     "Brain/inbox/processed/sig-2026-06-01-closed.md": notePage("Text.", { reserved: true }),
@@ -199,6 +202,13 @@ const WITHHELD = (vault: string): Readonly<Record<string, string>> => ({
   "log-range-absolute": `${join(vault, LOG_PAGE)}:3`,
 });
 
+/** Withheld too: each has the form of a page, and the page is not there. */
+const GONE: Readonly<Record<string, string>> = {
+  gone: "Notes/gone.md:3",
+  "gone-rule": "pref-gone",
+  "signal-gone": "Brain/inbox/sig-2026-06-01-gone.md",
+};
+
 const SHOWN = (vault: string): Readonly<Record<string, string>> => ({
   page: "Notes/open.md",
   range: "Notes/open.md:10-20",
@@ -213,11 +223,8 @@ const SHOWN = (vault: string): Readonly<Record<string, string>> => ({
   "retired-file": "pref-open.md",
   "retired-range": "[[pref-open:3]]",
   "signal-moved": "Brain/inbox/sig-2026-06-01-open.md",
-  "signal-gone": "Brain/inbox/sig-2026-06-01-gone.md",
   below: "Notes/open.md/part",
   "below-outside": join(vault, "../file.zip/main.ts"),
-  gone: "Notes/gone.md:3",
-  "gone-rule": "pref-gone",
   repository: join(vault, "../repo/src/main.ts:120-145"),
   address: "https://example.com/a/b.md:3",
   session: "session-2026-06-01:12",
@@ -225,19 +232,26 @@ const SHOWN = (vault: string): Readonly<Record<string, string>> => ({
   "long-outside": join(vault, "..", "s".repeat(300)),
 });
 
+/** The shown sources that name no page, which a subject of a tension has to. */
+const PAGELESS = new Set(
+  ["below", "below-outside", "repository", "address", "session", "long", "long-outside"].map(
+    (name) => `s-${name}`,
+  ),
+);
+
 /** A list the tools give holds 20 items at most, so the sources go in parts. */
 const PART = 15;
 
-describe.each(Object.entries(LANES))("%s", (_lane, { write, tool, args, listed }) => {
+describe.each(Object.entries(LANES))("%s", (lane, { write, tool, args, listed }) => {
   test("is judged by the page its source names, in every spelling", async () => {
-    const names = Object.keys(WITHHELD("")).map((name) => `w-${name}`);
+    const names = Object.keys({ ...WITHHELD(""), ...GONE }).map((name) => `w-${name}`);
     names.push(...Object.keys(SHOWN("")).map((name) => `s-${name}`));
     const seen = { remote: [] as string[], local: [] as string[] };
     for (let from = 0; from < names.length; from += PART) {
       const f = vaultOfSources();
       const part = names.slice(from, from + PART);
       for (const name of part) {
-        const sources = name.startsWith("w-") ? WITHHELD(f.vault) : SHOWN(f.vault);
+        const sources = name.startsWith("w-") ? { ...WITHHELD(f.vault), ...GONE } : SHOWN(f.vault);
         write(f, name, sources[name.slice(2)]!);
       }
       const remote = await toolAnswer(f, tool, args);
@@ -245,7 +259,11 @@ describe.each(Object.entries(LANES))("%s", (_lane, { write, tool, args, listed }
       seen.remote.push(...part.filter((name) => remote.includes(listed(name))));
       seen.local.push(...part.filter((name) => local.includes(listed(name))));
     }
-    expect(seen.remote).toEqual(names.filter((name) => name.startsWith("s-")));
+    expect(seen.remote).toEqual(
+      names.filter(
+        (name) => name.startsWith("s-") && !(lane === "a tension" && PAGELESS.has(name)),
+      ),
+    );
     expect(seen.local).toEqual(names);
   });
 });
@@ -320,7 +338,7 @@ describe("the looks at the disk", () => {
     for (const look of ["readFileSync", "lstatSync"]) {
       expect(many[look]! - few[look]!).toBeLessThanOrEqual(50 * 6);
     }
-    // One for each of its two names; the folder they are in is known.
-    expect(many["native"]! - few["native"]!).toBe(50 * 2);
+    // Where a name leads is asked of the disk only for one that is there.
+    expect(many["native"]).toBe(few["native"]!);
   });
 });

@@ -81,6 +81,12 @@ export interface LaneFolded {
    */
   readonly partitionUnknown?: true;
   /**
+   * With {@link LaneFolded.partitionUnknown}: the keys `shared` holds an
+   * entry for, which this view leaves out. Any other key has no entry for
+   * the caller whatever the fold of every partition misses.
+   */
+  readonly withheldKeys?: ReadonlySet<string>;
+  /**
    * The authority of the winning record of every key the fold holds a
    * record for, a live entry or a removal: a rewrite that only adds to an
    * entry (a privacy restamp) keeps it, so a later writer of the same
@@ -257,7 +263,7 @@ function sharedView(narrow: LaneFolded, whole: LaneFolded): LaneFolded {
     pendingBlobs: narrow.pendingBlobs,
     // What a content repair holds in quarantine stays held for this caller.
     ...(narrow.quarantined !== undefined ? { quarantined: narrow.quarantined } : {}),
-    ...(unknown ? { partitionUnknown: true as const } : {}),
+    ...(unknown ? { partitionUnknown: true as const, withheldKeys: gone } : {}),
   };
   return remember(view);
 }

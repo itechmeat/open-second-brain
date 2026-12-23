@@ -26,6 +26,7 @@ import {
   setOriginChannel,
 } from "../../../../src/core/origin-channel.ts";
 import { storeMemoryPageAt } from "../../../../src/core/rules/memory-pages.ts";
+import { acquireLockSync } from "../../../../src/core/brain/sync-lockfile.ts";
 import { preferencePath } from "../../../../src/core/brain/paths.ts";
 import {
   loadPreference,
@@ -238,6 +239,51 @@ test("the prune writes nothing while the fold it reads may miss a record", () =>
   });
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+  // The finding stands, so the outcome names the fix it did not make.
+  expect(out.leftForLater?.map((f) => f.target)).toEqual([
+    "Brain/preferences/pref-gamma.md::_evidenced_by::sig-never-existed",
+  ]);
+});
+
+test("a stored preference another process holds is left for a later run", () => {
+  bench = makeMigrationBench("o2b-doctor-repair-held-");
+  const { vault } = bench;
+  expect(runMigration(vault, { settleMs: 0, configPath: defaultConfigPath() }).ok).toBe(true);
+  const ports = { policy: testRulePolicy, platformDirsEnv: processDirsEnv() };
+  writePreference(
+    vault,
+    {
+      slug: "gamma",
+      topic: "gamma",
+      principle: "rule",
+      created_at: "2026-05-14T10:00:00Z",
+      unconfirmed_until: "2026-05-28T10:00:00Z",
+      status: "unconfirmed",
+      evidenced_by: ["[[sig-never-existed]]"],
+    },
+    { ...ports, configPath: defaultConfigPath() },
+  );
+  const page = preferencePath(vault, "gamma");
+  const lock = acquireLockSync(
+    testRulePolicy.preferenceLockTarget(page, "gamma", true, ports.platformDirsEnv),
+  );
+  try {
+    const out = applyRepair(vault, {
+      ...ports,
+      searchOperations,
+      readIndexStamp: attestationIndexStamp,
+      host: diagnosticHost,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      dryRun: false,
+      now: new Date("2026-07-18T12:00:00Z"),
+      configPath: defaultConfigPath(),
+    });
+    expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
+    expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
+  } finally {
+    lock.release();
+  }
 });
 
 const PROSE_RULE = {
@@ -643,6 +689,7 @@ test("a shard lost between the plan and the write leaves the evidence alone", ()
   );
   expect(steps).toBe(1);
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
+  expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(["[[sig-never-existed]]"]);
 });
 
@@ -676,5 +723,6 @@ test("a rule another machine changes while its repair is derived keeps that chan
   );
   expect(arrived).toBe(1);
   expect(out.applied.filter((f) => f.code === REPAIR_CODE.orphanedReference)).toEqual([]);
+  expect(out.leftForLater?.map((f) => f.code)).toEqual([REPAIR_CODE.orphanedReference]);
   expect(loadPreference(vault, "gamma")?.evidenced_by).toEqual(theirs);
 });

@@ -22,11 +22,15 @@ test.each([
       kind === "signal"
         ? signals.find((key) => key.startsWith(FIXTURE.activeSignals[0]!))!
         : FIXTURE.confirmed;
-    // A reader who may not see the record is shown a source that names none.
+    // Neither the record this reader may not see nor one that is gone is shown.
     const slug = id.slice(id.indexOf("-") + 1);
     const refs = { visible: (name: unknown) => !String(name).includes(slug) };
-    const shown = recordedRefShown(vault, () => false, refs);
-    expect(shown(spelled(id))).toBe(false);
-    expect(shown(spelled(id.replace(slug, "never")))).toBe(true);
+    const shownAt = (belowLocal: boolean) =>
+      recordedRefShown(vault, () => false, refs, { belowLocal, vaultless: false });
+    expect(shownAt(true)(spelled(id))).toBe(false);
+    expect(shownAt(true)(spelled(id.replace(slug, "never")))).toBe(false);
+    // Local reach keeps a source whose record is gone, not one withheld from it.
+    expect(shownAt(false)(spelled(id))).toBe(false);
+    expect(shownAt(false)(spelled(id.replace(slug, "never")))).toBe(true);
   });
 });
