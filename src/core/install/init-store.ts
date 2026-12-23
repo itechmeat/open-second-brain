@@ -68,7 +68,7 @@ export type DreamOwnerClaim = (
 ) => { readonly claimed: boolean; readonly message: string };
 
 /** Refuse by name a caller that left out the claim of the view writer or an operation of its role. */
-export function requireViewWriterClaim(
+function requireViewWriterClaim(
   options: {
     readonly claimViewWriter?: ViewWriterClaim;
     readonly viewWriterRole?: ViewWriterRoleOperations;
@@ -81,6 +81,19 @@ export function requireViewWriterClaim(
     VIEW_WRITER_ROLE_MEMBERS,
     `${entry} (viewWriterRole)`,
   );
+}
+
+/** Refuse by name an entry that creates a new brain without a claim its store needs, before it writes. */
+export function requireNewBrainClaims(
+  options: {
+    readonly claimViewWriter?: ViewWriterClaim;
+    readonly viewWriterRole?: ViewWriterRoleOperations;
+    readonly claimDreamOwnerOnCreate?: DreamOwnerClaim;
+  },
+  entry: string,
+): void {
+  requireViewWriterClaim(options, entry);
+  requirePolicyOperations(options, ["claimDreamOwnerOnCreate"], entry);
 }
 
 export interface EnsureBrainStoreOptions {
