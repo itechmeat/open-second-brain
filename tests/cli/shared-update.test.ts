@@ -13,7 +13,16 @@
 
 import { pathsBeside } from "../../src/core/serving/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
@@ -47,7 +56,11 @@ afterEach(async () => {
   // oxlint-disable-next-line no-await-in-loop -- each in turn
   for (const s of servers.splice(0)) await s.drain();
   for (const l of locks.splice(0)) l.release();
+  for (const folder of long.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
+
+/** Folders a test made outside the temporary folder of the run. */
+const long: string[] = [];
 
 function runtimeDir(): string {
   const run = join(mkTemp("o2b-shared-update-"), "run");
@@ -266,7 +279,9 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
   });
 
   test("a process that handed over where its own socket name is too long to bind keeps its files", async () => {
-    const base = runtimeDir();
+    // A short folder of its own: a temporary folder may be too long for this alone (macOS).
+    const base = realpathSync(mkdtempSync("/tmp/o2b-"));
+    long.push(base);
     // The key's socket is bound; the longer name of a hand-over is not.
     const run = join(base, "r".repeat(100 - base.length - 1 - KEY_SOCKET.length));
     const dir = join(run, "open-second-brain");
@@ -302,6 +317,38 @@ describe.skipIf(!posix)("o2b update and the shared MCP process", () => {
     expect(update.removed).toEqual([]);
     expect(files.map((file) => existsSync(file))).toEqual([true, true]);
     expect(update.detail).toContain("too long");
+  });
+
+  test("a process id is taken as long as its system gives one, no longer", async () => {
+    // The usual temporary folder of macOS for a user id of four digits: a
+    // hand-over with a process id of five digits can be bound, one of seven not.
+    const base = realpathSync(mkdtempSync("/tmp/o2b-"));
+    long.push(base);
+    const rest = 102 - base.length - 1 - KEY_SOCKET.length - ".h12345".length;
+    const run = join(base, "r".repeat(rest));
+    const dir = join(run, "open-second-brain");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o700);
+    const lock = join(dir, "s-9999999999999999.lock");
+    for (const [platform, kept] of [
+      ["linux", true],
+      ["darwin", false],
+    ] as const) {
+      writeFileSync(lock, "");
+      // oxlint-disable-next-line no-await-in-loop -- one system after the other
+      await sharedUpdateStep(
+        {
+          configPath: config(),
+          env: { XDG_RUNTIME_DIR: run },
+          running: SERVER_VERSION,
+          dryRun: false,
+          startWatch: async () => null,
+          platform,
+        },
+        SHARED_OPS,
+      );
+      expect([platform, existsSync(lock)]).toEqual([platform, kept]);
+    }
   });
 
   test("a start lock a forwarder holds keeps its key's files while its process starts", async () => {

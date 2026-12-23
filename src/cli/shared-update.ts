@@ -86,6 +86,8 @@ export interface SharedUpdateInput {
   readonly startWatch: () => Promise<number | null>;
   /** Test seam: the code root whose processes are this install's. */
   readonly root?: string;
+  /** Test seam: the system whose process ids count. */
+  readonly platform?: NodeJS.Platform;
 }
 
 /**
@@ -109,8 +111,9 @@ async function holdIdleKey(lockPath: string, startPath: string): Promise<(() => 
   };
 }
 
-/** The longest process id a supported system gives (Linux: 4194304). */
-const LONGEST_PID = 4_194_304;
+/** The longest process id a system gives: macOS stops at 99999, Linux at 4194304. */
+const longestPid = (platform: NodeJS.Platform): number =>
+  platform === "darwin" ? 99_999 : 4_194_304;
 
 /**
  * Whether a process that handed over from the key of `socket` may serve
@@ -118,8 +121,9 @@ const LONGEST_PID = 4_194_304;
  * listener instead (`../core/serving/shared/server.ts`), and silence does not
  * say that it is gone.
  */
-function mayServeUnseen(socket: string): boolean {
-  return Buffer.byteLength(handedOverSocketPath(socket, LONGEST_PID)) > SOCKET_PATH_MAX_BYTES;
+function mayServeUnseen(socket: string, platform: NodeJS.Platform): boolean {
+  const longest = handedOverSocketPath(socket, longestPid(platform));
+  return Buffer.byteLength(longest) > SOCKET_PATH_MAX_BYTES;
 }
 
 function remove(path: string, removed: string[]): void {
@@ -228,7 +232,7 @@ export async function sharedUpdateStep(
             watch: "off",
           });
         }
-        if (mayServeUnseen(paths.socket)) {
+        if (mayServeUnseen(paths.socket, input.platform ?? process.platform)) {
           unseen += 1;
           continue;
         }
