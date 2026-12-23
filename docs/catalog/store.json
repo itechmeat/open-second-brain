@@ -336,7 +336,7 @@
       ],
       "code": [
         "src/core/brain/doctor/run.ts",
-        "src/core/brain/health/",
+        "src/core/brain/doctor/health/",
         "src/core/upkeep/watchdog.ts"
       ],
       "keywords": [
