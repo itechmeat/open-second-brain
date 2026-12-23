@@ -497,7 +497,6 @@ var init_note_path = () => {};
 function isoSecond(d = new Date) {
   return d.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
-var VALID_UNTIL_KEY = "valid_until";
 var init_time = () => {};
 
 // src/core/paths/context.ts
@@ -694,8 +693,7 @@ var init_visibility = __esm(() => {
     LIFECYCLE_STATUS_KEY,
     TOMBSTONED_AT_KEY,
     TOMBSTONE_REASON_KEY,
-    SUPERSEDED_BY_KEY,
-    VALID_UNTIL_KEY
+    SUPERSEDED_BY_KEY
   ]);
   PAGE_LIFECYCLE = Object.freeze({
     draft: "draft",
