@@ -1189,12 +1189,13 @@ function compareFiles(found, whole) {
     closeSync2(one);
   }
 }
-var NONBLOCK, NOFOLLOW, CHUNK_BYTES, COMPARE_CHUNK_BYTES;
+var NONBLOCK, NOFOLLOW, CHUNK_BYTES, COMPARE_CHUNK_BYTES, READ_NO_FOLLOW_FLAGS;
 var init_regular_file = __esm(() => {
   NONBLOCK = constants3.O_NONBLOCK ?? 0;
   NOFOLLOW = constants3.O_NOFOLLOW ?? 0;
   CHUNK_BYTES = 1024 * 1024;
   COMPARE_CHUNK_BYTES = 1024 * 1024;
+  READ_NO_FOLLOW_FLAGS = constants3.O_RDONLY | (constants3.O_NOFOLLOW ?? 0);
 });
 
 // src/core/fs/repository-root.ts
@@ -8049,9 +8050,16 @@ function prepareRecords(input) {
   const conflicts = [...delivered.entries()].filter(([, texts]) => texts.size > 1).map(([id, texts]) => ({ id, versions: texts.size })).toSorted((a, b) => compareKeys(a.id, b.id));
   return { records, duplicates, conflicts, pending };
 }
+var RECONCILIATION_OUTCOME, RECONCILIATION_OUTCOMES;
 var init_prepare = __esm(() => {
   init_integrity();
   init_envelope();
+  RECONCILIATION_OUTCOME = Object.freeze({
+    complete: "complete",
+    partial: "partial",
+    contradicted: "contradicted"
+  });
+  RECONCILIATION_OUTCOMES = Object.freeze(Object.values(RECONCILIATION_OUTCOME));
 });
 
 // src/core/store-engine/blob-read.ts
@@ -9326,7 +9334,6 @@ function newUlid(nowMs = Date.now()) {
 }
 var ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", TIME_CHARS = 10, RANDOM_CHARS = 16, MAX_TIME, lastTime = -1, lastRandom;
 var init_ulid = __esm(() => {
-  init_store_engine();
   MAX_TIME = 2 ** 48 - 1;
   lastRandom = [];
 });
@@ -9604,7 +9611,7 @@ function identityAt2(path) {
 }
 var init_relocation_target = __esm(() => {
   init_constants();
-  init_ulid();
+  init_store_engine();
 });
 
 // src/core/store/store-paths.ts
@@ -9780,9 +9787,6 @@ function nativeStorePath(path) {
   const plain = !path.split(/[\\/]/).some((part) => part === "." || part === "..");
   return isAbsolute8(path) && normalize(path) === path && fullyQualified && plain ? path : resolve16(path);
 }
-function partitionDir2(root, partition) {
-  return join25(root, partition);
-}
 function blobPath2(partitionRoot, sha) {
   if (!SHA256_RE3.test(sha))
     throw new Error(`"${sha}" is not a sha256 hex digest`);
@@ -9807,7 +9811,7 @@ function pendingBlobStampLines(root, identities) {
     const slashAt = identity.indexOf("/");
     const partition = identity.slice(0, slashAt);
     const sha = identity.slice(slashAt + 1);
-    const stamp = blobStamp(partitionDir2(root, partition), sha);
+    const stamp = blobStamp(partitionDir(root, partition), sha);
     if (stamp === "absent")
       lines += `blob ${identity}=absent
 `;
@@ -9824,7 +9828,6 @@ var init_store_paths = __esm(() => {
   init_constants();
   init_store_engine();
   init_relocation_target();
-  init_ulid();
   StoreRootInsideVaultError = class StoreRootInsideVaultError extends Error {
     root;
     vault;
@@ -10060,7 +10063,7 @@ function readStoreId2(dir) {
   return id;
 }
 function heldPartitions2(root) {
-  const linked = firstLinkedFolder2(vaultStoreFolders2(root, STORE_PARTITIONS.map((partition) => partitionDir2(root, partition))));
+  const linked = firstLinkedFolder2(vaultStoreFolders2(root, STORE_PARTITIONS.map((partition) => partitionDir(root, partition))));
   if (linked !== null)
     throw new LinkedVaultStoreFolderError(linked);
   if (statSync13(root, { throwIfNoEntry: false })?.isDirectory() === false) {
@@ -10068,7 +10071,7 @@ function heldPartitions2(root) {
   }
   const ids = new Map;
   for (const partition of STORE_PARTITIONS) {
-    const id = readStoreId2(partitionDir2(root, partition));
+    const id = readStoreId2(partitionDir(root, partition));
     if (id !== null)
       ids.set(partition, id);
   }
@@ -10089,7 +10092,6 @@ var init_store_inspect = __esm(() => {
   init_constants();
   init_safe_fs2();
   init_store_paths();
-  init_ulid();
 });
 
 // src/core/lock-wait-allowance.ts
@@ -10580,7 +10582,7 @@ function monthOf2(rel) {
   return rel.slice(rel.lastIndexOf("/") + 1).slice(0, 7);
 }
 function retiredDevices2(storeRoot, dirs) {
-  const sharedRoot = partitionDir2(storeRoot, "shared");
+  const sharedRoot = partitionDir(storeRoot, "shared");
   const records = [];
   try {
     for (const shard of listShards2(sharedRoot, { stream: "settings" })) {
@@ -10852,7 +10854,7 @@ function streamPrefix2(ref) {
   return ref.ledger !== undefined ? `${ref.stream}/${ref.ledger}` : ref.stream;
 }
 function readStreamRecordsEngineAdapter(root, partition, ref, options) {
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   let listed;
   try {
     listed = listShards2(partitionRoot, ref);
@@ -10958,7 +10960,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     if (delegated !== null)
       return delegated;
   }
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   const records = [];
   const unreadable = [];
   const pendingBlobs = [];
@@ -11301,7 +11303,7 @@ function storeAt(root) {
   if (known !== null && storeIdentityStands(known))
     return known;
   const files = STORE_PARTITIONS.map((partition) => {
-    const file = join31(partitionDir2(root, partition), STORE_IDENTITY_FILE);
+    const file = join31(partitionDir(root, partition), STORE_IDENTITY_FILE);
     return { partition, file, stamp: fileStampNow(file) };
   });
   try {
@@ -13548,7 +13550,7 @@ ${options.cacheKey}`, view.token, () => readStreamRecords2(root, partition, ref,
   const pendingBlobs = [...below.pendingBlobs];
   const pendingKinds = new Map(below.pendingKinds);
   const seen = new Set(below.records.map((record) => record.id));
-  const partitionRoot = partitionDir2(root, partition);
+  const partitionRoot = partitionDir(root, partition);
   const offsets = boundaryOf(view, partition, folder);
   let shards;
   try {
@@ -13684,7 +13686,7 @@ function fingerprintOf(store) {
   for (const partition of [...store.partitions].toSorted()) {
     let shards;
     try {
-      shards = listShards2(partitionDir2(store.root, partition), EVENTS);
+      shards = listShards2(partitionDir(store.root, partition), EVENTS);
     } catch {
       parts.push(`${partition}=unlisted:${Date.now()}:${Math.random()}`);
       continue;
@@ -14641,7 +14643,7 @@ function laneFingerprintOf(store, partitions) {
   for (const partition of [...store.partitions].toSorted()) {
     if (!partitions.includes(partition))
       continue;
-    for (const shard of listShards2(partitionDir2(store.root, partition), { stream: "events" })) {
+    for (const shard of listShards2(partitionDir(store.root, partition), { stream: "events" })) {
       let stamp = "missing";
       try {
         const stat = statSync27(shard.path);
@@ -14762,7 +14764,7 @@ function incompleteFingerprint(store, shardStamp, unreadable, pendingBlobs, reco
     const slashAt = identity.indexOf("/");
     const partition = identity.slice(0, slashAt);
     const sha = identity.slice(slashAt + 1);
-    parts.push(`blob ${identity}=${blobStamp(partitionDir2(store.root, partition), sha)}`);
+    parts.push(`blob ${identity}=${blobStamp(partitionDir(store.root, partition), sha)}`);
   }
   return parts.join(`
 `);
@@ -15642,7 +15644,7 @@ function storeFor(device, context) {
   const key = `${root}\x00${device}`;
   const cached = handles.get(key);
   if (cached !== undefined && STORE_PARTITIONS.every((p) => {
-    const id = readStoreId2(partitionDir2(root, p));
+    const id = readStoreId2(partitionDir(root, p));
     return cached.partitions.has(p) ? id === cached.storeId : id === null;
   })) {
     return cached;

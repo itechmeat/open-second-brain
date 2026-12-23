@@ -49,7 +49,7 @@ Open Second Brain SHALL expose one tier 2 storage module at `src/core/store-engi
 #### Scenario: The legacy adapter values
 
 - **WHEN** the surface check compares the door with its literal list of values, types and signatures
-- **THEN** it finds the operations of the protocol, the legacy adapter values `buildRecord`, `initPreflight`, `createFileOnce` and `writeBlob`, the descriptor type, the partition path, the guard of derived files and the reconciliation report, and nothing else
+- **THEN** it finds the operations of the protocol, the legacy adapter values `buildRecord`, `initPreflight`, `createFileOnce` and `writeBlob`, the descriptor type, the partition path and the reconciliation report, and nothing else
 
 #### Scenario: The door spreads
 

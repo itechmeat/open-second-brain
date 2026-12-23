@@ -165,7 +165,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/switch-facts.ts | portable | * | core/store-engine | file-gone | Recorded switch and device facts |
 | src/core/store/test-isolation.ts | compatibility | * | core/store-engine | file-gone | Test isolation check of the mandatory write checks; reads the environment |
 | src/core/store/torn-line.ts | compatibility | * | core/store-engine | file-gone | Named torn-line re-export from the door |
-| src/core/store/ulid.ts | compatibility | * | core/store-engine | file-gone | Identifier generation and the shared identifier predicate |
+| src/core/store/ulid.ts | compatibility | * | core/store-engine | file-gone | Identifier generation without the engine; the check of an identifier is asked of the door |
 | src/core/store/vault-of-store.ts | portable | * | core/store-engine | file-gone | Vault association of a store write, and whether a path is the machine's no-vault root; reads the home directory for that root through the host platform directories under the recorded storage exception, also for its caller src/core/brain/no-vault.ts |
 | src/core/store/verified-prefixes.ts | compatibility | * | core/store-engine | file-gone | Legacy verified-prefix memory over the default resource object with its process mode flags |
 | src/core/vault-adapter/bases.ts | domain | * | core/store-engine | file-gone | Bundled Bases view templates, template content of notes; storage reads the file itself |

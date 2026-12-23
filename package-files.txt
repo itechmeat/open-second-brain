@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9368476 bytes
-# Maximum unpacked size: 32250173 bytes
+# Maximum packed size: 9368628 bytes
+# Maximum unpacked size: 32250428 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward

@@ -2,18 +2,17 @@
 
 ## Context
 
-The gate's measurement of `core/store-engine` prints: level declared, 32 files under the root, 137 planned files outside it, two exceptions, no recorded breach. Conditions 1 and 2 of rule G2 are unmet. The other figures come from a static import graph of the same tree; a forecast holds only until the measurement on the merged base.
+The gate's measurement of `core/store-engine` on the merged base prints: level declared, 32 files under the root, 137 planned files outside it, two exceptions, no recorded breach. Conditions 1 and 2 of rule G2 are unmet. The other figures come from the static import graph of the same tree and of the finished change.
 
-| Subject | Figure |
-| --- | --- |
-| Neighbour exceptions on this tree | 202 entries, 68 files, 9 declarations |
-| The same with the open door branches counted | about 336 entries, 86 files, 14 declarations; the branches move, so this figure is repeated, not relied on |
-| Load points | 637, of them 456 load the door |
-| Files the door loads | 49, of them 33 of the row |
-| Edges from the row to host files | 40, to six files of `core/runtime` |
-| Files that would have to move for graduation | 137 |
+| Subject | Base | After |
+| --- | --- | --- |
+| Neighbour exceptions | 503 entries, 111 files, 19 declarations | 491 entries, 109 files, 19 declarations |
+| Load points, and those that load the door | 902, of them 606 | 902, of them 594 |
+| Files the door loads | 49, of them 31 of the engine | the same |
+| Edges from the row to host files | 36, to six files of the row `core/runtime` | the same |
+| Files that would have to move for graduation | 137 | 135 |
 
-The 40 host edges alone keep the module from claiming its row: the engine may not depend on a host file.
+The 36 host edges alone keep the module from claiming its row: the engine may not depend on a host file.
 
 ## Decision 1: the bulk rewrites wait
 
@@ -26,27 +25,34 @@ Moving the format names and ending the record helpers touches about 480 files, 1
 | The legacy descriptor of `core/store/store-handle.ts` moves into `types.ts` of the engine under the name `StoreDescriptor`. Policy and rules take it and `StoreInspection` from the door | 2 |
 | Policy names a store by `Pick<StoreInspection, "root" \| "storeId">` instead of `StoreIdentity` of `dual-write.ts`, and takes `partitionDir` from the door | 2 |
 | Claims and rules take `StoreRecord` from the door, notes takes `STORE_VAULT_DIR` from `core/fs` | 3 |
-| `core/derived-store-guard.ts` and `core/reconciliation-report.ts` join files of the engine and its door | 3 |
+| `core/reconciliation-report.ts` joins `prepare.ts` of the engine and the door; rules and search take it from there | 2 |
+| `core/derived-store-guard.ts` joins `regular-file.ts` of `core/fs` and its door; search and view take it from there | 2 |
+| Dream takes the check of an identifier from the door (Decision 3) | 1 |
+
+Twelve end, two more than first planned: the declarations of view and of dream came after the first measurement, and each held one exception for a file this change empties or redirects.
 
 1. The descriptor is a plain object and proves nothing. The live handle is branded. The door exports the two under different names, and the compile-time test that a descriptor is no live handle stays.
 2. `partitionDir` of the engine and of `store-paths.ts` are the same function. The older one forwards to the engine's.
 3. An `allow` line for `core/store-engine` is added where a declaration has none. An exception is removed only when no import of its file is left in the module.
 4. Policy keeps its exception for `store/fold.ts`, and rules keeps `fold.ts`, because the register rules stay outside until the clean-up.
 5. The names of the reconciliation report are accounting, not storage. They enter the engine because the inventory gives them to this row; the door lists them in a group of their own.
+6. The guard of derived files does not enter the engine. `hooks/lib/hygiene-digest-state.ts` uses the guard and nothing of the engine, so it would gain the 49 files of the door, which rule 5 of the tasks forbids. It is a statement about files, not about records. Every point that loads the guard loads the door of `core/fs` already, so `core/fs` takes it with no gain anywhere.
+7. The modules declared since hold further exceptions that a redirect alone would end. They stay for the clean-up of Decision 6, which edits the same lines.
 
 `core/store/compare.ts` is not taken. The inventory gives it to `core/text`, and it ends one exception with 29 importers.
 
 ## Decision 3: minting apart from checking
 
-`core/store/ulid.ts` forwards `isUlid` of the engine. `core/search/schema.ts` needs only `newUlid`. Without the forward, 16 load points of search lose 33 files each. The first version of this design said that every point that loads the engine needs it; that was wrong.
+`core/store/ulid.ts` forwards `isUlid` of the engine. `core/search/schema.ts` needs only `newUlid`. Without the forward, 18 load points of search lose 33 files each, and nine points lose the file `ulid.ts` alone. The first version of this design said that every point that loads the engine needs it; that was wrong.
 
-The savings of Decisions 2 and 3 are not independent. The embedder audit of search uses the reconciliation report by value, so with that leaf inside the engine six of the 16 points reach the door again. The figures, over 637 points, none of which gains a file:
+The savings of Decisions 2 and 3 are not independent. The embedder audit of search uses the reconciliation report by value, so with that leaf inside the engine six of the 18 points reach the door again. The figures, over 902 points, none of which gains a file:
 
-| Cut | Files touched | Points that lose files | Points that load the door |
-| --- | --- | --- | --- |
-| Decision 3 alone | 24 | 16, by 33 | 440 |
-| Everything but the reconciliation report | 44 | 64 | 440 |
-| Everything | 58 | 75 | 446 |
+| Cut | Points that lose files | Points that load the door |
+| --- | --- | --- |
+| Decision 3 alone | 27, of them 18 by 33 | 588 |
+| Everything | 77, of them 12 by 33 | 594 |
+
+Of the 77, 56 lose only the path of a moved leaf, and nine only `ulid.ts`.
 
 Everything is taken: the report ends two exceptions, and the six points stay as they are today. Its functions may leave the door again when search takes them by another way.
 
@@ -58,7 +64,7 @@ Everything is taken: the report ends two exceptions, and the six points stay as 
 
 ## Decision 5: the door stays one list of names
 
-456 load points use the engine synchronously or reach it through an adapter that does. An opener with groups would add a file to each and unload nothing at them. It becomes worth it when reads, appends and digests work from an explicit context.
+594 load points use the engine synchronously or reach it through an adapter that does. An opener with groups would add a file to each and unload nothing at them. It becomes worth it when reads, appends and digests work from an explicit context.
 
 ## Decision 6: what the clean-up of forwarding files takes
 
@@ -68,7 +74,7 @@ Everything is taken: the report ends two exceptions, and the six points stay as 
 4. The flat-root files, each to the owner the inventory gives, and the files of `core/state`, `core/reliability` and `core/vault-adapter`.
 5. The adapters over the defaults of the process, and their caches.
 6. The remaining forwarders with their rows in `docs/modules/forwarding-paths.md`; `torn-line.ts` only after the open change that names it has ended.
-7. The 40 host edges and the module cycle they hold.
+7. The 36 host edges and the module cycle they hold.
 8. The setting keys and record kinds of features left in `constants.ts`, and `compare.ts` to `core/text`.
 9. The recorded process state and the one `require` of `core/store`.
 10. The two pairs that differ in behaviour, `relocation-target.ts` and `safe-fs.ts`, after a decision which rule holds.
@@ -77,6 +83,7 @@ Everything is taken: the report ends two exceptions, and the six points stay as 
 
 - **Claim all 137 files now.** The host edges make the declaration invalid.
 - **One pull request with the safety repair.** A correction of behaviour and a relocation never share one, and the repair must not wait for the open branches.
+- **The guard of derived files in the engine.** A hook would gain the whole engine.
 - **Leave the reconciliation report out.** It would keep six points of search lighter and end two exceptions fewer. Nothing gets heavier than today by taking it.
 
 ## Risks
