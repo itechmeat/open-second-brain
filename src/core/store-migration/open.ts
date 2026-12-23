@@ -327,7 +327,10 @@ export function openStoreMigration(): StoreMigrationHandle {
     },
     async sizes(): Promise<StoreMigrationSizesGroup> {
       const sizes = await import("./sizes.ts");
-      return { describeBytes: sizes.describeBytes, treeBytes: sizes.treeBytes };
+      return {
+        describeBytes: sizes.describeBytes,
+        treeBytes: sizes.treeBytes,
+      };
     },
     async groups<K extends StoreMigrationGroupName>(
       ...names: ReadonlyArray<K>
