@@ -767,7 +767,7 @@ async function main(): Promise<void> {
 
 interface RecordInjectionEpochInput {
   readonly sessionId: unknown;
-  /** The reads of the quote check's modes; null for an event that starts no epoch, and when they did not load. */
+  /** The reads of the quote check's modes; null for an event that starts no epoch, and when they could not be had. */
   readonly quoteCheckReads: AnswerQuoteCheckReads | null;
   /** The SessionStart `source` (startup, resume, clear, compact), when sent. */
   readonly startSource: unknown;
@@ -781,9 +781,11 @@ interface RecordInjectionEpochInput {
 }
 
 /**
- * The reads of the quote check's modes, which only the ledger takes. They
- * load before stdout, so a load that fails must not cost the injection: it is
- * named on standard error, and the ledger entry is skipped.
+ * The reads of the quote check's modes, which only the ledger takes. They are
+ * put together before stdout, so a fault there must not cost the injection: it
+ * is named on standard error, and the ledger entry is skipped. A settings file
+ * that cannot be loaded at all is not covered: the injection takes its budgets
+ * from the same files, and the hook loads them when it starts.
  */
 async function ledgerSettingReads(): Promise<AnswerQuoteCheckReads | null> {
   try {
@@ -806,7 +808,7 @@ async function ledgerSettingReads(): Promise<AnswerQuoteCheckReads | null> {
  * Written only when a consumer exists (`recall_inject_enabled`,
  * `reground_parts_enabled`, or the answer-time quote check with its
  * `active` phase not `off` - on by default, so a default install writes
- * it), its settings could be loaded and the host sent a real session id.
+ * it), the reads of its settings could be had and the host sent a real session id.
  * Returns whether it was written.
  *
  * FAIL-SOFT. Never throws; nothing here can change the exit code.

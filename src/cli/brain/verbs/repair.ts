@@ -56,8 +56,8 @@ const USAGE =
  * The render of the pages around a repair pass, with everything it takes
  * loaded: the pass is synchronous and loads nothing itself. An operation this
  * command left out is refused here, by name and before the first repair
- * writes. Any other failure, of the load or of a render, is named on standard
- * error, and the repairs go on.
+ * writes, as far as the check of the pass sees it. Any other failure, of the
+ * load or of a render, is named on standard error, and the repairs go on.
  */
 async function pageRender(configPath: string): Promise<() => void> {
   let pass: () => void;
@@ -77,7 +77,11 @@ async function pageRender(configPath: string): Promise<() => void> {
     const view = await openView().auto();
     const options = { ...ports, trigger: "worker", configPath, boardPage } as const;
     view.requireAutoViewPass(options);
-    pass = () => void view.runAutoViewPass(options);
+    pass = () => {
+      // The pass reports an error of its render instead of throwing it.
+      const result = view.runAutoViewPass(options);
+      if (result?.status === "error") sayNotRendered(result.error);
+    };
   } catch (err) {
     if (err instanceof MissingOperationError) throw err;
     sayNotRendered(err);

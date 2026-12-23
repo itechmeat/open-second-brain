@@ -1,16 +1,18 @@
 /**
- * What a load that fails may cost. The settings of the quote check serve only
- * the ledger of an injection, so a session start whose load of them fails
- * still delivers the whole injection. The render of the pages follows a
- * content repair, so a page that cannot be loaded lets the repairs go on; an
- * operation left out of its composition stops the command by name before the
- * first write.
+ * What a fault beside the work may cost. The reads of the quote check's
+ * settings serve only the ledger of an injection, so a session start that
+ * cannot put them together delivers what it would deliver without splitting,
+ * cut to the host's ceiling where it is longer. The render of the pages goes
+ * with a content repair, so pages that cannot be loaded or rendered let the
+ * repairs go on; an operation the check of the pass misses stops the command
+ * by name before the first write.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { HOST_CONTEXT_CEILING_CHARS } from "../../hooks/lib/host-context-ceiling.ts";
 import { hookStateFilePath } from "../../hooks/lib/session-state.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { fixture as leakedSamples } from "../core/repairs/fixtures/leaked-test-samples.ts";
@@ -62,7 +64,7 @@ async function run(
   return { exit, stdout, stderr };
 }
 
-describe("a session start whose load of the quote check's settings fails", () => {
+describe("a session start that cannot put the reads of the quote check together", () => {
   const SESSION = "load-failure-session";
   const RULES = Array.from({ length: 150 }, (_, i) => `- Standing rule ${i} `.padEnd(99, "r"));
   let vault: string;
@@ -103,7 +105,7 @@ describe("a session start whose load of the quote check's settings fails", () =>
     JSON.parse(stdout).hookSpecificOutput.additionalContext as string;
   const ledger = (): boolean => existsSync(hookStateFilePath(vault, SESSION));
 
-  test("the whole injection goes out, no ledger entry is written, and the failure is named", async () => {
+  test("the unsplit injection goes out, no ledger entry is written, and the fault is named", async () => {
     const failing = writeEditPreload(
       join(tmp, "reads.ts"),
       "hooks/lib/hook-vault.ts",
@@ -113,6 +115,7 @@ describe("a session start whose load of the quote check's settings fails", () =>
     const failed = await start([failing], "false");
     expect(ledger()).toBe(false);
     // A payload that would be split goes out unsplit: nothing holds its later parts.
+    // Above the host's ceiling it is cut there, as any unsplit payload is.
     const unsplit = await start([failing], "true");
     expect(ledger()).toBe(false);
     for (const { exit, stderr } of [failed, unsplit]) {
@@ -126,6 +129,9 @@ describe("a session start whose load of the quote check's settings fails", () =>
     expect(plain).toMatchObject({ exit: 0, stderr: "" });
     expect(ledger()).toBe(true);
     expect(contextOf(plain)).toContain("Standing rule 0");
+    expect(contextOf(plain).length).toBeLessThanOrEqual(HOST_CONTEXT_CEILING_CHARS);
+    expect(contextOf(plain)).not.toContain(`Standing rule ${RULES.length - 1} `);
+    expect(contextOf(plain)).toContain("truncated");
     expect(contextOf(failed)).toBe(contextOf(plain));
     expect(contextOf(unsplit)).toBe(contextOf(plain));
     // The control of the split: with the settings loaded the same payload is one part of several.
@@ -204,5 +210,27 @@ describe("a content repair whose pages cannot be rendered", () => {
       });
       expect(repaired()).toBeGreaterThan(0);
     });
+
+    for (const kind of ["Error", "MissingOperationError"] as const) {
+      test(`${form}: ${kind} inside a render is named and the repairs go on`, async () => {
+        const outcome = await repair(
+          writeEditPreload(
+            join(tmp, "e.ts"),
+            "src/cli/brain/verbs/repair.ts",
+            "steps: await viewSteps(),",
+            `steps: { ...(await viewSteps()), importLateWrites: () => {
+              throw new ${kind}("the late writes could not be read");
+            } },`,
+          ),
+          flags,
+        );
+        expect(outcome.exit).toBe(0);
+        // Once for the render before the repairs, once for the one after them.
+        expect(outcome.stderr).toBe(
+          "the human view could not be rendered: the late writes could not be read\n".repeat(2),
+        );
+        expect(repaired()).toBeGreaterThan(0);
+      });
+    }
   }
 });
