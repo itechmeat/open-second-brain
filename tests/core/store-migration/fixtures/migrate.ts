@@ -11,6 +11,7 @@ import type {
 } from "../../../../src/core/store-migration/migrate.ts";
 import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { VIEW_WRITER_ROLE } from "../../../helpers/view-writer.ts";
 
 export const {
   MIGRATION_STEP,
@@ -30,14 +31,14 @@ export function runMigration(
   return real.runMigration(vault, {
     ...options,
     configPath: options.configPath ?? defaultConfigPath(),
-    host: options.host ?? storeMigrationHost(),
+    host: options.host ?? storeMigrationHost(VIEW_WRITER_ROLE),
   } as MigrationOptions);
 }
 export function finishInterruptedSwitch(
   vault: string,
   store: Parameters<typeof real.finishInterruptedSwitch>[1],
   agent: string,
-  host = storeMigrationHost(),
+  host = storeMigrationHost(VIEW_WRITER_ROLE),
 ): boolean {
   return real.finishInterruptedSwitch(vault, store, agent, host);
 }

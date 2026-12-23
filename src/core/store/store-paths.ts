@@ -369,12 +369,23 @@ export function resolveConfiguredStoreRoot(
 
 /**
  * What {@link resolveConfiguredStoreRoot} reads by default, as it is now:
- * the environment that names a store, and the stamp of the machine config.
- * Equal answers mean the same store is configured.
+ * the environment that names a store, the stamp of the machine config, and
+ * the vault the environment, a project pointer or the active profile names,
+ * since the default root lies in it. Equal answers mean the same store is
+ * configured.
  */
 export function configuredStoreStamp(): string {
   const path = defaultConfigPath();
-  return `${processDirsEnv().env[STORE_ROOT_ENV] ?? ""}\u0000${path}\u0000${fileStampNow(path) ?? "absent"}`;
+  const config = fileStampNow(path) ?? "absent";
+  // The config's own `vault` key is left out: the stamp of the config covers it.
+  let vault: string;
+  try {
+    vault = resolveVault(path, { discovery: { path, exists: false, data: {} } }) ?? "";
+  } catch {
+    // No working folder to look for a project pointer from: the lookup itself answers for that.
+    vault = "unresolved";
+  }
+  return [processDirsEnv().env[STORE_ROOT_ENV] ?? "", path, config, vault].join("\u0000");
 }
 
 /**

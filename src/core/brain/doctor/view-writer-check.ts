@@ -31,9 +31,23 @@ import {
   VIEW_WRITER_SILENCE_DAYS,
   VIEW_WRITER_SILENCE_MS,
 } from "../../view/constants.ts";
-import { foldViewWriter, VIEW_WRITER_KINDS } from "../../topics/writer-state.ts";
+import { requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { DoctorIssue } from "../types.ts";
-import type { DoctorFindings, StoreSideCheckContext, StoreSideDoctorCheck } from "./check.ts";
+import type {
+  DoctorFindings,
+  DoctorViewWriterReads,
+  StoreSideCheckContext,
+  StoreSideDoctorCheck,
+} from "./check.ts";
+
+/** Refuse a pass whose caller left out what this check reads the role with; its own run is fail-soft. */
+export function requireViewWriterReads(
+  policy: Partial<DoctorViewWriterReads>,
+  consumer: string,
+): void {
+  requirePolicyOperations(policy, ["foldViewWriter"], consumer);
+  requireOperationFacts(policy, ["VIEW_WRITER_KINDS"], consumer);
+}
 
 /** The view writer has published nothing in the view for the silence window. */
 export const VIEW_WRITER_SILENT_CODE = "view-writer-silent";
@@ -55,10 +69,10 @@ function writerActivity(
   const store = inspectStore(root.root);
   if (store === null || !store.partitions.has("shared")) return null;
   const settings = readStreamRecords(store.root, "shared", SETTINGS, {
-    keep: (record) => VIEW_WRITER_KINDS.has(record.kind),
+    keep: (record) => ctx.policy.VIEW_WRITER_KINDS.has(record.kind),
   });
   if (settings.unreadable.length > 0) return null;
-  const state = foldViewWriter(prepareRecords(settings.records).records);
+  const state = ctx.policy.foldViewWriter(prepareRecords(settings.records).records);
   if (state.writer === null || state.since === null) return "none";
   const writer = state.writer;
   const since = state.since;

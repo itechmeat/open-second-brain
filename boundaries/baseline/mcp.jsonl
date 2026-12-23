@@ -73,6 +73,8 @@
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/errors.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/settings-write.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/brain/policy/write-binding/index.ts"}
+{"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/dream/owner/gate.ts"}
+{"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/dream/replay/behind.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/rules/apply-evidence.ts"}
 {"rule":"D1","file":"src/mcp/tool-error-codes.ts","target":"src/core/rules/expiration-set.ts"}
 {"rule":"D1","file":"src/mcp/tools.ts","target":"src/core/brain/policy/vault-scope/index.ts"}

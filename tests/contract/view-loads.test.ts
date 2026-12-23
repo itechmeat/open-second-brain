@@ -43,15 +43,15 @@ interface Route {
 }
 
 const COMMANDS: ReadonlyArray<Route> = [
-  { args: ["view", "writer"], pin: 312, base: 418 },
-  { args: ["view", "recover", "about-me.md"], pin: 316, base: 418 },
+  { args: ["view", "writer"], pin: 311, base: 418 },
+  { args: ["view", "recover", "about-me.md"], pin: 314, base: 418 },
   { args: ["view", "render"], pin: 415, base: 418, renders: true },
-  { args: ["store", "path"], pin: 522, base: 523 },
-  { args: ["topic", "list"], pin: 398, base: 407 },
-  { args: ["brain", "dream", "--dry-run"], pin: 813, base: 814, renders: true },
-  { args: ["brain", "migrate-store", "--status"], pin: 627, base: 708 },
-  { args: ["brain", "doctor"], pin: 974, base: 979 },
-  { args: ["brain", "pulse", "--json"], pin: 453, base: 456 },
+  { args: ["store", "path"], pin: 509, base: 523 },
+  { args: ["topic", "list"], pin: 358, base: 407 },
+  { args: ["brain", "dream", "--dry-run"], pin: 803, base: 814, renders: true },
+  { args: ["brain", "migrate-store", "--status"], pin: 622, base: 708 },
+  { args: ["brain", "doctor"], pin: 972, base: 979 },
+  { args: ["brain", "pulse", "--json"], pin: 449, base: 456 },
 ];
 
 let template: Fixture;
@@ -96,8 +96,8 @@ describe("what the routes of the human view load", () => {
     const list = run({ action: "list" });
     const show = run({ action: "show", topic: "none" });
     console.log(`brain_topic loads ${list.length} and ${show.length} src files (before 1496)`);
-    expect(list.length).toBeLessThanOrEqual(1468);
-    expect(show.length).toBeLessThanOrEqual(1470);
+    expect(list.length).toBeLessThanOrEqual(1411);
+    expect(show.length).toBeLessThanOrEqual(1414);
     expect(show).toContain(`${VIEW}topic-show.ts`);
     expect(list).not.toContain(`${VIEW}open.ts`);
     for (const files of [list, show]) {

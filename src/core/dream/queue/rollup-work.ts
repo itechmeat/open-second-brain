@@ -30,8 +30,8 @@ import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
-import { readPreferences } from "../../store/read/preferences.ts";
-import { preferencePageProse } from "../../rules/preference-body.ts";
+import { isPrivateFrontmatter } from "../../store/private-page.ts";
+import { readPreferences, readRetired } from "../../store/read/preferences.ts";
 import {
   lanePagesInStore,
   laneVaultRoot,
@@ -39,10 +39,15 @@ import {
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { parseBrainYaml } from "../../brain/yaml-parse.ts";
+import { requirePolicyOperations } from "../../paths/index.ts";
 import type { RollupLadderPlan } from "../rollup-ladder.ts";
 import { DREAM_WORK_EVIDENCE_MAX } from "./constants.ts";
 import type { DreamWorkItem } from "./fold.ts";
-import { registerDreamWorkOperation, type DreamWorkContext } from "./operations.ts";
+import {
+  registerDreamWorkOperation,
+  type DreamWorkContext,
+  type DreamWorkOperation,
+} from "./operations.ts";
 import { dreamWorkInputHash } from "./records.ts";
 import { producedItems, produceWork, readDreamWork, type DreamQueue } from "./queue.ts";
 
@@ -83,7 +88,10 @@ function validate(answer: { readonly value?: unknown; readonly text?: string }):
   return null;
 }
 
-/** Write the accepted note with its author; nothing when the same note is there. */
+/**
+ * Write the accepted note with its author; nothing when the same note is
+ * there, unless it is shared and has to be private now.
+ */
 function apply(
   item: DreamWorkItem,
   answer: { readonly text?: string; readonly agent: string; readonly model: string },
@@ -101,7 +109,6 @@ function apply(
     written_by_model: answer.model,
     written_by_item: item.id,
   };
-  const fields = item.partition === "private" ? { ...authored, visibility: "private" } : authored;
   // A backslash separates folders on Windows, so there `..\` climbs too; no
   // path the pass writes carries one.
   if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
@@ -109,23 +116,28 @@ function apply(
   }
   const vault = laneVaultRoot(context.vault);
   const abs = join(vault, target);
-  const inStore = lanePagesInStore(vault, context.configPath);
+  const inStore = lanePagesInStore(vault, context.place.configPath);
+  // Asked again here, on a repeated apply too: a fact may have been made
+  // private after the answer was accepted, or after the note was written.
+  const isPrivate = item.partition === "private" || inputPrivate(item, context);
+  const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
+    existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
   if (inStore) {
-    const existing = readLanePage(vault, abs, context.configPath);
-    if (existing?.frontmatter["written_by_item"] === item.id) return [target];
+    if (done(readLanePage(vault, abs, context.place.configPath)?.frontmatter)) return [target];
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
   if (existsSync(abs)) {
     if (!inStore) {
       const [existing] = parseFrontmatterText(readFileSync(abs, "utf8"));
-      if (existing["written_by_item"] === item.id) return [target];
+      if (done(existing)) return [target];
     }
   }
+  const fields = isPrivate ? { ...authored, visibility: "private" } : authored;
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,
-      ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+      configPath: context.place.configPath,
     });
   } else {
     assertNoteVaultForWrite(context.vault, "rollup notes");
@@ -135,23 +147,77 @@ function apply(
   return [target];
 }
 
-/** The fact ids the store holds now, and which of them are private. */
-function factIndex(context: DreamWorkContext): Map<string, boolean> {
+/** The active (or the retired) fact ids the store holds now, and which of them are private. */
+function factIndex(
+  context: Pick<DreamWorkContext, "vault" | "place" | "preferencePageProse">,
+  retired = false,
+): Map<string, boolean> {
+  requirePolicyOperations(context, ["preferencePageProse"], ROLLUP_SUMMARY_OPERATION);
   return new Map(
-    readPreferences(
+    (retired ? readRetired : readPreferences)(
       {
         vault: context.vault,
-        ...(context.configPath !== undefined ? { configPath: context.configPath } : {}),
+        configPath: context.place.configPath,
       },
-      preferencePageProse,
+      context.preferencePageProse!,
     ).map((p) => [p.id, p.private]),
   );
+}
+
+/**
+ * Whether a fact is private now. A retired fact keeps the privacy it had; one
+ * the store does not hold is private (design D5: the partition that leaks
+ * nothing). The retired facts are read only once one is asked for.
+ */
+function factPrivacy(context: DreamWorkContext): (id: string) => boolean {
+  const active = factIndex(context);
+  let retired: Map<string, boolean> | null = null;
+  return (id) => active.get(id) ?? (retired ??= factIndex(context, true)).get(id) ?? true;
+}
+
+/**
+ * Whether the note of `item` has to be private: a private record stands
+ * behind something it was written from. The facts of the item itself count,
+ * those retired since included, since its text was written about them all.
+ */
+function inputPrivate(item: DreamWorkItem, context: DreamWorkContext): boolean {
+  if (rungOf(item) === "fact") return item.body.evidence.some(factPrivacy(context));
+  return currentInput(item, context)?.partition === "private";
 }
 
 /** The input of an item a private fact or a private lower item stands behind now. */
 const MADE_PRIVATE = Object.freeze({ partition: "private" as const });
 
-function currentInput(item: DreamWorkItem, context: DreamWorkContext) {
+/**
+ * Whether a private record stands behind one of the items `ids`: a private
+ * item, or a fact that is private now ({@link factPrivacy}), however many
+ * rungs below. A finished item is never replaced, so its own partition does
+ * not tell.
+ */
+function privateBehind(
+  ids: ReadonlyArray<string>,
+  items: ReadonlyMap<string, DreamWorkItem>,
+  context: DreamWorkContext,
+): boolean {
+  const isPrivate = factPrivacy(context);
+  const seen = new Set<string>();
+  const open = [...ids];
+  for (let id = open.pop(); id !== undefined; id = open.pop()) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const item = items.get(id);
+    if (item === undefined) continue;
+    if (item.partition === "private") return true;
+    if (rungOf(item) !== "fact") open.push(...item.body.evidence);
+    else if (item.body.evidence.some(isPrivate)) return true;
+  }
+  return false;
+}
+
+function currentInput(
+  item: DreamWorkItem,
+  context: DreamWorkContext,
+): ReturnType<DreamWorkOperation["currentInput"]> {
   const rung = item.body.payload["tier"];
   if (rung === "fact") {
     const facts = factIndex(context);
@@ -179,10 +245,9 @@ function currentInput(item: DreamWorkItem, context: DreamWorkContext) {
   };
   const evidence = [...new Set(item.body.evidence.map(resolve))];
   if (evidence.length === 0) return null;
-  // A lower rung's item that was replaced by a private one makes this one private.
-  const made = evidence.some((id) => state.items.get(id)?.partition === "private")
-    ? MADE_PRIVATE
-    : {};
+  // A successor that is not here went to a partition this device does not hold.
+  const unseen = evidence.some((id) => !item.body.evidence.includes(id) && !state.items.has(id));
+  const made = unseen || privateBehind(evidence, state.items, context) ? MADE_PRIVATE : {};
   if (
     evidence.length === item.body.evidence.length &&
     evidence.every((id, i) => id === item.body.evidence[i])
@@ -245,12 +310,7 @@ export function produceRollupWork(
       factFresh = fresh;
       evidence = fresh.slice(0, DREAM_WORK_EVIDENCE_MAX);
       leftHere = fresh.length - evidence.length;
-      facts ??= factIndex({
-        store: queue.store,
-        vault: queue.vault,
-        now: (queue.now ?? Date.now)(),
-        ...(queue.configPath !== undefined ? { configPath: queue.configPath } : {}),
-      });
+      facts ??= factIndex(queue);
       const index = facts;
       // A fact the fold does not hold reads as private (design D5: the partition that leaks nothing).
       sourceById = new Map(

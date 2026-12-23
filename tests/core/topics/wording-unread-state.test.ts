@@ -5,13 +5,14 @@
  * an older input is never accepted.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { answerWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, word } from "./fixtures/closed-run.ts";
 
@@ -43,16 +44,6 @@ async function approvedGroup(): Promise<void> {
   plan(f);
 }
 
-/** Breaks a line inside the topics shard; returns the repair. */
-function damage(): () => void {
-  const dir = join(f.m.root("dev-a"), "shared", "topics", "dev-a");
-  const shard = join(dir, readdirSync(dir)[0]!);
-  const whole = readFileSync(shard, "utf8");
-  const lines = whole.split("\n");
-  writeFileSync(shard, ["{broken", ...lines].join("\n"));
-  return () => writeFileSync(shard, whole);
-}
-
 const take = () => takeWork(f.queue, { run: "w", filter: (i) => i.body.operation === WORDING });
 const live = () => f.items(WORDING).filter((i) => i.state !== "closed");
 const topics = () =>
@@ -63,16 +54,22 @@ const topics = () =>
 test("the current input is unavailable, not unchanged", async () => {
   await approvedGroup();
   const [item] = live();
-  damage();
+  f.damageTopics();
   expect(
-    dreamWorkOperation(WORDING)!.currentInput(item!, { store: f.a, vault: null, now: f.still() }),
+    dreamWorkOperation(WORDING)!.currentInput(item!, {
+      store: f.a,
+      vault: null,
+      place: testPlace(f.configPath),
+      work: TEST_WORK,
+      now: f.still(),
+    }),
   ).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
 });
 
 test("a take leaves the item as it is until the state can be read", async () => {
   await approvedGroup();
   const [before] = live();
-  const repair = damage();
+  const repair = f.damageTopics();
   expect(take().item).toBeNull();
   expect(live()).toEqual([before!]);
   repair();
@@ -85,7 +82,7 @@ test("an answer for a stale input is not accepted, and the topic is worded from 
   const leased = take().item!;
   // The input changes while the item is out: another note joins the group.
   const late = f.held("Alley garden beds watering notes from meeting six", { session: "s1" });
-  const repair = damage();
+  const repair = f.damageTopics();
   const stale = () =>
     answerWork(f.queue, {
       item: leased.id,

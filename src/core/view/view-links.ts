@@ -17,10 +17,9 @@
  */
 
 import { compareCodeUnits } from "../store/compare.ts";
-import { heldRecordIds } from "../topics/held-records.ts";
-import type { TopicFold } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import { historyPagePath, isoWeek, plainText, type ViewEntry } from "./pages.ts";
-import { topicPagePath } from "./topic-pages.ts";
+import type { ViewTopicOperations } from "./ports.ts";
 
 /** A rendered topic as a link names it. */
 export interface TopicRef {
@@ -55,6 +54,7 @@ export function viewLinks(
   entries: ReadonlyArray<ViewEntry>,
   fold: TopicFold,
   folders: ReadonlyMap<string, string>,
+  topics: Pick<ViewTopicOperations, "heldRecordIds" | "topicPagePath">,
 ): ViewLinks {
   const lineOf = new Map<string, ViewEntry>();
   for (const entry of entries) {
@@ -65,7 +65,7 @@ export function viewLinks(
   for (const [id, folder] of folders) {
     const topic = fold.topics.get(id);
     if (topic !== undefined) {
-      refs.set(id, { id, title: plainText(topic.title), page: topicPagePath(folder) });
+      refs.set(id, { id, title: plainText(topic.title), page: topics.topicPagePath(folder) });
     }
   }
   const topicWeeks = new Map<string, string[]>();
@@ -74,7 +74,7 @@ export function viewLinks(
   for (const ref of refs.values()) {
     // Per week, the distinct lines that show the topic's records.
     const weeks = new Map<string, Set<string>>();
-    for (const id of heldRecordIds(fold, ref.id)) {
+    for (const id of topics.heldRecordIds(fold, ref.id)) {
       const entry = lineOf.get(id);
       if (entry === undefined) continue;
       const { year, week } = isoWeek(entry.day);

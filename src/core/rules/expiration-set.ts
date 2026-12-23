@@ -40,7 +40,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import type { FrontmatterMap } from "../types.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../vault.ts";
+import { editPageFrontmatter, FrontmatterEditError, parseFrontmatter } from "../vault.ts";
 import { regenerateActiveQuiet, type ActivePolicy } from "./active.ts";
 import { EXPIRATION_DATE_FIELD, normalizeExpirationDate } from "./expiration.ts";
 import { appendLogEvent } from "../brain/log.ts";
@@ -102,13 +102,15 @@ export const EXPIRATION_REFUSAL_CODES = Object.freeze(Object.values(EXPIRATION_R
 const SIGNAL_ID_RE = /^sig-\d{4}-\d{2}-\d{2}-[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const PREFERENCE_ID_RE = /^(?:pref|ret)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-/** The caller named something this surface cannot address. */
+/** The caller named something this surface cannot address, or a page it cannot change (`problem`). */
 export class InvalidExpirationTargetError extends Error {
   readonly id: string;
-  constructor(id: string) {
+  constructor(id: string, problem?: string, options?: ErrorOptions) {
     super(
-      `invalid expiration target ${JSON.stringify(id)} - expected sig-<date>-<slug>, ` +
-        "pref-<slug> or ret-<slug>",
+      problem ??
+        `invalid expiration target ${JSON.stringify(id)} - expected sig-<date>-<slug>, ` +
+          "pref-<slug> or ret-<slug>",
+      options,
     );
     this.name = EXPIRATION_REFUSAL_CODE.invalidTarget;
     this.id = id;
@@ -371,11 +373,18 @@ export function setExpiration(
   }
 
   const legacy = (): void => {
-    const [meta, body] = parseFrontmatter(target.abs);
-    const nextMeta: FrontmatterMap = { ...meta };
-    if (normalized === null) delete nextMeta[EXPIRATION_DATE_FIELD];
-    else nextMeta[EXPIRATION_DATE_FIELD] = normalized;
-    writeFrontmatterAtomic(target.abs, nextMeta, body, { overwrite: true });
+    const change: Record<string, string | null> = {};
+    change[EXPIRATION_DATE_FIELD] = normalized;
+    try {
+      editPageFrontmatter(target.abs, change);
+    } catch (err) {
+      if (!(err instanceof FrontmatterEditError)) throw err;
+      throw new InvalidExpirationTargetError(
+        trimmed,
+        `${relPath} was left as it is: ${err.message}`,
+        { cause: err },
+      );
+    }
   };
   const fields = { [EXPIRATION_DATE_FIELD]: normalized };
   const slug = preferenceSlugOf(trimmed);

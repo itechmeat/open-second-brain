@@ -26,7 +26,7 @@ import {
   TOPIC_RENAME_KIND,
 } from "../../../src/core/topics/constants.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
-import { writeVerdictRecords } from "../../../src/core/topics/verdict-writes.ts";
+import { writeVerdictRecords } from "../../../src/core/topics/verdicts.ts";
 import { emptyTopicVerdicts, type TopicVerdictBody } from "../../../src/core/topics/verdicts.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { closedFixture, T0, type ClosedFixture } from "./fixtures/closed-fixture.ts";
@@ -216,15 +216,7 @@ describe("the closed questions on the planner's topic rules", () => {
           return "rec-1";
         },
         fold: foldTopics([]),
-        plan: {
-          routes: [],
-          creates: [],
-          splits: [],
-          merges: [],
-          quiet: [],
-          shortfall: null,
-          asks: { routes: [], groups: [], wordings: [] },
-        },
+        plan: { routes: [] },
         candidatesById: new Map(),
         verdicts,
         counts,

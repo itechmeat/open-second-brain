@@ -43,35 +43,42 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 
 let runs = 0;
 
-async function runHook(auto: "true" | "false"): Promise<{ stdout: string; spawned: string[] }> {
+async function runHook(
+  auto: "true" | "false",
+  preloads: ReadonlyArray<string> = [],
+): Promise<{ stdout: string; stderr: string; spawned: string[] }> {
   runs += 1;
   const spawnLog = join(f.tmp, `spawns-${runs}.log`);
-  const proc = Bun.spawn(["bun", "--preload", PRELOAD, HOOK], {
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "pipe",
-    env: {
-      ...process.env,
-      ...homeEnv(join(f.tmp, "home")),
-      OPEN_SECOND_BRAIN_CONFIG: f.configPath,
-      [STORE_ROOT_ENV]: f.storeRoot,
-      O2B_DEVICE_ID: "dev-a",
-      OPEN_SECOND_BRAIN_DREAM_AUTO: auto,
-      OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
-      RECORD_SPAWNS_TO: spawnLog,
+  const proc = Bun.spawn(
+    ["bun", ...[PRELOAD, ...preloads].flatMap((p) => ["--preload", p]), HOOK],
+    {
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+      env: {
+        ...process.env,
+        ...homeEnv(join(f.tmp, "home")),
+        OPEN_SECOND_BRAIN_CONFIG: f.configPath,
+        [STORE_ROOT_ENV]: f.storeRoot,
+        O2B_DEVICE_ID: "dev-a",
+        OPEN_SECOND_BRAIN_DREAM_AUTO: auto,
+        OPEN_SECOND_BRAIN_RUNTIME_NOTICES: "false",
+        RECORD_SPAWNS_TO: spawnLog,
+      },
     },
-  });
+  );
   proc.stdin.write(JSON.stringify({ hook_event_name: "SessionStart", source: "startup" }));
   await proc.stdin.end();
   const [stdout, stderr] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
   ]);
-  expect({ exit: await proc.exited, stderr }).toEqual({ exit: 0, stderr: "" });
+  const exit = await proc.exited;
+  expect({ exit, stderr: preloads.length === 0 ? stderr : "" }).toEqual({ exit: 0, stderr: "" });
   const spawned = existsSync(spawnLog)
     ? readFileSync(spawnLog, "utf8").split("\n").filter(Boolean)
     : [];
-  return { stdout, spawned };
+  return { stdout, stderr, spawned };
 }
 
 function context(stdout: string): string {
@@ -175,5 +182,52 @@ describe("the dream day check at session start", () => {
     writeFileSync(join(vault, "Brain", "standing-rules.md"), "");
     const roomy = await runHook("true");
     expect(context(roomy.stdout)).toContain(note);
+  });
+
+  test("a missing operation of either step is named on standard error and the rules still arrive", async () => {
+    const vault = join(f.tmp, "vault");
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    writeFileSync(join(vault, "Brain", "standing-rules.md"), "- Never skip the review.\n");
+    writeFileSync(f.configPath, `vault: ${vault}\nagent_name: claude\n`);
+    // Each preload edits one file of the child as it loads: the hook hands over no
+    // launcher, or the due step loses it on the way from the look.
+    const edit = (name: string, file: string, from: string, to: string): string => {
+      const path = join(f.tmp, `${name}.ts`);
+      writeFileSync(
+        path,
+        `import { readFileSync } from "node:fs";
+Bun.plugin({ name: "edit", setup(build) {
+  build.onLoad({ filter: /${file}$/ }, ({ path }) => {
+    const text = readFileSync(path, "utf8");
+    if (!text.includes(${JSON.stringify(from)})) throw new Error("the edited line changed");
+    return { loader: "ts", contents: text.replace(${JSON.stringify(from)}, ${JSON.stringify(to)}) };
+  });
+} });
+`,
+      );
+      return path;
+    };
+    const cases = [
+      edit(
+        "look",
+        "active-inject\\.ts",
+        "launcher: hostDetachedLauncher(),",
+        "launcher: { command: () => [] } as never,",
+      ),
+      edit(
+        "due",
+        "trigger[\\\\/]check\\.ts",
+        "launcher: options.launcher,",
+        "launcher: { command: () => [] } as never,",
+      ),
+    ];
+    for (const preload of cases) {
+      // oxlint-disable-next-line no-await-in-loop -- both read and write one record
+      const run = await runHook("true", [preload]);
+      expect(run.stderr).toContain("the dream day check failed");
+      expect(run.stderr).toContain("spawn");
+      expect(context(run.stdout)).toContain("Never skip the review.");
+      expect(run.spawned.filter((line) => line.includes('"dream","run"'))).toEqual([]);
+    }
   });
 });

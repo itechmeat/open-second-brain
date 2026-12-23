@@ -30,7 +30,7 @@ warn() { printf 'o2b-hook: %s\n' "$1" >&2; }
 
 # A dream session (the worker's launched agent) runs no hook at all: the
 # marker is the variable `insideDreamSession` reads
-# (src/core/dream/queue/dream-session.ts). It grants nothing.
+# (src/core/paths/session-adapter.ts). It grants nothing.
 if [[ -n ${OPEN_SECOND_BRAIN_DREAM_RUN:-} ]]; then
   exit 0
 fi

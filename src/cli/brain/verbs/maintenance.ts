@@ -238,21 +238,6 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags);
   const now = new Date();
 
-  const { resolveSearchConfig, formatEstimatedUsd, PRICE_UNKNOWN_LABEL, USD_DECIMALS } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "providers");
-  const { isEmbeddingPriceSource } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .providers();
-  const { semanticCapabilityIsBlocked, resolveSemanticCapability } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .capability();
   try {
     if (op === "status") {
       // Bounded on the journal's own ring size, which is also the bound
@@ -275,6 +260,11 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
       const customOff = customTasksOffNotice(resolveCustomTasks(config ?? undefined));
       if (asJson) okJson({ lease, journal, ...(customOff !== null ? { notice: customOff } : {}) });
       else {
+        const { PRICE_UNKNOWN_LABEL, USD_DECIMALS, isEmbeddingPriceSource } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .providers();
         if (customOff !== null) ok(customOff);
         ok(lease === null ? "lease: free" : `lease: ${lease.holder} until ${lease.expiresAt}`);
         ok(`journal (${journal.length} recent):`);
@@ -364,6 +354,18 @@ export async function cmdBrainMaintenance(argv: string[]): Promise<number> {
     // process-global listeners and settles a signal nobody acted on - and
     // a throw between `onInterrupt()` and the `try` would skip it. This
     // was the one verb of the six that had the ordering wrong.
+    const {
+      resolveSearchConfig,
+      formatEstimatedUsd,
+      PRICE_UNKNOWN_LABEL,
+      USD_DECIMALS,
+      semanticCapabilityIsBlocked,
+      resolveSemanticCapability,
+    } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "providers", "capability");
     const searchConfig = resolveSearchConfig({
       protectToOwner: restrictToOwner,
       platformDirsEnv: processDirsEnv(),

@@ -408,14 +408,23 @@ export const DESTRUCTIVE_SITES: Readonly<Record<string, DestructiveSiteDeclarati
         "every snapshot archive by design.",
     },
     "src/core/brain/secrets/token-store.ts": {
-      calls: ["renameSync"],
+      calls: ["renameSync", "rmSync"],
       recovery: UNARCHIVED_OUTSIDE,
       reason:
         "the tmp-plus-rename half of the per-agent MCP token store's write, which must " +
         "land at mode 0600 at creation, so no shared writer serves it. The store is " +
         "hash-at-rest by design: the bytes a rotation displaces are the previous hash " +
         "and non-secret prefix, never a credential, and overwriting them is the rotate " +
-        "or revoke doing its job. Custody state sits outside every snapshot archive.",
+        "or revoke doing its job. Custody state sits outside every snapshot archive. " +
+        "The removal drops only the empty new file that could not be restricted.",
+    },
+    "src/core/store-migration/local-state.ts": {
+      calls: ["rmSync"],
+      recovery: UNARCHIVED_OUTSIDE,
+      reason:
+        "removes the copy of an accepted skill this run just placed in the vault's skills " +
+        "folder when it does not match its source and still holds the bytes this run wrote; " +
+        "the source stays.",
     },
 
     // --- Two-phase accept with a journalled rollback ---------------------

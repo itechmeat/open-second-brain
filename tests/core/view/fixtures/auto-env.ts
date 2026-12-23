@@ -14,7 +14,7 @@ import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../../../src/core/view/constants.ts";
-import { claimViewWriter } from "../../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../../helpers/view-writer.ts";
 import { seedLogEvent, seedPreference } from "./seed.ts";
 
 const ENV_KEYS = [

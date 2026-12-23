@@ -34,10 +34,10 @@ import { runViewPass } from "../../../src/core/view/render.ts";
 import { sameFileStats } from "../../../src/core/view/retire.ts";
 import { VIEW_FIXED_WORDS } from "../../../src/core/view/constants.ts";
 import { bytesSum, loadBase, writeBase } from "../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedTopicRecord } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -59,6 +59,7 @@ function render(passes = 2): void {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -544,6 +545,7 @@ describe("pages leaving the view: review follow-ups", () => {
     let report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -554,6 +556,7 @@ describe("pages leaving the view: review follow-ups", () => {
       report = runViewPass(a, {
         pulse: PULSE_VIEW_OPERATIONS,
         rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: m.view("dev-a"),
         vault: null,
         agent: "t",
@@ -578,6 +581,7 @@ describe("pages leaving the view: review follow-ups", () => {
     const report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

@@ -36,6 +36,8 @@ import {
   ScaffoldStubError,
   WriteBatchError,
   PENDING_STAGE_CONFLICT_CODE,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
 } from "../core/paths/index.ts";
 import { BrainPreferenceNotFoundError } from "../core/rules/apply-evidence.ts";
 import { CountGuardError } from "../core/brain/count-guard.ts";
@@ -62,8 +64,7 @@ import type {
   WriteBatchErrorCode,
 } from "../core/paths/index.ts";
 import { BrainParseError } from "../core/brain/parse-error.ts";
-import { DREAM_NOT_OWNER_CODE } from "../core/dream/owner/constants.ts";
-import { DREAM_REPLAY_BEHIND_CODE, DreamReplayBehindError } from "../core/dream/replay/behind.ts";
+import { DreamReplayBehindError } from "../core/dream/replay/behind.ts";
 import { DreamNotOwnerError } from "../core/dream/owner/gate.ts";
 import type { PinnedBatchErrorCode } from "../core/delivery/pinned.ts";
 import { PinnedBatchError } from "../core/delivery/pinned.ts";
@@ -80,7 +81,7 @@ import { StorageCapacityError } from "../core/upkeep/storage/capacity-error.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { SEARCH_ERROR_CODES, SearchError } from "../core/search/index.ts";
 import { StoreWriteError, type StoreWriteFailure } from "../core/store/store-write.ts";
-import type { TopicRefusalCode } from "../core/topics/write.ts";
+import type { TopicRefusalCode } from "../core/topics/index.ts";
 import { WRITE_BINDING_REFUSED_CODE } from "../core/brain/policy/write-binding/index.ts";
 import {
   VAULT_ADAPTER_REQUIRED_CODE,
@@ -213,6 +214,7 @@ const WRITE_BATCH_CODES = exhaustiveMembers<WriteBatchErrorCode>()([
   "exists",
   "target_missing",
   "target_unreadable",
+  "target_changed",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
   "reserved_frontmatter_key",
@@ -242,6 +244,7 @@ const NOTE_LIFECYCLE_CODES = exhaustiveMembers<NoteLifecycleErrorCode>()([
   "source_missing",
   "destination_required",
   "destination_forbidden",
+  "reference_scan_incomplete",
   "destination_occupied",
   "destination_unchanged",
   "destination_inside_source",

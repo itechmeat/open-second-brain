@@ -10,17 +10,17 @@
  */
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { PORTABILITY_GROUP_FILES } from "../helpers/portability-groups.ts";
+import { sourcePath, sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "portability", "index.ts");
 
 interface Forwarded {
@@ -175,11 +175,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 /** The handlers of the commands and tools portability owns, and the other files that reach its code. */
 const HANDLER_FILES = [
   "src/cli/brain/helpers.ts",
@@ -207,6 +202,19 @@ const HANDLER_FILES = [
   "src/mcp/rule-claims-operations.ts",
   "src/mcp/wiring-tools.ts",
 ];
+
+/** The file a static import, a re-export or a literal dynamic `import(...)` names. */
+function importedSpecifier(node: ts.Node): string | undefined {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+    const from = node.moduleSpecifier;
+    return from !== undefined && ts.isStringLiteral(from) ? from.text : undefined;
+  }
+  if (!ts.isCallExpression(node) || node.expression.kind !== ts.SyntaxKind.ImportKeyword) {
+    return undefined;
+  }
+  const [argument] = node.arguments;
+  return argument !== undefined && ts.isStringLiteral(argument) ? argument.text : undefined;
+}
 
 describe("the door of core/brain/portability", () => {
   test("the inventory holds the measured members and types", () => {
@@ -273,7 +281,7 @@ describe("the door of core/brain/portability", () => {
 
   test("no group holds a fact a kernel door declares, and that door exports it", async () => {
     for (const [door, names] of Object.entries(KERNEL_NAMES)) {
-      const kernel = (await import(join(REPO, door))) as Record<string, unknown>;
+      const kernel = (await import(sourcePath(door))) as Record<string, unknown>;
       for (const name of names) {
         expect([name, name in kernel, memberValues.includes(name)]).toEqual([name, true, false]);
       }
@@ -286,7 +294,7 @@ describe("the door of core/brain/portability", () => {
       const dir = mkTemp("o2b-portability-door-private-");
       const file = join(dir, "case.ts");
       writeFileSync(file, `${source}\n`);
-      const program = ts.createProgram([file], compilerOptions());
+      const program = sourceProgram([file]);
       const sourceFile = program.getSourceFile(file)!;
       return [
         ...program.getSyntacticDiagnostics(sourceFile),
@@ -306,32 +314,14 @@ describe("the door of core/brain/portability", () => {
 
   test("every handler reaches the module only through the door", () => {
     for (const handler of HANDLER_FILES) {
-      const file = join(REPO, handler);
+      const file = sourcePath(handler);
       const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
       const inner: string[] = [];
       const visit = (node: ts.Node): void => {
-        // A static import and a literal dynamic `import(...)` reach a file alike.
-        const literal =
-          ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
-            ? node.moduleSpecifier
-            : ts.isCallExpression(node) &&
-                node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-                node.arguments.length > 0 &&
-                ts.isStringLiteral(node.arguments[0]!)
-              ? node.arguments[0]
-              : undefined;
-        if (literal !== undefined) {
-          const spec = literal.text;
-          const normalized = spec.replace(/^(?:\.\.\/|\/)+/, "");
-          const folded = normalized.includes("core/brain/portability/")
-            ? "core/brain/portability/" + normalized.split("core/brain/portability/")[1]
-            : normalized;
-          if (
-            folded.startsWith("core/brain/portability/") &&
-            folded !== "core/brain/portability/index.ts"
-          ) {
-            inner.push(folded);
-          }
+        const spec = importedSpecifier(node);
+        if (spec?.startsWith(".")) {
+          const target = resolve(dirname(file), spec);
+          if (target !== DOOR && dirname(target) === dirname(DOOR)) inner.push(spec);
         }
         ts.forEachChild(node, visit);
       };

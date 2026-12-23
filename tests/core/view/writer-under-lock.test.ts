@@ -8,9 +8,9 @@ import { existsSync, readdirSync } from "node:fs";
 
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
-import { claimViewWriter, requestViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter, requestViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const NOW = Date.UTC(2026, 10, 6, 12, 0, 0);
 const agent = "view-test";
@@ -38,6 +38,7 @@ function options(afterFirstLook: () => void): ViewPassOptions {
   return {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent,

@@ -25,6 +25,8 @@
  * file because they are tiny and called by every verb.
  */
 
+import type { DoctorViewWriterReads } from "../../core/brain/doctor/check.ts";
+import type { DreamStatusOperations } from "../../core/dream/index.ts";
 import {
   defaultConfigPath,
   resolveAgentName,
@@ -72,7 +74,7 @@ import type {
   SourceReadPort,
 } from "../../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../../core/brain/link-graph/index.ts";
-import type { RuleCallerPort } from "../../core/rules/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../core/rules/index.ts";
 
 import { CliError, parseFlags, type FlagsSchema } from "../argparse.ts";
 import {
@@ -453,7 +455,7 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/** What the doctor pass reads; the work of the queue is registered, the topics before the board. */
 export async function doctorReadOperations(): Promise<
   BasenameReadPolicy &
     RetiredReadPolicy &
@@ -461,13 +463,23 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    RulesDreamScanGroup &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"] &
+    DoctorViewWriterReads
 > {
+  const { openDream } = await import("../../core/dream/index.ts");
+  const { openTopics } = await import("../../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
+  const role = await openTopics().viewWriter();
+  await import("../../core/board/dream-operations.ts");
+  const dream = await (await openDream().operations()).loadDreamStatusOperations();
   const rules = await (
     await import("../../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../../core/brain/link-graph/index.ts")
   )
@@ -479,6 +491,8 @@ export async function doctorReadOperations(): Promise<
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
   return {
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
@@ -486,6 +500,11 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
@@ -496,6 +515,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: dream.decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: dream.decisions.decisionThresholdsPathFor,
+    mayShareRecord: dream.decisions.mayShareRecord,
+    resolveDecisionModelConfig: dream.decisions.resolveDecisionModelConfig,
+    loadBrainConfig: dream.settings.loadBrainConfig,
   };
 }
 

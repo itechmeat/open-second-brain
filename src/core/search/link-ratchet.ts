@@ -62,7 +62,7 @@ import { cpSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resolveSearchConfig } from "./search-config.ts";
+import { resolveSearchConfig, SEARCH_CONFIG_MEMBERS, searchConfigNeeds } from "./search-config.ts";
 import { indexVault } from "./indexer.ts";
 import { LAST_FULL_INDEX_AT_STATE_KEY, LAST_INDEXED_AT_STATE_KEY, Store } from "./store.ts";
 import { type SearchConfigOperations, SearchError, type ResolvedSearchConfig } from "./types.ts";
@@ -295,6 +295,15 @@ export async function measureVault(
   scope: WalkScope,
 ): Promise<LinkRatchetMeasurement> {
   requirePolicyOperations(scope, WALK_SCOPE_MEMBERS, "measureVault");
+  // Before the copy: a refused call writes nothing.
+  requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.always, "measureVault");
+  const needs = searchConfigNeeds(configPath);
+  if (needs.custody) {
+    requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.custody, "measureVault");
+  }
+  if (needs.decision) {
+    requirePolicyOperations(searchOperations, SEARCH_CONFIG_MEMBERS.decision, "measureVault");
+  }
   try {
     if (!statSync(vaultDir).isDirectory()) {
       return unmeasurable("subject-missing", `not a directory: ${vaultDir}`);

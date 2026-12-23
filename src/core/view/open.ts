@@ -29,7 +29,7 @@ export interface ViewDreamStepGroup extends Pick<
 /** The writer role. */
 export interface ViewWriterGroup extends Pick<
   typeof import("./writer.ts"),
-  "claimViewWriter" | "readViewWriter" | "requestViewWriter"
+  "claimViewWriter" | "requestViewWriter"
 > {}
 
 /** The replaced versions of a page. */
@@ -110,7 +110,6 @@ export function openView(): ViewHandle {
       const writer = await import("./writer.ts");
       return {
         claimViewWriter: writer.claimViewWriter,
-        readViewWriter: writer.readViewWriter,
         requestViewWriter: writer.requestViewWriter,
       };
     },

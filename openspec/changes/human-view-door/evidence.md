@@ -82,3 +82,9 @@ Each run changes one place of a disposable copy. The unchanged copy passes.
 | a group handed on as a whole, in `dream-pass-steps.ts` | the census of the writes a tool reaches, `tests/mcp/lane-private-partition-reach-census.test.ts` |
 
 That census now follows `openView` as it follows the other openers. Its table is unchanged, with the same 256 rows that have no handler above them; before it knew the door, 19 write sites had lost theirs.
+
+## On top of the dream and the topics (tasks 8.1 to 8.5)
+
+`missing-operation.test.ts` gained the 19 members of the topic operations at each of the four entries of a pass, and the entries `runTopicShowWithPage`, `keptLargeEdit`, `applyLargeEdit`, `claimViewWriter` and `requestViewWriter`. Promise 7 of `tests/contract/view-promises.test.ts` leaves out each member of the topics and of the writer role through the door.
+
+`tests/cli/view-frozen.test.ts` holds the cases of both sides. Two of this change were dropped: a frozen large deletion left on the page, which contradicts the accepted rule, and two saves around a frozen replacement with the older one as a conflict copy, which the accepted case of two edits during one pass covers with recovery. The case of an edited board file on a frozen vault now expects the bytes in `o2b view recover`.

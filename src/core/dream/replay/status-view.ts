@@ -6,6 +6,8 @@
  * whose model work waits is not reported as completed. Read-only.
  */
 
+import { requireDreamPlace } from "../owner/gate.ts";
+import type { DreamPlace } from "../place.ts";
 import type { DreamQueueStatus } from "../queue/queue.ts";
 import { configuredStore } from "../../store/read/store-entities.ts";
 import { daysBehind, readConfiguredReplay } from "./behind.ts";
@@ -38,11 +40,12 @@ export type DreamReplayStatus =
 export function replayStatus(
   vault: string | null,
   options: {
-    readonly configPath?: string;
+    readonly place: DreamPlace;
     readonly now?: Date;
     readonly queue?: DreamQueueStatus;
-  } = {},
+  },
 ): DreamReplayStatus {
+  requireDreamPlace(options.place, "replayStatus");
   try {
     return readableReplayStatus(vault, options);
   } catch (error) {
@@ -56,9 +59,9 @@ export function replayStatus(
 
 function readableReplayStatus(
   vault: string | null,
-  options: Parameters<typeof replayStatus>[1] & {},
+  options: Parameters<typeof replayStatus>[1],
 ): DreamReplayStatus {
-  const state = readConfiguredReplay(vault, options.configPath);
+  const state = readConfiguredReplay(vault, options.place.configPath);
   if (state === null) {
     // A legacy pass is never reported as covered (spec).
     return {
@@ -74,7 +77,7 @@ function readableReplayStatus(
       unfinished.add(item.occurrence.slice(0, 10));
     }
   }
-  const store = configuredStore(options.configPath);
+  const store = configuredStore(options.place.configPath);
   return {
     available: true,
     sources: latest?.positions.length ?? 0,
@@ -85,7 +88,7 @@ function readableReplayStatus(
     behind: daysBehind(state, options.now ?? new Date()).length,
     open: state.open?.body.window ?? null,
     unfinishedModelWork: [...unfinished].toSorted(),
-    waitingForSync: replayWaitsForSync(vault, state, options.configPath),
+    waitingForSync: replayWaitsForSync(vault, state, options.place),
     forced: store !== null && ownerForced(store.root),
   };
 }

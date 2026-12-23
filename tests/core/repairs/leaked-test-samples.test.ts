@@ -21,11 +21,11 @@ import { undoRepairs } from "../../../src/core/repairs/undo.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
 import { fixture } from "./fixtures/leaked-test-samples.ts";
 import { repairsOn } from "./helpers.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const CLOCK = "2026-08-22T10:00:00Z";
 const DAY = 86_400_000;
@@ -98,6 +98,7 @@ function render(now: number) {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

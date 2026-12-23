@@ -136,16 +136,6 @@ const SANCTIONED: Readonly<Record<string, SanctionedPointer>> = Object.freeze({
       "command to run next, and routing it through the rail would advise the operator to reinstall " +
       "the very symlinks the paragraph is about removing.",
   },
-  "src/cli/state.ts :: o2b state rollback": {
-    count: 1,
-    reason:
-      "the undo line on a completed `state migrate --apply` receipt, which must name the " +
-      "destination the operator chose seconds earlier: `o2b state rollback --from <that dir>`. " +
-      "The rail resolves ONE structural command per diagnostic code and has no parameter through " +
-      "which a runtime path can enter, by design - so a registered signal here could only name a " +
-      "command that does not run. It sits beside the manifest path in the same receipt for the " +
-      "same reason: both are facts about the move that just happened.",
-  },
   "src/cli/bootstrap/run.ts :: o2b bootstrap": {
     count: 1,
     reason:
@@ -338,15 +328,14 @@ describe("the rail is the only forward-pointer mechanism", () => {
 
   test("the sanctioned table stays an exception", () => {
     // Every measured site is sanctioned (test one), so the table's size
-    // IS the number of unmigrated sites. Five was the ceiling this change
-    // inherited; 6-9 are the bootstrap receipt's four measured literals,
+    // IS the number of unmigrated sites. Four are left of those this rail
+    // inherited; 5-8 are the bootstrap receipt's four measured literals,
     // each interpolating runtime state (`--target`, `--name`) the rail
     // structurally cannot carry because it resolves one structural
-    // command per code with no parameter channel - the same argument the
-    // `state migrate` undo line makes. 10 is the unprotect preview's
-    // provenance header, the same not-a-pointer shape as its protect
-    // sibling one entry above. An eleventh needs its own argument.
-    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(10);
+    // command per code with no parameter channel. 9 is the unprotect
+    // preview's provenance header, the same not-a-pointer shape as its
+    // protect sibling one entry above. A tenth needs its own argument.
+    expect(Object.keys(SANCTIONED).length).toBeLessThanOrEqual(9);
   });
 });
 

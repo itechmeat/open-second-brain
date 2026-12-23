@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { runDoctor } from "../../../src/core/brain/doctor/run.ts";
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { collectRuntimeNotices } from "../../../src/core/brain/runtime-notices.ts";
 import { buildStoreStatusBlock } from "../../../src/core/delivery/store-status.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
@@ -39,6 +39,7 @@ import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
 import { searchMembers } from "../../helpers/search-members.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -87,7 +88,9 @@ describe("a moved root whose relocation marker cannot be read", () => {
       // A handle opened before the move is refused the same way.
       expect(() => appendRecord(stale, EVENT)).toThrow(RelocatedStoreUnavailableError);
       // `store init` creates no store of another id beside it.
-      expect(() => ensureBrainStore()).toThrow(RelocatedStoreUnavailableError);
+      expect(() => ensureBrainStore({ viewWriterRole: VIEW_WRITER_ROLE })).toThrow(
+        RelocatedStoreUnavailableError,
+      );
       expect(recordIds(a.externalStore)).toEqual(oldIds);
       expect(recordIds(a.vaultStore)).toEqual(newIds);
     });

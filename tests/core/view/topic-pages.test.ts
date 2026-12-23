@@ -17,11 +17,12 @@ import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { topicSlug } from "../../../src/core/view/topic-pages.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { topicFolders } from "../../helpers/view-topics.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { rec as foldRecord } from "../store/fixtures/fold-records.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const T0 = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = T0;
@@ -67,6 +68,7 @@ function render(passes = 2): void {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -299,6 +301,7 @@ describe("topic pages", () => {
     const report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -411,8 +414,19 @@ describe("topic pages", () => {
 
   test("a private region of a title gives the page name no word", () => {
     // Such a record never reaches the view; a local caller's read of the topic names it so.
-    expect(topicSlug("Plan <private>Dr. X</private> visit")).toBe("plan-visit");
-    expect(topicSlug("<private>Dr. X</private>")).toBe("untitled");
+    const folderOf = (title: string): string | undefined =>
+      topicFolders(
+        foldTopics([
+          foldRecord({
+            physical: T0,
+            kind: "topic-create",
+            topic,
+            body: { authority: "human", title, scope: "personal" },
+          }),
+        ]),
+      ).get(topic);
+    expect(folderOf("Plan <private>Dr. X</private> visit")).toBe("topics/plan-visit");
+    expect(folderOf("<private>Dr. X</private>")).toMatch(/^topics\/untitled(?:-[0-9a-z]+)?$/u);
   });
 
   test("a private topic and a shared record carrying a private region stay off the view", () => {

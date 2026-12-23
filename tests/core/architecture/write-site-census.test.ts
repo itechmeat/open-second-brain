@@ -247,6 +247,8 @@ const SHARED_WRITE_CALLS: ReadonlyArray<string> = Object.freeze([
   "atomicWriteText",
   "atomicCreateFileSyncExclusive",
   "writeFrontmatterAtomic",
+  "editPageFrontmatter",
+  "writeEditedPage",
   "writeFrontmatter",
   // The Brain log's append writer (`src/core/brain/log-append-io.ts`):
   // one append per event to a JSONL shard or its markdown twin.
@@ -908,7 +910,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/brain/secrets/token-store.ts": {
     categories: [C.machineArtifact],
-    calls: ["renameSync", "writeFileSync"],
+    calls: ["renameSync", "rmSync", "writeFileSync"],
     reason:
       "hand-rolled tmp-plus-rename for the same reason its sibling store uses one: " +
       "the mcp-tokens.json swap must land at mode 0600 at CREATION, which " +
@@ -916,7 +918,16 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "writer would leave the hash-at-rest store world-readable for the length of " +
       "the swap. The write also drops the module's own mtime-cache entry - the " +
       "invalidation that lets a CLI-side rotation reach a running server on its " +
-      "next resolve - which no shared writer knows to do.",
+      "next resolve - which no shared writer knows to do. " +
+      "`rmSync` drops the empty new file when it cannot be restricted to its owner.",
+  },
+  "src/core/store-migration/local-state.ts": {
+    categories: [C.retentionDelete],
+    calls: ["rmSync"],
+    reason:
+      "removes the copy of an accepted skill this run just placed in the vault's skills " +
+      "folder when it does not match its source and still holds the bytes this run wrote; " +
+      "the source stays.",
   },
   "src/core/brain/secrets/envelope.ts": {
     categories: [C.machineArtifact],
@@ -1032,6 +1043,7 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   "src/core/snapshots/snapshot.ts": {
     categories: [C.archiveTransfer, C.retentionDelete],
     calls: [
+      "chmodSync",
       "cpSync",
       "linkSync",
       "renameSync",
@@ -1051,6 +1063,8 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
       "store. The unlink removes a partial store archive whose snapshot was refused. " +
       "The gzip fallback writes the archive one compressed member at a time (`writeSync` " +
       "on a descriptor opened `wx`) so a Brain tree of any size never sits in memory. " +
+      "The chmod closes the uncompressed payload in its temporary folder to others, since zstd " +
+      "gives the archive the mode of its input. " +
       "Both compressors write a partial name, and the archive is published under its " +
       "final name by an exclusive hard link (`linkSync`, or a checked rename where the " +
       "filesystem has no links), so a killed compression never leaves a torn archive.",
@@ -1618,8 +1632,9 @@ const DIRECT_ROWS = ROWS.filter((row) => row.directCalls.length > 0);
  * 93 -> 94: the anticipatory refresh queue (`src/core/delivery/anticipatory-queue.ts`), the session capture hook's hand-off to its refresh worker: request files written to a `.tmp` and renamed, taken by an `unlinkSync`, all device-local state under the store state directory, never in a vault.
  * 94 -> 95: the shared MCP process (`src/core/serving/shared/server.ts`) removes its own socket in the user's runtime folder when it stops.
  * 100 -> 99: `src/core/store-migration/local-state.ts` copies skills and state through the shared atomic writer, so a stopped copy leaves no cut file.
+ * 99 -> 100: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  */
-const DIRECT_WRITE_ROWS = 99;
+const DIRECT_WRITE_ROWS = 100;
 
 /**
  * Measured modules reaching a write through a shared helper. An equality.
@@ -2062,8 +2077,9 @@ const STAMPED_PATHS: ReadonlySet<string> = new Set(
  * 94 -> 95: the owner-only copy helper (`src/core/brain/secrets/owner-copy.ts`, cut-remaining-cycles
  * group 2) copies custody files with permission-restoring direct calls, custody state and no note.
  * 99 -> 98: the migration's skill and device-local copies (`src/core/store-migration/local-state.ts`) go through the shared atomic writer.
+ * 98 -> 99: `src/core/store-migration/local-state.ts` removes its own skill copy that does not match its source.
  */
-const UNSTAMPED_DIRECT_ROWS = 98;
+const UNSTAMPED_DIRECT_ROWS = 99;
 
 /**
  * Shared-helper write sites the stamp does not reach, measured the same

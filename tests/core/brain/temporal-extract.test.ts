@@ -77,4 +77,22 @@ describe("extractTemporalConstraints", () => {
     expect(() => extractTemporalConstraints("PXYZ garbage", { now })).not.toThrow();
     expect(extractTemporalConstraints("PXYZ garbage", { now })).toEqual({});
   });
+
+  test("a duration that leaves the calendar is no constraint", () => {
+    for (const token of ["P999999Y", "P99999999M", "P8000Y", `P${"9".repeat(400)}D`]) {
+      expect(extractTemporalConstraints(`kept for ${token}`, { now })).toEqual({});
+      expect(extractTemporalConstraints(`from 2026-06-01 for ${token}`, { now })).toEqual({
+        valid_from: "2026-06-01T00:00:00Z",
+      });
+    }
+  });
+
+  test("a day the calendar does not have is no constraint", () => {
+    for (const day of ["2026-13-45", "2026-02-31", "0000-00-00"]) {
+      expect(extractTemporalConstraints(`ticket ${day}`, { now })).toEqual({});
+      expect(extractTemporalConstraints(`ticket ${day} for P1D`, { now })).toEqual({});
+      expect(extractTemporalConstraints(`from ${day}/2026-06-30`, { now })).toEqual({});
+      expect(extractTemporalConstraints(`from 2026-06-01/${day}`, { now })).toEqual({});
+    }
+  });
 });

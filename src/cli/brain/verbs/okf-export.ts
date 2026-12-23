@@ -12,6 +12,7 @@ import {
   redactForEgress,
 } from "../../../core/egress/guard.ts";
 import { assertDestinationOutsideView, brainVerbContext, fail, parse } from "../helpers.ts";
+import { viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -102,6 +103,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
   }
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const {
     OKF_INDEX_FILENAME,
     OKF_MANIFEST_FILENAME,
@@ -118,7 +120,6 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
     .openPortability()
     .groups("okf");
   await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
-  const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
 
   try {
     // The split runs over the pages the walk collected, and the bundle
@@ -128,7 +129,9 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
     // `buildOkfBundleFromPages` entry point) is also the honest choice
     // about the walk: the alternative re-walk in `buildOkfBundle` could
     // disagree with the very split that decided what may leave.
-    const split = egressContentClassSplit(collectOkfPages(vault), classPolicy, {
+    const viewPages: string[] = [];
+    const pages = collectOkfPages(vault, (page) => viewPages.push(page.path));
+    const split = egressContentClassSplit(pages, classPolicy, {
       name: (page) => page.path,
       isPromptDerived: (page) => readContentClass(page.frontmatter) !== null,
     });
@@ -207,6 +210,7 @@ export async function cmdBrainOkfExport(argv: string[]): Promise<number> {
         process.stderr.write(citationOmissionNotice(droppedCitations));
       }
     }
+    if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
     if (verdict.redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
   } catch (exc) {
     return fail(`okf-export failed: ${(exc as Error).message ?? exc}`);

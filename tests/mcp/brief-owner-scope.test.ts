@@ -30,7 +30,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { appendLogEvent } from "../../src/core/brain/log.ts";
-import { renderDigest } from "../../src/core/delivery/digest.ts";
+import { renderDigest } from "../helpers/topic-review.ts";
 import { brainConfigPath, brainDirs } from "../../src/core/brain/paths.ts";
 import { writePreference } from "../../src/core/rules/preference.ts";
 import {

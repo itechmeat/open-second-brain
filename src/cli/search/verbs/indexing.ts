@@ -310,8 +310,9 @@ async function runFreshenChild(
   // (a config that never resolved, a lock it did not get, a pass that
   // threw) leaves the marker exactly as it stands for the next run.
   let mainPassCompleted = false;
-  // The claim's own operations first; the indexer is loaded inside the
-  // `try`, so a load that fails is recorded and the claim still goes.
+  // The claim's own operations first; the indexer group is loaded inside the
+  // `try`, so its refusal is recorded and the claim still goes. Without the
+  // claim's operations nothing can release it, and it is abandoned in time.
   const { recordFreshenOutcome, settleFreshenPending, releaseFreshen } = await (
     await import("../../../core/search/index.ts")
   )

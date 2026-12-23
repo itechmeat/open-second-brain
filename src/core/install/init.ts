@@ -61,7 +61,8 @@ import {
 } from "../brain/policy/config-exports.ts";
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../brain/config-template.ts";
 import { renderBrainManual } from "../brain/manifest.ts";
-import { ensureBrainStore, type EnsureBrainStoreResult } from "../upkeep/init-store.ts";
+import type { ViewWriterRole } from "../view/index.ts";
+import { ensureBrainStore, type EnsureBrainStoreResult } from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
 import { storeOnlyMode } from "../store/store-only.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
@@ -366,6 +367,8 @@ export interface BootstrapBrainOptions {
    * idempotent and won't disturb the rest of the file).
    */
   readonly primaryAgent?: string;
+  /** The operations of the view writer role; required with no vault, where the init makes a store. */
+  readonly viewWriterRole?: ViewWriterRole;
   /**
    * Drop the bundled starter set (8 preferences, 3 retired, 1 inbox
    * signal, 2 log days) into the freshly initialised `Brain/`.
@@ -465,7 +468,11 @@ export function bootstrapBrain(
       throw new Error("--starter drops example pages into a vault, and no vault is configured");
     }
     refusePrimaryAgentWithoutTree(opts.primaryAgent);
-    const store = ensureBrainStore({ configPath, dreamOwnerFor: { vault: null } });
+    const store = ensureBrainStore({
+      configPath,
+      dreamOwnerFor: { vault: null },
+      viewWriterRole: opts.viewWriterRole!,
+    });
     // The switch record that keeps a fresh install store-only, as `o2b
     // init` writes it. It never fails the init (the store exists, and the
     // next init records the switch), but its outcome is reported, so a

@@ -22,8 +22,7 @@ import "../core/board/dream-operations.ts";
 import { writerSessionKey } from "../core/delivery/agent-context/session-identity.ts";
 import { ConfigReadError } from "../core/config.ts";
 import { StoreWriteError } from "../core/store/store-write.ts";
-import { runTopicAction, TopicActionError, type TopicActionInput } from "../core/topics/actions.ts";
-import { TopicWriteError } from "../core/topics/write.ts";
+import { openTopics, type TopicActionInput } from "../core/topics/index.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 
@@ -294,6 +293,7 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
   }
   const rest = argv.slice(1);
   let json = false;
+  const { runTopicAction, TopicActionError, TopicWriteError } = await openTopics().actions();
   try {
     const { flags, positional } = parseFlags(rest, FLAGS);
     json = flags["json"] === true;
@@ -305,6 +305,11 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
     const session = writerSessionKey({ env: process.env });
     const context = {
       humanRequest: true,
+      ...(input.action === "review"
+        ? {
+            reviewOperations: await (await openTopics().actions()).loadTopicReviewOperations(),
+          }
+        : {}),
       ...(configPath !== undefined ? { configPath } : {}),
       ...(session !== null ? { session } : {}),
     };
@@ -312,7 +317,7 @@ export async function handleTopicSubcommand(argv: ReadonlyArray<string>): Promis
       input.action === "show"
         ? (
             await (await import("../core/view/index.ts")).openView().topicPage()
-          ).runTopicShowWithPage(input, context)
+          ).runTopicShowWithPage(input, context, await openTopics().groups("pages", "show"))
         : runTopicAction(input, context);
     process.stdout.write(json ? `${JSON.stringify(answer, sortedReplacer, 2)}\n` : render(answer));
     // An answer over a partial read is not a clean one.

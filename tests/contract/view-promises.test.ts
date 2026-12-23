@@ -9,7 +9,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { VIEW_WRITER_REQUEST_KIND } from "../../src/core/topics/constants.ts";
+import { openTopics, VIEW_WRITER_REQUEST_KIND } from "../../src/core/topics/index.ts";
 import { openView, type ViewPassReport } from "../../src/core/view/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
@@ -29,6 +29,7 @@ import { treeEntries } from "../helpers/vault-digest.ts";
 import { VIEW_PORTS } from "../helpers/view-ports.ts";
 
 const view = await openView().groups("pass", "writer", "recover", "accept");
+const role = await openTopics().viewWriter();
 
 const T0 = Date.UTC(2026, 10, 7, 9, 0, 0);
 const MINUTE = 60_000;
@@ -54,7 +55,7 @@ function brain(devices: ReadonlyArray<string>, rules = 1): Machines {
       status: "confirmed",
     });
   }
-  view.claimViewWriter(store, { agent: "t", now });
+  view.claimViewWriter(store, { agent: "t", now, role });
   machines.sync();
   return machines;
 }
@@ -113,9 +114,9 @@ describe("the promises of core/view", () => {
         { now },
       );
     ask("agent");
-    expect(view.readViewWriter(b, now).writer).toBe("dev-a");
+    expect(role.readViewWriter(b, now).writer).toBe("dev-a");
     ask("human");
-    expect(view.readViewWriter(b, now).writer).toBe("dev-b");
+    expect(role.readViewWriter(b, now).writer).toBe("dev-b");
   });
 
   test("2. a page is a function of the store, and a repeated pass writes nothing", () => {
@@ -135,7 +136,7 @@ describe("the promises of core/view", () => {
     // Another machine that gets the same records and the role renders the same bytes.
     const b = m.open("dev-b");
     m.sync();
-    view.requestViewWriter(b, { agent: "t", force: true, now });
+    view.requestViewWriter(b, { agent: "t", force: true, now, role });
     pass(m, "dev-b");
     expect(pass(m, "dev-b").status).toBe("rendered");
     expect(text(join(m.view("dev-b"), PAGE))).toBe(before.page);
@@ -175,11 +176,15 @@ describe("the promises of core/view", () => {
     writeFileSync(pageOf(m), kept.filter((l) => !/^- Rule number [1-8]\./u.test(l)).join("\n"));
     pass(m);
     expect(text(pageOf(m))).toContain("- Rule number 4.");
-    const large = view.keptLargeEdit(store, PAGE, now);
+    const large = view.keptLargeEdit(store, PAGE, VIEW_PORTS.topics, now);
     if (!view.isLargeEdit(large)) throw new Error(large.reason);
     expect(large.counts.retired).toBe(8);
     expect(view.listReplacedVersions(store, PAGE, now).map((v) => v.id)).toContain(large.id);
-    view.applyLargeEdit(store, PAGE, large.id, { agent: "owner", vault: null, now });
+    view.applyLargeEdit(store, PAGE, large.id, VIEW_PORTS.topics, {
+      agent: "owner",
+      vault: null,
+      now,
+    });
     pass(m);
     expect(text(pageOf(m))).not.toContain("- Rule number 4.");
   });
@@ -233,7 +238,7 @@ describe("the promises of core/view", () => {
       forget();
       const store = openStore({ root: env.storeRoot, device: "dev-a" });
       seedPreference(store, T0 - MINUTE, "pref-a", { principle: "Rule A.", status: "confirmed" });
-      view.claimViewWriter(store, { agent: "t" });
+      view.claimViewWriter(store, { agent: "t", role });
       const target = join(env.parent, "view");
       const run = (): ViewPassReport =>
         view.runViewPass(store, { ...VIEW_PORTS, target, vault: env.vault, agent: "t" });
@@ -278,6 +283,23 @@ describe("the promises of core/view", () => {
       expect(refused).toThrow(MissingOperationError);
       expect(refused).toThrow(member);
     }
+    for (const member of Object.keys(VIEW_PORTS.topics)) {
+      const topics = { ...VIEW_PORTS.topics, [member]: undefined } as never;
+      const refused = (): unknown => pass(m, "dev-a", { topics });
+      expect(refused).toThrow(MissingOperationError);
+      expect(refused).toThrow(member);
+    }
+    for (const member of ["appendSetting", "assertClockShape", "readViewWriter"]) {
+      const incomplete = { ...role, [member]: undefined } as never;
+      const store = m.open("dev-a");
+      for (const refused of [
+        () => view.claimViewWriter(store, { agent: "t", now, role: incomplete }),
+        () => view.requestViewWriter(store, { agent: "t", now, force: false, role: incomplete }),
+      ]) {
+        expect(refused).toThrow(MissingOperationError);
+        expect(refused).toThrow(member);
+      }
+    }
     expect(treeEntries(m.parent)).toEqual(before);
 
     const one = makeMachines(["dev-a"], "o2b-view-promises-one-");
@@ -293,7 +315,7 @@ describe("the promises of core/view", () => {
           principle: `Only ${word}.`,
           status: "confirmed",
         });
-        view.claimViewWriter(store, { agent: "t", now });
+        view.claimViewWriter(store, { agent: "t", now, role });
       }
       for (let turn = 0; turn < 2; turn++) for (const [brainOf] of all) pass(brainOf);
       for (const [brainOf, word] of all) {

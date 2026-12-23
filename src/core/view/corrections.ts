@@ -59,7 +59,12 @@ import {
   type PageLine,
   type PageModel,
 } from "./pages.ts";
-import { isTopicEditRefusal, topicAddition, topicCorrection } from "./topic-edits.ts";
+import {
+  isTopicEditRefusal,
+  topicAddition,
+  topicCorrection,
+  type TopicEditCheck,
+} from "./topic-edits.ts";
 
 export type { EditRecord } from "./edit-record.ts";
 
@@ -396,16 +401,22 @@ function correctionRecords(
   key: string,
   before: string,
   text: string | null,
+  topics: TopicEditCheck,
 ): void {
-  const edit = topicCorrection(key, before, text);
+  const edit = topicCorrection(key, before, text, topics);
   if (edit === null) out.records.push(correction(page, key, text));
   else if (isTopicEditRefusal(edit)) out.refusals.push(edit.refused);
   else out.records.push(...edit);
 }
 
 /** The records of one added line: a topic item when its anchor is in one, else an addition. */
-function additionRecords(page: string, anchor: string | null, text: string): EditRecord[] {
-  return topicAddition(anchor, text) ?? [addition(page, anchor, text)];
+function additionRecords(
+  page: string,
+  anchor: string | null,
+  text: string,
+  topics: TopicEditCheck,
+): EditRecord[] {
+  return topicAddition(anchor, text, topics) ?? [addition(page, anchor, text)];
 }
 
 /**
@@ -436,8 +447,9 @@ export function editRecords(
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
+  topics: TopicEditCheck,
 ): EditRecord[] {
-  return editOutcome(page, base, baseKeys, edited).records;
+  return editOutcome(page, base, baseKeys, edited, topics).records;
 }
 
 export function editOutcome(
@@ -445,6 +457,7 @@ export function editOutcome(
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
+  topics: TopicEditCheck,
 ): EditOutcome {
   const result: EditOutcome = { records: [], refusals: [] };
   const out = result.records;
@@ -457,7 +470,7 @@ export function editOutcome(
         // A line the hunk deletes.
         const key = baseKeys[hunk.baseStart + p] ?? null;
         if (key !== null && key !== ID_LINE_KEY && !isFixedLineKey(key)) {
-          correctionRecords(result, page, key, base[hunk.baseStart + p]!, null);
+          correctionRecords(result, page, key, base[hunk.baseStart + p]!, null, topics);
         }
         continue;
       }
@@ -472,7 +485,7 @@ export function editOutcome(
         continue;
       }
       if (key === null) {
-        if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
+        if (text.trim() !== "") out.push(...additionRecords(page, anchor, text, topics));
         continue;
       }
       // A fixed line reworded or emptied is not the user's to change: the
@@ -481,12 +494,12 @@ export function editOutcome(
       // A line cleared down to its list marker is emptied too.
       const emptied = text.replace(BARE_LIST_MARKER_RE, "").trim() === "";
       const before = base[hunk.baseStart + p]!;
-      correctionRecords(result, page, key, before, emptied ? null : text);
+      correctionRecords(result, page, key, before, emptied ? null : text, topics);
       anchor = key;
     }
     for (const other of extra) {
       const text = edited[other]!.trimEnd();
-      if (text.trim() !== "") out.push(...additionRecords(page, anchor, text));
+      if (text.trim() !== "") out.push(...additionRecords(page, anchor, text, topics));
     }
   }
   return result;
@@ -701,6 +714,7 @@ export function reviewedEdits(
   base: ReadonlyArray<string>,
   baseKeys: ReadonlyArray<string | null>,
   edited: ReadonlyArray<string>,
+  topics: TopicEditCheck,
   options: { readonly earlierVersion?: boolean } = {},
 ): {
   readonly records: EditRecord[];
@@ -709,7 +723,7 @@ export function reviewedEdits(
 } {
   if (options.earlierVersion === true) return earlierVersion(page);
   if (!alignable(base, edited)) return refused("unalignable", REFUSAL_DETAIL.unalignable);
-  const { records, refusals } = editOutcome(page, base, baseKeys, edited);
+  const { records, refusals } = editOutcome(page, base, baseKeys, edited, topics);
   if (refusals.length > 0) return refused("refused-line", [...new Set(refusals)].join("; "));
   const keyed = baseKeys.filter(
     (k) => k !== null && k !== ID_LINE_KEY && !isFixedLineKey(k),

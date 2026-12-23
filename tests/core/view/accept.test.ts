@@ -11,15 +11,20 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { applyLargeEdit, isLargeEdit, keptLargeEdit } from "../../../src/core/view/accept.ts";
+import { isLargeEdit } from "../../../src/core/view/accept.ts";
 import { catchUp, partitionRecords } from "../../../src/core/view/catch-up.ts";
 import { sharedPreferences } from "../../../src/core/view/pages.ts";
-import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import {
+  runViewPass,
+  type ViewPassOptions,
+  type ViewPassReport,
+} from "../../../src/core/view/render.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedPreference } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import { applyLargeEdit, keptLargeEdit } from "../../helpers/view-topics.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 5 * 86_400_000;
@@ -43,15 +48,17 @@ beforeEach(() => {
 });
 afterEach(() => m.cleanup());
 
-function pass(): ViewPassReport {
+function pass(hooks?: ViewPassOptions["hooks"]): ViewPassReport {
   clock += 1000;
   return runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
     now,
+    ...(hooks !== undefined ? { hooks } : {}),
   });
 }
 
@@ -164,6 +171,21 @@ describe("a kept large edit is accepted once", () => {
     applyLargeEdit(a, "about-me.md", again.id, { agent: "owner", vault: null, now });
     pass();
     expect(status("pref-r5")).toBe("retired");
+  });
+
+  test("made again with no render in between, the newest edit is the one offered", () => {
+    const wanted = large();
+    // Another program holds the page: each pass keeps the edit and cannot replace it.
+    const beforeCapture = (): void => {
+      throw Object.assign(new Error("the page is held"), { code: "EBUSY" });
+    };
+    for (const text of [wanted, `${wanted}\n- My own line.\n`, wanted]) {
+      writeFileSync(path(), text);
+      pass({ beforeCapture });
+    }
+    const found = keptLargeEdit(a, "about-me.md", now);
+    if (!isLargeEdit(found)) throw new Error(found.reason);
+    expect(found.counts).toEqual({ retired: 8, hidden: 0, reworded: 0, added: 0 });
   });
 
   test("made again after the days it was kept, it is offered again", () => {

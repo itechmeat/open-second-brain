@@ -8,12 +8,13 @@ import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { ensureBrainStore } from "../../../src/core/upkeep/init-store.ts";
+import { ensureBrainStore } from "../../../src/core/install/init-store.ts";
 import { readStoreBindings, storeIdentityPath } from "../../../src/core/store/store-identity.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { StoreWriteError, storeWrite } from "../../../src/core/store/store-write.ts";
 import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -117,7 +118,7 @@ describe("store identity check", () => {
     write(env);
     remakeStore(env);
     expect(reasonOf(() => write(env!))).toBe("store-identity");
-    ensureBrainStore({ configPath: env.configPath });
+    ensureBrainStore({ configPath: env.configPath, viewWriterRole: VIEW_WRITER_ROLE });
     expect(reasonOf(() => write(env!))).toBeNull();
   });
 

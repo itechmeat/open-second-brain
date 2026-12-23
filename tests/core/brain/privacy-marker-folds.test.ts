@@ -1,3 +1,4 @@
+import { scanBrain } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * Derived pages inherit an informal privacy marker's reservation
@@ -39,7 +40,6 @@ import { upsertEntity } from "../../../src/core/claims/entities/registry.ts";
 import { brainConfigPath, preferencePath } from "../../../src/core/brain/paths.ts";
 import { writePreference } from "../../../src/core/rules/preference.ts";
 import { writeSignal } from "../../../src/core/rules/signal.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import {
   pageVisibility,

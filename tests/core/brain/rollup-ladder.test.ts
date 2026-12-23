@@ -8,6 +8,8 @@ import { expect, test } from "bun:test";
 import {
   DEFAULT_FACT_ROLLUP_THRESHOLD,
   DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+} from "../../../src/core/paths/index.ts";
+import {
   planRollupLadder,
   resolveRollupThresholds,
   ROLLUP_TIER,

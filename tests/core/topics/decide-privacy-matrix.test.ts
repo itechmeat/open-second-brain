@@ -1,4 +1,9 @@
-import { defaultConfigPath } from "../../../src/core/config.ts";
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+  runTopicPlanning,
+} from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
 /**
  * The partition rule of every record a dream-time use writes (design
  * D20, "Partition of a written record"), as one table: for each record
@@ -47,11 +52,8 @@ import {
 } from "../../../src/core/topics/constants.ts";
 import { runDecisionExecutor } from "../../../src/core/dream/queue/decision-executor.ts";
 import { answerWork, dreamQueueOn, takeWork } from "../../../src/core/dream/queue/queue.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { bindTestDreamOwner } from "../../helpers/closed-answers.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
-import { claimSettled, claimViewWriter, readViewWriter } from "../../../src/core/view/writer.ts";
+import { claimSettled, claimViewWriter, readViewWriter } from "../../helpers/view-writer.ts";
 import { FAKE_DECISION_KEY } from "../../helpers/fake-credentials.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
 import { makeMachines, type Machines } from "../view/fixtures/machines.ts";
@@ -557,23 +559,25 @@ describe("the partition of every record a dream-time use writes", () => {
           });
           resetThresholdsStoreCache();
           const fake = new FakeDecisionProvider({ answer: kind.answer, probability: 0.95 });
-          const queue = dreamQueueOn(a, { vault: null, writer: "dream", now: still });
+          const queue = dreamQueueOn(a, {
+            place: testPlace(configPath),
+            vault: null,
+            writer: "dream",
+            now: still,
+          });
           produceTopicQuestions(queue, readTopicQuestionState(a, still())!, {
             until: Number.POSITIVE_INFINITY,
             clock: still,
           });
-          await runDecisionExecutor(
-            queue,
-            {
-              platformDirsEnv: processDirsEnv(),
-              protectToOwner: restrictToOwner,
-              until: Number.POSITIVE_INFINITY,
-              clock: still,
-              provider: fake,
-              env: envFor(kind, share),
-            },
-            defaultConfigPath(),
-          );
+          await runDecisionExecutor(queue, {
+            place: testPlace(configPath),
+            platformDirsEnv: processDirsEnv(),
+            protectToOwner: restrictToOwner,
+            until: Number.POSITIVE_INFINITY,
+            clock: still,
+            provider: fake,
+            env: envFor(kind, share),
+          });
           runTopicPlanning(a, { agent: "dream", now: tick });
           // An approved group waits for its wording: the launched agent
           // words it (change `dream-launched-agent`) and the next pass creates it.

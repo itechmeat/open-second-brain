@@ -13,8 +13,8 @@ import { readFileSync } from "node:fs";
 import { appendRecords, type AppendInput } from "../../../src/core/store/appender.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 type Partition = "shared" | "private";
 
@@ -79,6 +79,7 @@ export function render(store: StoreHandle, parent: string, now: () => number): v
   runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: view,
     vault: null,
     agent: "t",
@@ -87,6 +88,7 @@ export function render(store: StoreHandle, parent: string, now: () => number): v
   runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: view,
     vault: null,
     agent: "t",

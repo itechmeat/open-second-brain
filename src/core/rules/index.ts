@@ -27,6 +27,8 @@ export type {
   RulesRetrievalGroup,
   RulesPersonRulesGroup,
   RulesPinnedReadGroup,
+  RulesDreamPassGroup,
+  RulesDreamScanGroup,
   RulesRecordReadsGroup,
   RulesSignalsGroup,
   RulesStandingGroup,

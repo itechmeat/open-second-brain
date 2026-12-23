@@ -1,3 +1,6 @@
+import { testTopicStep } from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * The dream pass takes its board, topic and view steps as a host-supplied
@@ -7,6 +10,7 @@ import { defaultConfigPath } from "../../../src/core/config.ts";
  * host record is absent.
  */
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { testDreamHost } from "../../helpers/dream-host.ts";
 import {
   PULSE_VIEW_OPERATIONS,
   VIEW_PASS_HOST,
@@ -19,7 +23,12 @@ import { join } from "node:path";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";
 import { dream } from "../../../src/core/dream/dream.ts";
 import { applyDreamBundle } from "../../../src/core/dream/dream-stage.ts";
-import { DreamHostMissingError, type DreamHost } from "../../../src/core/dream/dream-types.ts";
+import {
+  DreamHostMissingError,
+  type DreamHost,
+  type DreamOptions,
+} from "../../../src/core/dream/dream-types.ts";
+import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { dreamPassHost } from "../../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
@@ -54,14 +63,14 @@ describe("the dream pass step list", () => {
         VIEW_PASS_HOST,
         null,
         DREAM_GROUPS,
+        testTopicStep,
       ).passSteps.map((step) => step.name),
     ).toEqual(["topics", "board", "view"]);
   });
 
   test("runs the supplied steps in order, each on the summary of the one before", () => {
     const order: string[] = [];
-    const host: DreamHost = {
-      boardHost: BOARD_HOST,
+    const host = testDreamHost({
       passSteps: [
         {
           name: "first",
@@ -93,14 +102,15 @@ describe("the dream pass step list", () => {
         },
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
-    };
+    });
     const summary = dream(
       vault,
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       },
       host,
     );
@@ -110,8 +120,7 @@ describe("the dream pass step list", () => {
 
   test("a failing step ends the pass with its error and no later step runs", () => {
     const order: string[] = [];
-    const host: DreamHost = {
-      boardHost: BOARD_HOST,
+    const host = testDreamHost({
       passSteps: [
         {
           name: "first",
@@ -136,15 +145,16 @@ describe("the dream pass step list", () => {
         },
       ],
       healEnrichment: () => ({ scanned: 0, enriched: 0, pages: [] }),
-    };
+    });
     expect(() =>
       dream(
         vault,
         {
+          operations: testDreamOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: new Date("2026-05-14T20:00:00Z"),
-          configPath,
+          place: testPlace(configPath),
         },
         host,
       ),
@@ -155,10 +165,11 @@ describe("the dream pass step list", () => {
   test("a live pass without its host record refuses before any write", () => {
     expect(() =>
       dream(vault, {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       }),
     ).toThrow(DreamHostMissingError);
   });
@@ -166,10 +177,11 @@ describe("the dream pass step list", () => {
   test("a staged apply without its host record refuses before the owner check", () => {
     expect(() =>
       applyDreamBundle(vault, "no-such-run", {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
         now: new Date("2026-05-14T20:00:00Z"),
-        configPath,
+        place: testPlace(configPath),
       }),
     ).toThrow(DreamHostMissingError);
   });
@@ -182,8 +194,11 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
     pages: [],
   });
 
-  /** How many times an owned live pass with `passSteps` applied the queue's accepted answers. */
-  function appliesOf(passSteps: DreamHost["passSteps"]): number {
+  /** The reads each apply of the queue's accepted answers got in an owned live pass with `passSteps`. */
+  function appliesOf(
+    passSteps: DreamHost["passSteps"],
+    boardReads?: DreamOptions["boardReads"],
+  ): Array<DreamOptions["boardReads"]> {
     const d = dreamEnv("o2b-dream-steps-apply-", { switched: true });
     const apply = spyOn(queuePass, "applyAtPassStart");
     try {
@@ -191,14 +206,16 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
       dream(
         d.e.vault,
         {
+          operations: testDreamOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           now: onDay(31),
-          configPath: defaultConfigPath(),
+          place: testPlace(defaultConfigPath()),
+          ...(boardReads !== undefined ? { boardReads } : {}),
         },
-        { boardHost: BOARD_HOST, passSteps, healEnrichment },
+        testDreamHost({ passSteps, healEnrichment }),
       );
-      return apply.mock.calls.length;
+      return apply.mock.calls.map(([, reads]) => reads);
     } finally {
       apply.mockRestore();
       d.e.cleanup();
@@ -206,22 +223,36 @@ describe("the apply of accepted answers at the top of a live owner pass", () => 
     }
   }
 
-  test("applies them once when no step wraps the apply", () => {
-    expect(appliesOf([])).toBe(1);
-  });
-
-  test("applies them once inside every wrapping step, the last step outermost", () => {
-    const order: string[] = [];
-    const wrapping = (name: string): DreamHost["passSteps"][number] => ({
+  test("applies them once, whatever the steps", () => {
+    const step = (name: string): DreamHost["passSteps"][number] => ({
       name,
-      beforePass: ({ applyAccepted }) => {
-        order.push(`${name} in`);
-        applyAccepted();
-        order.push(`${name} out`);
-      },
       run: ({ summary }) => summary,
     });
-    expect(appliesOf([wrapping("first"), wrapping("second")])).toBe(1);
-    expect(order).toEqual(["second in", "first in", "first out", "second out"]);
+    expect(appliesOf([])).toEqual([undefined]);
+    expect(appliesOf([step("first"), step("second")])).toEqual([undefined]);
+  });
+
+  test("hands them the reads made before the pass", () => {
+    const reads = { storeId: "store-a", admitted: 0, withheld: 0, sessions: new Map() };
+    const [handed, ...more] = appliesOf([], reads);
+    expect(handed).toBe(reads);
+    expect(more).toEqual([]);
+  });
+
+  test("a missing operation is refused by name and is no warning of the pass", () => {
+    const pass = {
+      get queue(): never {
+        throw new MissingOperationError("the queue needs a member");
+      },
+      produced: 0,
+      applied: 0,
+      abstained: 0,
+      warnings: [],
+    };
+    expect(() => queuePass.applyAtPassStart(pass, undefined)).toThrow(MissingOperationError);
+    expect(() => queuePass.withModelWork({ warnings: [] } as never, pass)).toThrow(
+      MissingOperationError,
+    );
+    expect(pass.warnings).toEqual([]);
   });
 });

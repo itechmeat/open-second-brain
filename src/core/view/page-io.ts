@@ -126,33 +126,33 @@ function errnoCode(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException | undefined)?.code;
 }
 
-/**
- * What a replacement did. The captured page waits under a temp name for one
- * of the two: `discard` once its bytes are stored, `undo` when they may not
- * be (the page goes back; see {@link takeBack}).
- */
+/** What a replacement did. */
 export type ReplaceOutcome =
   /** The page changed after it was checked; nothing was replaced. */
   | { readonly status: "changed" }
   /** The page is the new text. `replaced`: the bytes it replaced (`null`: there was no page). */
-  | {
-      readonly status: "placed";
-      readonly replaced: Buffer | null;
-      readonly discard: () => void;
-      readonly undo: () => void;
-    }
+  | ({ readonly status: "placed" } & ReplacedPage)
   /** The page was renamed away, but a new page appeared before the new text could take its name. */
-  | {
-      readonly status: "lost-race";
-      readonly replaced: Buffer | null;
-      readonly discard: () => void;
-      readonly undo: () => void;
-    };
+  | ({ readonly status: "lost-race" } & ReplacedPage);
+
+/**
+ * The page a replacement captured, under a temp name until its caller
+ * settles it: `discard` once its bytes are stored, `undo` or `setAside` when
+ * they may not be.
+ */
+export interface ReplacedPage {
+  readonly replaced: Buffer | null;
+  readonly discard: () => void;
+  /** Put the page back under its name (see {@link takeBack}). */
+  readonly undo: () => void;
+  /** Lay the page beside its name as a conflict copy; answers the file that holds it. */
+  readonly setAside: () => string;
+}
 
 export interface ReplaceHooks {
   /**
    * Called after the re-check and before the page is captured, and again
-   * before {@link ReplaceOutcome} `undo` captures the new text. A seam only
+   * before {@link ReplacedPage} `undo` captures the new text. A seam only
    * so a test can land a sync tool's write in that window, which no test
    * can hit by timing; production never sets it.
    */
@@ -223,12 +223,13 @@ export function replacePage(
       hooks.beforeCapture?.(path);
       if (captured) takeBack(away, path, bytes);
     };
-    const lostRace = (): ReplaceOutcome => ({ status: "lost-race", replaced, discard, undo });
+    const setAside = (): string => keepAsCopy(away, path);
+    const page: ReplacedPage = { replaced, discard, undo, setAside };
     try {
       linkSync(temp, path);
     } catch (err) {
       const code = errnoCode(err);
-      if (code === "EEXIST") return lostRace();
+      if (code === "EEXIST") return { status: "lost-race", ...page };
       if (code === undefined || !NO_LINK_CODES.has(code)) {
         if (replaced !== null) restore(away, path);
         throw err;
@@ -240,12 +241,12 @@ export function replacePage(
       try {
         writeExclusive(path, bytes);
       } catch (writeErr) {
-        if (errnoCode(writeErr) === "EEXIST") return lostRace();
+        if (errnoCode(writeErr) === "EEXIST") return { status: "lost-race", ...page };
         if (replaced !== null) restore(away, path);
         throw writeErr;
       }
     }
-    return { status: "placed", replaced, discard, undo };
+    return { status: "placed", ...page };
   } finally {
     removeQuietly(temp);
   }
@@ -302,15 +303,18 @@ function takeBack(away: string, path: string, placed: Buffer): void {
 /**
  * Name the captured file `away` a conflict copy of the page at `path`, the
  * way a sync tool does. It keeps its temp name when no copy can be made.
+ * Answers the name it has then.
  */
-function keepAsCopy(away: string, path: string): void {
+function keepAsCopy(away: string, path: string): string {
   const ext = extname(path);
   const stamp = new Date()
     .toISOString()
     .replace(/[-:]|\..*$/gu, "")
     .replace("T", "-");
   const mark = randomBytes(4).toString("hex").toUpperCase();
-  restore(away, join(dirname(path), `${basename(path, ext)}.sync-conflict-${stamp}-${mark}${ext}`));
+  const copy = join(dirname(path), `${basename(path, ext)}.sync-conflict-${stamp}-${mark}${ext}`);
+  restore(away, copy);
+  return lstatOrNull(away) === null ? copy : away;
 }
 
 /** A page taken out of its name, its bytes captured, until the caller settles it. */

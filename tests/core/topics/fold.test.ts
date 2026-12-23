@@ -10,8 +10,18 @@ import { describe, expect, test } from "bun:test";
 import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics, routeKey, topicOfRecord } from "../../../src/core/topics/fold.ts";
 import type { EditRecord } from "../../../src/core/view/edit-record.ts";
-import { topicCorrection } from "../../../src/core/view/topic-edits.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
+import * as viewTopicEdits from "../../../src/core/view/topic-edits.ts";
+import { VIEW_TOPICS } from "../../helpers/view-ports.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function topicCorrection(
+  key: string,
+  before: string,
+  after: string | null,
+): ReturnType<typeof viewTopicEdits.topicCorrection> {
+  return viewTopicEdits.topicCorrection(key, before, after, VIEW_TOPICS);
+}
 
 const T0 = Date.UTC(2026, 10, 1, 9, 0, 0);
 const ids = seededRandom(5);

@@ -14,13 +14,6 @@ import {
   type RelationalFanoutStore,
 } from "../../../src/core/search/relational-fanout.ts";
 import { SearchError } from "../../../src/core/search/search-error.ts";
-import {
-  TRAVERSAL_HUB_DEGREE_THRESHOLD as HUB_FROM_BARREL,
-  TRAVERSAL_MAX_EXPANSION_PER_NODE as EXPANSION_FROM_BARREL,
-  TRAVERSAL_MAX_SEEDS as SEEDS_FROM_BARREL,
-  TRAVERSAL_MAX_TOTAL_NODES as TOTAL_FROM_BARREL,
-  resolveTraversalBudgets as resolveFromBarrel,
-} from "../../../src/core/search/relational-fanout.ts";
 
 type Edge = {
   sourceDocumentId: number;
@@ -105,17 +98,6 @@ test("traversal budgets ship the planned defaults", () => {
   expect(TRAVERSAL_MAX_EXPANSION_PER_NODE).toBe(4);
   expect(TRAVERSAL_MAX_TOTAL_NODES).toBe(16);
   expect(TRAVERSAL_HUB_DEGREE_THRESHOLD).toBe(12);
-});
-
-test("the public search surface exposes the traversal budgets", () => {
-  // The config/documentation surface names the knobs through the same
-  // barrel every CLI and MCP consumer already imports - never a private
-  // deep import into the search internals.
-  expect(SEEDS_FROM_BARREL).toBe(TRAVERSAL_MAX_SEEDS);
-  expect(EXPANSION_FROM_BARREL).toBe(TRAVERSAL_MAX_EXPANSION_PER_NODE);
-  expect(TOTAL_FROM_BARREL).toBe(TRAVERSAL_MAX_TOTAL_NODES);
-  expect(HUB_FROM_BARREL).toBe(TRAVERSAL_HUB_DEGREE_THRESHOLD);
-  expect(resolveFromBarrel({ env: {} })).toEqual(resolveTraversalBudgets({ env: {} }));
 });
 
 test("resolveTraversalBudgets defaults to the shipped constants", () => {

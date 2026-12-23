@@ -15,10 +15,10 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { deviceStateDirFor } from "../../src/core/store/store-paths.ts";
 import { VIEW_AUTO_PASS_FILE, VIEW_STATE_DIR } from "../../src/core/view/constants.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { claimViewWriter } from "../helpers/view-writer.ts";
 import { homeEnv } from "../helpers/platform.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { VIEW_RULES } from "../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -74,6 +74,7 @@ describe("view-render hook", () => {
       runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
         rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: null,
         vault: null,
         agent: "t",

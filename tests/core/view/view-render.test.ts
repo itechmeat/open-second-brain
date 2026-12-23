@@ -31,13 +31,13 @@ import { readPageStats } from "../../../src/core/view/page-stats.ts";
 import { listReplacedVersions } from "../../../src/core/view/recover.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import type { ReplaceHooks } from "../../../src/core/view/page-io.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { blobPath, partitionDir } from "../../../src/core/store/store-paths.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLogEvent, seedPreference } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -70,6 +70,7 @@ function pass(hooks?: ReplaceHooks, store: StoreHandle = a): ViewPassReport {
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view(store.device),
     vault: null,
     agent: "t",
@@ -180,6 +181,7 @@ describe("render protocol", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: null,
       vault: null,
       agent: "t",

@@ -34,6 +34,7 @@ const VALUES = [
   "RecordTooLargeError",
   "RelocatedStoreUnavailableError",
   "StoreClosedError",
+  "StoreFormatError",
   "StoreIdentityError",
   "StoreInitRefusal",
   "StoreOpenError",

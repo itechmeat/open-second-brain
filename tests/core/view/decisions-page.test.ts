@@ -20,11 +20,11 @@ import { parseHlc } from "../../../src/core/store-engine/index.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { answerRec, closeRec, projectRec, raiseRec, ref } from "../pulse/fixtures/records.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedLogEvent } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const DAY = 86_400_000;
 /** The render's clock: 2026-12-11 12:00 UTC. */
@@ -60,6 +60,7 @@ function render(): ViewPassReport {
     report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -291,6 +292,7 @@ describe("decisions pages", () => {
     const idle = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -314,6 +316,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -323,6 +326,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -342,6 +346,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -372,6 +377,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -381,6 +387,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -393,6 +400,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -402,6 +410,7 @@ describe("decisions pages", () => {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",

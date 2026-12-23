@@ -10,12 +10,12 @@ import { appendRecord } from "../../src/core/store/appender.ts";
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { claimViewWriter } from "./view-writer.ts";
 import { NO_OUTDATED_SERVERS } from "../../src/core/pulse/outdated-marks.ts";
 import type { PulseViewOperations } from "../../src/core/pulse/view-operations.ts";
 import { maskTempRoot } from "../helpers/temp-root-mask.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
-import { VIEW_RULES } from "./view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "./view-ports.ts";
 
 export const FIXTURE_DIR = join(import.meta.dir, "..", "fixtures", "rules-output");
 const WRITE_FIXTURES = process.env["O2B_WRITE_RULES_OUTPUT"] === "1";
@@ -415,6 +415,7 @@ export function makeFixture(prefix: string): Fixture {
     runViewPass(store, {
       pulse: PULSE_VIEW,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: viewDir,
       vault: null,
       agent: AGENT,

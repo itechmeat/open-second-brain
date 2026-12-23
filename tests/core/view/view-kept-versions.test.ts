@@ -25,10 +25,8 @@ import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
 import { VIEW_RENDER_KIND, VIEW_REPLACED_KIND } from "../../../src/core/view/constants.ts";
 import { pageLines } from "../../../src/core/view/corrections.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
-import { isViewInput } from "../../../src/core/view/pages.ts";
 import { openView } from "../../../src/core/view/index.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { topicPages } from "../../../src/core/view/topic-pages.ts";
 import {
   bytesSum,
   ingestVersion,
@@ -36,11 +34,27 @@ import {
   loadBase,
   writeBase,
 } from "../../../src/core/view/view-records.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
 import { as26 } from "./fixtures/topic-page-2-6.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewPages from "../../../src/core/view/pages.ts";
+import * as viewTopicPageFile from "../../../src/core/view/topic-pages.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
+  return viewPages.isViewInput(record, VIEW_TOPICS);
+}
+
+function topicPages(
+  storeId: string,
+  fold: Parameters<typeof viewTopicPageFile.topicPages>[1],
+  strings: Parameters<typeof viewTopicPageFile.topicPages>[2],
+  options?: Parameters<typeof viewTopicPageFile.topicPages>[4],
+): ReturnType<typeof viewTopicPageFile.topicPages> {
+  return viewTopicPageFile.topicPages(storeId, fold, strings, VIEW_TOPICS, options);
+}
 
 const { listReplacedVersions } = await openView().recover();
 
@@ -79,6 +93,7 @@ function pass(hooks?: { beforeCapture?: (path: string) => void }): void {
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

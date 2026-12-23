@@ -25,7 +25,7 @@
 import { readStoreLogEvents } from "../../store/read/log-events.ts";
 import { readStoreEntities, type StoreSignal } from "../../store/read/store-entities.ts";
 import { topicKey } from "../dream-plan.ts";
-import { isoDate } from "../../brain/time.ts";
+import { isoDateAt } from "../../paths/index.ts";
 import type { BrainConfig } from "../../brain/types.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../brain/types.ts";
 import type { DreamReplayPass } from "./pass.ts";
@@ -163,7 +163,7 @@ export function runBootstrap(input: {
   readonly checkpoint: () => void;
 }): DreamBootstrapBody {
   if (input.previous?.done === true) return input.previous;
-  const today = isoDate(input.pass.now);
+  const today = isoDateAt({ nowMs: input.pass.now.getTime() });
   const entities = readStoreEntities(input.pass.configPath);
   if (entities !== null && (entities.unreadable.length > 0 || entities.skippedPending)) {
     throw new BootstrapIncompleteError(

@@ -35,7 +35,8 @@ import {
   replacedVersions,
   type RecordOptions,
 } from "./view-records.ts";
-import { renderLockTarget } from "./writer.ts";
+import type { ViewTopicOperations } from "./ports.ts";
+import { requirePolicyOperations } from "../paths/index.ts";
 
 /** What a kept large edit changes. */
 export interface LargeEditCounts {
@@ -60,6 +61,9 @@ export interface LargeEdit {
   readonly records: ReadonlyArray<EditRecord>;
   readonly text: string;
 }
+
+/** What reading an edit takes from the topics module. */
+export type ViewAcceptTopics = Pick<ViewTopicOperations, "topicBodyRejection">;
 
 /** Why there is nothing to accept. */
 export interface NothingToAccept {
@@ -88,8 +92,10 @@ function counted(records: ReadonlyArray<EditRecord>): LargeEditCounts {
 export function keptLargeEdit(
   store: StoreHandle,
   page: string,
+  topics: ViewAcceptTopics,
   now: () => number = Date.now,
 ): LargeEdit | NothingToAccept {
+  requirePolicyOperations(topics, ["topicBodyRejection"], "keptLargeEdit");
   const read = catchUp(store, now);
   const since = now() - VIEW_RECOVER_DAYS * DAY_MS;
   const isRefused = (v: { readonly record: StoreRecord }): boolean =>
@@ -140,7 +146,7 @@ export function keptLargeEdit(
         "shows it)",
     };
   }
-  const { records, refusals } = editOutcome(page, baseLines, base.keys, edited);
+  const { records, refusals } = editOutcome(page, baseLines, base.keys, edited, topics);
   if (refusals.length > 0) {
     return {
       reason:
@@ -189,10 +195,12 @@ export function applyLargeEdit(
   store: StoreHandle,
   page: string,
   id: string,
+  topics: ViewAcceptTopics & Pick<ViewTopicOperations, "renderLockTarget">,
   options: RecordOptions,
 ): LargeEdit {
-  return withLocalLock(renderLockTarget(store), () => {
-    const found = keptLargeEdit(store, page, options.now);
+  requirePolicyOperations(topics, ["renderLockTarget", "topicBodyRejection"], "applyLargeEdit");
+  return withLocalLock(topics.renderLockTarget(store), () => {
+    const found = keptLargeEdit(store, page, topics, options.now);
     if (!isLargeEdit(found)) throw new Error(found.reason);
     if (found.id !== id) {
       throw new Error(

@@ -147,11 +147,6 @@ async function runBrainSchema(
     SCHEMA_PACK_INTEGRITY,
   } = await (await import("../../../core/claims/index.ts")).openClaims().groups("schemaAdmin");
 
-  const { readBlockedRelationRows, resolveSearchConfig } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "blockedRelations");
   try {
     switch (subcommand) {
       case "report": {
@@ -177,7 +172,12 @@ async function runBrainSchema(
           Boolean(flags["json"]),
           renderGenericText,
         );
-      case "lint":
+      case "lint": {
+        const { readBlockedRelationRows, resolveSearchConfig } = await (
+          await import("../../../core/search/index.ts")
+        )
+          .openSearch()
+          .groups("config", "blockedRelations");
         return writeResult(
           buildSchemaLint(
             vault,
@@ -197,6 +197,7 @@ async function runBrainSchema(
           Boolean(flags["json"]),
           renderGenericText,
         );
+      }
       case "graph":
         return writeResult(buildSchemaGraph(vault), Boolean(flags["json"]), renderGenericText);
       case "explain": {

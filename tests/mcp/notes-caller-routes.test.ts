@@ -46,6 +46,8 @@ interface Route {
   readonly readsRules: boolean;
   /** The page a write-session submit commits: its session is opened first and named in the call. */
   readonly commits?: string;
+  /** Texts the call leaves in the store: a tool may answer a failed write as a partial success. */
+  readonly writes?: ReadonlyArray<string>;
   readonly pin: number;
   readonly base: number;
 }
@@ -57,7 +59,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1497,
+    pin: 1456,
     base: 1684,
   },
   {
@@ -66,7 +68,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "history" },
     answer: DONE,
     readsRules: false,
-    pin: 1497,
+    pin: 1456,
     base: 1684,
   },
   {
@@ -76,7 +78,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "dismiss", id: "trg-absent" },
     answer: { isError: true, code: "trigger_transition_refused" },
     readsRules: false,
-    pin: 1497,
+    pin: 1456,
     base: 1684,
   },
   {
@@ -85,7 +87,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { operation: "scan" },
     answer: DONE,
     readsRules: true,
-    pin: 1516,
+    pin: 1480,
     base: 1684,
   },
   {
@@ -94,7 +96,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "archive_get", hash: HASH },
     answer: DONE,
     readsRules: false,
-    pin: 1494,
+    pin: 1453,
     base: 1684,
   },
   {
@@ -103,7 +105,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "scan" },
     answer: DONE,
     readsRules: false,
-    pin: 1495,
+    pin: 1454,
     base: 1684,
   },
   {
@@ -112,7 +114,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "refresh", dry_run: true },
     answer: DONE,
     readsRules: false,
-    pin: 1501,
+    pin: 1460,
     base: 1684,
   },
   {
@@ -121,7 +123,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { mode: "apply", ids: ["absent"], dry_run: true },
     answer: DONE,
     readsRules: true,
-    pin: 1506,
+    pin: 1465,
     base: 1684,
   },
   {
@@ -130,7 +132,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "list" },
     answer: DONE,
     readsRules: false,
-    pin: 1495,
+    pin: 1454,
     base: 1660,
   },
   {
@@ -139,7 +141,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "write", target: "Ghost", apply: true },
     answer: DONE,
     readsRules: true,
-    pin: 1517,
+    pin: 1476,
     base: 1684,
   },
   {
@@ -153,7 +155,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1506,
+    pin: 1465,
     base: 1684,
   },
   {
@@ -162,7 +164,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { file_path: "source.md" },
     answer: DONE,
     readsRules: true,
-    pin: 1579,
+    pin: 1538,
     base: 1677,
   },
   {
@@ -173,7 +175,7 @@ const ROUTES: ReadonlyArray<Route> = [
     answer: DONE,
     commits: SESSION_TARGET,
     readsRules: false,
-    pin: 1593,
+    pin: 1506,
     base: 1656,
   },
   {
@@ -182,7 +184,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { source_path: "source.md", claims: [{ text: "The sky is blue." }] },
     answer: DONE,
     readsRules: false,
-    pin: 1497,
+    pin: 1456,
     base: 1618,
   },
   {
@@ -191,7 +193,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "today" },
     answer: DONE,
     readsRules: true,
-    pin: 1511,
+    pin: 1470,
     base: 1629,
   },
   {
@@ -200,7 +202,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "digest" },
     answer: DONE,
     readsRules: false,
-    pin: 1508,
+    pin: 1467,
     base: 1626,
   },
   {
@@ -209,7 +211,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { view: "operator" },
     answer: DONE,
     readsRules: true,
-    pin: 1516,
+    pin: 1511,
     base: 1628,
   },
   {
@@ -218,7 +220,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1516,
+    pin: 1480,
     base: 1628,
   },
   {
@@ -227,7 +229,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1516,
+    pin: 1480,
     base: 1612,
   },
   {
@@ -236,7 +238,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: {},
     answer: DONE,
     readsRules: true,
-    pin: 1522,
+    pin: 1517,
     base: 1612,
   },
   {
@@ -249,7 +251,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     answer: DONE,
     readsRules: false,
-    pin: 1499,
+    pin: 1458,
     base: 1597,
   },
   {
@@ -258,7 +260,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { path: "Notes/new.md", content: "see [[pref-none]]" },
     answer: DONE,
     readsRules: true,
-    pin: 1570,
+    pin: 1529,
     base: 1613,
   },
   {
@@ -267,7 +269,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { action: "correct", target: "source.md", value: "x" },
     answer: DONE,
     readsRules: true,
-    pin: 1512,
+    pin: 1472,
     base: 1634,
   },
   {
@@ -280,8 +282,9 @@ const ROUTES: ReadonlyArray<Route> = [
       signals: [{ topic: "route-pin", signal: "positive", principle: "Pin every route" }],
     },
     answer: DONE,
+    writes: ["The route is pinned.", "Pin every route"],
     readsRules: false,
-    pin: 1504,
+    pin: 1463,
     base: 1593,
   },
   {
@@ -291,7 +294,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { id: "pref-route-pin" },
     answer: { isError: true, code: "invalid_params" },
     readsRules: false,
-    pin: 1495,
+    pin: 1454,
     base: 1585,
   },
   {
@@ -300,7 +303,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: { path: "source.md" },
     answer: DONE,
     readsRules: false,
-    pin: 1495,
+    pin: 1454,
     base: 1585,
   },
 ];
@@ -373,6 +376,11 @@ describe("the tools that hand operations to the notes files", () => {
       if (route.commits !== undefined) {
         expect(readFileSync(join(harness.vault, route.commits), "utf8")).toContain("# Route pin");
       }
+      if (route.writes !== undefined) {
+        const shards = [...new Bun.Glob("**/*.jsonl").scanSync({ cwd: f.storeRoot })];
+        const text = shards.map((rel) => readFileSync(join(f.storeRoot, rel), "utf8")).join("\n");
+        for (const written of route.writes) expect(text).toContain(written);
+      }
       expect(trace.files.includes(RULES_HANDLE)).toBe(route.readsRules);
       expect(trace.files.length).toBeLessThanOrEqual(route.pin);
       expect(trace.files.length).toBeLessThanOrEqual(route.base);
@@ -389,15 +397,15 @@ interface ResourceRead {
 }
 
 const RESOURCES: ReadonlyArray<ResourceRead> = [
-  { uri: "o2b://preferences/active", opens: false, pin: 1501, base: 1626 },
-  { uri: "o2b://lessons", opens: false, pin: 1501, base: 1626 },
-  { uri: "o2b://digest/latest", opens: true, pin: 1510, base: 1626 },
-  { uri: "o2b://status", opens: false, pin: 1501, base: 1626 },
-  { uri: "o2b://preference/pref-route-pin", opens: false, pin: 1504, base: 1626 },
-  { uri: "o2b://rule-topic/route-pin", opens: false, pin: 1504, base: 1626 },
-  { uri: "o2b://topic/route-pin", opens: false, pin: 1504, base: 1626 },
-  { uri: "o2b://log/2026-06-01", opens: false, pin: 1501, base: 1626 },
-  { uri: "o2b://backlinks/pref-route-pin", opens: false, pin: 1507, base: 1626 },
+  { uri: "o2b://preferences/active", opens: false, pin: 1459, base: 1626 },
+  { uri: "o2b://lessons", opens: false, pin: 1459, base: 1626 },
+  { uri: "o2b://digest/latest", opens: true, pin: 1468, base: 1626 },
+  { uri: "o2b://status", opens: false, pin: 1459, base: 1626 },
+  { uri: "o2b://preference/pref-route-pin", opens: false, pin: 1462, base: 1626 },
+  { uri: "o2b://rule-topic/route-pin", opens: false, pin: 1462, base: 1626 },
+  { uri: "o2b://topic/route-pin", opens: false, pin: 1462, base: 1626 },
+  { uri: "o2b://log/2026-06-01", opens: false, pin: 1459, base: 1626 },
+  { uri: "o2b://backlinks/pref-route-pin", opens: false, pin: 1465, base: 1626 },
 ];
 
 const NOTES_OPENER = "src/core/brain/notes/open.ts";

@@ -4,7 +4,8 @@
  * a path is restricted before anything widens it, and the token map is
  * restricted before it has its name.
  */
-import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import {
   chmodSync,
   existsSync,
@@ -26,6 +27,8 @@ import {
   restrictToOwner,
   system32Tool,
 } from "../../../src/core/runtime/owner-acl.ts";
+import { LockBusyError } from "../../../src/core/store-engine/index.ts";
+import { withLocalLock } from "../../../src/core/store/local-lock.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 
@@ -80,6 +83,21 @@ describe.skipIf(IS_WINDOWS)("the calls that restrict a path on Windows", () => {
     expect(restrictToOwner(join(dir, "two"), "file", "win32")).toBe(true);
     expect(calls()).toEqual(["/inheritance:r", "list", "/reset", "/inheritance:r"]);
   });
+
+  test("a path whose entries cannot be listed is reported and never reset", () => {
+    tools([]);
+    rmSync(join(dir, "listing"));
+    const spy = spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect(restrictToOwner(join(dir, "three"), "file", "win32")).toBe(false);
+      const warning = spy.mock.calls.map(([text]) => String(text)).join("");
+      expect(warning).toContain("could not be checked");
+      expect(warning).not.toContain("inherited ACL");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(calls()).toEqual(["/inheritance:r", "list"]);
+  });
 });
 
 test("one listed entry, whatever the line ends are", () => {
@@ -125,6 +143,33 @@ describe("the token map of this device", () => {
       expect(readdirSync(join(dir, "config"))).toEqual([]);
     });
   }
+
+  test("on a drive without hard links it is placed while no writer can make another", () => {
+    const real = fs.renameSync;
+    let writer: unknown = null;
+    const link = spyOn(fs, "linkSync").mockImplementation(() => {
+      throw Object.assign(new Error("not supported"), { code: "EPERM" });
+    });
+    const rename = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      if (String(to) === target) {
+        try {
+          withLocalLock(target, () => null, 0);
+        } catch (error) {
+          writer = error;
+        }
+      }
+      real(from, to);
+    });
+    try {
+      const allowed = protection(() => true);
+      expect(createOwnerOnly(source, target, allowed)).toBe(true);
+    } finally {
+      link.mockRestore();
+      rename.mockRestore();
+    }
+    expect(writer).toBeInstanceOf(LockBusyError);
+    expect(readFileSync(target, "utf8")).toBe('{"tokens":{}}');
+  });
 
   test("a map already there stays", () => {
     writeFileSync(target, "mine");

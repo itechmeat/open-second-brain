@@ -15,7 +15,6 @@ import { answerClosedQuestions, dreamAnswered } from "../../helpers/closed-answe
 import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { runTopicAction, TopicActionError } from "../../../src/core/topics/actions.ts";
-import { runTopicShowWithPage } from "../../../src/core/view/topic-show.ts";
 import { removeStoreSignal } from "../../../src/core/rules/signal-state.ts";
 import { appendRecord } from "../../../src/core/store/appender.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -27,6 +26,7 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import type { Fleet, Machine } from "../store-migration/fixtures/fleet.ts";
 import { callTool, serverIn, switchedMachine } from "./fixtures/record-project.ts";
+import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

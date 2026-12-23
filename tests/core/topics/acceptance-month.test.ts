@@ -38,10 +38,10 @@ import { attachNoteToTopic, planNoteTopic } from "../../../src/core/topics/note-
 import { planTopics, type PlanSettings } from "../../../src/core/topics/plan.ts";
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { repairsOn } from "../repairs/helpers.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const DAY = 86_400_000;
 const NOW = Date.now();
@@ -150,6 +150,7 @@ function render(): void {
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: null,
       agent: "t",
@@ -373,6 +374,7 @@ test("one click from the newest week to a feature and its hub, from a decision t
   runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: view,
     vault: null,
     agent: "t",

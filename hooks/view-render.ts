@@ -74,12 +74,18 @@ async function main(): Promise<void> {
       // the payload carries nothing this hook needs
     }
     const rules = await (await import("../src/core/rules/index.ts")).openRules().personRules();
+    const topics = await (
+      await import("../src/core/topics/index.ts")
+    )
+      .openTopics()
+      .groups("fold", "pages", "viewWriter");
     const view = await (await import("../src/core/view/index.ts")).openView().auto();
     const result = view.runAutoViewPass({
       pulse: PULSE_VIEW_OPERATIONS,
       host: VIEW_PASS_HOST,
       steps: { importLateWrites: runAutoTransition, collectGarbage: collectBetweenSteps },
       rules,
+      topics,
       trigger: "session-start",
       budgetMs: Math.floor(ceilingMs / 2),
     });

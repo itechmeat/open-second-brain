@@ -26,6 +26,7 @@
  * or store write happens on its path.
  */
 
+import { MissingOperationError } from "../paths/index.ts";
 import { search } from "./search.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { readQueryDemand } from "./query-demand.ts";
@@ -329,13 +330,23 @@ export async function rerankFitCheck(
   // query is isolated: a rejection degrades to null (no signal), exactly like a
   // query that carried too few candidates. If every query fails or yields no
   // signal, the empty-correlations guard below reports inapplicable/
-  // insufficient-signal - never a silent "fits".
-  const perQuery = await Promise.all(
-    queries
-      .slice(0, maxQueries)
-      .map((query) => correlateQuery(query, fetchCandidates, provider).catch(() => null)),
+  // insufficient-signal - never a silent "fits". A missing operation leaves by
+  // name, once every query has settled, so no probe runs on behind the refusal.
+  const settled = await Promise.allSettled(
+    queries.slice(0, maxQueries).map(async (query) => {
+      try {
+        return await correlateQuery(query, fetchCandidates, provider);
+      } catch (error) {
+        if (error instanceof MissingOperationError) throw error;
+        return null;
+      }
+    }),
   );
-  const correlations = perQuery.filter((c): c is number => c !== null);
+  const correlations: number[] = [];
+  for (const result of settled) {
+    if (result.status === "rejected") throw result.reason;
+    if (result.value !== null) correlations.push(result.value);
+  }
 
   if (correlations.length === 0) {
     return inapplicable(

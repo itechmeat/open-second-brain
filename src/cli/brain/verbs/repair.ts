@@ -43,7 +43,11 @@ import {
 import { undoRepairs, UndoSelectionError } from "../../../core/repairs/undo.ts";
 import { fail, ok, okJson, parse, resolveBrainAgent, usageError } from "../helpers.ts";
 import type { BoardPageStep } from "../../../core/pulse/view-operations.ts";
-import type { ViewAutoGroup, ViewRuleOperations } from "../../../core/view/index.ts";
+import type {
+  ViewAutoGroup,
+  ViewRuleOperations,
+  ViewTopicOperations,
+} from "../../../core/view/index.ts";
 import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { runAutoTransition } from "../../../core/store-migration/auto-transition.ts";
 
@@ -67,11 +71,19 @@ const USAGE =
 function renderPages(
   view: ViewAutoGroup,
   rules: ViewRuleOperations,
+  topics: ViewTopicOperations,
   configPath: string | undefined,
   boardPage: BoardPageStep | null,
 ): void {
   try {
-    view.runAutoViewPass({ ...VIEW_PORTS, rules, trigger: "worker", configPath, boardPage });
+    view.runAutoViewPass({
+      ...VIEW_PORTS,
+      rules,
+      topics,
+      trigger: "worker",
+      configPath,
+      boardPage,
+    });
   } catch (err) {
     process.stderr.write(`the human view could not be rendered: ${(err as Error).message}\n`);
   }
@@ -180,11 +192,16 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
         )
           .openRules()
           .personRules();
+        const topics = await (
+          await import("../../../core/topics/index.ts")
+        )
+          .openTopics()
+          .groups("fold", "pages", "viewWriter");
         const view = await (await import("../../../core/view/index.ts")).openView().auto();
         runRepairWorker({
           configPath: config,
           vault: resolveVault(config),
-          render: () => renderPages(view, rules, config, boardPage),
+          render: () => renderPages(view, rules, topics, config, boardPage),
         });
         return 0;
       }
@@ -205,13 +222,18 @@ export async function cmdBrainRepair(argv: string[]): Promise<number> {
       // synchronously; the pass itself loads nothing.
       const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(config);
       const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+      const topics = await (
+        await import("../../../core/topics/index.ts")
+      )
+        .openTopics()
+        .groups("fold", "pages", "viewWriter");
       const view = await (await import("../../../core/view/index.ts")).openView().auto();
       const worker = runRepairWorker({
         configPath: config,
         vault: resolveVault(config),
         costs: ["instant", "background", "agent"],
         ...(rule !== undefined ? { only: rule } : {}),
-        render: () => renderPages(view, rules, config, boardPage),
+        render: () => renderPages(view, rules, topics, config, boardPage),
       });
       if (worker.status !== "ran" || worker.report === undefined) {
         return fail(

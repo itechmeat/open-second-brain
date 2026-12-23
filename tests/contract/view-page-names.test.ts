@@ -1,8 +1,9 @@
 /**
  * The page names and page path checks of the human view at the paths door.
  * The names are the names of files in people's folders, so each is held to
- * its literal value here, and the copies the board and the topics keep for
- * their own files are held to the same values.
+ * its literal value here, and the copies the board keeps for its own files
+ * are held to the same values; `tests/core/view/topic-names.test.ts` holds
+ * the copies of the topics.
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
@@ -11,7 +12,6 @@ import { join } from "node:path";
 
 import * as board from "../../src/core/board/constants.ts";
 import * as paths from "../../src/core/paths/index.ts";
-import * as topics from "../../src/core/topics/constants.ts";
 import * as view from "../../src/core/view/constants.ts";
 
 const RESERVED = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
@@ -35,6 +35,7 @@ const NAMES: Readonly<Record<string, unknown>> = {
   VIEW_REPORTS_DIR: "reports",
   VIEW_RULES_PAGE: "rules.md",
   VIEW_SOURCES_DIR: "sources",
+  VIEW_STATE_DIR: "view",
   VIEW_TARGET_CONFIG_KEY: "view_target",
   VIEW_TARGET_ENV: "OPEN_SECOND_BRAIN_VIEW_TARGET",
   VIEW_TARGET_OFF_VALUES: ["none", "off"],
@@ -54,11 +55,10 @@ describe("the page names of the view", () => {
     expect(named(paths)).toEqual(NAMES);
   });
 
-  test("the copies of the board and the topics, and the names the view passes on, are the same", () => {
+  test("the copies of the board, and the names the view passes on, are the same", () => {
     for (const [owner, module, least] of [
       ["board", board, 6],
-      ["topics", topics, 4],
-      ["view", view, 27],
+      ["view", view, 26],
     ] as const) {
       const found = named(module);
       expect([owner, Object.keys(found).length]).toEqual([owner, least]);

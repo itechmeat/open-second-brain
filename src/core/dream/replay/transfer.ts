@@ -12,7 +12,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { readDeviceId } from "../../config.ts";
+import type { DreamPlace } from "../place.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { compareRecords } from "../../store-engine/index.ts";
 import { readShard } from "../../store/reader.ts";
@@ -106,8 +106,15 @@ function scanCoverage(root: string): CoverageScan {
   const unread = new Map<string, string>();
   const listed = new Set<string>();
   const readable = new Map<string, { readonly rel: string; readonly device: string }>();
+  let shards: ReturnType<typeof listShards>;
+  try {
+    shards = listShards(partitionRoot, { stream: DREAM_REPLAY_STREAM });
+  } catch {
+    // The stream's folder, or a device folder in it, cannot be listed.
+    throw new DreamReplayUnreadableError([`shared/${DREAM_REPLAY_STREAM}`]);
+  }
   // Sorted by path: the shards of one device follow each other by month.
-  for (const { path, rel, device } of listShards(partitionRoot, { stream: DREAM_REPLAY_STREAM })) {
+  for (const { path, rel, device } of shards) {
     listed.add(rel);
     let read: ReturnType<typeof readShard>;
     try {
@@ -183,8 +190,11 @@ function coveredOf(value: unknown): CoveredWindow | null {
     : null;
 }
 
-const WAITS =
-  "dream waits for sync (if the previous owner is gone for good, " +
+const WAITS = "dream waits for sync";
+
+/** {@link WAITS} where force ends it: on the owner's device, or after a release to nobody. */
+const OWNER_WAITS =
+  `${WAITS} (if the previous owner is gone for good, ` +
   `\`${DREAM_OWNER_HERE_COMMAND} --force\` here goes on without it)`;
 
 /**
@@ -208,13 +218,26 @@ export function waitForSync(
 ): string | null {
   const { root, device } = store;
   const owner = ownerState(root, options.whole);
-  const parts = state.unmergedParts.filter(
-    (window) => !owner.forced || state.admissions.get(window)?.device === device,
-  );
-  if (store.partitions.has("private") && parts.length > 0) {
-    return `the private part of the admission of ${parts.join(", ")} has not synced here yet; ${WAITS}`;
+  const isOwner = owner.owner?.device === device;
+  // A claim on a brain that never had an owner ends no wait (`takeDreamOwner`).
+  const forceEnds = isOwner || (owner.owner === null && owner.released !== null);
+  if (store.partitions.has("private")) {
+    const own = (window: string) => state.admissions.get(window)?.device === device;
+    const lost = state.unmergedParts.filter(own);
+    if (lost.length > 0) {
+      return (
+        `the private part of the admission of ${lost.join(", ")}, which this device wrote, is not ` +
+        "here; dream waits until this device's shards of the private partition are restored"
+      );
+    }
+    if (state.unmergedParts.length > 0 && !owner.forced) {
+      return (
+        `the private part of the admission of ${state.unmergedParts.join(", ")} has not synced ` +
+        `here yet; ${forceEnds ? OWNER_WAITS : WAITS}`
+      );
+    }
   }
-  if (owner.owner?.device !== device) return null;
+  if (!isOwner) return null;
   const covered = coveredOf(owner.released?.body["covered"]);
   if (covered === null) return null;
   for (const own of state.coverage.values()) {
@@ -224,12 +247,12 @@ export function waitForSync(
   if (!state.coverage.has(covered.window)) {
     return (
       `this device became the dream owner after a release that names ${covered.window} as the ` +
-      `last covered window, and that window's coverage has not synced here yet; ${WAITS}`
+      `last covered window, and that window's coverage has not synced here yet; ${OWNER_WAITS}`
     );
   }
   const admission = [...state.admissions.values()].find((a) => a.id === covered.admission);
   if (admission === undefined) {
-    return `the admission of ${covered.window} has not synced here yet; ${WAITS}`;
+    return `the admission of ${covered.window} has not synced here yet; ${OWNER_WAITS}`;
   }
   for (const position of admission.body.positions) {
     const path = join(partitionDir(root, position.partition as StorePartition), position.shard);
@@ -242,7 +265,7 @@ export function waitForSync(
     if (size < position.offset) {
       return (
         `${position.partition}/${position.shard} has not synced up to where ${covered.window} ` +
-        `read it; ${WAITS}`
+        `read it; ${OWNER_WAITS}`
       );
     }
   }
@@ -253,12 +276,12 @@ export function waitForSync(
 export function replayWaitsForSync(
   vault: string | null,
   state: DreamReplayState,
-  configPath?: string,
+  place: DreamPlace,
 ): string | null {
   void vault;
-  const store = configuredStore(configPath);
+  const store = configuredStore(place.configPath);
   if (store === null) return null;
-  const device = readDeviceId(configPath ?? null);
+  const device = place.readDeviceId();
   if (device === null) return null;
   return waitForSync({ root: store.root, device, partitions: store.partitions }, state, {
     whole: true,

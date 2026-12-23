@@ -16,6 +16,11 @@
  *      we surface this caveat in the plan's `postNotes` so the
  *      operator can merge by hand.
  *
+ * The file is not checked before the block is added. The built-in YAML
+ * parser, absent from the oldest supported Bun, refuses files Aider loads
+ * (a flow list whose entries start at the first column), so its refusal is
+ * no proof that the file is broken.
+ *
  * If a future Aider release ships native MCP, switch this adapter to
  * the JSON-merge body. The interface stays the same.
  */
@@ -23,7 +28,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { HOST_FILE_WRITE, atomicWriteFileSync, hostFileExists } from "../../fs-atomic.ts";
 import {
   insertManagedBlock,
   removeManagedBlock,
@@ -201,7 +206,7 @@ export const aiderAdapter: InstallAdapter = {
     const nextConf = insertManagedBlock(confRaw, renderManagedBody(sidecar));
     if (!opts.dryRun) {
       ensureParent(conf);
-      atomicWriteFileSync(conf, nextConf);
+      atomicWriteFileSync(conf, nextConf, HOST_FILE_WRITE);
     }
 
     const manifest: ManifestEntry = {
@@ -237,11 +242,11 @@ export const aiderAdapter: InstallAdapter = {
     }
 
     // Remove managed block from conf file
-    if (existsSync(conf)) {
+    if (hostFileExists(conf)) {
       const raw = readFileSync(conf, "utf8");
       if (hasManagedBlock(raw)) {
         const next = removeManagedBlock(raw);
-        if (!opts.dryRun) atomicWriteFileSync(conf, next);
+        if (!opts.dryRun) atomicWriteFileSync(conf, next, HOST_FILE_WRITE);
       } else {
         skipped.push([conf, "no managed block present"]);
       }

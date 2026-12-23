@@ -27,7 +27,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../runtime/markdown-neu
 import { permissionWarningSinkFor } from "../runtime/permission-warnings.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { openRules } from "../rules/index.ts";
-import { defaultConfigSnapshotGate } from "../snapshots/snapshot-gate.ts";
+import { oneRecoveryPointGate } from "../snapshots/snapshot-gate.ts";
 import { openPolicy } from "./policy/index.ts";
 import type { PlatformDirsEnv } from "../paths/index.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
@@ -126,7 +126,7 @@ export interface BrainSdk {
   readOkfBundle(dir: string): ParsedOkfBundle;
   importOkf(
     bundle: ParsedOkfBundle,
-    opts?: Omit<HostOptional<OkfImportOptions>, "policy" | "configPath">,
+    opts?: Partial<Omit<OkfImportOptions, "policy" | "configPath">>,
   ): OkfImportResult;
 
   // Source-backed writes + reads.
@@ -192,14 +192,16 @@ const { createNote } = await openNotes().create();
  * never runs behind the recovery point an earlier call took.
  *
  * Only the vault is required. The configuration defaults to the one the
- * process discovers, the gate to the recovery point under that default
- * configuration, and an operation `policy` does not name is the product's
- * own; one it names with no value is refused by the core function, by name.
+ * process discovers. The default gate and the default neutralization mode
+ * follow the configuration of the facade, the caller's when it names one.
+ * An operation `policy` does not name is the product's own; one it names
+ * with no value is refused by the core function, by name.
  */
 export function createBrain(
   vault: string,
   configPath: string = defaultConfigPath(),
-  snapshotGateForCall: () => DestructiveSnapshotGate = defaultConfigSnapshotGate,
+  snapshotGateForCall: () => DestructiveSnapshotGate = () =>
+    oneRecoveryPointGate(() => ({ configPath })),
   policy: Partial<BrainSdkOperations> = {},
 ): BrainSdk {
   const operations = { ...PRODUCT_OPERATIONS, ...policy } as BrainSdkOperations;
@@ -253,7 +255,7 @@ export function createBrain(
         opts && {
           policy: operations,
           platformDirsEnv: processDirsEnv(),
-          readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+          readMarkdownNeutralizeMode: () => resolveMarkdownNeutralizeModeForProcess(configPath),
           ...opts,
           warn: opts.warn ?? permissionWarningSinkFor(vault, configPath),
         },

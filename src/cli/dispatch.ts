@@ -38,7 +38,7 @@ import {
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import type { EnsureBrainStoreResult } from "../core/upkeep/init-store.ts";
+import type { EnsureBrainStoreResult } from "../core/install/init-store.ts";
 import type { HarnessId } from "../core/rules/scoped-rules.ts";
 
 import {
@@ -105,6 +105,7 @@ import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
 } from "../core/migration-gate.ts";
+import { ViewPageWriteError } from "../core/fs-atomic.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 
 // Wire the named-secret resolver port (see the import above).
@@ -154,12 +155,12 @@ async function cmdStatus(argv: string[]): Promise<number> {
   // It is extra information: a fault reading it (a locked index or store
   // file) degrades to its error, never a crash of the config report.
   let store: Record<string, unknown>;
-  const { resolveSearchConfig, readStoreIndexSummary } = await (
-    await import("../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "storeFiles");
   try {
+    const { resolveSearchConfig, readStoreIndexSummary } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "storeFiles");
     store = buildStoreStatusBlock(
       {
         vault: statusVault(
@@ -244,12 +245,14 @@ async function ensureStoreAndReport(
   configPath: string,
   vault: string | null,
 ): Promise<EnsureBrainStoreResult | null> {
-  const { ensureBrainStore } = await import("../core/upkeep/init-store.ts");
+  const { ensureBrainStore } = await import("../core/install/init-store.ts");
+  const { openTopics } = await import("../core/topics/index.ts");
+  const viewWriterRole = await openTopics().viewWriter();
   let store: EnsureBrainStoreResult;
   try {
     // A store created here is a new brain unless the vault holds a legacy
     // tree: it claims the dream owner role for this device.
-    store = ensureBrainStore({ configPath, dreamOwnerFor: { vault } });
+    store = ensureBrainStore({ configPath, dreamOwnerFor: { vault }, viewWriterRole });
   } catch (exc) {
     process.stderr.write(
       `error: failed to create the brain store: ${(exc as Error).message ?? exc}\n`,
@@ -694,7 +697,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
-        searchOperations: await searchConfigOperations(defaultConfigPath()),
+        // The probes resolve `config`, so its needs decide what is composed.
+        searchOperations: await searchConfigOperations(config),
       });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);
@@ -928,7 +932,12 @@ async function cmdExportConfig(argv: string[]): Promise<number> {
   const output = String(flags["output"]);
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(output);
-  await assertDestinationOutsideView(output, "file", [], flags["config"] as string | undefined);
+  await assertDestinationOutsideView(
+    output,
+    "file",
+    [],
+    normalizeFlagString(flags["config"]) ?? undefined,
+  );
   try {
     mkdirSync(resolve(output, ".."), { recursive: true });
     writeFileSync(output, JSON.stringify(verdict.payload, sortedReplacer, 2) + "\n", "utf8");
@@ -1464,12 +1473,14 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // before its triggers waits for the hand-off before it returns.
       vaultRefresh = Promise.all([
         import("../core/maintenance/ensure-current.ts"),
-        import("./store-migration-host.ts"),
+        import("./store-migration-host.ts").then(async (host) =>
+          host.storeMigrationHost(await host.viewWriterRole()),
+        ),
         searchConfigOperations(config),
       ])
-        .then(([maintenance, host, searchOperations]) =>
+        .then(([maintenance, storeMigrationHost, searchOperations]) =>
           maintenance.ensureVaultCurrent(vault, {
-            storeMigrationHost: host.storeMigrationHost(),
+            storeMigrationHost,
             platformDirsEnv: processDirsEnv(),
             protectToOwner: restrictToOwner,
             searchOperations,
@@ -2002,6 +2013,12 @@ export async function dispatchCommand(command: string, rest: string[]): Promise<
       return reportMigrationRefusal(exc, command, rest);
     }
     if (exc instanceof VaultFrozenError) return reportFrozenRefusal(exc, rest);
+    if (exc instanceof ViewPageWriteError) {
+      // A write whose target turned out to be a page of the human view: the
+      // page stands as it was, and the message names it.
+      process.stderr.write(`error: ${exc.message}\n`);
+      return 1;
+    }
     if (exc instanceof ConfigReadError) {
       return reportConfigReadError(exc, command, rest);
     }

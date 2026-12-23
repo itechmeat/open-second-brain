@@ -12,27 +12,9 @@
 
 import { DAY_MS } from "../store/constants.ts";
 import { VIEW_RENDER_KIND } from "../board/constants.ts";
-import {
-  VIEW_TOPICS_DIR,
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_RELEASED_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-} from "../topics/constants.ts";
 
 export { DEVICE_HOOK_AUDIT_DIR, VIEW_TARGET_ENV } from "../paths/index.ts";
 
-export {
-  RESERVED_DEVICE_NAME_RE,
-  VIEW_CLAIM_SEEN_FILE,
-  VIEW_PAGE_EXT,
-  VIEW_RENDER_LOCK,
-  VIEW_STATE_DIR,
-  VIEW_TOPIC_ARCHIVE_SUFFIX,
-  VIEW_TOPICS_DIR,
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_RELEASED_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-} from "../topics/constants.ts";
 export {
   VIEW_BOARD_BASE,
   VIEW_BOARD_CARDS_DIR,
@@ -50,6 +32,7 @@ export {
 } from "../paths/index.ts";
 
 import {
+  VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_DIR,
@@ -60,6 +43,9 @@ import {
 
 export {
   LEGACY_VIEW_DEFAULT_DIR,
+  VIEW_PAGE_EXT,
+  VIEW_STATE_DIR,
+  VIEW_TOPICS_DIR,
   VIEW_ABOUT_ME_PAGE,
   VIEW_RULES_PAGE,
   VIEW_DECISIONS_PAGE,
@@ -114,11 +100,11 @@ export const VIEW_CORRECTION_KIND = "view-correction";
 /** Events stream: a line the user added to a page. */
 export const VIEW_ADDITION_KIND = "view-addition";
 
-/** Every record kind the human view defines; FORMAT.md documents each. */
+/**
+ * Every record kind the human view defines beside the three of the view
+ * writer, which the topics hold; FORMAT.md documents each.
+ */
 export const VIEW_RECORD_KINDS = Object.freeze([
-  VIEW_WRITER_CLAIM_KIND,
-  VIEW_WRITER_REQUEST_KIND,
-  VIEW_WRITER_RELEASED_KIND,
   VIEW_RENDER_KIND,
   VIEW_PASS_KIND,
   VIEW_REPLACED_KIND,

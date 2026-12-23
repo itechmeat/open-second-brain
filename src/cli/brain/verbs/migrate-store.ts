@@ -40,7 +40,8 @@ import {
 } from "../../../core/store-migration/migrate.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { migrateStore, type MigrateStoreOutcome } from "../../../core/store-migration/outcome.ts";
-import { storeMigrationHost } from "../../store-migration-host.ts";
+import { storeMigrationHost, viewWriterRole } from "../../store-migration-host.ts";
+import type { ViewWriterRole } from "../../../core/view/index.ts";
 import type { SyncCopyReport } from "../../../core/store-migration/sync-leftovers.ts";
 import {
   clearAutoMigrationState,
@@ -149,7 +150,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       `the automatic store migration worker (process ${process.pid}) starts for ${vault}`,
     );
     const outcome = runAutoStoreMigration(vault, {
-      host: storeMigrationHost(),
+      host: storeMigrationHost(await viewWriterRole()),
       lockToken: autoToken,
       configPath: config,
       progress: workerLogLine,
@@ -179,7 +180,7 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
       return 1;
     }
     const waitMs = waitRaw === undefined ? 0 : Number(waitRaw) * 1000;
-    return migrate(vault, config, flags["resume"] === true, waitMs, json);
+    return migrate(vault, config, flags["resume"] === true, waitMs, json, await viewWriterRole());
   }
 
   let plan: MigrationDryRun;
@@ -189,13 +190,19 @@ export async function cmdBrainMigrateStore(argv: string[]): Promise<number> {
     return failWith("plan the brain store migration", exc);
   }
 
-  const { describeIndexEstimate } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .render();
   if (json) writeJson(plan);
-  else process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+  else {
+    try {
+      const { describeIndexEstimate } = await (
+        await import("../../../core/search/index.ts")
+      )
+        .openSearch()
+        .render();
+      process.stdout.write(renderDryRun(plan, { describeIndexEstimate }));
+    } catch (exc) {
+      return failWith("render the brain store migration plan", exc);
+    }
+  }
   return plan.ok ? 0 : 1;
 }
 
@@ -205,10 +212,11 @@ function migrate(
   resume: boolean,
   waitMs: number,
   json: boolean,
+  role: ViewWriterRole,
 ): number {
   let outcome: MigrateStoreOutcome;
   try {
-    outcome = migrateStore(vault, { host: storeMigrationHost(), resume, configPath, waitMs });
+    outcome = migrateStore(vault, { host: storeMigrationHost(role), resume, configPath, waitMs });
   } catch (exc) {
     if (exc instanceof MigrationRefusedError) {
       process.stderr.write(`error: ${exc.message}\n`);
@@ -563,12 +571,18 @@ async function afterSwitch(
   // synchronously; the pass itself loads nothing.
   const boardPage = await PULSE_VIEW_OPERATIONS.boardPage.load(configPath);
   const rules = await (await import("../../../core/rules/index.ts")).openRules().personRules();
+  const topics = await (
+    await import("../../../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("fold", "pages", "viewWriter");
   const pages = await (await import("../../../core/view/index.ts")).openView().auto();
   const view = (): void => {
     try {
       const result = pages.runAutoViewPass({
         ...VIEW_PORTS,
         rules,
+        topics,
         trigger: "worker",
         configPath,
         boardPage,

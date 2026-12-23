@@ -91,6 +91,25 @@ The view SHALL receive the fold of the rule subjects, the check of what is held 
 - **WHEN** a file of the module imports `src/core/rules/rule-subject.ts`
 - **THEN** the gate fails under D1 and names the edge
 
+### Requirement: Topic operations come from the caller
+
+The view SHALL receive the fold of the topics, what a topic page shows and is named, and the reads and records of the writer role from its caller, which opens them from the topics handle. The creation of a store and the store migration SHALL receive the operations of the writer role the same way and SHALL refuse a missing one by name before the store is made.
+
+#### Scenario: A pass without a topic operation
+
+- **WHEN** a pass gets topic operations without `topicFolders`
+- **THEN** it raises `MissingOperationError` naming that member, and no page and no record is written
+
+#### Scenario: A store made without the role
+
+- **WHEN** store creation is asked for without an operation of the writer role
+- **THEN** it is refused by name, and no store is made
+
+#### Scenario: An inner import of the topics
+
+- **WHEN** a file of the module imports `src/core/topics/fold.ts`
+- **THEN** the gate fails under D1 and names the edge
+
 ### Requirement: A missing operation is refused by name
 
 An entry of the module that gets a port without a member its run needs SHALL raise `MissingOperationError` naming the member and the entry, before the first read, write or early return. A pulse record that is absent as a whole SHALL raise its own class, as on the base. No catch inside the module SHALL turn a refusal into another answer. A hook or a worker whose own block is best effort SHALL name the member on standard error and go on.
@@ -212,7 +231,7 @@ Before a page is replaced, bytes the view did not write SHALL be stored: as reco
 #### Scenario: A save while the page is replaced that may not be stored
 
 - **WHEN** the owner saves a page while a pass replaces it, and the vault is frozen or the text is private on a machine without that partition
-- **THEN** the page holds the owner's latest save again, an earlier one lies beside it as a conflict copy, and no render is recorded over them
+- **THEN** the page holds the owner's latest save again, an earlier one is kept for recovery, or lies beside the page as a conflict copy where it cannot be stored, and no render is recorded over them
 
 #### Scenario: A large deletion
 
@@ -259,7 +278,7 @@ A view folder inside the brain tree of the vault or inside the store SHALL be re
 
 ### Requirement: A frozen vault takes no edit
 
-While a vault is frozen or a migration holds it, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not; a gate left over on a switched machine holds nothing. The edited file SHALL stay as the owner left it. A pass without an edit SHALL render as before, and under a held gate SHALL change no vault file other than pages of the view.
+While a vault is frozen or a migration holds it, no pass and no acceptance SHALL store an edit of a page, on a machine that has switched to the store and on one that has not; a gate left over on a switched machine holds nothing. The edited page SHALL stay as the owner left it, except where `view-edit-authority` has it kept for recovery and rendered back. Under a held gate a pass SHALL change no vault file other than pages of the view.
 
 #### Scenario: An edit on a machine that has not switched
 
@@ -274,12 +293,17 @@ While a vault is frozen or a migration holds it, no pass and no acceptance SHALL
 #### Scenario: An edit that would be kept for recovery only
 
 - **WHEN** the vault is frozen and the owner has deleted most of a page, or edited a file of the board family
-- **THEN** that file keeps the owner's bytes
+- **THEN** `o2b view recover` lists the owner's bytes, no record of the edit is applied, and the file is rendered back whole
 
 #### Scenario: The migration gate is held
 
 - **WHEN** a pass runs while another process holds the migration gate, with a view folder inside the vault
 - **THEN** the pages are written, and no other file of the vault changes
+
+#### Scenario: A pass without an edit
+
+- **WHEN** a pass of a frozen vault meets no edited page
+- **THEN** it renders as on a free vault
 
 ### Requirement: A budget defers whole pages
 

@@ -23,7 +23,12 @@ import type { PlatformDirsEnv } from "../../../paths/index.ts";
 import { join } from "node:path";
 
 import { ensureInsideVault, linkBelow, vaultRelative } from "../../../path-safety.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../../vault.ts";
+import {
+  FrontmatterEditError,
+  editFrontmatterText,
+  editPageFrontmatter,
+  readPageForEdit,
+} from "../../../vault.ts";
 import { REPAIR_VERDICT, requireRepairCapability } from "../../applier-capability.ts";
 import { computeContentHash, verifyContentHash } from "../../../integrity/index.ts";
 import { brainDirs, preferencePath } from "../../paths.ts";
@@ -314,6 +319,8 @@ export function planRemediation(
  *
  * Returns true when a write happened, false when the file is gone, the
  * hash was already correct, or the lock could not be acquired.
+ *
+ * @throws {FrontmatterEditError} when the page is left as it was.
  */
 function restampContentHash(
   vault: string,
@@ -346,15 +353,25 @@ function restampContentHash(
       slug,
       frontmatter: { _content_hash: correct },
       legacy: () => {
-        const [meta, body] = parseFrontmatter(path);
-        meta["_content_hash"] = correct;
-        writeFrontmatterAtomic(path, meta, body, { overwrite: true });
+        editPageFrontmatter(path, { _content_hash: correct });
       },
     });
     return true;
   } finally {
     handle.release();
   }
+}
+
+/**
+ * What a preview asks before it announces a re-stamp: the change is made
+ * and thrown away.
+ *
+ * @throws {FrontmatterEditError} when the apply would leave the page as it is.
+ */
+function assertRestampable(vault: string, slug: string): void {
+  const path = preferencePath(vault, slug);
+  if (preferencesStoreOnly(vault) || !existsSync(path)) return;
+  editFrontmatterText(readPageForEdit(path), { _content_hash: "0" });
 }
 
 /**
@@ -410,15 +427,18 @@ export function applyRemediation(
       skipped.push(step);
       continue;
     }
-    if (opts.dryRun) {
-      applied.push(step);
-      budget--;
-      continue;
-    }
-    let didWrite = false;
+    let didWrite = opts.dryRun;
     if (step.action === "restamp-content-hash") {
-      didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
-    } else if (step.action === "harden-permissions") {
+      try {
+        if (opts.dryRun) assertRestampable(vault, step.target);
+        else didWrite = restampContentHash(vault, step.target, opts.platformDirsEnv);
+      } catch (err) {
+        // The page cannot be changed without losing something: left as it is.
+        if (!(err instanceof FrontmatterEditError)) throw err;
+        skipped.push({ ...step, detail: `${step.detail}; left as it is: ${err.message}` });
+        continue;
+      }
+    } else if (step.action === "harden-permissions" && !opts.dryRun) {
       didWrite = hardenPermissions(vault, step.target);
     }
     if (didWrite) {

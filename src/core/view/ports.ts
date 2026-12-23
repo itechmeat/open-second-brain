@@ -1,7 +1,7 @@
 /**
  * What the human view receives from its callers: the values of the host, the
- * two steps of an automatic pass that other modules own, and the rule
- * operations. The view resolves none of them itself. Each entry checks every
+ * two steps of an automatic pass that other modules own, and the operations
+ * of the rules and the topics. The view resolves none of them itself. Each entry checks every
  * member its run needs before its first read, write or early return, so a
  * caller that left one out is refused by name and nothing is half done.
  */
@@ -20,6 +20,12 @@ import {
 import type { BoardPageStep, PulseViewOperations } from "../pulse/view-operations.ts";
 import type { RulesPersonRulesGroup, RulesSubjectsGroup } from "../rules/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
+import type {
+  TopicsFoldGroup,
+  TopicsPagesGroup,
+  TopicsShowGroup,
+  TopicsViewWriterGroup,
+} from "../topics/index.ts";
 
 /**
  * The values of the host, each a function of the configuration path, called
@@ -70,12 +76,33 @@ export type ViewRuleOperations = Pick<
 /** The nightly check of the rules about the person, run by the step of a dream pass. */
 export type ViewRuleCheck = Pick<RulesSubjectsGroup, "holdBackMisfiled" | "writeRuleSummary">;
 
+/** What the pages and a render take from the topics module: groups `fold`, `pages` and `viewWriter`. */
+export type ViewTopicOperations = TopicsFoldGroup &
+  TopicsPagesGroup &
+  Pick<
+    TopicsViewWriterGroup,
+    "claimSettled" | "foldViewWriter" | "releaseIfRequested" | "renderLockTarget"
+  >;
+
+/** What a claim of the writer role or a request for it takes from the topics module. */
+export type ViewWriterRole = Pick<
+  TopicsViewWriterGroup,
+  "appendSetting" | "assertClockShape" | "readViewWriter"
+>;
+
+/** What the page of one topic takes from the topics module: groups `pages` and `show`. */
+export type ViewTopicPageOperations = ViewTopicPages & Pick<TopicsShowGroup, "runTopicShow">;
+
+/** The members of the topics a topic page is rendered with. */
+export type ViewTopicPages = Pick<TopicsPagesGroup, (typeof TOPIC_PAGE)[number]>;
+
 /** What one automatic pass takes from its caller. */
 export interface ViewAutoPorts {
   readonly pulse: PulseViewOperations;
   readonly host: ViewPassHost;
   readonly steps: ViewPassSteps;
   readonly rules: ViewRuleOperations;
+  readonly topics: ViewTopicOperations;
 }
 
 /** What the step of a dream pass takes from its caller. */
@@ -92,9 +119,45 @@ const PASS_LAUNCH = ["o2bCommand", "spawnSelfDetached"] as const;
 /** The members of {@link ViewRuleOperations} that are functions. */
 const PASS_RULES = ["foldRuleSubjects", "heldBackFromAboutMe"] as const;
 
+/** The members of {@link ViewTopicPages}. */
+const TOPIC_PAGE = [
+  "heldRecordCounts",
+  "heldRecordIds",
+  "renderedTopics",
+  "topicArchivePath",
+  "topicFolders",
+  "topicPagePath",
+] as const;
+
+/** The members of {@link ViewTopicOperations}. */
+const PASS_TOPICS = [
+  ...TOPIC_PAGE,
+  "foldTopics",
+  "topicCandidates",
+  "decisionEventTitle",
+  "decisionTitlesOfCatchUp",
+  "isDecisionEvent",
+  "withHeldDecisions",
+  "isTopicRecordKind",
+  "topicBodyRejection",
+  "projectHubNames",
+  "claimSettled",
+  "foldViewWriter",
+  "releaseIfRequested",
+  "renderLockTarget",
+] as const;
+
+/** Refuse a page of one topic whose caller left out a member it needs. */
+export function requireTopicPageOperations(
+  topics: Partial<ViewTopicPageOperations> | undefined,
+  entry: string,
+): void {
+  requirePolicyOperations(topics, [...TOPIC_PAGE, "runTopicShow"], entry);
+}
+
 /** Refuse a render whose caller left out a member it needs. */
 export function requireViewPassPorts(
-  ports: Partial<Pick<ViewAutoPorts, "pulse" | "rules">>,
+  ports: Partial<Pick<ViewAutoPorts, "pulse" | "rules" | "topics">>,
   entry: string,
 ): void {
   requirePulseViewOperations(ports.pulse, entry);
@@ -102,6 +165,7 @@ export function requireViewPassPorts(
   requirePolicyOperations(ports.pulse?.launch, PASS_LAUNCH, entry);
   requirePolicyOperations(ports.rules, PASS_RULES, entry);
   requireOperationFacts(ports.rules, ["PERSON_FACETS"], entry);
+  requirePolicyOperations(ports.topics, PASS_TOPICS, entry);
 }
 
 /** Refuse an automatic pass whose caller left out a member it or its render needs. */

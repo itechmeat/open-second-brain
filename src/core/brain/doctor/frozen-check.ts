@@ -26,15 +26,24 @@
 
 import {
   FREEZE_NEXT_COMMAND,
+  freezeMarkerBrokenLink,
   freezeMarkerUnexamined,
   frozenMarkerPath,
   readFreezeMarker,
+  unexaminedMarkerRemedy,
 } from "../freeze-marker.ts";
 import type { DoctorIssue } from "../types.ts";
 import type { DoctorCheck, DoctorCheckContext, DoctorFindings } from "./check.ts";
 
 /** The vault carries a freeze marker, so every content write is refused. */
 export const VAULT_FROZEN_CODE = "vault-frozen";
+
+/**
+ * Nobody can tell whether the vault is frozen: the marker's place cannot be
+ * examined. A code of its own, because no command resolves it: the next step
+ * of a freeze lifts one, and the refusal of a write here names the doctor.
+ */
+export const VAULT_FREEZE_UNEXAMINED_CODE = "vault-freeze-unexamined";
 
 export const frozenVaultCheck: DoctorCheck = {
   failSoft: true,
@@ -43,15 +52,18 @@ export const frozenVaultCheck: DoctorCheck = {
     if (marker === null) return;
     if (freezeMarkerUnexamined(marker)) {
       const path = frozenMarkerPath(ctx.vault);
-      out.issues.push({
+      const found = {
         severity: "warning",
-        code: VAULT_FROZEN_CODE,
         path,
         message:
           `the freeze marker ${path} cannot be examined (${marker.reason}), so every content ` +
-          "write is refused as on a frozen vault. Make its folder and every folder above it " +
-          `readable for this account; if the vault is frozen, \`${FREEZE_NEXT_COMMAND}\` lifts it`,
-      } satisfies DoctorIssue);
+          `write is refused as on a frozen vault. ${unexaminedMarkerRemedy(marker)}`,
+      } as const;
+      out.issues.push(
+        freezeMarkerBrokenLink(marker)
+          ? { ...found, code: VAULT_FROZEN_CODE }
+          : { ...found, code: VAULT_FREEZE_UNEXAMINED_CODE },
+      );
       return;
     }
     const who = marker.by === "" ? "an unnamed agent" : marker.by;

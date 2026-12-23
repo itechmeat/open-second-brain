@@ -9,6 +9,7 @@
  * pass, each through `publishBoardHtml`; never at a session start (lead
  * ruling 2.4 on the WP17 report, `html-session-start.test.ts`).
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -233,7 +234,7 @@ describe("the session start and the dream pass", () => {
     card(e.vault, "Added before the dream pass");
     const summary = withViewPass(
       {} as DreamRunSummary,
-      { configPath: e.configPath } as DreamOptions,
+      { place: testPlace(e.configPath) } as DreamOptions,
       undefined,
       VIEW_PORTS,
       loadedBoardPageStep(),

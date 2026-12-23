@@ -22,12 +22,12 @@ import { LEGACY_VIEW_DEFAULT_DIR, VIEW_DEFAULT_DIR } from "../../../src/core/vie
 import { finishDefaultFolder } from "../../../src/core/view/default-folder.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
 import { resolveViewTarget } from "../../../src/core/config.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedLaneEntry, seedLaneRemove, seedPreference } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 let clock = MON + 86_400_000 * 5;
@@ -68,6 +68,7 @@ function pass(store: StoreHandle = a): ViewPassReport {
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: t?.dir ?? null,
     ...(t !== null ? { targetOrigin: t.origin } : {}),
     vault,
@@ -82,6 +83,7 @@ function passInto(dir: string, store: StoreHandle = a): ViewPassReport {
   return runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: dir,
     targetOrigin: "default",
     vault,

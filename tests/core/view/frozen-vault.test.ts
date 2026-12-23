@@ -20,12 +20,12 @@ import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
 import { partitionRecords, switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedPreference } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const SEEDED = Date.UTC(2026, 10, 6, 10, 0, 0);
 const RUN = "run-view-gate";
@@ -72,6 +72,7 @@ function bed(keepsPages: boolean, inVault: boolean): Bed {
     runViewPass(store(), {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: e.vault,
       agent: "t",
@@ -191,6 +192,7 @@ test("a frozen vault the pass was given by its configuration takes no edit under
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: e.vault,
       agent: "t",

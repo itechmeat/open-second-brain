@@ -6,12 +6,16 @@
  * into the instructions of `initialize`, at local reach only. The check
  * itself is spied (`check.ts` is tested on its own); the clock is set.
  */
+import { testPlace } from "../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import * as check from "../../src/core/dream/trigger/check.ts";
+import * as dueStep from "../../src/core/dream/trigger/due.ts";
+import { MissingOperationError } from "../../src/core/paths/index.ts";
+import { StaleServerGuard } from "../../src/mcp/stale-server.ts";
 import { forgetDreamOwnerCheck } from "../../src/core/dream/trigger/forget.ts";
 import {
   emptyDreamTriggerRecord,
@@ -32,9 +36,9 @@ beforeEach(() => {
   f = makeTriggerFixture();
   calls = [];
   note = undefined;
-  spy = spyOn(check, "dreamDayCheck").mockImplementation((_config, options) => {
+  spy = spyOn(check, "dreamDayLook").mockImplementation((_config, options) => {
     calls.push({ notes: options.notes });
-    return note === undefined ? { started: false } : { started: false, note };
+    return { result: note === undefined ? { started: false } : { started: false, note } };
   });
   setSystemTime(new Date("2026-11-20T09:00:00.000Z"));
 });
@@ -142,7 +146,7 @@ describe("the dream day check of an MCP server", () => {
     await call(s);
     expect(calls).toEqual([{ notes: true }]);
     // This machine took the role: the owner check is cleared (`forget.ts`).
-    forgetDreamOwnerCheck(f.configPath);
+    forgetDreamOwnerCheck(testPlace(f.configPath));
     await call(s);
     await call(s);
     expect(calls).toEqual([{ notes: true }, { notes: false }]);
@@ -156,5 +160,106 @@ describe("the dream day check of an MCP server", () => {
     const remote = await initialize(server("remote"));
     expect(remote).not.toContain(note);
     expect(calls).toEqual([{ notes: true }, { notes: false }]);
+  });
+});
+
+/** What the due step of a server did: its calls, and what each answers. */
+describe("a day that is due", () => {
+  let due: ReturnType<typeof spyOn>;
+  let written: ReturnType<typeof spyOn>;
+  let answer: () => { started: boolean; note?: string };
+
+  beforeEach(() => {
+    spy.mockImplementation(((_config: unknown, options: { notes?: boolean }) => {
+      calls.push({ notes: options.notes });
+      return { due: { marker: "input" } };
+    }) as unknown as typeof check.dreamDayLook);
+    answer = () => ({ started: true });
+    due = spyOn(dueStep, "runDueDreamDay").mockImplementation(() => answer());
+    written = spyOn(process.stderr, "write").mockImplementation(() => true);
+  });
+
+  afterEach(() => {
+    due.mockRestore();
+    written.mockRestore();
+  });
+
+  const said = (): string => written.mock.calls.map((c: unknown[]) => String(c[0])).join("");
+
+  test("the due step runs once with the input of the look", async () => {
+    const s = server();
+    await initialize(s);
+    await call(s);
+    expect(due.mock.calls).toEqual([[{ marker: "input" }]]);
+    expect(said()).toBe("");
+  });
+
+  test("calls in parallel look once and start one worker", async () => {
+    const s = server();
+    await Promise.all([call(s), initialize(s), call(s)]);
+    expect(calls).toHaveLength(1);
+    expect(due.mock.calls).toHaveLength(1);
+  });
+
+  test("the note of the due step goes into the instructions", async () => {
+    answer = () => ({ started: false, note: "the note of the due step" });
+    expect(await initialize(server())).toContain("the note of the due step");
+  });
+
+  test("the record the due step writes does not make the next call look again", async () => {
+    answer = () => {
+      writeDreamTriggerRecord(f.recordPath, {
+        ...emptyDreamTriggerRecord(f.storeRoot),
+        owner_checked_day: "2026-11-20",
+      });
+      return { started: true };
+    };
+    const s = server();
+    await call(s);
+    await call(s);
+    expect(calls).toHaveLength(1);
+  });
+
+  test("an operation the due step lacks is named, the request answered, and the next call looks again", async () => {
+    answer = () => {
+      throw new MissingOperationError("runDueDreamDay requires spawn");
+    };
+    const s = server();
+    expect(await initialize(s)).not.toBe("");
+    expect(said()).toContain("spawn");
+    answer = () => ({ started: true });
+    await call(s);
+    await call(s);
+    expect(calls).toHaveLength(2);
+    expect(due.mock.calls).toHaveLength(2);
+  });
+
+  test("an operation the look lacks is named and the next call looks again", async () => {
+    spy.mockImplementationOnce(() => {
+      throw new MissingOperationError("dreamDayLook requires processAlive");
+    });
+    const s = server();
+    expect(await initialize(s)).not.toBe("");
+    expect(said()).toContain("processAlive");
+    await call(s);
+    expect(due.mock.calls).toHaveLength(1);
+  });
+
+  test("a stale server looks at nothing and leaves the day unmarked", async () => {
+    // `initialize` asks as a read, the tool of `call` as a write.
+    const stale = (["reason", "reasonForRead"] as const).map((look) =>
+      spyOn(StaleServerGuard.prototype, look).mockReturnValue("outdated"),
+    );
+    const s = server();
+    try {
+      await initialize(s);
+      await call(s);
+      expect(calls).toEqual([]);
+    } finally {
+      for (const look of stale) look.mockRestore();
+    }
+    await call(s);
+    expect(calls).toHaveLength(1);
+    expect(due.mock.calls).toHaveLength(1);
   });
 });

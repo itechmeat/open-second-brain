@@ -30,10 +30,10 @@ import { readPartition } from "../../../src/core/store/state-digest.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { newUlid } from "../../../src/core/store/ulid.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedTopicRecord } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 /** The most pages any page but a busy history week links. */
 const MAX_LINKS = 12;
@@ -161,6 +161,7 @@ function render(): void {
     runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -346,6 +347,7 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -358,6 +360,7 @@ test("every project has a hub: its topics, weeks and recent decisions one click 
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -413,6 +416,7 @@ test("an edit of a link line is ignored and the next render writes it again", ()
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -452,6 +456,7 @@ test("a link section deleted whole, its blank lines too, comes back byte for byt
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -478,6 +483,7 @@ test("a line the user adds inside a link section is anchored to its heading, not
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -510,6 +516,7 @@ test("a line the user adds right before a link that changes in the same pass sho
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -524,6 +531,7 @@ test("a line the user adds right before a link that changes in the same pass sho
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -548,6 +556,7 @@ test("a line the user adds inside a link section shows once in the pass that rea
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -559,6 +568,7 @@ test("a line the user adds inside a link section shows once in the pass that rea
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",
@@ -611,6 +621,7 @@ test("a week of many topics, and a decisions page of many, link the busiest few 
   runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

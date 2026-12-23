@@ -2,12 +2,14 @@
   "layer": "domain",
   "tier": 1,
   "allow": [
+    "core/dream",
     "core/fs",
     "core/integrity",
     "core/paths",
     "core/rules",
     "core/store-engine",
-    "core/text"
+    "core/text",
+    "core/topics"
   ],
   "exceptions": [
     {
@@ -41,10 +43,6 @@
     {
       "imports": "core/derived-store-guard.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/dream/dream-types.ts",
-      "until": "core/dream claims this file and the import uses its door"
     },
     {
       "imports": "core/fs-atomic.ts",
@@ -209,46 +207,6 @@
     {
       "imports": "core/store/ulid.ts",
       "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/actions.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/candidates.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/constants.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/decision-titles.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/fold.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/held-decisions.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/held-records.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/records.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/topic-names.ts",
-      "until": "core/topics claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/topics/writer-state.ts",
-      "until": "core/topics claims this file and the import uses its door"
     }
   ]
 }

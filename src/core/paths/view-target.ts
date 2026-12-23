@@ -297,6 +297,8 @@ export const VIEW_REPORTS_DIR = "reports";
 /** Folder of the source summary pages, `sources/<entry>.md`. */
 export const VIEW_SOURCES_DIR = "sources";
 
+/** The folder of the view in the device state of a store; `core/topics` keeps the writer role there too. */
+export const VIEW_STATE_DIR = "view";
 /** Extension of every view page. */
 export const VIEW_PAGE_EXT = ".md";
 

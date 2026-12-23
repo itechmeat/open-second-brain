@@ -15,8 +15,7 @@ import {
 } from "../../../../src/core/graph/transport-reach.ts";
 import { runMigration } from "../../store-migration/fixtures/migrate.ts";
 import { catchUpSettings } from "../../../../src/core/view/catch-up.ts";
-import { claimSettled, claimViewWriter } from "../../../../src/core/view/writer.ts";
-import { foldViewWriter } from "../../../../src/core/topics/writer-state.ts";
+import { claimSettled, claimViewWriter, foldViewWriter } from "../../../helpers/view-writer.ts";
 import { makeFleet, type Fleet, type Machine } from "../../store-migration/fixtures/fleet.ts";
 
 /** A one-machine fleet, switched, holding the view writer role. */

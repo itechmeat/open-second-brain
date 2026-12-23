@@ -39,7 +39,7 @@ import "../board/dream-operations.ts";
 import { quietCardQuestions, renderQuietQuestions } from "../board/dream-step.ts";
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { withPrivateWithheld } from "../store/caller-reach.ts";
-import { readTopicReview, renderTopicReview } from "../topics/review.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { readerRefView } from "../brain/artifact-ref-view.ts";
 import { closedCollectError } from "../upkeep/maintenance/collect.ts";
 import { renderPrefLink, type LinkOutputFormat } from "../brain/wikilink.ts";
@@ -47,6 +47,7 @@ import { BRAIN_RETIRED_REASON } from "../brain/types.ts";
 import type {
   DigestData,
   DigestJson,
+  DigestTopicReview,
   RenderDigestOptions,
   RenderDigestResult,
 } from "./digest-types.ts";
@@ -72,6 +73,13 @@ export type {
   DigestJson,
 } from "./digest-types.ts";
 
+/** What the topic section calls, checked before the digest reads anything. */
+const DIGEST_TOPIC_MEMBERS = Object.freeze([
+  "readDreamWorkAt",
+  "readTopicReview",
+  "renderTopicReview",
+] as const satisfies ReadonlyArray<keyof DigestTopicReview>);
+
 // ----- Entry point ----------------------------------------------------------
 
 export function renderDigest(
@@ -79,6 +87,7 @@ export function renderDigest(
   opts: RenderDigestOptions,
   configPath: string,
 ): RenderDigestResult {
+  requireOperationFacts(opts.topicReview, DIGEST_TOPIC_MEMBERS, "renderDigest");
   const format = opts.format ?? "markdown";
   const now = opts.now ?? new Date();
   const until = opts.until ?? now;
@@ -170,7 +179,9 @@ export function renderDigest(
   // What the user is asked about topics (merges, quiet topics), read at
   // the caller's reach; absent when there is nothing to ask.
   const topicSection = withPrivateWithheld(opts.withholdsPrivate === true, () =>
-    renderTopicReview(readTopicReview(now.getTime(), opts.configPath)),
+    opts.topicReview.renderTopicReview(
+      opts.topicReview.readTopicReview(now.getTime(), opts.configPath, opts.topicReview),
+    ),
   );
   // The board's quiet questions, after the topic review, for a local
   // reader only (change task-board, design D10.2, L4.2); the JSON form
@@ -194,7 +205,7 @@ export function renderDigest(
  */
 function renderTrustSection(
   doctor?: { readonly trust_verdict?: import("../brain/types.ts").TrustVerdict },
-  dream?: import("../dream/dream.ts").DreamRunSummary,
+  dream?: import("../dream/index.ts").DreamRunSummary,
 ): string {
   if (doctor === undefined && dream === undefined) return "";
   const lines: string[] = ["## Trust", ""];

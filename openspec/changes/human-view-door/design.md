@@ -47,7 +47,7 @@ bun run boundaries:cycles
 
 The agreed intent stays: a domain module of tier 1 in place, values that arrive from the caller, a value the base resolves after a step that can stop still resolved at that point, no source file moved, and every guard shown to fail when it is removed.
 
-**Preconditions.** `search-door`, which brings `MissingOperationError` and `requireOperationFacts`, and `view-edit-guards`. Both are in the base.
+**Preconditions.** `search-door`, which brings `MissingOperationError` and `requireOperationFacts`, and `view-edit-guards`. Both are in the base. The figures of this section and of Decision 6 were taken on them; Decision 10 holds what changed when the dream and the topics were declared, with the figures of the present base.
 
 ## Decision 1. One pull request
 
@@ -111,7 +111,7 @@ A second pull request would only merge a module with half of its ports. `view-ed
 
 - F5. The old copy of a page the pass removed was deleted with the earlier default folder, an edit of the owner in it included. It keeps that folder now.
 - F6. A shared correction or addition with a private region reached its page. It is left out, as every other family is.
-- F7. A save that landed while a page was replaced was lost when it could not be stored: a second save under a freeze, a private text without the partition. Pages and board files give it back. An edit kept for recovery only was replaced under a freeze; it stays.
+- F7. A save that landed while a page was replaced was lost when it could not be stored: a second save under a freeze, a private text without the partition. Pages and board files give it back.
 - F8. Bytes kept once were not kept again after 30 days when no render had stood since. They are.
 - F9. The freeze of a vault with no pages was looked up in the state of the brain the environment names. The configuration of the pass decides.
 - F10. An export overwrote a page through a link of another name, and judged the view of the default configuration. Both are refused.
@@ -171,6 +171,9 @@ Each function declares a `Pick` of the port, holding only what its run uses. All
 | `ViewPassHost` | `deviceId`, `vault`, `agent`, `viewTarget`, each a function of the configuration path, and `viewTargetHost` | one frozen record in `src/core/maintenance/pulse-operations.ts` |
 | `ViewPassSteps` | `importLateWrites`, `collectGarbage` | the callers of the automatic pass, from the two files the pass imports today |
 | `ViewRuleOperations` | `foldRuleSubjects`, `heldBackFromAboutMe`, `PERSON_FACETS` | the new read group `personRules` of the rules handle |
+| `ViewTopicOperations` | the fold of the topics, what their pages show and are named, and the reads of the writer role a pass uses | the groups `fold`, `pages` and `viewWriter` of the topics handle |
+| `ViewWriterRole` | `appendSetting`, `assertClockShape`, `readViewWriter` | the group `viewWriter` of the topics handle |
+| `ViewTopicPageOperations` | `runTopicShow` and the members of `pages` one topic page needs | the groups `show` and `pages` of the topics handle |
 | `ViewRuleCheck` | `holdBackMisfiled`, `writeRuleSummary` | the group `subjects` of the rules handle |
 | `PulseViewOperations` (exists) | as today | as today |
 
@@ -245,7 +248,7 @@ A pin is lowered where files leave and is never raised.
 | `pass` | `runViewPass` |
 | `auto` | `runAutoViewPass`, `describeAutoView`, `autoViewAudit` |
 | `dreamStep` | `viewDreamPassStep` |
-| `writer` | `claimViewWriter`, `requestViewWriter`, `readViewWriter` |
+| `writer` | `claimViewWriter`, `requestViewWriter` |
 | `recover` | `listReplacedVersions`, `VIEW_RECOVER_DAYS` |
 | `accept` | `keptLargeEdit`, `isLargeEdit`, `applyLargeEdit` |
 | `topicPage` | `runTopicShowWithPage` |
@@ -261,8 +264,8 @@ The door test pins the members and the files of each group. Names that only test
 | Importer | Edge to | Disposition |
 | --- | --- | --- |
 | `src/core/maintenance/pulse-operations.ts` | `pulse-page.ts` | 3: a synchronous record; ends when the operations of the pulse board are loaded on demand |
-| `src/cli/store.ts`, `src/core/upkeep/init-store.ts` | `writer.ts` | 5: synchronous, and no room for two files |
-| `src/cli/store-migration-host.ts` | `writer.ts` | 3: `store-migration-door` makes this host asynchronous |
+| `src/cli/store.ts`, `src/core/install/init-store.ts` | `writer.ts` | 5: synchronous, and no room for two files |
+| `src/cli/store-migration-host.ts` | `writer.ts` | 3: the functions of this host are synchronous; ends with `store-migration-door` |
 | `src/mcp/resources-topic-readers.ts` | `topic-show.ts` | 5: a synchronous reader of resources |
 | `src/core/brain/doctor/view-writer-check.ts` | `constants.ts` | 3: when the doctor is declared |
 | `scripts/store-golden.ts` | the pass and the claim | development, not shipped |
@@ -282,7 +285,7 @@ The seven promises:
 3. Private text and private fields reach no page of a shared folder, and a private edit never lands in a shared partition.
 4. Nothing the owner wrote is replaced before it is kept; only the owner accepts a large deletion; the text of an agent never gets the owner's authority.
 5. Pages stay in the view folder, and a file that is not the view's is not taken over.
-6. A frozen vault takes no edit, a held migration gate changes nothing outside the pages, and a pass past its budget defers whole pages.
+6. A frozen vault takes no edit: the page keeps it, and one the view does not read line by line is kept for recovery only; a held migration gate changes nothing outside the pages, and a pass past its budget defers whole pages.
 7. Values and operations come from the caller, a missing one is refused by name before any effect, and vaults do not affect each other.
 
 ## Decision 9. Tests
@@ -294,6 +297,34 @@ The seven promises:
 - `tests/contract/view-characterization.test.ts` and `tests/cli/view-door.test.ts` keep every assertion and only pass the new ports.
 - Censuses move with the code they count; no count is loosened.
 - Every guard and promise has one recorded disabled-behaviour run.
+
+## Decision 10. On top of the dream and the topics
+
+`core/dream` and `core/topics` are declared on the base this change is merged into, so an import of one of their inner files by the view is forbidden and cannot be recorded.
+
+- **The topics come as a port.** The view uses their operations in synchronous code, so each caller opens the groups and hands them in, as it does with the rules. The door of the topics exports the few constants a table of the view reads at load. A static export of the functions was left out: every route that loads the door would load the fold.
+- **The writer role is an input.** `ensureBrainStore`, `storeMigrationHost` and the claim of `o2b store init` stay synchronous and take the role from their asynchronous caller. Store creation checks it before its first write, so no store is left without its claim.
+- **The doctor** reads the role through its policy operations. The check of the view writer absorbs a failure, so the two passes that run it check the members first.
+- **`readViewWriter` leaves the view door.** It belongs to the topics, and its callers take it from there.
+
+**Accepted loads.** The door of the topics and its opener arrive at the load points of store creation, store migration, the update command and the start hook, where the files of the writer role and the fold leave the static closure. `accepted-loads.json` lists the opener there. The check of the writer role stands in `writer.ts` and not in `ports.ts`, so that making a store loads no file of a pass. No load point holds more files than on the base with the topics.
+
+Two rules of the merged branches contradicted each other for an edit that is kept for recovery only, met on a frozen vault: a large deletion, or an edit of a file of the board family. This change left the file as it was; the accepted capability `view-edit-authority` keeps the bytes for recovery and renders the file back. The accepted rule holds, and nothing of the owner's is lost by it. From this change stay: the pages beside an edited page are rendered, a private save on a machine without the private partition goes back under its name, an edit that cannot be stored lies beside the page as a conflict copy instead of under a hidden name, and a raced edit of a board file goes back when it cannot be stored.
+
+Loads, traced on `origin/main` and on this change with the same fixture:
+
+| Route | `origin/main` | This change |
+| --- | --- | --- |
+| `o2b view writer` | 424 | 311 |
+| `o2b view recover` | 424 | 314 |
+| `o2b view render` | 424 | 415 |
+| `o2b store path` | 529 | 509 |
+| `o2b topic list` | 413 | 358 |
+| `o2b brain dream --dry-run` | 820 | 803 |
+| `o2b brain migrate-store --status` | 713 | 622 |
+| `o2b brain doctor` | 985 | 972 |
+| `o2b brain pulse --json` | 462 | 449 |
+| tool `brain_topic`, list and show | 1496, 1496 | 1411, 1414 |
 
 ## Risks
 

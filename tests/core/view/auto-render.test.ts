@@ -21,7 +21,7 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { autoViewAudit, runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { VIEW_TARGET_ENV } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import {
   AUTO_NOW as NOW,
   makeAutoViewEnv,

@@ -81,6 +81,7 @@ import { recordMigrationGateProgress } from "../migration-gate.ts";
 import { holdGateFor, releaseGateAfter } from "./quiesce.ts";
 import {
   entriesOf,
+  entryAt,
   filesCutShort,
   prepareCopiesFolder,
   readMigrationBackup,
@@ -134,6 +135,15 @@ function holdsNoFile(dir: string, ignored: (path: string) => boolean = () => fal
   return true;
 }
 
+/** Whether `path` is a folder that holds no file; not a link to one, nor one that cannot be read. */
+function isEmptyRoot(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory() && holdsNoFile(path);
+  } catch {
+    return false;
+  }
+}
+
 /** Remove the empty folder `dir` bottom-up; `rmdir` refuses a folder a file appeared in. */
 function removeEmptyFolders(dir: string): void {
   for (const name of readdirSync(dir)) {
@@ -154,7 +164,7 @@ export function removeEmptyLegacyRoots(vault: string): string[] {
   for (const top of [BRAIN_ROOT_REL, DERIVED_STORE_DIR]) {
     const path = join(vault, top);
     try {
-      if (!lstatSync(path).isDirectory() || !holdsNoFile(path)) continue;
+      if (!isEmptyRoot(path)) continue;
       removeEmptyFolders(path);
       removed.push(top);
     } catch {
@@ -547,7 +557,9 @@ const archiveName = (at: string): string => at.replace(/[:.]/g, "-");
 function refuseLostRoots(vault: string, store: StoreHandle, resumed: RemovalInProgress): void {
   const began = resumed.roots ?? (resumed.tree_already_left === true ? [] : [BRAIN_ROOT_REL]);
   const missing = began.filter(
-    (top) => !pathPresent(vault, join(vault, top)) && !existsSync(join(resumed.archive, top)),
+    // Not `existsSync`: a relative link dangles in the archive and is there.
+    (top) =>
+      !pathPresent(vault, join(vault, top)) && entryAt(join(resumed.archive, top)) === undefined,
   );
   if (missing.length === 0) return;
   // Taken out by another machine's removal, which holds an archive of its own.
@@ -629,7 +641,10 @@ export interface RemovalInProgress {
    * an older release, read as false).
    */
   readonly tree_already_left?: boolean;
-  /** The legacy roots it began to move (absent in a journal of an older release). */
+  /**
+   * The legacy roots it began to move that held a file (absent in a journal of
+   * an older release): an empty one may be tidied away with nothing lost.
+   */
   readonly roots?: ReadonlyArray<string>;
 }
 
@@ -950,18 +965,29 @@ function removeUnderGate(
     resumed?.archive ?? join(store.deviceStateDir, LEGACY_ARCHIVE_DIR, archiveName(at));
   progress.archive = archive;
   mkdirSync(archive, { recursive: true });
-  if (resumed === null) {
+  let entry = resumed;
+  if (entry === null) {
     mkdirSync(migrationDir(store), { recursive: true });
-    const entry: RemovalInProgress = {
+    entry = {
       vault: resolve(vault),
       at,
       archive,
       tree_already_left: treeLeft,
-      roots,
+      roots: roots.filter((top) => !isEmptyRoot(join(vault, top))),
     };
     atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
   }
   for (const top of roots) {
+    // One that took a file since the journal was written is no longer an empty one;
+    // one that is gone since was never moved.
+    if (
+      entry.roots?.includes(top) === false &&
+      pathPresent(vault, join(vault, top)) &&
+      !isEmptyRoot(join(vault, top))
+    ) {
+      entry = { ...entry, roots: [...entry.roots, top] };
+      atomicWriteFileSync(journal, `${JSON.stringify(entry)}\n`);
+    }
     moveTree(
       join(vault, top),
       join(archive, top),

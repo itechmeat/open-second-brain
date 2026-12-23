@@ -18,6 +18,14 @@ export type {
   ViewWriterGroup,
 } from "./open.ts";
 export type { AutoViewResult } from "./auto-render.ts";
-export type { ViewDreamPorts, ViewPassHost, ViewPassSteps, ViewRuleOperations } from "./ports.ts";
+export type {
+  ViewDreamPorts,
+  ViewPassHost,
+  ViewPassSteps,
+  ViewRuleOperations,
+  ViewTopicOperations,
+  ViewTopicPageOperations,
+  ViewWriterRole,
+} from "./ports.ts";
 export type { ViewPassReport } from "./render.ts";
 export type { RequestResult } from "./writer.ts";

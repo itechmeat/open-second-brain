@@ -19,6 +19,7 @@ import {
   fail,
   parse,
 } from "../helpers.ts";
+import { viewPageOmissionNotice } from "../../helpers.ts";
 import { assertDestinationOutsideGatedVault } from "../../../core/migration-gate.ts";
 
 /**
@@ -102,6 +103,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
   const { vault } = brainVerbContext(flags);
   const classPolicy = { contentClass: { include: flags["include-prompt-derived"] === true } };
   const includeReserved = flags["include-reserved"] === true;
+  const viewPages: string[] = [];
   const { exportBankBundleDetailed, preferenceDenialNotice } = await (
     await import("../../../core/brain/portability/index.ts")
   )
@@ -118,6 +120,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     const { bundle, reserved } = exportBankBundleDetailed(vault, {
       policy: await bankExportOperations(),
       includeReserved,
+      onViewPage: (path) => viewPages.push(path),
     });
     reservedCarried = includeReserved ? reserved : [];
     const nodeSplit = egressContentClassSplit(bundle.graph.nodes, classPolicy, {
@@ -205,6 +208,7 @@ export async function cmdBrainBankExport(argv: string[]): Promise<number> {
     if (omitted.length > 0) process.stderr.write(contentClassOmissionNotice(omitted));
     if (droppedReferences > 0) process.stderr.write(referenceOmissionNotice(droppedReferences));
   }
+  if (viewPages.length > 0) process.stderr.write(viewPageOmissionNotice(viewPages));
   if (redacted) process.stderr.write(EGRESS_REDACTION_NOTICE);
   return 0;
 }

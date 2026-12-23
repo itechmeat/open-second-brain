@@ -35,7 +35,7 @@ class Machine {
     O2B_DEVICE_ID: "dev-a",
   };
   private server: ChildProcessWithoutNullStreams | null = null;
-  private readonly answers = new Map<number, (text: string) => void>();
+  private readonly answers = new Map<number, ReturnType<typeof Promise.withResolvers<string>>>();
   private asked = 0;
 
   constructor(files: Record<string, string> = {}) {
@@ -59,18 +59,29 @@ class Machine {
 
   private ask(method: string, params: unknown): Promise<string> {
     const id = ++this.asked;
-    return new Promise((resolve) => {
-      this.answers.set(id, resolve);
-      this.server!.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
-    });
+    const answer = Promise.withResolvers<string>();
+    this.answers.set(id, answer);
+    this.server!.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    return answer.promise;
   }
 
   async serve(): Promise<void> {
     this.server = spawn(process.execPath, [MAIN, "mcp", "--vault", this.vault], { env: this.env });
-    this.server.stderr.resume();
+    let stderr = "";
+    this.server.stderr.setEncoding("utf8").on("data", (text: string) => (stderr += text));
+    // Every question still open ends with what the server said, not in a timeout.
+    const ended = (why: string): void => {
+      for (const answer of this.answers.values()) {
+        answer.reject(new Error(`the server ended (${why}): ${stderr}`));
+      }
+    };
+    this.server.once("error", (error) => ended(error.message));
+    this.server.once("close", (code, signal) => ended(String(code ?? signal)));
     createInterface({ input: this.server.stdout }).on("line", (line) => {
       const { id } = JSON.parse(line) as { id?: number };
-      if (id !== undefined) this.answers.get(id)?.(line);
+      if (id === undefined) return;
+      this.answers.get(id)?.resolve(line);
+      this.answers.delete(id);
     });
     const clientInfo = { name: "t", version: "1" };
     await this.ask("initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo });

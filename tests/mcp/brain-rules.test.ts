@@ -21,14 +21,14 @@ import { ruleSubjectsCheck } from "../../src/core/brain/doctor/rule-subjects-che
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
 import { runViewPass } from "../../src/core/view/render.ts";
-import { claimViewWriter } from "../../src/core/view/writer.ts";
+import { claimViewWriter } from "../helpers/view-writer.ts";
 import { toolBrainFeedback } from "../../src/mcp/brain/feedback-tool.ts";
 import { toolBrainRules } from "../../src/mcp/brain/rules-tools.ts";
 import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
-import { VIEW_RULES } from "../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -81,6 +81,7 @@ function render(): void {
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: null,
       agent: "t",

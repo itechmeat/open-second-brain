@@ -64,7 +64,6 @@ describe("buildOperatorSnapshot", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -104,7 +103,6 @@ describe("buildOperatorSnapshot", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -140,7 +138,6 @@ describe("buildOperatorSnapshot", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -178,7 +175,6 @@ describe("buildOperatorSnapshot", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -233,7 +229,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -266,7 +261,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -300,7 +294,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -333,7 +326,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -358,7 +350,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -387,7 +378,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -414,7 +404,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -452,7 +441,6 @@ describe("buildOperatorSnapshot store group (t_cfe2ce5d)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),

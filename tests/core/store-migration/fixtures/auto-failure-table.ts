@@ -120,7 +120,7 @@ import { updateStoreMigration } from "./update-step.ts";
 import { vaultBindingStatus } from "../../../../src/core/vault-adapter/vault-binding.ts";
 import { runCli } from "../../../helpers/run-cli.ts";
 import { dropUnparseable } from "./migration-env.ts";
-import { readViewWriter } from "../../../../src/core/view/writer.ts";
+import { readViewWriter } from "../../../helpers/view-writer.ts";
 
 const KILL_CHILD = join(import.meta.dir, "auto-kill-child.ts");
 const RELEASE_BUSY_CHILD = join(import.meta.dir, "auto-release-busy-child.ts");

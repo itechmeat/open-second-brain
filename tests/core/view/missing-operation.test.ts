@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import type { DreamOptions, DreamRunSummary } from "../../../src/core/dream/dream-types.ts";
+import type { DreamOptions, DreamRunSummary } from "../../../src/core/dream/index.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runAutoViewPass } from "../../../src/core/view/auto-render.ts";
 import { viewDreamPassStep, withViewPass } from "../../../src/core/view/dream-view-step.ts";
@@ -20,6 +20,9 @@ import {
   refreshPulsePage,
 } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
+import { openTopics } from "../../../src/core/topics/index.ts";
+import { openView } from "../../../src/core/view/index.ts";
+import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
 import { PULSE_PAGE_PORTS, VIEW_PORTS } from "../../helpers/view-ports.ts";
 import { makeAutoViewEnv, seedWriterStore, type AutoViewEnv } from "./fixtures/auto-env.ts";
 
@@ -62,10 +65,41 @@ const STEP: Loose = {
   },
 };
 
+const { applyLargeEdit, claimViewWriter, keptLargeEdit, requestViewWriter, runTopicShowWithPage } =
+  await openView().groups("accept", "topicPage", "writer");
+
+/** What the page of one topic takes from its caller. */
+const SHOW = await openTopics().groups("pages", "show");
+
 const PORTS: Loose = { ...VIEW_PORTS, boardPage: STEP };
 
 const PULSE = ["renderPage", "refreshPage", "servedAddress", "outdatedServers"];
 const RULES = ["PERSON_FACETS", "foldRuleSubjects", "heldBackFromAboutMe"];
+const TOPIC_PAGE = [
+  "heldRecordCounts",
+  "heldRecordIds",
+  "renderedTopics",
+  "topicArchivePath",
+  "topicFolders",
+  "topicPagePath",
+];
+const TOPICS = [
+  ...TOPIC_PAGE,
+  "foldTopics",
+  "topicCandidates",
+  "decisionEventTitle",
+  "decisionTitlesOfCatchUp",
+  "isDecisionEvent",
+  "withHeldDecisions",
+  "isTopicRecordKind",
+  "topicBodyRejection",
+  "projectHubNames",
+  "claimSettled",
+  "foldViewWriter",
+  "releaseIfRequested",
+  "renderLockTarget",
+];
+const ROLE = ["appendSetting", "assertClockShape", "readViewWriter"];
 const PASS = [
   "pulse",
   "pulse.launch",
@@ -74,6 +108,8 @@ const PASS = [
   ...PULSE.map((m) => `pulse.${m}`),
   "rules",
   ...RULES.map((m) => `rules.${m}`),
+  "topics",
+  ...TOPICS.map((m) => `topics.${m}`),
 ];
 const AUTO = [
   ...PASS,
@@ -131,6 +167,32 @@ const ENTRIES: Record<string, Entry> = {
         p["boardPage"] as never,
       ),
   },
+  runTopicShowWithPage: {
+    ports: SHOW as unknown as Loose,
+    members: [...TOPIC_PAGE, "runTopicShow"],
+    run: (p) => runTopicShowWithPage({ topic: "none" } as never, {}, p as never),
+  },
+  keptLargeEdit: {
+    ports: VIEW_PORTS.topics as unknown as Loose,
+    members: ["topicBodyRejection"],
+    run: (p) => keptLargeEdit(UNREAD, "about-me.md", p as never),
+  },
+  applyLargeEdit: {
+    ports: VIEW_PORTS.topics as unknown as Loose,
+    members: ["renderLockTarget", "topicBodyRejection"],
+    run: (p) =>
+      applyLargeEdit(UNREAD, "about-me.md", "id", p as never, { agent: "t", vault: null }),
+  },
+  claimViewWriter: {
+    ports: { role: VIEW_WRITER_ROLE },
+    members: ["role", ...ROLE.map((m) => `role.${m}`)],
+    run: (p) => claimViewWriter(UNREAD, { ...p, agent: "t" } as never),
+  },
+  requestViewWriter: {
+    ports: { role: VIEW_WRITER_ROLE },
+    members: ["role", ...ROLE.map((m) => `role.${m}`)],
+    run: (p) => requestViewWriter(UNREAD, { ...p, agent: "t", force: false } as never),
+  },
   pulsePageFile: {
     ports: PULSE_PAGE_PORTS as unknown as Loose,
     members: FOLDER,
@@ -167,7 +229,7 @@ for (const [entry, { ports, members, run }] of Object.entries(ENTRIES)) {
     expect(refused).toBeInstanceOf(TypeError);
     expect((refused as Error).message).toStartWith(entry);
     expect(isMissingOperation(refused)).toBe(true);
-    const records = ["pulse", "rules", "host", "steps"];
+    const records = ["pulse", "rules", "topics", "role", "host", "steps"];
     const absent = records.includes(path)
       ? path === "pulse"
         ? "pulse view operations"

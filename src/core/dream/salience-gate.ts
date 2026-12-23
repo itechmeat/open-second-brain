@@ -59,10 +59,9 @@
  */
 
 import { vaultRelativeOf } from "../brain/no-vault.ts";
-import { computeConfidence } from "../rules/confidence.ts";
-import { computeLessons } from "../rules/lessons.ts";
+import type { RulesDreamPassGroup } from "../rules/index.ts";
 import { observedReuseRates } from "../audit/observed-use.ts";
-import { describe as describeValue } from "../brain/policy/field-checks.ts";
+import { describe as describeValue } from "../text/index.ts";
 import type { BrainConfig, BrainPreference } from "../brain/types.ts";
 
 /** Share of the score the decayed outcome mass can buy. */
@@ -161,6 +160,8 @@ export interface SalienceGateVerdict {
 }
 
 export interface SalienceFoldSetInput {
+  /** The rules operations the scores are computed with. */
+  readonly operations: Pick<RulesDreamPassGroup, "computeConfidence" | "computeLessons">;
   /** The vault, or `null` with none (design D14). */
   readonly vault: string | null;
   readonly preferences: ReadonlyArray<SalienceCandidate>;
@@ -278,10 +279,10 @@ export function resolveSalienceThreshold(cfg: BrainConfig): number | null {
 export function collectSalienceFoldSet(
   input: SalienceFoldSetInput,
 ): ReadonlyArray<SalienceFoldItem> {
-  const { vault, preferences, cfg, now } = input;
+  const { operations, vault, preferences, cfg, now } = input;
   if (preferences.length === 0) return Object.freeze([]);
 
-  const lessons = computeLessons(
+  const lessons = operations.computeLessons(
     vault,
     preferences.map((c) => c.pref),
     [],
@@ -307,7 +308,7 @@ export function collectSalienceFoldSet(
         path: relative,
         score: scoreSalience({
           mass: massById.get(candidate.pref.id) ?? 0,
-          confidence: computeConfidence(
+          confidence: operations.computeConfidence(
             candidate.pref.applied_count,
             candidate.pref.violated_count,
             candidate.pref.last_evidence_at,

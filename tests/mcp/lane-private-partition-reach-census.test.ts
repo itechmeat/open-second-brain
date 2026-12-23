@@ -244,6 +244,8 @@ const FIXTURE_OPENERS = {
   "brain/link-graph": "openLinkGraph",
   "decision-model": "openDecisionModel",
   search: "openSearch",
+  dream: "openDream",
+  topics: "openTopics",
 } as const;
 /** The doors a rules handle fixture is run for: itself, and the same tree as each other light door. */
 const FIXTURE_DOORS = [
@@ -254,6 +256,8 @@ const FIXTURE_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "dream",
+  "topics",
 ] as const;
 /** The doors whose groups the census follows once a reachable module loads them. */
 const BY_GROUP_DOORS = [
@@ -262,6 +266,8 @@ const BY_GROUP_DOORS = [
   "brain/link-graph",
   "decision-model",
   "search",
+  "dream",
+  "topics",
 ] as const;
 type FixtureDoor = (typeof FIXTURE_DOORS)[number];
 /** The text of a rules handle fixture written for `door`: its folder and its opener renamed. */

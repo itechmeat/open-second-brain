@@ -96,14 +96,14 @@ async function exportPack(argv: string[]): Promise<number> {
   const { EGRESS_OUTCOME, EGRESS_REDACTION_NOTICE, redactForEgress } = egress;
   // A destination the caller names is no way past a migration gate.
   assertDestinationOutsideGatedVault(out);
+  const select = (flags["select"] as string[] | undefined) ?? [];
+
   const { OKF_PAGE_DIRS, sealKnowledgePack, selectKnowledgePack, writeOkfBundle } = await (
     await import("../../../core/brain/portability/index.ts")
   )
     .openPortability()
     .groups("knowledgePack", "okf");
   await assertDestinationOutsideView(out, "folder", OKF_PAGE_DIRS);
-  const select = (flags["select"] as string[] | undefined) ?? [];
-
   const selected = selectKnowledgePack(vault, select, { policy: await packReadOperations() });
   const verdict = redactForEgress("brain-knowledge-pack-export", {
     okfManifest: selected.okfManifest,
@@ -303,7 +303,9 @@ async function uninstallPack(argv: string[]): Promise<number> {
   }
   if (plan.kept.length > 0) {
     info(`  ${plan.kept.length} entr${plan.kept.length === 1 ? "y" : "ies"} kept:`);
-    for (const k of plan.kept) info(`    - ${k.entry.path} (${k.reason})`);
+    for (const k of plan.kept) {
+      info(`    - ${k.entry.path} (${k.reason})${k.detail === undefined ? "" : `: ${k.detail}`}`);
+    }
   }
   if (plan.snapshotRunId !== null) {
     ok(`  recovery point: snapshot ${plan.snapshotRunId}`);

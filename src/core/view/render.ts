@@ -35,7 +35,7 @@
 
 import { readPulseSnapshot, refreshPulse } from "../pulse/snapshot.ts";
 import { PartitionUnavailableError } from "../store/appender.ts";
-import { isContentWriteStop } from "../store/content-write-gates.ts";
+import { isContentStop } from "../store/content-write-gates.ts";
 import { renderBoardFamily } from "./board-family.ts";
 import { withLocalLock } from "../store/local-lock.ts";
 import { textCarriesPrivateRegion, valueCarriesPrivateRegion } from "../store/private-region.ts";
@@ -49,7 +49,6 @@ import {
   withoutQuarantinedRead,
   type ViewCatchUp,
 } from "./catch-up.ts";
-import { foldTopics } from "../topics/fold.ts";
 import {
   VIEW_FIXED_WORDS,
   VIEW_PULSE_PAGE,
@@ -74,7 +73,12 @@ import {
 import { VIEW_STRINGS } from "./i18n.ts";
 import { notePulsePageFailure, passPulsePage } from "./pulse-page.ts";
 import type { PulseViewOperations } from "../pulse/view-operations.ts";
-import { isMissingOperation, requireViewPassPorts, type ViewRuleOperations } from "./ports.ts";
+import {
+  isMissingOperation,
+  requireViewPassPorts,
+  type ViewRuleOperations,
+  type ViewTopicOperations,
+} from "./ports.ts";
 import { matchLines } from "./line-diff.ts";
 import { lanePages } from "./lane-view-pages.ts";
 import {
@@ -84,6 +88,8 @@ import {
   readPage,
   replacePage,
   type ReplaceHooks,
+  type ReplacedPage,
+  type ReplaceOutcome,
 } from "./page-io.ts";
 import { boardDecisions, decisionsPages } from "./decisions-page.ts";
 import { aboutMePage, rulesPage } from "./rule-pages.ts";
@@ -108,6 +114,7 @@ import {
   recoveryOnlyVersions,
   replacedVersions,
   ingestVersion,
+  keepVersionText,
   keptAlready,
   lastRender,
   loadBase,
@@ -120,8 +127,8 @@ import {
   type RenderBase,
   type ReplacedReason,
   type VersionOutcome,
+  VERSION_STOPPED,
 } from "./view-records.ts";
-import { claimSettled, releaseIfRequested, renderLockTarget } from "./writer.ts";
 import {
   readPageStats,
   sameStat,
@@ -131,15 +138,12 @@ import {
   type PageStats,
 } from "./page-stats.ts";
 import { isTopicArchivePage, pageFileInside } from "../paths/index.ts";
-import { foldViewWriter } from "../topics/writer-state.ts";
 import type { ViewTargetOrigin } from "../paths/index.ts";
 import { retirePages, type RetireContext } from "./retire.ts";
-import { topicFolders, topicPages } from "./topic-pages.ts";
+import { topicPages } from "./topic-pages.ts";
 import { projectHubPages, projectHubPagesOf, weekHubs } from "./project-hubs.ts";
 import { viewLinks } from "./view-links.ts";
 import { topicRules, viewHeldRecords } from "./topic-held.ts";
-import { withHeldDecisions } from "../topics/held-decisions.ts";
-import { decisionTitlesOfCatchUp } from "../topics/decision-titles.ts";
 
 export interface ViewPassOptions extends RecordOptions {
   /** The view folder; `null` when none is configured (nothing is written). */
@@ -171,6 +175,8 @@ export interface ViewPassOptions extends RecordOptions {
   readonly pulse: PulseViewOperations;
   /** What the pages of the rules take from the rules module. */
   readonly rules: ViewRuleOperations;
+  /** What the pages and the writer role take from the topics module. */
+  readonly topics: ViewTopicOperations;
 }
 
 /** What happened to one page. */
@@ -212,6 +218,7 @@ export function buildPages(
   store: StoreHandle,
   read: ViewCatchUp,
   ruleOperations: ViewRuleOperations,
+  topicOperations: ViewTopicOperations,
   now: number = Date.now(),
 ): Map<string, PageModel> {
   // What a content repair holds in quarantine (a test run's samples)
@@ -225,11 +232,11 @@ export function buildPages(
   // (`topics/decision-titles.ts`).
   // The read without what the quarantine hides: a held decision page lends
   // no title to the pages either.
-  const titles = decisionTitlesOfCatchUp(
+  const titles = topicOperations.decisionTitlesOfCatchUp(
     { ...read, records: new Map([["shared", shared] as const]) },
     ["shared"],
   );
-  const entries = viewEntries(shared, all, titles);
+  const entries = viewEntries(shared, all, titles, topicOperations);
   // Topic records, corrections and additions that carry a `<private>`
   // region stay off the pages, as every other record family's do.
   const plain = shared.filter((r) => !valueCarriesPrivateRegion(r.body));
@@ -237,10 +244,15 @@ export function buildPages(
   const corrections = foldCorrections(plain, owners);
   // A topic shows the decisions it holds as decision items, derived from
   // the same shared records (`topics/held-decisions.ts`).
-  const topics = withHeldDecisions(foldTopics(plain), plain, new Set(), titles);
+  const topics = topicOperations.withHeldDecisions(
+    topicOperations.foldTopics(plain),
+    plain,
+    new Set(),
+    titles,
+  );
   // A topic page lists the notes and signals it holds (`topic-held.ts`),
   // none a content repair holds in quarantine, so none is counted either.
-  const records = viewHeldRecords(withoutQuarantinedRead(read), topics);
+  const records = viewHeldRecords(withoutQuarantinedRead(read), topics, topicOperations);
   // Rules stand on the rules page: a topic page counts them, and never
   // shows an item a model derived from one. The full read names the rule
   // sources, failing closed: a quarantined rule still hides its items.
@@ -259,11 +271,11 @@ export function buildPages(
   // The links that carry meaning between the pages (`view-links.ts`):
   // topic and weeks, week and topics, decision and topic. None from About
   // me or the rules page, and no index that links every topic.
-  const folders = topicFolders(topics);
-  const links = viewLinks(entries, topics, folders);
+  const folders = topicOperations.topicFolders(topics);
+  const links = viewLinks(entries, topics, folders, topicOperations);
   // One hub per project its shared topics name, linked from its topics
   // and from the weeks they touch (change topics-by-project).
-  const hubs = projectHubPages(topics);
+  const hubs = projectHubPages(topics, topicOperations);
   const models = [
     aboutMePage(
       store.storeId,
@@ -289,13 +301,14 @@ export function buildPages(
       links.weekTopics,
       weekHubs(links.weekTopics, topics, hubs),
     ),
-    ...topicPages(store.storeId, topics, strings, {
+    ...topicPages(store.storeId, topics, strings, topicOperations, {
       records,
       rules,
       weeks: links.topicWeeks,
       hubs,
     }),
     ...projectHubPagesOf({
+      topics: topicOperations,
       storeId: store.storeId,
       fold: topics,
       folders,
@@ -373,7 +386,7 @@ function nowOf(ctx: PageContext): number {
 }
 
 function modelOf(ctx: PageContext, page: string): PageModel | undefined {
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
   return ctx.models.get(page);
 }
 
@@ -418,9 +431,12 @@ function ingest(
   // On the page itself, later, they are the owner's once more and are kept
   // once more, so the newest kept version is the one the owner made last;
   // a conflict copy of them is an old delivery while recover lists them.
-  assertVersionAdmitted(ctx.store, text, ctx.options);
+  // An edit a stop kept was never judged: back on the page, it is read.
   const sum = bytesSum(text);
-  const kept = recoveryOnlyVersions(ctx.read, page).get(sum);
+  if (reason === "conflict-copy") keepVersionText(ctx.store, ctx.read, page, text);
+  const known = recoveryOnlyVersions(ctx.read, page).get(sum);
+  const putBack = known?.refused === VERSION_STOPPED && reason !== "conflict-copy";
+  const kept = putBack ? undefined : known;
   if (
     kept !== undefined &&
     (keptAlready(ctx.read, page, sum, nowOf(ctx)) ||
@@ -444,7 +460,7 @@ function ingest(
   const reviewed =
     kept !== undefined || base === null || reason === "foreign"
       ? null
-      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), {
+      : reviewedEdits(page, pageLines(base.text), base.keys, pageLines(text), ctx.options.topics, {
           earlierVersion: base.ownFixedWords !== true,
         });
   const detail = reviewed?.detail ?? kept?.refused ?? null;
@@ -455,7 +471,7 @@ function ingest(
         ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
         : { read: reviewed.records };
   const done = ingestVersion(ctx.store, page, text, reason, outcome, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
   delete ctx.models;
   return {
     records: done.records,
@@ -598,9 +614,16 @@ function renderPageAttempts(
         assertVersionAdmitted(ctx.store, replaced.toString("utf8"), ctx.options);
       } catch (err) {
         // The raced page goes back under its name, and no render is
-        // recorded over it.
-        clearIntent(ctx.store, page);
-        outcome.undo();
+        // recorded over it. The intent stays when it does not: the next
+        // pass tells by it whether the page is our render.
+        const back = returnRacedPage(ctx, page, path, bytes, outcome, base, isContentStop(err));
+        if (back.returned) clearIntent(ctx.store, page);
+        if (back.aside.length > 0 && err instanceof Error) {
+          const note = `; an edit of ${page} could not be stored for recovery, its text is in ${back.aside.join(", ")}`;
+          err.message += note;
+          // The pass fails with the first refusal, which then names every such file.
+          if (ctx.stopped !== undefined) ctx.stopped.message += note;
+        }
         throw err;
       }
     }
@@ -617,6 +640,93 @@ function renderPageAttempts(
     if (outcome.status === "placed" && !raced) return { page, status: "written", ingested };
   }
   return { page, status: "busy", ingested, detail: "the page kept changing during the render" };
+}
+
+/**
+ * Put the raced page `outcome` captured back over our render `ours`, when
+ * it may not be stored: the brain is `stopped`, or this machine lacks the
+ * private partition the edit belongs to. No edit is lost and the newest one
+ * stands on the page: an edit saved over the one going back takes its place.
+ * Every edit the page does not hold at the end is kept for recovery on a
+ * stopped brain, the one kind of version it stores; one that cannot be lies
+ * beside the page as a conflict copy, which a later pass reads. Answers
+ * whether an edit stands under the page's name again, and those copies.
+ */
+function returnRacedPage(
+  ctx: PageContext,
+  page: string,
+  path: string,
+  ours: Buffer,
+  outcome: ReplacedPage & { readonly status: "placed" | "lost-race" },
+  base: RenderBase | null,
+  stopped: boolean,
+): { readonly returned: boolean; readonly aside: ReadonlyArray<string> } {
+  const edits: ReplacedPage[] = [outcome]; // oldest first
+  let standing = ours;
+  let placing = outcome.status === "placed";
+  for (let attempt = 0; placing && attempt < VIEW_RENDER_ATTEMPTS; attempt++) {
+    const newest = edits.at(-1)!.replaced!;
+    let back: ReplaceOutcome;
+    try {
+      back = replacePage(path, newest, standing, ctx.options.hooks);
+    } catch {
+      break; // what stands there, or what another program put there, keeps the name
+    }
+    if (back.status === "changed") break;
+    const found = back.replaced;
+    placing = false;
+    if (hasContent(found) && !found.equals(standing) && !found.equals(newest)) {
+      edits.push(back);
+      standing = newest;
+      placing = back.status === "placed";
+    } else {
+      back.discard();
+    }
+  }
+  let onPage: Buffer | null = null;
+  try {
+    onPage = readPage(path);
+  } catch {
+    // Not readable now: every edit is kept, one of them perhaps twice.
+  }
+  let returned = false;
+  const aside: string[] = [];
+  for (const edit of edits) {
+    if (onPage !== null && edit.replaced!.equals(onPage)) {
+      returned = true;
+      edit.discard();
+    } else if (stopped && keepForRecovery(ctx, page, edit.replaced!, base)) {
+      edit.discard();
+    } else {
+      aside.push(edit.setAside());
+    }
+  }
+  return { returned, aside };
+}
+
+/**
+ * Keep `bytes` for `o2b view recover`; whether they were stored. An edit
+ * the pass would have judged line by line is marked as one the stop kept,
+ * so its owner can put it back; any other stays for recovery only, as the
+ * pass would have kept it.
+ */
+function keepForRecovery(
+  ctx: PageContext,
+  page: string,
+  bytes: Buffer,
+  base: RenderBase | null,
+): boolean {
+  const text = bytes.toString("utf8");
+  const kept = recoveryOnlyVersions(ctx.read, page).get(bytesSum(text));
+  const refused =
+    kept !== undefined ? kept.refused : base?.ownFixedWords === true ? VERSION_STOPPED : null;
+  try {
+    const outcome = { kept: true, ...(refused !== null ? { refused } : {}) } as const;
+    ingestVersion(ctx.store, page, text, "race", outcome, ctx.options);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Write the render records a dead pass left only as intents. */
@@ -640,7 +750,8 @@ function recoverIntents(ctx: PageContext, target: string): void {
   // Read again only when a render record was written: the pass's own read
   // (taken under the render lock) already holds everything else, and a
   // second whole-store read cost a large store as much as the first.
-  if (wrote) ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
+  if (wrote)
+    ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
 }
 
 /** Errors of a page another program holds; the page is rendered on a later pass. */
@@ -649,21 +760,28 @@ const PAGE_BUSY_CODES: ReadonlySet<string> = new Set(["EBUSY", "EPERM", "EACCES"
 function renderPages(ctx: PageContext, target: string): PageReport[] {
   recoverIntents(ctx, target);
   const reports: PageReport[] = [];
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
   const retire: RetireContext = {
     store: ctx.store,
     read: () => ctx.read,
-    models: () => (ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx))),
+    models: () =>
+      (ctx.models ??= buildPages(
+        ctx.store,
+        ctx.read,
+        ctx.options.rules,
+        ctx.options.topics,
+        nowOf(ctx),
+      )),
     stats: ctx.stats,
     ingest: (page, base, text, reason) => ingest(ctx, page, base, text, reason).records,
   };
   const failure = (page: string, err: unknown): PageReport => {
-    if (!isContentWriteStop(err)) return pageFailure(page, err);
+    if (!isContentStop(err)) return pageFailure(page, err);
     ctx.stopped ??= err;
     return { page, status: "refused", ingested: 0, detail: err.message };
   };
   reports.push(...retirePages(retire, target, failure, ctx.options.shouldStop));
-  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, nowOf(ctx));
+  ctx.models ??= buildPages(ctx.store, ctx.read, ctx.options.rules, ctx.options.topics, nowOf(ctx));
   // The page list of this pass: an ingest may rebuild the models, and a
   // page it renamed is retired by the next pass.
   for (const page of ctx.models.keys()) {
@@ -762,33 +880,34 @@ function renderBoardPage(
 /** One render pass on this machine. */
 export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewPassReport {
   requireViewPassPorts(options, "runViewPass");
+  const { topics } = options;
   // The writer records first: a machine that is not the writer reads
   // nothing else.
   const settings = catchUpSettings(store, options.now);
   if (settings === null) return { status: "incomplete-read", shards: ["shared/settings"] };
-  const state = foldViewWriter(settings);
+  const state = topics.foldViewWriter(settings);
   if (state.writer === null) return { status: "no-writer" };
   if (state.writer !== store.device) return { status: "not-writer", writer: state.writer };
-  const to = releaseIfRequested(store, state, options);
+  const to = topics.releaseIfRequested(store, state, options);
   if (to !== null) return { status: "released", to };
-  if (!claimSettled(store, state)) return { status: "waiting-for-claim" };
-  return withLocalLock(renderLockTarget(store), (): ViewPassReport => {
+  if (!topics.claimSettled(store, state)) return { status: "waiting-for-claim" };
+  return withLocalLock(topics.renderLockTarget(store), (): ViewPassReport => {
     // Asked again under the lock: another pass may have handed the role
     // over while this one waited, and no render starts after a release.
     const settled = catchUpSettings(store, options.now);
     if (settled === null) return { status: "incomplete-read", shards: ["shared/settings"] };
-    const current = foldViewWriter(settled);
+    const current = topics.foldViewWriter(settled);
     if (current.writer !== store.device) {
       return current.writer === null
         ? { status: "no-writer" }
         : { status: "not-writer", writer: current.writer };
     }
-    const handed = releaseIfRequested(store, current, options);
+    const handed = topics.releaseIfRequested(store, current, options);
     if (handed !== null) return { status: "released", to: handed };
     // The catch-up is taken under the lock too: a pass that rendered while
     // this one waited wrote render records a read from before the wait
     // would not know, and its pages would then read as a human edit.
-    const read = catchUpWhere(store, isViewInput, options.now);
+    const read = catchUpWhere(store, (r) => isViewInput(r, topics), options.now);
     if (read.unreadable.length > 0) {
       return { status: "incomplete-read", shards: read.unreadable.map((s) => s.path) };
     }

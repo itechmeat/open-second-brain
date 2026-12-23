@@ -120,6 +120,14 @@ export function ownSums(read: ViewCatchUp, page: string): Set<string> {
   return new Set(located(read, VIEW_RENDER_KIND, page).map((p) => p.record.body["sum"] as string));
 }
 
+/**
+ * The reason on a version a stopped brain could not leave on the page: an
+ * ordinary edit nobody has judged yet, unlike every other version kept for
+ * recovery only. Its owner puts it back on the page, and it is read.
+ */
+export const VERSION_STOPPED =
+  "an edit saved while the brain was stopped; save it on the page again to apply it";
+
 /** Versions of `page` already ingested since its last render: checksum to the partition they went to. */
 export function ingestedSinceLastRender(
   read: ViewCatchUp,
@@ -129,6 +137,7 @@ export function ingestedSinceLastRender(
   return new Map(
     located(read, VIEW_REPLACED_KIND, page)
       .filter((v) => last === null || compareRecords(v.record, last.record) > 0)
+      .filter((v) => v.record.body["refused"] !== VERSION_STOPPED)
       .map((v) => [v.record.body["sum"] as string, v.partition] as const),
   );
 }
@@ -143,32 +152,30 @@ export function recoverable(version: PlacedRecord, nowMs: number): boolean {
 
 /**
  * Whether the bytes of checksum `sum`, met on `page` now, are the version
- * of it already kept: recover still lists it, and no render stood since, or
- * one did, no other version came after it and it is less than a day old (a
- * second delivery around one render). The same bytes met later are the
- * owner's again: they are kept again, so recover lists them for its full
- * time.
+ * of it already kept: it is the newest kept version, recover still lists
+ * it, and no render stood since, or one did and the version is less than a
+ * day old (a second delivery around one render). The same bytes met later,
+ * or after another version, are the owner's again: they are kept again, so
+ * recover lists them for its full time and the newest version is the last
+ * one made.
  */
 export function keptAlready(read: ViewCatchUp, page: string, sum: string, nowMs: number): boolean {
-  const versions = replacedVersions(read, page);
-  const newest = versions.findLast((v) => v.record.body["sum"] === sum);
-  if (newest === undefined || !recoverable(newest, nowMs)) return false;
+  const newest = replacedVersions(read, page).at(-1);
+  if (newest === undefined || newest.record.body["sum"] !== sum) return false;
+  if (!recoverable(newest, nowMs)) return false;
   const renders = rendersOf(read, page).filter(
     (r) => compareRecords(r.record, newest.record) > 0,
   ).length;
   if (renders === 0) return true;
-  return (
-    renders === 1 &&
-    versions.at(-1) === newest &&
-    nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS
-  );
+  return renders === 1 && nowMs - parseHlc(newest.record.hlc)!.physical < SAME_VERSION_MS;
 }
 
 /**
  * The versions of `page` kept for recovery only (`recovery_only`, which
  * {@link ingestVersion} writes on every version not read into records),
  * whenever they were stored, by checksum, with the reason a refusal gave:
- * such bytes are never read as an edit again, whatever render came since.
+ * such bytes are never read as an edit again, whatever render came since,
+ * but for the ones a stop kept ({@link VERSION_STOPPED}).
  */
 export function recoveryOnlyVersions(
   read: ViewCatchUp,
@@ -218,6 +225,28 @@ export function loadReplaced(store: StoreHandle, version: PlacedRecord): string 
   return read.status === "ok" && typeof read.body["text"] === "string" ? read.body["text"] : null;
 }
 
+/**
+ * Before a conflict copy holding `text` is dropped as a version already
+ * kept: write the text that version names when this machine does not hold
+ * it yet (its blob has not synced), so the copy is never the only one.
+ */
+export function keepVersionText(
+  store: StoreHandle,
+  read: ViewCatchUp,
+  page: string,
+  text: string,
+): void {
+  const sum = bytesSum(text);
+  for (const version of replacedVersions(read, page)) {
+    if (version.record.body["sum"] !== sum || loadReplaced(store, version) !== null) continue;
+    writeBlob(
+      partitionDir(store.root, version.partition),
+      canonicalBodyText({ page, text }),
+      tempDir(store),
+    );
+  }
+}
+
 function tempDir(store: StoreHandle): { tempDir: string } {
   return { tempDir: join(store.deviceStateDir, STORE_TMP_DIR) };
 }
@@ -244,10 +273,10 @@ export function assertEditsAdmitted(options: RecordOptions): void {
 }
 
 /**
- * Refuse, before the page that holds `text` is replaced or removed, a
- * version this machine may not take: any while the brain is stopped, one
- * kept for recovery only included, and a private one without the private
- * partition. The page then stays as its owner left it.
+ * Refuse an edit saved while its page was replaced, before a render is
+ * recorded over it, when this machine may not take it: any while the brain
+ * is stopped, since the page can still go back, and a private one without
+ * the private partition.
  */
 export function assertVersionAdmitted(
   store: StoreHandle,
@@ -259,8 +288,12 @@ export function assertVersionAdmitted(
   partitionFor(store, text, options);
 }
 
-/** The partition `text` goes to; {@link PartitionUnavailableError} where this machine lacks it. */
-function partitionFor(store: StoreHandle, text: string, options: RecordOptions): StorePartition {
+/** The partition a version holding `text` goes to; {@link PartitionUnavailableError} where this machine lacks it. */
+export function partitionFor(
+  store: StoreHandle,
+  text: string,
+  options: RecordOptions,
+): StorePartition {
   const partition: StorePartition = editIsPrivate(text, options.vault) ? "private" : "shared";
   if (!store.partitions.has(partition)) throw new PartitionUnavailableError(partition, store.root);
   return partition;
@@ -299,8 +332,11 @@ export function ingestVersion(
   const partition = partitionFor(store, text, options);
   const isPrivate = partition === "private";
   // A stopped brain takes no edit: the page keeps it for the first pass
-  // after the stop. The caller of a version kept for recovery only has asked before.
-  if (edits.length > 0) assertEditsAdmitted(options);
+  // after the stop. A version kept for recovery is no content write.
+  if (edits.length > 0) {
+    assertEditsAdmitted(options);
+    assertStoreContentWrite(options.vault, options.configPath);
+  }
   const now = options.now !== undefined ? { now: options.now } : {};
   return withOperationPrivacy(isPrivate, () => {
     const blob = writeBlob(

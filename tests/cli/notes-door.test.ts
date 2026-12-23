@@ -57,7 +57,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "note", "route pin note", "--json"],
     answer: { ok: true, logged_at: "2026-11-15T12:00:00Z" },
     opens: true,
-    pin: 409,
+    pin: 383,
     base: 457,
   },
   {
@@ -146,7 +146,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "scaffold-stub", "write", "Ghost", "--json"],
     answer: { ok: true, target: "Ghost", path: "Ghost.md", applied: false },
     opens: true,
-    pin: 434,
+    pin: 429,
     base: 447,
   },
   {
@@ -187,7 +187,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["brain", "import-session", "--propose-backlog", "--json"],
     answer: { ok: true, undistilled: 0, proposals: [] },
     opens: true,
-    pin: 468,
+    pin: 467,
     base: 491,
   },
   {
@@ -195,7 +195,7 @@ const ROUTES: ReadonlyArray<Route> = [
     args: ["search", "zzzqqq", "--json"],
     answer: { results: [], total: 0 },
     opens: true,
-    pin: 825,
+    pin: 820,
     base: 894,
   },
 ];

@@ -35,9 +35,27 @@ function day(iso: string): string {
   return iso.slice(0, 10);
 }
 
+/**
+ * `commits` by the time the digest shows for them (the author's, as
+ * recorded), equal times in the order given. Append order alone would call
+ * a commit read late, into a gap or further back, the newest. One without a readable time stays after the one before it.
+ */
+function byShownTime(commits: ReadonlyArray<GitCommitRecord>): GitCommitRecord[] {
+  let last = Number.NEGATIVE_INFINITY;
+  return commits
+    .map((commit) => {
+      const time = Date.parse(commit.committedAt);
+      if (Number.isFinite(time)) last = time;
+      return { commit, time: last };
+    })
+    .toSorted((a, b) => (a.time === b.time ? 0 : a.time - b.time))
+    .map(({ commit }) => commit);
+}
+
 /** Render the digest note body (frontmatter + sections). */
 export function renderGitDigest(input: GitDigestInput): string {
-  const { commits, tags } = input;
+  const { tags } = input;
+  const commits = byShownTime(input.commits);
   const lines: string[] = [
     "---",
     "kind: git-digest",

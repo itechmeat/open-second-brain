@@ -30,7 +30,6 @@ const GROUPS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   dreamStep: { viewDreamPassStep: "./dream-view-step.ts" },
   writer: {
     claimViewWriter: "./writer.ts",
-    readViewWriter: "./writer.ts",
     requestViewWriter: "./writer.ts",
   },
   recover: { VIEW_RECOVER_DAYS: "./constants.ts", listReplacedVersions: "./recover.ts" },
@@ -58,7 +57,15 @@ const TYPES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "ViewWriterGroup",
   ],
   "./auto-render.ts": ["AutoViewResult"],
-  "./ports.ts": ["ViewDreamPorts", "ViewPassHost", "ViewPassSteps", "ViewRuleOperations"],
+  "./ports.ts": [
+    "ViewDreamPorts",
+    "ViewPassHost",
+    "ViewPassSteps",
+    "ViewRuleOperations",
+    "ViewTopicOperations",
+    "ViewTopicPageOperations",
+    "ViewWriterRole",
+  ],
   "./render.ts": ["ViewPassReport"],
   "./writer.ts": ["RequestResult"],
 };
@@ -76,7 +83,7 @@ const RECORDED_EDGES: Readonly<Record<string, string>> = {
     "the doctor module is declared",
   "src/core/maintenance/pulse-operations.ts -> src/core/view/pulse-page.ts":
     "the operations of the pulse board are loaded on demand",
-  "src/core/upkeep/init-store.ts -> src/core/view/writer.ts":
+  "src/core/install/init-store.ts -> src/core/view/writer.ts":
     "open since 2026-12: store creation is synchronous and has room for one file",
   "src/mcp/resources-topic-readers.ts -> src/core/view/topic-show.ts":
     "open since 2026-12: a reader of resources is synchronous",

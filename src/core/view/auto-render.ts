@@ -124,7 +124,7 @@ export function runAutoViewPass(options: AutoViewOptions): AutoViewResult | null
 
 function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
   requireViewAutoPorts(options, "runAutoViewPass");
-  const { pulse, host, steps, rules } = options;
+  const { pulse, host, steps, rules, topics } = options;
   if (
     options.trigger !== "session-start" &&
     (options.boardPage as BoardPageStep | null | undefined) === undefined
@@ -180,6 +180,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
       agent,
       pulse,
       rules,
+      topics,
       ...(options.configPath !== undefined ? { configPath: options.configPath } : {}),
       ...(options.now !== undefined ? { now: options.now } : {}),
       ...(budget !== undefined

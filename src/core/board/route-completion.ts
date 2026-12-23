@@ -268,7 +268,11 @@ function completeMilestone(
           topic: owner,
           agent,
           body: full,
-          private: read.fold.topics.get(owner)?.private === true || found.private,
+          // `topic` is where the owner resolves to: a private one keeps the evidence.
+          private:
+            read.fold.topics.get(owner)?.private === true ||
+            topic?.private === true ||
+            found.private,
         },
       ],
       { vault },

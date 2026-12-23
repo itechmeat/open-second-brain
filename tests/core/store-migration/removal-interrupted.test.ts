@@ -16,6 +16,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -40,7 +41,7 @@ import {
   type RemovalResult,
 } from "../../../src/core/store-migration/removal.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
-import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
+import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../helpers/platform.ts";
 import { moveNeverHeld } from "../../helpers/held-partitions.ts";
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { runMigration } from "./fixtures/migrate.ts";
@@ -143,11 +144,12 @@ function skipped(result: RemovalResult, rel: string): boolean {
   );
 }
 
-/** The journal of a removal that began and did not finish, as released versions write it. */
-function journal(r: Ready): void {
+/** The journal of a removal that began and did not finish: as 2.6.4 writes it, with `fields`. */
+function journal(r: Ready, fields: Record<string, unknown> = {}): void {
+  const entry = { vault: r.a.vault, at: AT, archive: r.archive, tree_already_left: false };
   writeFileSync(
     join(migrationDir(r.a.store()), "removal.json"),
-    `${JSON.stringify({ vault: r.a.vault, at: AT, archive: r.archive, tree_already_left: false })}\n`,
+    `${JSON.stringify({ ...entry, ...fields })}\n`,
   );
 }
 
@@ -674,13 +676,94 @@ describe("a tree put back into the vault across volumes", () => {
 });
 
 describe("a removal run again without its archive", () => {
-  /** Everything was moved, then the run stopped; `tree_already_left` as given. */
-  const moved = (): Ready => {
+  /** Everything was moved, then the run stopped; its journal holds `fields` too. */
+  const moved = (fields?: Record<string, unknown>): Ready => {
     const r = heldBack();
     // What held the tree back is not the point here.
     rmSync(at(r.archive, LATE), { force: true });
+    if (fields !== undefined) journal(r, fields);
     return r;
   };
+
+  for (const [what, fields] of [
+    ["every root", { roots: ROOTS }],
+    ["this machine's leftovers", { tree_already_left: true, roots: [".open-second-brain"] }],
+  ] as const) {
+    test(`a journal that names ${what}: it refuses, and finishes once they are back`, () => {
+      const r = moved(fields);
+      renameSync(r.archive, `${r.archive}.elsewhere`);
+      expect(() => remove(r)).toThrow(`moved ${fields.roots.join(", ")} into ${r.archive}`);
+      faults?.restore();
+      expect(recorded(r)).toBe(false);
+      renameSync(`${r.archive}.elsewhere`, r.archive);
+      expect(remove(r).result?.removed).toBe(true);
+    });
+  }
+
+  test("an empty root tidied away since is not a lost one", () => {
+    const r = ready();
+    const root = join(r.a.vault, ".open-second-brain");
+    rmSync(root, { recursive: true });
+    mkdirSync(join(root, "metrics"), { recursive: true });
+    expect(remove(r, 1).stopped).toBe(true);
+    for (const top of [r.a.vault, r.archive]) {
+      rmSync(join(top, ".open-second-brain"), { recursive: true, force: true });
+    }
+    expect(remove(r).result?.removed).toBe(true);
+  });
+
+  test("a root that was empty and took a file before its move is a lost one", () => {
+    const r = ready();
+    const root = join(r.a.vault, ".open-second-brain");
+    rmSync(root, { recursive: true });
+    mkdirSync(root);
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      real(from, to);
+      if (basename(String(to)) === "removal.json") writeFileSync(join(root, "late.json"), "{}\n");
+      if (String(from) === root) throw new Error(STOPPED);
+    });
+    try {
+      expect(() =>
+        removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", force: true, now: new Date(AT) }),
+      ).toThrow(STOPPED);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(existsSync(join(r.archive, ".open-second-brain", "late.json"))).toBe(true);
+    rmSync(join(r.archive, ".open-second-brain"), { recursive: true });
+    expect(() => remove(r)).toThrow(`moved .open-second-brain into ${r.archive}`);
+  });
+
+  test("an empty root that is gone before its move is not a lost one", () => {
+    const r = ready();
+    const root = join(r.a.vault, ".open-second-brain");
+    rmSync(root, { recursive: true });
+    mkdirSync(root);
+    const real = fs.renameSync;
+    const spy = spyOn(fs, "renameSync").mockImplementation((from, to) => {
+      real(from, to);
+      if (basename(String(to)) === "removal.json") rmSync(root, { recursive: true });
+    });
+    try {
+      expect(() =>
+        removeLegacyTree(r.a.vault, r.a.store(), { agent: "t", force: true, now: new Date(AT) }),
+      ).toThrow("ENOENT");
+    } finally {
+      spy.mockRestore();
+    }
+    expect(existsSync(root)).toBe(false);
+    expect(remove(r).result?.removed).toBe(true);
+  });
+
+  test.skipIf(IS_WINDOWS)("a relative link that dangles in the archive is not a lost root", () => {
+    const r = ready();
+    renameSync(join(r.a.vault, "Brain"), join(r.a.vault, "real"));
+    mkdirSync(r.archive, { recursive: true });
+    symlinkSync("real", join(r.archive, "Brain"));
+    journal(r);
+    expect(remove(r).result?.removed).toBe(true);
+  });
 
   for (const left of ["gone", "an empty folder"] as const) {
     test(`${left}: it refuses, records nothing, and finishes once it is back`, () => {

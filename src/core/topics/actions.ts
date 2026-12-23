@@ -20,14 +20,15 @@
 
 import type { AppendResult } from "../store/appender.ts";
 import type { Authority } from "../store/constants.ts";
-import { sharedSetting } from "./settings.ts";
 import { DELIVERY_TREATMENT, shapeStoredTextForDelivery } from "../brain/delivery-shaping.ts";
 import {
+  TOPIC_ACTIONS,
   TOPIC_ASSIGN_KIND,
   TOPIC_GOAL_KIND,
   TOPIC_LINK_KIND,
   TOPIC_MERGE_KIND,
   TOPIC_PERSONAL_SCOPE,
+  TOPIC_RECORD_ACTION_KINDS,
   TOPIC_RENAME_KIND,
   TOPIC_SPLIT_KIND,
   TOPIC_STATUS_KIND,
@@ -38,7 +39,12 @@ import {
 } from "./constants.ts";
 import type { TopicFold, TopicState } from "./fold.ts";
 import { reviewTopics } from "./plan.ts";
-import { standingMergeHints } from "./decide-operations.ts";
+import {
+  standingMergeHints,
+  TOPIC_REVIEW_MEMBERS,
+  type TopicReviewOperations,
+  sharedSetting,
+} from "./verdicts.ts";
 import { readTopics, type TopicRead } from "./read.ts";
 import { canonicalTopicScope } from "./records.ts";
 import {
@@ -53,38 +59,10 @@ import { readDecisionEvents, withHeldDecisions } from "./held-decisions.ts";
 import { configuredStore } from "../store/read/store-entities.ts";
 import { createTopicEvent, topicsUnreadable, writeTopicEvents, type TopicEvent } from "./write.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
+import { requireOperationFacts } from "../paths/index.ts";
 import { SESSION_FIELD } from "../text/index.ts";
 import { SETTING_TOPIC_QUIET_DAYS } from "../store/constants.ts";
 import type { TopicRuleView } from "./topic-names.ts";
-
-export const TOPIC_ACTIONS = Object.freeze([
-  "list",
-  "show",
-  "review",
-  "create",
-  "rename",
-  "status",
-  "goal",
-  "assign",
-  "unassign",
-  "merge",
-  "split",
-  "link",
-  "archive",
-  "undo",
-  "record",
-] as const);
-export type TopicAction = (typeof TOPIC_ACTIONS)[number];
-
-/** The kinds `record` writes. */
-export const TOPIC_RECORD_ACTION_KINDS = Object.freeze([
-  "decision",
-  "open-question",
-  "log-entry",
-  "milestone",
-  "question-resolved",
-  "milestone-done",
-] as const);
 
 /** A topic action refused before anything was read or written. */
 export class TopicActionError extends Error {
@@ -138,6 +116,8 @@ export interface TopicActionContext {
    * name it: `fields` takes no `session`.
    */
   readonly session?: string;
+  /** What `review` reads the standing merge verdicts with; refused by name without it. */
+  readonly reviewOperations?: TopicReviewOperations;
   /** The vault the caller serves, whose freeze stops a write too (`WriteTopicOptions`). */
   readonly servedVault?: string | null;
 }
@@ -614,7 +594,7 @@ function eventsOf(
       // "no such record". Its topic may be gone (an undone create): undoing
       // that undo brings the topic back.
       if (topic === undefined) {
-        throw notFound(read, `no topic record with id ${record}`);
+        throw new TopicActionError(`no topic record with id ${record}`);
       }
       return [event(TOPIC_UNDO_KIND, topic, { record })];
     }
@@ -708,6 +688,10 @@ export function runTopicAction(
   }
   // `show` carries the material for the view's page, so the view serves it.
   if (input.action === "show") throw new TopicActionError(SHOW_SERVED_BY_VIEW);
+  const { reviewOperations } = context;
+  if (input.action === "review") {
+    requireOperationFacts(reviewOperations, TOPIC_REVIEW_MEMBERS, "the topic review");
+  }
   const now = (context.now ?? Date.now)();
   const read = readTopics(context.configPath);
   switch (input.action) {
@@ -728,7 +712,8 @@ export function runTopicAction(
         };
       }
       const store = configuredStore(context.configPath);
-      const hints = store === null ? [] : standingMergeHints(store.root, read.partitions);
+      const hints =
+        store === null ? [] : standingMergeHints(store.root, read.partitions, reviewOperations!);
       if (hints === null) {
         return { action: "review", incomplete: true, merges: [], quiet: [] };
       }
@@ -746,6 +731,9 @@ export function runTopicAction(
       };
     }
   }
+  // The writer refuses every write over a partial read; asked first, so that
+  // a topic, an item or a record the read missed is never said to be absent.
+  if (read.unreadable.length > 0) throw topicsUnreadable(read.unreadable);
   // An assignment of a private record is private too, also to a shared
   // topic: the record's id and its topic never reach `shared`. So is its
   // removal or its move by a split; the writer also keeps private what a

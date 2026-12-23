@@ -58,7 +58,7 @@ import { listShards } from "../../../src/core/store/shard-list.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { partitionDir } from "../../../src/core/store/store-paths.ts";
 import { DEVICE_HOOK_AUDIT_DIR, VIEW_PULSE_PAGE } from "../../../src/core/view/constants.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";

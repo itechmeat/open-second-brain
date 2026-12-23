@@ -7,7 +7,7 @@
 
 import { columnLabel, type BoardColumn } from "../board/constants.ts";
 import type { PersonFacet } from "../rules/index.ts";
-import type { TopicLogClass, TopicShownStatus } from "../topics/constants.ts";
+import type { TopicLogClass, TopicShownStatus } from "../topics/index.ts";
 
 /** Log classes a topic page shows (every class but `routine`). */
 export type EarnedLogClass = Exclude<TopicLogClass, "routine">;

@@ -40,8 +40,13 @@
  */
 
 import { acquireLockSync } from "../sync-lockfile.ts";
-import { parseFrontmatter, writeFrontmatterAtomic } from "../../vault.ts";
-import type { FrontmatterMap } from "../../types.ts";
+import {
+  editFrontmatterText,
+  FrontmatterEditError,
+  parseFrontmatterText,
+  readPageForEdit,
+  writeEditedPage,
+} from "../../vault.ts";
 import { vaultRelative } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import type { RulesSignalsGroup } from "../../rules/index.ts";
@@ -95,7 +100,9 @@ export type OrphanRepairAction =
   | "skip-cap"
   | "skip-changed"
   | "skip-locked"
-  | "skip-incomplete";
+  | "skip-incomplete"
+  /** The page cannot be read or changed without losing something; it is left as it is. */
+  | "skip-unsafe";
 
 export interface OrphanRepairDecision {
   /** Vault-relative path of the signal file. */
@@ -218,11 +225,14 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
       decisions.push({ ...decision, action: "skip-cap" });
       continue;
     }
-    const outcome = !apply
-      ? "detached"
-      : finding.id !== undefined
-        ? detachStoreSessionRef(vault, finding.id, finding.session_ref, policy)
-        : detachSessionRef(finding.path, finding.session_ref);
+    const outcome =
+      finding.id === undefined
+        ? apply
+          ? detachSessionRef(finding.path, finding.session_ref)
+          : planDetach(finding.path, finding.session_ref)
+        : apply
+          ? detachStoreSessionRef(vault, finding.id, finding.session_ref, policy)
+          : "detached";
     if (outcome !== "detached") {
       decisions.push({ ...decision, action: outcome });
       continue;
@@ -252,7 +262,7 @@ export function runOrphanRepair(vault: string, opts: OrphanRepairOptions): Orpha
 export function detachSessionRef(
   absPath: string,
   expected: string,
-): "detached" | "skip-changed" | "skip-locked" {
+): "detached" | "skip-changed" | "skip-locked" | "skip-unsafe" {
   let handle: ReturnType<typeof acquireLockSync>;
   try {
     handle = acquireLockSync(absPath);
@@ -260,16 +270,30 @@ export function detachSessionRef(
     return "skip-locked";
   }
   try {
-    const [meta, body] = parseFrontmatter(absPath);
-    const current = meta["session_ref"];
-    if (current === undefined) return "detached";
-    if (current !== expected) return "skip-changed";
-    const next: FrontmatterMap = { ...meta };
-    delete next["session_ref"];
-    writeFrontmatterAtomic(absPath, next, body, { overwrite: true });
-    return "detached";
+    return planDetach(absPath, expected, (raw, next) => writeEditedPage(absPath, raw, next));
   } finally {
     handle.release();
+  }
+}
+
+/** What a detach of the page at `absPath` comes to; `write` gets the page as read and as changed. */
+function planDetach(
+  absPath: string,
+  expected: string,
+  write?: (raw: string, next: string) => void,
+): "detached" | "skip-changed" | "skip-unsafe" {
+  try {
+    const raw = readPageForEdit(absPath);
+    const current = parseFrontmatterText(raw)[0]["session_ref"];
+    if (current === undefined) return "detached";
+    if (current !== expected) return "skip-changed";
+    const next = editFrontmatterText(raw, { session_ref: null });
+    write?.(raw, next);
+    return "detached";
+  } catch (err) {
+    // The page cannot be changed without losing something: left as it is.
+    if (err instanceof FrontmatterEditError) return "skip-unsafe";
+    throw err;
   }
 }
 

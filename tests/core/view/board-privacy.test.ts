@@ -29,9 +29,8 @@ import { openStore, type StoreHandle } from "../../../src/core/store/store-open.
 import { renderBoardFamily } from "../../../src/core/view/board-family.ts";
 import { catchUpWhere } from "../../../src/core/view/catch-up.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
-import { isViewInput } from "../../../src/core/view/pages.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { ok } from "../board/fixtures/actions.ts";
 import {
@@ -49,7 +48,13 @@ import { switchDevice } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { isFamilyFile, makeBoardBed, type BoardBed } from "./fixtures/board-family.ts";
 import { seedSetting } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
+import * as viewPages from "../../../src/core/view/pages.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function isViewInput(record: Parameters<typeof viewPages.isViewInput>[0]): boolean {
+  return viewPages.isViewInput(record, VIEW_TOPICS);
+}
 
 /** A word no record of these tests holds but the cards': built from parts. */
 const MARKER = ["zq", "x", "card", "mark"].join("");
@@ -74,7 +79,7 @@ function renderFamilyOf(store: StoreHandle, target: string): string {
   renderBoardFamily(
     {
       store,
-      options: { agent: "t", now: bedNow, vault: null },
+      options: { agent: "t", now: bedNow, vault: null, topics: VIEW_TOPICS },
       read: catchUpWhere(store, isViewInput, bedNow),
     },
     target,
@@ -117,6 +122,7 @@ function machine(prefix: string): Machine {
       return runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
         rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: view,
         vault: e.vault,
         agent: "t",
@@ -222,6 +228,7 @@ describe("15.4 the pages never hold a card", () => {
       runViewPass(store, {
         pulse: PULSE_VIEW_OPERATIONS,
         rules: VIEW_RULES,
+        topics: VIEW_TOPICS,
         target: view,
         vault: e.vault,
         agent: "t",

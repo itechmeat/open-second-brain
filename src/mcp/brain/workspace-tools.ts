@@ -228,13 +228,13 @@ async function toolBrainTrigger(
     gatedOwnerScopeView(vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(vault, contextReach(ctx)),
   );
-  const { attestationIndexStampReader } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   if (operation === "scan") {
     // Only a scan runs the doctor pass, so only it loads what the pass reads.
+    const { attestationIndexStampReader } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     const policy = {
       ...(await openRulePolicy()),
       ...(await (await import("../rule-claims-operations.ts")).doctorReadOperations()),

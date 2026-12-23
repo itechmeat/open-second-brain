@@ -17,11 +17,11 @@ import { catchUp } from "../../../src/core/view/catch-up.ts";
 import { sharedPreferences } from "../../../src/core/view/pages.ts";
 import { partitionRecords } from "../../../src/core/view/catch-up.ts";
 import { runViewPass, type ViewPassReport } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { makeMachines, type Machines } from "./fixtures/machines.ts";
 import { seedSetting } from "./fixtures/seed.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const MON = Date.UTC(2026, 10, 2, 9, 0, 0);
 const DAY = 86_400_000;
@@ -147,6 +147,7 @@ function render(): ViewPassReport {
     report = runViewPass(a, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: m.view("dev-a"),
       vault: null,
       agent: "t",
@@ -161,6 +162,7 @@ function pass(): ViewPassReport {
   return runViewPass(a, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: m.view("dev-a"),
     vault: null,
     agent: "t",

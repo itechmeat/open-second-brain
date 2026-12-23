@@ -289,6 +289,8 @@ for (const torn of ["", '{"run_id":"mig', "null"]) {
     faults = null;
     const dir = migrationDir(m.a.store());
     writeFileSync(join(dir, ROLLBACK_RESTORE_FILE), torn);
+    // A copy a rollback of an earlier migration made is not this one's.
+    mkdirSync(join(dir, "rollback-kept", "2020-01-01T00-00-00-000Z"));
     if (process.platform !== "win32") {
       expect(statSync(join(dir, "rollback-kept")).mode & 0o777).toBe(0o700);
     }
@@ -347,6 +349,25 @@ test("a file changed outside Brain since the switch is kept and named before its
     fleet!.cleanup();
     fleet = null;
   }
+});
+
+test("a folder that becomes a link while the backup is put back receives nothing", () => {
+  const m = migrated();
+  const backup = readMigrationBackup(migrationDir(m.a.store()))!;
+  const row = backup.files.find((f) => f.path.startsWith(".open-second-brain/secrets/"))!;
+  m.a.write(row.path, "changed since the switch\n");
+  const folder = join(m.a.vault, ".open-second-brain", "secrets");
+  const outside = join(m.a.vault, "..", "outside");
+  mkdirSync(outside);
+  const swap = (path: string): void => {
+    if (dirname(path) !== folder) return;
+    rmSync(folder, { recursive: true });
+    symlinkSync(outside, folder, "junction");
+  };
+  expect(() => restoreMigrationBackups(m.a.vault, backup, restrictToOwner, swap)).toThrow(
+    /leads out of the vault by a link, so it was not put back/,
+  );
+  expect(readdirSync(outside)).toEqual([]);
 });
 
 test("a stop while a backed-up file is put back leaves the file that was there", () => {

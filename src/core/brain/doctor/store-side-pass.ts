@@ -12,7 +12,8 @@
  * here exactly as they run in the vault pass.
  */
 
-import { MissingOperationError } from "../../paths/index.ts";
+import { requireDecisionReads } from "../../dream/queue/status-view.ts";
+import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 import { computeTrustVerdict } from "../../rules/trust/compute-trust-verdict.ts";
 import type { TrustVerdict } from "../types.ts";
 import type { DoctorFindings, InstallationChecks, StoreSideDoctorCheck } from "./check.ts";
@@ -22,7 +23,7 @@ import { deviceStateCheck } from "./device-state-check.ts";
 import { legacyLocalFilesCheck } from "./migration-check.ts";
 import type { RunDoctorOptions, RunDoctorResult } from "./report.ts";
 import { storeCheck } from "./store-check.ts";
-import { viewWriterCheck } from "./view-writer-check.ts";
+import { requireViewWriterReads, viewWriterCheck } from "./view-writer-check.ts";
 import { dreamOwnerCheck } from "./dream-owner-check.ts";
 import { dreamQueueCheck } from "./dream-queue-check.ts";
 import { dreamReplayCheck } from "./dream-replay-check.ts";
@@ -76,8 +77,12 @@ export function runStoreSideDoctor(
   opts: Omit<RunDoctorOptions, "readMarkdownNeutralizeMode">,
   vault: string | null = null,
 ): RunDoctorResult {
+  requireDecisionReads(opts.policy, "runStoreSideDoctor");
+  requireViewWriterReads(opts.policy, "runStoreSideDoctor");
+  requirePolicyOperations(opts.policy, ["loadBrainConfig"], "runStoreSideDoctor");
   const findings: DoctorFindings = { issues: [], uncertain: [] };
   const ctx = {
+    policy: opts.policy,
     vault,
     now: opts.now ?? new Date(),
     dbPath: opts.dbPath,

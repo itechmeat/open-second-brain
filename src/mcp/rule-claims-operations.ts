@@ -5,6 +5,8 @@
  * groups a notes tool hands over load here the same way.
  */
 
+import { openDream, type DreamStatusOperations } from "../core/dream/index.ts";
+import type { DoctorViewWriterReads } from "../core/brain/doctor/check.ts";
 import type { PolicyGroupName, PolicyGroupsOf } from "../core/brain/policy/index.ts";
 import type {
   BasenameReadPolicy,
@@ -21,13 +23,14 @@ import type {
   NotesRetargetGroup,
   NotesWalkGroup,
 } from "../core/brain/notes/index.ts";
+import type { DigestTopicReview } from "../core/delivery/digest-types.ts";
 import type { MarkerGrammarPort } from "../core/brain/text/neutralize-markdown.ts";
 import type { MergedLinkPolicy } from "../core/upkeep/lint-consolidate.ts";
 import type { SourceReadPort } from "../core/brain/portability/index.ts";
 import type { BacklinkIndexPort, OrphanSessionPort } from "../core/brain/link-graph/index.ts";
 import type { IntakeReviewPort } from "../core/sources/intake/intake-reach.ts";
 import type { PageLintPolicy } from "../core/upkeep/page-lint.ts";
-import type { RuleClaimsPort } from "../core/rules/index.ts";
+import type { RuleClaimsPort, RulesDreamScanGroup } from "../core/rules/index.ts";
 import type { PackStampReads, RecordReads, SearchConfigOperations } from "../core/search/index.ts";
 
 /** The claims door's operations, as the rule writers read them from their caller. */
@@ -168,7 +171,18 @@ export async function noteLifecycleOperations(): Promise<
   };
 }
 
-/** The record views, the notes operations and the link graph operations the doctor pass reads. */
+/** The review of topics a digest shows, with the queue operations its read takes. */
+export async function digestTopicReview(): Promise<DigestTopicReview> {
+  const { openTopics } = await import("../core/topics/index.ts");
+  const { loadTopicReviewOperations, readTopicReview, renderTopicReview } =
+    await openTopics().review();
+  return { readTopicReview, renderTopicReview, ...(await loadTopicReviewOperations()) };
+}
+
+/**
+ * The record views, the notes operations and the link graph operations the
+ * doctor pass reads, with the operations of the work queue registered.
+ */
 export async function doctorReadOperations(): Promise<
   BasenameReadPolicy &
     RetiredReadPolicy &
@@ -176,13 +190,25 @@ export async function doctorReadOperations(): Promise<
     Pick<NotesPageIdsGroup, "pageIdToPath" | "reportMergeChain"> &
     MarkerGrammarPort &
     BacklinkIndexPort &
-    OrphanSessionPort
+    OrphanSessionPort &
+    RulesDreamScanGroup &
+    DreamStatusOperations["decisions"] &
+    DreamStatusOperations["settings"] &
+    DoctorViewWriterReads
 > {
+  // The doctor reads the work queue, and reads from the registry who answers
+  // each item: the topics register first and the board after them.
+  const { openTopics } = await import("../core/topics/index.ts");
+  await (await openTopics().work()).registerTopicWork();
+  const role = await openTopics().viewWriter();
+  await import("../core/board/dream-operations.ts");
+  const { loadDreamStatusOperations } = await openDream().operations();
+  const { decisions, settings } = await loadDreamStatusOperations();
   const rules = await (
     await import("../core/rules/index.ts")
   )
     .openRules()
-    .groups("pages", "pageRecords", "preferences", "signals");
+    .groups("dreamScan", "pages", "pageRecords", "preferences", "signals");
   const links = await (
     await import("../core/brain/link-graph/index.ts")
   )
@@ -194,6 +220,8 @@ export async function doctorReadOperations(): Promise<
     .openNotes()
     .groups("markers", "pageIds", "recordReads");
   return {
+    VIEW_WRITER_KINDS: role.VIEW_WRITER_KINDS,
+    foldViewWriter: role.foldViewWriter,
     storeRecordPages: rules.storeRecordPages,
     UNSTAGED_STATES: rules.UNSTAGED_STATES,
     storeRetiredRecords: rules.storeRetiredRecords,
@@ -201,6 +229,11 @@ export async function doctorReadOperations(): Promise<
     storePagesIn: rules.storePagesIn,
     storeMemoryRead: rules.storeMemoryRead,
     parseSignal: rules.parseSignal,
+    buildChainLookup: rules.buildChainLookup,
+    legacyMemoryPage: rules.legacyMemoryPage,
+    parsePreferenceMeta: rules.parsePreferenceMeta,
+    parseSignalPage: rules.parseSignalPage,
+    storeMemoryPages: rules.storeMemoryPages,
     buildBacklinkIndex: links.buildBacklinkIndex,
     ORPHAN_SESSION_SITE: links.ORPHAN_SESSION_SITE,
     collectKnownSessionIds: links.collectKnownSessionIds,
@@ -211,6 +244,11 @@ export async function doctorReadOperations(): Promise<
     pageIdToPath: notes.pageIdToPath,
     reportMergeChain: notes.reportMergeChain,
     markerGrammar: notes.MARKDOWN_MARKER_GRAMMAR,
+    decisionModelModeFor: decisions.decisionModelModeFor,
+    decisionThresholdsPathFor: decisions.decisionThresholdsPathFor,
+    mayShareRecord: decisions.mayShareRecord,
+    resolveDecisionModelConfig: decisions.resolveDecisionModelConfig,
+    loadBrainConfig: settings.loadBrainConfig,
   };
 }
 

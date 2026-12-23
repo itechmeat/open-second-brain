@@ -114,16 +114,22 @@ import {
   NOTE_CONFIG_INVALID_CODE,
 } from "../../paths/index.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
-import { WIKILINK_RETARGET_POLICY_MEMBERS, retargetWikilinks } from "./wikilink-retarget.ts";
+import {
+  VIEW_PAGE_LINKS_KEPT,
+  WIKILINK_RETARGET_POLICY_MEMBERS,
+  retargetWikilinks,
+} from "./wikilink-retarget.ts";
 import { BRAIN_LOG_REL, BRAIN_CONFIG_FILE, BRAIN_ROOT_REL, isUnderBrainRoot } from "../paths.ts";
 import { requireNextStep } from "../next-step.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import type { InspectResult, VaultScope } from "../policy/index.ts";
 import type { NoteTargetPolicy, WikilinkRetargetPolicy } from "./note-walk.ts";
 import {
+  assertReferencesRead,
   BASENAME_REWRITE,
   namesSameEntry,
   relocateFileBytes,
+  unreadAtReach,
   type IndexEvidence,
   type NoteReferenceReport,
 } from "./lifecycle.ts";
@@ -1172,8 +1178,11 @@ export async function folderLifecycle(
     plannedPairs.map((pair) => ({ from: pair.from })),
     { policy: input.policy, root: VAULT_ROOT_REL, viewPage, apply: false },
   );
-  const inboundFiles = probe.matched.filter(reported);
+  // A page of the human view keeps its links, and is named all the same.
+  const inboundFiles = [...probe.matched, ...probe.viewPages].filter(reported).toSorted();
   const filesScanned = vaultFiles.filter(reported).length;
+  const unreadFiles = unreadAtReach(probe.unread, input.readable);
+  if (apply) assertReferencesRead(unreadFiles);
 
   assertExpectedCount({
     matched: inboundFiles.length,
@@ -1381,7 +1390,10 @@ export async function folderLifecycle(
       neverRewrite: APPEND_ONLY_REL,
     });
     rewritten = pass.rewritten.filter(reported);
-    rewriteFailures = pass.failed
+    rewriteFailures = [
+      ...pass.failed,
+      ...pass.viewPages.map((page) => ({ path: page, reason: VIEW_PAGE_LINKS_KEPT })),
+    ]
       .filter((failure) => reported(failure.path))
       .map((failure) => ({ path: failure.path, reason: failure.reason }))
       .toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
@@ -1475,6 +1487,7 @@ export async function folderLifecycle(
     references: Object.freeze({
       filesScanned,
       inboundFiles: Object.freeze([...inboundFiles]),
+      unreadFiles,
       filesRewritten: rewritten.length,
       rewrittenSpellings: Object.freeze([...(apply ? appliedPairs : plannedPairs)]),
       rewriteFailures: Object.freeze([...rewriteFailures]),

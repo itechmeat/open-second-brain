@@ -39,6 +39,7 @@ import { resetFreezeMarkerCache } from "../../src/core/brain/freeze-marker.ts";
 import { resetVaultIdentityPins } from "../../src/core/brain/vault-identity.ts";
 import { forgetMachineStateCache } from "../../src/core/state/machine-state.ts";
 import { deviceTokenStorePath } from "../../src/core/brain/secrets/device-token-path.ts";
+import { VIEW_WRITER_ROLE } from "../helpers/view-writer.ts";
 
 const REPO = join(import.meta.dir, "..", "..");
 const ENV_KEYS = [
@@ -254,7 +255,11 @@ function normValue(v: unknown, root: string): unknown {
   if (Array.isArray(v)) return v.map((x) => normValue(x, root));
   if (v && typeof v === "object") {
     return Object.fromEntries(
-      Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, normValue(x, root)]),
+      Object.entries(v as Record<string, unknown>).map(([k, x]) => [
+        k,
+        // The archive holds the times of its files.
+        k === "snapshot_sha256" && /^[0-9a-f]{64}$/.test(String(x)) ? "<hash>" : normValue(x, root),
+      ]),
     );
   }
   return v;
@@ -328,7 +333,7 @@ function runFixture(version: string): unknown {
       res["dryRunReport"] = drySummary(dry, scratch);
       snap("afterDryRun");
       const mig = migrateStore(vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",
@@ -395,7 +400,7 @@ function runLegacy(): unknown {
       res["dryRunReport"] = drySummary(dry, fx.parent);
       snap("afterDryRun");
       const mig = migrateStore(fx.vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",
@@ -425,7 +430,7 @@ function runLegacy(): unknown {
       res["rollbackReport"] = normValue({ ok: true, ...rb }, fx.parent);
       snap("afterRollback");
       const mig2 = migrateStore(fx.vault, {
-        host: storeMigrationHost(),
+        host: storeMigrationHost(VIEW_WRITER_ROLE),
         configPath: config,
         settleMs: 0,
         agent: "t",
@@ -1467,6 +1472,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",
@@ -1590,6 +1596,7 @@ const EXPECTED_REPORTS: Record<string, unknown> = {
       backup: {
         dir: "<root>/state/open-second-brain/stores/<id>/migration/backup",
         snapshot: "store-migration-2026-12-18-120000-2",
+        snapshot_sha256: "<hash>",
         files: [
           {
             path: ".open-second-brain/secrets/keyfile",

@@ -2,10 +2,9 @@
  * The code regions every link and mention reader masks out
  * (`codeRegions` / `maskCodeRegions` in src/core/brain/wikilink.ts).
  *
- * The scanner replaced a regular expression with the same meaning. The
- * expression is kept here as the reference, and the scanner must agree with
- * it on every input; it must also stay linear where the expression did not
- * (unclosed fence runs of strictly decreasing length).
+ * A fence opens on a line of its own, after supported quote and list
+ * containers, and closes inside them; a mid-line run of tildes is literal
+ * text, while a backtick run of any length is an inline code span.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -13,38 +12,9 @@ import { describe, expect, test } from "bun:test";
 import { codeRegions, maskCodeRegions } from "../../../src/core/brain/wikilink.ts";
 import { openLinkGraph } from "../../../src/core/brain/link-graph/index.ts";
 import { extractWikilinks } from "../../../src/core/vault.ts";
-import { LINEAR_CEILING_MS } from "../../helpers/linear-time.ts";
+import { LINEAR_CEILING_MS, expectLinear } from "../../helpers/linear-time.ts";
 
 const { normalizeWikilinks } = await openLinkGraph().links();
-
-/**
- * The reference the scanner is held to: the former definition, with an
- * inline span that closes only on a backtick run of its own length (the
- * CommonMark rule), so no mark of an unclosed run opens a span.
- */
-const REFERENCE_RE =
-  /(?<!`)(`{3,})(?!`)[\s\S]*?(?<!`)\1`*(?!`)|(?<!~)(~{3,})(?!~)[\s\S]*?(?<!~)\2~*(?!~)|(?<!`)(`{1,2})(?!`)[\s\S]*?(?<!`)\3(?!`)/g;
-
-const ALPHABET = "`~x\n[]";
-const RANDOM_CASES = 5000;
-const RANDOM_MAX_LENGTH = 40;
-const SEED = 0x9e3779b9;
-
-/** A small deterministic PRNG (mulberry32), so a failure reproduces. */
-function prng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function referenceRegions(text: string): Array<[number, number]> {
-  return [...text.matchAll(REFERENCE_RE)].map((m) => [m.index, m.index + m[0].length]);
-}
 
 /** Runs of `ch` of strictly decreasing length from `longest` down to 3, one per line. */
 function decreasingRuns(ch: string, longest: number): string {
@@ -57,32 +27,109 @@ function decreasingRuns(ch: string, longest: number): string {
 const DECREASING_LONGEST = 2_896;
 
 describe("codeRegions", () => {
-  test("agrees with the reference expression on random short inputs", () => {
-    const next = prng(SEED);
-    for (let n = 0; n < RANDOM_CASES; n++) {
-      const length = Math.floor(next() * RANDOM_MAX_LENGTH);
-      let text = "";
-      for (let i = 0; i < length; i++) text += ALPHABET[Math.floor(next() * ALPHABET.length)];
-      expect({ text, regions: codeRegions(text) }).toEqual({
-        text,
-        regions: referenceRegions(text),
-      });
-      expect(maskCodeRegions(text, (s) => "#".repeat(s.length))).toBe(
-        text.replace(REFERENCE_RE, (s) => "#".repeat(s.length)),
-      );
-    }
+  test.each([
+    [
+      "a longer closer ends the fence",
+      "```\n[[in]]\n`````\n[[out]]",
+      [[0, "```\n[[in]]\n`````".length]],
+    ],
+    [
+      "a shorter run inside a longer fence stays masked",
+      "````\n```\n[[in]]\n````\n[[out]]",
+      [[0, "````\n```\n[[in]]\n````".length]],
+    ],
+    [
+      "a tilde fence closes on a longer tilde run",
+      "~~~~\n[[a]]\n~~~\n[[b]]\n~~~~\n[[out]]",
+      [[0, "~~~~\n[[a]]\n~~~\n[[b]]\n~~~~".length]],
+    ],
+    ["an unclosed fence is not a region", "~~~\n[[kept]]", []],
+    ["no mark of an unclosed run opens an inline span", "```x`[[out]]", []],
+    [
+      "a double-backtick span closes on a double run",
+      "``a `b` [[in]]``[[out]]",
+      [[0, "``a `b` [[in]]``".length]],
+    ],
+    ["strikethrough is not a fence", "~~strike~~ [[out]]", []],
+    [
+      "mid-line tildes are literal text",
+      "Use ~~~ as a separator.\n![[photo.png]]\nEnd ~~~ here.",
+      [],
+    ],
+    [
+      "a mid-line backtick triple is an inline span",
+      "a ```code``` [[out]]",
+      [["a ```code```".indexOf("```"), "a ```code```".length]],
+    ],
+    [
+      "a fence inside a blockquote keeps its block masked",
+      "> ~~~\n> [[in]]\n> ~~~\n[[out]]",
+      [["> ~~~".indexOf("~~~"), "> ~~~\n> [[in]]\n> ~~~".length]],
+    ],
+    [
+      "a fence inside a list item keeps its block masked",
+      "- ~~~\n  [[in]]\n  ~~~\n[[out]]",
+      [["- ~~~".indexOf("~~~"), "- ~~~\n  [[in]]\n  ~~~".length]],
+    ],
+    [
+      "nested quote and list containers keep their fence masked",
+      "> - ~~~\n>   [[in]]\n>   ~~~\n[[out]]",
+      [["> - ~~~".indexOf("~~~"), "> - ~~~\n>   [[in]]\n>   ~~~".length]],
+    ],
+    [
+      "a CRLF fence keeps its offsets",
+      "~~~\r\n[[in]]\r\n~~~\r\n[[out]]",
+      [[0, "~~~\r\n[[in]]\r\n~~~".length]],
+    ],
+    [
+      "tab-indented container lines keep their fence masked",
+      "- ~~~\n\t[[in]]\n\t~~~\n[[out]]",
+      [[2, "- ~~~\n\t[[in]]\n\t~~~".length]],
+    ],
+    [
+      "a tab after a list marker opens a fence",
+      "-\t~~~\n\t[[in]]\n\t~~~\n[[out]]",
+      [[2, "-\t~~~\n\t[[in]]\n\t~~~".length]],
+    ],
+    [
+      "a trailing tab on a closing fence still closes it",
+      "~~~\n[[in]]\n~~~\t\n[[out]]",
+      [[0, "~~~\n[[in]]\n~~~".length]],
+    ],
+  ])("%s", (_name, text, expected) => {
+    expect(codeRegions(text)).toEqual(expected as Array<[number, number]>);
   });
 
-  test.each([
-    ["a longer closer ends the fence", "```\n[[in]]\n`````\n[[out]]"],
-    ["a shorter run inside a longer fence stays masked", "````\n```\n[[in]]\n````\n[[out]]"],
-    ["a tilde fence closes on a longer tilde run", "~~~~\n[[a]]\n~~~\n[[b]]\n~~~~ [[out]]"],
-    ["an unclosed fence is not a region", "~~~\n[[kept]]"],
-    ["no mark of an unclosed run opens an inline span", "```x`[[out]]"],
-    ["a double-backtick span closes on a double run", "``a `b` [[in]]``[[out]]"],
-    ["strikethrough is not a fence", "~~strike~~ [[out]]"],
-  ])("%s", (_name, text) => {
-    expect(codeRegions(text)).toEqual(referenceRegions(text));
+  test("a fence that leaves its blockquote is not a region", () => {
+    const text = "> ~~~\n> [[in]]\n\n> ~~~\n> [[out]]\n> ~~~";
+    const start = text.indexOf("~~~", text.indexOf("[[in]]"));
+    const end = text.lastIndexOf("~~~") + "~~~".length;
+    const regions: Array<[number, number]> = [[start, end]];
+    expect(codeRegions(text)).toEqual(regions);
+    expect(extractWikilinks(text)).toEqual(["in"]);
+  });
+
+  test("a fence continued inside a nested list item keeps its block masked", () => {
+    const text = "- a\n  - b\n\n    ~~~\n    [[in]]\n    ~~~\n[[out]]";
+    const start = text.indexOf("~~~");
+    const end = text.lastIndexOf("~~~") + "~~~".length;
+    const regions: Array<[number, number]> = [[start, end]];
+    expect(codeRegions(text)).toEqual(regions);
+    expect(extractWikilinks(text)).toEqual(["out"]);
+  });
+
+  test("inline spans between fences keep their order and offsets", () => {
+    const text = "a `x` b\n~~~\n[[in]]\n~~~\nc `y` d\n";
+    const x = text.indexOf("`x`");
+    const fenceStart = text.indexOf("~~~");
+    const fenceEnd = text.indexOf("~~~", fenceStart + 3) + 3;
+    const y = text.indexOf("`y`");
+    const regions: Array<[number, number]> = [
+      [x, x + 3],
+      [fenceStart, fenceEnd],
+      [y, y + 3],
+    ];
+    expect(codeRegions(text)).toEqual(regions);
   });
 
   test("an unclosed backtick run leaves the links after it unmasked", () => {
@@ -90,6 +137,22 @@ describe("codeRegions", () => {
     const single = text.indexOf("`x`");
     expect(codeRegions(text)).toEqual([[single, single + 3]]);
     expect(extractWikilinks(text)).toEqual(["Alpha"]);
+  });
+
+  test("tildes on a line do not hide a media embed from link readers", () => {
+    const text = "Use ~~~ as a separator.\n![[photo.png]]\nEnd ~~~ here.";
+    expect(maskCodeRegions(text, (region) => " ".repeat(region.length))).toBe(text);
+  });
+
+  test("stays linear on a long list container run with blank lines", () => {
+    expectLinear(
+      (size) => `${"- ".repeat(size)}~~~\n${"\n".repeat(size)}`,
+      (text) => {
+        codeRegions(text);
+      },
+      500,
+      { ceilingMs: LINEAR_CEILING_MS },
+    );
   });
 
   test.each([

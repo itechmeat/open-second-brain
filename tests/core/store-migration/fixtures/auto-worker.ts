@@ -8,6 +8,7 @@ import type {
 } from "../../../../src/core/store-migration/auto-worker.ts";
 import { storeMigrationHost } from "../../../../src/cli/store-migration-host.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { VIEW_WRITER_ROLE } from "../../../helpers/view-writer.ts";
 
 export const { AUTO_MIGRATION_OUTCOME, AUTO_MIGRATION_STEP, AUTO_MIGRATION_SURFACE } = real;
 export type { AutoMigrationHooks, AutoMigrationOutcome, RunAutoStoreMigrationOptions };
@@ -20,6 +21,6 @@ export function runAutoStoreMigration(
   return real.runAutoStoreMigration(vault, {
     ...options,
     configPath: options.configPath ?? defaultConfigPath(),
-    host: options.host ?? storeMigrationHost(),
+    host: options.host ?? storeMigrationHost(VIEW_WRITER_ROLE),
   } as RunAutoStoreMigrationOptions);
 }

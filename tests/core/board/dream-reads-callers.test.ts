@@ -15,6 +15,7 @@
  * Each test has one store environment, switched, whose home folder holds
  * the host roots (`fixtures/dream.ts`).
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import {
   afterEach,
@@ -221,7 +222,7 @@ describe("the reads stay out of the front door and never fail the pass (14.0)", 
     await prepareClosedQuestions(d.e.vault, {
       platformDirsEnv: processDirsEnv(),
       protectToOwner: restrictToOwner,
-      configPath: d.e.configPath,
+      place: testPlace(d.e.configPath),
     });
     expect([enumerate.mock.calls.length, turns.mock.calls.length]).toEqual([0, 0]);
   });

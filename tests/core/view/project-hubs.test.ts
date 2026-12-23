@@ -10,14 +10,28 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { foldTopics } from "../../../src/core/topics/fold.ts";
 import { isRetiringPageShape } from "../../../src/core/paths/index.ts";
 import { VIEW_STRINGS } from "../../../src/core/view/i18n.ts";
-import { projectHubPages, projectHubPagesOf } from "../../../src/core/view/project-hubs.ts";
-import { topicFolders } from "../../../src/core/view/topic-pages.ts";
 import {
   codePointsWhere,
   OUTSIDE_LATIN_LETTER,
   wordsOutsideLatin,
 } from "../../helpers/unicode-samples.ts";
 import { rec, seededRandom, seededUlid } from "../store/fixtures/fold-records.ts";
+import { topicFolders } from "../../helpers/view-topics.ts";
+import * as viewHubs from "../../../src/core/view/project-hubs.ts";
+import { VIEW_TOPICS } from "../../helpers/view-ports.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function projectHubPages(
+  fold: Parameters<typeof viewHubs.projectHubPages>[0],
+): ReturnType<typeof viewHubs.projectHubPages> {
+  return viewHubs.projectHubPages(fold, VIEW_TOPICS);
+}
+
+function projectHubPagesOf(
+  input: Omit<Parameters<typeof viewHubs.projectHubPagesOf>[0], "topics">,
+): ReturnType<typeof viewHubs.projectHubPagesOf> {
+  return viewHubs.projectHubPagesOf({ ...input, topics: VIEW_TOPICS });
+}
 
 const T0 = Date.UTC(2026, 10, 1);
 const ids = seededRandom(23);

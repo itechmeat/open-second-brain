@@ -56,12 +56,9 @@ import {
   SETTING_BOARD_VAULT_CAP,
   SETTING_BOARD_VAULT_NOTES,
 } from "../store/constants.ts";
-import { isContentWriteStop } from "../store/content-write-gates.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { valueCarriesPrivateRegion } from "../store/private-region.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics } from "../topics/fold.ts";
-import { isTopicRecordKind } from "../topics/records.ts";
 import { renderBoardBase } from "./board-base.ts";
 import {
   boardFamilyNames,
@@ -90,25 +87,32 @@ import {
 } from "./page-io.ts";
 import { isViewInput } from "./pages.ts";
 import {
-  assertVersionAdmitted,
+  partitionFor,
   bytesSum,
   clearIntent,
   ingestVersion,
+  keepVersionText,
   keptAlready,
   lastRender,
   ownSums,
+  recoverable,
+  replacedVersions,
   writeBase,
   writeIntent,
   writeRender,
   type RecordOptions,
   type ReplacedReason,
 } from "./view-records.ts";
-import { isMissingOperation } from "./ports.ts";
+import { isMissingOperation, type ViewTopicOperations } from "./ports.ts";
 
 /** What the family needs of the view pass: its handle, its options and its catch-up. */
 export interface BoardFamilyContext {
   readonly store: StoreHandle;
   readonly options: RecordOptions & {
+    readonly topics: Pick<
+      ViewTopicOperations,
+      "foldTopics" | "isDecisionEvent" | "isTopicRecordKind"
+    >;
     readonly hooks?: ReplaceHooks;
     readonly shouldStop?: () => boolean;
   };
@@ -187,11 +191,7 @@ function recordedPages(read: ViewCatchUp): string[] {
 
 /** The report of a file whose write or removal failed for a reason a later pass may not have. */
 function fileFailure(page: string, err: unknown): BoardFamilyReport {
-  if (
-    err instanceof PartitionUnavailableError ||
-    err instanceof NotAPageFileError ||
-    isContentWriteStop(err)
-  ) {
+  if (err instanceof PartitionUnavailableError || err instanceof NotAPageFileError) {
     return { page, status: "refused", ingested: 0, detail: err.message };
   }
   if (FILE_BUSY_CODES.has((err as NodeJS.ErrnoException).code ?? "")) {
@@ -203,15 +203,24 @@ function fileFailure(page: string, err: unknown): BoardFamilyReport {
 /**
  * Keep `text`, bytes that are none of the writer's renders of `page`, as a
  * replaced version with no record derived from it (D19.1). The same bytes
- * seen again around one render are stored once (`keptAlready`). Throws `PartitionUnavailableError` for a
- * private verdict on a machine without the private partition.
+ * seen again around one render are stored once (`keptAlready`), and a
+ * conflict copy of bytes recover still lists is an old delivery, never a
+ * new edit. Throws `PartitionUnavailableError` for a private verdict on a
+ * machine without the private partition.
  */
 function keep(ctx: BoardFamilyContext, page: string, text: string, reason: ReplacedReason): void {
-  assertVersionAdmitted(ctx.store, text, ctx.options);
-  const nowMs = (ctx.options.now ?? Date.now)();
-  if (keptAlready(ctx.read, page, bytesSum(text), nowMs)) return;
+  const sum = bytesSum(text);
+  const nowMs = nowOf(ctx);
+  if (reason === "conflict-copy") keepVersionText(ctx.store, ctx.read, page, text);
+  const known =
+    reason === "conflict-copy"
+      ? replacedVersions(ctx.read, page).some(
+          (v) => v.record.body["sum"] === sum && recoverable(v, nowMs),
+        )
+      : keptAlready(ctx.read, page, sum, nowMs);
+  if (known) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, isViewInput, ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
 }
 
 /** Write one family file when its bytes change, keeping whatever it replaces (D19). */
@@ -299,7 +308,8 @@ function placeFile(
       !(outcome.status === "placed" && replaced.equals(bytes));
     if (raced) {
       try {
-        assertVersionAdmitted(ctx.store, replaced.toString("utf8"), ctx.options);
+        // Kept for recovery only, a stopped brain included; one that cannot be goes back.
+        partitionFor(ctx.store, replaced.toString("utf8"), ctx.options);
       } catch (err) {
         clearIntent(ctx.store, page);
         outcome.undo();
@@ -371,11 +381,12 @@ function retireFile(ctx: BoardFamilyContext, page: string, path: string): BoardF
 }
 
 /** The topic names of the pass's shared topic records without a private region (L5). */
-function topicNames(read: ViewCatchUp): (id: string) => string | null {
-  const records = partitionRecords(read, "shared").filter(
-    (record) => isTopicRecordKind(record.kind) && !valueCarriesPrivateRegion(record.body),
+function topicNames(ctx: BoardFamilyContext): (id: string) => string | null {
+  const { topics } = ctx.options;
+  const records = partitionRecords(ctx.read, "shared").filter(
+    (record) => topics.isTopicRecordKind(record.kind) && !valueCarriesPrivateRegion(record.body),
   );
-  const fold = foldTopics(records);
+  const fold = topics.foldTopics(records);
   return (id) => fold.topics.get(id)?.title ?? null;
 }
 
@@ -394,7 +405,7 @@ function familyFiles(
   const details = answer.details ?? new Map();
   const doneOn = (identity: string): string | null => details.get(identity)?.doneOn ?? null;
   const selection = selectBoardItems(answer.items, cap, doneOn);
-  const topicName = topicNames(ctx.read);
+  const topicName = topicNames(ctx);
   const noteOf = (identity: string): string =>
     `${names.cardsDir}/${boardNoteName(boardItemKey(identity))}`;
   const base = {

@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
+import { sourceProgram } from "../helpers/source-program.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
 setDefaultTimeout(60_000);
@@ -18,7 +19,6 @@ setDefaultTimeout(60_000);
 const mkTemp = tempDirs();
 
 const REPO = resolve(import.meta.dir, "..", "..");
-const TSCONFIG = join(REPO, "tsconfig.json");
 const DOOR = join(REPO, "src", "core", "brain", "policy", "index.ts");
 
 interface Forwarded {
@@ -39,6 +39,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "PolicyHandle",
       "PolicyScopeGroup",
       "PolicySettingReadsGroup",
+      "PolicyDreamSettingsGroup",
       "RulePolicyPort",
     ],
   },
@@ -81,7 +82,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
 };
 
 const VALUE_COUNT = 9;
-const TYPE_COUNT = 31;
+const TYPE_COUNT = 32;
 
 /** A name an inner file of the module exports and the door keeps out. */
 const PRIVATE_NAME = "loadPermissionsDocument";
@@ -157,6 +158,7 @@ const GROUPS: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   settingReads: ["loadIntegrityConfigSafe", "readBrainSettingsFromStore", "readSettingsInStore"],
   checkpoint: ["throwIfAborted"],
+  dreamSettings: ["loadBrainConfig", "resolveGuardrails"],
 };
 
 interface DoorStatements extends Forwarded {
@@ -188,11 +190,6 @@ function doorStatements(path: string): DoorStatements {
   return { values, types, origin };
 }
 
-function compilerOptions(): ts.CompilerOptions {
-  const config = ts.readConfigFile(TSCONFIG, ts.sys.readFile);
-  return ts.parseJsonConfigFileContent(config.config, ts.sys, REPO, undefined, TSCONFIG).options;
-}
-
 const MISSING_EXPORT = [2305, 2724];
 const doorSpecifier = JSON.stringify(DOOR);
 
@@ -218,7 +215,7 @@ function compileCases(): Map<string, number[]> {
     writeFileSync(file, `${c.source}\n`);
     return file;
   });
-  const program = ts.createProgram(files, compilerOptions());
+  const program = sourceProgram(files);
   const codes = new Map<string, number[]>();
   for (const [index, file] of files.entries()) {
     const sourceFile = program.getSourceFile(file);
@@ -235,7 +232,7 @@ function compileCases(): Map<string, number[]> {
 }
 
 describe("the door of core/brain/policy", () => {
-  test("the inventory holds 9 values and 29 types", () => {
+  test(`the inventory holds ${VALUE_COUNT} values and ${TYPE_COUNT} types`, () => {
     expect([expectedValues.length, expectedTypes.length]).toEqual([VALUE_COUNT, TYPE_COUNT]);
   });
 
@@ -277,7 +274,7 @@ describe("the door of core/brain/policy", () => {
   });
 
   test("every type name is a type only, and every value statement carries a value", () => {
-    const program = ts.createProgram([DOOR], compilerOptions());
+    const program = sourceProgram([DOOR]);
     const checker = program.getTypeChecker();
     const symbol = checker.getSymbolAtLocation(program.getSourceFile(DOOR)!)!;
     const meanings = new Map<string, ts.SymbolFlags>();
@@ -314,7 +311,7 @@ describe("the door of core/brain/policy", () => {
     }
   });
 
-  test("the handle has nine promise groups, close and the exact group members", async () => {
+  test("the handle has ten promise groups, close and the exact group members", async () => {
     const handle = openPolicy({ vault: null, configPath: "/nonexistent/config.yaml" });
     expect(sorted(Object.keys(handle))).toEqual(
       sorted([
@@ -327,6 +324,7 @@ describe("the door of core/brain/policy", () => {
         "binding",
         "settingReads",
         "checkpoint",
+        "dreamSettings",
         "rulePolicy",
         "groups",
         "close",

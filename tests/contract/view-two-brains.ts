@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../src/core/store/store-open.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import { openView } from "../../src/core/view/index.ts";
 import { partitionRecords } from "../core/brain/store-only/fixtures.ts";
 import { seedLogEvent, seedPreference } from "../core/view/fixtures/seed.ts";
@@ -19,6 +20,7 @@ const { claimViewWriter, listReplacedVersions, runAutoViewPass } = await openVie
   "recover",
   "writer",
 );
+const role = await openTopics().viewWriter();
 
 export const START = Date.UTC(2026, 10, 6, 12, 0, 0);
 const MINUTE = 60_000;
@@ -72,7 +74,7 @@ export function seedBrain(
     status: "confirmed",
   });
   seedLogEvent(store(brain), START - 4000, "note", { text: `Noted in ${brain.name}.` });
-  claimViewWriter(store(brain), { agent: "t", now: () => START - 3000 });
+  claimViewWriter(store(brain), { agent: "t", now: () => START - 3000, role });
 }
 
 /** Writes the configuration and the empty vault of `brain` at its present place. */

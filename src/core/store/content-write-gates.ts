@@ -38,6 +38,8 @@ import { withConfigFile } from "../paths/index.ts";
 import {
   assertVaultNotFrozen,
   assertVaultNotFrozenPeeked,
+  freezeMarkerMayStandAt,
+  readFreezeMarkerIn,
   FROZEN_MARKER_FILE,
   readStoreFreezeMarkerPeeked,
   vaultFrozenNotice,
@@ -45,14 +47,8 @@ import {
 } from "./freeze-gate.ts";
 import { noVaultRoot } from "../runtime/platform-dirs.ts";
 import { configuredStoreId, deviceStateDir, freshVaultRel } from "../state/layout.ts";
-import { namedVault, storeOnlyMode } from "./store-only.ts";
-
-/** Whether `err` is the refusal of a frozen vault or of a migration that holds it. */
-export function isContentWriteStop(
-  err: unknown,
-): err is VaultFrozenError | MigrationInProgressError {
-  return err instanceof VaultFrozenError || err instanceof MigrationInProgressError;
-}
+import { deviceSwitchedHere, namedVault, storeOnlyMode } from "./store-only.ts";
+import type { StoreHandle } from "./store-handle.ts";
 
 /**
  * Refuse a store-only content write while this machine is frozen
@@ -93,15 +89,46 @@ export function assertStoreNativeWrite(
     assertNoMigrationInProgress(root);
   }
   if (mayBeAt(root, join(root, BRAIN_ROOT_REL))) {
-    if (mayBeAt(root, markerIn(root))) assertStoreContentWrite(root, context.configPath);
+    if (freezeMarkerMayStandAt(markerIn(root))) assertStoreContentWrite(root, context.configPath);
     return;
   }
   // The state of a vault with no pages, kept before its store existed or since.
   const fresh = freshVaultRel(root);
   const kept = [deviceStateDir(configuredStoreId(context.configPath)), deviceStateDir(null)];
-  if (kept.some((dir) => mayBeAt(root, markerIn(join(dir, fresh))))) {
+  if (kept.some((dir) => freezeMarkerMayStandAt(markerIn(join(dir, fresh))))) {
     assertStoreContentWrite(root, context.configPath);
   }
+}
+
+/**
+ * {@link assertStoreNativeWrite} for a write to `store` once the
+ * configuration names another one: `vault` is the vault that belonged to
+ * `store` while it was configured. Its state is looked for where this
+ * machine keeps it for `store`, never through the configuration, and no
+ * file moves. On a machine that switched to `store` the door's own check
+ * reads the marker, and a gate is a leftover.
+ */
+export function assertVaultOfStoreNotStopped(store: StoreHandle, vault: string): void {
+  if (vault.trim() === "" || deviceSwitchedHere(store, store.device)) return;
+  const root = resolve(vault);
+  assertNoMigrationInProgress(root);
+  const marker = readFreezeMarkerIn(
+    mayBeAt(root, join(root, BRAIN_ROOT_REL))
+      ? root
+      : join(store.deviceStateDir, freshVaultRel(root)),
+  );
+  if (marker !== null) throw new VaultFrozenError(vaultFrozenNotice(root, marker), marker);
+}
+
+/**
+ * Whether `err`, or the failure a store write wrapped, is the refusal of a
+ * stopped brain: a freeze or a migration, which ends without a repair.
+ */
+export function isContentStop(err: unknown): err is Error {
+  const cause = err instanceof Error ? err.cause : undefined;
+  return [err, cause].some(
+    (e) => e instanceof VaultFrozenError || e instanceof MigrationInProgressError,
+  );
 }
 
 /** Whether something is, or may be, at `path`: a place that cannot be examined asks the full check. */

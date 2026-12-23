@@ -14,6 +14,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -73,6 +74,17 @@ function writeMarker(reason: string): void {
   );
 }
 
+/** The refusal of a write to the vault. */
+function refusal(): VaultFrozenError {
+  try {
+    assertVaultNotFrozen(vault);
+  } catch (err) {
+    expect(err).toBeInstanceOf(VaultFrozenError);
+    return err as VaultFrozenError;
+  }
+  throw new Error("the write was not refused");
+}
+
 describe("the freeze marker's location", () => {
   test("sits in the internal state directory, inside the vault", () => {
     expect(frozenMarkerPath(vault)).toBe(join(vault, "Brain", ".state", "frozen.json"));
@@ -112,12 +124,27 @@ describe("reading the marker", () => {
 });
 
 describe("a marker nobody can look at", () => {
-  test.skipIf(IS_WINDOWS)("a link loop at the marker's place is a freeze", () => {
+  test.skipIf(IS_WINDOWS).each([
+    ["a link loop", "ELOOP", (path: string) => path],
+    ["a link whose target is gone", "ENOENT", (path: string) => `${path}.gone`],
+  ] as const)("%s at the marker's place is a freeze unfreeze ends", (_name, code, target) => {
     const path = frozenMarkerPath(vault);
     mkdirSync(dirname(path), { recursive: true });
-    symlinkSync(path, path);
-    expect(readFreezeMarker(vault)?.reason).toBe(`${FREEZE_MARKER_UNREADABLE_REASON} (ELOOP)`);
-    expect(readFreezeMarkerPeeked(vault)?.reason).toContain("ELOOP");
+    symlinkSync(target(path), path);
+    const reason = `${FREEZE_MARKER_UNREADABLE_REASON} (broken link, ${code})`;
+    expect(readFreezeMarker(vault)?.reason).toBe(reason);
+    expect(readFreezeMarkerPeeked(vault)?.reason).toBe(reason);
+    const refused = refusal();
+    expect(refused.message).toContain(`\`${FREEZE_NEXT_COMMAND}\` removes the link`);
+    expect(refused.next_command).toBe(FREEZE_NEXT_COMMAND);
+  });
+
+  test.skipIf(IS_WINDOWS)("a link to a marker that can be read is that marker", () => {
+    writeMarker("kept elsewhere");
+    const path = frozenMarkerPath(vault);
+    renameSync(path, join(vault, "kept.json"));
+    symlinkSync(join(vault, "kept.json"), path);
+    expect(readFreezeMarker(vault)?.reason).toBe("kept elsewhere");
   });
 
   test.skipIf(CHMOD_CANNOT_DENY)(
@@ -128,13 +155,37 @@ describe("a marker nobody can look at", () => {
       expect(() => assertVaultNotFrozen(vault)).not.toThrow();
       chmodSync(folder, 0o000);
       try {
-        expect(() => assertVaultNotFrozen(vault)).toThrow(VaultFrozenError);
-        expect(() => assertVaultNotFrozen(vault)).toThrow(/cannot be examined .*EACCES.*readable/);
+        const refused = refusal();
+        expect(refused.message).toMatch(/cannot be examined .*EACCES.*readable/);
+        // Unfreezing fails there too: the doctor names the place.
+        expect(refused.next_command).toBe("o2b brain doctor");
       } finally {
         chmodSync(folder, 0o755);
       }
       // A brain nobody froze writes again as soon as the folder can be read.
       expect(() => assertVaultNotFrozen(vault)).not.toThrow();
+    },
+  );
+
+  test.skipIf(CHMOD_CANNOT_DENY)(
+    "a link to a marker in a folder that cannot be entered is no broken link",
+    () => {
+      writeMarker("kept elsewhere");
+      const path = frozenMarkerPath(vault);
+      const folder = join(vault, "kept");
+      mkdirSync(folder);
+      renameSync(path, join(folder, "frozen.json"));
+      symlinkSync(join(folder, "frozen.json"), path);
+      chmodSync(folder, 0o000);
+      try {
+        const refused = refusal();
+        expect(refused.message).toMatch(/cannot be examined .*EACCES.*readable/);
+        expect(refused.message).not.toContain("removes the link");
+        expect(refused.next_command).toBe("o2b brain doctor");
+      } finally {
+        chmodSync(folder, 0o755);
+      }
+      expect(readFreezeMarker(vault)?.reason).toBe("kept elsewhere");
     },
   );
 

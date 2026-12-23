@@ -1,3 +1,6 @@
+import { withTopicPass } from "../../helpers/topic-operations.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 import { shellWord } from "../../../src/core/shell-quote.ts";
 /**
@@ -12,12 +15,11 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { dream } from "../../helpers/dream.ts";
-import { withTopicPass } from "../../../src/core/topics/dream-topic-step.ts";
 import { dreamQueueOn } from "../../../src/core/dream/queue/queue.ts";
 import { withModelWork } from "../../../src/core/dream/queue/pass.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import * as appender from "../../../src/core/store/appender.ts";
-import { appendRecord } from "../../../src/core/store/appender.ts";
+import { appendRecord, type AppendInput } from "../../../src/core/store/appender.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import { answerClosedQuestions } from "../../helpers/closed-answers.ts";
 import {
@@ -48,23 +50,33 @@ afterEach(() => env.cleanup());
 
 const DAY_MS = 86_400_000;
 
-/** A note of project `o2b` in `session`, written at `at`. */
-function seedNote(on: StoreHandle, text: string, session: string, at: number): void {
-  appendRecord(
-    on,
-    {
-      partition: "shared",
-      stream: "log",
-      kind: "log-event",
-      agent: "agent-1",
-      body: {
-        timestamp: new Date(at).toISOString(),
-        event_type: "note",
-        body: { text, project: "o2b", session },
-      },
+/** A log event of project `o2b` in `session`, dated `at`. */
+function eventInput(
+  type: string,
+  said: Record<string, string>,
+  session: string,
+  at: number,
+): AppendInput {
+  return {
+    partition: "shared",
+    stream: "log",
+    kind: "log-event",
+    agent: "agent-1",
+    body: {
+      timestamp: new Date(at).toISOString(),
+      event_type: type,
+      body: { ...said, project: "o2b", session },
     },
-    { now: () => at },
-  );
+  };
+}
+
+/** A decision whose choice is `chosen`. */
+const decisionInput = (chosen: string, session: string, at: number): AppendInput =>
+  eventInput("decision-record", { chosen }, session, at);
+
+/** A note, written at `at`. */
+function seedNote(on: StoreHandle, text: string, session: string, at: number): void {
+  appendRecord(on, eventInput("note", { text }, session, at), { now: () => at });
 }
 
 /**
@@ -121,7 +133,7 @@ describe("topic planning in a dream pass", () => {
       configPath: defaultConfigPath(),
     });
     const pass = {
-      queue: dreamQueueOn(store, { vault: null, writer: "test" }),
+      queue: dreamQueueOn(store, { place: testPlace(), vault: null, writer: "test" }),
       produced: 0,
       applied: 0,
       abstained: 0,
@@ -130,9 +142,10 @@ describe("topic planning in a dream pass", () => {
     const out = withTopicPass(
       stub,
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       },
       undefined,
       pass,
@@ -207,20 +220,23 @@ describe("topic planning in a dream pass", () => {
     // every record says joins nothing): each topic's assigns are one
     // batch, and the second topic's batch fails.
     // Session `s<k>` writes on the k-th of the three days before now, the
-    // days in order: every theme has notes of three sessions on three days.
+    // days in order: every theme has records of three sessions on three
+    // days. They are decisions, which count toward a topic as notes do and
+    // are asked no question of their own, so the queue is synced less.
     const n = 16;
     const today = Date.now();
     for (const k of [0, 1, 2]) {
+      // One append per day: every append is synced to the disk.
+      const at = today - (2 - k) * DAY_MS;
+      const inputs = [];
       for (let i = k; i < n; i += 3) {
-        seedNote(
-          store,
-          `Notes alpha${i >> 3} bravo${i >> 3} delta${i >> 3}`,
-          `s${k}`,
-          today - (2 - k) * DAY_MS + i,
+        inputs.push(
+          decisionInput(`Chose alpha${i >> 3} bravo${i >> 3} delta${i >> 3}`, `s${k}`, at + i),
         );
       }
+      appender.appendRecords(store, inputs, { now: () => at });
     }
-    dream(vault, { platformDirsEnv: processDirsEnv(), configPath: defaultConfigPath() }); // the claim's wait
+    // The answers claim the dream owner role themselves, settled.
     answerClosedQuestions(store);
     let assignBatches = 0;
     const real = appender.appendRecords;
@@ -261,10 +277,11 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       safeguard: expired,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(out.topics).toBeUndefined();
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
@@ -291,10 +308,11 @@ describe("topic planning in a dream pass", () => {
       },
     };
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       safeguard: expiring,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(asked).toBe(2);
     expect(out.topics?.report.status).toBe("deferred");
@@ -332,9 +350,10 @@ describe("topic planning in a dream pass", () => {
     expect(stub.changed).not.toBe(true);
     // A kept note's verdict is a write of its own: the note is settled.
     const out = withTopicPass(stub, {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
-      configPath: defaultConfigPath(),
+      place: testPlace(defaultConfigPath()),
     });
     expect(out.topics?.report.status).toBe("planned");
     const records = readPartition(join(env.root, "shared")).flatMap((s) => s.records);
@@ -362,10 +381,11 @@ describe("topic planning in a dream pass", () => {
         configPath: defaultConfigPath(),
       }),
       {
+        operations: testDreamOperations,
         policy: testRulePolicy,
         now: later,
         platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       },
     );
     const report = out.topics?.report;

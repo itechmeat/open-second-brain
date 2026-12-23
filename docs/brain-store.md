@@ -2390,12 +2390,15 @@ So is a backed-up file outside `Brain/`, such as a key, that was changed or made
 again since the switch, before its backup replaces it, and a file of `Brain/`
 that no import carries (an accepted skill, `_brain.yaml`, a sync conflict copy)
 and an older machine changed. The MCP token map of the machine goes back into
-the vault, so a token revoked since the switch stays revoked; when the vault's
-map changed too, the machine's is set aside and named (`device_tokens_aside`).
+the vault, so a token revoked since the switch stays revoked. When the vault's
+map changed too, the vault's map counts again and the machine's is set aside and
+named (`device_tokens_aside`): revoke again each token you revoked on this
+machine since the switch.
 When the place of a
 backed-up file in the vault is reached through a link, no backed-up file is
 put back and the rollback stops with the path: replace the link with a plain
-folder or file, then roll back again. A damaged snapshot archive is kept as
+folder or file, then roll back again. A snapshot archive that is damaged, or is
+not the one the backup manifest names by its hash, is kept as
 `<name>.damaged` and a copy of it is used. When the record of a removal of
 the legacy tree is there and cannot be read, the rollback refuses, names the
 file and says what to do with it: rename it, never delete it, since it may

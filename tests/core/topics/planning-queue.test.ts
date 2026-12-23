@@ -5,6 +5,12 @@
  * writes, once", "Topic judgment and topic planning run on the dream
  * owner's device", task 5.1).
  */
+import {
+  readTopicQuestionState,
+  produceTopicQuestions,
+  runTopicPlanning,
+  testTopicOperations,
+} from "../../helpers/topic-operations.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { join } from "node:path";
 
@@ -15,11 +21,9 @@ import {
   TOPIC_MILESTONE_KIND,
   TOPIC_QUESTION_KIND,
 } from "../../../src/core/topics/constants.ts";
-import { readTopicQuestionState } from "../../../src/core/topics/decide-operations.ts";
-import { produceTopicQuestions } from "../../../src/core/topics/decide-produce.ts";
 import { readTopicReview } from "../../../src/core/topics/review.ts";
+import { topicReview } from "../../helpers/topic-review.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
-import { runTopicPlanning } from "../../../src/core/topics/planning.ts";
 import { takeDreamOwner } from "../../../src/core/dream/owner/owner.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import * as dreamQueue from "../../../src/core/dream/queue/queue.ts";
@@ -27,7 +31,7 @@ import {
   claimSettled as claimViewSettled,
   claimViewWriter,
   readViewWriter,
-} from "../../../src/core/view/writer.ts";
+} from "../../helpers/view-writer.ts";
 import {
   claimDreamOwner,
   claimSettled,
@@ -79,7 +83,7 @@ describe("accepted answers become today's writes", () => {
       "topic_route:enforce",
       fake((id) => (id.startsWith("route_") ? "T1" : undefined)),
     );
-    const mark = spyOn(dreamQueue, "markAppliedByPlanning").mockImplementation(() => {
+    const mark = spyOn(testTopicOperations, "markAppliedByPlanning").mockImplementation(() => {
       throw new Error("queue write failed");
     });
     let report;
@@ -333,11 +337,15 @@ describe("standing verdicts", () => {
       fake((id) => (id.startsWith("pair_") ? "same" : undefined)),
     );
     plan(f);
-    const read = readTopicReview(f.still(), f.configPath);
+    const read = readTopicReview(f.still(), f.configPath, topicReview);
     expect(read?.review.merges.map((m) => [m.topics, m.judged])).toEqual([[[a, b], "same"]]);
     const viaTool = await runTopicAction(
       { action: "review" },
-      { configPath: f.configPath, now: f.still },
+      {
+        reviewOperations: topicReview,
+        configPath: f.configPath,
+        now: f.still,
+      },
     );
     expect(JSON.stringify(viaTool)).toContain('"judged":"same"');
   });
@@ -367,7 +375,7 @@ describe("who plans", () => {
     const before = records(TOPIC_ASSIGN_KIND).length;
     const real = dreamQueue.readDreamWork;
     let taken = false;
-    const spy = spyOn(dreamQueue, "readDreamWork").mockImplementation((...args) => {
+    const spy = spyOn(testTopicOperations, "readDreamWork").mockImplementation((...args) => {
       if (!taken) {
         taken = true;
         takeDreamOwner(openStore({ root: f.a.root, device: "dev-b" }), "codex", {

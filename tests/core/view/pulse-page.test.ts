@@ -85,7 +85,7 @@ import type { StoreRecord } from "../../../src/core/store/envelope.ts";
 import { passPulsePage } from "../../../src/core/view/pulse-page.ts";
 import { runViewPass, type ViewPassOptions } from "../../../src/core/view/render.ts";
 import { resolveViewTarget } from "../../../src/core/config.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { withDeviceId } from "../../helpers/device-id.ts";
 import { runCli } from "../../helpers/run-cli.ts";
@@ -110,7 +110,7 @@ import { snapshotOfRecords } from "../pulse/fixtures/board-store.ts";
 import { withChangeText } from "../pulse/fixtures/change-text.ts";
 import { repoProject } from "../pulse/fixtures/project.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../src/core/maintenance/pulse-operations.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -137,6 +137,7 @@ function pass(options: Partial<ViewPassOptions> = {}): ReturnType<typeof runView
   return runViewPass(handle, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: view,
     vault: null,
     agent: "t",
@@ -710,6 +711,7 @@ function defaultPass(vault: string, vaultConfig: string): ReturnType<typeof runV
   return runViewPass(handle, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,

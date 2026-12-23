@@ -4,7 +4,7 @@ Read `docs/module-conventions.md`, `docs/module-graduation.md`, then `proposal.m
 
 ## Rules
 
-1. The base is `search-door` with `view-edit-guards`. `$T` is a temporary folder of your own; remove it at the end.
+1. The base is `topics-door`, which holds `dream-door`, `search-door` and `view-edit-guards`. The slices were written on `search-door`; section 8 puts them on the present base. `$T` is a temporary folder of your own; remove it at the end.
 2. Tests use temporary vaults and stores from `tests/helpers/`, never the machine's configuration, vault or store.
 3. Test first: see it fail for the reason it names, then write the code.
 4. No file moves, no shim, no edit of a file under `boundaries/` or `tests/contract/snapshots/` by hand.
@@ -102,4 +102,17 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 7.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [x] 7.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [x] 7.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate human-view-door --strict`.
-- [ ] 7.7 Archive the change after `rules-light-door`, `notes-module`, `portability-module` and `search-door`, which add and modify the capability this change modifies.
+
+## 8. On top of the dream and the topics
+
+- [x] 8.1 Merge the branch that declares `core/dream` and `core/topics` and holds the corrections of the pages and the edits made since. Keep both sides of every conflict; where the two contradict, the accepted capability `view-edit-authority` decides (design Decision 10).
+- [x] 8.2 The view imports neither module past its door. Add the groups `fold`, `pages`, `show` and `viewWriter` to the topics handle, and the ports `ViewTopicOperations`, `ViewTopicPageOperations` and `ViewWriterRole` to the view; each caller opens the groups itself.
+- [x] 8.3 Refuse each new member by name, with a row in `missing-operation.test.ts`. Give the doctor the reads of the writer role from its callers.
+- [x] 8.4 `VIEW_STATE_DIR` joins the names of the `core/paths` door; a test holds the copy of the topics to it.
+- [x] 8.5 Trace the routes again, compare with `origin/main` and lower the pins.
+- [ ] 8.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door` and `topics-door`, which add and modify the capabilities this change modifies.
+
+## What waits for another module
+
+- The edges to the task board, the pulse board, store migration and the doctor end with the declarations of those modules (design Decision 7).
+- The board and the pulse board need the folds of topics too. The groups `fold`, `pages` and `viewWriter` exist from here on; what they need beyond them is added in their own changes.

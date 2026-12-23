@@ -40,11 +40,14 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
     }
   }
 
+  const { openTopics } = await import("../../../core/topics/index.ts");
+  const viewWriterRole = vault === null ? await openTopics().viewWriter() : undefined;
   let result;
   try {
     result = bootstrapBrain(vault, {
       force: Boolean(flags["force"]),
       configPath: config,
+      ...(viewWriterRole !== undefined ? { viewWriterRole } : {}),
       starter: Boolean(flags["starter"]),
       ...(primaryAgent !== undefined ? { primaryAgent } : {}),
       ...(starterPath !== undefined ? { starterPath } : {}),

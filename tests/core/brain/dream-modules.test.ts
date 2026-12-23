@@ -5,6 +5,7 @@
  * these cases exercise each module in isolation.
  */
 
+import { readWindowEvidence, scanBrain } from "../../helpers/dream-operations.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +19,7 @@ import {
 import { buildReconcileOutcomes } from "../../../src/core/dream/reconcile-outcomes.ts";
 import { emptyPlan, filterWithinWindow } from "../../../src/core/dream/dream-plan.ts";
 import { scanApplyEvidence } from "../../../src/core/dream/dream-refresh.ts";
-import { createWindowContext, readWindowEvidence } from "../../../src/core/dream/replay/window.ts";
-import { scanBrain } from "../../../src/core/dream/dream-scan.ts";
+import { createWindowContext } from "../../../src/core/dream/replay/window.ts";
 import { DEFAULT_BRAIN_CONFIG } from "../../../src/core/brain/policy/config-exports.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { bootstrapBrain } from "../../../src/core/install/init.ts";

@@ -68,7 +68,7 @@ import {
 } from "../core/view/fixtures/auto-env.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
-import { PULSE_PAGE_PORTS, VIEW_PORTS, VIEW_RULES } from "../helpers/view-ports.ts";
+import { PULSE_PAGE_PORTS, VIEW_PORTS, VIEW_RULES, VIEW_TOPICS } from "../helpers/view-ports.ts";
 import { deviceHookAuditDir } from "../../hooks/lib/device-audit-dir.ts";
 
 const mkTemp = tempDirs();
@@ -154,6 +154,7 @@ function settleClaim(store: StoreHandle): void {
   const result = runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules: VIEW_RULES,
+    topics: VIEW_TOPICS,
     target: null,
     vault: null,
     agent: "t",

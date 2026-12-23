@@ -27,12 +27,12 @@ import { newUlid } from "../../../src/core/store/ulid.ts";
 import { isBoardFamilyPath } from "../../../src/core/board/board-names.ts";
 import { VIEW_DEFAULT_DIR } from "../../../src/core/view/constants.ts";
 import { runViewPass } from "../../../src/core/view/render.ts";
-import { claimViewWriter } from "../../../src/core/view/writer.ts";
+import { claimViewWriter } from "../../helpers/view-writer.ts";
 import { item, quote } from "../board/fixtures/intake.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { seedSetting, seedTopicRecord } from "./fixtures/seed.ts";
 import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
-import { VIEW_RULES } from "../../helpers/view-ports.ts";
+import { VIEW_RULES, VIEW_TOPICS } from "../../helpers/view-ports.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..", "..");
 const SRC = join(ROOT, "src");
@@ -136,6 +136,7 @@ function rendered(prefix: string, atRoot: boolean): { e: StoreEnv; written: stri
     runViewPass(store, {
       pulse: PULSE_VIEW_OPERATIONS,
       rules: VIEW_RULES,
+      topics: VIEW_TOPICS,
       target: view,
       vault: null,
       agent: "t",

@@ -202,6 +202,8 @@ export type SnapshotDoctorPass = (
     readonly now: Date;
     readonly dbPath?: string;
     readonly withholdsPrivate?: boolean;
+    /** The operations the snapshot resolved its index with. */
+    readonly searchOperations: SearchConfigOperations;
   },
 ) => SnapshotDoctorResult;
 
@@ -335,6 +337,7 @@ async function buildOperatorSnapshotBody(
     // tier-drift) are included rather than silently skipped.
     const doctor = opts.doctorPass(vault, {
       now,
+      searchOperations: opts.searchOperations,
       ...(searchDbPath !== null ? { dbPath: searchDbPath } : {}),
       ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
     });
@@ -349,7 +352,8 @@ async function buildOperatorSnapshotBody(
     if (verdict !== undefined && verdict !== "clean") {
       problem("semantic-health", `semantic-health verdict: ${verdict}`);
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof MissingOperationError) throw e;
     // A failed probe must degrade the snapshot, never read as all-clear.
     problem("doctor-errors", "doctor probe failed to run");
   }

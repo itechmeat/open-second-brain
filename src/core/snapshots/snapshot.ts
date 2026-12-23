@@ -91,6 +91,7 @@ import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from "node:ch
 import { randomBytes } from "node:crypto";
 import { gunzipSync, gzipSync } from "node:zlib";
 import {
+  chmodSync,
   closeSync,
   cpSync,
   existsSync,
@@ -793,9 +794,8 @@ export function tarPathArg(path: string, platform: NodeJS.Platform = process.pla
  * directory this walk could not read would be archived EMPTY, and bsdtar
  * (macOS, Windows `tar.exe`) reports success for that - a recovery point
  * silently missing data. An entry that vanished mid-walk (ENOENT) is left
- * out, and noted in `notes` unless its name is a lock's or an atomic write's:
- * a page renamed meanwhile is in the tree under a name this listing may not
- * have. Any other error is thrown as a {@link BrainSnapshotError} naming the
+ * out, and noted in `notes` unless its name is an atomic write's: a page
+ * renamed meanwhile is in the tree under a name this listing may not have. Any other error is thrown as a {@link BrainSnapshotError} naming the
  * path.
  */
 export function sortedMembers(
@@ -807,7 +807,7 @@ export function sortedMembers(
   const abs = Buffer.concat([Buffer.from(vault), SLASH, rel]);
   const name = memberName(rel);
   const vanished = (): Buffer[] => {
-    if (!isAtomicWriteTemp(name) && !name.endsWith(".lock")) notes?.vanished.push(rel);
+    if (!isAtomicWriteTemp(name)) notes?.vanished.push(rel);
     return [];
   };
   let entries: Buffer[];
@@ -822,7 +822,9 @@ export function sortedMembers(
     // Any answer but content leaves it out, `vanished` included: an entry
     // gone between this `lstat` and the classifier's read is not in the tree.
     const unread = (): unknown => notes?.locks.add(rel.toString("hex"));
-    if (productTransientKind(abs, name, stat, beside, unread) !== null) return [];
+    const kind = productTransientKind(abs, name, stat, beside, unread);
+    if (kind === "vanished") return vanished();
+    if (kind !== null) return [];
     if (!stat.isDirectory()) {
       // An empty `<target>.lock` the rule above does not know: archived, and
       // remembered, because a lock helper's file looks like this between its
@@ -882,7 +884,11 @@ function snapshotVanishedTolerable(
   return vanished.length > 0 && vanished.every((m) => locks.has(m.toString("hex")));
 }
 
-/** How many times a snapshot lists the tree when entries vanished under it. */
+/**
+ * How many listings of a snapshot may meet a vanished entry, and, counted
+ * apart, how many of its archive runs may miss a member: locks released
+ * while the tree is listed leave the archive its own attempts.
+ */
 const SNAPSHOT_VANISHED_ATTEMPTS = 3;
 
 /** The members of `members` no longer on disk (`lstat` finds nothing). */
@@ -1055,16 +1061,21 @@ export function createSnapshot(
     // words: when every member that vanished was a lock's transient form
     // (`snapshotVanishedTolerable`), the tree is listed again and archived
     // again; anything else that vanished fails the snapshot.
-    for (let attempt = 1; ; attempt++) {
+    let unsettled = 0;
+    let archiveRun = 1;
+    for (;;) {
       const notes: WalkNotes = { locks: new Set(), vanished: [] };
       const members = listTop().flatMap((e) =>
         sortedMembers(vault, Buffer.concat([Buffer.from(`${BRAIN_ROOT_REL}/`), e]), runId, notes),
       );
-      const [gone] = notes.vanished;
+      if (notes.vanished.length > 0 && (unsettled += 1) < SNAPSHOT_VANISHED_ATTEMPTS) continue;
+      // Locks come and go for as long as writers work: a name that ends as
+      // theirs never fails the snapshot, once the tree was listed again for a
+      // content file of that name that was only renamed.
+      const gone = notes.vanished.find((rel) => !memberName(rel).endsWith(".lock"));
       if (gone !== undefined) {
-        if (attempt < SNAPSHOT_VANISHED_ATTEMPTS) continue;
         throw new BrainSnapshotError(
-          `${gone.toString()} vanished while Brain/ was listed, each of ${attempt} times, so the ` +
+          `${gone.toString()} vanished while Brain/ was listed, each of ${unsettled} times, so the ` +
             "archive could miss a file that was only renamed; run it again once sync is quiet",
           runId,
         );
@@ -1081,8 +1092,10 @@ export function createSnapshot(
       } catch (err) {
         const vanished = vanishedMembers(vault, members);
         const retry =
-          attempt < SNAPSHOT_VANISHED_ATTEMPTS && snapshotVanishedTolerable(vanished, notes.locks);
+          archiveRun < SNAPSHOT_VANISHED_ATTEMPTS &&
+          snapshotVanishedTolerable(vanished, notes.locks);
         if (!retry) throw err;
+        archiveRun += 1;
       }
     }
     compressInto({ kind: "file", path: tarPath }, outPath, tools, runId);
@@ -1593,6 +1606,8 @@ function compressInto(
   // never ends in the archive suffix, so nothing lists it.
   const partial = `${outPath}${PARTIAL_ARCHIVE_INFIX}${process.pid}-${randomBytes(4).toString("hex")}`;
   try {
+    // zstd gives its output the mode of its input.
+    chmodSync(payload.path, ARCHIVE_MODE);
     if (tools.zstd) {
       runCompressor("zstd", ["-19", "-q", "-o", partial, payload.path], runId);
     } else {
@@ -1627,6 +1642,12 @@ function discardPartial(partial: string): void {
     );
   }
 }
+
+/**
+ * An archive holds every file of `Brain/`, a private one among them, so it
+ * is private from its first byte.
+ */
+const ARCHIVE_MODE = 0o600;
 
 /** Infix of a partial archive's name: `<archive>.partial-<pid>-<hex>`. */
 const PARTIAL_ARCHIVE_INFIX = ".partial-";
@@ -1750,7 +1771,7 @@ const GZIP_MEMBER_INPUT_BYTES = 8 * 1024 * 1024;
 function gzipFileExclusive(source: string, outPath: string, runId: string): void {
   let out: number;
   try {
-    out = openSync(outPath, "wx");
+    out = openSync(outPath, "wx", ARCHIVE_MODE);
   } catch (err) {
     throw new BrainSnapshotError(
       `failed to write ${outPath}: ${(err as Error).message ?? String(err)}`,

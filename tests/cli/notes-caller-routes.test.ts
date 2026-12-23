@@ -45,6 +45,8 @@ interface Route {
   readonly base: number;
   /** What the JSON answer holds; absent for a command that answers in text. */
   readonly answer?: Record<string, unknown>;
+  /** What the output says, for a command that answers in text or refuses. */
+  readonly says?: string;
   /** The exit code of the command on the fixture, when it is not zero. */
   readonly exitCode?: number;
   /** Writes what the command needs into the fixture and answers the arguments to add. */
@@ -144,14 +146,14 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["digest", "--json"],
     opens: true,
-    pin: 570,
+    pin: 546,
     base: 584,
     answer: { schema_version: 1 },
   },
   {
     args: ["summary", "--skip-dream", "--json"],
     opens: true,
-    pin: 1003,
+    pin: 960,
     base: 1088,
     answer: { ok: true },
   },
@@ -188,21 +190,22 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["health"],
     opens: true,
-    pin: 958,
+    pin: 951,
     base: 1038,
     exitCode: 1,
+    says: "[ERROR]",
   },
   {
     args: ["status", "--json"],
     opens: true,
-    pin: 1038,
+    pin: 1033,
     base: 1114,
     answer: {},
   },
   {
     args: ["trigger", "scan", "--json"],
     opens: true,
-    pin: 966,
+    pin: 959,
     base: 1046,
     answer: {},
   },
@@ -211,28 +214,33 @@ const ROUTES: ReadonlyArray<Route> = [
     // The fixture holds a page the graph refuses, so the live view stops before it serves.
     exitCode: 1,
     opens: true,
-    pin: 1034,
+    pin: 994,
     base: 1119,
+    says: "could not be parsed, so the graph would be incomplete",
   },
   {
     args: ["validate", "--paths", "Notes/route-pin.md", "--json"],
     opens: true,
     pin: 374,
     base: 382,
-    answer: {},
+    answer: {
+      ok: false,
+      selected: 1,
+      findings: [{ severity: "error", page: "Notes/route-pin.md" }],
+    },
     exitCode: 1,
   },
   {
     args: ["vitals", "--json"],
     opens: false,
-    pin: 926,
+    pin: 904,
     base: 1015,
     answer: {},
   },
   {
     args: ["inbox-drain", "--json"],
     opens: true,
-    pin: 542,
+    pin: 527,
     base: 549,
     answer: {},
   },
@@ -262,7 +270,7 @@ const ROUTES: ReadonlyArray<Route> = [
     // Without a payload the event is unknown: the capture still takes its operations.
     args: ["session-hook", "--json"],
     opens: true,
-    pin: 593,
+    pin: 592,
     base: 743,
     answer: { ok: true, event: "unknown" },
   },
@@ -334,6 +342,7 @@ describe("the commands that hand notes operations to other modules", () => {
       const trace = traceCliRoute(args, envFor(f), f.root, ROUTE_NOW_ISO);
       expect(trace.exitCode).toBe(route.exitCode ?? 0);
       if (route.answer !== undefined) expect(JSON.parse(trace.stdout)).toMatchObject(route.answer);
+      if (route.says !== undefined) expect(trace.stdout + trace.stderr).toContain(route.says);
       console.log(
         `brain ${route.args.join(" ")}: ${trace.files.length} files (before ${route.base})`,
       );

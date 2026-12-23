@@ -27,6 +27,7 @@ import {
   resolveVault,
   resolveViewTarget,
 } from "../core/config.ts";
+import { MigrationInProgressError } from "../core/migration-gate.ts";
 import { PartitionUnavailableError } from "../core/store/appender.ts";
 import { StoreOpenError, openStore, type StoreHandle } from "../core/store/store-open.ts";
 import {
@@ -35,7 +36,6 @@ import {
 } from "../core/store/store-paths.ts";
 import type { RequestResult, ViewPassReport } from "../core/view/index.ts";
 import { ViewTargetError } from "../core/paths/index.ts";
-import { pendingTarget } from "../core/topics/writer-state.ts";
 import { CliError, parseFlags } from "./argparse.ts";
 import { sortedReplacer } from "./helpers.ts";
 
@@ -129,14 +129,10 @@ async function cmdWriter(argv: ReadonlyArray<string>): Promise<number> {
   const configPath = flags["config"] as string | undefined;
   const json = flags["json"] === true;
   const store = openConfiguredStore(configPath);
-  const { readViewWriter, requestViewWriter } = await (
-    await import("../core/view/index.ts")
-  )
-    .openView()
-    .writer();
+  const role = await (await import("../core/topics/index.ts")).openTopics().viewWriter();
   if (flags["here"] !== true) {
-    const state = readViewWriter(store);
-    const pending = pendingTarget(state);
+    const state = role.readViewWriter(store);
+    const pending = role.pendingTarget(state);
     if (json) {
       writeJson({ ok: true, writer: state.writer, pending, device: store.device });
       return VIEW_EXIT.ok;
@@ -151,7 +147,9 @@ async function cmdWriter(argv: ReadonlyArray<string>): Promise<number> {
     );
     return VIEW_EXIT.ok;
   }
+  const { requestViewWriter } = await (await import("../core/view/index.ts")).openView().writer();
   const result = requestViewWriter(store, {
+    role,
     agent: resolveAgentName(configPath),
     force: flags["force"] === true,
   });
@@ -200,10 +198,16 @@ async function cmdRender(argv: ReadonlyArray<string>): Promise<number> {
   const vault = resolveVault(configPath);
   const target = resolveViewTarget(store.root, configPath, vault);
   const rules = await (await import("../core/rules/index.ts")).openRules().personRules();
+  const topics = await (
+    await import("../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("fold", "pages", "viewWriter");
   const { runViewPass } = await (await import("../core/view/index.ts")).openView().pass();
   const report = runViewPass(store, {
     pulse: PULSE_VIEW_OPERATIONS,
     rules,
+    topics,
     target: target?.dir ?? null,
     ...(target !== null ? { targetOrigin: target.origin } : {}),
     vault,
@@ -322,9 +326,14 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
   )
     .openView()
     .accept();
+  const topics = await (
+    await import("../core/topics/index.ts")
+  )
+    .openTopics()
+    .groups("pages", "viewWriter");
   const id = flags["apply"] as string | undefined;
   if (id === undefined) {
-    const found = keptLargeEdit(store, page);
+    const found = keptLargeEdit(store, page, topics);
     if (!isLargeEdit(found)) {
       if (json) writeJson({ ok: false, page, reason: found.reason });
       else process.stderr.write(`error: ${found.reason}\n`);
@@ -346,12 +355,14 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
   const vault = resolveVault(configPath);
   let applied: ReturnType<typeof applyLargeEdit>;
   try {
-    applied = applyLargeEdit(store, page, id, {
+    applied = applyLargeEdit(store, page, id, topics, {
       agent: resolveAgentName(configPath),
       vault: vault ?? null,
       ...(configPath !== undefined ? { configPath } : {}),
     });
   } catch (err) {
+    // The dispatcher answers a migration in progress, as for a render.
+    if (err instanceof MigrationInProgressError) throw err;
     if (!(err instanceof Error) || isViewFailure(err)) throw err;
     if (json) writeJson({ ok: false, page, reason: err.message });
     else process.stderr.write(`error: ${err.message}\n`);

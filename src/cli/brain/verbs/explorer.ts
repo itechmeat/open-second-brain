@@ -158,7 +158,6 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
   if (!/^\d+$/.test(portRaw) || !Number.isFinite(port) || port < 1 || port > 65535)
     return fail(`invalid --port value: ${portRaw}`);
 
-  const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
   let server: LiveServerHandle;
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
@@ -184,11 +183,10 @@ export async function cmdBrainExplorer(argv: string[]): Promise<number> {
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
             readIndexStamp: attestationIndexStampReader(processDirsEnv()),
-            searchOperations,
           },
           defaultConfigPath(),
         ),
-      searchOperations,
+      searchOperations: () => searchConfigOperations(config ?? defaultConfigPath()),
     });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);

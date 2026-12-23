@@ -7,11 +7,25 @@
  */
 import { describe, expect, test } from "bun:test";
 
-import {
-  isTopicEditRefusal,
-  topicAddition,
-  topicCorrection,
-} from "../../../src/core/view/topic-edits.ts";
+import { isTopicEditRefusal } from "../../../src/core/view/topic-edits.ts";
+import * as viewTopicEdits from "../../../src/core/view/topic-edits.ts";
+import { VIEW_TOPICS } from "../../helpers/view-ports.ts";
+
+// The functions of the view with the operations of the topics as production fills them.
+function topicAddition(
+  anchor: string | null,
+  line: string,
+): ReturnType<typeof viewTopicEdits.topicAddition> {
+  return viewTopicEdits.topicAddition(anchor, line, VIEW_TOPICS);
+}
+
+function topicCorrection(
+  key: string,
+  before: string,
+  after: string | null,
+): ReturnType<typeof viewTopicEdits.topicCorrection> {
+  return viewTopicEdits.topicCorrection(key, before, after, VIEW_TOPICS);
+}
 
 const ID = "01KA0000000000000000000000";
 const key = (rest: string) => `t:${ID}:${rest}`;

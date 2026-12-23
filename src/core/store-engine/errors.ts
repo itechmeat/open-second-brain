@@ -54,7 +54,16 @@ export class LinkedVaultStoreFolderError extends StoreOpenError {
  * read, would damage a store a newer release keeps.
  */
 export class StoreFormatError extends StoreOpenError {
-  constructor(path: string, format: unknown) {
+  constructor(
+    /** The identity file. */
+    readonly path: string,
+    format: unknown,
+    /**
+     * The store id the file names, `null` when it names no valid one: what a
+     * reader needs to find this machine's state of a store it does not open.
+     */
+    readonly storeId: string | null,
+  ) {
     super(
       `${path} names store format ${JSON.stringify(format)}, which this release does not know ` +
         `(it knows format ${STORE_FORMAT_VERSION}), so the store is not opened and nothing was ` +

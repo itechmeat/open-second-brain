@@ -77,7 +77,7 @@ import "../core/install/adapters/opencode.ts";
 import "../core/install/adapters/pi.ts";
 
 import { runUpdate, type UpdateResult, type UpdateTargetResult } from "../core/install/update.ts";
-import { storeMigrationHost } from "./store-migration-host.ts";
+import { storeMigrationHost, viewWriterRole } from "./store-migration-host.ts";
 import { buildInstallEnv } from "../core/install/env.ts";
 import {
   describeUpdateStoreMigration,
@@ -328,7 +328,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   });
 
   const storeMigration = updateStoreMigration(env.vault, {
-    host: storeMigrationHost(),
+    host: storeMigrationHost(await viewWriterRole()),
     configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"]!,
     skip: args.skipStoreMigration,
     dryRun: args.dryRun,
