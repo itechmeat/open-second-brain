@@ -34,12 +34,12 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   const { config, vault } = brainVerbContext(flags, { vault: "optional" });
 
   let snapshot;
-  const { attestationIndexStampReader } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .stamp();
   try {
+    const { attestationIndexStampReader } = await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .stamp();
     const policy = { ...(await openRulePolicy()), ...(await doctorReadOperations()) };
     const searchOperations = await searchConfigOperations(config);
     snapshot = await buildOperatorSnapshot(vault, {

@@ -213,6 +213,25 @@ describe("importVaultGraph", () => {
     expect(readFileSync(page, "utf8")).toBe(`---\ntitle: Alpha\n---\n${body}\n\n- [[photo.png]]\n`);
   });
 
+  test("merge mode keeps an embed between mid-line tilde runs from repeating", () => {
+    const page = join(vault, "Notes", "Alpha.md");
+    mkdirSync(join(vault, "Notes"), { recursive: true });
+    const body = "Use ~~~ as a separator.\n![[photo.png]]\nEnd ~~~ here.";
+    writeFileSync(page, `---\ntitle: Alpha\n---\n${body}\n`);
+    const res = importVaultGraph(
+      vault,
+      { nodes: [{ ...GRAPH.nodes[0]!, links: ["photo.png"], relations: {} }] },
+      {
+        policy: testPortabilityPolicy,
+        platformDirsEnv: processDirsEnv(),
+        mode: "merge",
+        configPath: defaultConfigPath(),
+      },
+    );
+    expect(res.merged).toEqual(["Notes/Alpha.md"]);
+    expect(readFileSync(page, "utf8")).toBe(`---\ntitle: Alpha\n---\n${body}\n`);
+  });
+
   test("merge mode keeps an unrepresentable link target from repeating", () => {
     const page = join(vault, "Notes", "Alpha.md");
     mkdirSync(join(vault, "Notes"), { recursive: true });
@@ -266,6 +285,9 @@ describe("importVaultGraph", () => {
       "> ```\n> code\n> ```",
       "- ```js\n  code\nparagraph",
       "- > ~~~\n  > code\n  > ~~~",
+      "> ```\n> example",
+      "- ~~~\n  code",
+      "> - ~~~\n>   a\n>\n>   b",
       "> ~~~\n> a\n\n> ~~~\n> b\n> ~~~",
       "> - ~~~\n>   a\n>\n>   b\n>   ~~~",
       "    ~~~\n    indented code\n    ~~~",
@@ -293,7 +315,6 @@ describe("importVaultGraph", () => {
     for (const text of [
       "---\ntitle: Alpha\n---\n~~~\nexample",
       "---\ntitle: Alpha\n---\n```\n\t~~~\ncode",
-      "---\ntitle: Alpha\n---\n> - ~~~\n>   a\n>\n>   b",
     ]) {
       writeFileSync(page, text);
       const res = importVaultGraph(

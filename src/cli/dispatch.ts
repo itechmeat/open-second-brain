@@ -156,12 +156,12 @@ async function cmdStatus(argv: string[]): Promise<number> {
   // It is extra information: a fault reading it (a locked index or store
   // file) degrades to its error, never a crash of the config report.
   let store: Record<string, unknown>;
-  const { resolveSearchConfig, readStoreIndexSummary } = await (
-    await import("../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "storeFiles");
   try {
+    const { resolveSearchConfig, readStoreIndexSummary } = await (
+      await import("../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "storeFiles");
     store = buildStoreStatusBlock(
       {
         vault: statusVault(
@@ -696,7 +696,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         vault,
         config,
         cwd: process.cwd(),
-        searchOperations: await searchConfigOperations(defaultConfigPath()),
+        // The probes resolve `config`, so its needs decide what is composed.
+        searchOperations: await searchConfigOperations(config),
       });
     } catch (exc) {
       process.stderr.write(`error: doctor readiness failed: ${(exc as Error).message ?? exc}\n`);

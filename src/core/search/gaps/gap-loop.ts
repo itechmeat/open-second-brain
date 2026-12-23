@@ -29,6 +29,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
+import { MissingOperationError } from "../../paths/index.ts";
 import { brainGapTasksDir, BRAIN_GAP_TASKS_REL } from "../../brain/paths.ts";
 import { aggregateUnmetRecall } from "../query-demand.ts";
 import { summarizeRecallTelemetry } from "../recall-telemetry.ts";
@@ -527,7 +528,8 @@ export async function autoCloseRecalledGaps(
     try {
       // eslint-disable-next-line no-await-in-loop -- one recall per open task, sequential by design
       result = await retriever(task.topic, admitsGapCoverageRow);
-    } catch {
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
       kept.push(task.key);
       continue;
     }

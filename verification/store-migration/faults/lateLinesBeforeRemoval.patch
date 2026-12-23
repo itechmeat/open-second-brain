@@ -9,7 +9,7 @@
      if (resumed !== null)
        putBack(vault, resumed.archive, journal, catalogue, options.protectToOwner);
      return heldBackRefusal(
-@@ -1001,7 +1001,7 @@
+@@ -1006,7 +1006,7 @@
      identityOf: vault,
      ...(options.archiveImportHooks !== undefined ? { hooks: options.archiveImportHooks } : {}),
    });

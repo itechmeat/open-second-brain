@@ -204,14 +204,16 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     return usageError("--apply requires --repair");
   }
 
-  // One value for the whole run: the repair, its preview and the plain pass.
-  const searchOperations = await searchConfigOperations(config ?? defaultConfigPath());
-
-  const { attestationIndexStampReader, resolveSearchConfig } = await (
-    await import("../../../core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "stamp");
+  // One value for a whole pass: the repair and its preview, or the plain
+  // run. Each asks inside its `try`, so a failed load is its own answer.
+  const loadSearch = async () => ({
+    searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
+    ...(await (
+      await import("../../../core/search/index.ts")
+    )
+      .openSearch()
+      .groups("config", "stamp")),
+  });
   // Guarded repair mode (O2). Opt-in and dry-run by default; `--apply`
   // performs the fixes. `--strict` stays read-only, so it can never be
   // combined with an applying repair. Plain / `--strict` doctor below is
@@ -235,6 +237,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
     // appears while the prompt waits stays for the next run instead of
     // being written behind an approval it was never shown in.
     try {
+      const { attestationIndexStampReader, resolveSearchConfig, searchOperations } =
+        await loadSearch();
       let consent: RepairConsent | undefined;
       let approvedTargets: ReadonlyArray<string> | undefined;
       if (!dryRun) {
@@ -330,6 +334,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
 
   let result;
   try {
+    const { attestationIndexStampReader, resolveSearchConfig, searchOperations } =
+      await loadSearch();
     result = runDoctor(
       vault,
       {

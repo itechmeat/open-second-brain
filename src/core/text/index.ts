@@ -1,6 +1,6 @@
 export { normalizeCitationName, parseCitations } from "./citation-markers.ts";
 export type { CitationMarker, CitationParseResult, MalformedCitation } from "./citation-markers.ts";
-export { endsInsideOpenFence, fencedLineMask } from "./fenced-lines.ts";
+export { closedFencedSpans, endsInsideOpenFence, fencedLineMask } from "./fenced-lines.ts";
 export type { FrontmatterMap, FrontmatterValue } from "./frontmatter.ts";
 export { nearestName } from "./nearest-name.ts";
 export {

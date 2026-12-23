@@ -394,9 +394,10 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
   const brain = resolve(brainDirs(vault).brain);
   // Walk the link text from its folder without normalising away a climb
   // above `Brain/`: an out-and-back target is refused on rollback too.
+  // Managed files live directly under Brain/; a link below a folder is replaced.
   const linkDir = relative(brain, dirname(path));
-  if (linkDir === ".." || linkDir.startsWith(`..${sep}`)) return path;
-  const segments = linkDir === "" ? [] : linkDir.split(sep);
+  if (linkDir !== "") return path;
+  const segments: string[] = [];
   for (const part of linkTargetParts(recorded)) {
     if (part === "" || part === ".") continue;
     if (part === "..") {
@@ -404,6 +405,10 @@ function managedTarget(vault: string, file: UpgradeFilePlan): string {
       segments.pop();
     } else {
       segments.push(part);
+      // A link on the way moves the referent past the lexical walk.
+      if (lstatSync(join(brain, ...segments), { throwIfNoEntry: false })?.isSymbolicLink()) {
+        return path;
+      }
     }
   }
   if (segments.length === 0 || isSnapshotExcludedEntry(segments[0]!)) return path;

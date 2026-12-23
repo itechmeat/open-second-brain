@@ -836,7 +836,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -865,7 +864,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
         runDoctor(
           target,
           {
-            searchOperations,
             policy: testRulePolicy,
             protectToOwner: restrictToOwner,
             platformDirsEnv: processDirsEnv(),
@@ -891,7 +889,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -919,7 +916,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -958,7 +954,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),
@@ -984,7 +979,6 @@ describe("the process-local scope (withVerifiedOnce)", () => {
           runDoctor(
             target,
             {
-              searchOperations,
               policy: testRulePolicy,
               protectToOwner: restrictToOwner,
               platformDirsEnv: processDirsEnv(),

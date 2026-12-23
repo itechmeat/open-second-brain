@@ -72,13 +72,34 @@ export function fencedLineMask(lines: ReadonlyArray<string>): boolean[] {
   return mask;
 }
 
-/** `line` with every tab replaced by the spaces up to its next tab stop. */
-function expandTabs(line: string): string {
-  let out = "";
-  for (const ch of line) {
-    out += ch === "\t" ? " ".repeat(TAB_STOP - (out.length % TAB_STOP)) : ch;
+/** Opening fence with no indentation limit, for code spanning later lines of a list item. */
+const INDENTED_FENCE_RE = /^ *(`{3,}|~{3,})(.*)$/;
+
+/** A closing fence with the same indentation allowance as {@link INDENTED_FENCE_RE}. */
+const INDENTED_CLOSE_RE = /^ *(`{3,}|~{3,}) *$/;
+
+/** `raw` with tabs expanded to columns and the raw index of each expanded column. */
+function expandTabsWithMap(raw: string): {
+  readonly text: string;
+  readonly rawAt: ReadonlyArray<number>;
+} {
+  let text = "";
+  const rawAt: number[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i]!;
+    if (ch === "\t") {
+      const width = TAB_STOP - (text.length % TAB_STOP);
+      for (let j = 0; j < width; j++) {
+        text += " ";
+        rawAt.push(i);
+      }
+    } else {
+      text += ch;
+      rawAt.push(i);
+    }
   }
-  return out;
+  rawAt.push(raw.length);
+  return { text, rawAt };
 }
 
 /** A container a fence sits in: a blockquote, or a list item by its content column. */
@@ -89,10 +110,14 @@ interface OpenFence {
   readonly marker: string;
   /** The containers that hold the fence, outermost first. */
   readonly containers: ReadonlyArray<FenceContainer>;
+  /** Expanded-line offset of the opening run. */
+  readonly markerStart: number;
+  /** Whether a blockquote container is among them. */
+  readonly hasQuote: boolean;
 }
 
 /** The fence a line opens, after quote and list markers in any order, else null. */
-function openFence(line: string): OpenFence | null {
+function openFence(line: string, indented = false): OpenFence | null {
   let rest = line;
   const containers: FenceContainer[] = [];
   for (;;) {
@@ -102,32 +127,111 @@ function openFence(line: string): OpenFence | null {
     containers.push(quote === null ? prefix[0].length : "quote");
     rest = rest.slice(prefix[0].length);
   }
-  const opened = FENCE_RE.exec(rest);
+  const opened = (indented ? INDENTED_FENCE_RE : FENCE_RE).exec(rest);
   if (opened === null) return null;
   const marker = opened[1]!;
   if (marker[0] === "`" && opened[2]!.includes("`")) return null;
-  return { marker, containers };
+  return {
+    marker,
+    containers,
+    markerStart: line.length - rest.length + rest.indexOf(marker),
+    hasQuote: containers.includes("quote"),
+  };
 }
 
 /**
- * What `line` holds inside `containers`, or null when it leaves one of
- * them. A blank line stays inside a list item and ends a blockquote.
+ * What `line` holds inside `containers`, with how many leading characters
+ * the containers consumed, or null when it leaves one of them. A blank
+ * line stays inside a list item and ends a blockquote.
  */
-function insideContainers(line: string, containers: ReadonlyArray<FenceContainer>): string | null {
+function restInsideContainers(
+  line: string,
+  containers: ReadonlyArray<FenceContainer>,
+): { readonly rest: string; readonly consumed: number } | null {
   let rest = line;
+  let consumed = 0;
   for (const container of containers) {
     if (container === "quote") {
       const quote = QUOTE_PREFIX_RE.exec(rest);
       if (quote === null) return null;
       rest = rest.slice(quote[0].length);
+      consumed += quote[0].length;
     } else if (rest.trim() === "") {
+      consumed += rest.length;
       rest = "";
     } else {
       if (rest.slice(0, container).trim() !== "") return null;
       rest = rest.slice(container);
+      consumed += container;
     }
   }
-  return rest;
+  return { rest, consumed };
+}
+
+/** What {@link walkFences} finds in one text. */
+interface FenceWalk {
+  /** Closed fences, from the opening run to the end of the closing run. */
+  readonly spans: Array<[number, number]>;
+  /** Whether an unclosed fence is still open at the end. */
+  readonly endsInsideOpen: boolean;
+}
+
+/**
+ * One line walk over `text` pairing fences. With `indented`, a fence may
+ * start after more than three spaces (a fence continued inside a list item);
+ * otherwise four or more columns are indented code and open nothing.
+ */
+function walkFences(text: string, indented: boolean): FenceWalk {
+  const spans: Array<[number, number]> = [];
+  const closeRe = indented ? INDENTED_CLOSE_RE : CONTAINED_CLOSE_RE;
+  let fence: (OpenFence & { readonly start: number }) | null = null;
+  let offset = 0;
+  for (const rawLine of text.split("\n")) {
+    const raw = rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine;
+    const expanded = expandTabsWithMap(raw);
+    if (fence !== null) {
+      // A blank line stays inside a list item and ends a blockquote; checking
+      // it directly keeps a long run of blank lines linear.
+      const inside =
+        expanded.text.trim() === ""
+          ? fence.hasQuote
+            ? null
+            : { rest: "", consumed: expanded.text.length }
+          : restInsideContainers(expanded.text, fence.containers);
+      if (inside !== null) {
+        const run = closeRe.exec(inside.rest)?.[1];
+        if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
+          const expandedEnd = inside.consumed + inside.rest.indexOf(run) + run.length;
+          spans.push([fence.start, offset + expanded.rawAt[expandedEnd]!]);
+          fence = null;
+        }
+        offset += rawLine.length + 1;
+        continue;
+      }
+      // The line left the fence's containers: its opener never closed.
+      fence = null;
+    }
+    const opened = openFence(expanded.text, indented);
+    if (opened !== null) {
+      fence = {
+        ...opened,
+        start: offset + expanded.rawAt[opened.markerStart]!,
+      };
+    }
+    offset += rawLine.length + 1;
+  }
+  return { spans, endsInsideOpen: fence !== null };
+}
+
+/**
+ * The closed fenced code blocks of `text`, as `[start, end)` spans from the
+ * opening run to the end of the closing run. A fence opens after quote and
+ * list markers and closes inside the same containers; one that leaves its
+ * containers or reaches the end unclosed is not a region. A fence continued
+ * at an indentation inside a list item is recognized by its run.
+ */
+export function closedFencedSpans(text: string): Array<[number, number]> {
+  return walkFences(text, true).spans;
 }
 
 /**
@@ -140,20 +244,5 @@ function insideContainers(line: string, containers: ReadonlyArray<FenceContainer
  * item is read as one outside it.
  */
 export function endsInsideOpenFence(text: string): boolean {
-  let fence: OpenFence | null = null;
-  for (const rawLine of text.split("\n")) {
-    const line = expandTabs(rawLine.endsWith("\r") ? rawLine.slice(0, -1) : rawLine);
-    if (fence !== null) {
-      const inside = insideContainers(line, fence.containers);
-      if (inside !== null) {
-        const run = CONTAINED_CLOSE_RE.exec(inside)?.[1];
-        if (run !== undefined && run[0] === fence.marker[0] && run.length >= fence.marker.length) {
-          fence = null;
-        }
-        continue;
-      }
-    }
-    fence = openFence(line);
-  }
-  return fence !== null;
+  return walkFences(text, false).endsInsideOpen;
 }

@@ -205,6 +205,8 @@ export type SnapshotDoctorPass = (
     readonly now: Date;
     readonly dbPath?: string;
     readonly withholdsPrivate?: boolean;
+    /** The operations the snapshot resolved its index with. */
+    readonly searchOperations: SearchConfigOperations;
   },
 ) => SnapshotDoctorResult;
 
@@ -351,6 +353,7 @@ async function buildOperatorSnapshotBody(
     // tier-drift) are included rather than silently skipped.
     const doctor = opts.doctorPass(vault, {
       now,
+      searchOperations: opts.searchOperations,
       ...(searchDbPath !== null ? { dbPath: searchDbPath } : {}),
       ...(opts.withholdsPrivate === true ? { withholdsPrivate: true } : {}),
     });

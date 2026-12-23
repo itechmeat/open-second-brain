@@ -178,6 +178,21 @@ describe.skipIf(IS_WINDOWS)("files closed to others stay closed", () => {
     expect(readFileSync(real, "utf8")).toBe(old);
   });
 
+  test("an upgrade replaces a managed link whose target passes through a link", () => {
+    const { manual, old } = staleManual();
+    const brain = join(env.vault, "Brain");
+    const real = join(brain, "manual-real.md");
+    writeFileSync(real, old);
+    mkdirSync(join(brain, "shelf"));
+    symlinkSync(join(brain, "shelf"), join(brain, "alias"));
+    rmSync(manual);
+    symlinkSync("alias/../manual-real.md", manual);
+    applyUpgrade(env.vault, { configPath: env.configPath });
+    expect(lstatSync(manual).isSymbolicLink()).toBe(false);
+    expect(readFileSync(manual, "utf8")).not.toContain("# Old title");
+    expect(readFileSync(real, "utf8")).toBe(old);
+  });
+
   test("an upgrade replaces a link that climbs out of Brain and back in", () => {
     const { manual, old } = staleManual();
     const real = join(env.vault, "Brain", "manual-out-and-back.md");

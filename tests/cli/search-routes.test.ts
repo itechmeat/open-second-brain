@@ -45,8 +45,6 @@ interface Route {
   readonly atLaunch?: true;
   /** False for a command that reads no vault. */
   readonly takesVault?: false;
-  /** False for a verb that reads no search operation. */
-  readonly opens?: false;
   readonly pin: number;
   readonly base: number;
 }
@@ -241,7 +239,7 @@ describe("the commands of the search module", () => {
       const now = route.atLaunch === true ? realNowIso() : ROUTE_NOW_ISO;
       const trace = traceCliRoute([...args, ...vault], env, f.root, now);
       expect(trace.exitCode).toBe(route.exitCode);
-      expect(trace.files.includes(OPENER)).toBe(route.opens ?? true);
+      expect(trace.files.includes(OPENER)).toBe(true);
       if (route.verb !== undefined) {
         expect(trace.files.filter((file) => file.startsWith(VERBS))).toEqual([
           `${VERBS}${route.verb}`,

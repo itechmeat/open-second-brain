@@ -18,11 +18,11 @@ const inputs = {
   policy: testRulePolicy,
   protectToOwner: restrictToOwner,
   platformDirsEnv: processDirsEnv(),
-  searchOperations,
 };
 const server = buildLiveServer(vault, 0, {
   hygieneScan: snapshotHygieneScan,
   ...inputs,
+  searchOperations: async () => searchOperations,
   doctorPass: (target, options) =>
     runDoctor(
       target,

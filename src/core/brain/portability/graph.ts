@@ -258,11 +258,15 @@ function mergeIntoPage(
       for (const target of fresh) link(target);
     }
   }
-  if (added.size > 0 && endsInsideOpenFence(rawBody(raw))) {
+  const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
+  const appended = lines.join("\n");
+  if (
+    added.size > 0 &&
+    endsInsideOpenFence([rawBody(raw), appended].filter(Boolean).join("\n\n"))
+  ) {
     throw new FrontmatterEditError("its text ends inside an open code fence");
   }
-  const lines = [...added].toSorted().map((target) => `- [[${target}]]`);
-  const next = lines.length === 0 ? body : [body, lines.join("\n")].filter(Boolean).join("\n\n");
+  const next = lines.length === 0 ? body : [body, appended].filter(Boolean).join("\n\n");
   writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
 }
 

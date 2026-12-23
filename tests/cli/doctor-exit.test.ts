@@ -152,4 +152,19 @@ describe("o2b doctor --readiness end to end", () => {
       ),
     ).toBe(true);
   });
+
+  test("the probes read the needs of the file --config names, not those of the default one", async () => {
+    // Only the named file asks for the decision rerank.
+    const named = join(tmp, "named.yaml");
+    writeFileSync(named, `vault: ${tmp}\nsearch_rerank_kind: decision-model\n`, "utf8");
+    const args = ["doctor", "--vault", tmp, "--config", named, "--readiness", "--json"];
+    const r = await runCli(args, { env: env() });
+    const { readiness } = JSON.parse(r.stdout) as {
+      readiness: ReadonlyArray<{ name: string; status: string }>;
+    };
+    expect(readiness.find((probe) => probe.name === "llm_key")?.status).toBe(
+      READINESS_STATUS.skipped,
+    );
+    expect(r.stdout).not.toContain("requires the policy operation");
+  });
 });

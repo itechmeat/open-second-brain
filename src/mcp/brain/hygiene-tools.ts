@@ -229,12 +229,12 @@ async function linkIntegrityView(ctx: ServerContext): Promise<Record<string, unk
     };
   }
   let measurement: LinkRatchetMeasurement;
-  const { resolveSearchConfig } = await (
-    await import("../../core/search/index.ts")
-  )
-    .openSearch()
-    .config();
   try {
+    const { resolveSearchConfig } = await (
+      await import("../../core/search/index.ts")
+    )
+      .openSearch()
+      .config();
     measurement = await measureFromIndex(
       resolveSearchConfig({
         protectToOwner: restrictToOwner,
