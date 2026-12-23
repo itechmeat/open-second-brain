@@ -1,0 +1,14 @@
+--- a/src/core/dream/owner/fold.ts
++++ b/src/core/dream/owner/fold.ts
+@@ -176,7 +176,10 @@
+         take(record, "request", device, agent);
+         requests.set(device, { id: record.id, outcome: "granted" });
+       } else if (current.device !== device) {
+-        losePending();
++        const earlier = pending as DreamOwnerPending | null;
++        if (earlier !== null) {
++          requests.set(earlier.device, { id: earlier.id, outcome: "granted" });
++        }
+         pending = { id: record.id, device, agent, at: record.hlc };
+         requests.set(device, { id: record.id, outcome: "pending" });
+       }

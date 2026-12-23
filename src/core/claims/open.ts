@@ -288,6 +288,61 @@ export interface ClaimsEntityReadsGroup
       "derivePersonNameVariants" | "isPersonCategory" | "personNameComparisonForm"
     > {}
 
+/** The upkeepScan read group: what a hygiene scan reads of the claims. */
+export interface ClaimsUpkeepScanGroup
+  extends
+    Pick<typeof import("./truth/conflicts.ts"), "computeTruthStateWithConflicts">,
+    Pick<typeof import("./truth/store.ts"), "readClaimEvents">,
+    Pick<
+      typeof import("./entities/status-scope.ts"),
+      "ENTITY_STATUS_SCOPE" | "entityStatusInScope"
+    >,
+    Pick<typeof import("./entities/types.ts"), "BRAIN_ENTITY_KIND"> {}
+
+/** The upkeepReads read group: the entity names, index, lexicon and scope upkeep reads. */
+export interface ClaimsUpkeepReadsGroup
+  extends
+    Pick<
+      typeof import("./entities/canonical.ts"),
+      | "MIN_ANCHOR_FORM_LENGTH"
+      | "entityMatchForms"
+      | "matchFormVariants"
+      | "matchVariantsOccurIn"
+      | "normalizeEntityName"
+    >,
+    Pick<typeof import("./entities/index-builder.ts"), "buildEntityIndex">,
+    Pick<typeof import("./entities/lexicon.ts"), "resolveEntityLexicon">,
+    Pick<
+      typeof import("./entities/status-scope.ts"),
+      "ENTITY_STATUS_SCOPE" | "entityStatusInScope"
+    > {}
+
+/** The diagnosticReads read group: what the checks of a brain read of the claims. */
+export interface ClaimsDiagnosticReadsGroup
+  extends
+    Pick<
+      typeof import("./entities/canonical.ts"),
+      "ENTITY_QUOTE_VARIANT_CAUSE" | "anyDiffersOnlyByQuoteVariant" | "normalizeEntityName"
+    >,
+    Pick<
+      typeof import("./entities/index-builder.ts"),
+      "ENTITY_CONFLICT_KIND" | "buildEntityIndex" | "conflictClaimants"
+    >,
+    Pick<typeof import("./entities/label-hygiene.ts"), "findMalformedEntityLabels">,
+    Pick<typeof import("./entities/person-nicknames.ts"), "PERSON_NICKNAMES_ARTIFACT_REL">,
+    Pick<typeof import("./entities/person-variants.ts"), "isPersonCategory">,
+    Pick<typeof import("./entities/registry.ts"), "resolvePersonDerivedIndex">,
+    Pick<
+      typeof import("./entities/semantic-dedup.ts"),
+      "entityLexicalAliasCandidates" | "resolveEntitySemanticDedupConfig"
+    >,
+    Pick<
+      typeof import("./entities/status-scope.ts"),
+      "ENTITY_STATUS_SCOPE" | "entityStatusInScope"
+    >,
+    Pick<typeof import("./schema-integrity.ts"), "schemaMutationAuditDir">,
+    Pick<typeof import("./schema-mutate.ts"), "BRAIN_CONFIG_TARGET"> {}
+
 /** Every group by name. */
 export interface ClaimsGroups {
   readonly schemaPack: ClaimsSchemaPackGroup;
@@ -314,6 +369,9 @@ export interface ClaimsGroups {
   readonly decomposition: ClaimsDecompositionGroup;
   readonly beliefs: ClaimsBeliefsGroup;
   readonly entityReads: ClaimsEntityReadsGroup;
+  readonly upkeepScan: ClaimsUpkeepScanGroup;
+  readonly upkeepReads: ClaimsUpkeepReadsGroup;
+  readonly diagnosticReads: ClaimsDiagnosticReadsGroup;
 }
 
 /** The name of a group. */
@@ -352,6 +410,9 @@ export interface ClaimsHandle {
   decomposition(): Promise<ClaimsDecompositionGroup>;
   beliefs(): Promise<ClaimsBeliefsGroup>;
   entityReads(): Promise<ClaimsEntityReadsGroup>;
+  upkeepScan(): Promise<ClaimsUpkeepScanGroup>;
+  upkeepReads(): Promise<ClaimsUpkeepReadsGroup>;
+  diagnosticReads(): Promise<ClaimsDiagnosticReadsGroup>;
   /** Load the named groups together and return their members in one object. */
   groups<K extends ClaimsGroupName>(...names: ReadonlyArray<K>): Promise<ClaimsGroupsOf<K>>;
 }
@@ -679,6 +740,84 @@ export function openClaims(): ClaimsHandle {
         derivePersonNameVariants: entitiesPersonVariants.derivePersonNameVariants,
         isPersonCategory: entitiesPersonVariants.isPersonCategory,
         personNameComparisonForm: entitiesPersonVariants.personNameComparisonForm,
+      };
+    },
+    async upkeepScan(): Promise<ClaimsUpkeepScanGroup> {
+      const [truthConflicts, truthStore, entitiesStatusScope, entitiesTypes] = await Promise.all([
+        import("./truth/conflicts.ts"),
+        import("./truth/store.ts"),
+        import("./entities/status-scope.ts"),
+        import("./entities/types.ts"),
+      ]);
+      return {
+        computeTruthStateWithConflicts: truthConflicts.computeTruthStateWithConflicts,
+        readClaimEvents: truthStore.readClaimEvents,
+        ENTITY_STATUS_SCOPE: entitiesStatusScope.ENTITY_STATUS_SCOPE,
+        entityStatusInScope: entitiesStatusScope.entityStatusInScope,
+        BRAIN_ENTITY_KIND: entitiesTypes.BRAIN_ENTITY_KIND,
+      };
+    },
+    async upkeepReads(): Promise<ClaimsUpkeepReadsGroup> {
+      const [entitiesCanonical, entitiesIndexBuilder, entitiesLexicon, entitiesStatusScope] =
+        await Promise.all([
+          import("./entities/canonical.ts"),
+          import("./entities/index-builder.ts"),
+          import("./entities/lexicon.ts"),
+          import("./entities/status-scope.ts"),
+        ]);
+      return {
+        MIN_ANCHOR_FORM_LENGTH: entitiesCanonical.MIN_ANCHOR_FORM_LENGTH,
+        entityMatchForms: entitiesCanonical.entityMatchForms,
+        matchFormVariants: entitiesCanonical.matchFormVariants,
+        matchVariantsOccurIn: entitiesCanonical.matchVariantsOccurIn,
+        normalizeEntityName: entitiesCanonical.normalizeEntityName,
+        buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
+        resolveEntityLexicon: entitiesLexicon.resolveEntityLexicon,
+        ENTITY_STATUS_SCOPE: entitiesStatusScope.ENTITY_STATUS_SCOPE,
+        entityStatusInScope: entitiesStatusScope.entityStatusInScope,
+      };
+    },
+    async diagnosticReads(): Promise<ClaimsDiagnosticReadsGroup> {
+      const [
+        entitiesCanonical,
+        entitiesIndexBuilder,
+        entitiesLabelHygiene,
+        entitiesPersonNicknames,
+        entitiesPersonVariants,
+        entitiesRegistry,
+        entitiesSemanticDedup,
+        entitiesStatusScope,
+        schemaIntegrity,
+        schemaMutate,
+      ] = await Promise.all([
+        import("./entities/canonical.ts"),
+        import("./entities/index-builder.ts"),
+        import("./entities/label-hygiene.ts"),
+        import("./entities/person-nicknames.ts"),
+        import("./entities/person-variants.ts"),
+        import("./entities/registry.ts"),
+        import("./entities/semantic-dedup.ts"),
+        import("./entities/status-scope.ts"),
+        import("./schema-integrity.ts"),
+        import("./schema-mutate.ts"),
+      ]);
+      return {
+        ENTITY_QUOTE_VARIANT_CAUSE: entitiesCanonical.ENTITY_QUOTE_VARIANT_CAUSE,
+        anyDiffersOnlyByQuoteVariant: entitiesCanonical.anyDiffersOnlyByQuoteVariant,
+        normalizeEntityName: entitiesCanonical.normalizeEntityName,
+        ENTITY_CONFLICT_KIND: entitiesIndexBuilder.ENTITY_CONFLICT_KIND,
+        buildEntityIndex: entitiesIndexBuilder.buildEntityIndex,
+        conflictClaimants: entitiesIndexBuilder.conflictClaimants,
+        findMalformedEntityLabels: entitiesLabelHygiene.findMalformedEntityLabels,
+        PERSON_NICKNAMES_ARTIFACT_REL: entitiesPersonNicknames.PERSON_NICKNAMES_ARTIFACT_REL,
+        isPersonCategory: entitiesPersonVariants.isPersonCategory,
+        resolvePersonDerivedIndex: entitiesRegistry.resolvePersonDerivedIndex,
+        entityLexicalAliasCandidates: entitiesSemanticDedup.entityLexicalAliasCandidates,
+        resolveEntitySemanticDedupConfig: entitiesSemanticDedup.resolveEntitySemanticDedupConfig,
+        ENTITY_STATUS_SCOPE: entitiesStatusScope.ENTITY_STATUS_SCOPE,
+        entityStatusInScope: entitiesStatusScope.entityStatusInScope,
+        schemaMutationAuditDir: schemaIntegrity.schemaMutationAuditDir,
+        BRAIN_CONFIG_TARGET: schemaMutate.BRAIN_CONFIG_TARGET,
       };
     },
     async groups<K extends ClaimsGroupName>(

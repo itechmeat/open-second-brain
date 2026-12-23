@@ -138,9 +138,13 @@ function migrationBlock(source: StoreStatusSource, configPath: string): Record<s
  * below local reach (`privateWithheld`, `caller-reach.ts`) reads the
  * counts a machine that holds only `shared` would compute.
  */
-function topicsBlock(source: StoreStatusSource): Record<string, unknown> | null {
+function topicsBlock(
+  source: StoreStatusSource,
+  device: string | null,
+  platformDirsEnv: PlatformDirsEnv,
+): Record<string, unknown> | null {
   const outcome = topicPlanOutcomeAtReach(
-    readTopicPlanOutcome(source.configPath ?? undefined),
+    readTopicPlanOutcome(source.configPath ?? undefined, { device, platformDirsEnv }),
     privateWithheld(),
   );
   if (outcome === null) return null;
@@ -184,7 +188,13 @@ export function buildStoreStatusBlock(
     dual_write_enabled: isDualWriteEnabled(source.configPath ?? undefined),
     index: indexBlock(source, opts, configPath, { resolveSearchConfig, readStoreIndexSummary }),
     migration: migrationBlock(source, configPath),
-    topics: topicsBlock(source),
+    // A device id that cannot be read has its own entry above; the counts
+    // are absent then, as on a machine without one.
+    topics: topicsBlock(
+      source,
+      typeof facts.deviceId === "string" ? facts.deviceId : null,
+      opts.platformDirsEnv,
+    ),
     error: location.error,
   };
 }

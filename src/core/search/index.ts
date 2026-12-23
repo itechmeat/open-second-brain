@@ -10,6 +10,7 @@ export type {
   SearchGroups,
   SearchGroupsOf,
   SearchHandle,
+  SearchDiagnosticsGroup,
   SearchActivationGroup,
   SearchBenchGroup,
   SearchBlockedRelationsGroup,

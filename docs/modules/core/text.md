@@ -8,6 +8,8 @@ It holds the scan of a text for hardcoded home paths, `scanHardcodedPaths` with 
 
 It holds the pure detector of the context guard, `maskPromptInjection` with `CONTEXT_GUARD_PLACEHOLDER`: it returns the text unchanged when no prompt injection pattern matches, and the placeholder in place of the whole text when one matches in the text or in the fields of its source, with every reason found. The guard of the policy module composes it with the fence of untrusted content, and the preview of a knowledge pack reads it directly, so no caller of either supplies a detector.
 
+Beside the plain-text pass it holds `describe`, the short name of a value a validation message shows, lowered from the field checks of the policy module, whose blocks and the dream module read it here.
+
 ## State
 
 The module owns no state. It keeps no cache, no handle, no registry and no value that outlives a call, and it reads no file, no environment and no clock. Its module-level values are fixed limits. Every result is a value computed from the arguments of the call and returned to the caller.

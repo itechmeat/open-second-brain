@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * The two optional traits of a dream work operation (change task-board,
@@ -22,7 +23,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import { runAgentExecutor } from "../../../helpers/dream-assembly.ts";
-import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../../src/core/dream/queue/dream-session.ts";
+import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../../src/core/paths/index.ts";
 import type { DreamWorkItem } from "../../../../src/core/dream/queue/fold.ts";
 import {
   registerDreamWorkOperation,
@@ -46,6 +47,11 @@ import { openDreamExecutor, type DreamExecutorServer } from "../../../../src/mcp
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import {
+  testDreamExecutor,
+  testDreamOperations,
+  testDreamStatus,
+} from "../../../helpers/dream-operations.ts";
 
 const SERVED = "fixture-served";
 const BOUND = "fixture-bound";
@@ -138,7 +144,7 @@ function producedElsewhere(operation: string, subject: string): string {
   const other = openStore({ root: f.m.root("dev-a"), device: "dev-b" });
   takeDreamOwner(other, "claude", { writer: "o2b", authority: "human", force: true });
   const id = produceWork(
-    dreamQueueOn(other, { vault: null, writer: "o2b" }),
+    dreamQueueOn(other, { place: testPlace(), vault: null, writer: "o2b" }),
     spec(operation, subject),
   ).id;
   takeDreamOwner(f.a, "claude", { writer: "o2b", authority: "human", force: true });
@@ -163,6 +169,8 @@ function server(
     now: f.still(),
   });
   const opened = openDreamExecutor({
+    dream: testDreamExecutor,
+    preferencePageProse: testDreamOperations.preferencePageProse,
     env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
     configPath: f.configPath,
     vault: null,
@@ -270,7 +278,12 @@ describe("serve: called right before an item is handed to an agent (conditions 1
     silent.add("b");
     gone.add("b");
     const owner = readDreamOwner(f.a).owner!;
-    const queue = dreamQueueForPass(f.a, owner, { vault: null, writer: "o2b" });
+    const queue = dreamQueueForPass(f.a, owner, {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+    });
     const env = { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! };
     expect(
       await runAgentExecutor(queue, owner, {
@@ -278,7 +291,7 @@ describe("serve: called right before an item is handed to an agent (conditions 1
         protectToOwner: restrictToOwner,
         env,
         operations: [SERVED],
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       }),
     ).toEqual({
       status: "skipped",
@@ -294,7 +307,7 @@ describe("serve: called right before an item is handed to an agent (conditions 1
         protectToOwner: restrictToOwner,
         env,
         operations: [SERVED],
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       }),
     ).toEqual({
       status: "skipped",
@@ -321,27 +334,29 @@ describe("deviceBound: another device's item is left to it (conditions 3 and 4)"
     expect(listed.elsewhere).toBe(true);
     expect(JSON.stringify(status)).not.toContain("their subject");
     expect(
-      waitingByOperation(
-        status,
-        {
-          platformDirsEnv: processDirsEnv(),
-          protectToOwner: restrictToOwner,
-          configPath: f.configPath,
-          env: {},
-        },
-        defaultConfigPath(),
-      ),
+      waitingByOperation(status, {
+        decisions: testDreamStatus.decisions,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        place: testPlace(f.configPath),
+        env: {},
+      }),
     ).toEqual([]);
     // The agent executor finds no work in it.
     const owner = readDreamOwner(f.a).owner!;
-    const queue = dreamQueueForPass(f.a, owner, { vault: null, writer: "o2b" });
+    const queue = dreamQueueForPass(f.a, owner, {
+      preferencePageProse: testDreamOperations.preferencePageProse,
+      place: testPlace(),
+      vault: null,
+      writer: "o2b",
+    });
     expect(
       await runAgentExecutor(queue, owner, {
         platformDirsEnv: processDirsEnv(),
         protectToOwner: restrictToOwner,
         env: { XDG_STATE_HOME: process.env["XDG_STATE_HOME"]! },
         operations: [BOUND],
-        configPath: defaultConfigPath(),
+        place: testPlace(defaultConfigPath()),
       }),
     ).toEqual({ status: "skipped", reason: "no-work" });
     // This device's own item of the operation is taken as before.

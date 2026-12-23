@@ -27,6 +27,7 @@ import {
 } from "../../../src/core/upkeep/hygiene/detectors/frontmatter-tags.ts";
 import type { HygieneFinding } from "../../../src/core/upkeep/hygiene/types.ts";
 import { treeEntries } from "../../helpers/vault-digest.ts";
+import { hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 
@@ -146,6 +147,7 @@ describe("frontmatter-tags detector - read-only and shared rule", () => {
     const before = treeEntries(vault);
     findings();
     runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["frontmatter-tags"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -176,7 +178,11 @@ describe("frontmatter-tags detector - read-only and shared rule", () => {
 describe("frontmatter-tags scan integration", () => {
   test("the default sweep skips the detector (opt-in like tags)", () => {
     writeNote("Brain/notes/a.md", "tags: [bad tag]");
-    const report = runHygieneScan(vault, { now: NOW, configPath: defaultConfigPath() });
+    const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
+      now: NOW,
+      configPath: defaultConfigPath(),
+    });
     expect(report.detectors_run).not.toContain("frontmatter-tags");
     expect(report.counts["frontmatter-tags"]).toBeUndefined();
     expect(report.findings.find((f) => f.detector === "frontmatter-tags")).toBeUndefined();
@@ -185,6 +191,7 @@ describe("frontmatter-tags scan integration", () => {
   test("an explicit subset runs the detector alone", () => {
     writeNote("Brain/notes/a.md", "tags: [bad tag]");
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["frontmatter-tags"],
       now: NOW,
       configPath: defaultConfigPath(),

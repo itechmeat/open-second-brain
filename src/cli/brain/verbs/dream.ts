@@ -24,40 +24,21 @@
  * declined, not attempted and broken.
  */
 
+import {
+  openDream,
+  type DreamGateOverrides,
+  type DreamRetriageEntry,
+  type DreamStepResult,
+  type RecordDreamOutcomeOptions,
+} from "../../../core/dream/index.ts";
+import { AGENT_PROGRAMS } from "../../../core/runtime/run-program.ts";
+import { RUNNING_PROCESS } from "../../../core/runtime/process-alive.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../../core/maintenance/pulse-operations.ts";
 import "../../../core/board/dream-operations.ts";
-import { resolveAgentName, defaultConfigPath } from "../../../core/config.ts";
-import { dream, type DreamGateOverrides } from "../../../core/dream/dream.ts";
+import { resolveAgentName, defaultConfigPath, machinePlace } from "../../../core/config.ts";
 import { CountGuardError, assertExpectedCount } from "../../../core/brain/count-guard.ts";
-import {
-  DREAM_GATE_NAMES,
-  DreamGateOverrideError,
-  parseDreamGateOverrides,
-} from "../../../core/dream/dream-gates.ts";
-import {
-  DREAM_STEP_RUNNABLE,
-  DreamStepNotRunnableError,
-  runDreamStep,
-  type DreamStepResult,
-} from "../../../core/dream/dream-step.ts";
-import {
-  applyDreamBundle,
-  discardDreamBundle,
-  DreamRetriageError,
-  listDreamBundles,
-  retriageDreamBundle,
-  stageDream,
-  validateDreamBundle,
-  type DreamRetriageEntry,
-} from "../../../core/dream/dream-stage.ts";
-import { assertDreamOwner, DreamNotOwnerError } from "../../../core/dream/owner/gate.ts";
-import { DreamReplayBehindError } from "../../../core/dream/replay/behind.ts";
-import {
-  holdDreamRunClaim,
-  recordDreamOutcome,
-  type RecordDreamOutcomeOptions,
-} from "../../../core/dream/trigger/outcome.ts";
+import { DREAM_GATE_NAMES, DREAM_STEP_RUNNABLE } from "../../../core/paths/index.ts";
 import { isLockContention } from "../../../core/store/local-lock.ts";
 import {
   createSafeguard,
@@ -65,13 +46,10 @@ import {
   resolveSafeguardTimeoutMs,
   SafeguardTimeoutError,
 } from "../../../core/brain/policy/index.ts";
-import {
-  prepareClosedQuestions,
-  type PrepareClosedQuestionsOptions,
-} from "../../../core/topics/decide-auto.ts";
+import { openTopics, type PrepareClosedQuestionsOptions } from "../../../core/topics/index.ts";
 import { readBoardDreamLogs } from "../../../core/board/dream-reads.ts";
-import { dreamPassHost } from "../../../core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../../core/install/board-host.ts";
+import { collectBetweenSteps } from "../../../core/runtime/collect-garbage.ts";
 import { o2bCommand } from "../../../core/maintenance/o2b-command.ts";
 import { nextCommandField } from "../../../core/brain/next-step.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
@@ -159,26 +137,13 @@ function printStepResult(result: DreamStepResult): void {
 }
 
 export async function cmdBrainDream(argv: string[]): Promise<number> {
+  const { DreamNotOwnerError } = await openDream().owner();
   try {
     return await brainDream(argv);
   } catch (exc) {
     // The dream owner gate (design D2): a live path on a device that is
     // not the owner exits 1 with one `error:` line naming the owner and
     // the transfer command, and wrote nothing.
-    if (exc instanceof DreamReplayBehindError) {
-      // A staged action while missed windows wait for a live replay.
-      if (argv.includes("--json")) {
-        okJson({
-          ok: false,
-          code: exc.code,
-          days: exc.days,
-          ...(exc.open !== null ? { open: exc.open } : {}),
-          message: exc.message,
-        });
-        return 1;
-      }
-      return fail(exc.message);
-    }
     if (!(exc instanceof DreamNotOwnerError)) throw exc;
     if (argv.includes("--json")) {
       okJson({
@@ -274,6 +239,7 @@ async function brainDream(argv: string[]): Promise<number> {
 
   let gates: DreamGateOverrides | null = null;
   if (gateEntries.length > 0) {
+    const { DreamGateOverrideError, parseDreamGateOverrides } = await openDream().pass();
     try {
       gates = parseDreamGateOverrides(gateEntries);
     } catch (exc) {
@@ -294,7 +260,7 @@ async function brainDream(argv: string[]): Promise<number> {
   const verbContext = brainVerbContext(flags, { vault: "optional" });
   const { config, vault } = verbContext;
   const vaultFor = (what: string): string => requireBrainVaultFor(verbContext, what);
-  const configOpt = { configPath: config };
+  const place = machinePlace(config);
 
   const agentFlag = flags["agent"];
   let agent: string;
@@ -327,7 +293,19 @@ async function brainDream(argv: string[]): Promise<number> {
       ),
     });
 
+  const { loadDreamOperations, loadDreamStatusOperations } = await openDream().operations();
+  const [operations, { decisions }] = await Promise.all([
+    loadDreamOperations(),
+    loadDreamStatusOperations(),
+  ]);
+  const { dreamPassHostFor, runHealEnrichment } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .dreamSteps();
   if (wantsStep) {
+    const { DreamNotOwnerError, DreamStepNotRunnableError, runDreamStep } =
+      await openDream().groups("owner", "step");
     // A step is a whole run on this surface, so it is guarded and
     // watched like one: `scan` walks the Brain tree and `heal-enrich`
     // reads and rewrites every user page, and neither had a deadline or
@@ -347,9 +325,10 @@ async function brainDream(argv: string[]): Promise<number> {
     let result: DreamStepResult;
     try {
       result = runDreamStep(vaultFor("dream --step"), stepRequest, {
-        healEnrichment: dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null).healEnrichment,
+        operations,
+        healEnrichment: runHealEnrichment,
         safeguard: guard(),
-        configPath: config,
+        place,
         ...(stepObservation?.sink !== undefined ? { onProgress: stepObservation.sink } : {}),
       });
     } catch (exc) {
@@ -390,10 +369,7 @@ async function brainDream(argv: string[]): Promise<number> {
 
   // The staged actions that RUN a pass watch the same five stages the
   // inline run does. `DreamStageOptions` has declared `onProgress` and
-  // threaded it through all three of those entry points since U1; this is
-  // the caller that asks. A stream that reached only one of the two entry
-  // points would be the half-wired mechanism this release exists to
-  // remove.
+  // threaded it through all three of those entry points; here it is asked for.
   //
   // `discard` and `list` are excluded because they run no pass and have
   // nothing to report, and `run` because it falls through this block to
@@ -408,174 +384,219 @@ async function brainDream(argv: string[]): Promise<number> {
   reportProgressRefusal(stagedObservation);
   const stagedProgress =
     stagedObservation?.sink !== undefined ? { onProgress: stagedObservation.sink } : {};
-  try {
-    if (action === "stage") {
-      const bundle = stageDream(vaultFor(`dream ${action}`), {
-        policy,
-        now: now ?? new Date(),
-        platformDirsEnv: processDirsEnv(),
-        warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
-        safeguard: guard(),
-        ...stagedProgress,
-        ...(agent ? { agentName: agent } : {}),
-      });
-      if (asJson) {
-        okJson({
-          run_id: bundle.runId,
-          plan: bundle.plan,
-          sources: bundle.sources.length,
-          dir: `Brain/dream/staged/${bundle.runId}`,
+  if (action !== "run") {
+    const {
+      DreamNotOwnerError,
+      DreamReplayBehindError,
+      DreamRetriageError,
+      applyDreamBundle,
+      discardDreamBundle,
+      listDreamBundles,
+      retriageDreamBundle,
+      stageDream,
+      validateDreamBundle,
+    } = await openDream().groups("owner", "staged");
+    const topicOperations = await (await openTopics().questions()).loadTopicPassOperations();
+    try {
+      if (action === "stage") {
+        const bundle = stageDream(vaultFor(`dream ${action}`), {
+          operations,
+          policy,
+          now: now ?? new Date(),
+          platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, config),
+          place,
+          safeguard: guard(),
+          ...stagedProgress,
+          ...(agent ? { agentName: agent } : {}),
         });
-      } else {
-        ok(`staged: ${bundle.runId} -> Brain/dream/staged/${bundle.runId}/`);
-        ok(`planned changes: ${bundle.plan.changed ? "yes" : "none"}`);
-      }
-      return 0;
-    }
-
-    if (action === "validate" || action === "apply") {
-      const runId = positional[1]!;
-      const stageOpts = {
-        policy,
-        // `apply` runs the pass live; `stage` and `validate` dry-run it.
-        host: dreamPassHost(
-          BOARD_HOST,
-          PULSE_VIEW_OPERATIONS,
-          action === "apply" ? await PULSE_VIEW_OPERATIONS.boardPage.load(config) : null,
-        ),
-        now: now ?? new Date(),
-        platformDirsEnv: processDirsEnv(),
-        warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
-        safeguard: guard(),
-        ...stagedProgress,
-        ...(agent ? { agentName: agent } : {}),
-      };
-      if (action === "validate") {
-        const verdict = validateDreamBundle(vaultFor(`dream ${action}`), runId, stageOpts);
-        if (asJson) okJson({ run_id: runId, valid: verdict.valid, drift: verdict.drift });
-        else if (verdict.valid) ok(`validate ${runId}: clean`);
-        else {
-          ok(`validate ${runId}: DRIFT`);
-          for (const line of verdict.drift) ok(`  ${line}`);
+        if (asJson) {
+          okJson({
+            run_id: bundle.runId,
+            plan: bundle.plan,
+            sources: bundle.sources.length,
+            dir: `Brain/dream/staged/${bundle.runId}`,
+          });
+        } else {
+          ok(`staged: ${bundle.runId} -> Brain/dream/staged/${bundle.runId}/`);
+          ok(`planned changes: ${bundle.plan.changed ? "yes" : "none"}`);
         }
-        return verdict.valid ? 0 : 1;
-      }
-      const outcome = applyDreamBundle(vaultFor(`dream ${action}`), runId, stageOpts);
-      if (asJson) {
-        okJson({
-          run_id: runId,
-          applied: outcome.applied,
-          drift: outcome.validation.drift,
-          ...(outcome.summary !== undefined
-            ? {
-                changed: outcome.summary.changed,
-                new_unconfirmed: outcome.summary.new_unconfirmed,
-                confirmed: outcome.summary.confirmed,
-              }
-            : {}),
-        });
-      } else if (outcome.applied) {
-        ok(`apply ${runId}: done (changed: ${outcome.summary!.changed})`);
-      } else {
-        ok(`apply ${runId}: ABORTED - bundle drifted, re-stage first`);
-        for (const line of outcome.validation.drift) ok(`  ${line}`);
-      }
-      return outcome.applied ? 0 : 1;
-    }
-
-    if (action === "retriage") {
-      const runId = positional[1]!;
-      const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
-        policy,
-        now: now ?? new Date(),
-        platformDirsEnv: processDirsEnv(),
-        warn: permissionWarningSinkFor(vault, config),
-        ...configOpt,
-        safeguard: guard(),
-        ...(agent ? { agentName: agent } : {}),
-      });
-      if (asJson) {
-        okJson({
-          run_id: outcome.runId,
-          staged_threshold: outcome.stagedThreshold,
-          current_threshold: outcome.currentThreshold,
-          changed: outcome.changed,
-          considered: outcome.considered,
-          admitted: outcome.admitted,
-          newly_admitted: outcome.newlyAdmitted.map(retriageRow),
-          newly_excluded: outcome.newlyExcluded.map(retriageRow),
-          notes: [...outcome.notes],
-        });
         return 0;
       }
-      ok(
-        `retriage ${runId}: threshold staged=${describeThreshold(outcome.stagedThreshold)} ` +
-          `current=${describeThreshold(outcome.currentThreshold)}`,
-      );
-      ok(`fold set: ${outcome.admitted} of ${outcome.considered} admitted now`);
-      printRetriageDelta("newly admitted", outcome.newlyAdmitted);
-      printRetriageDelta("newly excluded", outcome.newlyExcluded);
-      for (const note of outcome.notes) ok(`note: ${note}`);
-      if (outcome.changed) ok("re-stage the bundle to adopt this partition");
-      return 0;
-    }
 
-    if (action === "discard") {
-      const runId = positional[1]!;
-      const removed = discardDreamBundle(vaultFor(`dream ${action}`), config, runId);
-      if (asJson) okJson({ run_id: runId, removed });
-      else ok(removed ? `discarded ${runId}` : `no staged bundle named ${runId}`);
-      return 0;
-    }
+      if (action === "validate" || action === "apply") {
+        const runId = positional[1]!;
+        const stageOpts = {
+          operations,
+          policy,
+          // `apply` runs the pass live; `stage` and `validate` dry-run it.
+          host: await dreamPassHostFor(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            config,
+            action === "apply",
+            topicOperations,
+            collectBetweenSteps,
+          ),
+          now: now ?? new Date(),
+          platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, config),
+          place,
+          safeguard: guard(),
+          ...stagedProgress,
+          ...(agent ? { agentName: agent } : {}),
+        };
+        if (action === "validate") {
+          const verdict = validateDreamBundle(vaultFor(`dream ${action}`), runId, stageOpts);
+          if (asJson) okJson({ run_id: runId, valid: verdict.valid, drift: verdict.drift });
+          else if (verdict.valid) ok(`validate ${runId}: clean`);
+          else {
+            ok(`validate ${runId}: DRIFT`);
+            for (const line of verdict.drift) ok(`  ${line}`);
+          }
+          return verdict.valid ? 0 : 1;
+        }
+        const outcome = applyDreamBundle(vaultFor(`dream ${action}`), runId, stageOpts);
+        if (asJson) {
+          okJson({
+            run_id: runId,
+            applied: outcome.applied,
+            drift: outcome.validation.drift,
+            ...(outcome.summary !== undefined
+              ? {
+                  changed: outcome.summary.changed,
+                  new_unconfirmed: outcome.summary.new_unconfirmed,
+                  confirmed: outcome.summary.confirmed,
+                }
+              : {}),
+          });
+        } else if (outcome.applied) {
+          ok(`apply ${runId}: done (changed: ${outcome.summary!.changed})`);
+        } else {
+          ok(`apply ${runId}: ABORTED - bundle drifted, re-stage first`);
+          for (const line of outcome.validation.drift) ok(`  ${line}`);
+        }
+        return outcome.applied ? 0 : 1;
+      }
 
-    if (action === "list") {
-      const bundles = listDreamBundles(vaultFor(`dream ${action}`));
+      if (action === "retriage") {
+        const runId = positional[1]!;
+        const outcome = retriageDreamBundle(vaultFor(`dream ${action}`), runId, {
+          operations,
+          policy,
+          now: now ?? new Date(),
+          platformDirsEnv: processDirsEnv(),
+          warn: permissionWarningSinkFor(vault, config),
+          place,
+          safeguard: guard(),
+          ...(agent ? { agentName: agent } : {}),
+        });
+        if (asJson) {
+          okJson({
+            run_id: outcome.runId,
+            staged_threshold: outcome.stagedThreshold,
+            current_threshold: outcome.currentThreshold,
+            changed: outcome.changed,
+            considered: outcome.considered,
+            admitted: outcome.admitted,
+            newly_admitted: outcome.newlyAdmitted.map(retriageRow),
+            newly_excluded: outcome.newlyExcluded.map(retriageRow),
+            notes: [...outcome.notes],
+          });
+          return 0;
+        }
+        ok(
+          `retriage ${runId}: threshold staged=${describeThreshold(outcome.stagedThreshold)} ` +
+            `current=${describeThreshold(outcome.currentThreshold)}`,
+        );
+        ok(`fold set: ${outcome.admitted} of ${outcome.considered} admitted now`);
+        printRetriageDelta("newly admitted", outcome.newlyAdmitted);
+        printRetriageDelta("newly excluded", outcome.newlyExcluded);
+        for (const note of outcome.notes) ok(`note: ${note}`);
+        if (outcome.changed) ok("re-stage the bundle to adopt this partition");
+        return 0;
+      }
+
+      if (action === "discard") {
+        const runId = positional[1]!;
+        const removed = discardDreamBundle(vaultFor(`dream ${action}`), place, runId);
+        if (asJson) okJson({ run_id: runId, removed });
+        else ok(removed ? `discarded ${runId}` : `no staged bundle named ${runId}`);
+        return 0;
+      }
+
+      if (action === "list") {
+        const bundles = listDreamBundles(vaultFor(`dream ${action}`), config);
+        if (asJson) {
+          okJson({
+            bundles: bundles.map((b) => ({
+              run_id: b.runId,
+              status: b.status,
+              staged_at: b.stagedAt,
+              proposals: b.proposals,
+              sources: b.sources,
+            })),
+            ...(bundles.length === 0 ? nextCommandField("dream-bundles-absent") : {}),
+          });
+        } else if (bundles.length === 0) {
+          ok("no dream bundles");
+          // no-dead-ends, phase 3: this pointer was hand-written beside
+          // the rail. One mechanism, one line format.
+          emitNextStep("dream-bundles-absent", { command: "brain", argv, jsonRequested: asJson });
+        } else {
+          for (const b of bundles) {
+            ok(`${b.runId}  ${b.status}  staged ${b.stagedAt}  ${b.proposals} proposal(s)`);
+          }
+        }
+        return 0;
+      }
+    } catch (exc) {
+      if (exc instanceof DreamNotOwnerError) throw exc;
+      if (exc instanceof DreamReplayBehindError) {
+        // A staged action while missed windows wait for a live replay.
+        if (argv.includes("--json")) {
+          okJson({
+            ok: false,
+            code: exc.code,
+            days: exc.days,
+            ...(exc.open !== null ? { open: exc.open } : {}),
+            message: exc.message,
+          });
+          return 1;
+        }
+        return fail(exc.message);
+      }
+      // A bundle this verb understood and declined is a refusal, not an
+      // operational failure: exit 2, with the bare reason beside the
+      // sentence so a machine caller can branch on it.
+      if (exc instanceof DreamRetriageError) {
+        return refuse(exc.message, asJson, { action, run_id: exc.runId, reason: exc.reason });
+      }
+      const timedOut = exc instanceof SafeguardTimeoutError;
       if (asJson) {
         okJson({
-          bundles: bundles.map((b) => ({
-            run_id: b.runId,
-            status: b.status,
-            staged_at: b.stagedAt,
-            proposals: b.proposals,
-            sources: b.sources,
-          })),
-          ...(bundles.length === 0 ? nextCommandField("dream-bundles-absent") : {}),
+          ok: false,
+          message: `dream ${action} failed: ${(exc as Error).message ?? exc}`,
+          ...(timedOut ? { timed_out: true } : {}),
         });
-      } else if (bundles.length === 0) {
-        ok("no dream bundles");
-        // no-dead-ends, phase 3: this pointer was hand-written beside
-        // the rail. One mechanism, one line format.
-        emitNextStep("dream-bundles-absent", { command: "brain", argv, jsonRequested: asJson });
-      } else {
-        for (const b of bundles) {
-          ok(`${b.runId}  ${b.status}  staged ${b.stagedAt}  ${b.proposals} proposal(s)`);
-        }
+        return 1;
       }
-      return 0;
+      return fail(`dream ${action} failed: ${(exc as Error).message ?? exc}`);
     }
-  } catch (exc) {
-    if (exc instanceof DreamNotOwnerError || exc instanceof DreamReplayBehindError) throw exc;
-    // A bundle this verb understood and declined is a refusal, not an
-    // operational failure: exit 2, with the bare reason beside the
-    // sentence so a machine caller can branch on it.
-    if (exc instanceof DreamRetriageError) {
-      return refuse(exc.message, asJson, { action, run_id: exc.runId, reason: exc.reason });
-    }
-    const timedOut = exc instanceof SafeguardTimeoutError;
-    if (asJson) {
-      okJson({
-        ok: false,
-        message: `dream ${action} failed: ${(exc as Error).message ?? exc}`,
-        ...(timedOut ? { timed_out: true } : {}),
-      });
-      return 1;
-    }
-    return fail(`dream ${action} failed: ${(exc as Error).message ?? exc}`);
   }
 
   // action === "run": the legacy inline pass.
+  const {
+    DreamNotOwnerError,
+    assertDreamOwner,
+    dream,
+    holdDreamRunClaim,
+    requireDreamPass,
+    recordDreamOutcome,
+    requireDreamOutcome,
+  } = await openDream().groups("owner", "pass", "run");
+  const topics = await openTopics().questions();
+  const topicOperations = await topics.loadTopicPassOperations();
   const expectRaw = flags["expect"] as string | undefined;
   let expect: number | null = null;
   if (expectRaw !== undefined) {
@@ -590,8 +611,9 @@ async function brainDream(argv: string[]): Promise<number> {
       const preview = dream(
         vault,
         {
+          operations,
           policy,
-          configPath: defaultConfigPath(),
+          place,
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
           warn: permissionWarningSinkFor(vault, config),
@@ -601,7 +623,14 @@ async function brainDream(argv: string[]): Promise<number> {
           // all, or it asserts a count for a pass that will not happen.
           ...(gates !== null ? { gates } : {}),
         },
-        dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, null),
+        await dreamPassHostFor(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          config,
+          false,
+          topicOperations,
+          collectBetweenSteps,
+        ),
       );
       const matchList = [
         ...preview.new_unconfirmed,
@@ -653,7 +682,10 @@ async function brainDream(argv: string[]): Promise<number> {
     platformDirsEnv: processDirsEnv(),
     boardHost: BOARD_HOST,
     o2bCommand,
-    configPath: config,
+    place,
+    agentHost: AGENT_PROGRAMS,
+    operations,
+    topicOperations,
     ...(now !== null ? { runAt: now } : {}),
     ...(agent ? { agent } : {}),
   };
@@ -663,15 +695,31 @@ async function brainDream(argv: string[]): Promise<number> {
   // `dream-session-trigger`, design D4): the day a live pass closes is the
   // day it started in.
   const startedAt = new Date();
-  if (!dryRun) assertDreamOwner(vault, { live: true, ...configOpt });
+  if (!dryRun) assertDreamOwner(vault, { live: true, place });
   // The trigger's claim for the whole live run (front door, pass and
   // outcome), so a session's day check does not start a second one; a
   // claim another run holds refuses this run before its front door, as
   // the pass lock refuses a second pass.
   let releaseRunClaim = (): void => {};
   if (!dryRun) {
+    requireDreamOutcome({ place, decisions }, "brain dream");
+    requireDreamPass(
+      {
+        operations,
+        place,
+        host: await dreamPassHostFor(
+          BOARD_HOST,
+          PULSE_VIEW_OPERATIONS,
+          config,
+          false,
+          topicOperations,
+          collectBetweenSteps,
+        ),
+      },
+      "brain dream",
+    );
     try {
-      releaseRunClaim = holdDreamRunClaim(config, process.env);
+      releaseRunClaim = holdDreamRunClaim(place, RUNNING_PROCESS, process.env);
     } catch (exc) {
       if (!isLockContention(exc)) throw exc;
       return fail(`dream failed: ${describeErrorChain(exc)}`);
@@ -679,7 +727,9 @@ async function brainDream(argv: string[]): Promise<number> {
   }
   let summary;
   try {
-    const closedQuestions = dryRun ? undefined : await prepareClosedQuestions(vault, decideOptions);
+    const closedQuestions = dryRun
+      ? undefined
+      : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs (bounded, never throws; change task-board).
     const boardReads = dryRun
       ? undefined
@@ -689,7 +739,8 @@ async function brainDream(argv: string[]): Promise<number> {
       recordDreamOutcome(vault, {
         protectToOwner: restrictToOwner,
         platformDirsEnv: processDirsEnv(),
-        configPath: config,
+        place,
+        decisions,
         startedAt,
         result,
         by: "cli",
@@ -699,6 +750,7 @@ async function brainDream(argv: string[]): Promise<number> {
       summary = dream(
         vault,
         {
+          operations,
           policy,
           ...(now !== null ? { now } : {}),
           platformDirsEnv: processDirsEnv(),
@@ -710,12 +762,15 @@ async function brainDream(argv: string[]): Promise<number> {
           safeguard: guard(),
           ...(sink !== undefined ? { onProgress: sink } : {}),
           ...(gates !== null ? { gates } : {}),
-          configPath: config,
+          place,
         },
-        dreamPassHost(
+        await dreamPassHostFor(
           BOARD_HOST,
           PULSE_VIEW_OPERATIONS,
-          dryRun ? null : await PULSE_VIEW_OPERATIONS.boardPage.load(config),
+          config,
+          !dryRun,
+          topicOperations,
+          collectBetweenSteps,
         ),
       );
     } catch (exc) {

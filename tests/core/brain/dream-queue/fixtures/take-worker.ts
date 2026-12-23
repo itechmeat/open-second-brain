@@ -5,6 +5,7 @@
  *
  * argv: <root> <device> <stateHome> <ready file> <go file>
  */
+import { testPlace } from "../../../../helpers/dream-place.ts";
 import { existsSync, writeFileSync } from "node:fs";
 
 import { dreamQueueOn, takeWork } from "../../../../../src/core/dream/queue/queue.ts";
@@ -29,7 +30,11 @@ const store = openStore({
 });
 const ops = registerFixtureOperations();
 try {
-  const queue = dreamQueueOn(store, { vault: null, writer: `worker-${process.pid}` });
+  const queue = dreamQueueOn(store, {
+    place: testPlace(),
+    vault: null,
+    writer: `worker-${process.pid}`,
+  });
   writeFileSync(readyFile, "ready\n");
   const deadline = Date.now() + 30_000;
   while (!existsSync(goFile)) {

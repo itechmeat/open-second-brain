@@ -27,8 +27,7 @@ import {
   readSelfHealUpgradeFailure,
   type SelfHealUpgradeFailure,
 } from "../../store-migration/upgrade-state.ts";
-import { runHygieneScan } from "../../upkeep/hygiene/scan.ts";
-import type { HygieneFinding } from "../../upkeep/hygiene/types.ts";
+import type { HygieneFinding, HygieneScanReport } from "../../upkeep/index.ts";
 import { memoryFromStore, storePagesIn } from "../../rules/memory-pages.ts";
 import { brainDirsOf, brainManualPath, vaultRelative } from "../paths.ts";
 import { loadTemporalConfigSafe } from "../policy/config-exports.ts";
@@ -38,7 +37,11 @@ import { describeManualRevisionAhead, manualRevisionAhead } from "../manifest.ts
 import { buildTimelineIndex } from "./build-index.ts";
 import { findStaleEntries } from "./stale-watch.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
-import { MissingOperationError, type PlatformDirsEnv } from "../../paths/index.ts";
+import {
+  MissingOperationError,
+  requirePolicyOperations,
+  type PlatformDirsEnv,
+} from "../../paths/index.ts";
 
 /** One problem line: an issue class, its summary, and the next command. */
 export interface SnapshotProblem {
@@ -207,11 +210,23 @@ export type SnapshotDoctorPass = (
   },
 ) => SnapshotDoctorResult;
 
+/** The hygiene scan a snapshot counts, with its operations bound by its caller. */
+export type SnapshotHygieneScan = (
+  vault: string,
+  options: {
+    readonly now: Date;
+    readonly configPath: string;
+    readonly readable?: (rel: string) => boolean;
+  },
+) => HygieneScanReport;
+
 export interface BuildOperatorSnapshotOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../../rules/index.ts").RuleCallerPort;
   /** The doctor pass, bound by entry composition. */
   readonly doctorPass: SnapshotDoctorPass;
+  /** The hygiene scan, bound by entry composition. */
+  readonly hygieneScan: SnapshotHygieneScan;
   readonly protectToOwner: OwnerProtection;
   /** What a resolution of the search configuration takes from its caller. */
   readonly searchOperations: SearchConfigOperations;
@@ -276,6 +291,7 @@ async function buildOperatorSnapshotBody(
   vault: string | null,
   opts: BuildOperatorSnapshotOptions,
 ): Promise<OperatorSnapshot> {
+  requirePolicyOperations(opts, ["hygieneScan"], "buildOperatorSnapshot");
   const configPath = opts.configPath;
   const now = opts.now ?? new Date();
   const problems: SnapshotProblem[] = [];
@@ -352,8 +368,8 @@ async function buildOperatorSnapshotBody(
     if (verdict !== undefined && verdict !== "clean") {
       problem("semantic-health", `semantic-health verdict: ${verdict}`);
     }
-  } catch (e) {
-    if (e instanceof MissingOperationError) throw e;
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     // A failed probe must degrade the snapshot, never read as all-clear.
     problem("doctor-errors", "doctor probe failed to run");
   }
@@ -364,7 +380,7 @@ async function buildOperatorSnapshotBody(
   // as a clean scan.
   if (vault !== null) {
     try {
-      const hy = runHygieneScan(vault, {
+      const hy = opts.hygieneScan(vault, {
         now,
         configPath,
         ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
@@ -375,7 +391,8 @@ async function buildOperatorSnapshotBody(
       if (findings.length > 0) {
         problem("hygiene-findings", `${findings.length} hygiene finding(s)`);
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof MissingOperationError) throw error;
       problem("hygiene-findings", "hygiene scan failed to run");
     }
   }
@@ -416,7 +433,8 @@ async function buildOperatorSnapshotBody(
     if (reviewQueue > 0) {
       problem("review-queue", `${reviewQueue} review candidate(s) pending`);
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof MissingOperationError) throw error;
     problem("review-queue", "review-candidate scan failed to run");
   }
 

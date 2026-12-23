@@ -58,6 +58,18 @@ export {
   SESSION_DETECT_HEAD_BYTES,
   SESSION_DETECT_HEAD_LINES,
   SESSION_FILE_EXTENSION,
+  DREAM_EXECUTOR_SERVER_NAME,
+  DREAM_EXECUTOR_TOOLS,
+  DREAM_RUN_ENV,
+  DREAM_SESSION_WORD,
+  DREAM_TOKEN_ENV,
+  DREAM_WORK_ANSWER,
+  DREAM_WORK_FINISH,
+  DREAM_WORK_TAKE,
+  beginsWithDreamSessionLine,
+  dreamSessionLine,
+  dreamSessionRunOf,
+  insideDreamSession,
 } from "./session-adapter.ts";
 export type { SessionAdapterId, SessionToolCall, SessionTurn } from "./session-adapter.ts";
 export {
@@ -70,7 +82,11 @@ export {
   skillBenchmarkRelPath,
 } from "./skill-benchmark-path.ts";
 export {
+  DEFAULT_TREND_WINDOWS,
+  FRESHNESS_TRENDS,
   MS_PER_DAY,
+  classifyFreshnessTrend,
+  parseFreshnessTrend,
   VALID_FROM_KEY,
   VALID_UNTIL_KEY,
   boundaryToMs,
@@ -78,7 +94,14 @@ export {
   isValidAt,
   msToWholeDays,
 } from "./time.ts";
-export type { ValidityBounds } from "./time.ts";
+export type {
+  ClassifyFreshnessTrendInput,
+  FreshnessTrend,
+  FreshnessTrendReport,
+  TrendEvidenceEvent,
+  TrendWindows,
+  ValidityBounds,
+} from "./time.ts";
 export {
   APP_DIR_NAME,
   cacheBaseDir,
@@ -170,7 +193,7 @@ export {
   resolvePointerVault,
 } from "./vault-pointer.ts";
 export type { PointerProbe, ProfilesRegistry, VaultPointer } from "./vault-pointer.ts";
-export { DEVICE_HOOK_AUDIT_DIR } from "./device-state.ts";
+export { DEVICE_HOOK_AUDIT_DIR, DREAM_OWNER_STATE_DIR, DREAM_PASS_LOCK } from "./device-state.ts";
 export {
   configuredViewTarget,
   configuredViewTargetDirWith,
@@ -269,7 +292,13 @@ export {
 } from "./sharded-file-name.ts";
 export { destinationRefusal, destinationRefused } from "./destination-refusal.ts";
 export type { DestinationRefusalOptions } from "./destination-refusal.ts";
-export { BRAIN_HEALTH_DEFAULTS } from "./health-defaults.ts";
+export {
+  BRAIN_HEALTH_DEFAULTS,
+  STORAGE_CRITICAL_DAYS_DEFAULT,
+  STORAGE_CRITICAL_PERCENT_DEFAULT,
+  STORAGE_WARN_DAYS_DEFAULT,
+  STORAGE_WARN_PERCENT_DEFAULT,
+} from "./health-defaults.ts";
 export {
   DEFAULT_SCHEMA_VOCAB,
   SCHEMA_VOCAB_CATEGORIES,
@@ -481,3 +510,42 @@ export type {
   LineMatches,
   ResolvedOpts,
 } from "./host-memory-facts.ts";
+export {
+  DEFAULT_FACT_ROLLUP_THRESHOLD,
+  DEFAULT_ROLLUP_IDENTITY_THRESHOLD,
+  JACCARD_MERGE_SUGGEST_THRESHOLD,
+  DREAM_GATE,
+  DREAM_GATE_NAMES,
+  DREAM_NOT_OWNER_CODE,
+  DREAM_REPLAY_BEHIND_CODE,
+  DREAM_STEP,
+  DREAM_STEP_RUNNABLE,
+} from "./policy-vocabulary.ts";
+export type { DreamGateName, DreamStep } from "./policy-vocabulary.ts";
+export {
+  ATTESTATION_CHECK_CODE,
+  BRAIN_CONFIG_SUPPORTED_VERSIONS,
+  CUSTOM_TASK_MAX,
+  DEAD_WEIGHT_MAX_LIMIT,
+  DEFAULT_SCAN_IDS,
+  ENTITY_QUOTE_VARIANT_COLLISION_CODE,
+  GIT_TRACKED_DERIVED_STATE_CODE,
+  HYGIENE_DETECTOR_IDS,
+  LANE_TASKS,
+  LINT_CONSOLIDATE_KIND,
+  MAINTENANCE_BUSY_MINUTES,
+  MAINTENANCE_BUSY_MINUTES_MAX,
+  MAINTENANCE_BUSY_THRESHOLD,
+  MAINTENANCE_BUSY_THRESHOLD_MAX,
+  MAINTENANCE_JOURNAL_CAP,
+  RECEIPT_CONTENT_DRIFT_CODE,
+  STORAGE_CAPACITY_CRITICAL_CODE,
+  STORAGE_CAPACITY_UNMEASURED_CODE,
+  STORAGE_CAPACITY_WARN_CODE,
+  STORE_MISSING_CODE,
+  STORE_SHARD_CORRUPT_LINE_CODE,
+  isHygieneDetectorId,
+} from "./policy-vocabulary.ts";
+export type { HygieneDetectorId, LaneTask } from "./policy-vocabulary.ts";
+export { STORAGE_ERROR_CODES, StorageCapacityError } from "./policy-errors.ts";
+export type { StorageErrorCode } from "./policy-errors.ts";

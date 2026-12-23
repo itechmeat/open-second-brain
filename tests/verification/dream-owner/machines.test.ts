@@ -16,7 +16,15 @@ const ROWS: ReadonlyArray<{ row: DreamRow; definition: string; witness: string }
   { row: "gate", definition: "localGateSound", witness: "localGateUnreached" },
   { row: "quiescence", definition: "quiescentAgreement", witness: "quiescentUnreached" },
   { row: "handover", definition: "handoverContinuity", witness: "handoverUnreached" },
+  { row: "arrival", definition: "convergenceArrival", witness: "arrivalUnreached" },
 ];
+/** The second invariant of the hand-over row, with modules of its own over the same machine. */
+const RELEASE = {
+  row: "handover",
+  definition: "releaseSound",
+  model: "handoverReleaseModel",
+  control: "handoverReleaseControl",
+} as const;
 const ROW_PLACEHOLDER = "ROW";
 const INV_PLACEHOLDER = "INV";
 const WITNESS_PLACEHOLDER = "WITNESS";
@@ -81,7 +89,7 @@ describe("the row files of the dream owner", () => {
 
   test("every row repeats the same machine, model and control around its own fold", () => {
     const rules = controlRules();
-    expect([...rules.keys()]).toEqual(ROWS.map((spec) => spec.definition));
+    expect([...rules.keys()]).toEqual([...ROWS.map((spec) => spec.definition), RELEASE.definition]);
     expect(
       readdirSync(join(DIR, "rows"))
         .filter((name) => name.endsWith(".qnt"))
@@ -106,6 +114,21 @@ describe("the row files of the dream owner", () => {
       ]);
     }
     expect(machineOf(first.row)).toContain("val res = apply(choice, st,");
+  });
+
+  test("the second invariant of the hand-over row reads its machine with one rule weakened", () => {
+    const text = rowText(RELEASE.row);
+    const model = moduleText(text, RELEASE.model);
+    const control = moduleText(text, RELEASE.control);
+    expect(ruleOf(model)).toBe(NO_RULE);
+    expect(ruleOf(control)).toBe(controlRules().get(RELEASE.definition)!);
+    const invariant = `val ${RELEASE.definition} = `;
+    const definitionOf = (module: string): string | undefined =>
+      module.split("\n").find((line) => line.includes(invariant));
+    expect(definitionOf(model)).toEqual(expect.any(String));
+    expect(definitionOf(control)).toBe(definitionOf(model)!);
+    for (const module of [model, control])
+      expect(module).toContain(`import ${RELEASE.row}Machine(`);
   });
 
   test("a machine that differs in one line is told apart", () => {

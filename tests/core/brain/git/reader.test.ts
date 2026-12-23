@@ -20,6 +20,7 @@ import {
 } from "../../../../src/core/project-history/git/reader.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../../helpers/platform.ts";
+import { runChildModule } from "./fixtures/child-module.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "./fixtures/layouts.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
@@ -282,7 +283,8 @@ describe("readGitRepositoryLayout", () => {
       const fake = sb.fakeGit(`echo run >> ${JSON.stringify(count)}\nexec ${REAL_GIT} "$@"`);
       for (const dir of [sb.path("app"), sb.path("app-feature")]) {
         writeFileSync(count, "");
-        const answer = sb.child(
+        const answer = runChildModule(
+          sb,
           `import { readGitRepositoryLayout } from ${srcModule("core/project-history/git/reader.ts")};
 console.log(JSON.stringify(readGitRepositoryLayout(${JSON.stringify(dir)})));`,
           fake,

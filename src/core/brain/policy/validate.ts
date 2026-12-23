@@ -9,13 +9,14 @@
  */
 
 import type { BrainConfig } from "../types.ts";
-import { BrainConfigError, type BrainConfigLoadWarning } from "./errors.ts";
+import type { BrainConfigLoadWarning } from "../../paths/index.ts";
 import {
   KeyIndexCollector,
   type BlockParseContext,
   type BrainConfigKeyIndex,
 } from "./key-index.ts";
-import { BRAIN_CONFIG_SUPPORTED_VERSIONS, DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
+import { BRAIN_CONFIG_SUPPORTED_VERSIONS, BrainConfigError } from "../../paths/index.ts";
+import { DEFAULT_BRAIN_CONFIG } from "./defaults.ts";
 import { parsePrimaryAgent } from "./primary-agent.ts";
 import {
   parseConfidenceBlock,

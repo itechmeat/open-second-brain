@@ -4,6 +4,7 @@
  * which then writes nothing under the vault and reads its pages back from
  * the fold; with no vault at all the calls work the same.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import { SNAPSHOT_GATE } from "../../helpers/destructive-effects.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import {
@@ -61,6 +62,7 @@ import {
 } from "../../../src/core/vault-adapter/vault-binding.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { LANE_MODES, makeLaneEnv, type LaneEnv } from "./fixtures/lane-env.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 let lane: LaneEnv | null = null;
 afterEach(() => {
@@ -159,9 +161,11 @@ describe.each(LANE_MODES)("lane pages (%s)", (mode) => {
         model: "model",
       },
       {
+        place: testPlace(),
         store: openStore({ root: lane.env.storeRoot, device: "dev-a" }),
         vault: mode === "no-vault" ? null : lane.vault,
         now: Date.now(),
+        work: TEST_WORK,
       },
     );
     expect(written).toEqual([target]);

@@ -1,0 +1,11 @@
+--- a/src/core/dream/replay/transfer.ts
++++ b/src/core/dream/replay/transfer.ts
+@@ -68,7 +68,7 @@
+   const unread = unreadCoverage(seen, read.unreadable, held).filter(
+     (shard) => !ownOnly || shard.device === device,
+   );
+-  if (unread.length > 0) {
++  if (unread.length > 0 && named !== null) {
+     throw new DreamReplayUnreadableError(unread.map((shard) => `shared/${shard.rel}`));
+   }
+   let newest = named;

@@ -17,8 +17,9 @@
  */
 
 import type { BrainInstallConfig, ResolvedBrainInstallConfig } from "../../types.ts";
-import { BrainConfigError } from "../errors.ts";
-import { describe, readBoundedInt } from "../field-checks.ts";
+import { BrainConfigError } from "../../../paths/index.ts";
+import { describe } from "../../../text/index.ts";
+import { readBoundedInt } from "../field-checks.ts";
 import { openBlock, warnUnknownKeys, type BlockParseContext } from "../key-index.ts";
 
 const BLOCK = "install";

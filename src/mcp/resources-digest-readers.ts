@@ -18,12 +18,12 @@ import {
   regenerateLessons,
   renderLessonsForReader,
 } from "../core/rules/lessons.ts";
-import { renderDigest } from "../core/delivery/digest.ts";
+import { renderDigest, type RenderDigestOptions } from "../core/delivery/digest.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
 import {
-  MERGED_LINK_POLICY_MEMBERS,
-  type MergedLinkPolicy,
-} from "../core/upkeep/lint-consolidate.ts";
+  MAINTENANCE_COLLECT_POLICY_MEMBERS,
+  type MaintenanceCollectPolicy,
+} from "../core/upkeep/maintenance/collect.ts";
 import {
   computeBrainStatus,
   MAINTENANCE_DEBT_STATUS,
@@ -161,16 +161,19 @@ export function readDigestLatest(
   ctx: ResourceContext,
   uri: string,
   view: RequestView,
+  topicReview: RenderDigestOptions["topicReview"],
 ): ResourceContent {
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
-  const { MergeChainError, resolveCanonicalId } = ctx.policy;
-  const mergedLinks = { MergeChainError, resolveCanonicalId };
-  requirePolicyOperations(mergedLinks, MERGED_LINK_POLICY_MEMBERS, "readDigestLatest");
+  const mergedLinks = Object.fromEntries(
+    MAINTENANCE_COLLECT_POLICY_MEMBERS.map((member) => [member, ctx.policy[member]]),
+  );
+  requirePolicyOperations(mergedLinks, MAINTENANCE_COLLECT_POLICY_MEMBERS, "readDigestLatest");
   const rendered = renderDigest(
     ctx.vault,
     {
-      policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MergedLinkPolicy) },
+      policy: { ...ctx.policy, buildBacklinkIndex, ...(mergedLinks as MaintenanceCollectPolicy) },
       storePagesIn,
+      topicReview,
       format: "markdown",
       ...(view.refs.filtersNothing ? {} : { readable: view.refs.visible }),
       ...(view.refs.withholdsPrivate === true ? { withholdsPrivate: true } : {}),

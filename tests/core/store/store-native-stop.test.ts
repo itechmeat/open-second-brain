@@ -31,6 +31,8 @@ import { assertStoreNativeWrite } from "../../../src/core/store/content-write-ga
 import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore, type StoreHandle } from "../../../src/core/store/store-open.ts";
 import { runTopicAction } from "../../../src/core/topics/actions.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { topicDreamPassStep } from "../../../src/core/topics/dream-topic-step.ts";
 import { LIFECYCLE_HOST } from "../../helpers/lifecycle-host.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
@@ -123,7 +125,7 @@ const pulseContext = () => ({
 const pass = (step: typeof boardDreamPassStep, now: Date): unknown =>
   step().run({
     summary: {},
-    opts: { now, configPath: env.configPath },
+    opts: { now, configPath: env.configPath, place: testPlace(env.configPath) },
     vault: env.vault,
     store: configuredBoardStore(),
     owned: true,
@@ -177,7 +179,10 @@ function writers(): Array<readonly [string, () => unknown]> {
     ["pledge close", () => act({ action: "close", id: `pledge:${slug}` })],
     ["milestone close", () => act({ action: "close", id: `milestone:${owner}/m1` })],
     ["the board's part of a pass", () => pass(boardDreamPassStep, later)],
-    ["the topics' part of a pass", () => pass(topicDreamPassStep, later)],
+    [
+      "the topics' part of a pass",
+      () => pass(() => topicDreamPassStep(testTopicOperations), later),
+    ],
     ["pulse raise", () => raise("Another?")],
     ["pulse move", () => movePulseItem(store, token, "outside", pulseContext())],
     ["pulse adopt", () => adoptPulseGroup(store, "old", "outside", pulseContext())],

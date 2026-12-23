@@ -23,7 +23,7 @@ export interface DreamOwnerTag {
 export function dreamOwnerGateOptions(opts: DreamOptions): DreamOwnerGateOptions {
   return {
     live: opts.dryRun !== true,
-    ...(opts.configPath !== undefined ? { configPath: opts.configPath } : {}),
+    place: opts.place,
   };
 }
 

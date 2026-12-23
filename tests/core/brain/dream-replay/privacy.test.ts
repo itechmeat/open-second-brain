@@ -1,3 +1,5 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
+import { testDreamOperations } from "../../../helpers/dream-operations.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * Records of the replay never carry private content into `shared`
@@ -8,7 +10,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
 import { readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -37,6 +39,7 @@ import {
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
 import { dumpStore, firstDreamHistoryDifference } from "../../../helpers/dream-history.ts";
+import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
 import { partitionRecords } from "../store-only/fixtures.ts";
 
@@ -83,21 +86,30 @@ function sharedText(f: DreamReplayFixture): string {
   return JSON.stringify(replayRecords(f, "shared").map((r) => r.body));
 }
 
-/**
- * A brain covered through day 3 that sees late private signals on day 4,
- * its day-4 pass stopped before the second record of the admission's pair
- * when `stopBetween`, then finished by a new pass.
- */
-function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids: string[] } {
+/** A brain covered through day 3 with three private signals of day 1 no pass has seen. */
+let lateIds: string[] = [];
+const latePrivate = keptBrain(() => {
   const f = makeDreamReplayFixture();
-  opened.push(f);
   f.cover(dateOf(2));
   dream(f.vault, {
     platformDirsEnv: processDirsEnv(),
     now: new Date(`${dateOf(3)}T23:00:00.000Z`),
     configPath: defaultConfigPath(),
   });
-  const ids = privateBacklog(f, 1);
+  lateIds = privateBacklog(f, 1);
+  return f;
+});
+afterAll(() => latePrivate.discard());
+
+/**
+ * That brain after its pass of day 4, stopped before the second record of
+ * the admission's pair when `stopBetween`, then finished by a new pass.
+ */
+function passOverLatePrivate(stopBetween: boolean): { f: DreamReplayFixture; ids: string[] } {
+  for (const f of opened.splice(0).toReversed()) f.cleanup();
+  const f = latePrivate.next();
+  opened.push(f);
+  const ids = lateIds;
   const day4 = new Date(`${dateOf(4)}T23:00:00.000Z`);
   if (stopBetween) {
     // Stop right before the second record of the admission's pair,
@@ -288,9 +300,10 @@ describe("dream replay: private inputs stay out of shared", () => {
     );
     delete process.env[STORE_ROOT_ENV];
     const opts = {
+      operations: testDreamOperations,
       policy: testRulePolicy,
       now,
-      configPath: passConfig,
+      place: testPlace(passConfig),
       platformDirsEnv: processDirsEnv(),
     };
     const pass = openReplayPass(

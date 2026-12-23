@@ -128,7 +128,6 @@ import { replacesHintDue, type ReplacesHintResult } from "./replace-plan.ts";
 import { planName } from "./name-change.ts";
 import { callerProjectLetters, ownerAdoptCommand } from "./owner-command.ts";
 import { pulseNamesWriteLocked, type PulseNameContext } from "./project-names.ts";
-import { forgetDreamOwnerCheck } from "../dream/trigger/forget.ts";
 import { pulseProjectNamesOf } from "./project-name-read.ts";
 import { parseSpelling } from "./resolver.ts";
 import { requirePulseViewOperations, type PulseViewOperations } from "./view-operations.ts";
@@ -662,7 +661,11 @@ function writeLocked(
     vault: call.vault ?? null,
     configPath: call.configPath,
     agent,
-    forgetDreamOwnerCheck: () => forgetDreamOwnerCheck(call.configPath),
+    forgetDreamOwnerCheck: () => {
+      throw new Error(
+        "the write of a pulse project name or order never clears the remembered owner check",
+      );
+    },
   };
   let nameKey: string | null = null;
   // The hint of design D9.3: the first new notice of the batch, and whether

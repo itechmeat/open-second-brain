@@ -279,7 +279,7 @@ delete process.env["OPEN_SECOND_BRAIN_CLAUDE_SESSION_ROOTS"];
 
 // The brain store root defaults to a per-user data directory, and a store
 // found there moves the search index into the store's device-local state
-// (`src/core/search/brain-store/location.ts`). A developer machine that
+// (`src/core/store/index-location.ts`). A developer machine that
 // holds a real store, or exports OPEN_SECOND_BRAIN_STORE_ROOT to one (a
 // documented user setting; an empty export falls back to the default
 // root), would then change where every search test's index lives. So the

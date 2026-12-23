@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { buildGraph } from "../../../scripts/boundaries/graph.ts";
+import * as paths from "../../../src/core/paths/index.ts";
 import { DIAGNOSTIC_SIGNALS } from "../../../src/core/brain/policy/signals/registry.ts";
 import { EXIT_SIGNALS } from "../../../src/core/brain/policy/signals/table-exits.ts";
 import { REPAIR_AND_DOCTOR_SIGNALS } from "../../../src/core/brain/policy/signals/table-repair-and-doctor.ts";
@@ -21,11 +22,26 @@ const SIGNALS_DIR = "src/core/brain/policy/signals/";
 /** The one file outside the directory the facts read: a policy leaf of its own. */
 const POLICY_LEAVES: ReadonlySet<string> = new Set(["src/core/brain/policy/write-refusal-exit.ts"]);
 /**
- * The kernel door the facts may read below them: the collision command the
- * codes name lives in the text kernel, which loads no doctor, check, repair
- * driver or host code.
+ * The kernel doors the facts may read below them: the collision command lives
+ * in the text kernel and the check codes in the paths kernel, which load no
+ * doctor, check, repair driver or host code.
  */
-const KERNEL_DOORS: ReadonlySet<string> = new Set(["src/core/text/index.ts"]);
+const KERNEL_DOORS: ReadonlySet<string> = new Set([
+  "src/core/paths/index.ts",
+  "src/core/text/index.ts",
+]);
+/** The codes of checks a reader outside the doctor names. */
+const CHECK_CODES = [
+  "ATTESTATION_CHECK_CODE",
+  "ENTITY_QUOTE_VARIANT_COLLISION_CODE",
+  "GIT_TRACKED_DERIVED_STATE_CODE",
+  "RECEIPT_CONTENT_DRIFT_CODE",
+  "STORAGE_CAPACITY_CRITICAL_CODE",
+  "STORAGE_CAPACITY_UNMEASURED_CODE",
+  "STORAGE_CAPACITY_WARN_CODE",
+  "STORE_MISSING_CODE",
+  "STORE_SHARD_CORRUPT_LINE_CODE",
+] as const;
 const FRAGMENTS = ["table-repair-and-doctor.ts", "table-states.ts", "table-exits.ts"] as const;
 
 describe("the diagnostic facts below the repair driver", () => {
@@ -40,14 +56,19 @@ describe("the diagnostic facts below the repair driver", () => {
     expect(escaping).toEqual([]);
   });
 
-  test("the check modules and their outside readers take the codes from the lower leaf", () => {
-    const checkCodes = `${SIGNALS_DIR}check-codes.ts`;
+  test("the check modules and their outside readers take the codes from the paths door", () => {
+    const takes = (from: string): boolean => {
+      const text = readFileSync(join(ROOT, from), "utf8");
+      return CHECK_CODES.some((name) => new RegExp(`\\b${name}\\b`).test(text));
+    };
+    for (const name of CHECK_CODES)
+      expect(`${name}: ${typeof paths[name]}`).toBe(`${name}: string`);
     const readers = graph.edges
-      .filter((edge) => edge.to === checkCodes)
+      .filter((edge) => edge.to === "src/core/paths/index.ts")
       .map((edge) => edge.from)
       .filter((from) => !from.startsWith(SIGNALS_DIR))
-      .toSorted();
-    expect(readers).toEqual([
+      .filter(takes);
+    expect([...new Set(readers)].toSorted()).toEqual([
       "src/cli/store-path.ts",
       "src/core/brain/doctor/attestation-check.ts",
       "src/core/brain/doctor/entity-checks.ts",

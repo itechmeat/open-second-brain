@@ -37,6 +37,7 @@ import {
   type WriteSubject,
 } from "../../../src/core/rules/write-disposition.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
+import { hygieneScanPort, hygieneGate } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 let savedAgentName: string | undefined;
@@ -99,6 +100,7 @@ function seedPair(): { canonical: string; retired: string } {
 /** Scan with the document-dedup detector and return its retire finding. */
 function scanRetireFinding(): HygieneFinding {
   const report = runHygieneScan(vault, {
+    operations: hygieneScanPort,
     detectors: ["document-dedup"],
     now: NOW,
     configPath: defaultConfigPath(),
@@ -122,6 +124,7 @@ describe("retire joins the vocabulary and the capability table", () => {
     seedPair();
     const finding = scanRetireFinding();
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["document-dedup"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -136,6 +139,7 @@ describe("retire joins the vocabulary and the capability table", () => {
     seedPair();
     const finding = scanRetireFinding();
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["document-dedup"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -153,6 +157,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const finding = scanRetireFinding();
     const plan = buildHygienePlan(
       runHygieneScan(vault, {
+        operations: hygieneScanPort,
         detectors: ["document-dedup"],
         now: NOW,
         configPath: defaultConfigPath(),
@@ -163,6 +168,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -203,6 +209,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const finding = scanRetireFinding();
     const plan = buildHygienePlan(
       runHygieneScan(vault, {
+        operations: hygieneScanPort,
         detectors: ["document-dedup"],
         now: NOW,
         configPath: defaultConfigPath(),
@@ -213,6 +220,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     );
 
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -236,6 +244,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     // The report - and the plan built from it - is captured BEFORE the
     // canonical vanishes, exactly as an operator's prior scan would be.
     const report = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       detectors: ["document-dedup"],
       now: NOW,
       configPath: defaultConfigPath(),
@@ -247,6 +256,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
     const plan = buildHygienePlan(report, { ids: [finding.id] });
 
     const result = await applyHygienePlan(vault, plan, {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -289,6 +299,7 @@ describe("the retire deny consult answers for the credential subject", () => {
   function planFor(finding: HygieneFinding) {
     return buildHygienePlan(
       runHygieneScan(vault, {
+        operations: hygieneScanPort,
         detectors: ["document-dedup"],
         now: NOW,
         configPath: defaultConfigPath(),
@@ -303,6 +314,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const { canonical, retired, finding } = seedDeniedPair();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -344,6 +356,7 @@ describe("the retire deny consult answers for the credential subject", () => {
     const finding = scanRetireFinding();
 
     const result = await applyHygienePlan(vault, planFor(finding), {
+      snapshotGate: hygieneGate(defaultConfigPath()),
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,

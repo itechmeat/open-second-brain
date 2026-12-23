@@ -50,7 +50,6 @@
  */
 
 import { basename, dirname } from "node:path";
-import { existsSync, readFileSync } from "node:fs";
 
 import { strictestVisibilityOf } from "../graph/visibility.ts";
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -58,13 +57,12 @@ import { sha256Hex } from "../integrity/index.ts";
 import { preferenceSlug, topicKey, type PlanState, type ScanResult } from "./dream-plan.ts";
 import { RETIRED_ID_PREFIX } from "../brain/wikilink.ts";
 import type { RefreshResult } from "./dream-refresh.ts";
-import { JACCARD_MERGE_SUGGEST_THRESHOLD } from "../rules/merge-candidates.ts";
-import { preferenceOwner } from "../paths/index.ts";
+import { isoDateAt, JACCARD_MERGE_SUGGEST_THRESHOLD, preferenceOwner } from "../paths/index.ts";
 import { crossTopicLedgerPath } from "../state/machine-state-paths.ts";
 import { jaccard, tokenise } from "../text/index.ts";
-import { isoDate } from "../brain/time.ts";
 import { BRAIN_PREFERENCE_STATUS, type BrainConfig } from "../brain/types.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
+import { CROSS_TOPIC_LEDGER_VERSION, type CrossTopicLedger } from "./replay/window-ledgers.ts";
 
 /**
  * Minimum distinct folded topic buckets before a cluster may fire.
@@ -100,9 +98,6 @@ export const MIN_CROSS_TOPIC_MIN_TOPICS = DEFAULT_CROSS_TOPIC_MIN_TOPICS;
  * order put first.
  */
 export const MIN_CROSS_TOPIC_JACCARD = JACCARD_MERGE_SUGGEST_THRESHOLD;
-
-/** On-disk ledger schema version. */
-export const CROSS_TOPIC_LEDGER_VERSION = 1;
 
 /** Slug prefix of every promoted rule, reserved by content shape. */
 const CROSS_SLUG_PREFIX = "cross-";
@@ -182,40 +177,21 @@ export function resolveCrossTopicConfig(
   });
 }
 
-/**
- * Persisted daily budget: the last calendar date each owner token
- * promoted a cross-topic rule. Read fail-open (absent or unparseable
- * treats every owner as under budget - a corrupt ledger must never
- * block the pass it audits).
- */
-export interface CrossTopicLedger {
-  readonly version: number;
-  readonly last_promoted: Readonly<Record<string, string>>;
-}
-
-/** Read the ledger, or null when absent or unparseable (treated as fresh). */
-export function readCrossTopicLedger(vault: string | null): CrossTopicLedger | null {
-  const path = crossTopicLedgerPath(vault);
-  if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<CrossTopicLedger>;
-    return Object.freeze({
-      version: typeof parsed.version === "number" ? parsed.version : CROSS_TOPIC_LEDGER_VERSION,
-      last_promoted: Object.freeze({ ...parsed.last_promoted }),
-    });
-  } catch {
-    return null;
-  }
-}
-
 /** Persist the ledger. Called only when a promotion fired. */
-export function writeCrossTopicLedger(vault: string | null, ledger: CrossTopicLedger): void {
+export function writeCrossTopicLedger(
+  vault: string | null,
+  ledger: CrossTopicLedger,
+  configPath?: string,
+): void {
   // Vault-identity write guard (context-integrity-gates, Unit J), the
   // same discipline as the rollup ledger: the shared atomic writer
   // keeps the write-site census exactly as it was. With no vault the
   // ledger is device-local state only (design D14 item 11).
   if (vault !== null) assertVaultIdentityForWrite(vault);
-  atomicWriteFileSync(crossTopicLedgerPath(vault), `${JSON.stringify(ledger, null, 2)}\n`);
+  atomicWriteFileSync(
+    crossTopicLedgerPath(vault, configPath),
+    `${JSON.stringify(ledger, null, 2)}\n`,
+  );
 }
 
 /** One eligible source preference, projected for the pair walk. */
@@ -303,7 +279,7 @@ export interface CrossTopicPlannerResult {
 export function planCrossTopicRules(input: CrossTopicPlannerInput): CrossTopicPlannerResult {
   const { scan, refresh, config, ledger, now, plan } = input;
   if (config === null) return { fired: false, ledger: null, skips: NO_SKIPS };
-  const today = input.day ?? isoDate(now);
+  const today = input.day ?? isoDateAt({ nowMs: now.getTime() });
 
   const sources = collectSources(scan, refresh, plan);
   const clusters = electClusters(sources, config);

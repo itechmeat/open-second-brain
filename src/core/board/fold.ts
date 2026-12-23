@@ -74,7 +74,8 @@
 import type { Authority, StorePartition } from "../store/constants.ts";
 import type { RecordBody, StoreRecord } from "../store/envelope.ts";
 import { isAuthority, prepareRecords } from "../store/fold.ts";
-import { foldTopics, type TopicFold } from "../topics/fold.ts";
+import { foldTopics } from "../topics/fold.ts";
+import type { TopicFold } from "../topics/index.ts";
 import {
   BOARD_CLAIM_STALE_MS,
   BOARD_DONE_KIND,

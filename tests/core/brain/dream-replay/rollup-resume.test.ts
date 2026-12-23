@@ -1,3 +1,4 @@
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 /**
  * A resumed window reuses its rollup target paths (dream replay task 5.1,
@@ -7,7 +8,8 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
+import { join } from "node:path";
 
 import { dream } from "../../../helpers/dream.ts";
 import { assertDreamOwner } from "../../../../src/core/dream/owner/gate.ts";
@@ -22,11 +24,14 @@ import {
 import { setBrainSetting } from "../../../../src/core/brain/policy/settings-write.ts";
 import { writePreference } from "../../../../src/core/rules/preference.ts";
 import type { Safeguard } from "../../../../src/core/brain/policy/safeguard.ts";
+import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
+import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import {
   makeDreamReplayFixture,
   type DreamReplayFixture,
 } from "../../../helpers/dream-replay-fixtures.ts";
+import { keptBrain } from "../../../helpers/kept-brain.ts";
 import { at, dateOf } from "../../../helpers/dream-replay-scenarios.ts";
 
 const opened: DreamReplayFixture[] = [];
@@ -40,36 +45,66 @@ function end(day: number): Date {
 }
 
 /** A covered brain with an owner whose window of day 1 fires the fact rung. */
-function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamReplayFixture {
+function buildRollupBrain(slugs: ReadonlyArray<string>): DreamReplayFixture {
   const f = makeDreamReplayFixture();
-  opened.push(f);
   const human = { vault: f.vault, authority: "human" as const, agent: "t" };
   setBrainSetting(
     { configPath: defaultConfigPath(), ...human, forgetDreamOwnerCheck: () => {} },
     "rollup.fact_threshold",
     3,
   );
-  for (const slug of slugs) {
-    writePreference(
-      f.vault,
-      {
-        slug,
-        topic: slug,
-        principle: `Keep rule ${slug}.`,
-        created_at: at(0, 0),
-        unconfirmed_until: at(14, 0),
-        status: "confirmed",
-        confirmed_at: at(0, 0),
-        evidenced_by: [],
-        scope: "coding",
+  const [first, ...others] = slugs;
+  writePreference(
+    f.vault,
+    {
+      slug: first!,
+      topic: first!,
+      principle: `Keep rule ${first!}.`,
+      created_at: at(0, 0),
+      unconfirmed_until: at(14, 0),
+      status: "confirmed",
+      confirmed_at: at(0, 0),
+      evidenced_by: [],
+      scope: "coding",
+    },
+    {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      configPath: defaultConfigPath(),
+    },
+  );
+  // The other rules are the record the writer just made under their own
+  // names, in one append: two hundred rules need no two hundred flushes.
+  const [shard, ...more] = readPartition(join(f.storeRoot, "shared")).filter((candidate) =>
+    candidate.records.some((record) => record.kind === "preference-set"),
+  );
+  expect(more).toEqual([]);
+  const [written, ...rest] = shard!.records.filter((record) => record.kind === "preference-set");
+  expect(rest).toEqual([]);
+  const fields = written!.body["fields"] as Record<string, unknown>;
+  appendRecords(
+    openStore({ root: f.storeRoot, device: "dev-a" }),
+    others.map((slug) => ({
+      partition: "shared" as const,
+      stream: shard!.rel.split("/")[0] as AppendInput["stream"],
+      kind: written!.kind,
+      agent: written!.agent,
+      scope: written!.scope,
+      body: {
+        ...written!.body,
+        preference: `pref-${slug}`,
+        fields: {
+          ...fields,
+          id: `pref-${slug}`,
+          topic: slug,
+          principle: `Keep rule ${slug}.`,
+          tags: (fields["tags"] as string[]).map((tag) =>
+            tag === `brain/topic/${first!}` ? `brain/topic/${slug}` : tag,
+          ),
+        },
       },
-      {
-        policy: testRulePolicy,
-        platformDirsEnv: processDirsEnv(),
-        configPath: defaultConfigPath(),
-      },
-    );
-  }
+    })),
+  );
   f.cover(dateOf(0));
   claimDreamOwner(openStore({ root: f.storeRoot, device: "dev-a" }), "claude", {
     writer: "o2b",
@@ -77,10 +112,21 @@ function rollupBrain(slugs: ReadonlyArray<string> = ["a", "b", "c"]): DreamRepla
   });
   // The claim settles at the look after the one that first saw it.
   try {
-    assertDreamOwner(f.vault, { live: true });
+    assertDreamOwner(f.vault, { place: testPlace(), live: true });
   } catch {
     // first look: unsettled
   }
+  return f;
+}
+
+const three = keptBrain(() => buildRollupBrain(["a", "b", "c"]));
+afterAll(() => three.discard());
+
+/** The brain of three rules as it was built, after the one used before it is gone. */
+function rollupBrain(): DreamReplayFixture {
+  for (const f of opened.splice(0).toReversed()) f.cleanup();
+  const f = three.next();
+  opened.push(f);
   return f;
 }
 
@@ -151,7 +197,8 @@ describe("dream replay: a resumed window", () => {
       { length: DREAM_WORK_EVIDENCE_MAX + 1 },
       (_, i) => `f${String(i).padStart(3, "0")}`,
     );
-    const f = rollupBrain(slugs);
+    const f = buildRollupBrain(slugs);
+    opened.push(f);
     const original = queueModule.produceWork;
     const produce = spyOn(queueModule, "produceWork");
     let calls = 0;

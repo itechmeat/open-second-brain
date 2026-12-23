@@ -25,8 +25,9 @@
 import { TRANSPORT_REACH } from "../graph/transport-reach.ts";
 import { privateWithheld } from "../store/caller-reach.ts";
 import type { StoreHandle } from "../store/store-open.ts";
-import { foldTopics, type TopicFold } from "../topics/fold.ts";
+import { foldTopics } from "../topics/fold.ts";
 import { isTopicRecordKind } from "../topics/records.ts";
+import type { TopicFold } from "../topics/index.ts";
 import { captureHealth, type CaptureHealth } from "./capture-health.ts";
 import {
   BOARD_COLUMNS,

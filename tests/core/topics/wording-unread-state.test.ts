@@ -11,6 +11,8 @@ import { answerWork, takeWork } from "../../../src/core/dream/queue/queue.ts";
 import { dreamWorkOperation } from "../../../src/core/dream/queue/operations.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
 import { FakeDecisionProvider } from "../../helpers/fake-decision-provider.ts";
+import { testPlace } from "../../helpers/dream-place.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { ask, plan, word } from "./fixtures/closed-run.ts";
 
@@ -54,7 +56,13 @@ test("the current input is unavailable, not unchanged", async () => {
   const [item] = live();
   f.damageTopics();
   expect(
-    dreamWorkOperation(WORDING)!.currentInput(item!, { store: f.a, vault: null, now: f.still() }),
+    dreamWorkOperation(WORDING)!.currentInput(item!, {
+      store: f.a,
+      vault: null,
+      place: testPlace(f.configPath),
+      work: TEST_WORK,
+      now: f.still(),
+    }),
   ).toEqual({ unavailable: true, input_hash: item!.body.input_hash });
 });
 

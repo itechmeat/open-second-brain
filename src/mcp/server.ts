@@ -4,6 +4,7 @@
  * class, including handshake instructions and error semantics.
  */
 
+import { RUNNING_PROCESS } from "../core/runtime/process-alive.ts";
 import type {
   JsonRpcErrorData,
   JsonRpcRequest,
@@ -20,15 +21,11 @@ import {
   installNamedSecretResolver,
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
+  machinePlace,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/owner-acl.ts";
 import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
-import {
-  dreamDayCheck,
-  dreamDayRecordStamp,
-  dreamOwnerCheckForgotten,
-} from "../core/dream/trigger/check.ts";
-import { DreamBundleNotArchivedError } from "../core/dream/owner/gate.ts";
+import { openDream, type DreamDayLookGroup } from "../core/dream/index.ts";
 import type { ConfigDiscovery } from "../core/types.ts";
 import { emitMcpRouteLatency, type McpRouteStatus } from "../core/brain/mcp-route-metrics.ts";
 import { createRouteScope } from "../core/route-scope.ts";
@@ -38,6 +35,7 @@ import {
   MigrationInProgressError,
   type MigrationRefusalRecorder,
   recordMigrationRefusals,
+  StoppedAfterWriteError,
 } from "../core/migration-gate.ts";
 import {
   migrationInProgressRefusal,
@@ -266,6 +264,8 @@ export class MCPServer {
    * day record it left (`null`: none yet).
    */
   private dayChecked: { readonly day: string; readonly stamp: number | null } | null = null;
+  /** The `initialize` being answered: a request that came after it is answered after it. */
+  private initializing: Promise<unknown> | null = null;
 
   constructor(opts: MCPServerOptions, runtimeOpts: MCPServerRuntimeOptions = {}) {
     this.vault = opts.vault;
@@ -517,7 +517,7 @@ export class MCPServer {
     // call after a verb on this machine took the dream owner role looks
     // again. A date comparison and one `stat` of the day record on every
     // other call; a tool call shows no note.
-    this.checkDreamDay(false, tool.kind !== "read");
+    await this.checkDreamDay(false, tool.kind !== "read");
     // Before the unknown-argument gate: a caller naming the visibility
     // boundary is told about the boundary, not offered a typo suggestion
     // for it - and the rule holds for an open schema, which that gate
@@ -597,7 +597,7 @@ export class MCPServer {
     if (exc instanceof MigrationInProgressError) return migrationInProgressRefusal(tool.name, exc);
     if (
       gateRefusal !== null &&
-      !(exc instanceof VaultFrozenError || exc instanceof DreamBundleNotArchivedError)
+      !(exc instanceof VaultFrozenError || exc instanceof StoppedAfterWriteError)
     ) {
       return migrationInProgressRefusal(tool.name, gateRefusal);
     }
@@ -658,8 +658,19 @@ export class MCPServer {
 
     try {
       let result: unknown;
+      if (this.initializing !== null) await this.initializing;
       if (method === "initialize") {
-        result = this.handleInitialize(params, identity);
+        const opening = this.handleInitialize(params, identity);
+        const settled = opening.then(
+          () => {},
+          () => {},
+        );
+        this.initializing = settled;
+        try {
+          result = await opening;
+        } finally {
+          if (this.initializing === settled) this.initializing = null;
+        }
       } else if (method === "notifications/initialized") {
         // No internal state to flip — protocol parity only.
         return null;
@@ -712,10 +723,10 @@ export class MCPServer {
     }
   }
 
-  private handleInitialize(
+  private async handleInitialize(
     params: Record<string, unknown>,
     requestIdentity?: RequestIdentity,
-  ): Record<string, unknown> {
+  ): Promise<Record<string, unknown>> {
     const clientInfo = params["clientInfo"];
     if (typeof clientInfo === "object" && clientInfo !== null && !Array.isArray(clientInfo)) {
       // Kept for the outdated-server mark only: the pulse page names the host to restart.
@@ -750,7 +761,7 @@ export class MCPServer {
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
     // at local reach only.
-    const dayNote = this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    const dayNote = await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
     const instructions = buildInstructions({
       agent: identity,
       vault: this.vault,
@@ -773,21 +784,34 @@ export class MCPServer {
     };
   }
 
+  /** This machine under the config the day check reads. */
+  private dreamPlace(): ReturnType<typeof machinePlace> {
+    return machinePlace(this.machineConfig?.path ?? this.configPath ?? undefined);
+  }
+
   /**
    * Run the dream day check once per UTC day of this server: at
    * `initialize` and at the first tool call of a new day. Returns the
    * note to show when `notes` and one is due; `forWrite` when the call
-   * is a tool whose kind is not `read`. Never throws.
+   * is a tool whose kind is not `read`. Never fails the request: code that
+   * cannot be loaded and an operation this server left out are named on
+   * standard error, and the next call looks again.
    */
-  private checkDreamDay(notes: boolean, forWrite: boolean): string | null {
+  private async checkDreamDay(notes: boolean, forWrite: boolean): Promise<string | null> {
+    const look = await loadDayLook();
+    if (look === null) return null;
+    // From here to the mark nothing waits, so of two calls in parallel one
+    // looks and the other finds the day marked.
     const today = new Date().toISOString().slice(0, 10);
-    if (this.dayChecked?.day === today) {
+    const before = this.dayChecked;
+    const place = this.dreamPlace();
+    if (before?.day === today) {
       // Checked today. Only a record written since (one `stat`) whose
       // owner check a verb on this machine cleared (taking the role,
       // setting `dream.auto`) is looked at again today.
-      const stamp = dreamDayRecordStamp(this.machineConfig);
-      if (stamp === this.dayChecked.stamp) return null;
-      if (!dreamOwnerCheckForgotten(this.machineConfig, today)) {
+      const stamp = look.dreamDayRecordStamp(this.machineConfig, place);
+      if (stamp === before.stamp) return null;
+      if (!look.dreamOwnerCheckForgotten(this.machineConfig, today, place)) {
         this.dayChecked = { day: today, stamp };
         return null;
       }
@@ -807,13 +831,29 @@ export class MCPServer {
     const refusal = forWrite ? this.staleGuard.reason() : this.staleGuard.reasonForRead();
     if (refusal !== null) return null;
     // The vault this server serves, which may not be the configured one.
-    const note = dreamDayCheck(this.machineConfig, {
-      launcher: hostDetachedLauncher(),
-      notes,
-      vault: this.servedVault().vault,
-    }).note;
-    this.dayChecked = { day: today, stamp: dreamDayRecordStamp(this.machineConfig) };
-    return notes && note !== undefined ? note : null;
+    const vault = this.servedVault().vault;
+    const stamp = (): number | null =>
+      look.dreamDayRecordStamp(this.machineConfig, this.dreamPlace());
+    this.dayChecked = { day: today, stamp: stamp() };
+    try {
+      const seen = look.dreamDayLook(this.machineConfig, {
+        place: this.dreamPlace(),
+        process: RUNNING_PROCESS,
+        launcher: hostDetachedLauncher(),
+        notes,
+        vault,
+      });
+      // The look itself may write the record (a line shown).
+      this.dayChecked = { day: today, stamp: stamp() };
+      const { note } =
+        "due" in seen ? (await openDream().dayDue()).runDueDreamDay(seen.due) : seen.result;
+      this.dayChecked = { day: today, stamp: stamp() };
+      return notes && note !== undefined ? note : null;
+    } catch (err) {
+      this.dayChecked = before;
+      reportDayCheckFailure(err);
+      return null;
+    }
   }
 
   private handleToolsList(): Record<string, unknown> {
@@ -1074,6 +1114,28 @@ function sortedReplacer(_key: string, value: unknown): unknown {
 
 /** The member of `error.data` every JSON-RPC error answer carries. */
 const ERROR_DATA_CODE_KEY = "code";
+
+/** The look of the dream day check, or null when its code cannot be loaded, which standard error names. */
+async function loadDayLook(): Promise<DreamDayLookGroup | null> {
+  try {
+    const { dreamDayLook, dreamDayRecordStamp, dreamOwnerCheckForgotten } =
+      await openDream().dayLook();
+    return { dreamDayLook, dreamDayRecordStamp, dreamOwnerCheckForgotten };
+  } catch (err) {
+    reportDayCheckFailure(err);
+    return null;
+  }
+}
+
+/** Name why the dream day check could not run on standard error; the request goes on. */
+function reportDayCheckFailure(err: unknown): void {
+  try {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`open-second-brain: the dream day check failed: ${message}\n`);
+  } catch {
+    // a closed stream: nothing more to say
+  }
+}
 
 /** The stderr line a thrower-supplied code outside the registry is named on. */
 const UNREGISTERED_CODE_WARNING = "warning: unregistered error code on the wire: ";

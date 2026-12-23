@@ -28,7 +28,7 @@
 
 import { compareCodeUnits } from "../store/compare.ts";
 import { TOPIC_PROJECT_SCOPE_PREFIX } from "../topics/constants.ts";
-import type { TopicFold, TopicState } from "../topics/fold.ts";
+import type { TopicFold, TopicState } from "../topics/index.ts";
 import { VIEW_DECISIONS_PAGE, VIEW_PAGE_EXT, VIEW_PROJECTS_DIR } from "./constants.ts";
 import type { ViewStrings } from "./i18n.ts";
 import {

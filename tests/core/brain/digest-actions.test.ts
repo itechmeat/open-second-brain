@@ -12,7 +12,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { appendLogEvent } from "../../../src/core/brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../../../src/core/brain/types.ts";
@@ -29,11 +29,11 @@ let failDedup = false;
 
 mock.module("../../../src/core/upkeep/page-dedup.ts", () => ({
   ...pageDedupModule,
-  findDuplicateCandidates: (vault: string) => {
+  findDuplicateCandidates: (...args: Parameters<typeof realFindDuplicateCandidates>) => {
     // The raised message carries a host path, as a real refusal's does.
     if (failDedup)
-      throw new Error(`the dedup scan refused: ${join(vault, "Brain", "preferences")}`);
-    return realFindDuplicateCandidates(vault);
+      throw new Error(`the dedup scan refused: ${join(args[0], "Brain", "preferences")}`);
+    return realFindDuplicateCandidates(...args);
   },
 }));
 

@@ -1,0 +1,538 @@
+{
+  "version": 1,
+  "schedule": "arrival-witness",
+  "row": "arrival",
+  "initial": "a-first",
+  "maxSteps": 10,
+  "steps": [
+    "write",
+    "write",
+    "write",
+    "deliver",
+    "deliver",
+    "deliver",
+    "deliver",
+    "deliver",
+    "deliver",
+    "deliver"
+  ],
+  "states": [
+    {
+      "action": "init",
+      "picks": {
+        "a": null,
+        "b": null,
+        "picked": "a-first",
+        "who": null
+      },
+      "vars": {
+        "#meta": {
+          "index": 0
+        },
+        "act": "init",
+        "choice": "a-first",
+        "idx": 0,
+        "reader": 0,
+        "record": "-",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 0,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 0,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 1
+        },
+        "act": "write",
+        "choice": "a-first",
+        "idx": 1,
+        "reader": 1,
+        "record": "C1",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 1,
+            "count": 1,
+            "l0": 0,
+            "one": 1,
+            "r1": 0,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 0,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 2
+        },
+        "act": "write",
+        "choice": "a-first",
+        "idx": 2,
+        "reader": 1,
+        "record": "R1",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 1,
+            "count": 2,
+            "l0": 0,
+            "one": 2,
+            "r1": 2,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 0,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "write",
+      "picks": {
+        "a": 0,
+        "b": null,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 3
+        },
+        "act": "write",
+        "choice": "a-first",
+        "idx": 3,
+        "reader": 2,
+        "record": "R2",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 1,
+            "count": 2,
+            "l0": 0,
+            "one": 2,
+            "r1": 2,
+            "r2": 0,
+            "two": 0,
+            "zero": 0
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 1,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 4
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 4,
+        "reader": 1,
+        "record": "C0",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 3,
+            "l0": 0,
+            "one": 2,
+            "r1": 2,
+            "r2": 0,
+            "two": 0,
+            "zero": 1
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 1,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 2,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 5
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 5,
+        "reader": 1,
+        "record": "R2",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 4,
+            "l0": 0,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 1
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 1,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 1
+      },
+      "vars": {
+        "#meta": {
+          "index": 6
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 6,
+        "reader": 1,
+        "record": "L0",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 5,
+            "l0": 5,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 2
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 0,
+            "c1": 0,
+            "count": 1,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 0
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 7
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 7,
+        "reader": 2,
+        "record": "C0",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 5,
+            "l0": 5,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 2
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 2,
+            "c1": 0,
+            "count": 2,
+            "l0": 0,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 1
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 0,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 8
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 8,
+        "reader": 2,
+        "record": "L0",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 5,
+            "l0": 5,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 2
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 2,
+            "c1": 0,
+            "count": 3,
+            "l0": 3,
+            "one": 0,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 2
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 9
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 9,
+        "reader": 2,
+        "record": "C1",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 5,
+            "l0": 5,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 2
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 2,
+            "c1": 4,
+            "count": 4,
+            "l0": 3,
+            "one": 1,
+            "r1": 0,
+            "r2": 1,
+            "two": 1,
+            "zero": 2
+          }
+        }
+      }
+    },
+    {
+      "action": "deliver",
+      "picks": {
+        "a": 1,
+        "b": 0,
+        "picked": null,
+        "who": 2
+      },
+      "vars": {
+        "#meta": {
+          "index": 10
+        },
+        "act": "deliver",
+        "choice": "a-first",
+        "idx": 10,
+        "reader": 2,
+        "record": "R1",
+        "st": {
+          "d1": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 3,
+            "c1": 1,
+            "count": 5,
+            "l0": 5,
+            "one": 2,
+            "r1": 2,
+            "r2": 4,
+            "two": 1,
+            "zero": 2
+          },
+          "d2": {
+            "again": 99,
+            "againAfter": 0,
+            "c0": 2,
+            "c1": 4,
+            "count": 5,
+            "l0": 3,
+            "one": 2,
+            "r1": 5,
+            "r2": 1,
+            "two": 1,
+            "zero": 2
+          }
+        }
+      }
+    }
+  ]
+}

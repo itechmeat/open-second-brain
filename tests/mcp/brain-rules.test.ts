@@ -28,6 +28,7 @@ import { MCPError } from "../../src/mcp/protocol.ts";
 import type { ServerContext } from "../../src/mcp/tool-contract.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 let env: StoreEnv;
 let store: StoreHandle;
@@ -354,6 +355,7 @@ describe("the doctor and the hygiene report", () => {
     expect(out.issues.map((i) => i.code)).toEqual(["rules-strikes"]);
     expect(out.issues[0]!.message).toContain("agent agent-a has 1 strike(s)");
     const report = runHygieneScan(env.vault, {
+      operations: hygieneScanPort,
       now: new Date(),
       detectors: ["tags"],
       configPath: defaultConfigPath(),

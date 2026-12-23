@@ -6,6 +6,7 @@
  * session and the next pass take it at once. Kept in a file of its own:
  * it spawns processes.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -44,7 +45,7 @@ beforeEach(() => {
   claimDreamOwner(store, "claude", { writer: "o2b", authority: "human" });
   claimSettled(store, readDreamOwner(store));
   ops = registerFixtureOperations();
-  queue = dreamQueueOn(store, { vault: null, writer: "o2b" });
+  queue = dreamQueueOn(store, { place: testPlace(), vault: null, writer: "o2b" });
   produceWork(queue, {
     operation: FIXTURE_CLOSED,
     subject: "s1",

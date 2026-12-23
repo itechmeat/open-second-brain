@@ -396,7 +396,13 @@ bun scripts/test-selection.ts select --base <sha> --head <sha> --out plan.json
 The selector reads code, so code shapes decide how far a change reaches.
 A test or helper that launches a command it cannot prove, or reads a
 repository path it builds from runtime values, is selected for every
-change of its kind; prefer fixed paths and proven entry files. Fixtures,
+change of its kind; prefer fixed paths and proven entry files. What sits
+behind `if (import.meta.main)` counts only where the module is started, an
+`-e` text that names nothing but timers and its own process reaches no
+file, and a computed `import()` below a fixed folder reaches that folder.
+A door test builds its compiler program with
+`tests/helpers/source-program.ts`, which reads `src/` and not the whole
+tree. Fixtures,
 snapshots, child entry scripts, the common preload (`tests/setup.ts` and
 its imports) and anything outside `src/` and `tests/` run everything,
 except boundary metadata: a `module.json`, `docs/module-catalogue.json`,

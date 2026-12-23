@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 
 import { openSearch } from "../../src/core/search/index.ts";
-import { SEARCH_GROUP_FILES } from "../helpers/search-groups.ts";
+import { SEARCH_GROUP_FILES, SEARCH_READ_GROUPS } from "../helpers/search-groups.ts";
 
 setDefaultTimeout(60_000);
 const REPO = resolve(import.meta.dir, "..", "..");
@@ -67,7 +67,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
     types: [],
   },
   "./brain-store/index-summary.ts": { values: ["readStoreIndexSummary"], types: [] },
-  "./brain-store/location.ts": { values: ["probeIndexedStore", "storeIndexPath"], types: [] },
+  "../store/index-location.ts": { values: ["probeIndexedStore", "storeIndexPath"], types: [] },
   "./build-progress.ts": { values: ["indexBuildDetails", "readIndexBuild"], types: [] },
   "./capability-tier.ts": {
     values: [
@@ -468,8 +468,6 @@ const LOAD_TIME_VALUES: Readonly<Record<string, ReadonlyArray<string>>> = {
 /** The shipped files that reach an inner file of the module, by the reason of the edge. */
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   synchronous: {
-    "src/core/upkeep/storage/usage.ts": ["paths.ts"],
-    "src/core/upkeep/watchdog.ts": ["paths.ts"],
     "src/core/brain/doctor/chunk-holds-check.ts": [
       "embedding-spend.ts",
       "search-config.ts",
@@ -502,13 +500,11 @@ const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<st
   },
   table: { "src/mcp/search-tools.ts": ["search-options-descriptor.ts"] },
   forwarder: {
-    "src/core/dream/freshness-trend.ts": ["freshness-trend.ts"],
     "src/core/brain/temporal/render/activity-line.ts": ["activity-line.ts"],
   },
   "start path": {
     "hooks/gap-agenda.ts": ["gaps/gap-loop.ts"],
     "src/core/snapshots/snapshot.ts": [
-      "paths.ts",
       "store-family.ts",
       "store/lifecycle.ts",
       "store/writer-lock.ts",
@@ -528,7 +524,7 @@ const OPENER_TYPES: ReadonlyArray<string> = [
   "SearchGroups",
   "SearchGroupsOf",
   "SearchHandle",
-  ...Object.keys(SEARCH_GROUP_FILES).map(
+  ...Object.keys({ ...SEARCH_GROUP_FILES, ...SEARCH_READ_GROUPS }).map(
     (group) => `Search${group[0]!.toUpperCase()}${group.slice(1)}Group`,
   ),
 ];
@@ -672,6 +668,27 @@ describe("the door of core/search", () => {
       openSearch().lines(),
     ])) as unknown as ReadonlyArray<Record<string, unknown>>;
     expect(merged).toEqual({ ...focus, ...lines });
+  });
+
+  test("the group for the checks of a brain holds its pinned members, each the value its file declares", async () => {
+    const handle = openSearch() as unknown as Record<string, () => Promise<object>>;
+    const [members] = await Promise.all(
+      Object.keys(SEARCH_READ_GROUPS).map((group) => handle[group]!()),
+    );
+    const byFile = Object.values(SEARCH_READ_GROUPS)[0]!;
+    expect(sorted(Object.keys(members!))).toEqual(sorted(Object.values(byFile).flat()));
+    const modules = (await Promise.all(
+      Object.keys(byFile).map((file) => import(join(REPO, "src", "core", "search", file))),
+    )) as ReadonlyArray<Record<string, unknown>>;
+    for (const [index, names] of Object.values(byFile).entries()) {
+      for (const name of names) {
+        expect(modules[index]![name]).toBeDefined();
+        expect([
+          name,
+          (members as Record<string, unknown>)[name] === modules[index]![name],
+        ]).toEqual([name, true]);
+      }
+    }
   });
 
   test("the configuration resolver file declares every value it exports", () => {

@@ -34,7 +34,7 @@ import {
 import { SearchError } from "./types.ts";
 import type { ResolvedSearchConfig } from "./types.ts";
 import type { EventAnchor } from "./event-anchor.ts";
-import type { IndexedStore } from "./brain-store/location.ts";
+import type { IndexedStore } from "../store/index-location.ts";
 import { readSchemaVersion, type DocumentAttribute } from "./schema.ts";
 import { withoutAttributeNarrowing, type PropertyPushdown } from "./property-pushdown.ts";
 import { pathIsInside } from "../path-safety.ts";

@@ -7,11 +7,12 @@
  * their notes; `--json` returns the structured envelope for tooling.
  */
 
+import { openDream } from "../../../core/dream/index.ts";
 import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
+import { MissingOperationError } from "../../../core/paths/index.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { defaultConfigPath, machinePlace } from "../../../core/config.ts";
 import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
-import { dream } from "../../../core/dream/dream.ts";
 import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
@@ -29,7 +30,6 @@ import { runDoctor } from "../../../core/brain/doctor/run.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { storePagesIn } from "../../../core/rules/memory-pages.ts";
-import { operatorSummaryMaintenance } from "../../../core/upkeep/maintenance/collect.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
   const { flags } = parse(argv, {
@@ -54,15 +54,20 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
+    const { dream, loadDreamOperations } = await openDream().groups("operations", "pass");
+    const operations = await loadDreamOperations();
     try {
       dreamSummary = dream(vault, {
-        configPath: defaultConfigPath(),
+        operations,
+        place: machinePlace(defaultConfigPath()),
         policy,
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(vault),
         dryRun: true,
       });
     } catch (err) {
+      // A caller that lacks an operation is a defect, not a failed pass.
+      if (err instanceof MissingOperationError) throw err;
       // Surface the failure rather than silently producing a partial
       // dashboard. stderr keeps the human-readable text channel
       // separate from the structured payload; the `dream_error`
@@ -78,6 +83,11 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   )
     .openSearch()
     .stamp();
+  const { operatorSummaryMaintenance } = await (
+    await import("../../../core/upkeep/index.ts")
+  )
+    .openUpkeep()
+    .actions();
   const summary = buildOperatorSummary(vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(await mergedLinkOperations()),

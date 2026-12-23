@@ -1,3 +1,4 @@
+import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
  * How many quiet questions a reader is shown, and how often (task-board,
@@ -29,7 +30,7 @@ import {
   pendingDreamDigest,
   withQuietQuestions,
 } from "../../../src/core/delivery/digest-brief.ts";
-import { renderDigest } from "../../../src/core/delivery/digest.ts";
+import { renderDigest } from "../../helpers/topic-review.ts";
 import { buildMorningBrief } from "../../../src/core/brain/temporal/morning-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { recordNoticeDelivered } from "../../../hooks/lib/board-session.ts";
@@ -72,6 +73,7 @@ function twelveQuiet(prefix: string): { d: DreamEnv; ids: string[]; longestFirst
     ok(d.e.vault, { action: "move", id: ids[i - 1]!, column: "doing" }, humanContext());
   }
   runBoardDreamStep({
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),
@@ -138,6 +140,7 @@ describe("how many quiet questions are named (lead ruling on the report of WP12,
     writeSource(d.e.vault);
     const ids = [1, 2].map((i) => card(d.e.vault, `Quiet ${DREAM_MARKER} card ${i}`));
     runBoardDreamStep({
+      place: testPlace(),
       vault: d.e.vault,
       store: d.store(),
       nowMs: onDay(31).getTime(),
@@ -286,6 +289,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
     const deferred = card(d.e.vault, "Fix the fence");
     ok(d.e.vault, { action: "defer", id: deferred, condition: "the parts arrive" }, humanContext());
     runBoardDreamStep({
+      place: testPlace(),
       vault: d.e.vault,
       store: d.store(),
       nowMs: onDay(31).getTime(),
@@ -329,6 +333,7 @@ describe("the command the count line names (lead ruling on the report of WP12, i
         );
       }
       runBoardDreamStep({
+        place: testPlace(),
         vault: d.e.vault,
         store: d.store(),
         nowMs: onDay(31).getTime(),
@@ -383,6 +388,7 @@ function oneQuiet(prefix: string): { d: DreamEnv; storeId: string } {
   writeSource(d.e.vault);
   card(d.e.vault, `Quiet ${DREAM_MARKER} card`);
   runBoardDreamStep({
+    place: testPlace(),
     vault: d.e.vault,
     store: d.store(),
     nowMs: onDay(31).getTime(),

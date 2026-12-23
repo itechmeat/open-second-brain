@@ -59,13 +59,21 @@ export function claimGraphPath(vault: string): string {
 }
 
 /** Path of the rollup-ladder ledger: `Brain/rollup-ladder.json`. */
-export function rollupLedgerPath(vault: string | null): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, BRAIN_ROLLUP_LEDGER_FILE);
+export function rollupLedgerPath(vault: string | null, configPath?: string): string {
+  return machineStatePathIn(
+    machineStateRoot(vault, configPath),
+    BRAIN_ROOT_REL,
+    BRAIN_ROLLUP_LEDGER_FILE,
+  );
 }
 
 /** Path of the cross-topic rule ledger: `Brain/cross-topic-rules.json` (t_642bc2b8). */
-export function crossTopicLedgerPath(vault: string | null): string {
-  return machineStatePath(vault, BRAIN_ROOT_REL, BRAIN_CROSS_TOPIC_LEDGER_FILE);
+export function crossTopicLedgerPath(vault: string | null, configPath?: string): string {
+  return machineStatePathIn(
+    machineStateRoot(vault, configPath),
+    BRAIN_ROOT_REL,
+    BRAIN_CROSS_TOPIC_LEDGER_FILE,
+  );
 }
 
 /**

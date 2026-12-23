@@ -2,8 +2,14 @@
  * Test adapters for the dream assembly operations that take host inputs:
  * each wrapper supplies the production host operation the caller would.
  */
+import { testTopicOperations, testTopicStep } from "./topic-operations.ts";
+import { RUNNING_PROCESS } from "../../src/core/runtime/process-alive.ts";
+import { AGENT_PROGRAMS } from "../../src/core/runtime/run-program.ts";
+import { testPlace } from "./dream-place.ts";
+import { laneTaskPorts } from "./upkeep-ports.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../src/core/maintenance/pulse-operations.ts";
 import * as check from "../../src/core/dream/trigger/check.ts";
+import { runDueDreamDay, type DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 import type { DreamDayCheckOptions } from "../../src/core/dream/trigger/check.ts";
 import * as lane from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 import * as decide from "../../src/core/topics/decide-auto.ts";
@@ -12,17 +18,35 @@ import * as agentCheck from "../../src/core/dream/queue/agent-check.ts";
 import * as step from "../../src/core/dream/dream-step.ts";
 import { dreamPassHost } from "../../src/core/upkeep/maintenance/dream-pass-steps.ts";
 import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { hostDetachedLauncher } from "../../src/core/maintenance/detached-launcher.ts";
 import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { o2bCommand } from "../../src/core/maintenance/o2b-command.ts";
 import { loadedBoardPageStep } from "./board-page-step.ts";
 import { runHealEnrichment } from "../../src/core/upkeep/heal-run.ts";
 import type { DreamHealEnrichment } from "../../src/core/dream/dream-types.ts";
+import {
+  testDreamOperations,
+  testDreamScanOperations,
+  testDreamStatus,
+} from "./dream-operations.ts";
 import { searchMembers } from "./search-members.ts";
 
 export const { DREAM_MODEL_BUDGET_MS, decideBudgetWithin } = decide;
-export const { DREAM_AGENT_MIN_MS, agentOperations } = executor;
-export const { DREAM_STEP, DREAM_STEP_RUNNABLE } = step;
+export const { DREAM_AGENT_MIN_MS } = executor;
+
+/** The operations the agent may take, with the decision reads supplied. */
+export function agentOperations(
+  place: Parameters<typeof executor.agentOperations>[0],
+  env: Parameters<typeof executor.agentOperations>[1],
+  protectToOwner: Parameters<typeof executor.agentOperations>[2],
+  platformDirsEnv: Parameters<typeof executor.agentOperations>[3],
+  decisions: Parameters<typeof executor.agentOperations>[4] = testDreamStatus.decisions,
+): string[] {
+  return executor.agentOperations(place, env, protectToOwner, platformDirsEnv, decisions);
+}
+
+export { DREAM_STEP, DREAM_STEP_RUNNABLE } from "../../src/core/paths/index.ts";
 export { DreamStepNotRunnableError } from "../../src/core/dream/dream-step.ts";
 export type { PrepareClosedQuestionsOptions } from "../../src/core/topics/decide-auto.ts";
 export type {
@@ -37,20 +61,26 @@ export type {
 } from "../../src/core/upkeep/maintenance/lane-tasks.ts";
 export type { DreamDayCheckResult } from "../../src/core/dream/trigger/due.ts";
 
+/** The whole check, as a caller of the look runs it: the due step only when the look asks for it. */
 export function dreamDayCheck(
-  config: Parameters<typeof check.dreamDayCheck>[0],
-  options: Omit<DreamDayCheckOptions, "launcher"> & {
-    launcher?: DreamDayCheckOptions["launcher"];
-  } = {},
-): ReturnType<typeof check.dreamDayCheck> {
-  return check.dreamDayCheck(config, {
+  config: Parameters<typeof check.dreamDayLook>[0],
+  options: Omit<DreamDayCheckOptions, "launcher" | "place" | "process"> &
+    Partial<Pick<DreamDayCheckOptions, "launcher" | "place" | "process">> = {},
+): DreamDayCheckResult {
+  const look = check.dreamDayLook(config, {
+    place: testPlace(config?.path),
+    process: RUNNING_PROCESS,
     ...options,
     launcher: options.launcher ?? hostDetachedLauncher(),
   });
+  return "due" in look ? runDueDreamDay(look.due) : look.result;
 }
 
 export function buildLaneTasks(
-  options: Omit<lane.LaneTaskBuildOptions, "o2bCommand" | "boardHost" | "dreamHost"> & {
+  options: Omit<
+    lane.LaneTaskBuildOptions,
+    "o2bCommand" | "boardHost" | "dreamHost" | keyof ReturnType<typeof laneTaskPorts>
+  > & {
     o2bCommand?: lane.LaneTaskBuildOptions["o2bCommand"];
     boardHost?: lane.LaneTaskBuildOptions["boardHost"];
     dreamHost?: lane.LaneTaskBuildOptions["dreamHost"];
@@ -58,12 +88,28 @@ export function buildLaneTasks(
 ): lane.LaneTaskSet {
   return lane.buildLaneTasks(
     {
+      ...laneTaskPorts(options.configPath),
       ...options,
       o2bCommand: options.o2bCommand ?? o2bCommand,
       boardHost: options.boardHost ?? BOARD_HOST,
-      dreamHost:
-        options.dreamHost ??
-        (async () => dreamPassHost(BOARD_HOST, PULSE_VIEW_OPERATIONS, loadedBoardPageStep())),
+      dreamHost: options.dreamHost ?? {
+        checked: async () =>
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            null,
+            testTopicStep,
+            collectBetweenSteps,
+          ),
+        load: async () =>
+          dreamPassHost(
+            BOARD_HOST,
+            PULSE_VIEW_OPERATIONS,
+            loadedBoardPageStep(),
+            testTopicStep,
+            collectBetweenSteps,
+          ),
+      },
     },
     searchMembers,
   );
@@ -71,12 +117,21 @@ export function buildLaneTasks(
 
 export function prepareClosedQuestions(
   vault: string | null,
-  options: Omit<decide.PrepareClosedQuestionsOptions, "o2bCommand" | "boardHost"> & {
+  options: Omit<
+    decide.PrepareClosedQuestionsOptions,
+    "o2bCommand" | "boardHost" | "agentHost" | "operations" | "topicOperations"
+  > & {
+    topicOperations?: decide.PrepareClosedQuestionsOptions["topicOperations"];
+    operations?: decide.PrepareClosedQuestionsOptions["operations"];
+    agentHost?: decide.PrepareClosedQuestionsOptions["agentHost"];
     o2bCommand?: decide.PrepareClosedQuestionsOptions["o2bCommand"];
     boardHost?: decide.PrepareClosedQuestionsOptions["boardHost"];
   },
 ): Promise<Awaited<ReturnType<typeof decide.prepareClosedQuestions>>> {
   return decide.prepareClosedQuestions(vault, {
+    agentHost: AGENT_PROGRAMS,
+    operations: testDreamOperations,
+    topicOperations: testTopicOperations,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
     boardHost: options.boardHost ?? BOARD_HOST,
@@ -88,11 +143,14 @@ const healEnrichment: DreamHealEnrichment = (vault, options) => runHealEnrichmen
 export function runDreamStep(
   vault: string,
   requested: string,
-  options: Omit<step.DreamStepOptions, "healEnrichment"> & {
+  options: Omit<step.DreamStepOptions, "healEnrichment" | "place"> & {
+    place?: step.DreamStepOptions["place"];
     healEnrichment?: DreamHealEnrichment;
   } = {},
 ): ReturnType<typeof step.runDreamStep> {
   return step.runDreamStep(vault, requested, {
+    operations: testDreamScanOperations,
+    place: testPlace(),
     ...options,
     healEnrichment: options.healEnrichment ?? healEnrichment,
   });
@@ -101,11 +159,13 @@ export function runDreamStep(
 export function runAgentExecutor(
   queue: Parameters<typeof executor.runAgentExecutor>[0],
   owner: Parameters<typeof executor.runAgentExecutor>[1],
-  options: Omit<executor.AgentExecutorOptions, "o2bCommand"> & {
+  options: Omit<executor.AgentExecutorOptions, "o2bCommand" | "agentHost"> & {
+    agentHost?: executor.AgentExecutorOptions["agentHost"];
     o2bCommand?: executor.AgentExecutorOptions["o2bCommand"];
   },
 ): ReturnType<typeof executor.runAgentExecutor> {
   return executor.runAgentExecutor(queue, owner, {
+    agentHost: AGENT_PROGRAMS,
     ...options,
     o2bCommand: options.o2bCommand ?? o2bCommand,
   });
@@ -115,13 +175,15 @@ export function checkDreamAgent(
   command: Parameters<typeof agentCheck.checkDreamAgent>[0],
   options: Omit<
     Parameters<typeof agentCheck.checkDreamAgent>[1],
-    "o2bCommand" | "protectToOwner"
+    "o2bCommand" | "protectToOwner" | "agentHost"
   > & {
+    agentHost?: Parameters<typeof agentCheck.checkDreamAgent>[1]["agentHost"];
     protectToOwner?: Parameters<typeof agentCheck.checkDreamAgent>[1]["protectToOwner"];
     o2bCommand?: Parameters<typeof agentCheck.checkDreamAgent>[1]["o2bCommand"];
   },
 ): ReturnType<typeof agentCheck.checkDreamAgent> {
   return agentCheck.checkDreamAgent(command, {
+    agentHost: AGENT_PROGRAMS,
     ...options,
     protectToOwner: options.protectToOwner ?? restrictToOwner,
     o2bCommand: options.o2bCommand ?? o2bCommand,

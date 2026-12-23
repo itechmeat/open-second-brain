@@ -19,7 +19,7 @@ import { indexVault } from "../../../src/core/search/indexer.ts";
 import { Store } from "../../../src/core/search/store.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { runCli } from "../../helpers/run-cli.ts";
-import { SEARCH_DB_ENV } from "../../../src/core/search/paths.ts";
+import { SEARCH_DB_ENV } from "../../../src/core/store/index-location.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { buildToolTable, findTool } from "../../../src/mcp/tools.ts";

@@ -8,24 +8,28 @@
  */
 
 import { type AgentSummaryEntry } from "./digest-agent-summary.ts";
-import {
-  type MaintenanceCollectError,
-  type MaintenanceCollectSignal,
-} from "../upkeep/maintenance/collect.ts";
-import type { ActionItem } from "../upkeep/maintenance/action-scorer.ts";
+import { type MaintenanceCollectError, type MaintenanceCollectSignal } from "../rules/index.ts";
+import type { ActionItem } from "../rules/index.ts";
 import { type LinkOutputFormat } from "../brain/wikilink.ts";
 import type { QuietReader } from "../board/dream-step.ts";
 import type { BrainConfidence, TrustVerdict } from "../brain/types.ts";
+import type { TopicReviewOperations, TopicsReviewGroup } from "../topics/index.ts";
 
 // ----- Public types ---------------------------------------------------------
 
 export type DigestFormat = "markdown" | "json";
 
+/** The two functions of the topic section with the operations its read takes. */
+export interface DigestTopicReview
+  extends Pick<TopicsReviewGroup, "readTopicReview" | "renderTopicReview">, TopicReviewOperations {}
+
 export interface RenderDigestOptions {
   /** The policy operations the module reads from its caller. */
   readonly policy: import("../brain/policy/index.ts").RulePolicyPort &
     Pick<import("../brain/link-graph/index.ts").BacklinkIndexPort, "buildBacklinkIndex"> &
-    import("../upkeep/lint-consolidate.ts").MergedLinkPolicy;
+    import("../upkeep/index.ts").MaintenanceCollectPolicy;
+  /** The topic section, and what it reads the standing merge verdicts with. */
+  readonly topicReview: DigestTopicReview;
   /** Inclusive lower bound. Defaults to `until - 24h`. */
   readonly since?: Date;
   /** Exclusive upper bound. Defaults to `new Date()`. */
@@ -51,7 +55,7 @@ export interface RenderDigestOptions {
    * `uncertain_count` and `quarantined_count` reflect the
    * counterparts on the summary instead of defaulting to zero.
    */
-  readonly dreamSummary?: import("../dream/dream.ts").DreamRunSummary;
+  readonly dreamSummary?: import("../dream/index.ts").DreamRunSummary;
   /**
    * Owner scope for delivery isolation (context-integrity-gates, Unit
    * A). Enforced only when `integrity.owner_scope_delivery` is `fail`;

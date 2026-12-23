@@ -69,6 +69,23 @@ describe("writeTopicEvents", () => {
     expect([...remote.topics.keys()]).toEqual([project.topic]);
   });
 
+  test("a change of a topic merged into a private one lands in private", () => {
+    env = makeStoreEnv("o2b-topics-write-", { legacyTree: false });
+    const work = createTopicEvent({ title: "Work", scope: "project:o2b", authority: "human" });
+    const home = createTopicEvent({ title: "Home", scope: "personal", authority: "human" });
+    const own = { topic: work.topic, authority: "human" } as const;
+    writeTopicEvents([work], { configPath: env.configPath });
+    writeTopicEvents([home], { configPath: env.configPath });
+    writeTopicEvents([{ ...own, kind: "merge", body: { into: home.topic } }], {
+      configPath: env.configPath,
+    });
+    writeTopicEvents([{ ...own, kind: "decision", body: { text: "Ask my brother" } }], {
+      configPath: env.configPath,
+    });
+    expect(topicRecords("shared").map((r) => r.kind)).toEqual(["topic-create"]);
+    expect(topicRecords("private").at(-1)?.kind).toBe("decision");
+  });
+
   test("an event for a topic that does not exist, or with a malformed body, writes nothing", () => {
     env = makeStoreEnv("o2b-topics-write-", { legacyTree: false });
     const made = createTopicEvent({ title: "Store", scope: "project:o2b", authority: "human" });

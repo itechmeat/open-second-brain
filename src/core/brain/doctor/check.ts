@@ -9,6 +9,7 @@
  * the pass by being added to the registry array in `doctor.ts`.
  */
 
+import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import type { TransportReach } from "../../graph/transport-reach.ts";
 import type { SearchConfigOperations } from "../../search/index.ts";
 import type { UncertainEntry } from "../../integrity/index.ts";
@@ -22,7 +23,8 @@ import type {
   NotesRecordReadsGroup,
   RetiredReadPolicy,
 } from "../notes/index.ts";
-import type { RuleCallerPort } from "../../rules/index.ts";
+import type { DreamDecisionReads, DreamOwnerStatusReads } from "../../dream/index.ts";
+import type { RuleCallerPort, RulesDreamScanGroup } from "../../rules/index.ts";
 import type { PreferenceRecord } from "./records.ts";
 import type { OwnerProtection } from "../secrets/owner-protection.ts";
 import type { PlatformDirsEnv } from "../../paths/index.ts";
@@ -40,7 +42,17 @@ export type DoctorNotesPort = KnownBasenamesPort &
   MarkerGrammarPort;
 
 /** What the pass reads from its caller: the policy and claims operations, and the record views. */
-export type DoctorPolicy = RuleCallerPort & DoctorNotesPort & BacklinkIndexPort & OrphanSessionPort;
+export type DoctorPolicy = RuleCallerPort &
+  DoctorNotesPort &
+  BacklinkIndexPort &
+  OrphanSessionPort &
+  StoreMemoryPort &
+  PayloadReferencesPort &
+  RulesDreamScanGroup &
+  DoctorDreamReads;
+
+/** What the checks of the dream owner, the dream day and the work queue call. */
+export type DoctorDreamReads = DreamDecisionReads & DreamOwnerStatusReads;
 
 /**
  * Everything the checks read, resolved once per pass.
@@ -167,6 +179,8 @@ export interface StoreSideCheckContext extends Pick<
   | "readIndexStamp"
 > {
   readonly vault: string | null;
+  /** The operations the dream checks read from their caller. */
+  readonly policy: DoctorDreamReads;
 }
 
 /** A check over the brain store and this machine's state, not the vault's files. */

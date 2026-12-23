@@ -19,12 +19,9 @@ import {
   HYGIENE_DIGEST_SEVERITIES,
   composeHygieneDigest,
 } from "../../hooks/lib/hygiene-digest-text.ts";
-import {
-  HYGIENE_DETECTOR_IDS,
-  type HygieneDetectorId,
-  type HygieneFinding,
-  type HygieneSeverity,
-} from "../../src/core/upkeep/hygiene/types.ts";
+import { HYGIENE_DETECTOR_IDS } from "../../src/core/paths/index.ts";
+import type { HygieneDetectorId } from "../../src/core/paths/index.ts";
+import { type HygieneFinding, type HygieneSeverity } from "../../src/core/upkeep/hygiene/types.ts";
 
 let seq = 0;
 

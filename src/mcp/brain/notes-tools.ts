@@ -33,7 +33,7 @@ import {
 } from "./notes-write-tools.ts";
 
 export { advisoryFields, parseFrontmatterArg, writeBatchErrorToMcp } from "./notes-shared.ts";
-export { noteWriteResult } from "./notes-write-tools.ts";
+export { loadWriteLint, noteWriteResult } from "./notes-write-tools.ts";
 
 export const NOTES_TOOLS: ReadonlyArray<ToolDefinition> = Object.freeze([
   {

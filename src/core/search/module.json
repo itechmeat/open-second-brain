@@ -282,7 +282,7 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/store/held-ledger.ts",
+      "imports": "core/store/index-location.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
@@ -331,10 +331,6 @@
     },
     {
       "imports": "core/store/store-only.ts",
-      "until": "core/store-engine claims this file and the import uses its door"
-    },
-    {
-      "imports": "core/store/store-open.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {

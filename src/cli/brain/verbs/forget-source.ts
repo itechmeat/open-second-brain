@@ -52,6 +52,9 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
 
   try {
     const { vault } = brainVerbContext(flags);
+    const { openRules } = await import("../../../core/rules/index.ts");
+    const records = await openRules().groups("pages");
+    const unreachable = (target: string): string[] => storeUnreachable(target, records);
     const now = new Date();
     // Preview first so the count guard asserts the blast radius before any
     // deletion; only then confirm.
@@ -60,7 +63,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
       sourceFile,
       {
         snapshotGate: defaultConfigSnapshotGate(),
-        storeUnreachable,
+        storeUnreachable: unreachable,
       },
       {
         confirm: false,
@@ -87,7 +90,7 @@ export async function cmdBrainForgetSource(argv: string[]): Promise<number> {
           vault,
           sourceFile,
           // One recovery point for the cleanup and every removal inside it.
-          { snapshotGate: defaultConfigSnapshotGate(), storeUnreachable },
+          { snapshotGate: defaultConfigSnapshotGate(), storeUnreachable: unreachable },
           {
             confirm: true,
             policy: await openRulePolicy(),

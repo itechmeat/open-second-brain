@@ -29,11 +29,8 @@ import * as crypto from "../../../../src/core/brain/secrets/crypto.ts";
 import * as envelope from "../../../../src/core/brain/secrets/envelope.ts";
 import * as exec from "../../../../src/core/brain/secrets/exec.ts";
 import * as ownerCopy from "../../../../src/core/brain/secrets/owner-copy.ts";
-import {
-  requireOwnerProtection,
-  type OwnerProtection,
-  type OwnerRestriction,
-} from "../../../../src/core/brain/secrets/owner-protection.ts";
+import { requireOwnerProtection } from "../../../../src/core/paths/index.ts";
+import type { OwnerProtection, OwnerRestriction } from "../../../../src/core/paths/index.ts";
 import * as store from "../../../../src/core/brain/secrets/store.ts";
 import {
   keyPath,

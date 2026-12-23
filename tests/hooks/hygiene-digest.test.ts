@@ -43,6 +43,7 @@ import { stateRootDir } from "../../src/core/runtime/platform-dirs.ts";
 import { CLI_CHILD_LIMIT_MS, CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { spawnWithLimit } from "../helpers/run-cli.ts";
 import { resolveDeviceId } from "../../src/core/config.ts";
+import { hygieneScanPort } from "../helpers/upkeep-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -73,6 +74,19 @@ const HEAVY_MODULE_SUFFIXES = [
 /** Preload that reports every loaded module path on stderr at exit. */
 const LOADED_PROBE = `process.on("exit", () => {
   process.stderr.write("LOADED:" + JSON.stringify(Object.keys(require.cache)) + "\\n");
+});
+`;
+
+/** Preload that takes one member out of the rules group the scan reads. */
+const WITHOUT_RULE_SUBJECTS = `import { readFileSync } from "node:fs";
+Bun.plugin({
+  name: "without-rule-subjects",
+  setup(build) {
+    build.onLoad({ filter: /[\\\\/]core[\\\\/]rules[\\\\/]open\\.ts$/ }, ({ path }) => ({
+      contents: readFileSync(path, "utf8").replace(/^ +readRuleSubjects: .*$/gm, ""),
+      loader: "ts",
+    }));
+  },
 });
 `;
 
@@ -213,6 +227,8 @@ describe("hygiene-digest hook", () => {
     const transcript = claudeTranscript(true);
     const r = await runHook(stopPayload(transcript), FLAG_ON);
     expect(r.exit).toBe(0);
+    // A refusal of the scan is named there, so a run that has its operations is quiet.
+    expect(r.stderr).toBe("");
     expect(r.stdout.endsWith("\n")).toBe(true);
     expect(r.stdout.trim()).not.toBe("");
     const parsed = JSON.parse(r.stdout) as {
@@ -229,6 +245,18 @@ describe("hygiene-digest hook", () => {
     expect(readFileSync(hashPath, "utf8").trim()).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  test("an operation missing from its read group is named on standard error, and the turn still ends", async () => {
+    seedConflict();
+    const preload = join(configHome, "without-member.ts");
+    writeFileSync(preload, WITHOUT_RULE_SUBJECTS, "utf8");
+    const r = await runHook(stopPayload(claudeTranscript(true)), FLAG_ON, ["--preload", preload]);
+    expect([r.exit, r.stdout]).toEqual([0, ""]);
+    expect(r.stderr.trim()).toBe(
+      "hygiene-digest: runHygieneScan requires the policy operation readRuleSubjects from the caller",
+    );
+    expect(existsSync(hygieneDigestHashPath(vault))).toBe(false);
+  });
+
   /**
    * The eligible findings a fresh in-process sweep reports for the
    * fixture vault, the same population the hook just hashed: one
@@ -237,6 +265,7 @@ describe("hygiene-digest hook", () => {
   async function fixtureEligibleFindings() {
     const { runHygieneScan } = await import("../../src/core/upkeep/hygiene/scan.ts");
     const findings = runHygieneScan(vault, {
+      operations: hygieneScanPort,
       now: new Date(),
       configPath: defaultConfigPath(),
     }).findings;

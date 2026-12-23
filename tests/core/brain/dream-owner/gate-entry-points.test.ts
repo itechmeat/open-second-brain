@@ -5,6 +5,7 @@
  * asks no model; every preview still answers there; and a device that
  * holds the role through an unsettled claim is refused once, then passes.
  */
+import { testPlace } from "../../../helpers/dream-place.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
@@ -51,6 +52,7 @@ import { runCli } from "../../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
+import { laneRunPlaces } from "../../../helpers/upkeep-ports.ts";
 
 let tmp: string;
 let vault: string;
@@ -81,7 +83,7 @@ beforeEach(() => {
   });
   withDeviceId("dev-a", () => {
     try {
-      assertDreamOwner(vault, { live: true, configPath });
+      assertDreamOwner(vault, { live: true, place: testPlace(configPath) });
     } catch {
       // the first look notes the claim
     }
@@ -258,6 +260,7 @@ describe("a device that is not the owner", () => {
       const result = await runMaintenance(
         vault,
         {
+          ...laneRunPlaces(),
           holder: "test",
           now: new Date(),
           force: true,
@@ -324,12 +327,7 @@ describe("the owner's lane task when the role moves during the verdicts", () => 
       const dreamTask = set.tasks.find((t) => t.name === LANE_TASK.dream)!;
       const result = await runMaintenance(
         vault,
-        {
-          holder: "test",
-          now: new Date(),
-          force: true,
-          tasks: [dreamTask],
-        },
+        { ...laneRunPlaces(), holder: "test", now: new Date(), force: true, tasks: [dreamTask] },
         configPath,
       );
       expect(spy).toHaveBeenCalledTimes(1);
@@ -358,9 +356,9 @@ describe("the heal-enrich writing step", () => {
       return original(...args);
     });
     try {
-      expect(() => runDreamStep(vault, DREAM_STEP.healEnrich, { configPath })).toThrow(
-        expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }),
-      );
+      expect(() =>
+        runDreamStep(vault, DREAM_STEP.healEnrich, { place: testPlace(configPath) }),
+      ).toThrow(expect.objectContaining({ reason: "ownership-changed", code: "dream_not_owner" }));
     } finally {
       spy.mockRestore();
       process.env["O2B_DEVICE_ID"] = "dev-b";

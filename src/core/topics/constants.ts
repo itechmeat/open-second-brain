@@ -206,3 +206,33 @@ export const RESERVED_DEVICE_NAME_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?
 
 /** The fence origin of topic text below local reach. */
 export const TOPIC_TEXT_ORIGIN = "stored text: agent-authored (topic records)";
+
+/** What `brain_topic` and `o2b topic` can be asked to do; a schema reads the list at load. */
+export const TOPIC_ACTIONS = Object.freeze([
+  "list",
+  "show",
+  "review",
+  "create",
+  "rename",
+  "status",
+  "goal",
+  "assign",
+  "unassign",
+  "merge",
+  "split",
+  "link",
+  "archive",
+  "undo",
+  "record",
+] as const);
+export type TopicAction = (typeof TOPIC_ACTIONS)[number];
+
+/** The kinds `record` writes. */
+export const TOPIC_RECORD_ACTION_KINDS = Object.freeze([
+  "decision",
+  "open-question",
+  "log-entry",
+  "milestone",
+  "question-resolved",
+  "milestone-done",
+] as const);

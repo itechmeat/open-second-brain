@@ -9,6 +9,7 @@
  * pass 700 lines with these). The routing rule itself:
  * `route-candidates.test.ts`.
  */
+import { testPlace } from "../../helpers/dream-place.ts";
 import {
   afterEach,
   describe,
@@ -43,6 +44,7 @@ import {
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
 import { card, topic } from "./fixtures/projection.ts";
+import { TEST_WORK } from "../../helpers/dream-queue-fixtures.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -160,7 +162,7 @@ describe("the production below local reach (the rules: every board entry point r
       for (const spy of spies) spy.mockRestore();
     });
     const answer = withPrivateWithheld(true, () =>
-      offerBoardQuestions({ vault: e.d.e.vault, store: e.store() }),
+      offerBoardQuestions({ place: testPlace(), vault: e.d.e.vault, store: e.store() }),
     );
     expect(answer).toEqual({ produced: 0 });
     expect(spies.map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
@@ -258,7 +260,13 @@ describe("board-route in the pass (14.1e)", () => {
     expect(routeTo(shared).applied?.effects?.length).toBe(1);
     // The card changed (its topic set): the private topic's question is stale.
     const other = routeTo(own);
-    const context = { store: e.store(), vault: e.d.e.vault, now: Date.now() };
+    const context = {
+      store: e.store(),
+      place: testPlace(),
+      vault: e.d.e.vault,
+      now: Date.now(),
+      work: TEST_WORK,
+    };
     expect(dreamWorkOperation(ROUTE)!.currentInput(other, context)).toBeNull();
   });
 
