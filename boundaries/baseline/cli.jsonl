@@ -163,11 +163,6 @@
 {"rule":"D1","file":"src/cli/brain/verbs/pulse-owner.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/maintenance/o2b-command.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/maintenance/pulse-operations.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/pages/desktop.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/pages/opener.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/pages/pulse/watch-unit.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/pages/pulse/watch.ts"}
-{"rule":"D1","file":"src/cli/brain/verbs/pulse-watch.ts","target":"src/core/pages/pulse/web-settings.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse.ts","target":"src/core/maintenance/pulse-operations.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/pulse.ts","target":"src/core/runtime/pulse-command.ts"}
 {"rule":"D1","file":"src/cli/brain/verbs/recall-telemetry.ts","target":"src/core/upkeep/dead-weight.ts"}

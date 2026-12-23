@@ -34,7 +34,11 @@ export interface PagesBoardPageGroup extends Pick<typeof import("./html-state.ts
 /** The watch service of the pulse board, with the server of its web page. */
 export interface PagesWatchGroup extends Pick<
   typeof import("./pulse/watch.ts"),
-  "SYSTEM_WATCH_CLOCK" | "appendPulseWatchLog" | "spawnPulseWatch" | "startPulseWatch"
+  | "SYSTEM_WATCH_CLOCK"
+  | "appendPulseWatchLog"
+  | "pulseWatchStatus"
+  | "spawnPulseWatch"
+  | "startPulseWatch"
 > {}
 
 /** Whether the machine lets the watch service start by itself, and whether an installed unit runs it. */
@@ -90,6 +94,7 @@ export function openPages(): PagesHandle {
       return {
         SYSTEM_WATCH_CLOCK: watch.SYSTEM_WATCH_CLOCK,
         appendPulseWatchLog: watch.appendPulseWatchLog,
+        pulseWatchStatus: watch.pulseWatchStatus,
         spawnPulseWatch: watch.spawnPulseWatch,
         startPulseWatch: watch.startPulseWatch,
       };

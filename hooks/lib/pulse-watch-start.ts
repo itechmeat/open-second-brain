@@ -41,15 +41,8 @@ import {
 import { automatedRun } from "./automated-run.ts";
 import { readDeviceId } from "../../src/core/config.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
-import { runningPulseWatch } from "../../src/core/pages/index.ts";
-import {
-  pulseWatchAutoOff,
-  pulseWatchUnitInstalled,
-} from "../../src/core/pages/pulse/watch-unit.ts";
-import { readPulseWebSettings } from "../../src/core/pages/pulse/web-settings.ts";
+import { openPages, runningPulseWatch } from "../../src/core/pages/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/index.ts";
-
-type WatchModule = typeof import("../../src/core/pages/pulse/watch.ts");
 
 /** What the session start did about the watch service. */
 export type PulseWatchSessionOutcome =
@@ -96,6 +89,7 @@ export async function startPulseWatchAtSessionStart(
     // file; the store is opened only when this start may start something.
     // A store handle holds no file or lock open, so there is nothing to
     // close after.
+    const { pulseWatchAutoOff, pulseWatchUnitInstalled } = await openPages().unit();
     if (pulseWatchAutoOff(process.env)) return answer("off");
     const { isChildSession, openPulseStore } = await openPulse().call();
     // The one rule of a child session the board's hooks apply, and the
@@ -109,6 +103,7 @@ export async function startPulseWatchAtSessionStart(
     const opened = openPulseStore(configPath, { deviceId: readDeviceId });
     if (opened.store === null) return answer("no-store");
     const store = opened.store;
+    const { readPulseWebSettings } = await openPages().webSettings();
     let web = true;
     try {
       web = readPulseWebSettings(configPath).enabled;
@@ -123,7 +118,7 @@ export async function startPulseWatchAtSessionStart(
     }
     if (runningPulseWatch(store) !== null) return answer("running");
     // Loaded only now: the service's modules are needed once per start, not on every session.
-    const watch = (await import("../../src/core/pages/pulse/watch.ts")) as WatchModule;
+    const watch = await openPages().watch();
     try {
       const { HOST_PULSE_LAUNCH } = await import("../../src/core/maintenance/detached-launcher.ts");
       const pid = watch.spawnPulseWatch(store, configPath, HOST_PULSE_LAUNCH);

@@ -31,23 +31,17 @@ import {
 } from "../../../core/serving/index.ts";
 import { discoverConfig, defaultConfigPath } from "../../../core/config.ts";
 import { currentRuntime } from "../../../core/maintenance/o2b-command.ts";
-import { noDesktopReason } from "../../../core/pages/desktop.ts";
-import { openerProgram, openTarget } from "../../../core/pages/opener.ts";
 import { openPulse, type PulseGroupsOf } from "../../../core/pulse/index.ts";
 import {
   PULSE_HOST_FACTS,
   pulseViewOperations,
 } from "../../../core/maintenance/pulse-operations.ts";
 import {
-  pulseWatchStatus,
-  spawnPulseWatch,
-  startPulseWatch,
-  SYSTEM_WATCH_CLOCK,
-} from "../../../core/pages/pulse/watch.ts";
-import type { PulseWatchStatus } from "../../../core/pages/index.ts";
-import { PULSE_WATCH_CONFIG_EXIT } from "../../../core/pages/pulse/watch-unit.ts";
-import { runningPulseWatch } from "../../../core/pages/index.ts";
-import { readPulseWebSettings } from "../../../core/pages/pulse/web-settings.ts";
+  openPages,
+  type PagesWatchGroup,
+  type PulseWatchStatus,
+  runningPulseWatch,
+} from "../../../core/pages/index.ts";
 import type { FlagsSchema } from "../../argparse.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { CliError } from "../../argparse.ts";
@@ -130,6 +124,7 @@ async function cmdStatus(argv: ReadonlyArray<string>): Promise<number> {
   const { openPulseStore } = await openPulse().call();
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("watch status", opened.cause);
+  const { pulseWatchStatus } = await openPages().watch();
   const status = pulseWatchStatus(opened.store, configPath, await pulseViewOperations());
   if (parsed.flags["json"]) {
     okJson(statusDocument(status));
@@ -220,6 +215,7 @@ async function cmdRun(
   const configPath = defaultConfigPath();
   const { openPulseStore } = await openPulse().call();
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
+  const { PULSE_WATCH_CONFIG_EXIT } = await openPages().unit();
   // A start that fails on its configuration exits with the one code its
   // unit does not restart on (`PULSE_WATCH_CONFIG_EXIT`).
   if (opened.store === null) {
@@ -234,7 +230,8 @@ async function cmdRun(
   // heap timer setting and stand-in mark; its children run with neither.
   delete process.env[SHARED_GC_TIMER_ENV];
   delete process.env[SHARED_STAND_IN_ENV];
-  let start: Awaited<ReturnType<typeof startPulseWatch>>;
+  const { startPulseWatch, SYSTEM_WATCH_CLOCK } = await openPages().watch();
+  let start: Awaited<ReturnType<PagesWatchGroup["startPulseWatch"]>>;
   try {
     start = await startPulseWatch(opened.store, {
       configPath,
@@ -312,11 +309,13 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
   const opened = openPulseStore(configPath, PULSE_HOST_FACTS);
   if (opened.store === null) return notOnStore("open", opened.cause);
   const store = opened.store;
+  const { readPulseWebSettings } = await openPages().webSettings();
   if (!readPulseWebSettings(configPath).enabled) {
     ok("pulse open: the web page is off on this machine (pulse_web: off); nothing was opened");
     return 0;
   }
   const view = await pulseViewOperations();
+  const { pulseWatchStatus, spawnPulseWatch } = await openPages().watch();
   const read = (): PulseWatchStatus => pulseWatchStatus(store, configPath, view);
   let status = read();
   if (!status.running) {
@@ -370,6 +369,7 @@ export async function cmdPulseOpen(argv: ReadonlyArray<string>): Promise<number>
     // an unreadable config: the platform's opener
   }
   const openCommand = boardMachineSettings(config, process.env, {}).openCommand;
+  const { noDesktopReason, openerProgram, openTarget } = await openPages().opener();
   const program = openerProgram(openCommand, process.platform, process.env);
   if (program === null) {
     ok("pulse open: opening is off on this machine (board_open_command: none); nothing was opened");

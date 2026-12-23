@@ -30,6 +30,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     "./pulse/watch.ts": [
       "SYSTEM_WATCH_CLOCK",
       "appendPulseWatchLog",
+      "pulseWatchStatus",
       "spawnPulseWatch",
       "startPulseWatch",
     ],
