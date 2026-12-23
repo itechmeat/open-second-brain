@@ -1,5 +1,5 @@
 /**
- * A child process whose search door refuses the load of named groups: the
+ * A child process whose search or upkeep door refuses the load of named groups: the
  * opener is the real one, and a request for a refused group rejects the
  * way a file that cannot be loaded does. The child writes down which
  * groups it asked for, how many process ceilings it armed and cancelled,
@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "./cli-timeout.ts";
 import type { SearchGroupName } from "../../src/core/search/index.ts";
+import type { UpkeepGroupName } from "../../src/core/upkeep/index.ts";
 
 const ROOT = resolve(import.meta.dir, "..", "..");
 /** The preload that refuses the groups; a file of the tree, so what a run launches can be read from its text. */
@@ -38,14 +39,14 @@ export interface RefusedLoadRun extends Observation {
 }
 
 /**
- * Run `script` with the named groups refused; `"*"` refuses every one.
+ * Run `script` with the named groups refused; `"*"` refuses every search group.
  * Callers name the script by a literal path, so the test selection can tell
  * which entry a test launches.
  */
 export async function runWithRefusedLoad(
   script: string,
   args: ReadonlyArray<string>,
-  refused: ReadonlyArray<SearchGroupName | "*">,
+  refused: ReadonlyArray<SearchGroupName | "*" | `upkeep.${UpkeepGroupName}`>,
   options: { readonly env: Record<string, string>; readonly cwd: string; readonly input?: string },
 ): Promise<RefusedLoadRun> {
   const dir = mkdtempSync(join(tmpdir(), "o2b-refused-load-"));

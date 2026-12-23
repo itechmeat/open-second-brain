@@ -487,18 +487,18 @@ function spellingsIn(file: string, names: ReadonlyArray<string>): Spellings {
   return { names, alias };
 }
 
-/** A call of a member on `policy`, whitespace and line breaks allowed around the dot. */
-const PORT_CALL = /(?<![A-Za-z0-9_$])policy\s*\.\s*([A-Za-z0-9_$]+)\s*\(/g;
+/** A call of a member on `policy` or `operations`, the names a port is received under, whitespace and line breaks allowed around the dot. */
+const PORT_CALL = /(?<![A-Za-z0-9_$])(?:policy|operations)\s*\.\s*([A-Za-z0-9_$]+)\s*\(/g;
 
-/** A member of `policy` used as a value, in every value position a name is read in and before the `:` of a ternary, wrapped or not. */
+/** A member of a port used as a value, in every value position a name is read in and before the `:` of a ternary, wrapped or not. */
 const PORT_VALUE = new RegExp(
-  `${VALUE_HEAD}(?:[A-Za-z0-9_$]+\\s*\\.\\s*)*policy\\s*\\.\\s*([A-Za-z0-9_$]+)(?:${VALUE_TAIL}|\\s*(?=:))`,
+  `${VALUE_HEAD}(?:[A-Za-z0-9_$]+\\s*\\.\\s*)*(?:policy|operations)\\s*\\.\\s*([A-Za-z0-9_$]+)(?:${VALUE_TAIL}|\\s*(?=:))`,
   "gm",
 );
 
-/** The members destructured from `policy`, typed or not: `const { a, b: c }: T = opts.policy;`. */
+/** The members destructured from a port, typed or not: `const { a, b: c }: T = opts.policy;`. */
 const PORT_DESTRUCTURE =
-  /\{([^{}]*)\}\s*(?::[^=;]+)?=\s*(?:[A-Za-z0-9_$]+\s*\.\s*)*policy\s*(?=[;,)]|$)/gm;
+  /\{([^{}]*)\}\s*(?::[^=;]+)?=\s*(?:[A-Za-z0-9_$]+\s*\.\s*)*(?:policy|operations)\s*(?=[;,)]|$)/gm;
 
 /** The names a function's code lines call: plain names and `ns.name` pairs. */
 function calledNames(
@@ -798,6 +798,53 @@ function linkGraphPortOf(src: string): CallerPort {
   }
   members.set("linkGraph", own);
   return { label: "link graph", members };
+}
+
+/** A group of a light door named by its key, `RulesGroupsOf<"pages">`. */
+const KEYED_GROUP = /\b(Rules|Claims|Notes)GroupsOf<\s*"([A-Za-z]+)"\s*>/g;
+
+/** A rules, claims or notes group named whole. */
+const WHOLE_GROUP = /\b(Rules|Claims|Notes)[A-Za-z]+Group\b(?!\s*\[)/g;
+
+/** The members the opener of the door `prefix` declares for the group interface `group`. */
+function groupMembers(src: string, prefix: string, group: string): string[] {
+  const door = PORT_DOORS[prefix]!;
+  const open = lightDoorsOf(src)[door].open;
+  const head = new RegExp(`^export interface ${group}\\b[^{]*\\{`, "m").exec(
+    readFileSync(open, "utf8").replace(COMMENT, ""),
+  )?.[0];
+  const names = [...(head ?? "").matchAll(PORT_PICK_MEMBER)].map((m) => m[1]!);
+  if (names.length === 0) {
+    throw new Error(`the opener of ${door} declares ${group} in a form the census does not follow`);
+  }
+  return names;
+}
+
+/**
+ * The members the ports of `core/upkeep` name: those a `Pick` takes from a
+ * group, named by its type or by its key, and all of a group a port takes
+ * whole, read from the opener that declares it.
+ */
+function upkeepPortOf(src: string): CallerPort {
+  const members = new Map<keyof LightDoors, Set<string>>();
+  const file = join(src, "core", "upkeep", "ports.ts");
+  if (!existsSync(file)) return { label: "upkeep", members };
+  const declarations = readFileSync(file, "utf8")
+    .replace(COMMENT, "")
+    .replace(/^import type \{[^}]*\} from "[^"]+";$/gm, "")
+    .replace(KEYED_GROUP, (_, prefix: string, key: string) => {
+      return `${prefix}${key[0]!.toUpperCase()}${key.slice(1)}Group`;
+    });
+  const picks = (declarations.match(PORT_PICK) ?? []).join("\n");
+  const rest = declarations.replace(PORT_PICK, "");
+  for (const [group, prefix] of rest.matchAll(WHOLE_GROUP)) {
+    const door = PORT_DOORS[prefix!]!;
+    const names = members.get(door) ?? new Set<string>();
+    for (const name of groupMembers(src, prefix!, group)) names.add(name);
+    members.set(door, names);
+  }
+  pickPortMembers("upkeep", `${picks}\n${rest.replace(WHOLE_GROUP, "")}`, members, false);
+  return { label: "upkeep", members };
 }
 
 /** A name, or a `ns.name` pair, passed as a value. */
@@ -1426,7 +1473,7 @@ export function scanCensus(roots: CensusRoots = ROOTS): CensusSite[] {
     modules,
     claimsPortOf(SRC),
     policyPortOf(SRC),
-    [notesPortOf(SRC), portabilityPortOf(SRC), linkGraphPortOf(SRC)],
+    [notesPortOf(SRC), portabilityPortOf(SRC), linkGraphPortOf(SRC), upkeepPortOf(SRC)],
     lightDoorsOf(SRC),
   );
   // The readers of the caller's fold, to a fixed point over the graph.

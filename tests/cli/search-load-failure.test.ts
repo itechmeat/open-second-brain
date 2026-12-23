@@ -122,21 +122,27 @@ test("an install check shows its results when the ownership cannot be measured",
   expect(check.exitCode).not.toBe(0);
 });
 
-test("an append whose refresh group cannot be loaded leaves the note as it was", async () => {
-  const before = readFileSync(join(vault, "a.md"), "utf8");
-  const result = await runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], ["freshness"], {
-    ...childOptions(),
-    input: JSON.stringify({
-      vault,
-      configPath: config,
-      name: "brain_append_note",
-      args: { path: "a.md", content: "An added line." },
-    }),
-  });
-  expect(result.asked).toContain("freshness");
-  expect(JSON.parse(result.stdout)).toMatchObject({ isError: true });
-  expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
-});
+test.each([
+  ["refresh", "freshness"],
+  ["page lint", "upkeep.pageLint"],
+] as const)(
+  "an append whose %s group cannot be loaded leaves the note as it was",
+  async (_, group) => {
+    const before = readFileSync(join(vault, "a.md"), "utf8");
+    const result = await runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], [group], {
+      ...childOptions(),
+      input: JSON.stringify({
+        vault,
+        configPath: config,
+        name: "brain_append_note",
+        args: { path: "a.md", content: "An added line." },
+      }),
+    });
+    expect(result.asked).toContain(group);
+    expect(JSON.parse(result.stdout)).toMatchObject({ isError: true });
+    expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
+  },
+);
 
 test("a pack whose groups cannot be loaded records no demand", async () => {
   writeFileSync(config, `vault: ${vault}\nrecall_gate_telemetry: "true"\n`);
@@ -168,6 +174,17 @@ test("a pack whose groups cannot be loaded records no demand", async () => {
   }
   expect(JSON.parse((await pack([])).stdout)).toMatchObject({ isError: false });
   expect(demandLogs()).not.toEqual([]);
+});
+
+test("a doctor whose archive check cannot be loaded names the failure", async () => {
+  const result = await runWithRefusedLoad(
+    "src/cli/main.ts",
+    ["brain", "doctor", "--json", "--vault", vault],
+    ["upkeep.captureScope"],
+    childOptions(),
+  );
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr).toContain(`doctor failed: ${REFUSED_LOAD}`);
 });
 
 test("a status report survives a store group that cannot be loaded", async () => {

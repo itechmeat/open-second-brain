@@ -1597,6 +1597,54 @@ await helper(vault, rules);`),
     }
   });
 
+  test("an operation named by the upkeep ports, on the name operations too, is the function its door forwards", () => {
+    const scan = (ports: string): CensusSite[] =>
+      scanCensus(
+        tree({
+          ...rulesTree(
+            [
+              'import { save } from "../core/upkeep/save.ts";',
+              handleBody(
+                [
+                  'const rules = await (await import("../core/rules/index.ts")).openRules().signals();',
+                  "rules.storeSignal();",
+                  "save(vault, {});",
+                ].join("\n"),
+              ),
+            ].join("\n"),
+          ),
+          "src/core/upkeep/ports.ts": ports,
+          "src/core/upkeep/save.ts": [
+            "export function save(vault: string, opts: { operations: any }): void {",
+            "  opts.operations.writeSignal(vault);",
+            "  const { mirrorSignal } = opts.operations;",
+            "  mirrorSignal(vault);",
+            "}",
+            "",
+          ].join("\n"),
+        }),
+      );
+    const named = scan(
+      [
+        'export type SavePort = Pick<RulesGroupsOf<"signals">, "writeSignal"> &',
+        '  Pick<RulesMirrorGroup, "mirrorSignal">;',
+        "",
+      ].join("\n"),
+    );
+    const unnamed = scan("export type SavePort = object;\n");
+    for (const key of [SIGNAL_KEY, MIRROR_KEY]) {
+      expect([key, handlersIn(named, key)]).toEqual([key, ["handle"]]);
+      expect([key, handlersIn(unnamed, key)]).toEqual([key, []]);
+    }
+    expect(() => scan('export type SavePort = Pick<RulesSignalsGroup, "absent">;\n')).toThrow(
+      'the upkeep port member "absent" names nothing its door forwards',
+    );
+    // A whole group is read from its declaration in the opener; one it does not hold is refused.
+    expect(() => scan("export type SavePort = RulesAbsentGroup;\n")).toThrow(
+      "the opener of rules declares RulesAbsentGroup in a form the census does not follow",
+    );
+  });
+
   test("a port member that names a wrapped group member is an edge, and one that resolves to nothing is refused", () => {
     const GROUP_ALIAS = 'readonly appendRow: PolicyLedgerGroup["appendRowAt"];';
     const portTree = (groupMember: string, portMember = GROUP_ALIAS): ReturnType<typeof tree> =>
