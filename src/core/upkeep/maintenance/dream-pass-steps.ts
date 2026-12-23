@@ -15,6 +15,7 @@ import {
 import { openReceiptBatch } from "../../commitments/decisions/receipts.ts";
 import { MissingOperationError, type BoardHost } from "../../paths/index.ts";
 import type { BoardPageStep } from "../../pulse/index.ts";
+import { openRules } from "../../rules/index.ts";
 import { runAutoTransition } from "../../store-migration/auto-transition.ts";
 import { openTopics, type TopicPlanningOperations } from "../../topics/index.ts";
 import type {
@@ -82,7 +83,7 @@ export interface DreamPassGroups {
 
 /** Opens the groups {@link dreamPassHost} takes, at the start of a dream pass. */
 export async function openDreamPassGroups(): Promise<DreamPassGroups> {
-  const rules = await (await import("../../rules/index.ts")).openRules().subjects();
+  const rules = await openRules().subjects();
   const topicGroups = await openTopics().groups("fold", "pages", "viewWriter");
   const { viewDreamPassStep } = await (await import("../../view/index.ts")).openView().dreamStep();
   const { boardDreamPassStep } = await openBoard().passStep();

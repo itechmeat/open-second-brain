@@ -365,3 +365,38 @@ None. Recorded edges of disposition 5 are dated with the merge and read again wh
 - **A conflict copy a sync tool delivers** with private text on such a machine is refused where it lies, as before: the tool may still deliver it to a machine that holds the partition.
 - **The migration gate** is asked before each group of writes: the rename of the default folder, each page before its bytes are read and again before it is replaced or removed, each conflict copy before it is taken, and the settling of the default folder. A group that has begun is finished, so no page is left away from its name. The pulse page is asked for under its own lock, right before it is placed. The gate is a file, so a migration that takes it between the question and the rename of one page is not excluded; every other writer of the vault has the same instant.
 - **A page behind a broken fence.** The id line counts as a quotation only inside a code block that is closed and holds no other opening line of its own kind.
+
+## Decision 13. On top of the upkeep module
+
+`core/upkeep` is declared on the base, so neither it nor the boards and the view import an inner file of the other.
+
+- **The steps of a dream pass.** `dream-pass-steps.ts` of upkeep opens the doors of the task board, the rules, the topics and the human view. The task board gains the group `passStep` with the step of the daily pass. The page of the pulse board comes from the caller, because the record that builds it lies in the host layer.
+- **The registration of the board's work** lies in `src/core/maintenance/board-dream-work.ts`. An entry that starts a pass or reads the queue loads it. `boardDreamInputs` refuses by its own name while the work is not registered, so a forgotten import cannot fold a card with the traits of no operation.
+- **The maintenance command** loads the registration and the record of the host only when the lane runs; its status reads neither.
+- **What stays.** `core/upkeep` keeps one new exception, `store-migration/auto-transition.ts`, until `core/store-migration` is declared. The digest, the briefs, the doctor, the pages of a browser and the installer read inner files of the boards, the view and upkeep in synchronous code or while they load. Those edges are recorded and end when the reader is declared or takes its input as a port. No declared module among upkeep, the boards and the view holds an inner edge to another.
+
+Loads, traced on `origin/main` with the upkeep module and on this change, with the same fixture:
+
+| Route | `origin/main` | This change |
+| --- | --- | --- |
+| `o2b view writer` | 422 | 258 |
+| `o2b view recover` | 422 | 287 |
+| `o2b view render` | 422 | 413 |
+| `o2b store path` | 524 | 501 |
+| `o2b topic list` | 411 | 333 |
+| `o2b brain dream --dry-run` | 816 | 795 |
+| `o2b brain migrate-store --status` | 707 | 598 |
+| `o2b brain doctor` | 975 | 959 |
+| `o2b brain pulse --json` | 459 | 378 |
+| `o2b brain board`, every subcommand | 473 | 462 |
+| `o2b brain digest`, `brain morning-brief` | 539, 505 | 514, 467 |
+| `o2b brain today`, `brain weekly` | 435, 370 | 429, 364 |
+| hook `view-render` | 484 | 483 |
+| hook `pulse-reply` | 530 | 292 |
+| hook `pulse-session-end` | 522 | 281 |
+| hook `stop-log-guardrail` | 508 | 235 |
+| hook `active-inject` | 835 | 815 |
+| hook `session-capture` | 492 | 485 |
+| tool `brain_topic`, list and show | 1415, 1415 | 1330, 1333 |
+
+The tables of Decisions 6 and 11 hold the figures of their own bases.

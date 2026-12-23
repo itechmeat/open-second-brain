@@ -208,7 +208,7 @@ Every other catch stands behind an entry that has checked. The catches of the qu
 
 ## Decision 6. Loads
 
-No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `src/core/maintenance/board-store.ts`. W: `src/core/upkeep/maintenance/board-dream-work.ts`, which arrives where `dream-operations.ts` of the board leaves. Traced in fresh processes on a brain with a card; the base holds the modules of the dream and of search and the corrections of topics and of the freeze:
+No pin is raised, and a pin with slack is lowered. D: `index.ts` and `open.ts` of the module. S: `src/core/maintenance/board-store.ts`. W: `src/core/maintenance/board-dream-work.ts`, which arrives where `dream-operations.ts` of the board leaves. Traced in fresh processes on a brain with a card; the base holds the modules of the dream and of search and the corrections of topics and of the freeze:
 
 | Point | Base (M) | After (M) | Arrives |
 | --- | --- | --- | --- |
@@ -278,12 +278,12 @@ A group exists only for a caller that moves now. The briefs and the pages get th
 | `morning-brief.ts`, `today-dashboard.ts`, `weekly-brief.ts`; `digest.ts`, `digest-brief.ts` | Synchronous texts of undeclared modules | 3, the door when its own module is declared |
 | `board-check.ts` of the doctor | A synchronous check of the capture health | 3 |
 | `dream-pass-steps.ts` | The step of a synchronous pass | 3 |
-| `board-dream-work.ts` of upkeep | The registration at load, for every surface that reads the queue | 3 |
+| `src/core/maintenance/board-dream-work.ts` | The registration at load, for every surface that reads the queue | 3 |
 | `html-state.ts`, `opener.ts`, `render-html.ts` of `src/core/pages/` | Synchronous readers of an undeclared module | 3 |
 | `store-partition.ts` of the commands | The door would pass the base of its load | 3 |
 | `session-lifecycle.ts` | Synchronous, and two files more would pass the base of `session-capture` | 3 |
 
-**The registration.** `dream-operations.ts` built the three work operations and registered them by its value edge to the registry of the dream. A file of a declared module may have no such edge, not even a recorded one, so the file moves out of the board to `src/core/upkeep/maintenance/board-dream-work.ts`, beside the steps of a pass, where the board and the registry meet. It keeps its text, its effect at load and its place in each importer, so the set and the order of the operations stay at every surface that reads the queue (M). The morning brief, the brief of the digest and the instructions of the server, which read no queue, register nothing any more: they held the registration only because the step of the pass imported it. Its recorded edge to the registry follows it by the rule for a moved file; its edges to the board are recorded with the others. An explicit call, as the topics have it, was not taken: the digest, the doctor and the notes read the queue in synchronous code. A list the dream takes from its caller stays open question 1. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
+**The registration.** `dream-operations.ts` built the three work operations and registered them by its value edge to the registry of the dream. A file of a declared module may have no such edge, not even a recorded one, so the file moves out of the board to `src/core/maintenance/board-dream-work.ts`, in the host layer, where the board and the registry meet. `core/upkeep` is a declared module as well and may hold no such edge either. It keeps its text, its effect at load and its place in each importer, so the set and the order of the operations stay at every surface that reads the queue (M). The morning brief, the brief of the digest and the instructions of the server, which read no queue, register nothing any more: they held the registration only because the step of the pass imported it. Its recorded edge to the registry follows it by the rule for a moved file; its edges to the board are recorded with the others. An explicit call, as the topics have it, was not taken: the digest, the doctor and the notes read the queue in synchronous code. A list the dream takes from its caller stays open question 1. `tests/contract/board-door.test.ts` pins the list of recorded edges, and the test of the registry pins the set and order of the operations at each surface.
 
 ## Decision 8. Declaration
 

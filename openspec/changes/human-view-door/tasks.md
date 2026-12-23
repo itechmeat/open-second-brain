@@ -127,6 +127,13 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 10.3 Protect a page whose id line stands behind an open or broken fence (`view-page-writers.test.ts`).
 - [x] 10.4 Load the operations of the pulse board in the forms the census of tool writes follows, and let the census follow the pulse door (`lane-private-partition-reach-census.test.ts`).
 
+## 11. On top of the upkeep module (Decision 13)
+
+- [x] 11.1 Merge the branch of the dream and the topics that holds the upkeep module. Keep both sides of every conflict.
+- [x] 11.2 The steps of a pass reach the task board and the view through their doors; the registration of the board's work moves to the host layer and is refused by name while it is missing (`board-work-registration.test.ts`).
+- [x] 11.3 Trace the routes again, compare with `origin/main` and lower the pins. Correct the lists of accepted loads.
+- [x] 11.4 `policy-read-counts.test.ts` waits for the background index build a search starts before it removes the machine of the test.
+
 ## What waits for another module
 
 - The edges to store migration, store creation and the doctor end with the declarations of those modules (design Decision 7).

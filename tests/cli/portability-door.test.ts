@@ -166,7 +166,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "json"],
     opens: true,
-    pin: 332,
+    pin: 328,
     base: 367,
   },
   {
@@ -177,7 +177,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "export", "--format", "llms-txt"],
     opens: true,
-    pin: 332,
+    pin: 328,
     base: 367,
   },
   {
@@ -188,7 +188,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "bank-export"],
     opens: true,
-    pin: 346,
+    pin: 342,
     base: 410,
   },
   {
@@ -222,7 +222,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "bank-import", under(f, "bank.json")];
     },
     opens: true,
-    pin: 414,
+    pin: 410,
     base: 448,
   },
   {
@@ -234,7 +234,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "graph-export"],
     opens: true,
-    pin: 298,
+    pin: 294,
     base: 327,
   },
   {
@@ -263,7 +263,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "graph-import", under(f, "graph.json"), "--json"];
     },
     opens: true,
-    pin: 354,
+    pin: 350,
     base: 406,
   },
   {
@@ -279,7 +279,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "okf-export", "--out", under(f, "okf")],
     opens: true,
-    pin: 314,
+    pin: 310,
     base: 342,
   },
   {
@@ -309,7 +309,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "okf-import", under(f, "okf")];
     },
     opens: true,
-    pin: 321,
+    pin: 317,
     base: 342,
   },
   {
@@ -323,7 +323,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "knowledge-pack", "list", "--json"],
     opens: true,
-    pin: 383,
+    pin: 380,
     base: 488,
   },
   {
@@ -358,7 +358,7 @@ const ROUTES: ReadonlyArray<Route> = [
       ...["--out", under(f, "pack"), "--json"],
     ],
     opens: true,
-    pin: 398,
+    pin: 395,
     base: 488,
   },
   {
@@ -373,7 +373,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "preview", await packOf(f, run)],
     opens: true,
-    pin: 398,
+    pin: 395,
     base: 488,
   },
   {
@@ -388,7 +388,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: async (f, run) => ["brain", "knowledge-pack", "install", await packOf(f, run)],
     opens: true,
-    pin: 458,
+    pin: 455,
     base: 513,
   },
   {
@@ -423,7 +423,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "knowledge-pack", "uninstall", "demo", "--confirm"];
     },
     opens: true,
-    pin: 448,
+    pin: 444,
     base: 488,
   },
   {
@@ -441,7 +441,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "list", "--json"],
     opens: true,
-    pin: 294,
+    pin: 290,
     base: 319,
   },
   {
@@ -465,7 +465,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "project", "status", "--json"],
     opens: true,
-    pin: 294,
+    pin: 290,
     base: 319,
   },
   {
@@ -481,7 +481,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "source", "list", "--json"],
     opens: true,
-    pin: 294,
+    pin: 290,
     base: 320,
   },
   {
@@ -493,7 +493,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["brain", "sources", "--json"],
     opens: true,
-    pin: 321,
+    pin: 317,
     base: 347,
   },
   {
@@ -508,7 +508,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: (f) => ["brain", "explorer", "--export", under(f, "explorer.html")],
     opens: true,
-    pin: 884,
+    pin: 870,
     base: 1111,
   },
   {
@@ -525,7 +525,7 @@ const ROUTES: ReadonlyArray<Route> = [
       return ["brain", "codec", "--compress", "--in", under(f, "codec.txt")];
     },
     opens: false,
-    pin: 292,
+    pin: 288,
     base: 320,
   },
   {
@@ -538,7 +538,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "profile", "list", "--json"],
     opens: true,
-    pin: 299,
+    pin: 295,
     base: 327,
   },
   {
@@ -552,7 +552,7 @@ const ROUTES: ReadonlyArray<Route> = [
     },
     args: () => ["vault", "map", "--json"],
     opens: false,
-    pin: 353,
+    pin: 349,
     base: 409,
   },
 ];

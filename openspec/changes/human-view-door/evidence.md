@@ -111,3 +111,9 @@ Each was switched off once:
 `view-frozen.test.ts` expected the private edit beside the page as a conflict copy, on a machine without the private partition. It now expects the device-local file and that the next pass renders the page.
 
 The census of the writes a tool reaches stopped before its first test: `pulse-operations.ts` loaded the view, the topics and the pulse board in a form it does not follow. The file now takes each group in a followed form, and the census follows `openPulse` too. Three rows left its table, because no module of the tool server loads the groups behind them: the two owner commands that place and move items, and the dispatcher of the change command. The table has 258 rows with no handler above them.
+
+## On top of the upkeep module (tasks 11.1 to 11.4)
+
+With the check of the registration switched off, `board-work-registration.test.ts` fails: the inputs of the board are answered although no work is registered.
+
+A search on a machine without an index starts the build of the index in a process of its own and answers once the index is usable. That process still records its outcome. `policy-read-counts.test.ts` removed the store before that in some runs; the process then counted a skipped write in `store-write.json` and left the folder behind. The command is correct, the test is repaired. With the process delayed by three seconds before its record, the old test leaves two folders behind in each run and the new one none; without the delay, 48 runs of the new test left none.
