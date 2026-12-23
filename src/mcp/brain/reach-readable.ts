@@ -59,11 +59,7 @@ import {
 import { lanePlaceOf } from "../../core/store/lane-paths.ts";
 import { landingPath, pathIsInside, posixRel } from "../../core/path-safety.ts";
 import { recordRefs } from "../../core/brain/log-events-at-reach.ts";
-import {
-  ANCHORED_WIKILINK_RE,
-  extractId,
-  stripWikilinkDecoration,
-} from "../../core/brain/wikilink.ts";
+import { RICH_WIKILINK_RE, extractId, stripWikilinkDecoration } from "../../core/brain/wikilink.ts";
 import { memoryRelOf, memorySource } from "../../core/store/read/memory-ids.ts";
 import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
 import {
@@ -165,24 +161,29 @@ function recordIdsAt(rel: string): ReadonlyArray<ArtifactRef> {
   return SIGNAL_ID_RE.test(id) ? [id] : recordRefs(extractId(id));
 }
 
-/** A Markdown link or image: its destination, in angle brackets or with the title after it. */
-const MARKDOWN_LINK_RE = /^!?\[.*?\]\((<[^>]*>|(?:[^()]|\([^()]*\))*)/su;
+/** Where the destination of a Markdown link or image starts. */
+const MARKDOWN_DESTINATION = "](";
 
-/** The title at the end of a Markdown destination. */
-const LINK_TITLE_RE = /\s(?:"[^"]*"|'[^']*'|\([^()]*\))\s*$/u;
+/** A destination up to the parenthesis that closes it, those of its name in pairs. */
+const BALANCED_DESTINATION_RE = /^(?:[^()]|\([^()]*\))*/u;
 
-/** The place in a page a reference points at: `:12`, `:10-20`, `:L10-L20` or `:12:5`. */
-const LINE_RANGE_RE = /(?::L?\d+(?:-L?\d+)?){1,2}$/u;
+/** The title after a Markdown destination. */
+const LINK_TITLE_RE = /\s(?:["'].*|\([^()]*\)\s*)$/su;
+
+/** The place in a page a reference points at: `:12`, `:10-20` or `:L10-L20`. */
+const LINE_RANGE_RE = /:L?\d+(?:-L?\d+)?$/u;
 
 /**
  * Every name of a page a recorded source may stand for: the source as it is
- * spelled, and what it links to without the brackets, the label and the
- * heading; each also without its line range, with `/` for `\`, and with `.md`,
- * since a bare name is taken for an id, which a note at the root of the vault
- * has none of.
+ * spelled, and all it links to without the brackets, the label and the
+ * heading; each also without its line range or its line and column, with `/`
+ * for `\`, and with `.md`, since a bare name is taken for an id, which a note at
+ * the root of the vault has none of.
  */
 function namesOf(ref: string): ReadonlyArray<string> {
   const names = new Set([ref, ...linkTargets(ref.trim())]);
+  // Once for the column, once for the line.
+  for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
   for (const name of [...names]) names.add(name.replace(LINE_RANGE_RE, ""));
   for (const name of [...names]) names.add(name.replaceAll("\\", "/"));
   for (const name of [...names].map((spelled) => spelled.replace(/[\\/]$/u, ""))) {
@@ -192,26 +193,36 @@ function namesOf(ref: string): ReadonlyArray<string> {
 }
 
 /**
- * What a link or an embedded page leads to; any other text without its label
- * and heading. Parentheses at the end of a Markdown destination are a title or
- * part of the name, so both readings count.
+ * All a text links to, and the text itself without its label and heading.
+ * Every link counts, so none hides the page another one names.
  */
 function linkTargets(ref: string): ReadonlyArray<string> {
-  const markdown = MARKDOWN_LINK_RE.exec(ref);
-  if (markdown !== null) {
-    const target = markdown[1]!.trim();
-    // The heading goes before the escapes: an escaped `#` belongs to the name.
-    return [target, target.replace(LINK_TITLE_RE, "")].map((name) =>
-      decoded(
-        name
-          .replace(/^<(.*)>$/su, "$1")
-          .replace(/#.*$/su, "")
-          .trim(),
-      ),
-    );
-  }
-  const link = ANCHORED_WIKILINK_RE.exec(ref.replace(/^!(?=\[\[)/u, ""));
-  return [stripWikilinkDecoration(link === null ? ref : link[1]!)];
+  const [, ...destinations] = ref.split(MARKDOWN_DESTINATION);
+  return [
+    stripWikilinkDecoration(ref),
+    ...Array.from(ref.matchAll(RICH_WIKILINK_RE), (link) => stripWikilinkDecoration(link[1]!)),
+    ...destinations.flatMap(markdownTargets),
+  ];
+}
+
+/**
+ * The readings of the text after `](`: a parenthesis may close the destination
+ * or belong to the name or the title, and an ending may be a title or a name.
+ */
+function markdownTargets(text: string): ReadonlyArray<string> {
+  const angled = /^\s*<([^>]*)>/u.exec(text);
+  const ends = [text.indexOf(")"), text.lastIndexOf(")")].filter((end) => end >= 0);
+  const spelled =
+    angled === null
+      ? [BALANCED_DESTINATION_RE.exec(text)![0], ...ends.map((end) => text.slice(0, end))]
+      : [angled[1]!];
+  return spelled
+    .flatMap((name) => [name, name.replace(LINK_TITLE_RE, "")])
+    .map((name) => {
+      // The heading goes before the escapes: an escaped `#` belongs to the name.
+      const heading = name.indexOf("#");
+      return decoded((heading < 0 ? name : name.slice(0, heading)).trim());
+    });
 }
 
 function decoded(target: string): string {
@@ -276,12 +287,12 @@ function pageLooks(vault: string): PageLooks {
   };
 }
 
-/** The entry at `path`, if any: a name too long for the disk or below a file has none. */
+/** The entry at `path`, if any: a name too long for the disk has none. */
 function entryAt(path: string): Stats | undefined {
   try {
     return lstatSync(path, { throwIfNoEntry: false });
   } catch (error) {
-    if (NOT_THERE.has((error as NodeJS.ErrnoException).code)) return undefined;
+    if ((error as NodeJS.ErrnoException).code === "ENAMETOOLONG") return undefined;
     throw error;
   }
 }
@@ -298,8 +309,8 @@ const LOOSE_PATH_RE = /(?:^|[\\/])\.\.?(?:[\\/]|$)|[\\/]$/u;
  * A link inside the vault does not leave it: the page is judged where it is
  * spelled, as the vault walk sees it. Only what lands in `Brain/`, or in a
  * folder `Brain/` links to, is named as the `Brain/` page, since the rules
- * there go by the path: as each of them, when several links lead there. A
- * wikilink stays as it is.
+ * there go by the path. It is judged as it is spelled too, and as each such
+ * folder when several links lead there. A wikilink stays as it is.
  */
 function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | null | undefined {
   const root = resolve(vault);
@@ -311,14 +322,14 @@ function vaultPlaces(vault: string): (ref: string) => ReadonlyArray<string> | nu
     let spelled: string | null = null;
     if (pathIsInside(path, root)) {
       spelled = isAbsolute(ref) || LOOSE_PATH_RE.test(ref) ? relativeTo(root, path) : ref;
-      if (posixRel(spelled).startsWith(`${BRAIN_ROOT_REL}/`)) return [spelled];
     }
     try {
       real ??= { root: canonical(root), brain: brainFolders(root, canonical) };
       const landed = canonical(path);
       const folders = real.brain.filter(({ at }) => pathIsInside(landed, at));
       if (folders.length > 0) {
-        return folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+        const places = folders.map(({ at, rel }) => posix.join(rel, relativeTo(at, landed)));
+        return spelled === null ? places : [...new Set([spelled, ...places])];
       }
       const place = spelled ?? aliasedPlace(path, landed, real.root, canonical);
       return place === null ? null : [place];
@@ -399,13 +410,17 @@ const NOT_THERE: ReadonlySet<string | undefined> = new Set(["ENOENT", "ENOTDIR",
 function canonicalPaths(): (path: string) => string {
   const known = new Map<string, string>();
   const landOn = (path: string): string => {
+    let belowFile = false;
     try {
       return realpathSync.native(path);
     } catch (error) {
-      if (!NOT_THERE.has((error as NodeJS.ErrnoException).code)) throw error;
+      const { code } = error as NodeJS.ErrnoException;
+      if (!NOT_THERE.has(code)) throw error;
+      belowFile = code === "ENOTDIR";
     }
     // A link that leads nowhere is followed to where its target would be.
-    const target = entryAt(path)?.isSymbolicLink() === true ? landingPath(path) : path;
+    const isLink = !belowFile && entryAt(path)?.isSymbolicLink() === true;
+    const target = isLink ? landingPath(path) : path;
     if (target !== path) return canonical(target);
     // The root of a drive that is not there is its own parent.
     return dirname(path) === path ? path : join(canonical(dirname(path)), basename(path));
