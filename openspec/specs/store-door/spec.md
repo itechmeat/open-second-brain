@@ -404,7 +404,7 @@ The names of the store format that the engine reads SHALL be declared in the eng
 
 ### Requirement: The door offers the format names and the record checks
 
-The door of the engine SHALL export the 26 names of the store format that the engine reads and the checks of a record, each as the binding its file declares. The older record file SHALL take the checks from the door, and no second copy of a body, depth, blob, label or kind check SHALL remain.
+The door of the engine SHALL export the 26 names of the store format that the engine reads and the checks of a record, each as the binding its file declares. The older record file SHALL take the checks from the door, and SHALL hold no copy of a body, depth, blob, label or kind check of its own.
 
 #### Scenario: The older checks and the engine's
 

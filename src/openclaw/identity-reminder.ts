@@ -14,8 +14,8 @@
  * Stop guardrail) instead of this template — see `hooks/README.md`.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const COMMON_TEMPLATE = "identity-reminder.txt";
@@ -23,15 +23,14 @@ const COMMON_TEMPLATE = "identity-reminder.txt";
 /**
  * The shipped `templates/` folder, as seen from where this code runs. The
  * OpenClaw bundle (`openclaw/index.js`) lies one folder below the package
- * root, this source file two, so the nearer place is asked first. When
- * neither holds the common template, the source's place is named in the
- * error a reader gets.
+ * root, this source file (`src/openclaw/`) two. Only the package's own
+ * folder is ever named, so a `templates/` beside the package is not read.
  */
 function templatesDir(): string {
   const here = dirname(fileURLToPath(import.meta.url));
-  const besideBundle = resolve(here, "..", "templates");
-  if (existsSync(resolve(besideBundle, COMMON_TEMPLATE))) return besideBundle;
-  return resolve(here, "..", "..", "templates");
+  const above = dirname(here);
+  const root = basename(above) === "src" ? dirname(above) : above;
+  return resolve(root, "templates");
 }
 
 const TEMPLATES_DIR = templatesDir();

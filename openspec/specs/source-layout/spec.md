@@ -49,11 +49,6 @@ The combined relocation SHALL NOT move a feeder of a module that is already decl
 - **WHEN** a file planned for the declared sessions module lies outside its root and a test imports it
 - **THEN** the relocation leaves it where it is, and the tool refuses a plan that would move it
 
-#### Scenario: The time parser
-
-- **WHEN** the feeder `src/core/brain/health/` is moved under the doctor root
-- **THEN** its delegate `iso-time.ts`, which forwards to the text kernel, lies under `src/core/brain/doctor/health/` with the rest of the feeder, and under the fallback it is held at its present path
-
 #### Scenario: An owner changed without a move
 
 - **WHEN** the catalogue of the head plans a file that did not move for another row than the catalogue of the base

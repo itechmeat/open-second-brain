@@ -64,7 +64,7 @@ import { statSync } from "node:fs";
 import { compareVersions, parseVersion } from "../text/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../version.ts";
 import type { StoreRecord } from "../store-engine/index.ts";
-import { compareRecords } from "../store-engine/index.ts";
+import { compareRecords, RECORD_KIND_RE } from "../store-engine/index.ts";
 import { readStreamRecords } from "../store/read/stream-read.ts";
 import { listShards } from "../store/shard-list.ts";
 import type { StorePartition } from "../store-engine/index.ts";
@@ -109,7 +109,6 @@ export interface RequirementState {
 }
 
 const RULE_ID_RE = /^[a-z][a-z0-9-]{1,63}$/;
-const KIND_NAME_RE = /^[a-z][a-z0-9-]{0,63}$/;
 
 /** Whether `value` names a rule as a requirement may. */
 export function isRequirementRuleId(value: string): boolean {
@@ -168,7 +167,7 @@ export function foldRequirementState(records: Iterable<StoreRecord>): Requiremen
     if (
       !Array.isArray(kinds) ||
       kinds.length === 0 ||
-      !kinds.every((k) => typeof k === "string" && KIND_NAME_RE.test(k))
+      !kinds.every((k) => typeof k === "string" && RECORD_KIND_RE.test(k))
     ) {
       ignore("its kinds are not a list of record kinds");
       continue;
