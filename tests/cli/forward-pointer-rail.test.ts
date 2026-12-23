@@ -56,6 +56,7 @@ import { join, relative } from "node:path";
 import { DIAGNOSTIC_SIGNALS } from "../../src/core/brain/policy/signals/registry.ts";
 import { resolveNextStep } from "../../src/core/brain/next-step.ts";
 import { bootstrapBrain } from "../../src/core/install/init.ts";
+import { takesConfigFlag } from "../../src/core/paths/index.ts";
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
@@ -406,6 +407,23 @@ describe("the migrated verbs emit through the rail", () => {
     const r = await runCli(["brain", "tune", "status", "--vault", vault]);
     expect(r.returncode).toBe(0);
     expect(r.stdout).toContain("next: o2b brain tune run --dataset <path>\n");
+  });
+
+  test("a next command is given --config only where it takes it", async () => {
+    const config = join(tmp, "config.yaml");
+    writeFileSync(config, `vault: ${vault}\n`);
+    const commands = new Set([...DIAGNOSTIC_SIGNALS.values()].map((s) => s.nextCommand));
+    const wrong: string[] = [];
+    for (const command of commands) {
+      // The unknown flag at the end keeps every one of them from running.
+      const words = [...command.split(" ").slice(1), "--config", config, "--none-such"];
+      // oxlint-disable-next-line no-await-in-loop -- in-process runs share process.stdout
+      const { stderr } = await runCli(words);
+      const refused = /unknown flag: --config\b/u.test(stderr);
+      if (!refused) expect(stderr).toContain("--none-such");
+      if (refused === takesConfigFlag(command)) wrong.push(command);
+    }
+    expect(wrong).toEqual([]);
   });
 
   test("the rail line stays off the machine stream", async () => {

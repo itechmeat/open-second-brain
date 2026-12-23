@@ -7,6 +7,7 @@
 
 import { UNCONFIGURED_AGENT_NAME, resolveAgentName } from "../../config.ts";
 import { loadBrainConfig } from "../../brain/policy/load.ts";
+import { savedClockReads } from "../../store/clock-store.ts";
 import { dreamStopReason, lookAtDreamOwner, openDreamOwnerStore } from "./gate.ts";
 import type { DreamOwnerRequestOutcome } from "./fold.ts";
 import { claimSeen, readDreamOwner, releaseBlocked } from "./owner.ts";
@@ -112,7 +113,10 @@ export function dreamOwnerStatus(
   }
   const own = state.requests.get(store.device);
   const isOwner = state.owner?.device === store.device;
-  const stopped = isOwner && state.pending !== null ? dreamStopReason(vault) : null;
+  const stopped =
+    isOwner && state.pending !== null
+      ? (dreamStopReason(vault) ?? clockStopReason(store.deviceStateDir, store.device))
+      : null;
   return {
     enforced: true,
     reason: null,
@@ -129,6 +133,15 @@ export function dreamOwnerStatus(
     unsettled,
     declaredPrimaryAgent: declared,
   };
+}
+
+/** Why a damaged saved clock holds a hand-over back, or `null`; names no host path. */
+function clockStopReason(deviceStateDir: string, device: string): string | null {
+  if (savedClockReads(deviceStateDir, device)) return null;
+  return (
+    "the saved clock of this device is damaged, so nothing is written here; " +
+    "`o2b store clock restore` sets it again, and the first look after it releases the role"
+  );
 }
 
 /** The agent name this machine runs as, or `null` when none is configured. */

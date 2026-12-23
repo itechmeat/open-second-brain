@@ -185,6 +185,24 @@ export interface PayloadInventory {
   readonly vaultsRead: ReadonlyArray<string>;
 }
 
+/**
+ * What one reader may see of the refs a vault holds. A referrer it leaves
+ * out is asked for before anything is counted, so the inventory names,
+ * orders and counts as the same vault without that referrer.
+ */
+export interface PayloadReaderView {
+  /** Whether the reader may read the page at a vault-relative path. */
+  readonly readable: (rel: string) => boolean;
+  /**
+   * The reader is below local reach: only pages, the shareable rows of the
+   * continuity ledger and the store's shared partition refer, and a payload
+   * reached through one of them. Every other file (a private or summary row,
+   * a log day, a JSON ledger, this machine's own state) can hold the ref of
+   * a private record and carries no visibility of its own to judge it by.
+   */
+  readonly withholdsPrivate: boolean;
+}
+
 /** What a gc pass found and, with `apply`, removed. */
 export interface PayloadGcResult {
   readonly applied: boolean;
@@ -276,19 +294,26 @@ export interface PayloadReferenceScan {
  * brain store is found by (default: the discovered one). An unread place
  * named in `ignoreUnread`, or below one named there, is not reported; what
  * can be read still counts. With `vaultOnly` neither the store nor the
- * machine's own state is read.
+ * machine's own state is read. With `view`, the refs one reader may see
+ * ({@link PayloadReaderView}).
  */
 export function scanPayloadReferences(
   vault: string,
   configPath?: string,
   ignoreUnread: ReadonlyArray<string> = [],
   vaultOnly = false,
+  view?: PayloadReaderView,
 ): PayloadReferenceScan {
   const refs = new Map<string, PayloadReferrer[]>();
   const add = (sha256: string, referrer: PayloadReferrer): void => {
     const list = refs.get(sha256);
     if (list === undefined) refs.set(sha256, [referrer]);
     else list.push(referrer);
+  };
+  // A file or a row refers only as far as the reader may see it; a payload
+  // is reached through one that does.
+  const refer = (sha256: string, referrer: PayloadReferrer): void => {
+    if (view === undefined || refersFor(view, referrer)) add(sha256, referrer);
   };
   const unread: UnreadReferencePlace[] = [];
   // An empty value (a shell variable that did not expand) vouches for nothing.
@@ -334,7 +359,7 @@ export function scanPayloadReferences(
     at: "",
     everyFile: false,
     visit: (rel, path, linked) =>
-      scanVaultFile(rel, path, linked, add, (reason) =>
+      scanVaultFile(rel, path, linked, refer, (reason) =>
         miss(rel, reason, true, vaultFilePlace(rel)),
       ),
     miss: (rel, reason) => {
@@ -355,7 +380,7 @@ export function scanPayloadReferences(
       everyFile: folder.partition !== null,
       visit: (rel, path) => {
         for (const sha256 of refsInFile(path, (reason) => missed(rel, reason))) {
-          add(sha256, { path: named(rel), place, remoteReadable: false });
+          refer(sha256, { path: named(rel), place, remoteReadable: false });
         }
       },
       miss: missed,
@@ -421,23 +446,43 @@ export function scanPayloadReferences(
   };
 }
 
+/** Whether a file or a ledger row refers to a payload for this reader. */
+function refersFor(view: PayloadReaderView, referrer: PayloadReferrer): boolean {
+  // Neither the private partition nor this machine's own state refers for a
+  // remote caller. A record of the shared partition was judged when written.
+  if (referrer.place !== "vault") return !view.withholdsPrivate || isNameablePlace(referrer.place);
+  // Only a ledger row carries a line. A page's verdict is asked last: it
+  // reads the page's frontmatter.
+  if (referrer.line !== undefined) return !view.withholdsPrivate || referrer.remoteReadable;
+  if (view.withholdsPrivate) {
+    if (!referrer.path.endsWith(".md") || referrer.path.startsWith(`${BRAIN_LOG_REL}/`)) {
+      return false;
+    }
+  }
+  return view.readable(referrer.path);
+}
+
 /**
  * Stored, orphaned and missing payloads in one pass. With `briefWhenEmpty`
  * a payload folder that holds nothing has the vault alone read, and no
  * unread place is reported: the doctor runs often, and no payload is at stake.
+ * With `view`, the referrers are those one reader may see; a payload then
+ * counts as an orphan when only withheld referrers name it, so a caller that
+ * passes a view must not report the orphans.
  */
 export function buildPayloadInventory(
   vault: string,
   configPath?: string,
   ignoreUnread: ReadonlyArray<string> = [],
   briefWhenEmpty = false,
+  view?: PayloadReaderView,
 ): PayloadInventory {
   const files = listStoredPayloadFiles(vault, configPath);
   // Reference discovery scans the store, state and bound vaults even when
   // the payload store is empty: a ref to a missing payload can live there,
   // and an unread place still leaves that list incomplete.
   const brief = briefWhenEmpty && files.length === 0;
-  const scan = scanPayloadReferences(vault, configPath, ignoreUnread, brief);
+  const scan = scanPayloadReferences(vault, configPath, ignoreUnread, brief, view);
   const { refs } = scan;
   const unread = brief ? Object.freeze([]) : scan.unread;
   const storedSet = new Set(files.map((file) => file.sha256));

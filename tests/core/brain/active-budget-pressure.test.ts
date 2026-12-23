@@ -387,6 +387,34 @@ describe("runDoctor active-budget-pressure check", () => {
     }
   });
 
+  test("over budget: a pass that withholds private records reports nothing", () => {
+    const vault = makeVault();
+    try {
+      writeBrainConfig(vault, 500);
+      writeActive(vault, largeBody());
+      const pressure = (withholdsPrivate: boolean): boolean =>
+        runDoctor(
+          vault,
+          {
+            searchOperations,
+            policy: testRulePolicy,
+            protectToOwner: restrictToOwner,
+            platformDirsEnv: processDirsEnv(),
+            readIndexStamp: attestationIndexStamp,
+            configPath: defaultConfigPath(),
+            env: process.env,
+            readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+            withholdsPrivate,
+          },
+          defaultConfigPath(),
+        ).warnings.some((w) => w.code === "active-budget-pressure");
+      expect(pressure(false)).toBe(true);
+      expect(pressure(true)).toBe(false);
+    } finally {
+      rmSync(vault, { recursive: true, force: true });
+    }
+  });
+
   test("over budget: one warning naming ranked candidates, vault unmutated", () => {
     const vault = makeVault();
     try {

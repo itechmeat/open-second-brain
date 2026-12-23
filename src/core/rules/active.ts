@@ -41,7 +41,7 @@ import { dirname, posix } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { withPrivateShown } from "../store/caller-reach.ts";
-import { parseFrontmatter } from "../vault.ts";
+import { keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
 import { computeMostApplied, type MostAppliedEntry } from "./most-applied.ts";
 import { MOST_APPLIED_LIMIT_DEFAULT, MOST_APPLIED_WINDOW_DAYS_DEFAULT } from "../paths/index.ts";
 
@@ -72,7 +72,7 @@ import {
   type BrainPreference,
   type BrainRetired,
 } from "../brain/types.ts";
-import { isoSecondAt } from "../paths/index.ts";
+import { isoSecondAt, withConfigFile } from "../paths/index.ts";
 import type { RulePolicyPort } from "../brain/policy/index.ts";
 import { chainVerdict, isPreferenceVisible } from "../paths/index.ts";
 import { sortByProvenanceTrust } from "../text/index.ts";
@@ -201,7 +201,7 @@ export interface RegenerateActiveResult {
  * `brain_doctor`; this render's job is to surface what is knowable.
  */
 export function renderActive(vault: string | null, opts: RenderActiveOptions): ActiveRender {
-  return renderActiveAt(vault, opts);
+  return withConfigFile(opts.configPath, () => renderActiveAt(vault, opts));
 }
 
 function renderActiveAt(
@@ -324,7 +324,7 @@ export function renderActiveForReader(
   opts: ActiveReaderOptions,
   configPath: string,
 ): ActiveRender {
-  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "active"));
+  const generatedAt = readGeneratedAt(compiledDigestPath(vault, "active", configPath));
   return renderActive(vault, {
     ...(opts.agentScope !== undefined ? { agentScope: opts.agentScope } : {}),
     ...(opts.readable !== undefined ? { readable: opts.readable } : {}),
@@ -347,7 +347,7 @@ export function readActiveForReader(
 ): string {
   return readerNarrowsActive(vault, opts, configPath)
     ? renderActiveForReader(vault, opts, configPath).document
-    : readFileSync(compiledDigestPath(vault, "active"), "utf8");
+    : readFileSync(compiledDigestPath(vault, "active", configPath), "utf8");
 }
 
 /**
@@ -360,6 +360,11 @@ export function activeDigestPathForRead(
   vault: string | null,
   opts: RegenerateActiveOptions,
 ): string {
+  // Everything the render reads below follows the given configuration too.
+  return withConfigFile(opts.configPath, () => activeDigestPathUnderConfig(vault, opts));
+}
+
+function activeDigestPathUnderConfig(vault: string | null, opts: RegenerateActiveOptions): string {
   if (vault !== null && !digestsRenderedOnDemand(vault)) return brainActivePath(vault);
   // The cached generation stands while a render at its own instant still
   // gives its body: what changed since is time alone, as for a vault file
@@ -400,6 +405,13 @@ export function regenerateActive(
   vault: string | null,
   opts: RegenerateActiveOptions,
 ): RegenerateActiveResult {
+  return withConfigFile(opts.configPath, () => regenerateUnderConfig(vault, opts));
+}
+
+function regenerateUnderConfig(
+  vault: string | null,
+  opts: RegenerateActiveOptions,
+): RegenerateActiveResult {
   const now = opts.now ?? new Date();
   const onDemand = digestsRenderedOnDemand(vault);
   if (!onDemand && vault !== null) assertVaultIdentityForWrite(vault);
@@ -421,7 +433,7 @@ export function regenerateActive(
     // The device-local cache directory of a store-only machine may not
     // exist yet; the vault's `Brain/` always does when this is reached.
     if (onDemand) mkdirSync(dirname(path), { recursive: true });
-    atomicWriteFileSync(path, rendered.document);
+    atomicWriteFileSync(path, keepHeldFieldsInText(parseFrontmatter(path)[0], rendered.document));
   }
 
   return { path, changed, counts: rendered.counts };
@@ -443,7 +455,7 @@ export function regenerateActiveQuiet(
   opts: RegenerateActiveOptions & { legacyOnly?: boolean },
 ): void {
   try {
-    if (opts.legacyOnly && digestsRenderedOnDemand(vault)) return;
+    if (opts.legacyOnly && digestsRenderedOnDemand(vault, opts.configPath)) return;
     regenerateActive(vault, opts);
   } catch (err) {
     process.stderr.write(`warning: regenerate active.md failed: ${(err as Error).message}\n`);
@@ -706,7 +718,7 @@ export function legacyActiveIsStale(
   now: Date,
   policy: ActivePolicy,
 ): boolean {
-  if (!existsSync(path) || digestsRenderedOnDemand(vault, undefined, { persistSwitch: false })) {
+  if (!existsSync(path) || digestsRenderedOnDemand(vault, configPath, { persistSwitch: false })) {
     return false;
   }
   return readExistingBody(path) !== renderActive(vault, { now, policy, configPath }).body.trim();

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9137901 bytes
-# Maximum unpacked size: 31285488 bytes
+# Maximum packed size: 9155973 bytes
+# Maximum unpacked size: 31350570 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -408,6 +408,7 @@ src/cli/sorted-replacer.ts
 src/cli/state.ts
 src/cli/stdin.ts
 src/cli/stdout-guard.ts
+src/cli/store-clock.ts
 src/cli/store-device.ts
 src/cli/store-migration-host.ts
 src/cli/store-move.ts
@@ -1996,6 +1997,7 @@ src/core/store/blobs.ts
 src/core/store/caller-reach.ts
 src/core/store/catch-up.ts
 src/core/store/clock-floor.ts
+src/core/store/clock-restore.ts
 src/core/store/clock-store.ts
 src/core/store/compare.ts
 src/core/store/constants.ts

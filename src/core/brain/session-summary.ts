@@ -37,6 +37,7 @@ import { createHash } from "node:crypto";
 import { compositeScopeKey } from "../scope-key.ts";
 import { appendContinuityRecord, listContinuityRecords } from "../audit/continuity/store.ts";
 import type { ContinuityRecord, ContinuitySourceRef } from "../audit/continuity/types.ts";
+import { withConfigFile } from "../paths/index.ts";
 import { sessionIdOf } from "./session-recall.ts";
 import { scopedRuleKey } from "../rules/scoped-rule-key.ts";
 import { resolveSessionScope, SessionScopeError } from "./session-scope.ts";
@@ -148,11 +149,19 @@ function dedupeKeyOf(sessionId: string, contentHash: string, project: string | u
  * Validate the agent-supplied categories, dedupe by content hash, and
  * append one digest record. Throws {@link SessionSummaryError} when
  * every category is empty - an empty digest is never written.
+ *
+ * `configPath` is the machine config the digest is written under; absent,
+ * the running operation's.
  */
 export function appendSessionSummary(
   vault: string,
   input: SessionSummaryInput,
+  options: { readonly configPath?: string } = {},
 ): SessionSummaryDigest {
+  return withConfigFile(options.configPath, () => appendUnderConfig(vault, input));
+}
+
+function appendUnderConfig(vault: string, input: SessionSummaryInput): SessionSummaryDigest {
   const sessionId = input.sessionId.trim();
   if (sessionId.length === 0) {
     throw new SessionSummaryError("session summary requires a non-empty session id");

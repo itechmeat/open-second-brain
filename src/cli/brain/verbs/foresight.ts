@@ -18,7 +18,7 @@ import {
 } from "../../../core/brain/temporal/foresight.ts";
 import { isoDate } from "../../../core/brain/time.ts";
 import { brainVerbContext, fail, ok, okJson, parse } from "../helpers.ts";
-import { lanePagesInStore, writeLanePage } from "../../../core/store/lane-pages.ts";
+import { lanePagesInStore, withHeldFields, writeLanePage } from "../../../core/store/lane-pages.ts";
 import { toPosix } from "../../../core/path-safety.ts";
 
 /** How a page held as a store record is named: `store:<record path>`, as `feedback` names its records. */
@@ -68,13 +68,13 @@ export async function cmdBrainForesight(argv: string[]): Promise<number> {
       writeLanePage(
         vault,
         writtenPath,
-        {
+        withHeldFields(vault, writtenPath, {
           kind: "brain-foresight",
           date: isoDate(now),
           horizon_days: String(envelope.horizonDays),
           generated_at: envelope.generatedAt,
           tags: ["brain", "brain/foresight"],
-        },
+        }),
         renderBody(envelope),
         { overwrite: true, existsErrorKind: "foresight", vaultForRelativePath: vault },
       );

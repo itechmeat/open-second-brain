@@ -100,6 +100,15 @@ export interface HygieneDetectorContext {
    * file's presence treats a refused file as absent.
    */
   readonly readable?: (rel: string) => boolean;
+  /**
+   * May a caller below local reach see what this reference names, a page
+   * id, a path or a wikilink? A detector that names several pages in one
+   * finding leaves a refused one out first, since a finding with one refused
+   * page is dropped whole after the scan, and a claim is read only when its
+   * source is seen. Absent at local reach: a fault is looked for in the
+   * whole brain there.
+   */
+  readonly visible?: (ref: string) => boolean;
 }
 
 export type HygieneDetector = (

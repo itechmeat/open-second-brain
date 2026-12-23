@@ -26,9 +26,10 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { FrontmatterMap } from "../../types.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
-import { formatFrontmatter, parseFrontmatterText } from "../../vault.ts";
+import { formatFrontmatter, keepHeldFields, parseFrontmatterText } from "../../vault.ts";
 import type { StorePartition } from "../../store/constants.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import { readPreferences, readRetired } from "../../store/read/preferences.ts";
@@ -109,6 +110,7 @@ function apply(
     written_by_model: answer.model,
     written_by_item: item.id,
   };
+  let held: FrontmatterMap = {};
   // A backslash separates folders on Windows, so there `..\` climbs too; no
   // path the pass writes carries one.
   if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(target) || !target.startsWith("Brain/rollups/")) {
@@ -123,7 +125,9 @@ function apply(
   const done = (existing: Readonly<Record<string, unknown>> | undefined): boolean =>
     existing?.["written_by_item"] === item.id && (!isPrivate || isPrivateFrontmatter(existing));
   if (inStore) {
-    if (done(readLanePage(vault, abs, context.configPath)?.frontmatter)) return [target];
+    const existing = readLanePage(vault, abs, context.configPath)?.frontmatter;
+    if (done(existing)) return [target];
+    held = existing ?? {};
   } else if (context.vault === null) {
     throw new Error("rollup-summary: no vault to write the note in");
   }
@@ -131,9 +135,11 @@ function apply(
     if (!inStore) {
       const [existing] = parseFrontmatterText(readFileSync(abs, "utf8"));
       if (done(existing)) return [target];
+      held = existing;
     }
   }
-  const fields = isPrivate ? { ...authored, visibility: "private" } : authored;
+  const answered: FrontmatterMap = isPrivate ? { ...authored, visibility: "private" } : authored;
+  const fields = keepHeldFields(held, answered);
   if (inStore) {
     writeLanePage(vault, abs, fields, body, {
       overwrite: true,

@@ -216,6 +216,7 @@ export function discoverIdeas(
         topK: 0,
         lookbackDays: opts.lookbackDays ?? 30,
         withholdsPrivate: opts.withholdsPrivate === true,
+        ...(opts.include !== undefined ? { readable: opts.include } : {}),
         policy: opts.policy,
       },
       configPath,

@@ -29,6 +29,7 @@ import {
   listLaneFiles,
   parseLanePage,
   removeLanePage,
+  withHeldFields,
   writeLanePage,
 } from "../../../store/lane-pages.ts";
 import type { DestructiveSnapshotGate } from "../../types.ts";
@@ -225,9 +226,13 @@ export function setPersona(
   assertLaneWrite(vault);
   refuseOtherPage(vault, path, input.slug);
   refusePrivateTarget(vault, path, input.slug);
-  const changed = writeLanePage(vault, path, { kind: "persona", lens }, `${prompt}\n`, {
-    overwrite: true,
-  });
+  const changed = writeLanePage(
+    vault,
+    path,
+    withHeldFields(vault, path, { kind: "persona", lens }),
+    `${prompt}\n`,
+    { overwrite: true },
+  );
   return { slug: input.slug, changed };
 }
 

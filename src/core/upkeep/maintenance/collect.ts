@@ -24,7 +24,8 @@ import {
   type MergedLinkPolicy,
 } from "../lint-consolidate.ts";
 import { findDuplicateCandidates } from "../page-dedup.ts";
-import { computeTokenFootprint } from "../../audit/token-footprint.ts";
+import { vaultRelative } from "../../path-safety.ts";
+import { computeTokenFootprint, type FootprintStorePages } from "../../audit/token-footprint.ts";
 import { scoreActions, type ActionItem } from "./action-scorer.ts";
 
 import type {
@@ -65,7 +66,7 @@ export interface CollectMaintenanceActionsOptions {
    */
   readonly onError?: (error: MaintenanceCollectError) => void;
   /** The store pages that would sit in one legacy folder; supplied by the caller. */
-  readonly storePagesIn: (vault: string, dir: string) => ReadonlyArray<{ readonly text: string }>;
+  readonly storePagesIn: FootprintStorePages;
   /**
    * Whether the caller may see an artifact reference - a page id, a
    * vault-relative path, or a wikilink-spelled one; the same grammar
@@ -79,7 +80,8 @@ export interface CollectMaintenanceActionsOptions {
    * fewer actions (or none) while visible lower-ranked ones existed, a
    * shortfall that itself hinted at withheld rows. Omitted, every
    * candidate is ranked and the output is byte-identical to the plain
-   * call.
+   * call. Below local reach the token footprint measures
+   * only the pages it keeps.
    */
   readonly visible?: (ref: string | null | undefined) => boolean;
   /**
@@ -122,12 +124,22 @@ export function collectMaintenanceActions(
   // An omitted predicate sees everything: the fallback keeps an
   // unscoped call's output byte-identical to the pre-predicate shape.
   const visible = opts.visible ?? (() => true);
+  // The file as well as the id it claims: two files may claim one id, and
+  // only one of them be the caller's to see.
+  // Below local reach only: at local reach the footprint and the groups are
+  // those of the whole brain, the owner gate on included.
+  const bounded = opts.withholdsPrivate === true && opts.visible !== undefined;
+  const pageVisible = (path: string): boolean => !bounded || visible(vaultRelative(path, vault));
   let dedupCandidates: Array<{ canonicalId: string; secondaryCount: number }> = [];
   let staleByLifecycle: Array<{ id: string; ageDays: number }> = [];
   let brokenLinks: Array<{ path: string; from: string }> = [];
   let tokenFootprint: { total: number; warnThreshold: number } | undefined;
 
-  const dedup = collectSignal("dedup", onError, () => findDuplicateCandidates(vault));
+  const dedup = collectSignal("dedup", onError, () =>
+    // Bounded before the pages are grouped: a page the caller may not see
+    // may be the oldest of a group whose other members it may.
+    findDuplicateCandidates(vault, pageVisible),
+  );
   if (dedup !== undefined) {
     dedupCandidates = dedup.candidates
       // A hidden canonical drops the whole row: its id is the row's
@@ -146,7 +158,7 @@ export function collectMaintenanceActions(
   );
   if (lint !== undefined) {
     staleByLifecycle = lint.demotions
-      .filter((d) => visible(d.id))
+      .filter((d) => visible(d.id) && pageVisible(d.path))
       .map((d) => ({
         id: d.id,
         ageDays: d.ageDays,
@@ -160,6 +172,7 @@ export function collectMaintenanceActions(
   const footprint = collectSignal("token-footprint", onError, () =>
     computeTokenFootprint(vault, {
       withholdsPrivate: opts.withholdsPrivate === true,
+      ...(bounded ? { pageVisible } : {}),
       storePagesIn: opts.storePagesIn,
     }),
   );

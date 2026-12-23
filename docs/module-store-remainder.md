@@ -49,6 +49,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/caller-reach.ts | domain | * | core/store-engine | file-gone | Ambient caller reach scope of the access verdict |
 | src/core/store/catch-up.ts | portable | * | core/store-engine | file-gone | Shared catch-up reads of the held partitions moved below the view, topic and board |
 | src/core/store/clock-floor.ts | compatibility | * | core/store-engine | file-gone | Legacy receive floor over the default resource object |
+| src/core/store/clock-restore.ts | portable | * | core/store-engine | file-gone | Sets a damaged saved clock again from the records of this device, for the store clock command |
 | src/core/store/clock-store.ts | compatibility | * | core/store-engine | file-gone | Legacy clock reservation; caches durability hints and uses the process id |
 | src/core/store/compare.ts | portable | * | core/text | file-gone | Code unit comparison; its move to text is a separate relocation |
 | src/core/store/constants.ts | domain | LEDGER_ROW_KIND, LOG_EVENT_KIND | core/audit | symbols-gone | Log event and ledger row record kinds |
@@ -128,7 +129,7 @@ The Note says what the remaining subject is, including the ambient inputs and ca
 | src/core/store/read/read-view.ts | domain | * | core/dream | unit-declared:core/dream | Time-window read view; keeps an ambient view |
 | src/core/store/read/shards-from.ts | portable | * | core/store-engine | file-gone | Generic offsets and prefix digests; replay supplies its byte boundaries |
 | src/core/store/read/signals.ts | domain | * | core/store-engine | file-gone | Typed read of signals; storage folds the file itself for its digests and entity reads |
-| src/core/store/read/store-entities.ts | host | configuredStore | core/runtime | symbols-gone | Configured store lookup |
+| src/core/store/read/store-entities.ts | host | configuredStore, lookAtConfiguredStore | core/runtime | symbols-gone | Configured store lookup |
 | src/core/store/read/store-entities.ts | domain | HeldEntities, StoreEntities, StoreEntitiesOptions, StorePreference, StoreReadLimit, StoreSignal, countersAtReach, countersForShared, holdStoreEntities, readEntitiesOf, readStoreEntities | core/store-engine | symbols-gone | Counters at the caller reach; storage folds the file itself for its digests and entity reads |
 | src/core/store/read/stream-read.ts | compatibility | * | core/store-engine | file-gone | Legacy stream reader; records seen shards and own-append evidence |
 | src/core/store/read/viewed-read.ts | domain | * | core/dream | unit-declared:core/dream | Stream read under a time-window view; keeps a cache |

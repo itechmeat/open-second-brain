@@ -122,6 +122,12 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
+    code: "store-clock-damaged",
+    issueClass: "a damaged saved clock of the store on this device",
+    nextCommand: "o2b store clock restore",
+    autoRepairable: false,
+  },
+  {
     // The structural form; the finding's message carries the concrete
     // command with the shard as `<partition>/<shard>` and its offset.
     code: STORE_SHARD_CORRUPT_LINE_CODE,

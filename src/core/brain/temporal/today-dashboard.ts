@@ -42,7 +42,7 @@ import {
 } from "../../commitments/open-loops.ts";
 import { isoSecond } from "../time.ts";
 import { buildActivityTimeline, type ActivityTimeline } from "./activity-timeline.ts";
-import { buildTimelineIndex } from "./build-index.ts";
+import { buildTimelineIndex, type LogEntryAtReach } from "./build-index.ts";
 import type { TemporalEvent, TimelineIndex } from "./types.ts";
 
 /** Options accepted by {@link buildTodayDashboard}. */
@@ -65,6 +65,8 @@ export interface TodayDashboardOptions {
    * event is shown as logged (the operator's own shell).
    */
   readonly eventAtReach?: (ev: TemporalEvent) => TemporalEvent | null;
+  /** The same for the log entries the activity is indexed from. */
+  readonly entryAtReach?: LogEntryAtReach;
   /**
    * Whether the caller may read a vault-relative path. Obligation pages,
    * pledge pages and open-loop notes it rejects are left out before the
@@ -312,10 +314,14 @@ function buildRecentActivitySection(
   now: Date,
   lookbackDays: number,
   limit: number,
-  eventAtReach: TodayDashboardOptions["eventAtReach"],
+  { eventAtReach, entryAtReach }: Pick<TodayDashboardOptions, "eventAtReach" | "entryAtReach">,
 ): ActivityTimeline {
   const since = isoSecond(new Date(now.getTime() - lookbackDays * DAY_MS));
-  const index = buildTimelineIndex(vault, { now, since });
+  const index = buildTimelineIndex(vault, {
+    now,
+    since,
+    ...(entryAtReach !== undefined ? { entryAtReach } : {}),
+  });
   const shown = eventAtReach === undefined ? index : indexAtReach(index, eventAtReach);
   return buildActivityTimeline(shown, { now, since, limit });
 }
@@ -574,7 +580,7 @@ export function buildTodayDashboard(vault: string, opts: TodayDashboardOptions):
   const recentActivity = computeSection(
     "recentActivity",
     errors,
-    () => buildRecentActivitySection(vault, opts.now, lookbackDays, limit, opts.eventAtReach),
+    () => buildRecentActivitySection(vault, opts.now, lookbackDays, limit, opts),
     EMPTY_ACTIVITY_TIMELINE,
   );
   const totals = computeSection(

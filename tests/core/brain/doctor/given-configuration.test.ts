@@ -1,0 +1,109 @@
+/**
+ * The doctor pass, the repair and the semantic health report work on the
+ * brain of the configuration they are given, whatever brain the process
+ * environment names.
+ */
+
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { applyRepair } from "../../../../src/core/brain/doctor/repair.ts";
+import { runDoctor } from "../../../../src/core/brain/doctor/run.ts";
+import { computeSemanticHealth } from "../../../../src/core/brain/doctor/semantic-health-check.ts";
+import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { withConfigFile } from "../../../../src/core/paths/index.ts";
+import { openRules } from "../../../../src/core/rules/index.ts";
+import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
+import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { attestationIndexStamp } from "../../../helpers/host-inputs.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { searchOperations } from "../../../helpers/search-ports.ts";
+import {
+  type Brain,
+  brainEntries,
+  makeTwoBrains,
+  type TwoBrains,
+} from "../../../helpers/two-brains.ts";
+
+const { writeSignal } = await openRules().signals();
+
+let brains: TwoBrains;
+
+beforeEach(() => {
+  brains = makeTwoBrains();
+});
+
+afterEach(() => brains.cleanup());
+
+test("the semantic report reads the rules of the given brain", () => {
+  const { given, other } = brains;
+  // One signal more than the other brain has.
+  withConfigFile(given.configPath, () =>
+    writeSignal(
+      given.vault,
+      {
+        topic: "topic-given",
+        signal: "negative",
+        agent: "tester",
+        principle: given.text,
+        created_at: "2026-05-14T10:00:00Z",
+        date: "2026-05-14",
+        slug: "given-d",
+      },
+      { policy: testRulePolicy, platformDirsEnv: processDirsEnv() },
+    ),
+  );
+  const frequency = (brain: Brain) =>
+    computeSemanticHealth(brain.vault, brain.configPath)?.conceptGaps.find(
+      (gap) => gap.term === "rule",
+    )?.frequency;
+  expect(defaultConfigPath()).toBe(other.configPath);
+  expect([frequency(given), frequency(other)]).toEqual([4, 3]);
+});
+
+/** The pass options, with a reader that notes the configuration it runs under. */
+function watched(seen: string[]) {
+  return {
+    configPath: brains.given.configPath,
+    policy: {
+      ...testRulePolicy,
+      collectAllBasenames: (
+        ...args: Parameters<typeof testRulePolicy.collectAllBasenames>
+      ): ReturnType<typeof testRulePolicy.collectAllBasenames> => {
+        seen.push(defaultConfigPath());
+        return testRulePolicy.collectAllBasenames(...args);
+      },
+    },
+    env: process.env,
+    protectToOwner: restrictToOwner,
+    platformDirsEnv: processDirsEnv(),
+    readIndexStamp: attestationIndexStamp,
+    searchOperations,
+  };
+}
+
+test("a reader below the doctor pass is under the given configuration", () => {
+  const { given, other } = brains;
+  mkdirSync(join(given.vault, "Brain"));
+  const seen: string[] = [];
+  runDoctor(
+    given.vault,
+    { ...watched(seen), readMarkdownNeutralizeMode: () => "off" },
+    given.configPath,
+  );
+  expect(new Set(seen)).toEqual(new Set([given.configPath]));
+  expect(defaultConfigPath()).toBe(other.configPath);
+});
+
+test("a repair plans and writes under the given configuration, and the other brain keeps its own", () => {
+  const { given, other } = brains;
+  mkdirSync(join(given.vault, "Brain"));
+  const before = brainEntries(other);
+  for (const dryRun of [true, false]) {
+    const seen: string[] = [];
+    applyRepair(given.vault, { ...watched(seen), dryRun });
+    expect(new Set(seen)).toEqual(new Set([given.configPath]));
+  }
+  expect(brainEntries(other)).toEqual(before);
+});

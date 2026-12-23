@@ -10,7 +10,11 @@ import type { OwnerProtection } from "../../core/brain/secrets/owner-protection.
 import type { PlatformDirsEnv } from "../../core/paths/index.ts";
 import type { SearchGroupsOf } from "../../core/search/index.ts";
 
-/** Produce the read-only context pack `buildRetrievalPlan` measures. */
+/**
+ * Produce the read-only context pack `buildRetrievalPlan` measures.
+ * `visible` is asked about each candidate page by its absolute path, before
+ * ranking and budgeting; absent, every candidate is packed.
+ */
 export function defaultRetrievalPlanPack(
   vault: string,
   budget: number,
@@ -31,6 +35,7 @@ export function defaultRetrievalPlanPack(
     | "emitRecallTelemetry"
     | "recallTelemetryEnvelope"
   >,
+  visible?: (path: string) => boolean,
 ) {
   return packContext(
     vault,
@@ -39,6 +44,7 @@ export function defaultRetrievalPlanPack(
       platformDirsEnv,
       maxTokens: budget,
       densityRanking: true,
+      ...(visible !== undefined ? { visible } : {}),
       ...(agentScope !== undefined ? { agentScope } : {}),
     },
     defaultConfigPath(),

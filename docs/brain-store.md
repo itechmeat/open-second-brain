@@ -3063,6 +3063,49 @@ What they do not do:
   archive live in the device-local state of the machine that made them.
   Back up that directory with the rest of the machine if you need to.
 
+## A damaged clock
+
+Every device keeps a clock in its device-local state, so that a new record
+orders after every record it wrote or read before, also when the wall clock
+steps back. When that file no longer reads as a clock, writes on that
+machine stop with an error that names the file. Reads and hooks go on, with
+one line on the error stream, and nothing in the store is changed. A pending
+hand-over of the dream owner role waits, and the view is not rendered. Do
+not delete the file: a machine without it starts from the wall clock alone.
+
+Run `o2b store clock restore`. It reads every shard this machine holds and
+sets the clock to the newest of three: this device's own records, the
+records of other devices stamped at most one day ahead of now, and the wall
+clock. The damaged file is kept beside the new one as
+`<device>.json.damaged-<time>`. A clock that reads is left as it is.
+
+The command changes nothing while a shard cannot be read whole, since a
+later record may be in it: repair or deliver the shard it names and run it
+again. The same goes for a record of this device whose stamp belongs to
+another month than its shard, which is a damaged stamp. `--force` sets the
+clock without them and names what was not counted.
+
+The answer also names:
+
+- records of other devices that were left out because they are stamped more
+  than a day ahead of this machine's date. Check the date; if it is behind,
+  correct it, and the clock follows;
+- a clock that now stands more than a day ahead of this machine's date,
+  because a record of this device does. New records carry that date until the
+  machine reaches it;
+- a line an earlier release stamped past the largest counter. No reader
+  accepts it; the clock goes past it and the line stays.
+
+What the records cannot tell: a record of this device that is on no shard
+here (a partition this machine does not hold, a lost shard, a quarantined
+line), and a stamp taken over from another device whose record is no longer
+here. If such a record comes back later, a record written after the restore
+may order before it.
+
+A saved clock that reads but is older than it was, for example after the
+state directory came back from a backup, is not detected. Put the file
+aside and run the command to set it again.
+
 ## Troubleshooting
 
 Run `o2b brain doctor` on the machine in question. These are the findings
@@ -3075,6 +3118,8 @@ that come from the store, the migration and the view:
 | `store-late-writes` | After the store moved into the vault, a process of an older release wrote to the old folder; those records wait there. | Close every agent session on the machine, then run `o2b store move-into-vault --carry`. |
 | `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
+| `store-clock-damaged` | The saved clock of this device does not read as a clock (a disk error, a hand edit). Every store write on this machine is refused, because a new record could order before an earlier one. | Run `o2b store clock restore`. It sets the clock past every record on this machine, keeps the damaged file beside it, and says what it could not count; see [A damaged clock](#a-damaged-clock). |
+| `store-clock-unreadable` | The file of the saved clock is there and cannot be read. Every store write on this machine is refused. | Make the file readable for the account; when that is not possible, put it aside and run `o2b store clock restore`. |
 | `store-device-state-foreign` | The device-local state directory holds entries of other devices: it was put into a sync folder. | Remove it from the sync tool, sync only `shared/` and `private/`, then delete the other devices' entries in it. |
 | `machine-state-adopt-conflicts` | When this machine switched, two fresh vaults held a machine-state file with different bytes; the first vault's copy is live and the other is kept in the `adopt-conflicts/` folder the finding names, with the file count. A folder `cut-restore/` in it holds state files an earlier release left cut short; the whole copy from the backup is live. | Compare each kept file with the live copy at the same path, copy over what is still needed, then delete the folder. |
 | `store-mode-loose` | Store files or folders are readable by other accounts on this machine. | Run the `chmod -R go-rwx` command the finding prints. |

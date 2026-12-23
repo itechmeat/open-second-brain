@@ -685,9 +685,15 @@ function isRemotelyReadable(pageTags, reach) {
     return true;
   return !pageTags.includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
-var REMOTE_DENY_VISIBILITY_TOKEN = "private", PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
+var REMOTE_DENY_VISIBILITY_TOKEN = "private", LIFECYCLE_STATUS_KEY = "_status", TOMBSTONED_AT_KEY = "tombstoned_at", TOMBSTONE_REASON_KEY = "tombstone_reason", LIFECYCLE_STAMP_KEYS, PAGE_LIFECYCLE, PAGE_TIER, TIER_VALUES, PAGE_TIER_DEFAULT, TIER_WEIGHT, LIFECYCLE_VALUES;
 var init_visibility = __esm(() => {
   init_transport_reach();
+  LIFECYCLE_STAMP_KEYS = Object.freeze([
+    LIFECYCLE_STATUS_KEY,
+    TOMBSTONED_AT_KEY,
+    TOMBSTONE_REASON_KEY,
+    "superseded_by"
+  ]);
   PAGE_LIFECYCLE = Object.freeze({
     draft: "draft",
     stable: "stable",
@@ -1297,7 +1303,7 @@ function readConfigText(resolved) {
     throw new ConfigReadError(resolved, `not valid UTF-8: ${err.message ?? String(err)}`);
   }
 }
-var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig;
+var UNSUPPORTED_CONFIG_PLATFORMS, UnsupportedPlatformError, ConfigReadError, operationConfig, commandLine, BRAIN_VERBS_WITH_CONFIG;
 var init_config_file = __esm(() => {
   init_platform_dirs();
   UNSUPPORTED_CONFIG_PLATFORMS = Object.freeze([]);
@@ -1318,6 +1324,8 @@ var init_config_file = __esm(() => {
     }
   };
   operationConfig = new AsyncLocalStorage2;
+  commandLine = new AsyncLocalStorage2;
+  BRAIN_VERBS_WITH_CONFIG = new Set(["claims", "init"]);
 });
 
 // src/core/paths/config-values.ts
@@ -6278,7 +6286,7 @@ var init_relocation = __esm(() => {
 });
 
 // src/core/store-engine/errors.ts
-var StoreOpenError, RelocatedStoreUnavailableError, LinkedVaultStoreFolderError, StoreFormatError, NoStoreError, StoreIdentityError, HeldPartitionLostError, PartitionUnavailableError, RecordTooLargeError, LockBusyError, StoreUnsafePathError, StoreClosedError;
+var StoreOpenError, RelocatedStoreUnavailableError, LinkedVaultStoreFolderError, StoreFormatError, NoStoreError, StoreIdentityError, HeldPartitionLostError, PartitionUnavailableError, RecordTooLargeError, LockBusyError, StoreClockDamagedError, StoreUnsafePathError, StoreClosedError;
 var init_errors2 = __esm(() => {
   init_constants();
   init_relocation();
@@ -6363,6 +6371,14 @@ var init_errors2 = __esm(() => {
       this.name = "LockBusyError";
       this.path = path;
       this.holder = holder;
+    }
+  };
+  StoreClockDamagedError = class StoreClockDamagedError extends Error {
+    path;
+    constructor(path) {
+      super(`the saved clock of this device is damaged (${path} does not read as a clock), so nothing ` + "was written: a new record could order before an earlier one. Run `o2b store clock " + "restore` to set it again from the records on this machine");
+      this.name = "StoreClockDamagedError";
+      this.path = path;
     }
   };
   StoreUnsafePathError = class StoreUnsafePathError extends Error {
@@ -6645,6 +6661,12 @@ function parseHlc(text) {
     return null;
   return { physical, counter };
 }
+function unusableStamp(clock) {
+  if (clock.physical >= CALENDAR_END_MS) {
+    return `the clock stands past year 9999 (${clock.physical} ms), and no shard is named by such a month`;
+  }
+  return parseHlc(formatHlc(clock)) === null ? `${formatHlc(clock)} is no clock stamp` : null;
+}
 function compareHlc(a, b) {
   if (a.physical !== b.physical)
     return a.physical < b.physical ? -1 : 1;
@@ -6659,6 +6681,8 @@ function sendHlc(local, wallMs) {
   const wall = Math.max(0, Math.floor(wallMs));
   if (wall > local.physical)
     return { physical: wall, counter: 0 };
+  if (local.counter >= LARGEST_COUNTER)
+    return { physical: local.physical + 1, counter: 0 };
   return { physical: local.physical, counter: local.counter + 1 };
 }
 function receiveHlc(local, remote, wallMs) {
@@ -6672,11 +6696,12 @@ function receiveRaises(local, remote, wallMs) {
   const wall = Math.max(0, Math.floor(wallMs));
   return remote.physical - wall <= HLC_MAX_DRIFT_MS && compareHlc(remote, local) > 0;
 }
-var HLC_MAX_DRIFT_MS, HLC_ZERO, HLC_RE;
+var HLC_MAX_DRIFT_MS, HLC_ZERO, HLC_RE, LARGEST_COUNTER = 9999999999, CALENDAR_END_MS;
 var init_hlc = __esm(() => {
   HLC_MAX_DRIFT_MS = 24 * 60 * 60 * 1000;
   HLC_ZERO = Object.freeze({ physical: 0, counter: 0 });
   HLC_RE = /^(0|[1-9]\d{0,15})\.(0|[1-9]\d{0,9})$/;
+  CALENDAR_END_MS = Date.UTC(1e4, 0, 1);
 });
 
 // src/core/store-engine/clock.ts
@@ -6686,17 +6711,25 @@ function clockFilePath(deviceStateDir, device) {
   return join14(deviceStateDir, STORE_CLOCK_DIR, `${device}.json`);
 }
 function readSavedClock(deviceStateDir, device) {
+  const path = clockFilePath(deviceStateDir, device);
   let text;
   try {
-    text = readFileSync7(clockFilePath(deviceStateDir, device), "utf8");
+    text = readFileSync7(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return null;
     throw err;
   }
+  const clock = parseClock(text);
+  if (clock === null)
+    throw new StoreClockDamagedError(path);
+  return clock;
+}
+function parseClock(text) {
   try {
     const parsed = JSON.parse(text);
-    return typeof parsed.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    const clock = typeof parsed?.hlc === "string" ? parseHlc(parsed.hlc) : null;
+    return clock !== null && unusableStamp(clock) === null ? clock : null;
   } catch {
     return null;
   }
@@ -6750,6 +6783,9 @@ function reserveStamps(state, lock, deviceStateDir, device, count, wallNow, floo
       at = sendHlc(at, wall);
       out.push(at);
     }
+    const fault = unusableStamp(at);
+    if (fault !== null)
+      throw new RangeError(`no record can be stamped: ${fault}; nothing was written`);
     replaceClock(path, `${JSON.stringify({ hlc: formatHlc(at) })}
 `, lock.processId);
     entry = at;
@@ -6765,6 +6801,7 @@ var DIR_FLUSH_UNSUPPORTED;
 var init_clock = __esm(() => {
   init_constants();
   init_atomic();
+  init_errors2();
   init_hlc();
   DIR_FLUSH_UNSUPPORTED = new Set(["EINVAL", "ENOTSUP", "EOPNOTSUPP"]);
 });
@@ -8892,10 +8929,17 @@ var init_seen = __esm(() => {
 });
 
 // src/core/store-engine/stream.ts
-class StreamReadInterrupted {
+class CallerThrow {
   cause;
   constructor(cause) {
     this.cause = cause;
+  }
+}
+function fromCaller(fn) {
+  try {
+    return fn();
+  } catch (err) {
+    throw new CallerThrow(err);
   }
 }
 function monthOf(rel) {
@@ -8941,19 +8985,16 @@ function scanKeeping(state, resources, path, partitionRoot, options, until, hint
       newest = clock;
       raiseFloor(resources, key, clock);
     }
-    if (options.checkpoint !== undefined) {
-      try {
-        options.checkpoint();
-      } catch (err) {
-        throw new StreamReadInterrupted(err);
-      }
-    }
-    hint.rows += 1;
-    if (hint.rows % GC_HINT_EVERY === 0)
-      state.onGcHint?.();
+    const kept = fromCaller(() => {
+      options.checkpoint?.();
+      hint.rows += 1;
+      if (hint.rows % GC_HINT_EVERY === 0)
+        state.onGcHint?.();
+      return options.keep === undefined || options.keep(record.record);
+    });
     if (record.bodyState === "pending")
       anyPending += 1;
-    if (options.keep === undefined || options.keep(record.record))
+    if (kept)
       records.push(record);
   });
   return {
@@ -9008,7 +9049,7 @@ function readStreamRecords(handle, partition, ref, options = {}) {
     try {
       pass = scanKeeping(state, live.resources, shard.path, partitionRoot, options, until, hint);
     } catch (err) {
-      if (err instanceof StreamReadInterrupted)
+      if (err instanceof CallerThrow)
         throw err.cause;
       unreadable.push(shard.rel);
       continue;
@@ -9079,6 +9120,7 @@ var init_stream = __esm(() => {
 var init_store_engine = __esm(() => {
   init_append();
   init_blob_write();
+  init_clock();
   init_envelope();
   init_errors2();
   init_hlc();
@@ -9759,6 +9801,24 @@ function receiving(partitionRoot, onRecord) {
       noteObservedClock(legacyStoreResources(), store, clock);
     onRecord(record);
   };
+}
+
+class CallerThrow2 {
+  cause;
+  constructor(cause) {
+    this.cause = cause;
+  }
+}
+function fromCaller2(fn) {
+  try {
+    return fn();
+  } catch (err) {
+    throw new CallerThrow2(err);
+  }
+}
+function rethrowCaller(err) {
+  if (err instanceof CallerThrow2)
+    throw err.cause;
 }
 function readShard2(path, options = {}) {
   if (options.partitionRoot === undefined)
@@ -10475,13 +10535,6 @@ var init_own_appends = __esm(() => {
 import { createHash as createHash9 } from "node:crypto";
 import { closeSync as closeSync14, lstatSync as lstatSync10, readSync as readSync7 } from "node:fs";
 import { join as join27 } from "node:path";
-
-class StreamReadInterrupted2 {
-  cause;
-  constructor(cause) {
-    this.cause = cause;
-  }
-}
 function hashRange(path, partitionRoot, hash, from, to) {
   let fd;
   try {
@@ -10531,17 +10584,12 @@ function scanKeeping2(path, partitionRoot, offset, keep, checkpoint, until) {
     ...until !== undefined ? { until } : {}
   };
   const scan = scanShard2(path, options, (r) => {
-    if (checkpoint !== undefined) {
-      try {
-        checkpoint();
-      } catch (err) {
-        throw new StreamReadInterrupted2(err);
-      }
-    }
+    if (checkpoint !== undefined)
+      fromCaller2(checkpoint);
     gcHintTick();
     if (r.bodyState === "pending")
       anyPending += 1;
-    if (keep === undefined || keep(r.record))
+    if (keep === undefined || fromCaller2(() => keep(r.record)))
       records.push(r);
   });
   return {
@@ -10795,8 +10843,7 @@ function readStreamRecords2(root, partition, ref, options = {}) {
     try {
       read = options.tails === undefined || until !== undefined ? scanKeeping2(shard.path, partitionRoot, 0, options.keep, options.checkpoint, until) : readShardWithTails(shard.path, shard.rel, partitionRoot, options.tails, options.keep, options.checkpoint);
     } catch (err) {
-      if (err instanceof StreamReadInterrupted2)
-        throw err.cause;
+      rethrowCaller(err);
       options.tails?.delete(shard.rel);
       unreadable.push(shard.rel);
       continue;
@@ -13270,7 +13317,7 @@ function eventTimeOf(record) {
     if (typeof at === "string" && Number.isFinite(Date.parse(at)))
       return at;
     const clock = parseHlc(record.hlc);
-    return clock === null ? null : new Date(clock.physical).toISOString();
+    return clock === null ? null : new Date(Math.min(clock.physical, LAST_DATE_MS)).toISOString();
   }
   return null;
 }
@@ -13289,7 +13336,7 @@ function boundaryOf(view, partition, stream) {
   }
   return out;
 }
-var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", active = null;
+var APPLY_EVIDENCE_EVENT = "apply-evidence", EVIDENCE_AT_FIELD = "at", LAST_DATE_MS = 8640000000000000, active = null;
 var init_read_view = __esm(() => {
   init_constants();
   init_store_engine();
@@ -13342,8 +13389,9 @@ ${options.cacheKey}`, view.token, () => readStreamRecords2(root, partition, ref,
     const offset = offsets.get(shard.rel) ?? 0;
     try {
       const scan = scanShard2(shard.path, { partitionRoot, ...offset > 0 ? { offset } : {} }, (r) => {
+        const kept = fromCaller2(() => keep(r.record));
         if (r.bodyState === "pending") {
-          if (!keep(r.record) || isInputKind(r.record.kind) || seen.has(r.record.id))
+          if (!kept || isInputKind(r.record.kind) || seen.has(r.record.id))
             return;
           seen.add(r.record.id);
           skippedPending = true;
@@ -13353,14 +13401,15 @@ ${options.cacheKey}`, view.token, () => readStreamRecords2(root, partition, ref,
             pendingBlobs.push(sha);
           return;
         }
-        if (!keep(r.record) || isInputRecord(r.record) || seen.has(r.record.id))
+        if (!kept || isInputRecord(r.record) || seen.has(r.record.id))
           return;
         seen.add(r.record.id);
         records.push(r.record);
       });
       if (shardScanGap(scan) !== null)
         unreadable.push(shard.rel);
-    } catch {
+    } catch (err) {
+      rethrowCaller(err);
       unreadable.push(shard.rel);
     }
   }
