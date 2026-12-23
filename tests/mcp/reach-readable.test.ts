@@ -270,6 +270,64 @@ describe("recordedRefShown", () => {
     }
   });
 
+  test("padding with slashes or with marks of the last letter leaves a private name withheld", () => {
+    for (const name of ["C++", "\u2605", "caf\u00e9", "(draft) x"]) {
+      writeFileSync(join(vault, "Notes", `${name}.md`), "---\nvisibility: private\n---\nbody\n");
+    }
+    const shown = shownAt(TRANSPORT_REACH.remote);
+    for (const name of ["secret", "C++", "\u2605", "caf\u00e9", "cafe\u0301", "(draft) x"]) {
+      for (const [before, after] of [
+        ["...//", "//..."],
+        ["-/-", "-/-"],
+        ["- / ", " / -"],
+        ["", "\u0308\u0301"],
+        ["", "\u0316\u0301"],
+        ["-".repeat(5000), `${"\u0301\u0316".repeat(2500)}`],
+        [".../".repeat(1500), "/...".repeat(1500)],
+      ] as const) {
+        const source = `${before}${name}${after}`;
+        expect([name, before.length, after, shown(source)]).toEqual([
+          name,
+          before.length,
+          after,
+          false,
+        ]);
+      }
+    }
+    for (const open of [".../C/...", ".../open/...", "-/-\u2606-/-", "(draft) x\u0308"]) {
+      expect([open, shown(open)]).toEqual([open, true]);
+    }
+  });
+
+  test("a long run of combining marks is judged without normalising it", () => {
+    const longest: number[] = [];
+    const { normalize } = String.prototype;
+    const spy = spyOn(String.prototype, "normalize").mockImplementation(function (
+      this: string,
+      form?: string,
+    ) {
+      longest.push(this.length);
+      return normalize.call(this, form);
+    });
+    try {
+      const shown = shownAt(TRANSPORT_REACH.remote);
+      const marks = "\u0301\u0316".repeat(50_000);
+      for (const source of [`a${marks}`, `${marks}a`, marks]) {
+        expect(shown(source)).toBe(true);
+      }
+      expect(shown(`a${marks}a`)).toBe(true);
+      // The form of a path, too long to be looked at.
+      expect(shown(`a/${marks}/a`)).toBe(false);
+      expect(shown(`secret${marks}`)).toBe(false);
+      expect(shown(`${marks}/secret/${marks}`)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(longest.length).toBeGreaterThan(0);
+    // The longest source that is looked at, by the work it takes and not by a clock.
+    expect(Math.max(...longest)).toBeLessThanOrEqual(4096);
+  });
+
   test("the links of the sources of one request are bounded, a source with one link is not", () => {
     setOwnerGate("fail");
     const shown = shownAt(TRANSPORT_REACH.local);

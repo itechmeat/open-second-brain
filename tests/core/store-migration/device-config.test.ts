@@ -34,8 +34,9 @@ import { deviceTokenStorePath, resolveMcpToken } from "../../../src/core/serving
 import { makeFleet, type Fleet, type Machine } from "./fixtures/fleet.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
-import { MissingOperationError } from "../../../src/core/paths/index.ts";
+import { MissingOperationError, type OwnerProtection } from "../../../src/core/paths/index.ts";
 import {
+  createOwnerOnly,
   handBackDeviceTokens,
   placeDeviceTokens,
   removeDeviceTokens,
@@ -472,6 +473,29 @@ describe("a map of this device that is not the migration's copy", () => {
         }),
     );
     expect(readFileSync(device, "utf8")).toBe(OTHER);
+  });
+
+  test("the refusal of the copy is reported before the folder that stays behind it", () => {
+    const { a } = minted();
+    const source = join(dirname(a.vault), "source.json");
+    writeFileSync(source, "{}");
+    const unprotected = Object.assign(() => false, { warn: () => {} });
+    const { rmSync } = fs;
+    const spy = spyOn(fs, "rmSync").mockImplementation((path, options) => {
+      if (!String(path).includes(".place-")) rmSync(path, options);
+    });
+    let refusal: Error | undefined;
+    try {
+      createOwnerOnly(source, `${source}.copy`, unprotected as unknown as OwnerProtection);
+    } catch (error) {
+      refusal = error as Error;
+    } finally {
+      spy.mockRestore();
+    }
+    const [first, second, ...more] = refusal!.message.split("\n");
+    expect(first).toContain("could not be restricted to the current user");
+    expect(second).toContain("was not removed whole");
+    expect(more).toEqual([]);
   });
 
   test("without the place of the token map is refused by its name and writes nothing", () => {

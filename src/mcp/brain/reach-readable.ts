@@ -735,6 +735,31 @@ const wears = (text: string, name: string): boolean =>
   text.includes(name) &&
   trimmed(text, AROUND_NAME_RE) === trimmed(name, AROUND_NAME_RE);
 
+/** The most that is read of what stands on one side of a name: longer than any file name. */
+const LONGEST_SIDE = 512;
+const NAMED_RE = /[\p{L}\p{N}]/u;
+
+/**
+ * One part of a padded path as {@link wears} reads it: from its first letter
+ * or digit to its last with what stands next to them. Marks that do not melt
+ * into the last letter are padding too, so that one is read without them as
+ * well. Only a bounded piece is normalised: a long run of combining marks
+ * takes quadratic time.
+ */
+function readingsOf(part: string): ReadonlyArray<string> {
+  const core = trimmed(part, AROUND_NAME_RE);
+  const start = part.indexOf(core);
+  const before = part.slice(Math.max(0, start - LONGEST_SIDE), start);
+  const after = part.slice(start + core.length);
+  const marks = /^\p{M}*/u.exec(after)![0];
+  const readings = [plainName(before + core + after.slice(0, LONGEST_SIDE))];
+  if (core !== "" && /\p{M}$/u.test(plainName(core + marks.slice(0, LONGEST_SIDE)))) {
+    const rest = after.slice(marks.length, marks.length + LONGEST_SIDE);
+    readings.push(plainName(before) + plainName(core) + plainName(rest));
+  }
+  return readings;
+}
+
 /** The notes of a vault by name, whatever the case; walked once when a name is first asked for. */
 function notesByName(vault: string): NoteNames {
   const key = (name: string): string => name.normalize("NFC").toLowerCase();
@@ -767,12 +792,33 @@ function notesByName(vault: string): NoteNames {
     return held.filter((rel) => pathKey.get(rel)!.endsWith(asked));
   };
   const padded = (text: string): ReadonlyArray<string> => {
+    const seen = text.replace(UNSEEN_RE, "");
+    if (trimmed(seen, AROUND_NAME_RE).length > LONGEST_SOURCE) return [];
     walked();
-    const asked = plainName(text).split("/").toReversed();
-    return (byCore.get(trimmed(asked[0]!, AROUND_NAME_RE)) ?? []).filter((rel) => {
-      const parts = plainName(rel.replace(/\.md$/iu, "")).split("/").toReversed();
-      return asked.every((part, at) => parts[at] !== undefined && wears(part, parts[at]));
-    });
+    const all = seen.split("/");
+    const isNamed = (part: string): boolean => NAMED_RE.test(part);
+    const last = all.findLastIndex(isNamed);
+    // The path without the parts around it that hold no letter and no digit.
+    const path = all
+      .slice(Math.max(0, all.findIndex(isNamed)), last + 1)
+      .filter((part) => part !== "")
+      .toReversed()
+      .map(readingsOf);
+    const wearing = (core: string, asked: ReadonlyArray<ReadonlyArray<string>>) =>
+      (byCore.get(core) ?? []).filter((rel) => {
+        const parts = plainName(rel.replace(/\.md$/iu, "")).split("/").toReversed();
+        return asked.every((readings, at) => {
+          const part = parts[at];
+          return part !== undefined && readings.some((reading) => wears(reading, part));
+        });
+      });
+    // The marks after the path are padding of it, or hold a name of marks alone.
+    const rest = all.slice(last + 1).join("/");
+    const marks = rest.length > LONGEST_SOURCE ? rest.toLowerCase() : plainName(rest);
+    const cores = new Set(path[0]?.map((reading) => trimmed(reading, AROUND_NAME_RE)));
+    return [...cores]
+      .flatMap((core) => wearing(core, path))
+      .concat(wearing("", [[marks], ...path]));
   };
   return { named, padded };
 }

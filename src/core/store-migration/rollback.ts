@@ -519,7 +519,7 @@ function restoreBrain(vault: string, brainRoot: string): number {
     }
   } catch (error) {
     // Nothing of the tree was deleted yet: leave no half copy of it in the vault.
-    removeTreeSync(staging);
+    removeTreeSync(staging, { after: error });
     throw error;
   }
   for (const name of readdirSync(brain)) {

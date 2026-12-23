@@ -12,7 +12,11 @@ import { removeLauncherFolder } from "../../src/cli/launcher-entries.ts";
 import { planUninstall } from "../../src/cli/uninstall.ts";
 import { removeTreeSync } from "../../src/core/fs-atomic.ts";
 import { removeBoardHtml } from "../../src/core/store/partition-leave.ts";
-import { BOARD_HTML_STAGE_REL } from "../../src/core/store/store-paths.ts";
+import {
+  BOARD_HTML_REL,
+  BOARD_HTML_STAGE_REL,
+  BOARD_HTML_STAMP_REL,
+} from "../../src/core/store/store-paths.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 
@@ -87,7 +91,34 @@ test("a configuration folder that stays is an error of the uninstall, never remo
   expect(plan.errors).toEqual([[folder, expect.stringContaining(folder)]]);
 });
 
+test("the private board page goes also when its staging folder stays", () => {
+  const stage = filled(join(dir, BOARD_HTML_STAGE_REL));
+  for (const rel of [BOARD_HTML_REL, BOARD_HTML_STAMP_REL]) {
+    fs.mkdirSync(join(dir, rel, ".."), { recursive: true });
+    fs.writeFileSync(join(dir, rel), "x");
+  }
+  removalsStopEarly(Number.POSITIVE_INFINITY);
+  expect(() => removeBoardHtml(dir)).toThrow(stage);
+  expect(fs.existsSync(join(dir, BOARD_HTML_REL))).toBe(false);
+  expect(fs.existsSync(join(dir, BOARD_HTML_STAMP_REL))).toBe(false);
+});
+
 describe("removeTreeSync", () => {
+  test("keeps the error it cleans up after, and adds its own as a second line", () => {
+    const folder = filled(join(dir, "folder"));
+    class Refused extends Error {}
+    const after = new Refused("the disk is full");
+    let clock = 0;
+    const seams = { now: () => clock, sleep: (ms: number) => void (clock += ms) };
+    removeTreeSync(folder, { ...seams, remove: () => {}, after });
+    expect(after).toBeInstanceOf(Refused);
+    expect(after.message).toStartWith(`the disk is full\n${folder} was not removed whole`);
+    const kept = new Refused("the disk is full");
+    removeTreeSync(folder, { after: kept });
+    expect(kept.message).toBe("the disk is full");
+    expect(fs.existsSync(folder)).toBe(false);
+  });
+
   /** A clock that moves only while the removal waits. */
   function clock() {
     let at = 0;

@@ -69,15 +69,20 @@ export function boardHtmlLockTarget(stateDir: string): string {
 
 /**
  * Remove the board's HTML page of `stateDir`: its staging folder (every
- * publisher's staging directory in it), then the page, then its stamp.
+ * publisher's staging directory in it), then the page, then its stamp. In
+ * this order no publisher that lost the lock can put a page back. The page
+ * is private, so it goes too when the staging folder cannot be removed.
  * Returns whether the page was there; throws when a removal fails.
  */
 export function removeBoardHtml(stateDir: string): boolean {
-  removeTreeSync(join(stateDir, BOARD_HTML_STAGE_REL));
   const page = join(stateDir, BOARD_HTML_REL);
   const existed = existsSync(page);
-  rmSync(page, { force: true });
-  rmSync(join(stateDir, BOARD_HTML_STAMP_REL), { force: true });
+  try {
+    removeTreeSync(join(stateDir, BOARD_HTML_STAGE_REL));
+  } finally {
+    rmSync(page, { force: true });
+    rmSync(join(stateDir, BOARD_HTML_STAMP_REL), { force: true });
+  }
   return existed;
 }
 

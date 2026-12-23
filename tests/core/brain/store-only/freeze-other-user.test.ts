@@ -140,3 +140,31 @@ test.skipIf(IS_WINDOWS)("a freeze by anyone but the administrator gives nothing 
     env?.cleanup();
   }
 });
+
+test.skipIf(IS_WINDOWS)(
+  "an owner who may not lift the administrator's freeze is told what lifts it",
+  async () => {
+    env = makeStoreEnv("o2b-freeze-other-user-", { dualWrite: false });
+    switchDevice(env.storeRoot);
+    forgetMachineStateCache();
+    const policy = openPolicy({
+      vault: env.vault,
+      configPath: defaultConfigPath(),
+      deviceProvider: () => "dev-a",
+    });
+    const { freezeVault, unfreezeVault } = await policy.freeze();
+    const { path } = freezeVault({ agent: "@other", reason: "stop" });
+    const { unlinkSync } = fs;
+    const spy = spyOn(fs, "unlinkSync").mockImplementation((asked) => {
+      if (asked !== path) return unlinkSync(asked);
+      throw Object.assign(new Error("EACCES: permission denied, unlink"), { code: "EACCES" });
+    });
+    try {
+      expect(() => unfreezeVault({ agent: "@owner" })).toThrow(/`sudo o2b brain unfreeze`$/u);
+      expect(fs.existsSync(path)).toBe(true);
+    } finally {
+      spy.mockRestore();
+      policy.close();
+    }
+  },
+);

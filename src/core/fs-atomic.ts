@@ -389,12 +389,15 @@ const REMOVE_TREE_BUDGET_MS = 2_000;
  * repeated for up to two seconds, and one that is still there throws with
  * its name. Any other refusal is thrown at once.
  *
- * `seams` exist for tests only.
+ * `after` is the error a caller cleans up after: it stays the one that is
+ * reported, and a removal that fails is a second line of its message and is
+ * not thrown. The other options exist for tests only.
  */
 export function removeTreeSync(
   path: string,
   seams: Pick<RenameRetrySeams, "sleep" | "now"> & {
     readonly remove?: (path: string) => void;
+    readonly after?: unknown;
   } = {},
 ): void {
   const remove =
@@ -403,23 +406,29 @@ export function removeTreeSync(
   const now = seams.now ?? (() => performance.now());
   const deadline = now() + REMOVE_TREE_BUDGET_MS;
   let delay = 10;
-  for (;;) {
-    let cause: unknown;
-    try {
-      remove(path);
-    } catch (err) {
-      if ((err as { code?: string } | null)?.code !== "ENOTEMPTY") throw err;
-      cause = err;
+  try {
+    for (;;) {
+      let cause: unknown;
+      try {
+        remove(path);
+      } catch (err) {
+        if ((err as { code?: string } | null)?.code !== "ENOTEMPTY") throw err;
+        cause = err;
+      }
+      if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
+      if (now() + delay > deadline) {
+        throw Object.assign(
+          new Error(`${path} was not removed whole: another process keeps changing it`, { cause }),
+          { code: "ENOTEMPTY" },
+        );
+      }
+      (seams.sleep ?? sleepSync)(delay);
+      delay = Math.min(delay * 2, 250);
     }
-    if (lstatSync(path, { throwIfNoEntry: false }) === undefined) return;
-    if (now() + delay > deadline) {
-      throw Object.assign(
-        new Error(`${path} was not removed whole: another process keeps changing it`, { cause }),
-        { code: "ENOTEMPTY" },
-      );
-    }
-    (seams.sleep ?? sleepSync)(delay);
-    delay = Math.min(delay * 2, 250);
+  } catch (err) {
+    if (seams.after === undefined) throw err;
+    if (!(seams.after instanceof Error)) return;
+    seams.after.message += `\n${err instanceof Error ? err.message : String(err)}`;
   }
 }
 

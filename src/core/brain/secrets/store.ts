@@ -121,6 +121,7 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
   if (names.length === 0) return;
   const staging = `${dir}.adopt-${randomBytes(8).toString("hex")}`;
   removeTreeSync(staging);
+  let failure: unknown;
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
@@ -130,8 +131,11 @@ function adoptVaultSecrets(legacy: string, dir: string, protectToOwner: OwnerPro
     } catch (err) {
       if (!existsSync(dir)) throw err;
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
-    removeTreeSync(staging);
+    removeTreeSync(staging, { after: failure });
   }
 }
 

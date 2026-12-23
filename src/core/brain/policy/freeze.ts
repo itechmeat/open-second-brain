@@ -215,6 +215,15 @@ export function unfreezeVault(vault: string, opts: UnfreezeVaultOptions): Unfree
     if (marker !== null && freezeMarkerUnexamined(marker) && !freezeMarkerBrokenLink(marker)) {
       throw new VaultFrozenError(vaultFrozenNotice(vault, marker), marker, { cause: err });
     }
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "EACCES" || code === "EPERM") {
+      throw new Error(
+        `this user may not remove ${frozenMarkerPath(vault)}: its folder belongs to another ` +
+          "user, as after a freeze set by the administrator. Lift the freeze with " +
+          "`sudo o2b brain unfreeze`",
+        { cause: err },
+      );
+    }
     throw err;
   }
 

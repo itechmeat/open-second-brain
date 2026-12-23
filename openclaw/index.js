@@ -234,22 +234,31 @@ function removeTreeSync(path, seams = {}) {
   const now = seams.now ?? (() => performance.now());
   const deadline = now() + REMOVE_TREE_BUDGET_MS;
   let delay = 10;
-  for (;; ) {
-    let cause;
-    try {
-      remove(path);
-    } catch (err) {
-      if (err?.code !== "ENOTEMPTY")
-        throw err;
-      cause = err;
+  try {
+    for (;; ) {
+      let cause;
+      try {
+        remove(path);
+      } catch (err) {
+        if (err?.code !== "ENOTEMPTY")
+          throw err;
+        cause = err;
+      }
+      if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
+        return;
+      if (now() + delay > deadline) {
+        throw Object.assign(new Error(`${path} was not removed whole: another process keeps changing it`, { cause }), { code: "ENOTEMPTY" });
+      }
+      (seams.sleep ?? sleepSync)(delay);
+      delay = Math.min(delay * 2, 250);
     }
-    if (lstatSync(path, { throwIfNoEntry: false }) === undefined)
+  } catch (err) {
+    if (seams.after === undefined)
+      throw err;
+    if (!(seams.after instanceof Error))
       return;
-    if (now() + delay > deadline) {
-      throw Object.assign(new Error(`${path} was not removed whole: another process keeps changing it`, { cause }), { code: "ENOTEMPTY" });
-    }
-    (seams.sleep ?? sleepSync)(delay);
-    delay = Math.min(delay * 2, 250);
+    seams.after.message += `
+${err instanceof Error ? err.message : String(err)}`;
   }
 }
 function isViewPageText(text) {
@@ -16999,6 +17008,7 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
     return;
   const staging = `${dir}.adopt-${randomBytes9(8).toString("hex")}`;
   removeTreeSync(staging);
+  let failure;
   try {
     ensureOwnerOnlyRoot(staging, protectToOwner);
     for (const name of names)
@@ -17009,8 +17019,11 @@ function adoptVaultSecrets(legacy, dir, protectToOwner) {
       if (!existsSync13(dir))
         throw err;
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
-    removeTreeSync(staging);
+    removeTreeSync(staging, { after: failure });
   }
 }
 function storePath(vault, protectToOwner) {

@@ -547,6 +547,7 @@ function copyPartitions(
       copied.set(`${partition}/${rel}`, bytes.length);
     }
   };
+  let failure: unknown;
   try {
     for (const [partition] of files) {
       const dest = join(to, partition);
@@ -570,9 +571,12 @@ function copyPartitions(
         renameWithRetry(staged, dest);
       }
     }
+  } catch (err) {
+    failure = err;
+    throw err;
   } finally {
     // Nothing of this store stays in the vault's sync outside its partitions.
-    removeTreeSync(stage);
+    removeTreeSync(stage, { after: failure });
   }
   return copied;
 }

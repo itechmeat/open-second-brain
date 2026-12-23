@@ -99,6 +99,7 @@ export function createOwnerOnly(
 ): boolean {
   if (existsSync(target)) return false;
   const staging = `${target}.place-${randomBytes(6).toString("hex")}`;
+  let failure: unknown;
   try {
     mkdirSync(staging, { recursive: true, mode: 0o700 });
     const staged = join(staging, "map.json");
@@ -124,8 +125,11 @@ export function createOwnerOnly(
         return true;
       });
     }
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    removeTreeSync(staging);
+    removeTreeSync(staging, { after: failure });
   }
   return true;
 }
@@ -266,8 +270,8 @@ export function placeDeviceTokens(
 /** Replace `target` with the bytes of `source`, owner-only, through a temp name. */
 function writeOwnerOnlyOver(source: string, target: string): void {
   const temp = `${target}.rollback-${randomBytes(6).toString("hex")}`;
-  createOwnerOnly(source, temp, restrictToOwner);
   try {
+    createOwnerOnly(source, temp, restrictToOwner);
     renameWithRetry(temp, target);
   } finally {
     rmSync(temp, { force: true });
