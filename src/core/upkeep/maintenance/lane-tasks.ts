@@ -25,7 +25,7 @@ import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { appendMetric } from "../../audit/metrics.ts";
 import type { ProgressSink } from "../../brain/progress.ts";
 import type { Safeguard } from "../../brain/policy/index.ts";
-import { isoSecondAt, requirePolicyOperations } from "../../paths/index.ts";
+import { isoSecondAt, requireOperationFacts, requirePolicyOperations } from "../../paths/index.ts";
 import type { EmbeddingSpendPreview, ResolvedSearchConfig } from "../../search/index.ts";
 import {
   createCustomLaneTask,
@@ -143,7 +143,21 @@ export function buildLaneTasks(
 ): LaneTaskSet {
   requirePolicyOperations(
     opts,
-    ["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"],
+    [
+      "customTaskRunner",
+      "dreamHost",
+      "maintenanceEmbeddings",
+      "newSnapshotGate",
+      "o2bCommand",
+      "protectToOwner",
+      "safeguardFor",
+    ],
+    "buildLaneTasks",
+  );
+  requireOperationFacts(opts, ["boardHost", "env", "platformDirsEnv"], "buildLaneTasks");
+  requirePolicyOperations(
+    { semanticCapabilityIsBlocked, resolveSemanticCapability },
+    ["semanticCapabilityIsBlocked", "resolveSemanticCapability"],
     "buildLaneTasks",
   );
   requireRelinkOperations(opts.relinkOperations, "buildLaneTasks");

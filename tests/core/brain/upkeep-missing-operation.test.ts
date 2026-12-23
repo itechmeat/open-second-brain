@@ -93,6 +93,18 @@ const RELINK = [
   "resolveEntityLexicon",
 ];
 const RELINK_FACTS = ["ENTITY_STATUS_SCOPE", "MIN_ANCHOR_FORM_LENGTH"];
+/** What the tasks of the lane take from their caller beside the two ports below. */
+const LANE = [
+  "customTaskRunner",
+  "dreamHost",
+  "maintenanceEmbeddings",
+  "newSnapshotGate",
+  "o2bCommand",
+  "protectToOwner",
+  "safeguardFor",
+];
+const LANE_FACTS = ["boardHost", "env", "platformDirsEnv"];
+const CAPABILITY = ["resolveSemanticCapability", "semanticCapabilityIsBlocked"];
 const SWITCH = ["resolveMaintenanceCustomTasksSwitch"];
 const SWITCH_FACTS = ["MAINTENANCE_CUSTOM_TASKS_CONFIG_KEY", "MAINTENANCE_CUSTOM_TASKS_ENV"];
 
@@ -112,21 +124,14 @@ const laneOptions = (over: Port): never =>
     vault,
     configPath,
     now,
-    platformDirsEnv,
     policy: testRulePolicy,
     searchConfig: {},
-    safeguardFor: () => {
-      throw new Error("a task was started");
-    },
-    ...portOf(["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"]),
+    ...portOf(LANE, LANE_FACTS),
     relinkOperations: portOf(RELINK, RELINK_FACTS),
     customTaskSettings: portOf(SWITCH, SWITCH_FACTS),
     ...over,
   }) as never;
-const capability = {
-  semanticCapabilityIsBlocked: () => true,
-  resolveSemanticCapability: () => null,
-} as never;
+const capability = portOf(CAPABILITY) as never;
 
 const ENTRIES: ReadonlyArray<Entry> = [
   {
@@ -183,16 +188,34 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     entry: "buildLaneTasks",
-    operations: ["customTaskRunner", "maintenanceEmbeddings", "newSnapshotGate"],
+    operations: LANE,
+    facts: LANE_FACTS,
     call: (port) =>
       upkeep.buildLaneTasks(
         laneOptions({
-          customTaskRunner: undefined,
-          maintenanceEmbeddings: undefined,
-          newSnapshotGate: undefined,
+          ...Object.fromEntries([...LANE, ...LANE_FACTS].map((name) => [name, undefined])),
           ...(port as Port),
         }),
         capability,
+      ),
+  },
+  {
+    entry: "buildLaneTasks",
+    operations: CAPABILITY,
+    call: (port) => upkeep.buildLaneTasks(laneOptions({}), port),
+  },
+  {
+    entry: "applyHygienePlan",
+    operations: ["snapshotGate"],
+    call: (port) =>
+      upkeep.applyHygienePlan(
+        vault,
+        { selected: [] } as never,
+        {
+          resolveDeviceId: () => "fixture-device",
+          ...(port as Port),
+          policy: testRulePolicy,
+        } as never,
       ),
   },
   {
@@ -278,7 +301,19 @@ const ENTRIES: ReadonlyArray<Entry> = [
     named: "loadGateStorageConfig",
     operations: GATE_READERS,
     facts: GATE_FACTS,
-    call: (port) => upkeep.evaluateIngestAdmission(vault, configPath, port),
+    call: (port) =>
+      upkeep.evaluateIngestAdmission(vault, configPath, {
+        ...(port as Port),
+        platformDirsEnv,
+      } as never),
+  },
+  {
+    entry: "evaluateIngestAdmission",
+    operations: [],
+    facts: ["platformDirsEnv"],
+    // The readers are there: a vault without a cap would be admitted silently.
+    call: () =>
+      upkeep.evaluateIngestAdmission(vault, configPath, portOf(GATE_READERS, GATE_FACTS) as never),
   },
   {
     entry: "auditStaleDependencies",

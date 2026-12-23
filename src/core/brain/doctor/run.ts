@@ -96,6 +96,7 @@ import { receiptContentDriftCheck } from "./receipt-content-drift-check.ts";
 import { removedToolReferenceCheck } from "./removed-tool-checks.ts";
 import { makeStaleDependencyCheck } from "./stale-dependency-check.ts";
 import { auditStaleDependencies } from "../../upkeep/stale-dependency.ts";
+import type { PayloadReferencesPort, StoreMemoryPort } from "../../upkeep/index.ts";
 import { frozenVaultCheck } from "./frozen-check.ts";
 import { deviceStateCheck } from "./device-state-check.ts";
 import { adoptConflictsCheck } from "./adopt-conflicts-check.ts";
@@ -978,12 +979,20 @@ const DOCTOR_LINK_GRAPH_MEMBERS = Object.freeze([
   "parseSignal",
 ] as const satisfies ReadonlyArray<keyof (BacklinkIndexPort & OrphanSessionPort)>);
 
+/** The upkeep operations the checks call, asserted before any check runs. */
+const DOCTOR_UPKEEP_MEMBERS = Object.freeze([
+  "memoryFromStore",
+  "outsideReferences",
+  "resolveVault",
+] as const satisfies ReadonlyArray<keyof (StoreMemoryPort & PayloadReferencesPort)>);
+
 /** Refuse by name, before any read or write, a policy value that lacks a member the pass reads. */
 export function requireDoctorPolicy(policy: DoctorPolicy, consumer: string): void {
   requireKnownBasenames(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_NOTES_MEMBERS, consumer);
   requireMarkerGrammar(policy, consumer);
   requirePolicyOperations(policy, DOCTOR_LINK_GRAPH_MEMBERS, consumer);
+  requirePolicyOperations(policy, DOCTOR_UPKEEP_MEMBERS, consumer);
   if (typeof policy.ORPHAN_SESSION_SITE !== "string") {
     throw new TypeError(
       `${consumer} requires the policy value ORPHAN_SESSION_SITE from the caller`,
