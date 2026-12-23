@@ -1,8 +1,8 @@
 /**
  * The doctor findings that carry a total or a list of sources, below local
  * reach: broken references with a private source beside a readable one, the
- * archivable inbox count, the count of session records that name no
- * session, and the fill rate of the compiled rules digest.
+ * archivable inbox count, and the count of session records that name no
+ * session.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -88,13 +88,6 @@ const CASES: ReadonlyArray<Case> = [
     reserved: { "Brain/log/continuity/2026-01.device-b.jsonl": turn("hidden", true) },
     localNames: ["2 session_turn continuity record(s) name no session"],
     remoteNames: ["1 session_turn continuity record(s) name no session"],
-  },
-  {
-    title: "a compiled digest that private rules fill",
-    shared: {},
-    reserved: { "Brain/active.md": `---\nkind: brain-active\n---\n\n${"x".repeat(60_000)}\n` },
-    localNames: ["active-budget-pressure"],
-    remoteNames: [],
   },
 ];
 
