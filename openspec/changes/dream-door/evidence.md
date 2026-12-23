@@ -65,26 +65,28 @@ The recorded edges past the door are 44 in 25 shipped files, since the topics ta
 
 The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 44 entries of the baseline and one exception on the contract page are open.
 
-Dream and topics are measured together against the main branch: 679 load points, 46 arrivals of files, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 3 files in place of 1.
+Dream and topics are measured together against the main branch: 733 load points, 48 arrivals of files, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 82 files in place of 80: the two files of the door of the dream. The arrivals the lane brought to the command `brain maintenance` stand at `lane-tasks.ts` and `dream-pass-steps.ts` since the upkeep has its door.
 
 ## Pins of the commands, and times (task 6.5)
 
-`tests/cli/dream-routes.test.ts` pins 24 commands, each at the measured figure. Files of `src` loaded, on the main branch and with both doors:
+`tests/cli/dream-routes.test.ts` pins 24 commands, each at the measured figure. Files of `src` loaded, on the main branch that holds the door of the upkeep and with both doors:
 
 | Command | Main | Now |
 | --- | --- | --- |
-| `brain dream`, `brain dream --dry-run` | 820 | 813 |
-| `brain dream --step scan` | 820 | 791 |
-| `brain dream list`, `brain dream stage` | 820 | 805 |
-| `brain dream` with an unknown flag | 800 | 682 |
-| `dream run` | 815 | 804 |
-| `dream status`, `dream owner`, `dream queue` | 795 | 705, 704, 697 |
-| `dream owner --take`, `dream agent` | 795 | 672 |
-| `brain reject`, `brain set-primary` | 389, 397 | 384, 364 |
-| `brain settings list`, `brain note` | 350, 400 | 347, 373 |
-| `brain summary`, `brain doctor`, `brain status`, `brain health` | 995, 985, 1030, 950 | 986, 982, 1022, 940 |
-| `brain maintenance status` | 846 | 738 |
-| `store status`, `brain migrate-store --dry-run`, `status` | 529, 720, 566 | 513, 714, 565 |
+| `brain dream`, `brain dream --dry-run` | 816 | 809 |
+| `brain dream --step scan` | 816 | 787 |
+| `brain dream list`, `brain dream stage` | 816 | 801 |
+| `brain dream` with an unknown flag | 704 | 525 |
+| `dream run` | 813 | 802 |
+| `dream status`, `dream owner`, `dream queue` | 700 | 558, 557, 550 |
+| `dream owner --here`, `dream agent` | 700 | 536, 526 |
+| `brain reject`, `brain set-primary` | 449, 394 | 448, 360 |
+| `brain settings list`, `brain note` | 347, 397 | 343, 369 |
+| `brain summary`, `brain doctor`, `brain status`, `brain health` | 988, 975, 1024, 944 | 979, 972, 1016, 934 |
+| `brain maintenance status` | 503 | 502 |
+| `store init`, `brain migrate-store --dry-run`, `status` | 524, 714, 561 | 519, 708, 560 |
+
+`brain maintenance status` reads the state of the lane through the door of the upkeep and opens no other door, so the test expects no opener of the dream there.
 
 `brain doctor` and `brain health` still hold the plan file, because the check of rule hygiene takes one function of it by a recorded edge. No pin of another module is exceeded. The times below were taken before the topics had their door and were not taken again.
 
@@ -209,7 +211,7 @@ The seventh promise, two brains in one process, fails with the claims not kept a
 The commands of the daily pass ran on the base and on the head with one fixed clock and were compared without identifiers, times, hashes and durations. Every command prints the same text and errors and ends with the same exit code.
 
 - On a new brain in files, 39 commands, and on a new store, 40: `brain dream` with `--dry-run`, `--step scan` and alone, `dream run`, `dream status`, `dream owner`, `dream queue`, `dream agent`, `brain summary`, `brain maintenance status`, `brain doctor`, a rejection, over days with signals, a day with none and forty days later.
-- `store init` with an owner, traced on the main branch and now: the same text and exit code, 529 files loaded before and 524 now. `brain_brief` with the digest: 1508 before, 1451 now.
+- `store init` with an owner, traced on the main branch and now: the same text and exit code, 524 files loaded before and 519 now. `brain_brief` with the digest: 1429 before, 1374 now.
 - The set and the order of the work operations at every surface stand in one table, "Work operations registered" in the evidence of `topics-door`.
 - On a new brain in files, 29 commands: `brain dream stage`, `list`, `validate`, `apply` and `discard`, the last after a stage that changes nothing, `settings set dream.auto` with `false` and `true` and the status after each, the refused first pass of a fresh claim, the pass of the next day, `brain maintenance run` and `brain summary --json`.
 

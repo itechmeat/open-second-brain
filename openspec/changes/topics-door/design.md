@@ -265,7 +265,7 @@ Measured again once the door of the search is in, against the state that has tha
 | `brain_note` with a topic, `brain_brief` with the digest, `brain_dream` | 1494, 1508, 1501 | 1437, 1451, 1493 |
 | `o2b://topic/{id}`, `o2b://digest/latest` | 1504, 1510 | 1445, 1452 |
 
-The commands lose nine files to the door of the search. Every tool and resource gains one, `src/core/upkeep/payload-store-references.ts`, which the correction of the payload inventory brings to the server with or without this door; the pins of these points are the figures of this second table.
+The commands lose nine files to the door of the search. Every tool and resource gains one, `src/core/upkeep/payload-store-references.ts`, which the correction of the payload inventory brings to the server with or without this door; the pins were the figures of this second table until the door of the upkeep was in. They are lower since, and the last table of `evidence.md` holds them.
 
 The door brings two files to a route, `index.ts` and `open.ts`; `constants.ts` is loaded there already. Four joins inside the unit pay for them:
 
