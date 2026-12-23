@@ -516,6 +516,7 @@ const PLACES: ReadonlyArray<Place> = [
         ...host,
         policy: testRulePolicy,
         searchOperations,
+        doctorPass: () => runStoreSideDoctor(doctorOptions()),
         configPath,
       } as never),
     absorbed: (answer: unknown) =>

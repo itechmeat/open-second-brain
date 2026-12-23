@@ -30,7 +30,6 @@ import {
   hygieneGate,
   hygieneScanPort,
   laneRunPlaces,
-  laneTaskPorts,
   payloadPort,
   settingsPort,
 } from "../helpers/upkeep-ports.ts";

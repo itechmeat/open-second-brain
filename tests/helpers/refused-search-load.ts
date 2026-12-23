@@ -18,14 +18,14 @@ const ROOT = resolve(import.meta.dir, "..", "..");
 const PRELOAD = join(ROOT, "tests", "helpers", "refused-search-preload.ts");
 
 /** The message a refused load carries. */
-export const REFUSED_LOAD = "the search group could not be loaded";
+export const REFUSED_LOAD = "the group could not be loaded";
 
 /** A ceiling no other timer of the child uses, so its timers are told apart. */
 const CEILING_MS = 54_321;
 
 /** What the child wrote down about itself. */
 interface Observation {
-  /** Every group the child asked the door for, in order. */
+  /** Every search group the child asked for, and every refused upkeep group (`upkeep.<name>`), in order. */
   readonly asked: ReadonlyArray<string>;
   readonly ceilings: number;
   readonly ceilingsLeft: number;

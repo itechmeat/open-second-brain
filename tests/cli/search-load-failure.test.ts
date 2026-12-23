@@ -129,18 +129,23 @@ test.each([
   "an append whose %s group cannot be loaded leaves the note as it was",
   async (_, group) => {
     const before = readFileSync(join(vault, "a.md"), "utf8");
-    const result = await runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], [group], {
-      ...childOptions(),
-      input: JSON.stringify({
-        vault,
-        configPath: config,
-        name: "brain_append_note",
-        args: { path: "a.md", content: "An added line." },
-      }),
-    });
+    const append = (refused: ReadonlyArray<typeof group>) =>
+      runWithRefusedLoad("tests/helpers/mcp-route-child.ts", [], refused, {
+        ...childOptions(),
+        input: JSON.stringify({
+          vault,
+          configPath: config,
+          name: "brain_append_note",
+          args: { path: "a.md", content: "An added line." },
+        }),
+      });
+    const result = await append([group]);
     expect(result.asked).toContain(group);
     expect(JSON.parse(result.stdout)).toMatchObject({ isError: true });
     expect(readFileSync(join(vault, "a.md"), "utf8")).toBe(before);
+    // With every group at hand the same append is carried out.
+    expect(JSON.parse((await append([])).stdout).isError).not.toBe(true);
+    expect(readFileSync(join(vault, "a.md"), "utf8")).toContain("An added line.");
   },
 );
 

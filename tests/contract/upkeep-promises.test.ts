@@ -61,7 +61,7 @@ const upkeep = await openUpkeep().groups(
 );
 const { appendClaimEvent } = await openClaims().groups("ledger");
 const NOW = new Date("2026-06-10T12:00:00Z");
-/** How long the lane holds its lease without a renewal. */
+/** How long the lane holds its lease without a renewal; written out, so a change of the time shows here. */
 const LEASE_TTL_MS = 30 * 60_000;
 const platformDirsEnv = processDirsEnv();
 const resolveDeviceId = () => "dev-a";
