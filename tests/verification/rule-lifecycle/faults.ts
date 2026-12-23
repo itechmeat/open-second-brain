@@ -160,11 +160,14 @@ function bunTest(
   readonly status: number;
   readonly output: string;
 } {
+  const env = { ...process.env, TMPDIR: tmpdir(), TEMP: tmpdir(), TMP: tmpdir() };
+  // Bun shortens the test output when one of these is set, and the gate reads all of it.
+  for (const name of ["CLAUDECODE", "REPL_ID", "AGENT"]) Reflect.deleteProperty(env, name);
   const run = spawnSync(process.execPath, ["test", REPLAY_TEST, "--timeout", "120000", ...extra], {
     cwd,
     encoding: "utf8",
     timeout: TIMEOUT_MS,
-    env: { ...process.env, TMPDIR: tmpdir(), TEMP: tmpdir(), TMP: tmpdir() },
+    env,
   });
   if (run.error !== undefined || run.signal !== null) {
     throw new GateError(

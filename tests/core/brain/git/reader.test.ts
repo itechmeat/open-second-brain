@@ -30,6 +30,15 @@ let tmp: string;
 let repo: string;
 
 function git(...args: string[]): string {
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    GIT_CONFIG_GLOBAL: "/dev/null",
+  };
+  // Git prefers these to user.name and user.email, which name the fixture's author.
+  delete env["GIT_AUTHOR_NAME"];
+  delete env["GIT_AUTHOR_EMAIL"];
+  delete env["GIT_COMMITTER_NAME"];
+  delete env["GIT_COMMITTER_EMAIL"];
   return execFileSync(
     "git",
     [
@@ -45,7 +54,7 @@ function git(...args: string[]): string {
       "tag.gpgsign=false",
       ...args,
     ],
-    { encoding: "utf8", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" } },
+    { encoding: "utf8", env },
   ).trim();
 }
 
