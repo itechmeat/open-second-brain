@@ -37,9 +37,12 @@ async function serveOneLine(): Promise<{ outcome: unknown; answered: string; sai
   };
 }
 
+/** A name no module registers: in shared mode the process holds the work of the board already. */
+const UNREGISTERED = "board-work-of-this-test";
+
 test("the server refuses by name when the work of the board is not registered", async () => {
   mock.module("../../src/core/maintenance/board-dream-work.ts", () => ({
-    BOARD_DREAM_WORK: "board-same",
+    BOARD_DREAM_WORK: UNREGISTERED,
   }));
   const without = await serveOneLine();
   expect(without.outcome).toBeInstanceOf(MissingOperationError);
@@ -52,7 +55,7 @@ test("the server refuses by name when the work of the board is not registered", 
   const { openDream } = await import("../../src/core/dream/index.ts");
   const { registerDreamWorkOperation } = await openDream().queue();
   registerDreamWorkOperation({
-    name: "board-same",
+    name: UNREGISTERED,
     ask: { question: "same?", answer: "choice" },
   } as unknown as Parameters<typeof registerDreamWorkOperation>[0]);
   const registered = await serveOneLine();

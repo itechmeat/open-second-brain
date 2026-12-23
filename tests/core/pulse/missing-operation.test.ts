@@ -147,11 +147,12 @@ const ASK_LIMITS = [
   "PULSE_ASK_LIMITS.answerClipChars",
   "PULSE_ASK_LIMITS.promptClipChars",
 ];
+const FUNCTION = "function";
 /** What a request carries for the model beside its texts. */
 const ASK_INPUT: Shape = {
   protectToOwner: "function",
   env: { value: {} },
-  resolveSecret: "function",
+  resolveSecret: FUNCTION,
 };
 const SESSION_HOST: Shape = { detectAdapterFromHead: "function" };
 const SESSIONS = record(SESSION_HOST, "") as unknown as SessionHost;
