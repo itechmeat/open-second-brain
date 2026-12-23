@@ -66,9 +66,10 @@ describe("the diagnostic facts below the repair driver", () => {
     const readers = graph.edges
       .filter((edge) => edge.to === "src/core/paths/index.ts")
       .map((edge) => edge.from)
-      .filter((from) => from.startsWith("src/core/brain/doctor/"))
+      .filter((from) => !from.startsWith(SIGNALS_DIR))
       .filter(takes);
     expect([...new Set(readers)].toSorted()).toEqual([
+      "src/cli/store-path.ts",
       "src/core/brain/doctor/attestation-check.ts",
       "src/core/brain/doctor/entity-checks.ts",
       "src/core/brain/doctor/git-tracked-state-check.ts",
@@ -76,6 +77,7 @@ describe("the diagnostic facts below the repair driver", () => {
       "src/core/brain/doctor/storage-capacity.ts",
       "src/core/brain/doctor/store-check.ts",
       "src/core/brain/doctor/store-gap-check.ts",
+      "src/mcp/brain/ingest-source-tools.ts",
     ]);
   });
 });

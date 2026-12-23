@@ -116,7 +116,6 @@ describe("the load shape of the policy door", () => {
     const { importsByMethod } = openerFacts(OPEN);
     expect(importsByMethod.get("settingReads")).toEqual(["./load.ts", "./settings-source.ts"]);
     expect(importsByMethod.get("checkpoint")).toEqual(["./safeguard.ts"]);
-    const reached = new Set<string>();
     const upkeep = importsByMethod.get("upkeepSettings")!.map((file) => file.slice(2));
     expect(upkeep.toSorted()).toEqual([
       "blocks/health.ts",
@@ -126,23 +125,32 @@ describe("the load shape of the policy door", () => {
       "safeguard.ts",
       "settings-source.ts",
     ]);
-    const queue = upkeep.map((file) => `src/core/brain/policy/${file}`);
-    for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-      if (reached.has(file)) continue;
-      reached.add(file);
-      for (const edge of inputs.graph.edges) {
-        if (edge.from === file && !edge.external && edge.kinds.includes("value"))
-          queue.push(edge.to);
+    for (const group of ["upkeepSettings", "diagnosticSettings"]) {
+      const reached = new Set<string>();
+      const queue = importsByMethod
+        .get(group)!
+        .map((file) => `src/core/brain/policy/${file.slice(2)}`);
+      for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+        if (reached.has(file)) continue;
+        reached.add(file);
+        for (const edge of inputs.graph.edges) {
+          if (edge.from === file && !edge.external && edge.kinds.includes("value"))
+            queue.push(edge.to);
+        }
       }
-    }
-    for (const name of [
-      "settings-write",
-      "permissions/ledger",
-      "freeze",
-      "protect",
-      "write-binding/index",
-    ]) {
-      expect([name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([name, false]);
+      for (const name of [
+        "settings-write",
+        "permissions/ledger",
+        "freeze",
+        "protect",
+        "write-binding/index",
+      ]) {
+        expect([group, name, reached.has(`src/core/brain/policy/${name}.ts`)]).toEqual([
+          group,
+          name,
+          false,
+        ]);
+      }
     }
   });
 

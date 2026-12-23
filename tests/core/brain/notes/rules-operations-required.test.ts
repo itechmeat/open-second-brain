@@ -164,6 +164,13 @@ const LINK_PATCH = ["retargetWikilinks", ...LINK_RETARGET];
 const PAGE_MERGE = ["setMergedInto", ...LINK_PATCH];
 const DOCUMENT_RETIRE = ["basenameCollides", ...LINK_PATCH];
 const MERGED_LINKS = ["MergeChainError", "resolveCanonicalId"];
+const LINT_CONSOLIDATE = [
+  ...MERGED_LINKS,
+  "preferencesStoreOnly",
+  "rewriteStorePreference",
+  "storePreferencePages",
+];
+const MAINTENANCE_COLLECT = [...LINT_CONSOLIDATE, "memoryFolderPages"];
 const ADVISORY_READS = [
   "signalPageRaw",
   "storePagesIn",
@@ -381,18 +388,18 @@ const ENTRIES: ReadonlyArray<Entry> = [
   },
   {
     name: "lintConsolidate",
-    members: MERGED_LINKS,
+    members: LINT_CONSOLIDATE,
     invoke: (policy) => lintConsolidate(vault, { apply: true, policy }),
   },
   {
     name: "collectMaintenanceActions",
-    members: MERGED_LINKS,
+    members: MAINTENANCE_COLLECT,
     // Each scan is fail-soft: the refusal reaches the caller, not the observer.
     invoke: (policy) => collectMaintenanceActions(vault, { policy, storePagesIn: () => [] }),
   },
   {
     name: "operatorSummaryMaintenance",
-    members: MERGED_LINKS,
+    members: MAINTENANCE_COLLECT,
     invoke: (policy) => operatorSummaryMaintenance(policy),
   },
   {

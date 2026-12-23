@@ -5,15 +5,26 @@
  * the other vault every time, so an entry that fell back to it would show.
  */
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { appendFileSync, existsSync, mkdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import type { PlatformDirsEnv } from "../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { payloadPath } from "../../src/core/state/machine-state-paths.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
+import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   hygieneGate,
@@ -52,12 +63,20 @@ afterEach(() => {
 const foldersOf = (env: StoreEnv): PlatformDirsEnv => ({
   ...processDirsEnv(),
   home: join(env.parent, "home"),
+  env: { ...process.env, ...stateOf(env) },
 });
 
-/** The process names `env`: its configuration and its vault. */
+/** The variables that place the state folder of `env`; they win over its home. */
+const stateOf = (env: StoreEnv): Record<string, string> => ({
+  XDG_STATE_HOME: join(env.parent, "state"),
+  LOCALAPPDATA: join(env.parent, "state"),
+});
+
+/** The process names `env`: its configuration, its vault and its state folder. */
 function nameInEnvironment(env: StoreEnv): void {
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = env.configPath;
   process.env["VAULT_DIR"] = env.vault;
+  Object.assign(process.env, stateOf(env));
 }
 
 /** Runs `work` on each vault while the environment names the other one, which stays as it was. */
@@ -67,11 +86,11 @@ async function inTurn(work: (env: StoreEnv) => unknown): Promise<void> {
     [b, a],
   ] as const) {
     nameInEnvironment(other);
-    const before = [treeSnapshot(other.vault), treeSnapshot(join(other.parent, "home"))];
+    const before = treeSnapshot(other.parent);
     // The turns are ordered: each looks at what the one before left.
     // eslint-disable-next-line no-await-in-loop
     await work(own);
-    expect([treeSnapshot(other.vault), treeSnapshot(join(other.parent, "home"))]).toEqual(before);
+    expect(treeSnapshot(other.parent)).toEqual(before);
   }
 }
 
@@ -138,8 +157,7 @@ test("the clusters task writes the notes of its own vault, under its own lease a
   const { openSearch } = await import("../../src/core/search/index.ts");
   const { indexVault, resolveSearchConfig } = await openSearch().groups("index", "config");
   const { searchOperations } = await import("../helpers/search-ports.ts");
-  const { restrictToOwner } = await import("../../src/core/runtime/owner-acl.ts");
-  const configs = new Map<StoreEnv, never>();
+  const configs = new Map<StoreEnv, ReturnType<typeof resolveSearchConfig>>();
   for (const env of [a, b]) {
     mkdirSync(join(env.parent, "home"), { recursive: true });
     const names = ["one", "two", "three", "four"].map(
@@ -159,25 +177,21 @@ test("the clusters task writes the notes of its own vault, under its own lease a
     });
     // eslint-disable-next-line no-await-in-loop
     await indexVault(config, {});
-    configs.set(env, config as never);
+    configs.set(env, config);
   }
   await inTurn(async (env) => {
-    const { tasks } = upkeep.buildLaneTasks(
-      {
-        vault: env.vault,
-        configPath: env.configPath,
-        now: NOW,
-        platformDirsEnv: foldersOf(env),
-        policy: testRulePolicy,
-        searchConfig: configs.get(env),
-        safeguardFor: () => undefined,
-        ...laneTaskPorts(env.configPath),
-      } as never,
-      {
-        semanticCapabilityIsBlocked: () => true,
-        resolveSemanticCapability: () => null,
-      } as never,
-    );
+    const { tasks } = buildLaneTasks({
+      vault: env.vault,
+      configPath: env.configPath,
+      now: NOW,
+      env: process.env,
+      forceCost: false,
+      platformDirsEnv: foldersOf(env),
+      protectToOwner: restrictToOwner,
+      policy: testRulePolicy,
+      searchConfig: configs.get(env)!,
+      safeguardFor: (operation) => ({ checkpoint: () => {}, timeoutMs: null, operation }),
+    });
     const lane = await upkeep.runMaintenance(
       env.vault,
       {
@@ -192,8 +206,12 @@ test("the clusters task writes the notes of its own vault, under its own lease a
     );
     expect(lane.tasks.map((t) => [t.name, t.ok, t.error])).toEqual([["clusters", true, undefined]]);
     expect(upkeep.listJournal(env.vault)).toHaveLength(1);
-    const own = treeSnapshot(join(env.vault, "Brain")).join("\n");
-    expect(own).toContain("clusters");
+    const notes = join(env.vault, "Brain", "clusters");
+    const text = readdirSync(notes)
+      .map((name) => readFileSync(join(notes, name), "utf8"))
+      .join("\n");
+    const [own, foreign] = env === a ? ["alpha", "beta"] : ["beta", "alpha"];
+    expect([text.includes(`${own}-one`), text.includes(`${foreign}-`)]).toEqual([true, false]);
   });
 });
 

@@ -2,8 +2,9 @@
  * The seven promises of the contract page `docs/modules/core/upkeep.md`,
  * one part each, through the door of `core/upkeep` and the ports its
  * callers fill. The independence of two vaults in one process has a file of
- * its own, `upkeep-two-vaults.test.ts`, and the refusals by name a table,
- * `tests/core/brain/upkeep-missing-operation.test.ts`.
+ * its own, `upkeep-two-vaults.test.ts`, the refusals by name a table,
+ * `tests/core/brain/upkeep-missing-operation.test.ts`, and the single
+ * recovery of a failed delivery `tests/core/brain/dead-letter-recovery.test.ts`.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -21,16 +22,23 @@ import { join } from "node:path";
 
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
 import { resetFreezeMarkerCache, VaultFrozenError } from "../../src/core/brain/freeze-marker.ts";
+import { appendContinuityRecord } from "../../src/core/audit/continuity/store.ts";
 import { PAYLOAD_GC_GRACE_MS, PayloadRegistry } from "../../src/core/brain/payload-registry.ts";
 import { openClaims } from "../../src/core/claims/index.ts";
-import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
+import {
+  holdMigrationGate,
+  MigrationInProgressError,
+  releaseMigrationGate,
+} from "../../src/core/migration-gate.ts";
 import { MissingOperationError } from "../../src/core/paths/index.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
+import { restrictToOwner } from "../../src/core/runtime/owner-acl.ts";
 import { readLaneText, writeLanePage } from "../../src/core/store/lane-pages.ts";
 import { payloadPath } from "../../src/core/state/machine-state-paths.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { fakeCredential } from "../helpers/fake-credentials.ts";
+import { buildLaneTasks } from "../helpers/dream-assembly.ts";
 import { testRulePolicy } from "../helpers/rule-policy.ts";
 import {
   hygieneGate,
@@ -53,6 +61,8 @@ const upkeep = await openUpkeep().groups(
 );
 const { appendClaimEvent } = await openClaims().groups("ledger");
 const NOW = new Date("2026-06-10T12:00:00Z");
+/** How long the lane holds its lease without a renewal. */
+const LEASE_TTL_MS = 30 * 60_000;
 const platformDirsEnv = processDirsEnv();
 const resolveDeviceId = () => "dev-a";
 
@@ -233,8 +243,20 @@ describe("promise 3: one lane runs per vault", () => {
     });
     expect([outer.verdict, inner?.tasks, ran]).toEqual(["run", [], 0]);
     expect(inner?.verdict).toStartWith("skipped");
-    expect((await runLane({ holder: "lane-b", tasks: [count] })).verdict).toBe("run");
-    expect(ran).toBe(1);
+    // The holder still has the lease when its time runs out.
+    let takeover: Awaited<ReturnType<typeof runLane>> | undefined;
+    const later = new Date(NOW.getTime() + LEASE_TTL_MS + 60_000);
+    await runLane({
+      tasks: [
+        {
+          name: "clusters",
+          run: async () => {
+            takeover = await runLane({ holder: "lane-b", tasks: [count], now: later });
+          },
+        },
+      ],
+    });
+    expect([takeover?.verdict, ran]).toEqual(["run", 1]);
     expect(upkeep.currentLease(env.vault, { now: NOW })).toBeNull();
   });
 
@@ -253,9 +275,9 @@ describe("promise 3: one lane runs per vault", () => {
         ],
       }).then(
         (r) => r.verdict,
-        (err: Error) => err.name,
+        (err: unknown) => err,
       );
-      expect(refused).not.toBe("run");
+      expect(refused).toBeInstanceOf(MigrationInProgressError);
       expect(ran).toBe(0);
     } finally {
       releaseMigrationGate(env.vault, "migrate-now");
@@ -345,13 +367,24 @@ describe("promise 5: nothing referenced is collected, and what could not be read
 });
 
 describe("promise 6: private text stays out below local reach, and a command gets no credential", () => {
-  test("a payload no shareable record names is not readable remotely", () => {
+  test("a payload is readable remotely only through a turn that is not private", () => {
     const ref = new PayloadRegistry({ vault: env.vault, maxInlineChars: 10 }).externalizeOversized(
       `text ${"QkNE".repeat(300)}`,
     ).payloads[0]!.ref;
-    expect(upkeep.isPayloadRemotelyReadable(env.vault, ref.slice("osb-payload://".length))).toBe(
-      false,
-    );
+    const readable = () =>
+      upkeep.isPayloadRemotelyReadable(env.vault, ref.slice("osb-payload://".length));
+    const turn = (id: string, isPrivate: boolean) =>
+      appendContinuityRecord(env.vault, {
+        kind: "session_turn",
+        createdAt: "2026-06-01T10:00:00.000Z",
+        ...(isPrivate ? { private: true } : {}),
+        payload: { session_id: "s1", turn_id: id, text: `[payload: ${ref} chars=5]` },
+      });
+    expect(readable()).toBe(false);
+    turn("t1", true);
+    expect(readable()).toBe(false);
+    turn("t2", false);
+    expect(readable()).toBe(true);
   });
 
   test("a configured command runs without the credentials of the process", async () => {
@@ -376,22 +409,20 @@ writeFileSync(${JSON.stringify(seen)}, JSON.stringify([process.env.EXAMPLE_API_K
       );
       expect(specs.map((s) => s.name)).toEqual(["look"]);
       mkdirSync(join(env.parent, "home"), { recursive: true });
-      const { tasks } = upkeep.buildLaneTasks(
-        {
-          vault: env.vault,
-          configPath: env.configPath,
-          now: NOW,
-          platformDirsEnv,
-          policy: testRulePolicy,
-          searchConfig: {},
-          safeguardFor: () => undefined,
-          ...laneTaskPorts(env.configPath),
-        } as never,
-        {
-          semanticCapabilityIsBlocked: () => true,
-          resolveSemanticCapability: () => null,
-        } as never,
-      );
+      const { tasks } = buildLaneTasks({
+        vault: env.vault,
+        configPath: env.configPath,
+        now: NOW,
+        env: process.env,
+        forceCost: false,
+        platformDirsEnv,
+        protectToOwner: restrictToOwner,
+        policy: testRulePolicy,
+        searchConfig: {} as never,
+        safeguardFor: () => {
+          throw new Error("a built-in task was started");
+        },
+      });
       const lane = await runLane({ tasks: tasks.filter((t) => t.name.startsWith("custom:")) });
       expect(lane.tasks.map((t) => [t.name, t.ok])).toEqual([["custom:look", true]]);
       expect(JSON.parse(readFileSync(seen, "utf8"))).toEqual([null, "plain"]);
