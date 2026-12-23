@@ -699,10 +699,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "caller may read, its instruction-file warnings over the vault-root files the caller may " +
       "read, its top actions by target before the top-N slice, its verification entries and " +
       "their counts by the record and page each names, and the trust verdict again over those " +
-      "kept streams. " +
-      "Residual: the operator view's dream_summary counts (dream warnings, uncertain and " +
-      "quarantined entries of the dry-run dream), and the dream warnings the trust verdict " +
-      "folds in, are still taken over the whole Brain layer and name no id.",
+      "kept streams; its dry-run dream is planned over the records the caller may read " +
+      "(previewReadable), so its counts, warnings and drafted ids come from them alone.",
   },
   {
     surface: "brain_analytics",

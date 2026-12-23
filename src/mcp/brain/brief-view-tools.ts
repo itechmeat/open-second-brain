@@ -578,6 +578,10 @@ export async function toolBrainOperatorSummary(
   let dreamSummary;
   let dreamError: string | undefined;
   const policy = await openRulePolicy();
+  // Below local reach the preview is planned over the records the caller
+  // may read, as `brain_dream` plans it: what a pass would do with a
+  // withheld signal is told by a count, a warning or a drafted id.
+  const readable = readableAtContextReachOrUndefined(ctx);
   if (includeDream) {
     try {
       // The one view behind this dispatcher that runs a consolidation
@@ -589,6 +593,7 @@ export async function toolBrainOperatorSummary(
         platformDirsEnv: processDirsEnv(),
         warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),
         dryRun: true,
+        ...(readable !== undefined ? { previewReadable: readable } : {}),
         // A dry run is still a full synchronous pass over the Brain tree,
         // so it is bounded on the same terms as `brain_dream` itself -
         // the budget the operator set for `dream` governs every MCP call
@@ -607,13 +612,11 @@ export async function toolBrainOperatorSummary(
   // them - answer at the caller's reach, through the view brain_doctor
   // filters its own findings and actions by, and so do the verification
   // entries, which name the records the dream claimed. The dry-run
-  // dream's own warning, uncertain and quarantined counts are taken over
-  // the whole Brain layer and name no record.
+  // dream's own counts are taken over the records its preview admits.
   const view = everyArtifactRefView(
     gatedOwnerScopeView(ctx.vault, ctx.agentName, defaultConfigPath(), OWNER_SCOPE_DELIVERY_POLICY),
     reachView(ctx.vault, contextReach(ctx)),
   );
-  const readable = readableAtContextReachOrUndefined(ctx);
   const summary = buildOperatorSummary(ctx.vault, {
     storePagesIn,
     maintenance: operatorSummaryMaintenance(
