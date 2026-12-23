@@ -14,7 +14,7 @@
  * Windows. This file starts `git` and stays a file of its own (task 20.7).
  */
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
@@ -37,6 +37,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { runChildModule } from "../brain/git/fixtures/child-module.ts";
 import { gitSandbox, REAL_GIT, srcModule, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 // Every case starts git processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);

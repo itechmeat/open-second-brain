@@ -6,7 +6,16 @@
  * --check, --json, exit codes.
  */
 
-import { describe, expect, test, beforeEach, afterEach, setDefaultTimeout } from "bun:test";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  setDefaultTimeout,
+  test,
+} from "bun:test";
 import {
   mkdtempSync,
   rmSync,
@@ -20,6 +29,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { traceCliRoute } from "../helpers/route-load-trace.ts";
+import {
+  ROUTE_NOW_ISO,
+  copyFixture,
+  envFor,
+  makeFixture,
+  type Fixture,
+} from "../helpers/rules-output-fixture.ts";
 import { runCli as baseRunCli, type RunCliOptions, type RunResult } from "../helpers/run-cli.ts";
 import { INSTALL_EXIT, exitCodeForVerify } from "../../src/cli/install/install.ts";
 import type { VerifyResult } from "../../src/core/install/types.ts";
@@ -387,4 +404,64 @@ describe("o2b uninstall --target X", () => {
     const r = await runCli(["uninstall", "--target", "nope", "--apply"], { env: envBase() });
     expect(r.returncode).toBe(2);
   });
+});
+
+/**
+ * The traced load of the routes that serve the hosts of this machine. Each
+ * limit is the figure measured before the host modules took their doors, as
+ * `openspec/changes/host-group-doors/evidence.md` records it, and is never
+ * raised: a route may load fewer files and not one more.
+ */
+describe("a host route loads at most the files it loaded before the doors", () => {
+  const ROUTES: ReadonlyArray<{ args: string[]; exitCode: number; limit: number }> = [
+    { args: ["--version"], exitCode: 0, limit: 122 },
+    { args: ["doctor"], exitCode: 1, limit: 238 },
+    { args: ["doctor", "--readiness"], exitCode: 1, limit: 480 },
+    { args: ["install"], exitCode: 0, limit: 469 },
+    { args: ["install", "--check"], exitCode: 0, limit: 469 },
+    { args: ["install", "--target", "cursor"], exitCode: 0, limit: 469 },
+    { args: ["install", "--target", "cursor", "--apply", "--yes"], exitCode: 0, limit: 494 },
+    { args: ["uninstall", "--target", "cursor"], exitCode: 2, limit: 470 },
+    { args: ["setup", "--target", "grok", "--timezone", "UTC"], exitCode: 0, limit: 477 },
+    { args: ["update"], exitCode: 0, limit: 693 },
+    { args: ["onboarding"], exitCode: 0, limit: 554 },
+    { args: ["status"], exitCode: 0, limit: 552 },
+    { args: ["aider", "--help"], exitCode: 0, limit: 276 },
+    { args: ["brain", "settings", "list"], exitCode: 0, limit: 337 },
+    { args: ["brain", "pulse", "--json"], exitCode: 0, limit: 448 },
+    { args: ["brain", "note-history", "absent.md"], exitCode: 0, limit: 290 },
+  ];
+  /** The pulse page server and what only a running page needs. */
+  const PAGE_SERVER_FILES = [
+    "web-app.ts",
+    "web-page.ts",
+    "web-port.ts",
+    "web-seen-body.ts",
+    "web-server.ts",
+    "web-write-gate.ts",
+  ].map((name) => `src/core/pages/pulse/${name}`);
+  let fixture: Fixture;
+  beforeAll(() => {
+    fixture = makeFixture("o2b-host-loads-");
+  });
+  afterAll(() => fixture.cleanup());
+
+  for (const { args, exitCode, limit } of ROUTES) {
+    test(`o2b ${args.join(" ")}: at most ${limit} files`, () => {
+      const copy = copyFixture(fixture);
+      try {
+        const trace = traceCliRoute(args, envFor(copy), copy.root, ROUTE_NOW_ISO);
+        expect([args, trace.exitCode]).toEqual([args, exitCode]);
+        // The limit bounds a route that ran, not one that loaded nothing.
+        expect(trace.files).toContain("src/cli/main.ts");
+        expect(trace.files.length).toBeLessThanOrEqual(limit);
+        // The port of the page is a number to write into a unit, not a server to load.
+        if (["install", "uninstall", "setup", "update"].includes(args[0]!)) {
+          expect(trace.files.filter((file) => PAGE_SERVER_FILES.includes(file))).toEqual([]);
+        }
+      } finally {
+        copy.cleanup();
+      }
+    });
+  }
 });

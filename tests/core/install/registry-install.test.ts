@@ -9,6 +9,7 @@ import { buildPayload } from "../../../src/core/install/payload.ts";
 import { runUpdate } from "../../../src/core/install/update.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 const root = tempDirs()("registry-install-test-");
 const vault = join(root, "vault");
@@ -22,6 +23,7 @@ function env(): InstallEnv {
     cwd: root,
     env: {},
     now: new Date("2026-11-22T12:00:00.000Z"),
+    loadInstallBlockSafe,
     origin: { kind: "registry", root: packageRoot, version: "2.0.0" },
   };
 }

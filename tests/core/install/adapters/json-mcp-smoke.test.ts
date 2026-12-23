@@ -19,6 +19,7 @@ import { kiroAdapter } from "../../../../src/core/install/adapters/kiro.ts";
 import { geminiCliAdapter } from "../../../../src/core/install/adapters/gemini-cli.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
 import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -46,6 +47,7 @@ function env(extraEnv: Record<string, string> = {}) {
     // smoke check would report drift.
     env: { VAULT_AGENT_NAME: "a", VAULT_TIMEZONE: "UTC", ...extraEnv },
     now: new Date("2026-05-20T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

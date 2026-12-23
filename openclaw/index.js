@@ -559,7 +559,18 @@ var init_context = __esm(() => {
 function isSecretReferenceValue(value) {
   return typeof value === "string" && value.trimStart().startsWith(REFERENCE_PREFIX);
 }
-var SecretReferenceError, REFERENCE_PREFIX = "$secret:";
+function storeSecretName(name) {
+  return name.trim().toLowerCase();
+}
+function parseSecretReference(value) {
+  if (typeof value !== "string")
+    return null;
+  const match = SECRET_REFERENCE_RE.exec(value.trim());
+  if (!match)
+    return null;
+  return Object.freeze({ raw: value.trim(), name: match[1] });
+}
+var SecretReferenceError, REFERENCE_PREFIX = "$secret:", SECRET_REFERENCE_RE, SECRET_STORE_LOCKED_CODE = "secret_store_locked", SECRET_STORE_PASSPHRASE_ENV = "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE", SecretStoreLockedError, SECRET_STORE_KEYFILE_MISSING_CODE = "secret_store_keyfile_missing", SecretStoreKeyfileMissingError;
 var init_secret_reference = __esm(() => {
   SecretReferenceError = class SecretReferenceError extends Error {
     nameValue;
@@ -567,6 +578,25 @@ var init_secret_reference = __esm(() => {
       super(message);
       this.name = "SecretReferenceError";
       this.nameValue = nameValue;
+    }
+  };
+  SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
+  SecretStoreLockedError = class SecretStoreLockedError extends Error {
+    code = SECRET_STORE_LOCKED_CODE;
+    keyPath;
+    constructor(keyPath) {
+      super(`the secret store is locked (the keyfile is passphrase-wrapped): pass the ` + `passphrase to this command via --passphrase-from-env or stdin, or set ` + `${SECRET_STORE_PASSPHRASE_ENV} for this process (a non-interactive host such ` + `as the MCP server reads it once and drops it), or run ` + `"o2b brain secret unlock" to unlock this process only - the passphrase is ` + `never persisted; "o2b brain secret unwrap" writes the raw keyfile back`);
+      this.name = "SecretStoreLockedError";
+      this.keyPath = keyPath;
+    }
+  };
+  SecretStoreKeyfileMissingError = class SecretStoreKeyfileMissingError extends Error {
+    code = SECRET_STORE_KEYFILE_MISSING_CODE;
+    keyPath;
+    constructor(keyPath) {
+      super(`the secret store's keyfile is missing while the store still holds entries: ` + `refusing to mint a fresh key over them - restore the keyfile to read the stored secrets`);
+      this.name = "SecretStoreKeyfileMissingError";
+      this.keyPath = keyPath;
     }
   };
 });
@@ -2104,9 +2134,29 @@ var init_stance = __esm(() => {
 // src/core/paths/signal-sign.ts
 var init_signal_sign = () => {};
 
+// src/core/paths/policy-errors.ts
+var WRITE_REFUSAL_CODES, WRITE_REFUSAL_CODE_LIST, NOTE_REVERT_ERROR;
+var init_policy_errors = __esm(() => {
+  init_text();
+  WRITE_REFUSAL_CODES = Object.freeze({
+    documentDeny: "write-refused",
+    forceConfirmedRequiresAllow: "force-confirmed-requires-allow"
+  });
+  WRITE_REFUSAL_CODE_LIST = Object.freeze([
+    WRITE_REFUSAL_CODES.documentDeny,
+    WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow
+  ]);
+  NOTE_REVERT_ERROR = Object.freeze({
+    unboundedSelector: "unbounded_selector",
+    digestMismatch: "digest_mismatch",
+    nothingToApply: "nothing_to_apply"
+  });
+});
+
 // src/core/paths/policy-vocabulary.ts
-var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, BOARD_SWITCH, BOARD_SETTINGS, DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
+var RECOVERABILITY_STATE, RECOVERABILITY_STATES, RECOVERY_COVERAGE, RECOVERY_COVERAGES, RECOVERABILITY_BLOCKER, RECOVERABILITY_BLOCKERS, NOTHING_AT_RISK, DEFAULT_DESTRUCTIVE_BLAST_RADIUS, BRAIN_GUARDRAIL_DEFAULTS, BRAIN_SESSIONS_DEFAULTS, LESSONS_PROMOTION_SCOPES_ORIGIN, REVIEW_LANE, REVIEW_LANES, CREATE_NOTE_IF_EXISTS, NOTE_LIFECYCLE_ACTION, NOTE_LIFECYCLE_ACTIONS, WRITE_BATCH_RECEIPT_STATUS, NOTE_WRITE_OP, NOTE_WRITE_OPS, INDEX_EVIDENCE, INDEX_EVIDENCE_STATES, INDEX_REFRESH, INDEX_REFRESHES, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT = 10, INSTALL_TOOL_PROFILE_DEFAULT = "full", INSTALL_TOOL_PROFILE_NAMES, BRAIN_INSTALL_DEFAULTS, BOARD_SWITCH, BOARD_SETTINGS, DREAM_STEP, DREAM_STEP_RUNNABLE, DREAM_GATE, DREAM_GATE_NAMES, DEFAULT_SCAN_IDS, LANE_TASKS, MAINTENANCE_BUSY_MINUTES_MAX, LINT_CONSOLIDATE_KIND;
 var init_policy_vocabulary = __esm(() => {
+  init_policy_errors();
   RECOVERABILITY_STATE = Object.freeze({
     covered: "covered",
     partial: "partial",
@@ -2217,6 +2267,17 @@ var init_policy_vocabulary = __esm(() => {
     notClaimed: "not_claimed"
   });
   INDEX_REFRESHES = Object.freeze(Object.values(INDEX_REFRESH));
+  INSTALL_TOOL_PROFILE_NAMES = Object.freeze([
+    "full",
+    "writer",
+    "catalog",
+    "recall",
+    "minimal"
+  ]);
+  BRAIN_INSTALL_DEFAULTS = Object.freeze({
+    hook_timeout_seconds: INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT,
+    tool_profile: INSTALL_TOOL_PROFILE_DEFAULT
+  });
   BOARD_SWITCH = Object.freeze(["on", "off"]);
   BOARD_SETTINGS = Object.freeze([
     { key: "board.capture", default: "on", values: BOARD_SWITCH },
@@ -2275,25 +2336,6 @@ var init_vault_map_document = __esm(() => {
   VAULT_MAP_REL = `${BRAIN_ROOT_REL}/_vault-map.yaml`;
 });
 
-// src/core/paths/policy-errors.ts
-var WRITE_REFUSAL_CODES, WRITE_REFUSAL_CODE_LIST, NOTE_REVERT_ERROR;
-var init_policy_errors = __esm(() => {
-  init_text();
-  WRITE_REFUSAL_CODES = Object.freeze({
-    documentDeny: "write-refused",
-    forceConfirmedRequiresAllow: "force-confirmed-requires-allow"
-  });
-  WRITE_REFUSAL_CODE_LIST = Object.freeze([
-    WRITE_REFUSAL_CODES.documentDeny,
-    WRITE_REFUSAL_CODES.forceConfirmedRequiresAllow
-  ]);
-  NOTE_REVERT_ERROR = Object.freeze({
-    unboundedSelector: "unbounded_selector",
-    digestMismatch: "digest_mismatch",
-    nothingToApply: "nothing_to_apply"
-  });
-});
-
 // src/core/paths/permission-resolve.ts
 var init_permission_resolve = () => {};
 
@@ -2332,6 +2374,7 @@ var init_paths = __esm(() => {
   init_log_event_kinds();
   init_signal_sign();
   init_policy_vocabulary();
+  init_policy_vocabulary();
   init_vault_map_document();
   init_policy_errors();
   init_permission_resolve();
@@ -2362,9 +2405,6 @@ function stateBaseDir2(source = processDirsEnv()) {
 function stateRootDir2(source = processDirsEnv()) {
   return stateRootDir(source);
 }
-function userBinDir2(source = processDirsEnv()) {
-  return userBinDir(source);
-}
 function noVaultRoot() {
   return noVaultRootFrom(processDirsEnv());
 }
@@ -2379,17 +2419,6 @@ function sortedDistinctLiterals(values) {
 var MIN_REDACTED_LITERAL_LENGTH = 8;
 
 // src/core/brain/secrets/secret-ref.ts
-function storeSecretName(name) {
-  return name.trim().toLowerCase();
-}
-function parseSecretReference(value) {
-  if (typeof value !== "string")
-    return null;
-  const match = SECRET_REFERENCE_RE.exec(value.trim());
-  if (!match)
-    return null;
-  return Object.freeze({ raw: value.trim(), name: match[1] });
-}
 function resolveSecretReference(value, provider = process.env) {
   const ref = parseSecretReference(value);
   if (!ref) {
@@ -2401,10 +2430,8 @@ function resolveSecretReference(value, provider = process.env) {
   }
   return resolved;
 }
-var SECRET_REFERENCE_RE;
 var init_secret_ref = __esm(() => {
   init_paths();
-  SECRET_REFERENCE_RE = /^\$secret:([A-Za-z0-9_][A-Za-z0-9_-]*)$/;
 });
 // src/core/brain/path-constants.ts
 import { posix as posix5 } from "node:path";
@@ -16612,8 +16639,9 @@ function unlockKeyfile(keyPath, passphrase) {
   HELD_KEYS.set(slot, dek);
   return dek;
 }
-var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 32, DEK_BYTES = 32, SALT_BYTES = 16, SCRYPT_N, SCRYPT_R = 8, SCRYPT_P = 1, SCRYPT_MAXMEM, SCRYPT_N_MAX, SCRYPT_R_MAX = 16, SCRYPT_P_MAX = 8, SCRYPT_MAXMEM_MAX, ENVELOPE_REFUSAL_CODES, SecretEnvelopeError, SECRET_STORE_LOCKED_CODE = "secret_store_locked", SECRET_STORE_PASSPHRASE_ENV = "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE", SecretStoreLockedError, SECRET_STORE_KEYFILE_MISSING_CODE = "secret_store_keyfile_missing", SecretStoreKeyfileMissingError, HELD_KEYS;
+var KEYFILE_ENVELOPE_SCHEMA_VERSION = 1, KDF_ALGO = "scrypt", WRAP_KEY_BYTES = 32, DEK_BYTES = 32, SALT_BYTES = 16, SCRYPT_N, SCRYPT_R = 8, SCRYPT_P = 1, SCRYPT_MAXMEM, SCRYPT_N_MAX, SCRYPT_R_MAX = 16, SCRYPT_P_MAX = 8, SCRYPT_MAXMEM_MAX, ENVELOPE_REFUSAL_CODES, SecretEnvelopeError, HELD_KEYS;
 var init_envelope3 = __esm(() => {
+  init_paths();
   init_fs_atomic();
   init_value_cipher();
   init_paths();
@@ -16635,24 +16663,6 @@ var init_envelope3 = __esm(() => {
       super(`keyfile envelope refused (${code}): ${detail}`);
       this.name = "SecretEnvelopeError";
       this.code = code;
-      this.keyPath = keyPath;
-    }
-  };
-  SecretStoreLockedError = class SecretStoreLockedError extends Error {
-    code = SECRET_STORE_LOCKED_CODE;
-    keyPath;
-    constructor(keyPath) {
-      super(`the secret store is locked (the keyfile is passphrase-wrapped): pass the ` + `passphrase to this command via --passphrase-from-env or stdin, or set ` + `${SECRET_STORE_PASSPHRASE_ENV} for this process (a non-interactive host such ` + `as the MCP server reads it once and drops it), or run ` + `"o2b brain secret unlock" to unlock this process only - the passphrase is ` + `never persisted; "o2b brain secret unwrap" writes the raw keyfile back`);
-      this.name = "SecretStoreLockedError";
-      this.keyPath = keyPath;
-    }
-  };
-  SecretStoreKeyfileMissingError = class SecretStoreKeyfileMissingError extends Error {
-    code = SECRET_STORE_KEYFILE_MISSING_CODE;
-    keyPath;
-    constructor(keyPath) {
-      super(`the secret store's keyfile is missing while the store still holds entries: ` + `refusing to mint a fresh key over them - restore the keyfile to read the stored secrets`);
-      this.name = "SecretStoreKeyfileMissingError";
       this.keyPath = keyPath;
     }
   };
@@ -17786,7 +17796,7 @@ function machineEntry(record) {
 }
 
 // src/core/install/launcher-check.ts
-init_platform_dirs2();
+init_paths();
 
 // src/core/install/launcher-layout.ts
 init_platform_dirs2();
@@ -18122,7 +18132,7 @@ function textOf(path) {
 }
 function launcherFolderFaults(dir, platform) {
   const found = [];
-  const posix = !isWindows2({ platform }) && process.platform !== "win32";
+  const posix = !isWindows({ platform }) && process.platform !== "win32";
   const format = readLauncherFormat(dir, platform);
   for (const name of CLI_NAMES) {
     const file = join53(dir, launcherFileName(name, platform));
@@ -18164,14 +18174,9 @@ function differences(input) {
   }
   return found;
 }
-function environmentDirs() {
-  const dirs = processDirsEnv();
-  const named = dirs.env[isWindows2(dirs) ? "USERPROFILE" : "HOME"];
-  return named ? { ...dirs, home: named } : dirs;
-}
 function checkLauncher(options) {
-  const dirs = options.dirs ?? environmentDirs();
-  const bindir = options.bindir ?? userBinDir2(dirs);
+  const { dirs } = options;
+  const bindir = options.bindir ?? userBinDir(dirs);
   const platform = dirs.platform;
   const dir = launcherDir(dirs);
   const { root } = options;
@@ -18212,6 +18217,7 @@ function checkLauncher(options) {
 }
 
 // src/core/doctor.ts
+init_platform_dirs2();
 init_config();
 init_fs_utils();
 init_path_constants();
@@ -18974,6 +18980,11 @@ function codegraphCheckDisabled(opts) {
     return false;
   }
 }
+function environmentDirs() {
+  const dirs = processDirsEnv();
+  const named = dirs.env[isWindows2(dirs) ? "USERPROFILE" : "HOME"];
+  return named ? { ...dirs, home: named } : dirs;
+}
 function doctor(opts) {
   const results = [];
   results.push(checkVaultWriteable(opts.vault));
@@ -19000,7 +19011,7 @@ function doctor(opts) {
     results.push(cg);
   results.push(checkLauncher({
     root: opts.root === undefined ? runningRoot() : opts.root,
-    dirs: opts.dirs,
+    dirs: opts.dirs ?? environmentDirs(),
     bindir: opts.bindir
   }));
   return results;
@@ -19127,8 +19138,7 @@ init_path_safety();
 
 // src/core/runtime/vault-path-field.ts
 init_config();
-init_envelope3();
-init_secret_ref();
+init_paths();
 var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so this reference cannot be " + "resolved; call second_brain_status for the file and the remedy";
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";

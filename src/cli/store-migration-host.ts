@@ -23,7 +23,7 @@ export function storeMigrationHost(role: ViewWriterRole): StoreMigrationHost {
   return {
     protectToOwner: restrictToOwner,
     createStore: (options) => {
-      ensureBrainStore({ ...options, viewWriterRole: role });
+      ensureBrainStore({ ...options, claimViewWriter, viewWriterRole: role });
     },
     runUpgrade: (vault, options) => runSelfHealUpgrade(vault, options),
     claimViewWriter: (store, options) => claimViewWriter(store, { ...options, role }),

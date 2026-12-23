@@ -96,12 +96,23 @@ function discoverTests(dir: string, rel = "tests"): string[] {
   return out;
 }
 
+/** Every `from "..."` specifier of an inventory file, read once for all suffix queries. */
+const fileSpecifiers = new Map<string, ReadonlyArray<string>>();
+
+function specifiersOf(path: string): ReadonlyArray<string> {
+  let specifiers = fileSpecifiers.get(path);
+  if (specifiers === undefined) {
+    const text = readFileSync(join(root, ...path.split("/")), "utf8");
+    specifiers = [...text.matchAll(/from\s+["']([^"']*)["']/g)].map((match) => match[1]!);
+    fileSpecifiers.set(path, specifiers);
+  }
+  return specifiers;
+}
+
 /** Tests whose text imports a module whose path ends with `suffix` (independent of the selector's parser). */
 function textImporters(suffix: string): string[] {
-  const escaped = suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = new RegExp(`from\\s+["'][^"']*${escaped}["']`);
   return inventory.filter((path) =>
-    pattern.test(readFileSync(join(root, ...path.split("/")), "utf8")),
+    specifiersOf(path).some((specifier) => specifier.endsWith(suffix)),
   );
 }
 

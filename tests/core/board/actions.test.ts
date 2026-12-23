@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import type { BoardActionAnswer } from "../../../src/core/board/actions.ts";
 import { BOARD_NEEDS_PRIVATE } from "../../../src/core/board/constants.ts";
 import { boardProjectKey } from "../../../src/core/board/project.ts";
@@ -42,6 +42,8 @@ import {
 } from "./fixtures/projection.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 afterEach(() => {

@@ -747,18 +747,22 @@
         "core/brain/secrets",
         "core/brain/sessions",
         "core/decision-model",
-        "core/delivery",
-        "core/dream",
-        "core/egress",
         "core/fs",
         "core/integrity",
         "core/paths",
+        "core/search",
+        "core/text",
+        "core/topics"
+      ],
+      "intended": [
+        "core/board",
+        "core/delivery",
+        "core/dream",
+        "core/egress",
         "core/project-history",
         "core/runtime",
-        "core/search",
         "core/sources",
         "core/store-engine",
-        "core/text",
         "core/view"
       ]
     },
@@ -788,18 +792,8 @@
       "hypothesis": false,
       "units": ["core/serving"],
       "groups": [],
-      "allow": [
-        "core/brain/secrets",
-        "core/delivery",
-        "core/graph",
-        "core/maintenance",
-        "core/pages",
-        "core/paths",
-        "core/pulse",
-        "core/rules",
-        "core/runtime",
-        "core/text"
-      ]
+      "allow": ["core/brain/secrets", "core/paths", "core/pulse", "core/rules", "core/text"],
+      "intended": ["core/delivery", "core/graph", "core/maintenance", "core/pages", "core/runtime"]
     },
     {
       "name": "cli",

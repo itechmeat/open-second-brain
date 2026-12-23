@@ -40,7 +40,7 @@ import * as migrationRecords from "../../../src/core/store-migration/migration-r
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
 import { runAutoLegacyRemoval } from "./fixtures/outcome.ts";
-import { VIEW_WRITER_ROLE } from "../../helpers/view-writer.ts";
+import { VIEW_WRITER_ON_CREATE } from "../../helpers/view-writer.ts";
 
 // Whole migrations run here; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -115,7 +115,7 @@ describe("a store created in the vault before the vault had an identity marker",
     const oldest = join(a.vault, "Brain", "log", "2026-10-01.jsonl");
     const aside = join(a.home, "oldest.jsonl");
     renameSync(oldest, aside);
-    const created = ensureBrainStore({ viewWriterRole: VIEW_WRITER_ROLE });
+    const created = ensureBrainStore({ ...VIEW_WRITER_ON_CREATE });
     expect(created.status).toBe("created");
     // The marker was minted before the store, and the id derives from it.
     const pinned = readVaultIdentity(a.vault)!.vault_id;

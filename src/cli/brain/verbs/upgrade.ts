@@ -193,8 +193,7 @@ export async function cmdBrainUpgrade(argv: string[]): Promise<number> {
     if (flags["json"]) {
       okJson({ run_id: "", snapshot_path: "", files_updated: [], ...notRepaired });
     } else if (byHand.length > 0) {
-      const { printUpgradePlanText } = await upgradeRenderers();
-      printUpgradePlanText({ ...plan, files: byHand });
+      (await upgradeRenderers()).printUpgradePlanText({ ...plan, files: byHand });
     } else {
       ok("upgrade: nothing to do; all managed files match the current release.");
     }

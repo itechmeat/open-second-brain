@@ -15,7 +15,7 @@ import { testPlace } from "../../helpers/dream-place.ts";
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
@@ -25,6 +25,8 @@ import { DAY, dreamEnv, onDay, T0, type DreamEnv } from "../board/fixtures/dream
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, resourceThrough, verbOutput } from "./fixtures/board-briefs.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 afterEach(() => {

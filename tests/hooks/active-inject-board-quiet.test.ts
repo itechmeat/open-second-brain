@@ -21,7 +21,7 @@ import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } f
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { boardBlockOf, readyCards, runBoardHook, writeActive } from "./fixtures/board-hook.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { gitSandbox, type GitSandbox } from "../core/brain/git/fixtures/layouts.ts";
@@ -34,6 +34,8 @@ import { ok } from "../core/board/fixtures/actions.ts";
 import { card } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { BOARD_TOPICS } from "../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

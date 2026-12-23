@@ -456,25 +456,25 @@ describe("the measurements the statement is composed from", () => {
     );
   }
 
-  test("the default index is measured as inside the vault", () => {
-    const record = measured();
+  test("the default index is measured as inside the vault", async () => {
+    const record = await measured();
     expect(record.search_index.state).toBe(SEARCH_INDEX_LOCATION.insideVault);
     expect(record.search_index.path).toContain(tempVault);
   });
 
-  test("a relocated index is measured as outside it, at the path it resolved to", () => {
+  test("a relocated index is measured as outside it, at the path it resolved to", async () => {
     // The review's reproduction, end to end: the override is set, and the
     // statement's first line is what it changes.
     process.env["OPEN_SECOND_BRAIN_SEARCH_DB"] = "/var/tmp/elsewhere/index.sqlite";
-    const record = measured();
+    const record = await measured();
     expect(record.search_index.state).toBe(SEARCH_INDEX_LOCATION.outsideVault);
     expect(record.search_index.path).toBe("/var/tmp/elsewhere/index.sqlite");
     expect(renderDataOwnership(record)).toContain("/var/tmp/elsewhere/index.sqlite");
   });
 
-  test("a search config that will not resolve is reported, not read as `nothing configured`", () => {
+  test("a search config that will not resolve is reported, not read as `nothing configured`", async () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_CHUNK_SIZE"] = "0";
-    const record = measured();
+    const record = await measured();
     expect(record.search_index.state).toBe(SEARCH_INDEX_LOCATION.unchecked);
     const fromSearch = record.outbound_services.filter(
       (s) => s.id === OUTBOUND_SERVICE.embedding || s.id === OUTBOUND_SERVICE.rerank,
@@ -486,39 +486,41 @@ describe("the measurements the statement is composed from", () => {
     }
   });
 
-  test("the reranker is checked, and named with the endpoint it posts documents to", () => {
+  test("the reranker is checked, and named with the endpoint it posts documents to", async () => {
     process.env["OPEN_SECOND_BRAIN_SEARCH_RERANK_ENABLED"] = "true";
     process.env["OPEN_SECOND_BRAIN_SEARCH_RERANK_BASE_URL"] = "https://rerank.example/v1";
-    const rerank = measured().outbound_services.find((s) => s.id === OUTBOUND_SERVICE.rerank)!;
+    const rerank = (await measured()).outbound_services.find(
+      (s) => s.id === OUTBOUND_SERVICE.rerank,
+    )!;
     expect(rerank.state).toBe(OUTBOUND_STATE.configured);
     expect(rerank.endpoint).toBe("https://rerank.example/v1");
   });
 
-  test("the Telegram bot token and a research key are each an account that was checked", () => {
+  test("the Telegram bot token and a research key are each an account that was checked", async () => {
     process.env["TELEGRAM_BOT_TOKEN"] = "123:abc";
     process.env["TAVILY_API_KEY"] = "tvly-x";
-    const record = measured();
+    const record = await measured();
     const state = (id: string) =>
       record.outbound_services.find((s) => s.id === id)?.state ?? "missing";
     expect(state(OUTBOUND_SERVICE.telegram)).toBe(OUTBOUND_STATE.configured);
     expect(state(OUTBOUND_SERVICE.research)).toBe(OUTBOUND_STATE.configured);
   });
 
-  test("a quiet machine reports every integration absent, and none unchecked", () => {
+  test("a quiet machine reports every integration absent, and none unchecked", async () => {
     // `embedding_provider` defaults to `openai-compat` with semantic search
     // off, so a check that reads the provider name alone announces a cloud
     // account on a machine that has never computed an embedding.
-    for (const service of measured().outbound_services) {
+    for (const service of (await measured()).outbound_services) {
       expect(`${service.id}: ${service.state}`).toBe(`${service.id}: ${OUTBOUND_STATE.absent}`);
     }
   });
 
-  test("a networked embedding endpoint is reported once semantic search is on", () => {
+  test("a networked embedding endpoint is reported once semantic search is on", async () => {
     writeFileSync(
       configPath,
       `vault: "${tempVault}"\nsearch_semantic_enabled: true\nembedding_base_url: "https://api.openai.com/v1"\n`,
     );
-    const embedding = measured().outbound_services.find(
+    const embedding = (await measured()).outbound_services.find(
       (s) => s.id === OUTBOUND_SERVICE.embedding,
     )!;
     expect(embedding.state).toBe(OUTBOUND_STATE.configured);

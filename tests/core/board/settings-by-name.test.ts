@@ -12,7 +12,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { BOARD_SETTINGS } from "../../../src/core/paths/index.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import { configuredBoardStore, readBoardFold } from "../../../src/core/board/read.ts";
@@ -29,6 +29,8 @@ import { partitionRecords } from "../brain/store-only/fixtures.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { DAY } from "./fixtures/actions.ts";
 import { card } from "./fixtures/projection.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

@@ -123,7 +123,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["today", "--json"],
     opens: true,
-    pin: 429,
+    pin: 426,
     base: 462,
     answer: { errors: [] },
   },
@@ -221,7 +221,7 @@ const ROUTES: ReadonlyArray<Route> = [
   {
     args: ["validate", "--paths", "Notes/route-pin.md", "--json"],
     opens: true,
-    pin: 338,
+    pin: 337,
     base: 382,
     answer: {
       ok: false,

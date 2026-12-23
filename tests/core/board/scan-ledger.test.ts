@@ -15,7 +15,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import {
   BOARD_SCAN_LEDGER_UNREADABLE,
   runBoardDreamStep,
@@ -33,6 +33,8 @@ import { deviceStateDirFor } from "../../../src/core/store/store-paths.ts";
 import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 let locked: string[] = [];

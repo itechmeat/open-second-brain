@@ -10,7 +10,7 @@ import { cpSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { openBoard } from "../../../src/core/board/index.ts";
 import { boardPages } from "../../../src/core/pages/html-state.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -21,6 +21,8 @@ import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/
 import { readTopics } from "../../../src/core/topics/read.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const { runBoardAction } = await openBoard().actions();
 

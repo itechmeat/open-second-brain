@@ -44,6 +44,7 @@ import type {
   InstallEnv,
   McpPayload,
 } from "../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../helpers/install-settings.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..", "..");
 const INSTALL_DOCS_DIR = join(REPO_ROOT, "install");
@@ -130,6 +131,7 @@ function harness(overrides: Partial<ApplyOpts> = {}): Harness {
       cwd: home,
       env: { VAULT_AGENT_NAME: AGENT_NAME, VAULT_TIMEZONE: TIMEZONE },
       now: new Date("2026-05-20T12:00:00.000Z"),
+      loadInstallBlockSafe,
     },
     // Built from the SAME vault the adapter verifies against: several
     // adapters recompute the expected payload from `env.vault`, so a

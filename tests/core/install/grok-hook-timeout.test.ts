@@ -35,6 +35,7 @@ import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
 import { CONFIG_ORIGIN } from "../../../src/core/validate.ts";
 import type { InstallEnv } from "../../../src/core/install/types.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
 
@@ -124,6 +125,7 @@ function installEnv(): InstallEnv {
     cwd: home,
     env: { VAULT_AGENT_NAME: "claude-dev-agent", VAULT_TIMEZONE: "UTC" },
     now: new Date("2026-06-12T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 
@@ -161,6 +163,7 @@ describe("a vault with no install: block regenerates the committed output", () =
       resolveInstallHookTimeoutSeconds({
         vault,
         configPath: join(home, "absent-config.yaml"),
+        loadInstallBlockSafe,
       }),
     ).toEqual({ value: shippedHookTimeoutSeconds(), origin: CONFIG_ORIGIN.default });
   });
@@ -210,6 +213,7 @@ describe("a configured hook_timeout_seconds reaches every entry", () => {
       resolveInstallHookTimeoutSeconds({
         vault,
         configPath: join(home, "absent-config.yaml"),
+        loadInstallBlockSafe,
       }),
     ).toEqual({ value: CONFIGURED, origin: CONFIG_ORIGIN.vaultConfig });
   });

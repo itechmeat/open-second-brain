@@ -66,6 +66,7 @@
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/dream/replay/behind.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/dream/replay/records.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/inbox-archive-check.ts","target":"src/core/rules/signal-archive.ts"}
+{"rule":"D1","file":"src/core/brain/doctor/lessons-block-check.ts","target":"src/core/install/rules-block.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/lessons-block-check.ts","target":"src/core/rules/lessons-promotion.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/mcp-token-agent-check.ts","target":"src/core/brain/secrets/token-store.ts"}
 {"rule":"D1","file":"src/core/brain/doctor/merge-chain-check.ts","target":"src/core/rules/memory-pages.ts"}

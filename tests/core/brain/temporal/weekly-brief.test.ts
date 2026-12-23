@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../../src/core/install/index.ts";
 import { buildTimelineIndex } from "../../../../src/core/brain/temporal/build-index.ts";
 import { buildWeeklySynthesis } from "../../../../src/core/brain/temporal/weekly-brief.ts";
 import { BRAIN_TEMPORAL_DEFAULTS } from "../../../../src/core/brain/policy/config-exports.ts";
@@ -26,6 +26,8 @@ import { ok } from "../../board/fixtures/actions.ts";
 import { card, pledge, treeState, writeSource } from "../../board/fixtures/projection.ts";
 import { BOARD_MARKER, briefThrough, verbOutput } from "../fixtures/board-briefs.ts";
 import { BOARD_TOPICS } from "../../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const mkTemp = tempDirs();
 

@@ -37,3 +37,9 @@ export function requestViewWriter(
 ): RequestResult {
   return writer.requestViewWriter(store, { ...options, role: VIEW_WRITER_ROLE });
 }
+
+/** What a caller of production hands to the creation of a store for the view writer. */
+export const VIEW_WRITER_ON_CREATE = {
+  claimViewWriter: writer.claimViewWriter,
+  viewWriterRole: VIEW_WRITER_ROLE,
+} as const;

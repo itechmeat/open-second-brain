@@ -38,7 +38,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { boardBlockOf, readyCards, runBoardHook, type HookRun } from "./fixtures/board-hook.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
@@ -62,6 +62,8 @@ import {
   resolveInjectionLimits,
 } from "../../hooks/lib/active-context.ts";
 import { BOARD_TOPICS } from "../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 

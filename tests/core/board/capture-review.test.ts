@@ -11,7 +11,7 @@ import { chmodSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import * as actionWrites from "../../../src/core/board/action-writes.ts";
 import { captureAction } from "../../../src/core/board/capture-action.ts";
 import { captureRetryKey } from "../../../src/core/board/capture.ts";
@@ -37,6 +37,8 @@ import {
 } from "./fixtures/capture.ts";
 import { cardCreate, pledge, treeState, writeBoard, writeSource } from "./fixtures/projection.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;

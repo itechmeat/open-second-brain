@@ -26,7 +26,7 @@ import {
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardDreamStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import {
@@ -47,6 +47,8 @@ import { ok } from "./fixtures/actions.ts";
 import { dropPrivateIdentity } from "./fixtures/html-publish.ts";
 import { card } from "./fixtures/projection.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const DAY_MS = 86_400_000;
 /** The day the quiet card is made on; the dream step runs 31 days later. */

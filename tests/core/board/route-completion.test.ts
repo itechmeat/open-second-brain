@@ -13,7 +13,7 @@ import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { BOARD_TEXT_MAX_CHARS } from "../../../src/core/board/constants.ts";
 import { buildBoard } from "../../../src/core/board/projection.ts";
 import { readBoardFold } from "../../../src/core/board/read.ts";
@@ -60,6 +60,8 @@ import {
   writeSource,
 } from "./fixtures/projection.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 afterEach(() => {

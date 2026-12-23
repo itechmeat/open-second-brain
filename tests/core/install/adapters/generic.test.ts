@@ -7,6 +7,7 @@ import { Writable } from "node:stream";
 import { genericAdapter } from "../../../../src/core/install/adapters/generic.ts";
 import type { InstallEnv } from "../../../../src/core/install/types.ts";
 import { buildPayload } from "../../../../src/core/install/payload.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 let vault: string;
 let home: string;
@@ -39,6 +40,7 @@ beforeEach(() => {
     cwd: home,
     env: {},
     now: new Date("2026-05-20T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 });
 

@@ -83,43 +83,43 @@ function measured() {
   );
 }
 
-function researchRow() {
-  const row = measured().outbound_services.find((s) => s.id === OUTBOUND_SERVICE.research);
+async function researchRow() {
+  const row = (await measured()).outbound_services.find((s) => s.id === OUTBOUND_SERVICE.research);
   expect(row).toBeDefined();
   return row!;
 }
 
 describe("the research outbound measurement", () => {
-  test("an unresolved key reference is reported unchecked, naming the reference", () => {
+  test("an unresolved key reference is reported unchecked, naming the reference", async () => {
     // The reference resolves nowhere: no store entry, no env fallback.
     process.env["TAVILY_API_KEY"] = REFERENCE;
-    const row = researchRow();
+    const row = await researchRow();
     expect(row.state).toBe(OUTBOUND_STATE.unchecked);
     expect(row.reason ?? "").toContain("research-key");
   });
 
-  test("a reference resolved through the vault configuration counts as configured", () => {
+  test("a reference resolved through the vault configuration counts as configured", async () => {
     // The env fallback leg: the reference body is the env name it resolves
     // through, beside the vault's custody store.
     process.env["TAVILY_API_KEY"] = REFERENCE;
     process.env["research-key"] = FAKE_RESEARCH_KEY;
-    const row = researchRow();
+    const row = await researchRow();
     expect(row.state).toBe(OUTBOUND_STATE.configured);
   });
 
-  test("an unresolved reference on one provider refuses the row for both", () => {
+  test("an unresolved reference on one provider refuses the row for both", async () => {
     process.env["BRAVE_API_KEY"] = fakeCredential("brava-", "fixture-key");
     process.env["TAVILY_API_KEY"] = REFERENCE;
-    const row = researchRow();
+    const row = await researchRow();
     expect(row.state).toBe(OUTBOUND_STATE.unchecked);
     expect(row.reason ?? "").toContain("research-key");
   });
 
-  test("a plain key still counts as configured, and a quiet machine stays absent", () => {
+  test("a plain key still counts as configured, and a quiet machine stays absent", async () => {
     process.env["TAVILY_API_KEY"] = FAKE_RESEARCH_KEY;
-    expect(researchRow().state).toBe(OUTBOUND_STATE.configured);
+    expect((await researchRow()).state).toBe(OUTBOUND_STATE.configured);
     delete process.env["TAVILY_API_KEY"];
-    expect(researchRow().state).toBe(OUTBOUND_STATE.absent);
+    expect((await researchRow()).state).toBe(OUTBOUND_STATE.absent);
   });
 });
 
@@ -143,12 +143,12 @@ describe("the research measurement never decrypts (PR #248 review M11)", () => {
     process.env["TAVILY_API_KEY"] = REFERENCE;
   }
 
-  test("a store-held key counts as configured through metadata alone", () => {
+  test("a store-held key counts as configured through metadata alone", async () => {
     storeKeyAndReference();
-    expect(researchRow().state).toBe(OUTBOUND_STATE.configured);
+    expect((await researchRow()).state).toBe(OUTBOUND_STATE.configured);
   });
 
-  test("a wrapped (locked) store answers unchecked with a reason, never a throw", () => {
+  test("a wrapped (locked) store answers unchecked with a reason, never a throw", async () => {
     storeKeyAndReference();
     // Wrap the keyfile under the passphrase, then drop the held key: the
     // state after `secret unlock` followed by a process restart. The
@@ -160,7 +160,7 @@ describe("the research measurement never decrypts (PR #248 review M11)", () => {
       restrictToOwner,
     );
     lockSecretKeyfile(tempVault, { agent: "tester", now: NOW }, restrictToOwner);
-    const row = researchRow();
+    const row = await researchRow();
     expect(row.state).toBe(OUTBOUND_STATE.unchecked);
     expect(row.reason ?? "").toContain("locked");
   });

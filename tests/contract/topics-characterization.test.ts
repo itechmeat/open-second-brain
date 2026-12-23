@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../helpers/own-store.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
 import { shellWord } from "../../src/core/shell-quote.ts";
 import { runTopicAction } from "../../src/core/topics/actions.ts";
@@ -36,6 +36,8 @@ import {
 } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { BOARD_TOPICS } from "../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();

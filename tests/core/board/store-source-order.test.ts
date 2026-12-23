@@ -25,7 +25,7 @@ import { buildTodayDashboard } from "../../../src/core/brain/temporal/today-dash
 import { weeklyBoard } from "../../../src/core/brain/temporal/weekly-brief.ts";
 import { pendingDreamDigest } from "../../../src/core/delivery/digest-brief.ts";
 import { TRANSPORT_REACH } from "../../../src/core/graph/transport-reach.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
@@ -33,6 +33,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { humanContext } from "./fixtures/actions.ts";
 import { captured } from "./fixtures/capture.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv;
 beforeEach(() => {

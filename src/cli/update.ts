@@ -79,7 +79,7 @@ import "../core/install/adapters/pi.ts";
 
 import { runUpdate, type UpdateResult, type UpdateTargetResult } from "../core/install/update.ts";
 import { storeMigrationHost, viewWriterRole } from "./store-migration-host.ts";
-import { buildInstallEnv } from "../core/install/env.ts";
+import { buildInstallEnv, openInstallBlockReader } from "../core/install/env.ts";
 import {
   describeUpdateStoreMigration,
   updateStoreMigration,
@@ -179,10 +179,11 @@ export function parseUpdateArgs(argv: string[]): ParsedUpdateArgs {
   };
 }
 
-function buildEnv(): InstallEnv {
+async function buildEnv(): Promise<InstallEnv> {
   const configPath = defaultConfigPath();
   const vault = resolveVault() ?? "";
-  return buildInstallEnv({ vault, configPath });
+  const loadInstallBlockSafe = await openInstallBlockReader();
+  return buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
 }
 
 function statusIcon(status: UpdateTargetResult["status"]): string {
@@ -310,7 +311,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     return 2;
   }
 
-  const env = buildEnv();
+  const env = await buildEnv();
   if (!env.vault) {
     process.stderr.write("error: vault not configured. Set VAULT_DIR or run `o2b init`.\n");
     return 2;

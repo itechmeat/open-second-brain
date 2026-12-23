@@ -61,9 +61,9 @@ The census of durable writes and the visibility census follow the handle of the 
 
 The same run found an import cycle of types among `dream-types.ts`, `dream-refresh.ts`, `salience-gate.ts` and `replay/window.ts`, which this change had made. The three readers take the type of the rules group they use.
 
-The recorded edges past the door are 44 in 25 shipped files, since the topics take the dream from its door, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
+The recorded edges past the door are 43 in 24 shipped files, since the topics take the dream from its door, by reason in `RECORDED` of `tests/contract/dream-door.test.ts`. None is of a type alone.
 
-The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 44 entries of the baseline and one exception on the contract page are open.
+The declaration lists 7 modules and 61 exceptions, equal to the lines of the measurement; no `inner`, `later`, `host`, `shim` or carried line is left of the 77. Of the conditions of graduation, 61 exceptions, 43 entries of the baseline and one exception on the contract page are open.
 
 Dream and topics are measured together against the main branch: 733 load points, 48 arrivals of files, all of them in the `accepted-loads.json` of the two changes, one that leaves, and no finding. The totals fall or stay at every point but `src/mcp/rule-claims-operations.ts`, which has 82 files in place of 80: the two files of the door of the dream. The arrivals the lane brought to the command `brain maintenance` stand at `lane-tasks.ts` and `dream-pass-steps.ts` since the upkeep has its door.
 

@@ -8,6 +8,7 @@ import {
   storeSecretName,
   SecretReferenceError,
 } from "../../src/core/brain/secrets/secret-ref.ts";
+import * as paths from "../../src/core/paths/index.ts";
 import { FAKE_GITHUB_SECRET } from "../helpers/fake-credentials.ts";
 
 const GITHUB_REF = "$secret:GITHUB_TOKEN";
@@ -15,6 +16,12 @@ const GITHUB_REF = "$secret:GITHUB_TOKEN";
 const EMPTY_REFERENCE = "$secret:";
 
 describe("secret references", () => {
+  test("the error class and the grammar are those of the paths door", () => {
+    expect(SecretReferenceError).toBe(paths.SecretReferenceError);
+    expect(parseSecretReference).toBe(paths.parseSecretReference);
+    expect(storeSecretName).toBe(paths.storeSecretName);
+  });
+
   test("parses $secret references without accepting raw values", () => {
     expect(parseSecretReference("$secret:GITHUB_TOKEN")?.name).toBe("GITHUB_TOKEN");
     expect(parseSecretReference("ghp_raw_token")).toBeNull();

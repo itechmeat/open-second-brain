@@ -23,7 +23,7 @@ import { generatedSourceReason, readSessionTurns } from "../../../src/core/board
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { enumerateSessionLogs } from "../../../src/core/board/session-logs.ts";
 import { writeBoardRecords } from "../../../src/core/board/write.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import {
   MissingOperationError,
   type BoardHost,
@@ -31,6 +31,8 @@ import {
 } from "../../../src/core/paths/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv;
 beforeEach(() => {

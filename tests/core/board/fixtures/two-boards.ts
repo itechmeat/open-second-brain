@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bootstrapBrain } from "../../../../src/core/install/init.ts";
+import { openInstall } from "../../../../src/core/install/index.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
 import { initStore } from "../../../../src/core/store/store-init.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
@@ -24,6 +24,8 @@ import {
   writeBoard,
   writeSource,
 } from "./projection.ts";
+
+const { bootstrapBrain } = await openInstall().brain();
 
 export interface BoardBrain {
   readonly dir: string;

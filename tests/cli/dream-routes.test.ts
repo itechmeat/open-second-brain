@@ -75,7 +75,7 @@ const ROUTES: ReadonlyArray<Route> = [
   { args: ["brain", "note", "x"], exitCode: 0, opens: false, pin: 336, base: 409 },
   { args: ["brain", "health"], exitCode: 0, pin: 921, base: 958 },
   // The store exists already: refused after the group of a creation is loaded.
-  { args: ["store", "init"], exitCode: 1, vault: false, pin: 513, base: 529 },
+  { args: ["store", "init"], exitCode: 1, vault: false, pin: 511, base: 529 },
   {
     args: ["brain", "migrate-store", "--dry-run"],
     exitCode: 0,
@@ -83,7 +83,7 @@ const ROUTES: ReadonlyArray<Route> = [
     pin: 605,
     base: 730,
   },
-  { args: ["status"], exitCode: 0, opens: false, pin: 553, base: 576 },
+  { args: ["status"], exitCode: 0, opens: false, pin: 552, base: 576 },
 ];
 
 let template: Fixture;

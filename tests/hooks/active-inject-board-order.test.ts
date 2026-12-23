@@ -17,7 +17,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import * as fs from "node:fs";
 
 import { OWN_STORE } from "../helpers/own-store.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { buildAgentContextBlocks } from "../../hooks/lib/agent-context-blocks.ts";
 import {
   agentContextLimits,
@@ -42,6 +42,8 @@ import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts
 import { readyCards } from "./fixtures/board-hook.ts";
 import { card } from "../core/board/fixtures/projection.ts";
 import { BOARD_TOPICS } from "../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const restores: Array<() => void> = [];
 let env: StoreEnv | undefined;

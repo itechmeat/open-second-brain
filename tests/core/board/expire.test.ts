@@ -11,7 +11,7 @@ import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { CARD_EXPIRE_KIND, RULE_EXPIRY, BOARD_STREAM } from "../../../src/core/board/constants.ts";
 import { expireInbox } from "../../../src/core/board/expire.ts";
 import * as boardRead from "../../../src/core/board/read.ts";
@@ -23,6 +23,8 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { clockForward, DAY, humanContext, run } from "./fixtures/actions.ts";
 import { boardRecords, card, treeState } from "./fixtures/projection.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 let locked: string[] = [];

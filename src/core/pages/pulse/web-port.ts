@@ -59,10 +59,7 @@ import {
   type PulseWebSeenWriter,
   type PulseWebRevision,
 } from "./web-server.ts";
-import { webAuthority, type PulseWebSettings } from "./web-settings.ts";
-
-/** The page's default port: outside the ranges systems hand out for outgoing connections. */
-export const PULSE_WEB_PORT = 7857;
+import { PULSE_WEB_PORT, webAuthority, type PulseWebSettings } from "./web-settings.ts";
 
 /** How many ports after the default the service moves to before the system chooses. */
 export const PULSE_WEB_PORT_MOVES = 9;

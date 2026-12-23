@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import { runTopicAction, type TopicActionInput } from "../../../src/core/topics/actions.ts";
@@ -19,6 +19,8 @@ import { newUlid } from "../../../src/core/store/ulid.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { runTopicShowWithPage } from "../../helpers/view-topics.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let f: ClosedFixture;
 let known: string;

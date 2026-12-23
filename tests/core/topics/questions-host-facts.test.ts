@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { AGENT_PROGRAMS } from "../../../src/core/runtime/run-program.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { o2bCommand } from "../../../src/core/maintenance/o2b-command.ts";
 import { MissingOperationError } from "../../../src/core/paths/index.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -22,6 +22,8 @@ import { testDreamOperations } from "../../helpers/dream-operations.ts";
 import { testTopicOperations } from "../../helpers/topic-operations.ts";
 import { closedFixture, type ClosedFixture } from "./fixtures/closed-fixture.ts";
 import { fileContents } from "./fixtures/store-files.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let f: ClosedFixture | undefined;
 const suiteDevice = process.env["O2B_DEVICE_ID"];

@@ -1,6 +1,6 @@
 import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -23,6 +23,8 @@ import { DREAM_MARKER, dreamEnv, onDay, type DreamEnv } from "../board/fixtures/
 import { card, writeSource } from "../board/fixtures/projection.ts";
 import { briefThrough, verbOutput } from "./fixtures/board-briefs.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 afterEach(() => {

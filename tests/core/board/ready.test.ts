@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { newCardId, shortCardId } from "../../../src/core/board/records.ts";
 import { isReady, readyOrder, type ReadyOrderItem } from "../../../src/core/board/ready.ts";
 import { writeBoardRecords, type BoardWrite } from "../../../src/core/board/write.ts";
@@ -27,6 +27,8 @@ import {
   writeBoard,
   writeSource,
 } from "./fixtures/projection.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 afterEach(() => {

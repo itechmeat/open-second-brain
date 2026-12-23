@@ -202,6 +202,10 @@ export interface PolicyScopeGroup {
  * group that loads no settings writer.
  */
 export interface PolicySettingReadsGroup {
+  /** Read and validate the settings of a vault; throws on a missing or invalid file. */
+  loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
+  /** The `install:` block as declared, or `undefined`; throws on settings that cannot be read. */
+  loadInstallBlockSafe: typeof import("./load.ts").loadInstallBlockSafe;
   /** Explicit-context safe integrity read. */
   loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
   /** The settings the store holds for a vault, with the source they came from. */
@@ -641,6 +645,8 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
       const loadModule = () => Promise.all([import("./load.ts"), import("./settings-source.ts")]);
       return load(loadModule, ([loadOps, source]) => {
         return {
+          loadBrainConfig: guard(loadOps.loadBrainConfig),
+          loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
           loadIntegrityConfigSafe: guard(loadOps.loadIntegrityConfigSafe),
           readBrainSettingsFromStore: guard(source.readBrainSettingsFromStore),
           readSettingsInStore: guard(loadOps.brainSettingsFromStore),

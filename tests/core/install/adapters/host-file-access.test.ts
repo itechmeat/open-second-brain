@@ -36,6 +36,7 @@ import { buildPayload } from "../../../../src/core/install/payload.ts";
 import type { ApplyOpts, InstallEnv } from "../../../../src/core/install/types.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
+import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -68,6 +69,7 @@ beforeEach(() => {
     cwd: join(root, "home"),
     env: { VAULT_AGENT_NAME: "a", VAULT_TIMEZONE: "UTC" },
     now: new Date("2026-05-20T12:00:00.000Z"),
+    loadInstallBlockSafe,
   };
   // Hosts with a command line tool of their own: absent, so the adapter
   // edits the file and no program of this machine is started.

@@ -26,13 +26,16 @@
  * log / vault helpers, never the reverse.
  */
 
-import { requirePlatformDirsEnv, type PlatformDirsEnv } from "../paths/index.ts";
+import {
+  normalizeAgentArgument,
+  remoteDenyVisibilityTokens,
+  requirePlatformDirsEnv,
+  strictestVisibility,
+  type PlatformDirsEnv,
+} from "../paths/index.ts";
 import { createHash } from "node:crypto";
 
-import { normalizeAgentArgument } from "../agent-identity.ts";
 import { sanitiseTextField } from "../redactor.ts";
-import { strictestVisibility } from "../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
 import type { FrontmatterMap } from "../types.ts";
 import { parseFrontmatter } from "../vault.ts";
 import {

@@ -35,7 +35,7 @@ import ts from "typescript";
 
 import { boardStoreWith } from "../../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { readLocal, seenFor } from "../../../src/core/board/action-writes.ts";
 import {
   BOARD_STREAM,
@@ -75,6 +75,8 @@ import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { clockForward, DAY } from "./fixtures/actions.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 

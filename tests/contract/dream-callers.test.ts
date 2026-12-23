@@ -33,7 +33,7 @@ import { openStore } from "../../src/core/store/store-open.ts";
 import { openUpkeep, type LaneTaskBuildOptions } from "../../src/core/upkeep/index.ts";
 import { TRANSPORT_REACH } from "../../src/core/graph/transport-reach.ts";
 import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
@@ -56,6 +56,8 @@ import { treeSnapshot } from "../helpers/vault-digest.ts";
 import { brainEntries, makeTwoBrains, type TwoBrains } from "../helpers/two-brains.ts";
 import { BOARD_FOLD } from "../helpers/board-topics.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 type DreamHostAtStart = LaneTaskBuildOptions["dreamHost"];
 const { currentLease, dreamPassHostAtStart, runMaintenance } = await openUpkeep().groups(

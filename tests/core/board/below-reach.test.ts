@@ -21,13 +21,15 @@ import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
 import { withBoardPass } from "../../../src/core/board/dream-step.ts";
 import { completeItem } from "../../../src/core/board/route-completion.ts";
 import { boardSessionBlock, boardSessionStore } from "../../../src/core/board/session-block.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { withPrivateWithheld } from "../../../src/core/store/caller-reach.ts";
 import type { StoreHandle } from "../../../src/core/store/store-open.ts";
 import { dreamEnv, type DreamEnv } from "./fixtures/dream.ts";
 import { ROUTE } from "./fixtures/dream-operations.ts";
 import { card, topic, treeState } from "./fixtures/projection.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const PROJECT = "app";
 

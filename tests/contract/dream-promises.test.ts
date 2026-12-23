@@ -15,7 +15,7 @@ import type { Safeguard } from "../../src/core/brain/policy/index.ts";
 import { brainDirs } from "../../src/core/brain/paths.ts";
 import { machinePlace } from "../../src/core/config.ts";
 import { openDream, type DreamOptions, type DreamRunSummary } from "../../src/core/dream/index.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { VIEW_PASS_HOST } from "../../src/core/maintenance/pulse-operations.ts";
 import { collectBetweenSteps } from "../../src/core/runtime/collect-garbage.ts";
 import { processDirsEnv } from "../../src/core/runtime/platform-dirs.ts";
@@ -40,6 +40,8 @@ import { brainEntries, makeTwoBrains } from "../helpers/two-brains.ts";
 import { changedPaths } from "../helpers/vault-digest.ts";
 import { withDeviceId } from "../helpers/device-id.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../helpers/pulse-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(60_000);
 

@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9245940 bytes
-# Maximum unpacked size: 31773554 bytes
+# Maximum packed size: 9255697 bytes
+# Maximum unpacked size: 31824811 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -123,7 +123,6 @@ skills/schema-author/SKILL.md
 src/cli/advisory-rail.ts
 src/cli/aider.ts
 src/cli/argparse.ts
-src/cli/bootstrap/index.ts
 src/cli/bootstrap/receipt.ts
 src/cli/bootstrap/run.ts
 src/cli/bootstrap/targets.ts
@@ -1266,7 +1265,7 @@ src/core/install/host-kinds.ts
 src/core/install/host-probe.ts
 src/core/install/hygiene/hardcoded-paths.ts
 src/core/install/hygiene/scan-repo.ts
-src/core/install/identity.ts
+src/core/install/index.ts
 src/core/install/init-store.ts
 src/core/install/init.ts
 src/core/install/installed-version.ts
@@ -1279,18 +1278,18 @@ src/core/install/launcher-entry-state.ts
 src/core/install/launcher-layout.ts
 src/core/install/managed-block.ts
 src/core/install/manifest.ts
+src/core/install/module.json
+src/core/install/open.ts
 src/core/install/opencode-plugin-asset.ts
 src/core/install/origin.ts
 src/core/install/ownership-measure.ts
 src/core/install/ownership.ts
-src/core/install/payload-equals.ts
 src/core/install/payload-host.ts
 src/core/install/payload.ts
 src/core/install/pretool-host-backup.ts
 src/core/install/pretool-orient.ts
 src/core/install/registry.ts
 src/core/install/rules-block.ts
-src/core/install/semver.ts
 src/core/install/session-paths.ts
 src/core/install/settings.ts
 src/core/install/types.ts
@@ -1392,7 +1391,9 @@ src/core/project-history/git/ingest.ts
 src/core/project-history/git/reader.ts
 src/core/project-history/git/repo-root.ts
 src/core/project-history/git/store.ts
+src/core/project-history/index.ts
 src/core/project-history/note-history.ts
+src/core/project-history/open.ts
 src/core/project-history/partner/codegraph-health.ts
 src/core/project-history/partner/codegraph-report.ts
 src/core/project-history/partner/codegraph.ts
@@ -1818,6 +1819,7 @@ src/core/serving/http.ts
 src/core/serving/index.ts
 src/core/serving/json-rpc.ts
 src/core/serving/load-transports.ts
+src/core/serving/module.json
 src/core/serving/scopes.ts
 src/core/serving/serving-types.ts
 src/core/serving/shared-socket.ts

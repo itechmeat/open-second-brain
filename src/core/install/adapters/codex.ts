@@ -65,11 +65,13 @@ import {
   probeRefutes,
   HOST_PROBE_RESULT,
 } from "../host-probe.ts";
-import { payloadWithRuntimeIdentity } from "../identity.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
-import { expectedPayloadFromEnv } from "../payload-equals.ts";
-import { payloadForHost } from "../payload-host.ts";
+import {
+  expectedPayloadFromEnv,
+  payloadForHost,
+  payloadWithRuntimeIdentity,
+} from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import {
   InstallError,

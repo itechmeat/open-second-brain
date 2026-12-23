@@ -71,11 +71,13 @@ import {
   validateIsoDate,
   BRAIN_PLEDGES_REL,
 } from "../brain/paths.ts";
-import { strictestVisibilityOf } from "../graph/visibility.ts";
-import { remoteDenyVisibilityTokens } from "../graph/privacy-markers.ts";
+import {
+  remoteDenyVisibilityTokens,
+  strictestVisibilityOf,
+  withConfigFile,
+} from "../paths/index.ts";
 import { PROMISED_TO_RELATION } from "../graph/relation-vocab.ts";
 import { isoDate, isoSecond } from "../brain/time.ts";
-import { withConfigFile } from "../paths/index.ts";
 import {
   normalizeForQuoteComparison,
   quoteHaystack,

@@ -17,7 +17,7 @@ import { chmodSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { runBoardAction } from "../../../src/core/board/actions.ts";
 import { readBoardFold, type BoardRead } from "../../../src/core/board/read.ts";
 import { newCardId } from "../../../src/core/board/records.ts";
@@ -35,6 +35,8 @@ import { humanContext } from "./fixtures/actions.ts";
 import { topic } from "./fixtures/projection.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: StoreEnv | undefined;
 afterEach(() => {

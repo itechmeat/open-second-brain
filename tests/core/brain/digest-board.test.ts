@@ -1,6 +1,6 @@
 import { TEST_DREAM } from "../../helpers/board-dream.ts";
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { testPlace } from "../../helpers/dream-place.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
 /**
@@ -30,6 +30,8 @@ import { card, writeSource } from "../board/fixtures/projection.ts";
 import { verbOutput } from "./fixtures/board-briefs.ts";
 import { storePagesIn } from "../../../src/core/rules/memory-pages.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 const savedSnapshots = process.env["OPEN_SECOND_BRAIN_REPORT_SNAPSHOTS"];

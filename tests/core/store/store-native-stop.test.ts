@@ -19,7 +19,7 @@ import { boardDreamPassStep } from "../../../src/core/board/dream-step.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import { resetFreezeMarkerCache } from "../../../src/core/brain/freeze-marker.ts";
 import { assertVaultIdentityForWrite } from "../../../src/core/brain/vault-identity.ts";
-import { bootstrapBrain } from "../../../src/core/install/init.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../../src/core/migration-gate.ts";
 import { openPulse, type PulseCaller } from "../../../src/core/pulse/index.ts";
 import { readBackoffs } from "../../../src/core/repairs/local-state.ts";
@@ -50,6 +50,7 @@ import { makeStoreEnv, type StoreEnv } from "./fixtures/store-env.ts";
 import { PULSE_VIEW_OPERATIONS } from "../../helpers/pulse-operations.ts";
 
 const { adoptPulseGroup, movePulseItem, pulseWrite } = await openPulse().groups("call", "owner");
+const { bootstrapBrain } = await openInstall().brain();
 const { classifyRules } = await openRules().groups("subjects");
 const { tombstone } = await openRules().lifecycle();
 

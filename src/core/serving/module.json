@@ -1,0 +1,59 @@
+{
+  "layer": "host",
+  "tier": 1,
+  "allow": ["core/brain/secrets", "core/paths", "core/pulse", "core/rules", "core/text"],
+  "exceptions": [
+    {
+      "imports": "core/config.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/delivery/agent-context/session-identity.ts",
+      "until": "core/delivery claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/graph/transport-reach.ts",
+      "until": "core/graph claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/maintenance/pulse-operations.ts",
+      "until": "core/maintenance claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/origin-channel.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pages/pulse/watch-unit.ts",
+      "until": "core/pages claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pages/pulse/watch.ts",
+      "until": "core/pages claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/pages/pulse/web-settings.ts",
+      "until": "core/pages claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/connection-context.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/host-facts.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/owner-acl.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/platform-dirs.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    },
+    {
+      "imports": "core/runtime/session-only-env.ts",
+      "until": "core/runtime claims this file and the import uses its door"
+    }
+  ]
+}

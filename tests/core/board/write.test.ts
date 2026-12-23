@@ -17,7 +17,7 @@ import { join, relative } from "node:path";
 import ts from "typescript";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   BOARD_STREAM,
@@ -42,6 +42,8 @@ import { CHMOD_CANNOT_DENY } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
 import { evidenceEntry } from "./fixtures/records.ts";
 import { BOARD_FOLD } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 

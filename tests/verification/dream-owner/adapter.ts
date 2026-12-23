@@ -29,6 +29,7 @@ import { openPolicy } from "../../../src/core/brain/policy/index.ts";
 import { machinePlace } from "../../../src/core/config.ts";
 import { openDream, type DreamOptions } from "../../../src/core/dream/index.ts";
 import { VIEW_PASS_HOST } from "../../../src/core/maintenance/pulse-operations.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import { collectBetweenSteps } from "../../../src/core/runtime/collect-garbage.ts";
 import {
   DREAM_OWNER_STATE_DIR,
@@ -47,6 +48,8 @@ import { loadedBoardPageStep } from "../../helpers/board-page-step.ts";
 import { TEST_BOARD } from "../../helpers/board-dream.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { VIEW_BOARD, VIEW_PULSE } from "../../helpers/pulse-operations.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 const door = await openDream().groups("owner", "creation", "pass", "operations", "replayStatus");
 const operations = await door.loadDreamOperations();

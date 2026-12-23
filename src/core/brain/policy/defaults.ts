@@ -9,7 +9,7 @@
  */
 
 import type { BrainConfig } from "../types.ts";
-import { UNCONFIRMED_WINDOW_DAYS_DEFAULT } from "../../paths/index.ts";
+import { BRAIN_CONFIG_SCHEMA_VERSION, UNCONFIRMED_WINDOW_DAYS_DEFAULT } from "../../paths/index.ts";
 // Imported from `defaults.ts` (not from `vault-scope/index.ts`) to
 // break the module-init cycle: the resolver lives in `index.ts` and
 // itself imports `loadBrainConfig` from this file. See the
@@ -36,7 +36,7 @@ export const DERIVED_STORE_MAX_BYTES_DEFAULT = 256 * 1024 * 1024;
  * throws).
  */
 export const DEFAULT_BRAIN_CONFIG: BrainConfig = Object.freeze({
-  schema_version: 1,
+  schema_version: BRAIN_CONFIG_SCHEMA_VERSION,
   primary_agent: null,
   dream: Object.freeze({
     candidate_threshold: 3,

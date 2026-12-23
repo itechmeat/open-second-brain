@@ -77,6 +77,13 @@ describe("creation claims the dream owner", () => {
     expect(owner()).toMatchObject({ device: "dev-a", agent: "codex" });
   });
 
+  test("o2b brain init that creates the brain claims", async () => {
+    writeFileSync(configPath, "agent_name: claude\n");
+    const r = await cli("dev-a", ["brain", "init"]);
+    expect(r.returncode).toBe(0);
+    expect(owner()).toMatchObject({ device: "dev-a", agent: "claude" });
+  });
+
   test("creating with no agent name claims nothing and prints how to choose", async () => {
     const r = await cli("dev-a", ["init"]);
     expect(r.returncode).toBe(0);

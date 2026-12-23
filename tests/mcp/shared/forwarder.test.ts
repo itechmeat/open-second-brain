@@ -185,8 +185,9 @@ interface Session {
 }
 
 function runDir(): { run: string; env: Record<string, string | undefined> } {
-  const run = join(mkTemp("o2b-forward-run-"), "run");
-  mkdirSync(run);
+  // Short enough that `$XDG_RUNTIME_DIR/open-second-brain/s-<16 hex>.sock`
+  // stays within the Unix socket path limit when the test temp root is deep.
+  const run = mkTemp("o2b-fwd-");
   chmodSync(run, 0o700);
   runDirs.push(run);
   return {
@@ -455,6 +456,30 @@ describe.skipIf(!canRun)("forwarder", () => {
     { timeout: 60_000 },
   );
 
+  // Linux alone lets a program start with an environment this large.
+  test.skipIf(process.platform !== "linux")(
+    "an environment too large for the hello falls back to a server of the session's own at once",
+    async () => {
+      const { env } = runDir();
+      const large = Object.fromEntries(
+        Array.from({ length: 17 }, (_, i) => [`O2B_TEST_LARGE_${i}`, "x".repeat(100_000)]),
+      );
+      const startBudgetMs = 30_000;
+      const session = startSession({
+        ...env,
+        ...large,
+        O2B_FORWARD_START_MS: String(startBudgetMs),
+      });
+      session.send(INIT);
+      // Answered inside the start budget, so the hello was not tried again until it ran out.
+      const init = await session.answer(1, startBudgetMs / 2);
+      expect(init["result"]).toBeDefined();
+      expect(await session.end()).toBe(0);
+      expect(await session.stderr()).toContain("did not answer the hello");
+    },
+    { timeout: 60_000 },
+  );
+
   test(
     "after the shared process is drained the session reconnects and its initialize is replayed",
     async () => {
@@ -707,6 +732,67 @@ describe.skipIf(!canRun)("forwarder", () => {
     },
     { timeout: 60_000 },
   );
+
+  // The kernel closes a killed process's connections one by one, so its
+  // listening socket can take one more connection after the session's own
+  // broke. The stand-in does the same: it hangs up on that hello, and
+  // nothing listens afterwards.
+  for (const during of [true, false]) {
+    const who = during ? "a session that reconnects" : "a new session";
+    test(
+      `a process that ends while it takes the hello of ${who}: the session gets the next shared process`,
+      async () => {
+        const { run, env } = runDir();
+        const socket = socketOf(env);
+        mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
+        chmodSync(dirname(socket), 0o700);
+        const connections: Socket[] = [];
+        const dying = createServer((conn) => {
+          connections.push(conn);
+          conn.on("error", () => {});
+          if (connections.length > (during ? 1 : 0)) {
+            // The last connection it takes: no answer, and no listener.
+            conn.once("data", () => {
+              dying.close();
+              conn.destroy();
+            });
+            return;
+          }
+          conn.on("data", (chunk: Buffer) => {
+            for (const line of chunk.toString("utf8").split("\n").filter(Boolean)) {
+              const id = /"id":(\d+)/.exec(line)?.[1];
+              if (line.includes('"o2b_hello"')) conn.write('{"o2b_welcome":1}\n');
+              else if (id !== undefined) conn.write(`{"jsonrpc":"2.0","id":${id},"result":{}}\n`);
+            }
+          });
+        });
+        await new Promise<void>((ready) => dying.listen(socket, () => ready()));
+        try {
+          const session = startSession(env);
+          session.send(INIT);
+          if (during) {
+            await session.answer(1);
+            connections[0]!.end();
+          }
+          session.send(INITED);
+          // Sent once the stand-in is gone: the next server answers it.
+          expect(await waitFor(() => connections.length === (during ? 2 : 1), 5000)).toBe(true);
+          session.send({ jsonrpc: "2.0", id: 3, method: "tools/list" });
+          const list = await session.answer(3, 20_000);
+          expect(((list["result"] as { tools: unknown[] }).tools ?? []).length).toBeGreaterThan(0);
+          const pid = Number((await statusOf(socket))?.["pid"]);
+          expect(pid).toBeGreaterThan(0);
+          if (process.platform === "linux") expect(sharedPidsUnder(run)).toEqual([pid]);
+          expect(await session.end()).toBe(0);
+          expect(await session.stderr()).toBe("");
+        } finally {
+          for (const conn of connections) conn.destroy();
+          dying.close();
+        }
+      },
+      { timeout: 60_000 },
+    );
+  }
 
   test(
     "after a break, only unanswered requests get an error, and every line the session reads is JSON",

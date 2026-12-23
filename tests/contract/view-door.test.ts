@@ -91,8 +91,6 @@ const RECORDED_EDGES: Readonly<Record<string, string>> = {
     "open since 2026-12: `o2b store init` has room for one file and the door needs two",
   "src/core/brain/doctor/view-writer-check.ts -> src/core/view/constants.ts":
     "the doctor module is declared",
-  "src/core/install/init-store.ts -> src/core/view/writer.ts":
-    "open since 2026-12: store creation is synchronous and has room for one file",
   "src/mcp/resources-topic-readers.ts -> src/core/view/topic-show.ts":
     "open since 2026-12: a reader of resources is synchronous",
 };

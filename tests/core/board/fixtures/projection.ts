@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "nod
 import { dirname, join, relative } from "node:path";
 
 import { OWN_STORE } from "../../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../../src/core/install/index.ts";
 import { BOARD_STREAM } from "../../../../src/core/board/constants.ts";
 import {
   buildBoard,
@@ -29,6 +29,8 @@ import type { StoreRecord } from "../../../../src/core/store/envelope.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
 import { runTopicAction } from "../../../../src/core/topics/actions.ts";
 import { evidenceEntry } from "./records.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 /** The read's clock: 2026-06-19 12:00 UTC. */
 export const NOW = new Date("2026-06-19T12:00:00Z");

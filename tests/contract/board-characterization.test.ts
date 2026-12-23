@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import { boardStoreWith } from "../../src/core/maintenance/board-store.ts";
 import { OWN_STORE } from "../helpers/own-store.ts";
-import { BOARD_HOST } from "../../src/core/install/board-host.ts";
+import { openInstall } from "../../src/core/install/index.ts";
 import { runBoardAction } from "../../src/core/board/actions.ts";
 import { completeItem } from "../../src/core/board/route-completion.ts";
 import { withPrivateWithheld } from "../../src/core/store/caller-reach.ts";
@@ -38,6 +38,8 @@ import {
 } from "../core/board/fixtures/projection.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 const mkTemp = tempDirs();

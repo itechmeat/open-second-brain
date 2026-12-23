@@ -10,6 +10,7 @@ import type {
   VerifyResult,
 } from "../../../src/core/install/types.ts";
 import type { InstallTargetId } from "../../../src/core/runtime/host-facts.ts";
+import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
 function makeFakeAdapter(target: InstallTargetId): InstallAdapter {
   return {
@@ -55,6 +56,7 @@ function makeEnv(): InstallEnv {
     cwd: "/tmp/c",
     env: {},
     now: new Date("2026-05-20T00:00:00.000Z"),
+    loadInstallBlockSafe,
   };
 }
 

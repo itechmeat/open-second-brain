@@ -27,6 +27,7 @@
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/registry.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/session-files.ts"}
 {"rule":"D1","file":"src/core/brain/export-transcripts.ts","target":"src/core/brain/sessions/types.ts"}
+{"rule":"D1","file":"src/core/brain/gitignore-guard.ts","target":"src/core/install/managed-block.ts"}
 {"rule":"D1","file":"src/core/brain/idea-discovery.ts","target":"src/core/rules/memory-pages.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/config-exports.ts"}
 {"rule":"D1","file":"src/core/brain/import-claude-memory.ts","target":"src/core/brain/policy/defaults.ts"}

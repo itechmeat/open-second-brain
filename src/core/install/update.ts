@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 
+import { MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
 import { buildPayload } from "./payload.ts";
 import { payloadAsWritten } from "./payload-host.ts";
@@ -104,6 +105,7 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
     try {
       currentHash = computePayloadHash(payloadAsWritten(adapter.target, payload, env));
     } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
       results.push({
         target: adapter.target,
         status: "error",

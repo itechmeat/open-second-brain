@@ -16,7 +16,7 @@ import { chmodSync, cpSync, readdirSync, readFileSync, writeFileSync } from "nod
 import { join } from "node:path";
 
 import { OWN_STORE } from "../../helpers/own-store.ts";
-import { BOARD_HOST } from "../../../src/core/install/board-host.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
 import * as expire from "../../../src/core/board/expire.ts";
 import {
   BOARD_STEP_FAILED,
@@ -44,6 +44,8 @@ import {
 import { writeClaudeTranscript } from "./fixtures/intake.ts";
 import { card, pledge, writeSource } from "./fixtures/projection.ts";
 import { BOARD_FOLD, BOARD_TOPICS } from "../../helpers/board-topics.ts";
+
+const { BOARD_HOST } = await openInstall().boardHost();
 
 let env: DreamEnv | undefined;
 const restores: Array<() => void> = [];
