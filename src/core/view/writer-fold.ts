@@ -5,7 +5,7 @@
  * exports by name, and gives the pulse board the device its records name.
  */
 
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import { foldViewWriter } from "../topics/writer-state.ts";
 
 export { foldViewWriter, pendingTarget, VIEW_WRITER_KINDS } from "../topics/writer-state.ts";

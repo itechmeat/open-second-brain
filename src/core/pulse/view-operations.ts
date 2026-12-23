@@ -7,7 +7,7 @@
  */
 
 import { MissingOperationError } from "../paths/index.ts";
-import type { StoreRecord } from "../store/envelope.ts";
+import type { StoreRecord } from "../store-engine/index.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { PulseHostFacts } from "./host-facts.ts";
 import type { OutdatedServerCount, PulseSnapshot } from "./types.ts";
