@@ -86,7 +86,7 @@ import { assertIntakePlanAtReach } from "../../../../src/core/sources/intake/int
 import { auditStaleDependencies } from "../../../../src/core/upkeep/stale-dependency.ts";
 import { DECLARED_SKILL_PROPOSALS } from "../../../../src/core/surface/skill-proposals.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
-import { hygieneGate } from "../../../helpers/upkeep-ports.ts";
+import { hygieneGate, recompileOperations } from "../../../helpers/upkeep-ports.ts";
 
 const { routeExtractedFacts } = await openClaims().groups("extraction");
 
@@ -557,6 +557,7 @@ const ENTRIES: ReadonlyArray<Entry> = [
         { selected: [] } as never,
         {
           snapshotGate: hygieneGate(defaultConfigPath()),
+          ...recompileOperations,
           policy,
           resolveDeviceId: () => "fixture-device",
         } as never,
@@ -712,6 +713,7 @@ test("the application of a hygiene plan names the missing list of merge operatio
     { selected: [] } as never,
     {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: without("MERGE_POLICY_MEMBERS"),
       resolveDeviceId: () => "fixture-device",
     } as never,

@@ -37,22 +37,7 @@ import {
 import { lanePlaceOf } from "../store/lane-paths.ts";
 import { BRAIN_ROOT_REL } from "./path-constants.ts";
 import type { DestructiveSnapshotGate } from "./types.ts";
-
-export type RecompileEntryKind = "rederive-handoff" | "rederive-active" | "cleanup" | "manual";
-
-export interface RecompileEntry {
-  readonly kind: RecompileEntryKind;
-  readonly page: string;
-  /** Transcript path for `rederive-handoff` entries. */
-  readonly transcript?: string;
-  readonly session_id?: string;
-  /** Why the page landed in this bucket. */
-  readonly reason: string;
-}
-
-export interface RecompilePlan {
-  readonly entries: ReadonlyArray<RecompileEntry>;
-}
+import type { RecompileEntry, RecompilePlan, RecompileResult } from "../upkeep/index.ts";
 
 export interface ExecuteRecompileOptions {
   /** The policy operations the module reads from its caller. */
@@ -62,14 +47,6 @@ export interface ExecuteRecompileOptions {
   readonly now: Date;
   /** The machine config path host or entry code resolved. */
   readonly configPath: string;
-}
-
-export interface RecompileResult {
-  readonly dry_run: boolean;
-  readonly rederived: ReadonlyArray<string>;
-  readonly archived: ReadonlyArray<string>;
-  readonly manual: ReadonlyArray<string>;
-  readonly errors: ReadonlyArray<{ page: string; message: string }>;
 }
 
 function resolveSource(vault: string, source: string): string {

@@ -12,6 +12,7 @@ import { openRules } from "../../src/core/rules/index.ts";
 import { openUpkeep } from "../../src/core/upkeep/index.ts";
 import { oneRecoveryPointGate } from "../../src/core/snapshots/snapshot-gate.ts";
 import type { DestructiveSnapshotGate } from "../../src/core/brain/types.ts";
+import { archivePage, executeRecompile, planRecompile } from "../../src/core/brain/recompile.ts";
 import { runHygieneScan } from "../../src/core/upkeep/hygiene/scan.ts";
 import type { SnapshotHygieneScan } from "../../src/core/brain/temporal/operator-snapshot.ts";
 import { openPolicy } from "../../src/core/brain/policy/index.ts";
@@ -43,6 +44,7 @@ import type {
   HygieneScanPort,
   LaneSettingsPort,
   PayloadReferencesPort,
+  RecompilePort,
   RelinkAnchorsPort,
   StorageGatePort,
   StorageReportPort,
@@ -87,6 +89,9 @@ export const resolveConflict = runJsonCommandBridge;
 /** The hygiene scan of an operator snapshot. */
 export const snapshotHygieneScan: SnapshotHygieneScan = (vault, options) =>
   runHygieneScan(vault, { ...options, operations: hygieneScanPort });
+
+/** The recompile operations the entry files hand to a hygiene apply. */
+export const recompileOperations: RecompilePort = { archivePage, executeRecompile, planRecompile };
 
 /** The recovery point gate of a run with this configuration. */
 export function hygieneGate(configPath: string): DestructiveSnapshotGate {

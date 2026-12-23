@@ -128,7 +128,12 @@ import { refuseDocumentDeny } from "../../../src/core/rules/write-disposition.ts
 import { governWritePath, writeSharedSettingEntries } from "../../helpers/policy-capabilities.ts";
 import { testPortabilityPolicy } from "../../helpers/portability-policy.ts";
 import { stampReads, searchOperations } from "../../helpers/search-ports.ts";
-import { hygieneGate, machinePlaces, settingsPort } from "../../helpers/upkeep-ports.ts";
+import {
+  hygieneGate,
+  recompileOperations,
+  machinePlaces,
+  settingsPort,
+} from "../../helpers/upkeep-ports.ts";
 
 // The deny consult and the host reads the schema command supplies (`SchemaMutationHost`).
 const SCHEMA_MUTATION_HOST = {
@@ -879,6 +884,7 @@ describe("the guard fires on Brain write paths", () => {
       write: async (v) => {
         await applyHygienePlan(v, archivePlan(guardPagePath(v)), {
           snapshotGate: hygieneGate(defaultConfigPath()),
+          ...recompileOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,

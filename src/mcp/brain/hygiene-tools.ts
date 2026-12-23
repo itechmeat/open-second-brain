@@ -62,7 +62,7 @@ import type {
 import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
 import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
-import { executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
+import { archivePage, executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
 import type {
   LinkRatchetMeasurement,
   LinkRatchetUnmeasurableReason,
@@ -393,6 +393,7 @@ async function toolBrainHygiene(
                   entry,
                   ctx.configPath ?? defaultConfigPath(),
                   policy,
+                  planRecompile,
                 );
                 return true;
               } catch (err) {
@@ -539,6 +540,9 @@ async function toolBrainHygiene(
     snapshotGate: oneRecoveryPointGate(() => ({
       configPath: ctx.configPath ?? defaultConfigPath(),
     })),
+    archivePage,
+    executeRecompile,
+    planRecompile,
     dryRun,
     platformDirsEnv: processDirsEnv(),
     warn: permissionWarningSinkFor(contextVault(ctx), ctx.configPath),

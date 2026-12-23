@@ -33,7 +33,14 @@ export type {
   UpkeepWatchdogGroup,
 } from "./open.ts";
 export type { ArchiveStampAudit } from "./hygiene/detectors/capture-scope.ts";
-export type { HygieneFinding, HygieneScanReport, HygieneSeverity } from "./hygiene/types.ts";
+export type {
+  HygieneFinding,
+  HygieneScanReport,
+  HygieneSeverity,
+  RecompileEntry,
+  RecompilePlan,
+  RecompileResult,
+} from "./hygiene/types.ts";
 export type { StaleDependencyRow } from "./hygiene/stale-dependency-join.ts";
 export type { ActionInputs } from "./maintenance/action-scorer.ts";
 export type { MaintenanceCollectPolicy } from "./maintenance/collect.ts";

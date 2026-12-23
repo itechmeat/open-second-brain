@@ -102,3 +102,31 @@ export interface HygieneScanReport {
     readonly limit: number;
   };
 }
+
+/** What the refresh of a stale derived page does with it. */
+export type RecompileEntryKind = "rederive-handoff" | "rederive-active" | "cleanup" | "manual";
+
+/** One page of a recompile plan. */
+export interface RecompileEntry {
+  readonly kind: RecompileEntryKind;
+  readonly page: string;
+  /** Transcript path for `rederive-handoff` entries. */
+  readonly transcript?: string;
+  readonly session_id?: string;
+  /** Why the page landed in this bucket. */
+  readonly reason: string;
+}
+
+/** The pages a recompile would touch, before anything runs. */
+export interface RecompilePlan {
+  readonly entries: ReadonlyArray<RecompileEntry>;
+}
+
+/** What a run of a recompile plan did, page by page. */
+export interface RecompileResult {
+  readonly dry_run: boolean;
+  readonly rederived: ReadonlyArray<string>;
+  readonly archived: ReadonlyArray<string>;
+  readonly manual: ReadonlyArray<string>;
+  readonly errors: ReadonlyArray<{ page: string; message: string }>;
+}

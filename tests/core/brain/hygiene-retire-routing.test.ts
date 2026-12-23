@@ -37,7 +37,7 @@ import {
   type WriteSubject,
 } from "../../../src/core/rules/write-disposition.ts";
 import { resolveDeviceId } from "../../../src/core/config.ts";
-import { hygieneScanPort, hygieneGate } from "../../helpers/upkeep-ports.ts";
+import { hygieneScanPort, hygieneGate, recompileOperations } from "../../helpers/upkeep-ports.ts";
 
 let vault: string;
 let savedAgentName: string | undefined;
@@ -169,6 +169,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -221,6 +222,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -257,6 +259,7 @@ describe("applyHygienePlan dispatches retire to the retirement core", () => {
 
     const result = await applyHygienePlan(vault, plan, {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -315,6 +318,7 @@ describe("the retire deny consult answers for the credential subject", () => {
 
     const result = await applyHygienePlan(vault, planFor(finding), {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,
@@ -357,6 +361,7 @@ describe("the retire deny consult answers for the credential subject", () => {
 
     const result = await applyHygienePlan(vault, planFor(finding), {
       snapshotGate: hygieneGate(defaultConfigPath()),
+      ...recompileOperations,
       policy: testRulePolicy,
       platformDirsEnv: processDirsEnv(),
       resolveDeviceId,

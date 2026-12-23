@@ -73,6 +73,7 @@ import { changedPaths, treeEntries } from "../../helpers/vault-digest.ts";
 import {
   hygieneScanPort,
   hygieneGate,
+  recompileOperations,
   healthBaselinePort,
   laneRunPlaces,
   machinePlaces,
@@ -436,6 +437,7 @@ const CONTENT_WRITERS: ReadonlyArray<ContentWriter> = [
         ),
         {
           snapshotGate: hygieneGate(defaultConfigPath()),
+          ...recompileOperations,
           policy: testRulePolicy,
           platformDirsEnv: processDirsEnv(),
           resolveDeviceId,

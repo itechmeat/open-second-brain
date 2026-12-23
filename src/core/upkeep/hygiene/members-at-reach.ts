@@ -32,10 +32,9 @@ import { privateWithheld, withPrivateShown } from "../../store/caller-reach.ts";
 import { lanePagesInStore } from "../../store/lane-entry-store.ts";
 import { laneFoldIncomplete, wholeLaneStoreFold } from "../../store/lane-fold-cache.ts";
 import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../store/lane-reach-guard.ts";
-import { planRecompile, type RecompileEntry } from "../../brain/recompile.ts";
 import { detectDocumentDedup } from "./detectors/document-dedup.ts";
-import type { HygieneFinding } from "./types.ts";
-import type { HygieneMembersPort } from "../ports.ts";
+import type { HygieneFinding, RecompileEntry } from "./types.ts";
+import type { HygieneMembersPort, RecompilePort } from "../ports.ts";
 import { MissingOperationError, requirePolicyOperations } from "../../paths/index.ts";
 
 /** What the counting pass of a retirement reads from its caller. */
@@ -45,6 +44,9 @@ type RetargetCountPolicy = WikilinkRetargetPolicy & Pick<NotesRetargetGroup, "re
 type ActionPolicy = import("../../brain/policy/index.ts").RulePolicyPort &
   RetargetCountPolicy &
   HygieneMembersPort;
+
+/** The plan of a recompile over the whole fold, from the caller. */
+type PlanRecompile = RecompilePort["planRecompile"];
 
 /** What one action acts on: lane pages (absolute paths) and preference slugs. */
 interface ActionMembers {
@@ -92,6 +94,7 @@ function recompileMembers(
   configPath: string,
   page: string | undefined,
   policy: import("../../brain/policy/index.ts").RulePolicyPort,
+  planRecompile: PlanRecompile,
 ): ActionMembers {
   if (page === undefined) return NONE;
   const entries = planRecompile(vault, { configPath, policy }).entries.filter(
@@ -150,6 +153,7 @@ function findingMembers(
   finding: HygieneFinding,
   configPath: string,
   policy: ActionPolicy,
+  planRecompile: PlanRecompile,
 ): ActionMembers {
   switch (finding.proposed_action) {
     case "merge":
@@ -160,7 +164,7 @@ function findingMembers(
     case "supersede":
       return supersedeMembers(vault, finding, policy);
     case "recompile":
-      return recompileMembers(vault, configPath, finding.targets[0], policy);
+      return recompileMembers(vault, configPath, finding.targets[0], policy, planRecompile);
     case "archive":
     case "forget":
       return { pages: finding.targets.slice(0, 1), preferences: [] };
@@ -205,10 +209,11 @@ export function assertHygieneActionAtReach(
   finding: HygieneFinding,
   configPath: string,
   policy: ActionPolicy,
+  planRecompile: PlanRecompile,
 ): void {
   assertMembersAtReach(
     vault,
-    () => findingMembers(vault, finding, configPath, policy),
+    () => findingMembers(vault, finding, configPath, policy, planRecompile),
     configPath,
     policy,
   );
@@ -225,11 +230,13 @@ export function assertRecompileEntryAtReach(
   configPath: string,
   policy: import("../../brain/policy/index.ts").RulePolicyPort &
     Pick<HygieneMembersPort, "storePreferenceEntry">,
+  planRecompile: PlanRecompile,
 ): void {
   requirePolicyOperations(policy, ["storePreferenceEntry"], "assertRecompileEntryAtReach");
+  requirePolicyOperations({ planRecompile }, ["planRecompile"], "assertRecompileEntryAtReach");
   assertMembersAtReach(
     vault,
-    () => recompileMembers(vault, configPath, entry.page, policy),
+    () => recompileMembers(vault, configPath, entry.page, policy, planRecompile),
     configPath,
     policy,
   );
