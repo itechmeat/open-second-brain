@@ -352,6 +352,25 @@ test("in files, the last of several retirements decides whether the owner reject
   expect(restore(rows).restored).toEqual(["pref-tea"]);
 });
 
+test("in files, the numbered page of a rule's second retirement is not one of the rule with that number", () => {
+  brain("files");
+  confirm("human");
+  const rows = rowsOf().map((row) => ({ ...row, id: "pref-tea-2" }));
+  retire("agent", "stale-no-evidence");
+  confirm("human");
+  moveToRetired(env.vault, preferencePath(env.vault, "tea"), "user-rejected", {
+    now: new Date(),
+    retired_by: "[[log]]",
+    keepRetired: true,
+  });
+  expect(readFileSync(retiredPath(env.vault, "tea-2"), "utf8")).toContain("pref-tea");
+
+  expect(restore(rows).restored).toEqual(["pref-tea-2"]);
+  expect(restore(rows.map((row) => ({ ...row, id: "pref-tea" }))).failed).toMatchObject([
+    { id: "pref-tea", reason: "rule_retired_by_owner" },
+  ]);
+});
+
 describe("in the store, a trusted restore of a rule an agent recorded", () => {
   /** The rule `authority` recorded, exported, and then as `after` leaves it. */
   function restored(authority: Authority, after: () => void = () => {}) {
@@ -694,10 +713,10 @@ describe("in the store, a rule the owner forgot", () => {
     expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
   });
 
-  test("stays forgotten under an id with a space around it", () => {
+  test.each(["pref-tea ", "pref- tea"])("stays forgotten under the id '%s'", (id) => {
     brain("store");
     confirm("human");
-    const rows = rowsOf().map((row) => ({ ...row, id: `${row["id"]} ` }));
+    const rows = rowsOf().map((row) => ({ ...row, id }));
     forget("human");
     const result = restore(rows, false);
     expect(result.restored).toEqual([]);

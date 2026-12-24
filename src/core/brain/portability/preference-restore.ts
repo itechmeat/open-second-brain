@@ -539,7 +539,7 @@ function readSlug(row: Record<string, unknown>): string {
     throw new RowShapeError(PREFERENCE_RESTORE_FAILURE.malformedRow, "id");
   }
   refuseRedactedIdentity(id, "id");
-  return id.slice(PREFERENCE_ID_PREFIX.length);
+  return id.slice(PREFERENCE_ID_PREFIX.length).trim();
 }
 
 /** The trial window a row will be written with, and where it came from. */

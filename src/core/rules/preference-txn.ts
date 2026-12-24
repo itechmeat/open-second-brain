@@ -560,7 +560,9 @@ function retiredByOwner(vault: string | null, slug: string, configPath: string):
   }
   // A slug retired more than once has a page per retirement
   // (`ret-<slug>.md`, `ret-<slug>-2.md`, ...), each naming the rule's id
-  // as an alias; the first may be older than the alias.
+  // as an alias; the first may be older than the alias. `ret-tea-2.md` can
+  // be that page of `tea-2` or the second one of `tea`, which its alias says.
+  const numbered = `pref-${slug.replace(/-\d+$/u, "")}`;
   const first = retiredPathOf(vault, slug);
   const folder = dirname(first);
   if (!existsSync(folder)) return false;
@@ -569,8 +571,10 @@ function retiredByOwner(vault: string | null, slug: string, configPath: string):
     const path = join(folder, name);
     if (path !== first && !isLaterRetirement(name, slug)) continue;
     const [meta] = parseFrontmatter(path);
-    const aliases = meta["aliases"];
-    if (path !== first && !(Array.isArray(aliases) && aliases.includes(`pref-${slug}`))) continue;
+    const aliases = Array.isArray(meta["aliases"]) ? meta["aliases"] : [];
+    if (!aliases.includes(`pref-${slug}`) && (path !== first || aliases.includes(numbered))) {
+      continue;
+    }
     const at = Date.parse(String(meta["retired_at"]));
     if (Number.isFinite(at) ? at >= last.at : last.reason === null) {
       last = {
