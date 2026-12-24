@@ -7,7 +7,7 @@
  * takes the folder's.
  */
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -238,10 +238,34 @@ describe("the commands", () => {
     });
   });
 
-  test("a handoff made by the command is stamped with the log it came from", async () => {
-    const log = transcript(repo);
-    const page = await run(["handoff", log], root);
-    expect(fieldsOf(page["path"] as string)["source_paths"]).toEqual([log]);
+  test("a handoff made by the command outlives the log it came from", async () => {
+    const log = transcript(repo, "exported-log.jsonl");
+    const { path } = await run(["handoff", log], root);
+    rmSync(log);
+    await run(["refresh", "--stale"], root);
+    expect(existsSync(path as string)).toBe(true);
+  });
+
+  test("where the log names no folder, the one the command runs in fills an empty place and replaces none", async () => {
+    const log = join(import.meta.dir, "..", "..", "fixtures", "sessions", "grok-minimal.jsonl");
+    const plain = join(root, "plain");
+    mkdirSync(plain);
+    const place = async (cwd: string): Promise<Record<string, unknown>> => {
+      const fields = fieldsOf((await run(["handoff", log], cwd))["path"] as string);
+      return Object.fromEntries(
+        Object.entries(fields).filter(([key]) => /^(?:project|workspace_.*)$/.test(key)),
+      );
+    };
+    expect(await place(plain)).toEqual({});
+    const filled = await place(repo);
+    expect(filled).toMatchObject({
+      project: "app-one",
+      workspace_repository: RECORDED.repository,
+      workspace_commit: git(repo, "rev-parse", "HEAD"),
+    });
+    commit(repo, "second");
+    expect(await place(repo)).toEqual(filled);
+    expect(await place(plain)).toEqual(filled);
   });
 
   test("the folder of an OpenCode log is the one it names", async () => {

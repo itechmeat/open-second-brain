@@ -60,7 +60,7 @@ Where the block of a session start shows a digest or a handoff that records its 
 
 ### Requirement: A handoff names its session and its project
 
-`o2b brain handoff` SHALL store the session id the transcript names, unless the caller gives one. For a transcript that names none, and for the log of a subagent, which names its parent's session, it SHALL store the name of the file without its extension. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder.
+`o2b brain handoff` SHALL store the session id the transcript names, unless the caller gives one. For a transcript that names none, and for the log of a subagent, which names its parent's session, it SHALL store the name of the file without its extension. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder. Where the transcript names no folder, the project and the checkout of the folder the command runs in SHALL fill a page that holds neither, and SHALL replace nothing a page holds.
 
 #### Scenario: A handoff written from a transcript file
 - **WHEN** a handoff is written from a transcript that names session `s-1`
@@ -69,3 +69,7 @@ Where the block of a session start shows a digest or a handoff that records its 
 #### Scenario: A session that ended a second time outside a repository
 - **WHEN** a session leaves a handoff from a repository and, later that day, another from a folder that is none
 - **THEN** the page names no project and holds nothing of the checkout of the first
+
+#### Scenario: The command, a transcript that names no folder and a page of the session
+- **WHEN** the page of the session names its project and checkout and the command writes it again from another folder
+- **THEN** the page keeps both

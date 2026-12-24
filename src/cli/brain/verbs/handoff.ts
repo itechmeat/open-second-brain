@@ -4,7 +4,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { basename, extname, resolve } from "node:path";
+import { basename, extname } from "node:path";
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { writeHandoffNote } from "../../../core/delivery/handoff.ts";
@@ -63,12 +63,14 @@ export async function cmdBrainHandoff(argv: string[]): Promise<number> {
       basename(sessionPath, extname(sessionPath));
     const { commandCheckout } = await import("../checkout.ts");
     const place = await commandCheckout(recorded.cwd ?? process.cwd(), vault, config);
+    // The log is any file the caller names, a copy as well, so the page names
+    // no source: a refresh would archive it once that file is gone.
     const result = writeHandoffNote(vault, {
       turns,
       sessionId,
       agent,
-      sourcePaths: [resolve(sessionPath)],
       ...place,
+      placeAssumed: recorded.cwd === null,
     });
     if (flags["json"]) {
       okJson({ ok: true, path: result.path, scope: result.scope, turns: turns.length });

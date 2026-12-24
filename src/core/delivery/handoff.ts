@@ -47,6 +47,12 @@ export interface WriteHandoffNoteInput extends HandoffNoteOptions {
    */
   readonly workspace?: CheckoutState | null;
   /**
+   * Whether `project` and `workspace` are of the folder the caller stands in,
+   * because nothing names the session's: they fill a page that holds neither
+   * and replace nothing.
+   */
+  readonly placeAssumed?: boolean;
+  /**
    * Exact page path to (over)write instead of the default
    * `Brain/handoffs/<date>-<scope>.md` - the targeted-recompile
    * executor re-derives a stale note IN PLACE so its identity and
@@ -68,6 +74,9 @@ const WORKSPACE_FIELDS = {
   commit: "workspace_commit",
   device: "workspace_device",
 } as const satisfies Record<keyof CheckoutState, string>;
+
+/** Where the session ran, as its page holds it. */
+const PLACE_FIELDS: ReadonlyArray<string> = ["project", ...Object.values(WORKSPACE_FIELDS)];
 
 function workspaceFields(state: CheckoutState): Record<string, string> {
   return Object.fromEntries(
@@ -174,6 +183,8 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
   const dir = join(vault, "Brain", "handoffs");
   const path = input.targetPath ?? join(dir, `${isoDate(now)}-${scope}.md`);
   const body = buildHandoffNote(input.turns, input);
+  const held = input.placeAssumed === true ? withHeldFields(vault, path, {}) : {};
+  const { project, workspace } = PLACE_FIELDS.some((field) => field in held) ? {} : input;
   // The frontmatter is a MAP handed to the shared emitter, not a string
   // assembled here. The hand-rolled version quoted the caller-supplied
   // scalars with `JSON.stringify` to stop a YAML-significant character
@@ -189,8 +200,8 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
     agent: input.agent,
     created_at: isoSecond(now),
     turns: input.turns.length,
-    ...(input.project !== undefined ? { project: input.project } : {}),
-    ...(input.workspace ? workspaceFields(input.workspace) : {}),
+    ...(project !== undefined ? { project } : {}),
+    ...(workspace ? workspaceFields(workspace) : {}),
     ...(input.sourcePaths !== undefined && input.sourcePaths.length > 0
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),
@@ -201,7 +212,7 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
   const metadata = withHeldFields(vault, path, rendered, [
     "source_paths",
     "source_hashes",
-    ...(input.workspace !== undefined ? ["project", ...Object.values(WORKSPACE_FIELDS)] : []),
+    ...(workspace !== undefined ? PLACE_FIELDS : []),
   ]);
   // `overwrite` because both callers re-derive in place: the SessionEnd
   // hook rewrites the day's note and the targeted-recompile executor
