@@ -266,6 +266,11 @@ nobody can guess, such as a UUID: the stamp is an unsalted hash of the
 value and is synced with the record, so a short or predictable value can
 be recovered from it.
 
+A process that must get no memory text in its prompts is started with
+`OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred`. Name that variable in the same
+`env_vars` list: without it the hooks are silent and the instructions of
+the servers still arrive.
+
 ## Machine-enforce write protection (optional)
 
 ```bash

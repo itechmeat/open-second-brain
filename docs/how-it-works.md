@@ -261,8 +261,9 @@ says another). A handoff and a session digest written in a repository also
 record the project and the state of the checkout: the repository as the
 project's name with a short hash of its remote, the branch as a hash, the
 commit id and the device. Neither a branch name nor a host, an owner or a
-path of a remote is stored, the values are part of no hash and of no
-answer about a digest, and below local reach none is recorded. A page
+path of a remote is stored, the state of the checkout (not the project)
+is part of no hash and of no answer about a digest, and below local reach
+none is recorded. A page
 derived again keeps the state it was written with. Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
 current-intention chains live at `Brain/intentions/<scope>.md`
 (`o2b brain intention set|show|list|move`, MCP `brain_intention`): every
@@ -664,11 +665,14 @@ flowchart LR
   standing rules NOR memory. One process can ask for no memory in its
   prompts: with `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in its
   environment no hook puts memory into a prompt (digest, topic heads,
-  pinned context, boards, notices, recall, briefs, reminders), and the MCP
-  server answers `initialize` without `instructions`. The tools stay as
-  they are, so the model asks when it needs something. The operator's own
-  rule files are still delivered, and so are the gates and the answer to
-  an owner's reply on the pulse board. Nothing held back is marked as
+  pinned context, boards, notices, recall, briefs, the reminder after a
+  write), and the MCP server answers `initialize` without `instructions`.
+  The tools stay as they are, so the model asks when it needs something.
+  The operator's own rule files are still delivered, and so are the gates,
+  the line that says a session is outdated, the answer to an owner's reply
+  on the pulse board and the two checks at the end of a turn
+  (`stop_guardrail_enabled: "false"` and `quote_check_enabled: "false"`
+  turn those off). Nothing held back is marked as
   shown: the next session without the variable still announces it. Any
   other value changes nothing. It is a variable and no setting, because it
   is about one run (an evaluation, a job with a fixed prompt), not about
@@ -846,8 +850,9 @@ and get none. The block holds, each only when known:
 
 The project is the one every record is filed under: the project link of
 the folder, else the repository. A folder that has neither gets no block,
-and records that name no project, or another repository of the same name,
-are left out. Handoffs and digests marked private, and everything in the
+and records that name no project are left out, as are handoffs and digests
+known to be of another repository of the same name; notes and decisions
+are told apart by the project's name alone. Handoffs and digests marked private, and everything in the
 private partition, are never shown; a session that left only such a record
 is not shown by its notes either. Notes and decisions join a session by
 the stamp of the session that wrote them, so those of a host that names no
@@ -856,7 +861,8 @@ gives them one).
 
 The hook reads the newest part of the log and of the ledgers, of the
 present and the previous month (on a vault without a store: seven days of
-the log and the newest handoff pages), and stops after 1.2 seconds
+the log and the newest handoff pages), shows nothing recorded more than
+30 days ago, and stops after 1.2 seconds
 (`OPEN_SECOND_BRAIN_PROJECT_RESUME_BUDGET_MS` sets another limit): a part
 that was not read in time is left out, and without knowing whether the
 last session left a handoff or digest the block shows no notes of it. It

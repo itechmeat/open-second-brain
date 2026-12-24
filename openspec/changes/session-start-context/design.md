@@ -28,7 +28,7 @@ Non-goals: closing or summarizing silent sessions; reading a transcript; a heart
 
 The hook of its own takes nothing from the rules, cannot delay or break them, and keeps its text out of the context receipt, the injection ledger and the re-delivery queue. It has two prices: one more process, 80 to 100 ms of processor time beside the others, and no block on a host that runs only the memory hook.
 
-It is silent and exits 0 when: `project_resume_enabled` is off (environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`, default on) and nothing settled; the prompt memory is deferred (D6); the session is a child session or an automated run; the folder belongs to no project; or anything fails. The switches are read before any other module is loaded.
+It is silent and exits 0 when: `project_resume_enabled` is off (environment `OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED`, default on) and nothing settled; the prompt memory is deferred (D6); the session is a child session or an automated run; or anything fails. In a folder that belongs to no project there is no project block, and settled writes are reported all the same. The switches are read before any other module is loaded.
 
 The project block has a hard cap of `RESUME_BLOCK_MAX_CHARS` = 1200 characters, fence included, and is built from sections that each fit whole or are cut at a line. The project block has a time limit of `RESUME_BUDGET_MS` = 1200: a read that does not finish inside it is dropped with its section. Git gets at most 500 ms of it at the start, and once the other reads are done at most 500 ms of what they left for each question a record raises. The settled writes are looked up after the block, outside its limit, so a slow disk does not cost the report for good; what they read is the agent's own small folder and the decision ledger from the month of the oldest open interest on, and a failure there costs the report alone.
 
@@ -63,7 +63,7 @@ A value git cannot attest is left out; outside a repository there is no `workspa
 - The values stay out of `content_hash`, `dedupe_key` and the idempotency payload of a checkpoint: a retry after a commit is still the same digest.
 - They are written at the entry: the session end reuses the probe it has already made for the lineage; the tools and the commands make one bounded probe, at local reach only, because below it the server's folder is not the caller's.
 - They follow the partition of their record.
-- No tool answer changes: an answer that returns a stored digest leaves `workspace` out.
+- No tool answer shows `workspace`: one that returns a stored digest leaves it out. The answer about a digest written without a project now names the project of the folder, by the second repair below.
 
 The comparison is one pure function over the record and the checkout. It states a difference and never a cause:
 
@@ -95,7 +95,7 @@ Sessions of a host that does not name its session to the tool server leave no st
 
 ### D6. One switch for the prompt side
 
-`OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` (trimmed, any case) is read by `promptMemoryDeferred(env = callerEnv())` in `src/core/config.ts`, beside the other switches of the prompt lanes and in a file every hook and the server load already. An absent variable or any other value changes nothing. It is an environment variable and no setting, because the point is one process and not the machine; read through `callerEnv()` it is also right for each connection of a shared server.
+`OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` (trimmed, any case) is read by `promptMemoryDeferred(env = callerEnv())` in `src/core/config.ts`, beside the other switches of the prompt lanes and in a file the server and every hook named here but `post-write-reminder` load already; that one loads it only when the variable is set. An absent variable or any other value changes nothing. It is an environment variable and no setting, because the point is one process and not the machine; read through `callerEnv()` it is also right for each connection of a shared server.
 
 - `active-inject` keeps its upkeep (launcher, pulse watch, vault refresh, dream day check, empty injection epoch) and prints the outdated-session line, the standing rules and the scoped rules. It builds no memory digest, topic heads, pinned context, pulse or board block and no notice, marks nothing as delivered and gives the day note back.
 - The other lanes that put memory into a prompt are silent: the memory part of `subagent-inject`, `neighbour-updates`, `recall-inject`, `nav-inject`, `reground-deliver`, `gap-agenda`, `backlog-nudge`, `log-catchup`, `counterparty-brief`, `hygiene-digest`, `post-write-reminder`, the reminder line of `pulse-reply` and `session-resume`. Gates, guardrails and the answer to an owner's reply stay.
@@ -103,13 +103,13 @@ Sessions of a host that does not name its session to the tool server leave no st
 
 **The operator's rule files stay.** `Brain/standing-rules.md` and the scoped rules are written by the owner, not learned by the product, and the hook's own rule is that nothing may drop them silently: a prohibition that vanishes with a memory switch is a fault. Who wants an empty prompt has no such file or leaves the plugin out.
 
-A host that filters the environment of its tool server has to pass the variable on; the document of each host says how. Hosts that take the memory text by another way than these hooks are not covered.
+A host that filters the environment of its tool server has to pass the variable on; `install/codex.md` says how for Codex, which filters it, and `docs/how-it-works.md` for any other. Hosts that take the memory text by another way than these hooks are not covered.
 
 ### D7. A report when a staged write settles
 
 `write_approval.report_settled` (environment `OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED`, default off) is the owner's consent. With it on, staging a note or a source page on this device by an agent identity is the registered interest: `stageForReview` takes an optional `onStaged` port, and the entry layer passes the one of the new group `settlement`. Extraction, which stages in bulk, passes none. The port writes one small file under the device-local state, `pending-interest/<vault key>/<agent key>/`, holding the lane, a digest of the entry's id, which spells its path out, a time taken before the staging and the target, or no target when the entry is stored privately. A failure to write it costs the report, never the staging.
 
-The resolution row of the decision ledger, which every settling writes last, carries the id of its entry in its existing field `correlation_id`. At the start the hook, with at least one interest file present:
+The resolution row of the decision ledger, which a settling writes last, carries the id of its entry in its existing field `correlation_id`. A settling whose row could not be written warns, succeeds and is not reported. At the start the hook, with at least one interest file present:
 
 1. puts back a claim older than `SETTLEMENT_CLAIM_MS` = 60 s: the host ends a hook long before;
 2. reads the resolution rows once, from the shards of the month of the oldest open interest and later, and takes for each interest the first row with its id at or after its time and before the next staging of the same id; no row, no word: the interest stays, and is dropped after 90 days, or once a later staging of the same id was reported, whose verdict it would otherwise take for its own;
@@ -127,7 +127,7 @@ The steps and the crash are a small concurrent protocol, so a Quint model `verif
 
 `logDayReader` keeps the one listing of `Brain/log/` it made for its dates and hands it to every day it reads, as `logDaysWithDevices` already does. A file another process adds during one walk is seen at the next start, which is what the walk did with a date added during it.
 
-No stamp of the newest file and no remembered position: another device may add an older day at any time, so any bound that skips days misses a digest it brings. Reading the days costs 74 ms at 720 files; the repeated listing was the rest of 692 ms.
+No stamp of the newest file and no remembered position: another device may add an older day at any time, so any bound that skips days misses a digest it brings. Of the 774 ms at 720 files reading the days costs 74 ms; the repeated listing was the rest.
 
 On a store the same search costs nothing of its own: it is served from the one read of the log the digests need anyway.
 
@@ -135,7 +135,7 @@ On a store the same search costs nothing of its own: it is served from the one r
 
 Measured on 685 MB with every prefix verified before: the memory hook spends 3.3 s of processor time, most of it on the whole log, of which its readers use two event types. Two changes, both without effect on what a read returns:
 
-1. **A line nobody asked for is not parsed.** The start's log pass names the event types its readers use (`apply-evidence`, `dream`); a reader that asks for another type, or for all, still gets a read of its own. A typed read hands the scan a peek at the line. A line is passed over only when all of this holds: it lies in a prefix this machine verified before and that is unchanged; it begins with the envelope exactly as the store writes it, of kind `log-event`, with the device of its shard and an inline body whose event type is a plain word that was not asked for; no key of the envelope or of the event is repeated after that, and the line holds no unicode escape. Its clock is taken from the envelope and raises the receive floor as if it had been read. Every other line, and with it every compaction, blob body, unknown spelling and unverified line, is parsed as today.
+1. **A line nobody asked for is not parsed.** The start's log pass names the event types its readers use (`apply-evidence`, `dream`); a reader that asks for another type, or for all, still gets a read of its own. A typed read hands the scan a peek at the line. A line is passed over only when all of this holds: it lies in a prefix this machine verified before and that is unchanged; it begins with the envelope exactly as the store writes it, of kind `log-event`, with the device of its shard and an inline body whose event type is a plain word that was not asked for; none of the keys `hlc`, `device`, `kind`, `body` and `event_type` is named again after that, and the line holds no unicode escape. These five decide whether the record is one that was asked for, whose it is and what clock it raises; the version, the id and the checksum were judged when the prefix was verified. Its clock is taken from the envelope and raises the receive floor as if it had been read. Every other line, and with it every compaction, blob body, unknown spelling and unverified line, is parsed as today.
 2. **The receive floor finds its store once.** Today two paths are checked and resolved for every record with a newer clock. The resource object remembers the last store it was asked for, its root, state folder and id, and computes the key again only when one of the three differs.
 
 Together they take a third to two fifths off the processor time of the warm memory hook. Left out, with the reason:
@@ -164,7 +164,7 @@ The hourly pass of `view-render` reads the whole store before its limit applies 
 | D4 writing | `core/brain` session files, `core/delivery` | the session end, the tools | the probe is handed in by the entry |
 | D5 stamp | `core/brain/notes`, decisions | none: a field of the origin | |
 | D5 tails | `core/store/read/stream-read.ts` | none | an option of a function that is loaded today |
-| D6 | `src/core/config.ts` | none: every hook named in D6 loads that file today | no new import |
+| D6 | `src/core/config.ts` | none in an ordinary run: every hook named in D6 loads that file today but `post-write-reminder`, which loads it only with the variable set | no new import; there a dynamic one behind the variable, and the pin of the hook |
 | D7 | `core/brain/notes` `settlement` | only the new hook and the staging call | the group is loaded only with the setting on |
 | D8, D9 | `core/audit/log-days.ts`, store readers | none | no new import |
 | D10 | `core/view` | none for the pass; the start loads half of what it did | the pin of the hook |
@@ -192,7 +192,7 @@ Levels as in `docs/verification.md`: *example* is a pair of inputs that differ i
 | D5 | law | A tail read returns exactly the records of the last whole lines inside its bound, in order. | Fault: the first, cut line is parsed. | `tests/core/store/stream-tail.test.ts` |
 | D6 | example | With the switch the prompts and the handshake hold no memory text and the tool list is identical. | `deferred`: no digest, no instructions, equal list. `on`: text and instructions as without the variable. | `tests/hooks/prompt-memory-switch.test.ts`, `tests/mcp/prompt-memory-switch.test.ts` |
 | D7 | protocol | A report is given only after the entry settled. | Control `skip-verdict`; witness `neverReported`. | row `after-settled` |
-| D7 | protocol | One settlement is reported once by two starts, and again only after a start that stopped between report and deletion. | Control `mark-after`; witness `neverTwoLooked`. | row `once` |
+| D7 | protocol | One settlement is reported once by two starts, and again only after a start that stopped between report and deletion or that outlived the age of its claim. | Control `mark-after`; witness `neverTwoLooked`. | row `once` |
 | D7 | protocol | A settlement nobody was told of is never lost. | Control `drop-first`; witness `neverReportedAfterCrash`. | row `not-lost` |
 | D7 | protocol | Without the owner's setting nothing is recorded or reported. | Control `ask-nobody`; witness `neverSettledUnasked`. | row `only-asked` |
 

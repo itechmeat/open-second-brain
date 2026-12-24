@@ -60,8 +60,12 @@ Where the block of a session start shows a digest or a handoff that records its 
 
 ### Requirement: A handoff names its session and its project
 
-`o2b brain handoff` SHALL store the session id the transcript names, not the name of its file. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder.
+`o2b brain handoff` SHALL store the session id the transcript names, unless the caller gives one. For a transcript that names none, and for the log of a subagent, which names its parent's session, it SHALL store the name of the file without its extension. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder.
 
 #### Scenario: A handoff written from a transcript file
 - **WHEN** a handoff is written from a transcript that names session `s-1`
 - **THEN** its session id is `s-1`, and the digest and the events of `s-1` belong to the same session
+
+#### Scenario: A session that ended a second time outside a repository
+- **WHEN** a session leaves a handoff from a repository and, later that day, another from a folder that is none
+- **THEN** the page names no project and holds nothing of the checkout of the first

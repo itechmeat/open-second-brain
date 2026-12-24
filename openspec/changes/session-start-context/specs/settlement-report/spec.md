@@ -36,7 +36,7 @@ With `write_approval.report_settled` on, an agent whose note or source page was 
 
 ### Requirement: One settlement is reported once
 
-Two sessions of the agent that start at the same moment SHALL report a settlement once between them. A start that is stopped before it wrote the report SHALL NOT lose it: a later start reports it. A start stopped after it wrote the report and before it recorded that MAY lead to a second report.
+Two sessions of the agent that start at the same moment SHALL report a settlement once between them. A start that is stopped before it wrote the report SHALL NOT lose it: a later start reports it. A start stopped after it wrote the report and before it recorded that, or one that is still at work a minute after it took the settlement, MAY lead to a second report. A settling whose verdict could not be written to the decision ledger is not reported.
 
 #### Scenario: Two starts at once
 - **WHEN** two sessions start together after one settlement
@@ -44,7 +44,11 @@ Two sessions of the agent that start at the same moment SHALL report a settlemen
 
 #### Scenario: A start killed before its output
 - **WHEN** a start is killed after it took the report and before it wrote it
-- **THEN** the next start reports it
+- **THEN** the first start more than a minute after it was taken reports it
+
+#### Scenario: A staging whose verdict was never recorded
+- **WHEN** an entry of the same id is staged again later, and that one is settled and reported
+- **THEN** no start gives that verdict to the earlier staging
 
 ### Requirement: Without consent nothing is recorded or reported
 

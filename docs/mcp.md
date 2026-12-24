@@ -4042,9 +4042,10 @@ format characters), when it contains NUL, or when it exceeds the cap.
 - Since v1.40.0 `brain_session_summary` accepts an optional
   `project_scope`, normalized by the same slug rule as the session axis.
   A digest written without one keeps its existing dedupe key byte for
-  byte, so deduplication of pre-existing digests is unaffected. At local
-  reach a `write` that names none takes the project of the folder the
-  server was started in, as a checkpoint does.
+  byte. At local reach a `write` that names none takes the project of the
+  folder the server was started in, as a checkpoint does, and that project
+  is part of its dedupe key: the same content stored earlier without a
+  project is then a digest of its own.
 - Since v1.40.0 `brain_analytics` accepts `view: dedup`, folding the new
   `ingest_dedup` continuity records into a trend. The counts are exact-hash
   drops only; the semantic layers nominate candidates and never drop, so
