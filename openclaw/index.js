@@ -12073,7 +12073,7 @@ function windowsIdentity(pid, timeoutMs) {
   return /^\d+$/.test(out) ? `win32:${out}` : null;
 }
 function psIdentity(pid, timeoutMs) {
-  const out = query("ps", ["-o", "lstart=", "-p", String(pid)], {
+  const out = query(process.platform === "darwin" ? "/bin/ps" : "ps", ["-o", "lstart=", "-p", String(pid)], {
     ...process.env,
     LC_ALL: "C",
     TZ: "UTC"
