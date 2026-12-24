@@ -197,3 +197,15 @@ Levels as in `docs/verification.md`: *example* is a pair of inputs that differ i
 The four rows are tied to the code by `tests/verification/settlement-report/interleavings.test.ts`, which runs the real functions through every order of the steps of two starts, with a stop at every step, and shows for each sentence a seeded fault that breaks it.
 
 A timing is no check of the suite. The figures of D8 to D10 are measured before and after on the same machine and reported with the change.
+
+### Figures
+
+A synthetic brain of 685 MB, the start hooks run at once as a host runs them, `main` and this change in turn, on a machine with a load of 14 to 24. The median of each round in its order; processor time is the user time of all hooks.
+
+| start | `main`, wall | this change, wall | `main`, processor | this change, processor |
+| --- | --- | --- | --- | --- |
+| warm, 7 rounds | 2.5, 4.1, 2.7, 2.6, 2.5, 2.6, 2.7 s | 2.7, 2.3, 1.7, 1.7, 1.5, 1.6, 1.9 s | 4.4, 5.2, 4.6, 4.6, 4.3, 4.5, 4.7 s | 5.3, 3.8, 3.5, 3.3, 3.3, 3.3, 3.7 s |
+| nothing remembered of the store, 3 rounds | 6.9, 8.7, 6.5 s | 4.8, 4.7, 4.3 s | 11.4, 9.8, 8.6 s | 8.1, 7.3, 7.0 s |
+| hourly view pass due, 3 rounds | 11.2, 10.8, 12.6 s | 3.6, 1.9, 1.9 s | 19.6, 16.8, 18.0 s | 5.8, 3.6, 3.6 s |
+
+One warm round of seven, the first, shows no gain; it did not come back and is not explained. The new hook takes 0.3 to 0.4 s in a warm start, beside the others. The text of the memory hook is byte for byte what `main` prints (8681 characters); the new block is a text of its own with a cap of 1200 characters. The hourly pass now ends and writes its pages, where on `main` it reached its limit and wrote none.
