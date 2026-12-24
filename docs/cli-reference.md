@@ -846,7 +846,8 @@ Any other call exits 1 with `owner-only` and writes nothing; under
 command to type. `--as-owner` is known to these commands alone; every
 other one refuses it as an unknown flag. A child session
 (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`) is refused with the flag
-too, as `child-session`; only a scratch brain takes its call.
+too, as `child-session`; only a scratch brain takes its call, and the
+writes of `o2b brain pulse` are refused to it there as well.
 
 This holds an agent's mistake and overreach. It is no wall against a
 process of the same user that sets out to pass as the owner: such a

@@ -17,7 +17,7 @@ The arguments are exact in one place only: in the program, when it runs.
 2. **BREAKING for scripts:** a script, timer or remote command of the owner that runs one of these verbs with no terminal needs `--as-owner` once in its line. The refusal points to the help that says so.
 3. **The hook refuses what is certain.** The verb written out, the bridge's write written out in a subagent, an address of the page's write routes, and a command that names `--as-owner` together with the program. A word the shell computes no longer counts as a word of the verb. The program meets that call with its real arguments.
 4. **One table.** The owner's verbs are entries of one table, read by the program with the real arguments and by the hook with the words written out. A new verb is one entry. The settings only the operator sets are one list, which `brain_settings` and the table both read.
-5. **Scratch brains.** A brain whose store and vault both lie in a temporary folder of the machine needs no ceremony. A scratch brain anywhere else says so in its own configuration file with `scratch_brain: true`. Neither counts for the brain the account's own configuration names.
+5. **Scratch brains.** A brain whose store, vault and folder of pages all lie in a temporary folder of the machine needs no ceremony. A scratch brain anywhere else says so in its own configuration file with `scratch_brain: true`. Neither counts for the brain the account's own configuration names.
 6. **Forms that write nothing pass.** `--help`, the preview of `o2b view accept`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` need no proof. The other commands have no `--dry-run`: `o2b brain rules classify` and `o2b brain repair withdraw`, which took the flag and wrote all the same, refuse it.
 
 The page's writes need no new check. The page already refuses a write that does not carry its own origin.
@@ -38,5 +38,5 @@ This guards against an agent's mistake and overreach. It is no defence against a
 ## Impact
 
 - `src/core/store/constants.ts` (the table), `src/cli/helpers.ts` and `src/cli/dispatch.ts` (the check), `hooks/lib/detect.ts` and `hooks/pulse-gate.ts` (the smaller matcher), `src/mcp/pulse-instructions.ts` (one sentence), the commands the product prints for the owner, the help texts, `docs/`, the `brain-memory` skill, the feature catalog and the generated copies.
-- No command and no hook loads another file, with one exception: `o2b view --help` now prints the help of the command and loads 240 files for it (9 before, when it printed a link only), about 80 ms where it took 14. No stored form changes. No MCP tool changes its schema or its answers.
-- `--trusted-restore` of `o2b brain bank-import` becomes one entry of the table once that flag is treated as the owner's.
+- No command and no hook loads another file, with one exception: `o2b view --help` now prints the help of the command and loads 240 files for it (9 before, when it printed a link only), about 80 ms where it took 14. No stored form changes. No MCP tool changes its schema or the shape of its answers; the commands for the owner that `brain_pulse` and `brain_settings` name in a refusal hold `--as-owner`.
+- `--trusted-restore` of `o2b brain bank-import` is one entry of the table; what the import does is the subject of the change `confirmed-rules-survive-import`.

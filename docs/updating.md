@@ -235,7 +235,7 @@ writing machine. The finding ends once both run this release
 and their older digests age out (seven days). Quit and start every host
 process so its sessions write the new way.
 
-Four more actions, with the detail under "After the update" in the entry
+Five more actions, with the detail under "After the update" in the entry
 of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 
 1. Restart a shared MCP server and the pulse watch service too, unless
@@ -248,6 +248,9 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
 4. Adjust scripts that read the exit codes of the `state`, `topic`,
    `payload gc`, `bank-import` and freeze commands, or the answer of
    `brain_pulse`.
+5. Add `--as-owner` to your own scripts and timers that run one of
+   [the owner's commands](cli-reference.md#the-owners-commands). Without a
+   terminal such a command now exits 1 with `owner-only`.
 
 ## Upgrading to 2.6.4
 

@@ -82,8 +82,8 @@ removal (single and double quotes around or inside a word, a backslash,
 ANSI-C quoting `$'...'` with its escapes decoded and its value cut at the
 first NUL an escape decodes to, as Bash passes it). The program in front
 of the words may be computed (`$O2B brain pulse done 5`,
-`$BUN $W/src/cli/main.ts view accept page`), unless it ends in the name of
-another file (`$D/run.sh view accept`); a computed word is also read as a
+`$BUN $W/src/cli/main.ts brain rules classify`), unless it ends in the name of
+another file (`$D/run.sh brain rules classify`); a computed word is also read as a
 launcher, a runner, a runtime or a shell of the words after it. A word of
 the command itself that the shell computes when it runs or reads by the
 locale (a variable, a command substitution, a glob, a brace expansion,

@@ -109,7 +109,7 @@ Every other call SHALL exit 1 with reason `owner-only` and write nothing. The re
 
 ### Requirement: A command handed to the owner runs where the owner types it
 
-Every owner's verb that the product prints for a person to type, in a refusal, a report, an instruction or the documentation of a table an agent reads, SHALL hold `--as-owner` before any `--`.
+Every owner's verb that the product prints for a person to type, in a refusal, a report, an instruction or the documentation of a table an agent reads, SHALL hold `--as-owner` before any `--`. One is excepted: the command the preview of `o2b view accept` prints stands without it, and the words beside it say what the owner adds.
 
 #### Scenario: A notice only the owner ends
 
@@ -142,7 +142,7 @@ Every owner's verb that the product prints for a person to type, in a refusal, a
 
 ### Requirement: A scratch brain needs no statement
 
-A brain SHALL count as scratch when its store and its vault, when it has one, both lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true`. A temporary folder that contains the account's home folder SHALL NOT count. A brain with a folder that is, holds or lies in a folder of the brain the account's default configuration names SHALL NOT be scratch, whatever the rest says.
+A brain SHALL count as scratch when its store, its vault and the folder its pages are written to, where it has them, all lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true`. A temporary folder that contains the account's home folder SHALL NOT count. A brain with a folder that is, holds or lies in a folder of the brain the account's default configuration names SHALL NOT be scratch, whatever the rest says.
 
 #### Scenario: A test
 

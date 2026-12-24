@@ -40,7 +40,7 @@ An owner's verb runs when one of these holds:
 
 Everything else is refused. An unknown host, a stripped environment (`env -i`) and a child process therefore need no entry in any list: they have no terminal. The names are needed for one case only, an agent's call that has a terminal. A host that types into the person's own terminal and sets no name of its own stays open, as it is today.
 
-A child session stays refused as today, `--as-owner` or not.
+A child session is refused, `--as-owner` or not, unless the brain is a scratch one. The handlers of `o2b brain pulse` refuse it there too, as today.
 
 ### D2. `--as-owner` is a flag of the call, never a variable
 
@@ -76,22 +76,22 @@ The router asks after its help arms and before it loads the handler. Every way i
 
 **How a later change adds an entry.** One object in `OWNER_VERBS`, and nothing else in code:
 
-- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate"]]` is the commands that change who may use the network server.
+- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
 - `onlyWith`: the flag with which alone the command is the owner's, as `brain schema apply` is with `--adopt-unattested`. `brain bank-import` is written the same way with `--trusted-restore`.
 - `operand`: a test for a word behind the command, when neither the words nor one flag decide. The word goes into the list of operands of the contract test, which fails without it.
 - `writesWith`, `dryRun`: the forms that write nothing, as above.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
 
-The check, the hook, the reason it gives, the statement and the contract tests then hold for it. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
+The check, the hook, the commands its reason lists, the statement and the contract tests then hold for it. What an agent does instead is a fixed sentence in the hook's reason (`shellWriteReason`), written by hand. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
 
-**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint`, `limit` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with `--token` or `--rotate`. Neither is added here.
+**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with `--token` or `--rotate`. Neither is added here.
 
 ### D4. Scratch brains
 
 A brain is scratch when either holds:
 
-1. Its store and its vault, when it has one, both lie in a temporary folder of the machine (the system's temporary folder, `/tmp`, `/var/tmp`), with links resolved. A temporary folder that holds the account's home folder does not count.
+1. Its store, its vault and the folder of its pages, where it has them, all lie in a temporary folder of the machine (the system's temporary folder, `/tmp`, `/var/tmp`), with links resolved. A temporary folder that holds the account's home folder does not count.
 2. The configuration file of the call says `scratch_brain: true`.
 
 Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`, and that configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
@@ -126,7 +126,7 @@ The refusal does not name the flag. An agent reads it at the moment it wants the
 
 **Why an agent that reads the help is still held.** It learns what the flag says: "the owner makes this call". Three things stand against its use. The hook refuses every command that holds the flag beside the product, whatever wraps it, and that rule reads text, so computed words do not help. The help, the skill and the server's instructions say in the same sentence that only the owner types it. And what remains is no mistake any more: an agent that builds the flag from pieces, or takes it from a file, writes a false statement knowingly. This change is made for the first kind of failure and names the second as open.
 
-**A command handed to the owner must work.** Refusals of the board, the doctor, the render report and the session's summary print a command for the owner. Each that writes now ends in `--as-owner`, or holds it before `--`, since the owner may type it at a terminal or behind the prefix of a session, and the program cannot know which. The tables of the skill and of `docs/mcp.md` do the same.
+**A command handed to the owner must work.** Refusals of the board, the doctor, the render report and the session's summary print a command for the owner. Each that writes now ends in `--as-owner`, or holds it before `--` (the preview of `view accept` excepted, as above), since the owner may type it at a terminal or behind the prefix of a session, and the program cannot know which. The tables of the skill and of `docs/mcp.md` do the same.
 
 ### D7. Nothing slower
 
