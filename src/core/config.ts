@@ -7,7 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { callerCwd } from "./runtime/connection-context.ts";
+import { callerCwd, callerEnv } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
@@ -1937,6 +1937,22 @@ export function resolveHygieneDigestEnabled(configPath?: string): boolean {
     "hygiene_digest_enabled",
     configPath,
   );
+}
+
+/** The switch of the prompt side ({@link promptMemoryDeferred}). */
+export const PROMPT_MEMORY_ENV = "OPEN_SECOND_BRAIN_PROMPT_MEMORY";
+
+/**
+ * Whether the caller asks for no memory in its prompts: the variable
+ * {@link PROMPT_MEMORY_ENV} set to `deferred` (trimmed, any case). No hook
+ * then puts memory into a prompt and the server's handshake carries no
+ * instructions; the tools stay as they are, and the rule files the
+ * operator wrote are still delivered. An absent variable or any other
+ * value changes nothing. A variable and no setting, because it is about
+ * one process and not about the machine.
+ */
+export function promptMemoryDeferred(env: NodeJS.ProcessEnv = callerEnv()): boolean {
+  return env[PROMPT_MEMORY_ENV]?.trim().toLowerCase() === "deferred";
 }
 
 /**

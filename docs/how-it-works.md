@@ -654,7 +654,24 @@ flowchart LR
   with an operator rules file still speaks even when the memory layer
   is down, and a rules file that cannot be read is stated rather than
   skipped. The hook emits nothing at all only when there are NEITHER
-  standing rules NOR memory. A `subagent-inject` carrier
+  standing rules NOR memory. One process can ask for no memory in its
+  prompts: with `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in its
+  environment no hook puts memory into a prompt (digest, topic heads,
+  pinned context, boards, notices, recall, briefs, reminders), and the MCP
+  server answers `initialize` without `instructions`. The tools stay as
+  they are, so the model asks when it needs something. The operator's own
+  rule files are still delivered, and so are the gates and the answer to
+  an owner's reply on the pulse board. Nothing held back is marked as
+  shown: the next session without the variable still announces it. Any
+  other value changes nothing. It is a variable and no setting, because it
+  is about one run (an evaluation, a job with a fixed prompt), not about
+  the machine. Set it for the host process, whose hooks and MCP server
+  inherit it; a host that filters the environment of its MCP server has to
+  pass it on (Codex: name it in the server's `env_vars`; a host whose
+  server entry has an `env` block: write it there as well), else the hooks
+  are silent and the instructions still arrive. The prompt text of the
+  Hermes and OpenClaw plugins does not take this route and is not covered.
+  A `subagent-inject` carrier
   closes the one gap this session-start event cannot: a delegated
   sub-agent turn never saw the SessionStart payload, so the carrier
   delivers the same composition - the operator standing-rules block,

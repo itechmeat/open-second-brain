@@ -120,7 +120,12 @@ import { projectKeyOf } from "../src/core/brain/project-identity.ts";
 import { resolveHostScope, type HostDeviceInput } from "../src/core/brain/scope-identity.ts";
 import { readStandingRules } from "../src/core/rules/standing-rules.ts";
 import { ConfigReadError } from "../src/core/paths/index.ts";
-import { defaultConfigPath, readDeviceId, resolveDeviceId } from "../src/core/config.ts";
+import {
+  defaultConfigPath,
+  promptMemoryDeferred,
+  readDeviceId,
+  resolveDeviceId,
+} from "../src/core/config.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { resolveHookTarget, searchConfigOperations } from "./lib/hook-vault.ts";
 import {
@@ -279,30 +284,54 @@ function scopedEvidencePaths(
 /** The options of the memory assembly. */
 type AssembleOptions = NonNullable<Parameters<typeof assembleActiveContext>[3]>;
 
+/** What the memory lane of the payload is assembled with. */
+interface CarrierMemory {
+  readonly listDeadEnds: NonNullable<AssembleOptions["listDeadEnds"]>;
+  readonly searchOperations: AssembleOptions["searchOperations"];
+  readonly search: Pick<
+    SearchGroupsOf<"config" | "progress">,
+    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
+  >;
+}
+
+/**
+ * The parts of the memory lane. The lessons digest may render on demand
+ * inside the synchronous assembly, which reads the dead ends: the claims
+ * door loads here, at the entry, and its reader is passed in.
+ */
+async function loadCarrierMemory(): Promise<CarrierMemory> {
+  const { listDeadEnds } = await (
+    await import("../src/core/claims/index.ts")
+  )
+    .openClaims()
+    .groups("deadEnds");
+  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } = await (
+    await import("../src/core/search/index.ts")
+  )
+    .openSearch()
+    .groups("config", "progress");
+  return {
+    listDeadEnds,
+    searchOperations: await searchConfigOperations(defaultConfigPath()),
+    search: { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
+  };
+}
+
 /**
  * Compose the carrier's payload: the same three lanes, joined the same
  * way, as the session-start preamble. The meter exists because the
  * assembly records its sub-bodies there - the memory note paths are read
  * back off it (a rendered `Brain/active.md` or `Brain/lessons.md` body is
  * delivered evidence), while the rules lanes report their consumed paths
- * directly. Runtime notices are generated state, not a note.
+ * directly. Runtime notices are generated state, not a note. Without
+ * `memory` (the prompt memory is deferred) the payload is the rules alone.
  */
 function composeCarrierPayload(
   vault: string,
   workspaceDir: string,
   measure: HostMeasure,
   pulseLine: string,
-  listDeadEnds: NonNullable<AssembleOptions["listDeadEnds"]>,
-  searchOperations: AssembleOptions["searchOperations"],
-  {
-    SEARCH_CONFIG_MEMBERS,
-    resolveSearchConfig,
-    readIndexBuild,
-    indexBuildDetails,
-  }: Pick<
-    SearchGroupsOf<"config" | "progress">,
-    "SEARCH_CONFIG_MEMBERS" | "resolveSearchConfig" | "readIndexBuild" | "indexBuildDetails"
-  >,
+  memory: CarrierMemory | null,
 ): CarrierPayload {
   const limits = resolveInjectionLimits(vault);
   const meter = createInjectionMeter(limits.injectBudgetChars);
@@ -333,18 +362,16 @@ function composeCarrierPayload(
   let memoryContext = "";
   let assembled = true;
   try {
-    memoryContext = assembleActiveContext(
-      vault,
-      memoryBudget,
-      meter,
-      {
-        roomChars,
-        measure,
-        listDeadEnds,
-        searchOperations,
-      },
-      { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
-    );
+    if (memory !== null) {
+      const { listDeadEnds, searchOperations, search } = memory;
+      memoryContext = assembleActiveContext(
+        vault,
+        memoryBudget,
+        meter,
+        { roomChars, measure, listDeadEnds, searchOperations },
+        search,
+      );
+    }
   } catch {
     memoryContext = "";
     assembled = false;
@@ -467,30 +494,17 @@ async function main(): Promise<void> {
   // resolves the same field the same way).
   const workspaceDir =
     typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
-  // The pulse line rides the SubagentStart delivery only, and only
+  // With the prompt memory deferred the payload is the operator's rules
+  // alone. The pulse line rides the SubagentStart delivery only, and only
   // on a machine whose brain store opens.
-  const pulseLine = event === START_EVENT && storeOpens() ? PULSE_SUBAGENT_LINE : "";
-  // The lessons digest may render on demand inside the synchronous
-  // assembly, which reads the dead ends: the claims door loads here, at
-  // the entry, and its reader is passed in.
-  const { listDeadEnds } = await (
-    await import("../src/core/claims/index.ts")
-  )
-    .openClaims()
-    .groups("deadEnds");
-  const { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails } = await (
-    await import("../src/core/search/index.ts")
-  )
-    .openSearch()
-    .groups("config", "progress");
+  const deferred = promptMemoryDeferred();
+  const pulseLine = !deferred && event === START_EVENT && storeOpens() ? PULSE_SUBAGENT_LINE : "";
   const carrier = composeCarrierPayload(
     vault,
     workspaceDir,
     hostMeasureFor(detectHookRuntime(payload)),
     pulseLine,
-    listDeadEnds,
-    await searchConfigOperations(defaultConfigPath()),
-    { SEARCH_CONFIG_MEMBERS, resolveSearchConfig, readIndexBuild, indexBuildDetails },
+    deferred ? null : await loadCarrierMemory(),
   );
   // Silent only when the ENTIRE payload is empty: an absent rules file is
   // no longer silence on a vault whose operator has learned preferences.

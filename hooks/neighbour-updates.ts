@@ -44,7 +44,7 @@ import {
   decisionThresholdsPathFor,
   resolveDecisionModelConfig,
 } from "../src/core/decision-model/config.ts";
-import { discoverConfig } from "../src/core/config.ts";
+import { discoverConfig, promptMemoryDeferred } from "../src/core/config.ts";
 import { runNeighbourRelevant } from "../src/core/delivery/agent-context/neighbour-relevant.ts";
 import {
   capNeighbourCandidates,
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
   const disarm = armProcessCeiling({ ceilingMs });
   const startedAt = Date.now();
   try {
-    if (!resolveNeighbourUpdatesEnabled()) return;
+    if (!resolveNeighbourUpdatesEnabled() || promptMemoryDeferred()) return;
     const target = resolveHookTarget();
     if (target === null) return;
 

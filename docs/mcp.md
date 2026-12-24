@@ -1841,6 +1841,12 @@ brain_brief with view=digest." This is how a host without a session start
 hook learns of it; hosts with a session start hook also show the digest
 once at session start.
 
+With `OPEN_SECOND_BRAIN_PROMPT_MEMORY=deferred` in the environment of the
+connection the answer to `initialize` has no `instructions` at all, and
+nothing it would have announced counts as shown. `tools/list` is the same.
+The hooks read the same variable
+([how it works](how-it-works.md)).
+
 ## Skill surface (since v0.37.0)
 
 `list_skills` returns the agent skills shipped in the plugin's

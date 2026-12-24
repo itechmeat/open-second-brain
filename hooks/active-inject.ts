@@ -158,7 +158,7 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import { machinePlace, resolveAgentName } from "../src/core/config.ts";
+import { machinePlace, promptMemoryDeferred, resolveAgentName } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/index.ts";
 import { processDirsEnv } from "../src/core/runtime/index.ts";
 
@@ -416,6 +416,22 @@ async function main(): Promise<void> {
     const workspaceDir =
       typeof payload.cwd === "string" && payload.cwd.length > 0 ? payload.cwd : process.cwd();
     const scopedBlock = renderScopedBlock(vault, workspaceDir, scopedSectionCap(limits), meter);
+
+    // Without memory in the prompt (`promptMemoryDeferred`) the operator's
+    // rules go out alone. Nothing else is rendered, and nothing is marked
+    // delivered, so the next ordinary session still shows its notices.
+    if (promptMemoryDeferred()) {
+      unshowDayNote("");
+      await deliverRulesAlone({
+        vault,
+        payload,
+        hookEventName,
+        blocks: [standingBlock, scopedBlock],
+        outdatedLine,
+        meter,
+      });
+      return;
+    }
     // The topic heads and pinned context of this session (task 4.2): both
     // charged against the injection budget, between the scoped rules and
     // the memory context. Fail-open: without a store, a project, topics
@@ -759,6 +775,56 @@ async function main(): Promise<void> {
   } finally {
     disarm();
   }
+}
+
+/**
+ * The delivery with the prompt memory deferred: the operator's rules under
+ * the host's ceiling, never split. A session start still begins an
+ * injection epoch, one with no memory in it, because the earlier context is
+ * gone and a queue of the epoch before must not be delivered into this one.
+ */
+async function deliverRulesAlone(rules: {
+  readonly vault: string;
+  readonly payload: HookPayloadBase;
+  readonly hookEventName: string;
+  readonly blocks: ReadonlyArray<string>;
+  readonly outdatedLine: string | null;
+  readonly meter: InjectionMeter;
+}): Promise<void> {
+  const { vault, payload, hookEventName, outdatedLine, meter } = rules;
+  const context = joinBlocks(rules.blocks);
+  const measure = hostMeasureFor(detectHookRuntime(payload));
+  const whole: Delivery = {
+    parts: [context],
+    partsDropped: 0,
+    droppedChars: 0,
+    partCeilingChars: 0,
+    meter: null,
+  };
+  const delivery = context.length === 0 ? whole : fitDelivery(whole, context, measure);
+  if (context.length === 0) {
+    writeOutdatedLineAlone(hookEventName, outdatedLine);
+  } else {
+    const additionalContext = withOutdatedLine(outdatedLine, delivery.parts[0]!, measure);
+    process.stdout.write(
+      JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext } }) + "\n",
+    );
+  }
+  if (hookEventName !== "SessionStart") return;
+  recordInjectionEpoch(
+    vault,
+    {
+      sessionId: payload.session_id,
+      quoteCheckReads: await ledgerSettingReads(),
+      startSource: payload.source,
+      loaderSource: "empty",
+      memoryContext: "",
+      fullContext: context,
+      tailAfterMemoryChars: 0,
+      meter,
+    },
+    delivery,
+  );
 }
 
 // ----- injection ledger (recall-injection-lifecycle) -----------------------

@@ -55,7 +55,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { resolveRegroundPartsEnabled } from "../src/core/config.ts";
+import { promptMemoryDeferred, resolveRegroundPartsEnabled } from "../src/core/config.ts";
 import { armProcessCeiling, resolveHookCeilingMs } from "./lib/process-ceiling.ts";
 import { asHookPayload, readHookInput } from "./lib/stdin.ts";
 import { armHookLockWait } from "./lib/lock-wait.ts";
@@ -159,7 +159,7 @@ async function main(): Promise<void> {
     }
 
     // Before anything else: off is the default, and this runs per tool call.
-    if (!resolveRegroundPartsEnabled()) return;
+    if (!resolveRegroundPartsEnabled() || promptMemoryDeferred()) return;
 
     const hookEventName = payload.hook_event_name;
     if (typeof hookEventName !== "string" || !CARRIER_EVENTS.has(hookEventName)) return;

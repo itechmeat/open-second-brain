@@ -22,9 +22,9 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 4. One switch for the prompt side (design D6)
 
-- [ ] 4.1 `tests/hooks/prompt-memory-switch.test.ts` and `tests/mcp/prompt-memory-switch.test.ts`: every lane with `deferred`, with `on` and without the variable; the tool list; the next ordinary start still shows the digest.
-- [ ] 4.2 `promptMemoryDeferred` in `src/core/config.ts`; the hooks named in D6; `initialize` in the server.
-- [ ] 4.3 The documents of the variable and of the hosts that filter their environment.
+- [x] 4.1 `tests/hooks/prompt-memory-switch.test.ts` and `tests/mcp/prompt-memory-switch.test.ts`: every lane with `deferred`, with `on` and without the variable; the tool list; the next ordinary start still shows the digest.
+- [x] 4.2 `promptMemoryDeferred` in `src/core/config.ts`; the hooks named in D6; `initialize` in the server.
+- [x] 4.3 The documents of the variable and of the hosts that filter their environment.
 
 ## 5. The state of the checkout in digests and handoffs (design D4)
 

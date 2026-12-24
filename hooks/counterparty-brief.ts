@@ -40,6 +40,7 @@
 
 import {
   defaultConfigPath,
+  promptMemoryDeferred,
   resolveCounterpartyBriefEnabled,
   resolveCounterpartyBriefTriggers,
 } from "../src/core/config.ts";
@@ -109,7 +110,7 @@ async function main(): Promise<void> {
   armHookLockWait();
   // Fast opt-out FIRST: default OFF is an immediate no-op, no process
   // ceiling armed, no payload read, no output, nothing of the brief loaded.
-  if (!resolveCounterpartyBriefEnabled()) return;
+  if (!resolveCounterpartyBriefEnabled() || promptMemoryDeferred()) return;
   const loaded = await loadBrief();
   const {
     armProcessCeiling,

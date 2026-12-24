@@ -22,6 +22,7 @@ import {
   resolveAgentName,
   resolveMcpRouteMetricsEnabled,
   machinePlace,
+  promptMemoryDeferred,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
 import {
@@ -766,7 +767,22 @@ export class MCPServer {
     // `dream-session-trigger`): hosts with no session start hook reach the
     // product here. Its note names device and agent names, so it is shown
     // at local reach only.
-    const dayNote = await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    // With the prompt memory deferred the check still runs, and its note is
+    // not taken, so an ordinary session shows it.
+    const deferred = promptMemoryDeferred();
+    const dayNote = await this.checkDreamDay(
+      !deferred && this.reach === TRANSPORT_REACH.local,
+      false,
+    );
+    const answer = {
+      protocolVersion: negotiated,
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false, subscribe: false },
+      },
+      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+    };
+    if (deferred) return answer;
     const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
@@ -783,12 +799,7 @@ export class MCPServer {
       reach: this.reach,
     });
     return {
-      protocolVersion: negotiated,
-      capabilities: {
-        tools: { listChanged: false },
-        resources: { listChanged: false, subscribe: false },
-      },
-      serverInfo: { name: this.serverName, version: SERVER_VERSION },
+      ...answer,
       instructions: dayNote === null ? instructions : `${instructions}\n\n${dayNote}`,
     };
   }
