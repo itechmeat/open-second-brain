@@ -21,7 +21,7 @@ import * as resolver from "../../src/core/board/project-resolver.ts";
 import * as show from "../../src/core/board/show.ts";
 import * as gitReader from "../../src/core/project-history/git/reader.ts";
 import { addObligation } from "../../src/core/commitments/obligations.ts";
-import { writeVaultPointer } from "../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../helpers/link-project.ts";
 import { EGRESS_REDACTION_NOTICE } from "../../src/core/egress/guard.ts";
 import { holdMigrationGate, releaseMigrationGate } from "../../src/core/migration-gate.ts";
 import { REDACTION_PLACEHOLDER } from "../../src/core/redactor.ts";
@@ -217,7 +217,7 @@ describe("the current project comes from the working directory, per run", () => 
     const app = sb.repo("app");
     sb.git("app", "worktree", "add", "-q", join(sb.root, "app-feature"));
     const linked = sb.path("Café", true);
-    writeVaultPointer(linked, e.vault);
+    linkProject(linked, e.vault);
     card(e.vault, "App card", { project: "app" });
     card(e.vault, "Café card", { project: "Café" });
     const inWorktree = await json(e, [], join(sb.root, "app-feature"));

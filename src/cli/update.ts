@@ -6,7 +6,8 @@
  *   1  runtime error
  *   2  usage error
  *   3  drift detected after update
- *   4  user-modified-block conflict (use `--force` to override)
+ *   4  a registration changed by hand was kept (use `--force` to override);
+ *      this one goes before 3 and 1
  *
  * After the update, the store migration step (change auto-store-migration)
  * runs the migration in the foreground when one is available, with
@@ -102,6 +103,7 @@ import {
   type SharedUpdateReport,
 } from "./shared-update.ts";
 import { isWindows } from "../core/runtime/index.ts";
+import { platformWord } from "../core/shell-quote.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
 
 interface ParsedUpdateArgs {
@@ -308,6 +310,16 @@ async function startWatchAgain(configPath: string): Promise<number | null> {
   }
 }
 
+/** How a host that works with another brain is written again, or taken back. */
+function otherBrainHint(target: string, brain: string, vault: string): string {
+  const install = (of: string) =>
+    `\`o2b install --target ${target} --vault ${platformWord(of)} --apply\``;
+  return (
+    `${install(brain)} writes it again for that brain, with --force also what was changed by hand; ` +
+    `${install(vault)} moves it to this one`
+  );
+}
+
 export async function cmdUpdate(argv: string[]): Promise<number> {
   let args: ParsedUpdateArgs;
   try {
@@ -336,11 +348,16 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   const migrationHost = await storeMigrationHost();
   const sharedModule = await import("./mcp-shared.ts");
   await loadSharedUpdateStep(process.env);
-  const result = runUpdate(defaultRegistry, env, {
+  const updated = runUpdate(defaultRegistry, env, {
     dryRun: args.dryRun,
     force: args.force,
     target: args.target,
   });
+  const result: UpdateResult = {
+    targets: updated.targets.map((t) =>
+      t.brain === undefined ? t : { ...t, hint: otherBrainHint(t.target, t.brain, env.vault) },
+    ),
+  };
 
   const storeMigration = migrationStep.updateStoreMigration(env.vault, {
     host: migrationHost,
@@ -405,16 +422,22 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     args.json,
   );
 
+  if (result.targets.some((t) => t.kind === "user-modified-block")) return 4;
+
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();
     const verifyResults: VerifyResult[] = [];
+    const elsewhere = new Set(
+      result.targets.filter((t) => t.brain !== undefined).map((t) => t.target),
+    );
     for (const adapter of targets) {
+      // Left with another brain on purpose, so it is not compared with this one.
+      if (elsewhere.has(adapter.target)) continue;
       if (adapter.detect(env).status === "installed") {
         verifyResults.push(adapter.verify(env));
       }
     }
-    const drift = verifyResults.some((r) => r.status === "drift");
-    if (drift) {
+    if (verifyResults.some((r) => r.status === "drift")) {
       process.stderr.write(
         "\nwarning: drift detected after update. Run `o2b install --check` for details.\n",
       );
@@ -422,10 +445,5 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     }
   }
 
-  const hasError = result.targets.some((t) => t.status === "error");
-  if (hasError) {
-    const hasUserModifiedBlock = result.targets.some((t) => t.kind === "user-modified-block");
-    return hasUserModifiedBlock ? 4 : 1;
-  }
-  return 0;
+  return result.targets.some((t) => t.status === "error") ? 1 : 0;
 }

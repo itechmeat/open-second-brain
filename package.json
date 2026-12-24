@@ -49,6 +49,7 @@
     "scripts/o2b-aider",
     "scripts/o2b-aider.cmd",
     "scripts/_bun-precheck.sh",
+    "scripts/_empty-settings",
     "scripts/_macos-sqlite.sh",
     "scripts/_shared-forward.sh",
     "native/forward/o2b-forward.c",

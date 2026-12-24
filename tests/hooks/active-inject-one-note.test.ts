@@ -31,6 +31,7 @@ import { lingerGuardEnv } from "../helpers/hook-linger.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { wordsOutsideLatin } from "../helpers/unicode-samples.ts";
+import { homeConfig, linkProject } from "../helpers/link-project.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
@@ -56,7 +57,7 @@ beforeEach(() => {
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(projectDir, { recursive: true });
   mkdirSync(join(parent, "home"), { recursive: true });
-  writeFileSync(join(projectDir, ".o2b-vault.json"), JSON.stringify({ vault }));
+  linkProject(projectDir, vault, homeConfig(join(parent, "home")));
 });
 
 afterEach(async () => {

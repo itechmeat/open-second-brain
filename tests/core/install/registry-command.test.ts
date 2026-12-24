@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { grokMcpServers } from "../../../src/core/install/grok-asset.ts";
 import { HOST_PAYLOAD_TARGETS, payloadForHost } from "../../../src/core/install/payload-host.ts";
 import { buildPayload, cliArgs } from "../../../src/core/install/payload.ts";
+import { bunStartFlags } from "../../../src/core/paths/index.ts";
 import type { InstallOrigin } from "../../../src/core/install/origin.ts";
 import { loadInstallBlockSafe } from "../../helpers/install-settings.ts";
 
@@ -15,6 +16,11 @@ const origin: InstallOrigin = {
   version: "2.0.0",
 };
 
+/** What a registry command starts with: `run`, the flags, the package's launcher. */
+function registryHead(platform: string): string[] {
+  return ["run", ...bunStartFlags(origin.root, platform), join(origin.root, "bin", "o2b.js")];
+}
+
 describe("registry command payload", () => {
   for (const platform of ["linux", "darwin", "win32"]) {
     test(`uses the absolute Bun and package launcher on ${platform}`, () => {
@@ -22,33 +28,25 @@ describe("registry command payload", () => {
         { vault: "/scratch/vault", agent_name: null, timezone: null, origin },
         platform,
       );
-      const launcher = join(origin.root, "bin", "o2b.js");
-      const expected = ["run", launcher, "mcp"];
+      const expected = [...registryHead(platform), "mcp"];
       expect(full.command).toBe(process.execPath);
       expect(full.args).toEqual([...expected, "--vault", "/scratch/vault"]);
       expect(writer.command).toBe(process.execPath);
-      expect(writer.args).toEqual([
-        "run",
-        launcher,
-        "mcp",
-        "--writer-only",
-        "--vault",
-        "/scratch/vault",
-      ]);
+      expect(writer.args).toEqual([...expected, "--writer-only", "--vault", "/scratch/vault"]);
     });
   }
 
   test("Grok removes the registry launcher head from its own command shape", () => {
-    const registryHead = ["run", join(origin.root, "bin", "o2b.js")];
+    const head = registryHead("linux");
     const payload = {
       full: {
         command: process.execPath,
-        args: [...registryHead, "mcp", "--vault", "/scratch/vault"],
+        args: [...head, "mcp", "--vault", "/scratch/vault"],
         env: { VAULT_AGENT_NAME: "operator", VAULT_TIMEZONE: "UTC" },
       },
       writer: {
         command: process.execPath,
-        args: [...registryHead, "mcp", "--writer-only", "--vault", "/scratch/vault"],
+        args: [...head, "mcp", "--writer-only", "--vault", "/scratch/vault"],
         env: { VAULT_AGENT_NAME: "operator", VAULT_TIMEZONE: "UTC" },
       },
     };
@@ -56,7 +54,8 @@ describe("registry command payload", () => {
     expect(grok["open-second-brain"]!.command).toBe(process.execPath);
     expect(grok["open-second-brain"]!.args).toEqual([
       "run",
-      join(import.meta.dir, "../../../src/cli/main.ts"),
+      ...bunStartFlags(join(import.meta.dir, "../../.."), process.platform),
+      join(import.meta.dir, "../../../src/cli/deps-bootstrap.ts"),
       "mcp",
       "--vault",
       "/scratch/vault",
@@ -64,13 +63,21 @@ describe("registry command payload", () => {
     expect(grok["open-second-brain"]!.args).not.toContain(join(origin.root, "bin", "o2b.js"));
   });
 
-  test("cliArgs strips the registry launcher head", () => {
-    expect(
-      cliArgs({
-        command: process.execPath,
-        args: ["run", join(origin.root, "bin", "o2b.js"), "mcp", "--vault", "/scratch/vault"],
-      }),
-    ).toEqual(["mcp", "--vault", "/scratch/vault"]);
+  test("cliArgs strips the registry launcher head, with and without the start flags", () => {
+    // An entry an earlier release wrote carries no flags.
+    const heads = [
+      ["run", join(origin.root, "bin", "o2b.js")],
+      registryHead("linux"),
+      registryHead("win32"),
+    ];
+    for (const head of heads) {
+      expect(
+        cliArgs({
+          command: process.execPath,
+          args: [...head, "mcp", "--vault", "/scratch/vault"],
+        }),
+      ).toEqual(["mcp", "--vault", "/scratch/vault"]);
+    }
   });
 
   test("plugin-cache origin keeps the checkout command bytes", () => {
@@ -103,18 +110,17 @@ describe("registry command payload", () => {
     for (const target of HOST_PAYLOAD_TARGETS) {
       const written = payloadForHost(target, payload, env);
       expect(written.full.command).toBe(process.execPath);
-      expect(written.full.args.slice(0, 2)).toEqual(["run", join(origin.root, "bin", "o2b.js")]);
+      expect(written.full.args.slice(0, 6)).toEqual(registryHead("linux"));
       expect(written.writer.command).toBe(process.execPath);
-      expect(written.writer.args.slice(0, 2)).toEqual(["run", join(origin.root, "bin", "o2b.js")]);
+      expect(written.writer.args.slice(0, 6)).toEqual(registryHead("linux"));
     }
   });
 
   test("a store-only machine omits --vault for every canonical-command host", () => {
     const payload = buildPayload({ vault: "", agent_name: null, timezone: null, origin });
-    expect(payload.full.args).toEqual(["run", join(origin.root, "bin", "o2b.js"), "mcp"]);
+    expect(payload.full.args).toEqual([...registryHead(process.platform), "mcp"]);
     expect(payload.writer.args).toEqual([
-      "run",
-      join(origin.root, "bin", "o2b.js"),
+      ...registryHead(process.platform),
       "mcp",
       "--writer-only",
     ]);

@@ -1,8 +1,8 @@
 /**
  * The bin entries of a plugin-cache install (design D2.9).
  *
- * `~/.local/bin/o2b`, `o2b-hook` and `vault-log` (`.cmd` on Windows) lead
- * to the launcher's scripts of the same name, never into a version folder
+ * `~/.local/bin/o2b`, `o2b-hook`, `o2b-mcp` and `vault-log` (`.cmd` on
+ * Windows) lead to the launcher's scripts of the same name, never into a version folder
  * of a plugin cache: an entry into a cache folder is what every session
  * start of 2.2.0 and 2.3.0 re-points to its own version, which is the
  * downgrade this launcher ends. Once the launcher's scripts are in place

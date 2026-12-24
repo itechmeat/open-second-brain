@@ -26,6 +26,8 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { basename, join, resolve } from "node:path";
+import { gitFolderCall } from "../../paths/index.ts";
+import { callerEnv } from "../../runtime/index.ts";
 import {
   canonicalizeGitRemote,
   type GitWorkspaceIdentity,
@@ -123,8 +125,8 @@ const REPOSITORY_OVERRIDE_VARIABLES = Object.freeze([
   "GIT_INDEX_FILE",
 ]);
 
-function childEnv(mode: RunGitOptions["env"]): NodeJS.ProcessEnv | undefined {
-  if (mode !== "without-repository") return undefined;
+function childEnv(mode: RunGitOptions["env"]): NodeJS.ProcessEnv {
+  if (mode !== "without-repository") return callerEnv();
   const env = { ...process.env };
   for (const name of REPOSITORY_OVERRIDE_VARIABLES) delete env[name];
   return env;
@@ -135,13 +137,13 @@ function runGit(
   args: ReadonlyArray<string>,
   opts: RunGitOptions = {},
 ): string | null {
-  const env = childEnv(opts.env);
+  const call = gitFolderCall(resolve(repoPath), args, childEnv(opts.env));
   try {
-    return execFileSync("git", ["-C", resolve(repoPath), ...args], {
+    return execFileSync("git", call.args, {
+      env: call.env,
       encoding: "utf8",
       maxBuffer: opts.maxOutputBytes ?? 64 * 1024 * 1024,
       ...(opts.input !== undefined ? { input: opts.input } : {}),
-      ...(env !== undefined ? { env } : {}),
       // SIGKILL rather than SIGTERM: a git process wedged on a stalled
       // network filesystem is exactly the case the bound exists for, and
       // it is the case least likely to honour a polite signal.
@@ -603,8 +605,10 @@ export function derivedStoreGitState(vault: string, storeDir: string): DerivedSt
 
 /** The exit code of `check-ignore`: 0 is ignored, 1 is not, anything else is no answer. */
 function isIgnored(vault: string, path: string): boolean | null {
+  const call = gitFolderCall(resolve(vault), ["check-ignore", "-q", "--", path], callerEnv());
   try {
-    execFileSync("git", ["-C", resolve(vault), "check-ignore", "-q", "--", path], {
+    execFileSync("git", call.args, {
+      env: call.env,
       stdio: ["ignore", "ignore", "ignore"],
     });
     return true;

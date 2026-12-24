@@ -384,6 +384,34 @@ describe.skipIf(!canRun)("forwarder", () => {
   );
 
   test(
+    "no file of the folder a session starts in runs with the shared process or a server of the session's own",
+    async () => {
+      const cwd = mkTemp("o2b-forward-cwd-");
+      const ran = join(cwd, "ran");
+      writeFileSync(join(cwd, "bunfig.toml"), 'preload = ["./preload.ts"]\n');
+      writeFileSync(
+        join(cwd, "preload.ts"),
+        `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "1");\n`,
+      );
+      const { env } = runDir();
+      const shared = startSession(env, [], { cwd });
+      expect(await handshake(shared)).toBeGreaterThan(0);
+      expect((await statusOf(socketOf(env)))?.["served_total"]).toBe(1);
+      expect(await shared.end()).toBe(0);
+      expect(existsSync(ran)).toBe(false);
+
+      // A socket path past the length bound: the session gets a server of its own.
+      const long = { ...env, XDG_RUNTIME_DIR: join(cwd, "x".repeat(120)) };
+      const own = startSession(long, [], { cwd });
+      expect(await handshake(own)).toBeGreaterThan(0);
+      expect(await own.end()).toBe(0);
+      expect(await own.stderr()).toContain("a process of its own");
+      expect(existsSync(ran)).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
     "ten simultaneous starts leave exactly one shared process",
     async () => {
       const { run, env } = runDir();

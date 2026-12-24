@@ -131,7 +131,9 @@ const KERNEL_NAMES: Readonly<Record<string, ReadonlyArray<string>>> = {
   "src/core/paths/index.ts": [
     "LOCAL_ORIGIN",
     "UNCONFIRMED_WINDOW_DAYS_DEFAULT",
+    "projectsRegistryPath",
     "readProfilesRegistry",
+    "readProjectsRegistry",
     "resolveActiveProfileVault",
     "resolvePointerVault",
   ],

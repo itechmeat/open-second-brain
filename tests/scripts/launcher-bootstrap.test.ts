@@ -7,8 +7,8 @@
  * src/core/config.ts), and `o2b install-cli` cannot repair anything because
  * it runs through the same import. The fix lives in the shared launcher
  * preamble: `scripts/_bun-precheck.sh` (bash) and the `.cmd` twins probe for
- * the one runtime dependency with a file stat and run
- * `bun install --frozen-lockfile` once when it is missing.
+ * the one runtime dependency with a file stat and, when it is missing, have
+ * `src/cli/deps-bootstrap.ts` install it, the one install every start shares.
  *
  * Three layers are pinned here:
  *
@@ -153,6 +153,9 @@ function isolatedPath(): string {
   return bin;
 }
 
+/** Whether a logged call of Bun is the shared install. */
+const installs = (call: string) => /deps-bootstrap\.ts"? --ensure-tree/.test(call);
+
 interface PrecheckRun {
   readonly code: number;
   /** Both streams: the assertions look for notices wherever they printed. */
@@ -189,12 +192,11 @@ async function sourcePrecheck(
 }
 
 describe.skipIf(IS_WINDOWS)("launcher bootstrap decision (scripts/_bun-precheck.sh)", () => {
-  test("a cold checkout runs the frozen install exactly once and then passes", async () => {
+  test("a cold checkout runs the shared install exactly once and then passes", async () => {
     const tree = minimalTree("_bun-precheck.sh");
     const run = await sourcePrecheck(tree);
     expect(run.code).toBe(0);
-    expect(run.output).toContain("bun install --frozen-lockfile");
-    expect(run.calls.filter((call) => call.startsWith("install"))).toHaveLength(1);
+    expect(run.calls.filter(installs)).toHaveLength(1);
     expect(run.calls.some((call) => call.startsWith("--version"))).toBe(true);
   });
 
@@ -203,24 +205,24 @@ describe.skipIf(IS_WINDOWS)("launcher bootstrap decision (scripts/_bun-precheck.
     plantDependencies(tree);
     const run = await sourcePrecheck(tree);
     expect(run.code).toBe(0);
-    expect(run.calls.some((call) => call.startsWith("install"))).toBe(false);
     // The only Bun work left is the version check the precheck always does.
     expect(run.calls).toEqual(["--version"]);
   });
 
-  test("a failed bootstrap exits nonzero and names the manual command", async () => {
+  test("a failed bootstrap exits nonzero and names the documents", async () => {
     const tree = minimalTree("_bun-precheck.sh");
     const run = await sourcePrecheck(tree, { failInstall: true });
     expect(run.code).not.toBe(0);
-    expect(run.output).toContain("bun install --frozen-lockfile");
-    expect(run.output).toContain("then retry");
+    expect(run.output).not.toContain("PRECHECK_PASSED");
+    // The entry itself names the manual command (tests/core/maintenance/dependency-tree.test.ts).
+    expect(run.output).toContain("docs/updating.md");
   });
 
   test("O2B_SKIP_DEP_BOOTSTRAP opts a cold checkout out of the install", async () => {
     const tree = minimalTree("_bun-precheck.sh");
     const run = await sourcePrecheck(tree, { skipBootstrap: true });
     expect(run.code).toBe(0);
-    expect(run.calls.some((call) => call.startsWith("install"))).toBe(false);
+    expect(run.calls).toEqual(["--version"]);
   });
 });
 
@@ -266,14 +268,14 @@ function readCalls(log: string): string[] {
 }
 
 describe.skipIf(!IS_WINDOWS)("launcher bootstrap decision (scripts/o2b.cmd)", () => {
-  test("a cold checkout runs the frozen install exactly once and then passes", () => {
+  test("a cold checkout runs the shared install exactly once and then the command", () => {
     const tree = minimalTree("o2b.cmd");
     const log = join(tempDir("o2b-boot-cmdlog-"), "bun-calls.log");
     const run = runO2bCmd(tree, ["--version"], stubEnv(log));
     expect(run.status).toBe(0);
-    const installs = readCalls(log).filter((call) => call.startsWith("install"));
-    expect(installs).toHaveLength(1);
-    expect(installs[0]).toContain("--frozen-lockfile");
+    const calls = readCalls(log);
+    expect(calls.map((call) => installs(call))).toEqual([true, false]);
+    expect(calls[1]).toContain("main.ts");
   });
 
   test("a checkout with the dependency tree present adds no bootstrap", () => {
@@ -282,7 +284,7 @@ describe.skipIf(!IS_WINDOWS)("launcher bootstrap decision (scripts/o2b.cmd)", ()
     const log = join(tempDir("o2b-boot-cmdlog-"), "bun-calls.log");
     const run = runO2bCmd(tree, ["--version"], stubEnv(log));
     expect(run.status).toBe(0);
-    expect(readCalls(log).some((call) => call.startsWith("install"))).toBe(false);
+    expect(readCalls(log).some(installs)).toBe(false);
   });
 });
 

@@ -1,6 +1,6 @@
 /**
- * Install (and remove) the CLI entries of `o2b`, `o2b-hook` and `vault-log`
- * in `~/.local/bin`. On native Windows the same verbs write `.cmd`
+ * Install (and remove) the CLI entries of `o2b`, `o2b-hook`, `o2b-mcp` and
+ * `vault-log` in `~/.local/bin`. On native Windows the same verbs write `.cmd`
  * launchers instead - see `install-cli-windows.ts`.
  *
  * Two shapes of install, two shapes of entry (design D2.10, D2.12):

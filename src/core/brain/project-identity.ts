@@ -7,7 +7,8 @@
  * The first that applies:
  *
  *  1. **The pointer.** The nearest `.o2b-vault.json` up the tree that names
- *     the serving vault (`o2b brain project link`): its `project` field
+ *     the serving vault and that this machine linked (`o2b brain project
+ *     link`; one that came with the project counts for nothing): its `project` field
  *     when the operator wrote one (a monorepo package, an alias; via
  *     `named`), else the linked folder's own name (via `linked`), the key
  *     every record written under a link already carries. A pointer naming
@@ -47,7 +48,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { readOwnRegularFile } from "../fs/index.ts";
 import { isPathInside } from "../fs/index.ts";
 import { repositoryRoot } from "../fs/index.ts";
-import { findVaultPointer } from "../paths/index.ts";
+import { linkedPointersAbove } from "../paths/index.ts";
 import { scopedRuleKey } from "../text/index.ts";
 
 /** How a project was found. */
@@ -70,6 +71,8 @@ export interface ProjectPlace {
 }
 
 export interface ProjectIdentityOptions {
+  /** The config files whose registry of links counts (`linkConfigPaths` of the paths door). */
+  readonly configPaths: ReadonlyArray<string>;
   /** The home folder; the user's home when absent. */
   readonly homeDir?: string;
   /** Temp roots a repository folder must not be; the system's when absent. */
@@ -264,8 +267,9 @@ export function remoteNameOfGitDir(gitDir: string, home: string = homedir()): st
 }
 
 /**
- * The folder of the nearest pointer naming the serving vault, with the
- * name it gives. A pointer in a refused folder ({@link refusedFolder}: the
+ * The folder of the nearest pointer naming the serving vault that this
+ * machine linked, with the name it gives. One that came with the project
+ * names nothing. A pointer in a refused folder ({@link refusedFolder}: the
  * home folder, a root, a temp root, inside the vault) names no project
  * and hides none, as a pointer naming another vault: the walk goes on up,
  * then to the repository, so the account name a home folder carries never
@@ -276,25 +280,14 @@ function pointerPlace(
   vault: string,
   options: ProjectIdentityOptions,
 ): ProjectPlace | null {
-  const serving = real(vault);
-  let probe = findVaultPointer(dir);
-  while (probe !== null) {
-    if (
-      probe.pointer !== null &&
-      real(resolve(probe.dir, probe.pointer.vault)) === serving &&
-      !refusedFolder(probe.dir, vault, options)
-    ) {
-      const named = probe.pointer.project;
-      const name = named ?? basename(probe.dir);
-      const key = scopedRuleKey(name);
-      if (key === null) return null;
-      return { identity: { key, name, via: named !== null ? "named" : "linked" }, root: probe.dir };
-    }
-    const parent = dirname(probe.dir);
-    if (parent === probe.dir) return null;
-    probe = findVaultPointer(parent);
-  }
-  return null;
+  const links = linkedPointersAbove(dir, vault, options.configPaths);
+  const probe = links.find((link) => !refusedFolder(link.dir, vault, options));
+  if (probe === undefined) return null;
+  const named = probe.pointer.project;
+  const name = named ?? basename(probe.dir);
+  const key = scopedRuleKey(name);
+  if (key === null) return null;
+  return { identity: { key, name, via: named !== null ? "named" : "linked" }, root: probe.dir };
 }
 
 /**
@@ -304,7 +297,7 @@ function pointerPlace(
 export function refusedFolder(
   folder: string,
   vault: string | null,
-  options: ProjectIdentityOptions,
+  options: Omit<ProjectIdentityOptions, "configPaths">,
 ): boolean {
   const path = real(folder);
   if (dirname(path) === path) return true;
@@ -321,7 +314,7 @@ export function refusedFolder(
 export function projectPlaceOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): ProjectPlace | null {
   if (dir === null || dir === undefined || dir.trim() === "") return null;
   try {
@@ -367,7 +360,7 @@ export function projectPlaceOf(
 export function projectIdentityOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): ProjectIdentity | null {
   return projectPlaceOf(dir, vault, options)?.identity ?? null;
 }
@@ -376,7 +369,7 @@ export function projectIdentityOf(
 export function projectKeyOf(
   dir: string | null | undefined,
   vault: string | null,
-  options: ProjectIdentityOptions = {},
+  options: ProjectIdentityOptions,
 ): string | null {
   return projectIdentityOf(dir, vault, options)?.key ?? null;
 }

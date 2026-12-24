@@ -20,6 +20,7 @@
  * command. A type-only import costs nothing and stays static.
  */
 
+import { INSTALL_MANIFEST_REL } from "../core/brain/path-constants.ts";
 import { MissingOperationError, BrainConfigError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
@@ -35,7 +36,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type {
@@ -55,6 +56,7 @@ import {
   resolveMcpToolProfile,
   resolveVault,
   setConfigValue,
+  unlinkedPointerNotice,
   validateTimezoneName,
 } from "../core/config.ts";
 import {
@@ -640,6 +642,70 @@ export function doctorExitCode(
   return DOCTOR_EXIT.ok;
 }
 
+/**
+ * The hosts registered from this vault whose entry is not the one this
+ * version writes, or null when there is none: a healthy doctor prints what
+ * it did before. An old entry can lack what a release changed in the
+ * command itself, which the host starts as it stands. Registrations that
+ * cannot be read are named as not checked, and are no fault of this check:
+ * the `installed_runtimes` probe of `--readiness` counts them as one it
+ * could not measure.
+ */
+async function checkHostRegistrations(
+  vault: string,
+  configPath: string,
+): Promise<{ name: string; ok: boolean; message: string; fix?: string } | null> {
+  const { machineStatePath } = await import("../core/state/machine-state.ts");
+  const name = "host_registrations";
+  try {
+    // Looked at first, so a machine with no registration loads no adapter.
+    if (!existsSync(machineStatePath(vault, INSTALL_MANIFEST_REL))) return null;
+    const { openInstall } = await import("../core/install/index.ts");
+    const {
+      buildInstallEnv,
+      driftedRegistrations,
+      openInstallBlockReader,
+      registerRecordedAdapters,
+    } = await openInstall().groups("environment", "update");
+    const loadInstallBlockSafe = await openInstallBlockReader();
+    const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
+    const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
+    if (found.length === 0) return null;
+    const { platformWord } = await import("../core/shell-quote.ts");
+    const command = ({ target, brain }: (typeof found)[number]) =>
+      brain === undefined
+        ? `o2b update --target ${target} --force`
+        : `o2b install --target ${target} --vault ${platformWord(brain)} --apply`;
+    const message = found
+      .map((host) => {
+        const { target, reason, byHand, unprotected, brain } = host;
+        const again = `\`${command(host)}\` writes it again`;
+        if (brain !== undefined) {
+          return (
+            `${target}: ${reason}, and still starts commands that read the settings files of the ` +
+            `project you are in; ${again}, with --force also what was changed by hand`
+          );
+        }
+        if (!byHand) return `${target}: ${reason}`;
+        return unprotected
+          ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
+              `settings files of the project you are in; ${again}`
+          : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
+      })
+      .join("; ");
+    // What the user changed and keeps is no fault while its commands carry the start flags.
+    const faults = found.filter(({ byHand, unprotected }) => !byHand || unprotected);
+    if (faults.length === 0) return { name, ok: true, message };
+    const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
+    const fix = plain ? "o2b update" : command(faults[0]!);
+    return { name, ok: false, message, fix };
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    const why = (exc as Error).message.replace(/\s+/g, " ");
+    return { name, ok: true, message: `could not check the commands your hosts start: ${why}` };
+  }
+}
+
 async function cmdDoctor(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
@@ -682,6 +748,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     // meaningless there, and this verb is the surface that owns the question.
     const parity = checkHermesResolverParity({ config, repoRoot });
     if (parity) results.push(parity);
+    const drifted = await checkHostRegistrations(vault, config);
+    if (drifted) results.push(drifted);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
     // The shared MCP process: the mode a session takes, the process, the
@@ -2112,7 +2180,24 @@ async function asCommandLine(
 
 /** Run one command line, under the config it names. */
 export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
-  return await asCommandLine(command, rest, () => routeCommand(command, rest));
+  const code = await asCommandLine(command, rest, () => routeCommand(command, rest));
+  sayUnlinkedPointer(rest);
+  return code;
+}
+
+/**
+ * Tell the person at the terminal, once per link, that the link to a brain
+ * this folder came with is not followed. Only a terminal: an agent's shell,
+ * a script and a hook read no such line, for its names come from the project.
+ */
+function sayUnlinkedPointer(rest: ReadonlyArray<string>): void {
+  if (process.stderr.isTTY !== true) return;
+  try {
+    const line = unlinkedPointerNotice(givenConfigPath(rest) || defaultConfigPath(), process.cwd());
+    if (line !== null) process.stderr.write(`note: ${line}\n`);
+  } catch {
+    // A config that cannot be read is the command's own finding.
+  }
 }
 
 /**

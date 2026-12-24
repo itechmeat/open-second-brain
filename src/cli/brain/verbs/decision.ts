@@ -26,7 +26,7 @@
  */
 
 import { recordOriginOf } from "../../../core/brain/record-origin.ts";
-import { defaultConfigPath } from "../../../core/config.ts";
+import { callerLinkConfigPaths, defaultConfigPath } from "../../../core/config.ts";
 import {
   backfillOutcome,
   compareDecisions,
@@ -138,7 +138,7 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
           ...(commitment ? { commitment: commitment as BrainCommitmentTier } : {}),
           agent: explicitAgent ?? "",
           configPath: config,
-          origin: recordOriginOf(process.cwd(), vault),
+          origin: recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths()),
         });
         if (wantsJson) {
           okJson({
@@ -507,7 +507,7 @@ export async function cmdBrainDecision(argv: string[]): Promise<number> {
           ...(rationale ? { rationale } : {}),
           ...(explicitAgent ? { actor: explicitAgent } : {}),
           configPath: config,
-          origin: recordOriginOf(process.cwd(), vault),
+          origin: recordOriginOf(process.cwd(), vault, null, callerLinkConfigPaths()),
         });
         if (wantsJson) {
           okJson({ id, decision: res.decision });
