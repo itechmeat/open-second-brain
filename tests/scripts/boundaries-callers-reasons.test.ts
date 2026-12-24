@@ -85,6 +85,20 @@ describe("the reason of a recorded inner edge of a caller", () => {
     }
   });
 
+  test("room holds only while its route is a file of the tree", () => {
+    const gone = "src/cli/renamed.ts";
+    const root = withReasons(line(COMMAND, "room", gone, "measured"), AT_LOAD);
+    expect(check(root).findings).toEqual([
+      `stale D1 ${REASONS} -> ${INNER}: ${COMMAND} has the reason room for the route ${gone}, which is no file of the tree; run bun run boundaries:update -- --base origin/main`,
+    ]);
+    const named = copyOf(root);
+    write(named, { [REASONS]: `${line(COMMAND, "room", HOOK, "measured")}\n${AT_LOAD}\n` });
+    expect(check(named).findings).toEqual([]);
+    expect(update(root).code).toBe(0);
+    expect(read(root, REASONS)).toBe(`${AT_LOAD}\n`);
+    expect(check(root).findings).toEqual([]);
+  });
+
   test("an unknown reason and a line of another form are refused, and the update writes nothing", () => {
     for (const bad of [
       line(COMMAND, "later"),

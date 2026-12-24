@@ -6,8 +6,8 @@
  * says whether that was measured, with the edge turned, or computed from the
  * files the route lacks. The gate holds the file to its form, refuses a line
  * without its edge, and refuses `at-load` and `sync` where the caller uses
- * the name in no such place (`name-uses.ts`). An
- * edge without a line is counted by the report and refused by nothing: a
+ * the name in no such place (`name-uses.ts`), and a `room` line whose route is
+ * no file of the tree. An edge without a line is counted by the report and refused by nothing: a
  * later declaration records such edges, and its author adds the lines.
  */
 
@@ -49,10 +49,20 @@ function serialize({ file, target, reason, route, basis }: ReasonEntry): string 
   return JSON.stringify({ file, target, reason, route, basis });
 }
 
-/** Whether what the entry says of the caller's code is true of its edge. */
-function holds({ reason }: ReasonEntry, edge: InnerEdge): boolean {
-  if (reason === "at-load") return edge.atLoad;
-  return reason !== "sync" || edge.sync;
+/** What of the entry is no longer true, or `null` when it holds; `inventory` is every path of the tree. */
+function endedBy(
+  { reason, route }: ReasonEntry,
+  edge: InnerEdge | undefined,
+  inventory: ReadonlySet<string>,
+): string | null {
+  if (edge === undefined) return "imports it no more";
+  if ((reason === "at-load" && !edge.atLoad) || (reason === "sync" && !edge.sync)) {
+    return `uses it no more in the place the reason ${reason} names`;
+  }
+  if (route !== undefined && !inventory.has(route)) {
+    return `has the reason room for the route ${route}, which is no file of the tree`;
+  }
+  return null;
 }
 
 function isPath(value: unknown): value is string {
@@ -92,17 +102,14 @@ export function readReasons(raw: string | undefined): ReasonsRead {
 export function reasonFindings(
   read: ReasonsRead,
   edges: ReadonlyArray<InnerEdge>,
+  inventory: ReadonlySet<string>,
   update: string,
 ): Finding[] {
   const current = new Map(edges.map((edge) => [identity(edge), edge]));
   return read.entries.flatMap((entry) => {
-    const { file, target, reason } = entry;
-    const edge = current.get(identity(entry));
-    if (edge !== undefined && holds(entry, edge)) return [];
-    const ended =
-      edge === undefined
-        ? "imports it no more"
-        : `uses it no more in the place the reason ${reason} names`;
+    const { file, target } = entry;
+    const ended = endedBy(entry, current.get(identity(entry)), inventory);
+    if (ended === null) return [];
     return [
       {
         class: "stale" as const,
@@ -116,14 +123,15 @@ export function reasonFindings(
 }
 
 /** The text of the file with the lines that still hold, or `null` when none is left. */
-export function updatedReasons(read: ReasonsRead, edges: ReadonlyArray<InnerEdge>): string | null {
+export function updatedReasons(
+  read: ReasonsRead,
+  edges: ReadonlyArray<InnerEdge>,
+  inventory: ReadonlySet<string>,
+): string | null {
   const current = new Map(edges.map((edge) => [identity(edge), edge]));
   const kept = new Map(
     read.entries
-      .filter((entry) => {
-        const edge = current.get(identity(entry));
-        return edge !== undefined && holds(entry, edge);
-      })
+      .filter((entry) => endedBy(entry, current.get(identity(entry)), inventory) === null)
       .map((entry) => [identity(entry), serialize(entry)]),
   );
   const lines = [...kept].toSorted(([a], [b]) => compareCodeUnits(a, b)).map(([, line]) => line);

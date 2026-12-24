@@ -7,7 +7,7 @@
  * rule Y2 does not judge, `{"file","target"}`. All of them are recorded
  * once, with the line `callers flat-roots`, and only shrink after that.
  * `reasons.jsonl` says why a recorded inner edge of a caller stays; it is
- * written by hand, and the update only removes a line whose edge is gone.
+ * written by hand, and the update only removes a line that no longer holds.
  * One kind of line follows a moved file: a count, from a file that is
  * gone to the one new file of the same caller that holds it whole. A
  * target cannot move, since no new path can lie in a flat root.
@@ -433,7 +433,7 @@ export function callerFindings(inputs: CallersInputs): Finding[] {
     ...forbiddenFindings(inputs.analysis),
     ...(inputs.tree.recorded ? [...targetFindings(inputs), ...loadFindings(inputs)] : []),
     ...staleTargets(inputs),
-    ...reasonFindings(inputs.tree.reasons, inputs.analysis.innerEdges, UPDATE),
+    ...reasonFindings(inputs.tree.reasons, inputs.analysis.innerEdges, inputs.inventory, UPDATE),
     ...grownFindings(inputs),
   ];
 }
@@ -467,7 +467,7 @@ export function updatedCallers(inputs: CallersInputs): Map<string, string> {
       : [entry];
   });
   if (loads.length > 0) files.set(CALLER_LOADS_PATH, joinLines(loads.map(serializeLoad)));
-  const reasons = updatedReasons(tree.reasons, analysis.innerEdges);
+  const reasons = updatedReasons(tree.reasons, analysis.innerEdges, inputs.inventory);
   if (reasons !== null) files.set(CALLER_REASONS_PATH, reasons);
   return files;
 }
