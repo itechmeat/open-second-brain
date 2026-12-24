@@ -82,7 +82,10 @@ export interface SuggestNoteLabelsOptions extends AdvisoryDecisionOptions {
    * (`sendableVisibility` of the page rule), which asks about the notes a page
    * repeats as well. `leavesMachine` says that the model runs elsewhere.
    */
-  readonly noteVisibility: (rel: string, leavesMachine: boolean) => ReadonlyArray<string> | null;
+  readonly noteVisibility: (
+    rel: string,
+    leavesMachine: boolean,
+  ) => ReadonlyArray<string> | null | Promise<ReadonlyArray<string> | null>;
   /** Dimensions to ask about; default every declared dimension. */
   readonly dimensions?: ReadonlyArray<string>;
 }
@@ -197,7 +200,7 @@ export async function suggestNoteLabels(
   // the note, so does a visibility nobody can read when the model runs on
   // another machine, and a page that repeats a note stays with that note.
   const leavesMachine = decisionTextLeavesMachine({ config: cfg, env: opts.env });
-  if (!mayLeaveMachine(opts.noteVisibility(vaultRelative(abs, vault), leavesMachine))) {
+  if (!mayLeaveMachine(await opts.noteVisibility(vaultRelative(abs, vault), leavesMachine))) {
     throw new LabelSuggestPrivateNoteError(relPath);
   }
 

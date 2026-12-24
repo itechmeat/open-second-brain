@@ -122,6 +122,45 @@ describe("brain_bridges operation=discover", () => {
   });
 });
 
+describe("brain_bridges operation=accept", () => {
+  const accept = async (reach: TransportReach, source: string, target: string): Promise<string> => {
+    const tool = BRAIN_TOOLS.find((t) => t.name === "brain_bridges")!;
+    const ctx: ServerContext = {
+      protectToOwner: restrictToOwner,
+      vault,
+      reach,
+      configPath,
+      repoRoot: null,
+    };
+    try {
+      return JSON.stringify(await tool.handler(ctx, { operation: "accept", source, target }));
+    } catch (error) {
+      return (error as Error).message;
+    }
+  };
+
+  test("a remote caller hears of the reserved page what it hears of a missing one", async () => {
+    const before = readFileSync(join(vault, OPEN), "utf8");
+    const answers = async (page: string): Promise<string[]> => [
+      await accept(TRANSPORT_REACH.remote, OPEN, page),
+      await accept(TRANSPORT_REACH.remote, page, OPEN),
+    ];
+    const missing = await answers("gone.md");
+    for (const answer of missing) expect(answer).toContain("gone.md");
+    expect(await answers(RESERVED)).toEqual(
+      missing.map((answer) => answer.replaceAll("gone.md", RESERVED)),
+    );
+    expect(readFileSync(join(vault, OPEN), "utf8")).toBe(before);
+  });
+
+  test("the owner is told why an open page does not get the link", async () => {
+    const before = readFileSync(join(vault, OPEN), "utf8");
+    const answer = await accept(TRANSPORT_REACH.local, OPEN, RESERVED);
+    expect(answer).toContain(`${RESERVED} is private and ${OPEN} is not`);
+    expect(readFileSync(join(vault, OPEN), "utf8")).toBe(before);
+  });
+});
+
 describe("brain_bridges list reads the artifact discover wrote", () => {
   test("a proposal path containing parentheses round-trips writer to parser", async () => {
     // `writeBridgeProposals` emits the path unchanged inside the source
@@ -154,6 +193,37 @@ describe("brain_bridges list reads the artifact discover wrote", () => {
     const out = (await tool.handler(ctx, { operation: "list" })) as Record<string, unknown>;
     expect(out["exists"]).toBe(true);
     expect(out["proposals"]).toBe(1);
+  });
+
+  test("a list the owner closed in an unusual form is not there for a remote caller", async () => {
+    for (const name of ["a.md", "b.md"]) writeFileSync(join(vault, name), "# Page\n");
+    writeBridgeProposals(
+      vault,
+      {
+        proposals: [
+          { source: "a.md", target: "b.md", similarity: 0.8, sourceInbound: 1, targetInbound: 1 },
+        ],
+        scannedCandidates: 2,
+        vecAvailable: true,
+      },
+      { now: new Date("2026-06-04T12:00:00Z") },
+    );
+    const tool = BRAIN_TOOLS.find((t) => t.name === "brain_bridges")!;
+    const list = (reach: TransportReach): Promise<unknown> =>
+      Promise.resolve(
+        tool.handler(
+          { protectToOwner: restrictToOwner, vault, reach, configPath, repoRoot: null },
+          { operation: "list" },
+        ),
+      );
+    const page = join(vault, "Brain", "proposals", "bridges.md");
+    expect(await list(TRANSPORT_REACH.remote)).toMatchObject({ exists: true, proposals: 1 });
+    writeFileSync(
+      page,
+      readFileSync(page, "utf8").replace("---\n", '---\n"visibility": private\n'),
+    );
+    expect(await list(TRANSPORT_REACH.local)).toMatchObject({ exists: true, proposals: 1 });
+    expect(await list(TRANSPORT_REACH.remote)).toMatchObject({ exists: false, proposals: 0 });
   });
 });
 

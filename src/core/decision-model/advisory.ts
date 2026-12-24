@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 
 import { discoverConfigAt } from "../paths/index.ts";
-import { declaresVisibilityUnclearly, remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { declaresVisibilityUnclearly, plainVisibilityTokens } from "../paths/index.ts";
 import { privateRegionTexts } from "../redactor.ts";
 import { parseFrontmatterText } from "../vault.ts";
 import { decisionModelModeFor, resolveDecisionModelConfig } from "./config.ts";
@@ -154,7 +154,7 @@ export function pageEgressFacts(
     // The tokens fold in an informal privacy marker's reservation
     // (paths/privacy-markers.ts), so a marker-only page cannot leave.
     return {
-      visibility: remoteDenyVisibilityTokens(meta),
+      visibility: plainVisibilityTokens(meta),
       privateRegions,
       quotable: !leaves || privateRegions.length === 0,
     };

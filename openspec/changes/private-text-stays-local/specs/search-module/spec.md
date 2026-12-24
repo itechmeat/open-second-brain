@@ -115,6 +115,27 @@ A page the product writes about another page SHALL be private when it takes over
 - **WHEN** the consolidating lint is applied
 - **THEN** the page keeps its link, and the report says so without the name of the private rule
 
+#### Scenario: A command that links pages
+
+- **GIVEN** an open page and a private one that a command would link by its own choice
+- **WHEN** the command is applied
+- **THEN** the open page stays as it is, and a private page may still name the private one
+
+#### Scenario: A duplicate of a private page
+
+- **WHEN** an open copy of a private page is to be retired
+- **THEN** the command refuses it before any link is changed
+
+#### Scenario: A private capture
+
+- **WHEN** the inbox is drained
+- **THEN** the capture stays in the inbox and the report names the reason
+
+#### Scenario: A fact with a private premise
+
+- **WHEN** a fact is derived from an open rule and a private one
+- **THEN** its page is private
+
 ### Requirement: A page whose visibility cannot be told is closed to a remote reader
 
 A page whose head declares a visibility in a form that cannot be read for certain SHALL be withheld from a remote reader wherever a private page is, by the same rule that decides what is sent to another machine. The answer SHALL be the one a private page gives. Reading on the same machine SHALL NOT change, and a page without a mark or with a plain mark other than private SHALL stay readable.

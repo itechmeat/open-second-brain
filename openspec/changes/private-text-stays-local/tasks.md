@@ -25,3 +25,5 @@
 - [x] 23. The forms of a head that cannot be told and the harmless ones, for a remote and a local reader; each tool for a remote caller with such a page beside a private one; the answers compared with those over a private page and over none; text indexed before the mark was set.
 - [x] 24. The consolidating lint with an old pointer to a private page, from an open and from a private page.
 - [x] 25. A remote search and a remote list over 3,000 pages, before and after.
+- [x] 26. The writers searched a second time from every durable write back to its command: captures, the repair lane, retired duplicates, derived facts, the link format, the nightly enrichment, bridges, hallways and the source section of an entity, each with an open and a private page, and the store-only forms of the first three.
+- [x] 27. The files two commands load, held at what they loaded before the change.

@@ -152,6 +152,15 @@ export function remoteDenyVisibilityTokens(meta: FrontmatterMap): ReadonlyArray<
 }
 
 /**
+ * The tokens the page says plainly: {@link remoteDenyVisibilityTokens} without
+ * the verdict on a form that cannot be read. For a model on this machine, which
+ * gets what the owner sees; never for a reader or a service elsewhere.
+ */
+export function plainVisibilityTokens(meta: FrontmatterMap): ReadonlyArray<string> {
+  return visibilityIsUnclear(meta) ? pageVisibility(meta) : remoteDenyVisibilityTokens(meta);
+}
+
+/**
  * Where a parsed frontmatter keeps the verdict of
  * {@link declaresVisibilityUnclearly}. A symbol is no field: it is not listed,
  * written or stored, and a copy made by a spread carries it.

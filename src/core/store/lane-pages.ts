@@ -117,6 +117,7 @@ export {
   LaneWriteUnverifiedError,
 } from "./lane-authority.ts";
 export { readLaneBase } from "./lane-standing.ts";
+export { isPrivateFrontmatter, isPrivatePageFile } from "./private-page.ts";
 
 /**
  * The vault root a lane module works under when no vault is configured.

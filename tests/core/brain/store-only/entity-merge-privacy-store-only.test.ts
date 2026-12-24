@@ -23,7 +23,7 @@ import { __clearEntityIndexCache } from "../../../../src/core/claims/entities/in
 import { pruneEntityLabels } from "../../../../src/core/claims/entities/label-hygiene.ts";
 import { relateEntities, upsertEntity } from "../../../../src/core/claims/entities/registry.ts";
 import { brainDirs } from "../../../../src/core/brain/paths.ts";
-import { writeLanePage } from "../../../../src/core/store/lane-pages.ts";
+import { readLanePageToReplace, writeLanePage } from "../../../../src/core/store/lane-pages.ts";
 import { withOperationPrivacy } from "../../../../src/core/store/operation-scope.ts";
 import { withoutReferenceJudging } from "../../../../src/core/store/reference-privacy.ts";
 import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
@@ -138,6 +138,26 @@ describe("an entity merge once switched", () => {
     const added = recordsAddedBy(env.storeRoot, () => merge(vault, keep, drop));
     expect(shapes(added.shared)).toEqual(sharedTombstones("ent-people-ada-lovelace"));
     expect(JSON.stringify(partitionRecords(env.storeRoot, "shared"))).not.toContain("clinic");
+  });
+
+  test("a private survivor is named by the page that named the dropped one, in private alone", () => {
+    env = switchedEnv();
+    const vault = env.vault;
+    const keep = "ent-people-ada-lovelace";
+    entityPage(vault, keep, "Ada Lovelace", "Met her.\n", { visibility: ["private"] });
+    const drop = person(vault, "Ada", "Wrote the first program.");
+    person(vault, "Mary Somerville", "A friend.");
+    relateEntities(vault, {
+      from: { query: "Mary Somerville" },
+      relation: "related",
+      to: { query: "Ada" },
+      now: NOW,
+    });
+    __clearEntityIndexCache();
+    const added = recordsAddedBy(env.storeRoot, () => merge(vault, keep, drop));
+    const page = join(brainDirs(vault).entities, "people", "ent-people-mary-somerville.md");
+    expect(readLanePageToReplace(vault, page)[0]["related"]).toEqual([`[[${keep}]]`]);
+    expect(JSON.stringify(added.shared)).not.toContain(`[[${keep}]]`);
   });
 
   test("a private inbound page makes every record of a public pair's merge private", () => {

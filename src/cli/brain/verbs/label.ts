@@ -125,7 +125,6 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
         .split(",")
         .map((d) => d.trim())
         .filter((d) => d.length > 0);
-      const { pageSendVisibility } = await import("../../../core/sources/reach-view.ts");
       const { LabelSuggestPrivateNoteError, suggestNoteLabels } = await (
         await import("../../../core/claims/index.ts")
       )
@@ -141,7 +140,11 @@ export async function cmdBrainLabel(argv: string[]): Promise<number> {
           resolveSecret: resolveConfiguredSecret,
           protectToOwner: restrictToOwner,
           pack,
-          noteVisibility: pageSendVisibility(noteRoot),
+          // Read only when a note is about to be sent: the page rule is ten files.
+          noteVisibility: async (rel, leavesMachine) => {
+            const { pageSendVisibility } = await import("../../../core/sources/reach-view.ts");
+            return pageSendVisibility(noteRoot)(rel, leavesMachine);
+          },
           ...(dimensions.length > 0 ? { dimensions } : {}),
           configPath: config,
         },

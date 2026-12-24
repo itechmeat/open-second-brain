@@ -20,7 +20,11 @@ import {
   detectDecisionSignals,
   mineCommitDecisions,
 } from "../../../../src/core/project-history/git/decisions.ts";
-import { appendGitRecords, gitDigestPath } from "../../../../src/core/project-history/git/store.ts";
+import {
+  appendGitRecords,
+  DIGEST_FILE_NAME,
+  gitStoreDir,
+} from "../../../../src/core/project-history/git/store.ts";
 import type { GitCommitRecord } from "../../../../src/core/project-history/git/store.ts";
 import {
   capitalised,
@@ -136,7 +140,7 @@ for (const [head, mark] of [
 ] as const) {
   test(`the drafts of a repository whose digest has ${head} are ${mark ? "private" : "open"}`, () => {
     appendGitRecords(vault, KEY, [commit("a".repeat(40), "feat!: drop legacy index format")]);
-    writeFileSync(gitDigestPath(vault, KEY), `---\n${head}\n---\ndigest\n`);
+    writeFileSync(join(gitStoreDir(vault, KEY), DIGEST_FILE_NAME), `---\n${head}\n---\ndigest\n`);
     const { notes } = mineCommitDecisions(vault, KEY);
     const draft = readFileSync(notes[0]!, "utf8");
     expect(draft).toContain("drop legacy index format");

@@ -18,7 +18,8 @@
 
 import { join } from "node:path";
 
-import { gitDigestIsPrivate, listGitCommits } from "./store.ts";
+import { gitDigestIsPrivate } from "./identity.ts";
+import { listGitCommits } from "./store.ts";
 import type { GitCommitRecord } from "./store.ts";
 import {
   assertLaneWrite,

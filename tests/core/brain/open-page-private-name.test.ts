@@ -21,7 +21,11 @@ import { testRulePolicy } from "../../helpers/rule-policy.ts";
 import { runCli } from "../../helpers/run-cli.ts";
 import { makeTestVault, type TestVault } from "../../helpers/test-vault.ts";
 
-const { mergePreferences, writePreference } = await openRules().groups("preferences", "upkeepWork");
+const { mergePreferences, moveToRetired, writePreference } = await openRules().groups(
+  "preferences",
+  "dreamPass",
+  "upkeepWork",
+);
 
 /** The word only private things carry. */
 const MARK = "lawsuitmark";
@@ -123,6 +127,16 @@ describe("the merge of two rules", () => {
       merge(`keep-${slug}`, `drop-${slug}`);
       expect(read(`Brain/retired/ret-drop-${slug}.md`)).toContain(`pref-keep-${slug}|Call the`);
     }
+  });
+
+  test("a successor that has no page is named: nothing says that it is private", () => {
+    rule("open", "Call the lawyer first.");
+    moveToRetired(vault, join(vault, "Brain/preferences/pref-open.md"), "user-rejected", {
+      now: new Date("2026-12-20T10:00:00Z"),
+      retired_by: "[[Brain/log/2026-12-20]]",
+      superseded_by: "[[pref-gone]]",
+    });
+    expect(read("Brain/retired/ret-open.md")).toContain("pref-gone");
   });
 
   test("an open rule takes over no private signal of the rule merged into it", () => {

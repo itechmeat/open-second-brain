@@ -15,6 +15,11 @@ import {
   WIKI_LINK_FORMATS,
   type WikiLinkFormat,
 } from "../../../core/text/index.ts";
+import {
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  remoteDenyVisibilityTokens,
+} from "../../../core/paths/index.ts";
+import { parseFrontmatter } from "../../../core/vault.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
@@ -84,9 +89,9 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
     for (const file of walkVault(searchConfig, await policyGroups("scope"))) {
       files.push({ absPath: file.absPath, relPath: file.relPath });
     }
-    const knownPaths = files.map((f) =>
-      f.relPath.endsWith(".md") ? f.relPath.slice(0, -".md".length) : f.relPath,
-    );
+    const pageOf = (relPath: string): string =>
+      relPath.endsWith(".md") ? relPath.slice(0, -".md".length) : relPath;
+    const knownPaths = files.map((f) => pageOf(f.relPath));
     const { buildWikilinkIndex, normalizeWikilinks } = await (
       await import("../../../core/brain/link-graph/index.ts")
     )
@@ -94,13 +99,32 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       .links();
     const knownIndex = buildWikilinkIndex(knownPaths);
 
+    // Read at most once each, and only for a link that would gain a folder.
+    const absByPage = new Map(files.map((f) => [pageOf(f.relPath), f.absPath]));
+    const privateByPage = new Map<string, boolean>();
+    const isPrivate = (page: string): boolean => {
+      let judged = privateByPage.get(page);
+      if (judged === undefined) {
+        const [meta] = parseFrontmatter(absByPage.get(page)!);
+        judged = remoteDenyVisibilityTokens(meta).includes(REMOTE_DENY_VISIBILITY_TOKEN);
+        privateByPage.set(page, judged);
+      }
+      return judged;
+    };
+
     const changes: FileChange[] = [];
     const viewPages: string[] = [];
     let totalChanged = 0;
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
       const before = readFileSync(file.absPath, "utf8");
-      const result = normalizeWikilinks(before, mode, knownIndex);
+      // The folder of a private note is not written onto an open page.
+      const result = normalizeWikilinks(
+        before,
+        mode,
+        knownIndex,
+        (resolved) => !isPrivate(resolved) || isPrivate(pageOf(file.relPath)),
+      );
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
       // The human view renders its own pages: a link rewritten there would
       // be read back as the owner's edit.

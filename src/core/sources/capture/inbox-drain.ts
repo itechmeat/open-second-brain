@@ -19,6 +19,9 @@
  * staged captures and is a no-op (the processed marker is the idempotency
  * key). Unroutable items are reported with a reason and left in place.
  *
+ * A capture marked private is one of them: no route carries its mark over, so
+ * every route would publish its text on an open page.
+ *
  * The source-reference route sits behind the same storage-capacity
  * admission wall `brain_ingest_source` keeps: a vault measured at its
  * critical tier refuses the ingest route in BOTH modes (a dry run
@@ -43,6 +46,8 @@ import type { FrontmatterMap } from "../../text/index.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
+import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
+import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
   editFrontmatterText,
   formatFrontmatter,
@@ -209,6 +214,11 @@ function classify(
   admission: DrainIngestAdmission,
   snapshotGate: DestructiveSnapshotGate,
 ): RoutePlan | UnroutableCapture {
+  if (captureIsPrivate(vault, note)) {
+    return new UnroutableCapture(
+      "the capture is private and every route writes an open page, so it stays staged",
+    );
+  }
   const body = note.body.trim();
   const firstLine = body.split("\n", 1)[0]!.trim();
 
@@ -219,6 +229,18 @@ function classify(
     return planSource(vault, body, opts, admission, snapshotGate);
   }
   return planIdea(vault, body, opts);
+}
+
+/**
+ * Whether the staged capture is private: its page says so, or the store holds
+ * it in the private partition. Read through the lane, because on a store-only
+ * machine no capture is a file.
+ */
+function captureIsPrivate(vault: string, note: CaptureNote): boolean {
+  const path = join(vault, note.path);
+  return (
+    laneEntryInPrivate(vault, path) || isPrivateFrontmatter(readLanePageToReplace(vault, path)[0])
+  );
 }
 
 function planObligation(

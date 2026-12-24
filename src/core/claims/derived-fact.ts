@@ -7,7 +7,8 @@
  * names its premises; O2B owns the deterministic half - it validates that each
  * premise preference exists, then commits the derived fact as an unconfirmed
  * preference carrying a `deduced`/`inferred` provenance level and premise
- * wikilinks in `evidenced_by`.
+ * wikilinks in `evidenced_by`. A conclusion drawn from a private premise is
+ * private.
  *
  * Recall trusts an operator-stated rule above a machine-derived one; the
  * provenance level is what makes that ordering possible (see
@@ -29,7 +30,8 @@ import {
   assertResponseShape,
 } from "../answers/response-shape.ts";
 import { asProvenanceLevel, type ProvenanceLevel } from "../text/index.ts";
-import { isoSecondAt } from "../paths/index.ts";
+import { isoSecondAt, REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
+import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 
 export interface DeriveFactInput {
   readonly slug: string;
@@ -95,7 +97,10 @@ export interface DeriveFactOptions {
    * caller reads it through the settings group of the policy module.
    */
   readonly unconfirmedWindowDays: number;
-  /** The visibility of the text the fact was taken from; the preference gets it. */
+  /**
+   * The visibility of the text the fact was taken from; the preference gets
+   * it, and is private in any case when one of its premises is.
+   */
   readonly visibility?: ReadonlyArray<string>;
   /**
    * Plugin config the writing agent's identity is resolved from when the
@@ -219,6 +224,11 @@ export function deriveFact(
     evidencedBy.push(`[[pref-${slug}]]`);
   }
 
+  // The page names its premises and says what follows from them.
+  const visibility = logRefsNamePrivatePage(vault, evidencedBy, undefined, configPath)
+    ? [...new Set([...(opts.visibility ?? []), REMOTE_DENY_VISIBILITY_TOKEN])]
+    : opts.visibility;
+
   const now = opts.now;
   opts.host.writePreference(
     vault,
@@ -231,7 +241,7 @@ export function deriveFact(
       status: "unconfirmed",
       evidenced_by: evidencedBy,
       provenance: level,
-      ...(opts.visibility !== undefined ? { visibility: opts.visibility } : {}),
+      ...(visibility !== undefined ? { visibility } : {}),
     } satisfies DerivedPreferenceFields,
     {
       configPath,

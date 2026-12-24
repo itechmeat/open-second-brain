@@ -88,8 +88,10 @@ could write the name of a private page, or words of it, on an open one. What
 changes by itself and what is left to you:
 
 - `Brain/preferences/`: the lines under "Recent applications" and "Recent
-  violations" that name a private note go at the next nightly pass. A note that
-  was deleted since cannot be judged any more; look for such a line yourself.
+  violations" that name a private note go at the next nightly pass, not at the
+  update. Run `o2b brain dream` once before the next `o2b search index`, or the
+  index still reads the old lines. A note that was deleted since cannot be
+  judged any more; look for such a line yourself.
 - `Brain/retired/`: a page that is there is not written again. Where an open
   rule was merged into a private one, remove the `superseded_by` field and the
   line that starts with "Superseded by", or add `visibility: private`.
@@ -99,7 +101,15 @@ changes by itself and what is left to you:
   decisions made while the digest of the repository was private stay open. Add
   `visibility: private` to them. New drafts take the mark of the digest.
 - `Brain/entities/` and `Brain/handoffs/`: add the mark where an entity took
-  over the text of a private one, or a handoff lists a private note.
+  over the text of a private one, or a handoff lists a private note. In
+  `Brain/entities/`, a "Sources" list can name a private note as well.
+- `Brain/obligations/`, `captured/` and `Brain/sources/`: earlier releases filed
+  a private capture as an open page when `o2b brain inbox-drain --apply` ran.
+  Add the mark to such a page. From now on a private capture stays in the inbox.
+- Notes with a "Related (repair-lane)" section, a `related:` field or links the
+  nightly pass set, and rules derived from a private rule: where one names
+  something private, take the name out or add the mark. The commands do not
+  write such a link again.
 
 This release takes retired rules off the Rules page. Up to 2.6.4 a rule
 with any record in the private partition (the private history a brain

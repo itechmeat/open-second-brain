@@ -31,7 +31,8 @@ The text of a query is sent as before. No setting is added.
 - The dream agent and the research service keep their own rules.
 - Signals, rules and skill drafts that an earlier release made of a marker in a private note keep the visibility they were written with.
 - A mark in a form no frontmatter has is plain text, and text copied by hand into another page is not recognised.
-- A successor the owner names in a command is written as it is named, on an open page too.
+- A successor, a link or a relation the owner names in a command is written as it is named, on an open page too.
+- A private capture is not filed; carrying its mark over to the page it would become is left for later.
 - An evidence line about a note that was deleted cannot be judged any more. A retired page, a mined draft and an entity page that exist are not written again.
 - What a marker made does not follow its note later: it has the visibility the note had when the marker was read. A signal that exists already is not written again when a private note repeats it.
 

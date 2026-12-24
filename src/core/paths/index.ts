@@ -60,6 +60,7 @@ export {
   hasPrivacyDenyMarker,
   hasPrivacyMarkerKey,
   markerDenyTokens,
+  plainVisibilityTokens,
   PRIVACY_DENY_MARKER_VALUES,
   PRIVACY_MARKER_KEYS,
   remoteDenyVisibilityTokens,

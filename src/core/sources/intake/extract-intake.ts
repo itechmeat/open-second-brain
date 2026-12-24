@@ -114,6 +114,7 @@ import {
 import { readLaneFile, removeLanePage } from "../../store/lane-pages.ts";
 import type { DestructiveSnapshotGate } from "../../brain/types.ts";
 import { privateWithheld } from "../../store/caller-reach.ts";
+import { logRefsNamePrivatePage } from "../../store/reference-privacy.ts";
 import {
   assertIntakePlanAtReach,
   requireIntakeReview,
@@ -388,6 +389,26 @@ function remotelyReadable(vault: string): (rel: string) => boolean {
 }
 
 /**
+ * What a new entity page cites: `provenance` without the private pages. An
+ * entity page does not inherit the visibility of the note it came from, so
+ * the name of a private note stays off it. A caller with a narrower reach
+ * typed the name without being shown the note: it stays, as the name of an
+ * absent note does, or the page would tell the two apart.
+ */
+function citableProvenance(
+  vault: string,
+  { provenance, readable }: Pick<IntakeOptions, "provenance" | "readable">,
+): Provenance {
+  if (readable !== undefined) return provenance;
+  const open = (ref: string): boolean => !logRefsNamePrivatePage(vault, [ref]);
+  return {
+    ...provenance,
+    sources: provenance.sources.filter(open),
+    premises: provenance.premises.filter(open),
+  };
+}
+
+/**
  * The H1 heading text this intake renders for an entity display name.
  * Verbatim unless `active` - the untrusted lane under the gate's enforce
  * mode - in which case the name passes through the neutralizer, and when
@@ -409,12 +430,13 @@ function entityH1Name(
 
 /** What `intake` would write, for its reach pre-check (`intake-reach.ts`). */
 function intakeReachPlan(
+  vault: string,
   intake: ExtractionIntake,
   opts: IntakeOptions,
   untrustedOrigin: boolean,
   neutralizeActive: boolean,
 ): IntakeReachPlan {
-  const provenanceSection = renderProvenanceSection(opts.provenance);
+  const provenanceSection = renderProvenanceSection(citableProvenance(vault, opts));
   return {
     entities: intake.entities.map((entity) => ({
       category: entity.category,
@@ -462,6 +484,7 @@ export function assertIntakeAtReach(
   assertIntakePlanAtReach(
     vault,
     intakeReachPlan(
+      vault,
       intake,
       opts,
       untrustedOrigin,
@@ -496,7 +519,7 @@ export function intakeExtraction(
   // cannot be classified must not leave half its entities behind.
   const origin = resolveIntakeOrigin(vault, opts.provenance, opts.readable);
 
-  const provenanceSection = renderProvenanceSection(opts.provenance);
+  const provenanceSection = renderProvenanceSection(citableProvenance(vault, opts));
   const untrustedOrigin = origin.trust === INTAKE_TRUST.untrusted;
   // The lane the neutralizer answers to: an untrusted intake's entity
   // display text is third-party material the same way a summary's prose
@@ -534,7 +557,7 @@ export function intakeExtraction(
   // `private` refuses the whole intake before any write.
   assertIntakePlanAtReach(
     vault,
-    intakeReachPlan(intake, opts, untrustedOrigin, neutralizeActive),
+    intakeReachPlan(vault, intake, opts, untrustedOrigin, neutralizeActive),
     opts.policy,
   );
 

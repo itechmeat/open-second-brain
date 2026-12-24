@@ -29,8 +29,10 @@ import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import {
   declaresVisibilityUnclearly,
+  plainVisibilityTokens,
   REMOTE_DENY_VISIBILITY_TOKEN,
   isRemotelyReadable,
+  visibilityIsUnclear,
 } from "../../paths/index.ts";
 import { isOwnerVisible, pageOwner, remoteDenyVisibilityTokens } from "../../paths/index.ts";
 import { TRANSPORT_REACH, type TransportReach } from "../../paths/index.ts";
@@ -291,25 +293,30 @@ export function isPathReadableAtReach(
 }
 
 /**
+ * Who asks about the notes a page repeats: a reader; a sender, whose text is
+ * about to leave the machine; or a model on this machine, which gets a note
+ * whose visibility cannot be told as the owner does.
+ */
+type QuoteAsker = "reader" | "sender" | "local-model";
+
+/**
  * May a caller at `reach` read the notes a page with this frontmatter
  * quotes or restates? {@link quotesReadable} over the notes of `vault`; a page
- * that repeats none is answered without a read. `sending` asks the stricter
- * question of a text that is about to leave the machine: a note whose
- * visibility cannot be told, or that holds a private region, gives nothing to
- * a page that repeats it, because the page does not say where on the note a
- * sentence stood.
+ * that repeats none is answered without a read. For a sender the question is
+ * stricter: a note that holds a private region gives nothing to a page that
+ * repeats it, because the page does not say where on the note a sentence stood.
  */
 export function quotedNotesReadable(
   vault: string | null,
   meta: FrontmatterMap,
   reach: TransportReach,
   cache: FrontmatterCache,
-  sending = false,
+  asker: QuoteAsker = "reader",
   asked: ReadonlySet<string> = new Set(),
 ): boolean {
   if (reach === TRANSPORT_REACH.local) return true;
   if (!repeatsNotes(meta)) return true;
-  if (vault === null) return quotedNotes(meta).length === 0 && !sending;
+  if (vault === null) return quotedNotes(meta).length === 0 && asker !== "sender";
   return quotesReadable(
     vault,
     meta,
@@ -318,9 +325,10 @@ export function quotedNotesReadable(
       return (
         !asked.has(rel) &&
         quotedNotes(note).length === 0 &&
-        isPathReadableAtReach(vault, rel, reach, cache, [], true) &&
-        (!sending || givesQuotes(vault, rel, cache)) &&
-        quotedNotesReadable(vault, note, reach, cache, sending, new Set([...asked, rel]))
+        (isPathReadableAtReach(vault, rel, reach, cache, [], true) ||
+          (asker === "local-model" && isOpenButUnclear(vault, rel, note))) &&
+        (asker !== "sender" || givesQuotes(vault, rel, cache)) &&
+        quotedNotesReadable(vault, note, reach, cache, asker, new Set([...asked, rel]))
       );
     },
     (id) => notesByDeclaredId(vault, cache).get(id) ?? [],
@@ -337,6 +345,16 @@ export function quotedNotesReadable(
  */
 function namesNotesUnsaid(path: string): boolean {
   return isCompiledDigestRel(path) || isGeneratedListRel(path) || isBrainLogRel(path);
+}
+
+/** Whether only a visibility that cannot be told closes the page at `path` to a remote reader. */
+function isOpenButUnclear(vault: string, path: string, meta: FrontmatterMap): boolean {
+  return (
+    visibilityIsUnclear(meta) &&
+    pathIsInside(join(vault, path), vault) &&
+    !namesNotesUnsaid(path) &&
+    !isStoreRecordPath(path)
+  );
 }
 
 /** Whether a sentence repeated from the page at `path` may leave this machine with another page. */
@@ -368,14 +386,31 @@ export function sendableVisibility(
   if (leavesMachine && namesNotesUnsaid(path)) return null;
   const entry = readCachedFrontmatterEntry(cache, vault, path);
   if (entry.unreadable) return null;
-  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache, leavesMachine)) {
-    return null;
-  }
-  if (leavesMachine) {
-    const text = pageTextAt(vault, path, cache);
-    if (text === null || declaresVisibilityUnclearly(text)) return null;
-  }
+  const asker = leavesMachine ? "sender" : "local-model";
+  if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache, asker)) return null;
+  if (!leavesMachine) return plainVisibilityTokens(entry.meta);
+  const text = pageTextAt(vault, path, cache);
+  if (text === null || declaresVisibilityUnclearly(text)) return null;
   return remoteDenyVisibilityTokens(entry.meta);
+}
+
+/**
+ * Whether the page at `path` is open to a remote reader by what it says of
+ * itself and by the notes it repeats, whatever kind of page it is. For a caller
+ * that answers for the rows of a list the product writes
+ * ({@link isPathReadableAtReach} withholds the page whole).
+ */
+export function ownWordsReadable(
+  vault: string | null,
+  path: string,
+  cache: FrontmatterCache,
+): boolean {
+  const entry = readCachedFrontmatterEntry(cache, vault, path);
+  return (
+    !entry.unreadable &&
+    isRemotelyReadable(remoteDenyVisibilityTokens(entry.meta), TRANSPORT_REACH.remote) &&
+    quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache)
+  );
 }
 
 /** Why a page's text stays: the page is no page of the vault, is reserved, or its reservation is unknown. */
@@ -403,14 +438,13 @@ export function pageTextForRemote(
     return { refusal: "unreadable" };
   }
   if (!isPathReadableAtReach(vault, path, TRANSPORT_REACH.remote, cache, indexed)) {
-    const tokens = sendableVisibility(vault, path, cache, false);
-    const open = tokens !== null && ![...tokens, ...indexed].includes(REMOTE_DENY_VISIBILITY_TOKEN);
+    const open = ownWordsReadable(vault, path, cache);
     return { refusal: open ? "internal" : "private" };
   }
   const text = pageTextAt(vault, path, cache);
   if (text === null || declaresVisibilityUnclearly(text)) return { refusal: "unreadable" };
   const { meta } = readCachedFrontmatterEntry(cache, vault, path);
-  if (!quotedNotesReadable(vault, meta, TRANSPORT_REACH.remote, cache, true)) {
+  if (!quotedNotesReadable(vault, meta, TRANSPORT_REACH.remote, cache, "sender")) {
     return { refusal: "private" };
   }
   return { refusal: null, text };

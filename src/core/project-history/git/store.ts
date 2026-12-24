@@ -35,29 +35,24 @@ import { appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
+import { gitStateLocalDir } from "./identity.ts";
 import { isFullSha } from "./reader.ts";
 import {
   COMMITS_GRAMMAR,
   COMMITS_STEM,
-  DIGEST_FILE_NAME,
   STATE_FILE_NAME,
   gitStoreRootDir,
 } from "../../audit/attestation/store-facts.ts";
 import { acquireLockSyncWithRetry, ingestLockRemedy } from "../../brain/sync-lockfile.ts";
 import { assertVaultIdentityForWrite } from "../../brain/vault-identity.ts";
 import { processDirsEnv } from "../../runtime/index.ts";
-import { machineStatePath } from "../../state/machine-state.ts";
 import { dualWrite, type DualWriteRecord } from "../../store/dual-write.ts";
 import { withLocalLock } from "../../store/local-lock.ts";
 import { readLedgerRows, readLedgerRowsByDevice } from "../../store/read/ledger-rows.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { storesStateDir } from "../../store/store-paths.ts";
 import { storeWrite } from "../../store/store-write.ts";
-import {
-  DUAL_WRITE_LEDGERS,
-  isPrivatePageFile,
-  ledgerRowRecord,
-} from "../../store/dual-write-records.ts";
+import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
 
 export interface GitCommitRecord {
   readonly kind: "commit";
@@ -150,33 +145,9 @@ function statePath(vault: string, repoKey: string): string {
   return join(gitStoreDir(vault, repoKey), STATE_FILE_NAME);
 }
 
-/** Device-local directory of the store-only ingest watermarks, one folder per repository. */
-function gitStateLocalDir(vault: string): string {
-  return machineStatePath(vault, "Brain", "projects", "git");
-}
-
 /** Where this machine keeps the ingest watermark of `repoKey` (for the ingest's rescan clear). */
 export function gitStatePath(vault: string, repoKey: string): string {
   return statePath(vault, repoKey);
-}
-
-/**
- * Where the digest projection of `repoKey` is written: the repository's
- * store directory under the vault, or the device-local state once
- * switched (no byte under `Brain/`).
- */
-export function gitDigestPath(vault: string, repoKey: string): string {
-  if (isStoreOnly({ vault })) return join(gitStateLocalDir(vault), repoKey, DIGEST_FILE_NAME);
-  return join(gitStoreDir(vault, repoKey), DIGEST_FILE_NAME);
-}
-
-/**
- * Whether the owner marked the digest of `repoKey` private. What the product
- * writes about the commits of such a repository is private as well.
- */
-export function gitDigestIsPrivate(vault: string, repoKey: string): boolean {
-  const digest = gitDigestPath(vault, repoKey);
-  return existsSync(digest) && isPrivatePageFile(digest);
 }
 
 function serializeRecord(record: GitRecord): string {

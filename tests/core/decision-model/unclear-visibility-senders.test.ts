@@ -156,7 +156,13 @@ async function searchWith(rerank: Partial<ResolvedRerankConfig>): Promise<void> 
     rerank: { enabled: true, model: "rerank-1", apiKey: FAKE_PROVIDER_KEY, ...rerank },
   });
   await indexVault(cfg);
-  await search(cfg, { query: "zzfox", limit: 10, backgroundBuild: hostReindexStartInput() });
+  // The owner searches: a remote reader is not shown such a page at all.
+  await search(cfg, {
+    query: "zzfox",
+    limit: 10,
+    transportReach: "local",
+    backgroundBuild: hostReindexStartInput(),
+  });
   expect(handedOver()).toContain("zzfox open.");
 }
 

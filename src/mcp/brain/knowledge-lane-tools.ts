@@ -35,9 +35,9 @@ import { buildForesight, FORESIGHT_HORIZON_DAYS } from "../../core/brain/tempora
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, reindexStartInput, openRulePolicy } from "../tool-contract.ts";
-import { TRANSPORT_REACH, isRemotelyReadable } from "../../core/paths/index.ts";
+import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { posixRel } from "../../core/path-safety.ts";
-import { sendableVisibility } from "../../core/sources/provenance/reach-read.ts";
+import { ownWordsReadable } from "../../core/sources/provenance/reach-read.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { coerceAgentScope, coerceStr, coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, toolSafeguard } from "./shared.ts";
@@ -85,10 +85,7 @@ function generatedListVisible(ctx: ServerContext, vault: string): (rel: string) 
     defaultConfigPath(),
     OWNER_SCOPE_DELIVERY_POLICY,
   );
-  return (rel) => {
-    const tags = sendableVisibility(vault, posixRel(rel), new Map(), false);
-    return tags !== null && isRemotelyReadable(tags, contextReach(ctx)) && owned.visible(rel);
-  };
+  return (rel) => ownWordsReadable(vault, posixRel(rel), new Map()) && owned.visible(rel);
 }
 
 /** The caller's composed owner and reach rule over the notes a row names. */
@@ -251,6 +248,8 @@ export async function toolBrainBridges(
     )
       .openLinkGraph()
       .bridges();
+    // A page the caller may not read answers as a missing one.
+    const readable = readableAtContextReachOrUndefined(ctx);
     try {
       const configPath = ctx.configPath ?? defaultConfigPath();
       const claims = await (
@@ -265,6 +264,7 @@ export async function toolBrainBridges(
         const scope = await policy.scope();
         return {
           ...acceptBridge(ctx.vault, source, target, {
+            ...(readable !== undefined ? { readable } : {}),
             pack,
             matchScope: scope.matchScope,
             resolveScopeRules: () => scope.resolveVaultScope().rules,
@@ -282,7 +282,9 @@ export async function toolBrainBridges(
       const message = (exc as Error).message ?? String(exc);
       if (
         exc instanceof FrontmatterEditError ||
-        /outside the vault|does not exist|link constraint|drive-relative note path/.test(message)
+        /outside the vault|does not exist|nothing was linked|link constraint|drive-relative note path/.test(
+          message,
+        )
       ) {
         throw new MCPError(INVALID_PARAMS, `brain_bridges accept: ${message}`);
       }

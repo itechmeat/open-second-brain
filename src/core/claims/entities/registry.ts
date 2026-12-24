@@ -88,8 +88,11 @@ import {
 } from "./types.ts";
 import {
   assertLaneWrite,
+  isPrivateFrontmatter,
+  laneEntryInPrivate,
   lanePageExists,
   laneStoreStamp,
+  parseLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
 import { lanePagesInStore, type LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
@@ -966,6 +969,17 @@ function missingEndpoint(index: EntityIndex, ref: EntityRef, untrustedOrigin: bo
     `${base} - ${quarantined.id} holds that name in quarantine, where an untrusted source ` +
     "introduced it. Release it (entity archive --restore) to relate it."
   );
+}
+
+/**
+ * Whether the product may write the name of entity `named` on the page of
+ * `page` by its own choice: not when it is private and that page is open. An
+ * edge a person asks for by name ({@link relateEntities}) is theirs to write.
+ */
+export function mayNameEntity(vault: string, page: BrainEntity, named: BrainEntity): boolean {
+  const isPrivate = ({ path }: BrainEntity): boolean =>
+    laneEntryInPrivate(vault, path) || isPrivateFrontmatter(parseLanePage(vault, path)[0]);
+  return !isPrivate(named) || isPrivate(page);
 }
 
 export function relateEntities(vault: string, input: RelateEntitiesInput): BrainEntity {
