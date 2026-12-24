@@ -394,7 +394,8 @@ cannot open, and other hosts cut it. So the answer of a take is at most
    nothing is recorded. The parts count as one item of `dream_agent_items`.
 3. An item that would need more than eight parts has its longest texts
    shortened in the middle, with the number of characters left out written at
-   that place.
+   that place. One that still does not fit, by the number of its entries, fails
+   with that reason and is parked after five attempts, as any failed item.
 4. A large item that came back without an answer gives way to everything else
    that is ready. A session hands out one of them all the same, once half of
    its time or of its items is used, so they are reached also where small work

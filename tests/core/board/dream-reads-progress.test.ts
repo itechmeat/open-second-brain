@@ -131,6 +131,16 @@ test("a newer log no pass can finish keeps no older long one waiting", async () 
   expect(offeredTo(e, newer)).toBeGreaterThan(280);
 });
 
+test("one written at the same moment as the log no pass can finish does not wait for it either", async () => {
+  const e = (env = opsEnv("o2b-reads-stuck-same-"));
+  const other = longLog(e, "a-other", 270, 1000);
+  // Judged first of the two: later by its path, with the same modification time.
+  const stuck = longLog(e, "b-stuck", 3000, 1000);
+  await days(e, 20);
+  expect(offeredTo(e, other)).toBe(269);
+  expect(offeredTo(e, stuck)).toBeGreaterThan(280);
+});
+
 test("a read that a timer stops keeps the turns it had, and the pass offers them", async () => {
   const e = (env = opsEnv("o2b-reads-timer-"));
   const path = writeLog(e, "slow", longTurns(90));

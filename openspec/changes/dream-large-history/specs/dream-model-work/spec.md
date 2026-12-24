@@ -57,7 +57,7 @@ When everything a take chose turns out closed, or not readable now, the take SHA
 
 ### Requirement: A large item holds up nothing
 
-A large item that was handed out before without an answer SHALL give way to everything else that is ready until half of the session's time or items is used, and the first take of a session SHALL hand out other work where there is any. The parts of an item SHALL count as one item of the item budget. An item that would need more than eight parts SHALL have its longest texts shortened at a marked place that says how much is left out.
+A large item that was handed out before without an answer SHALL give way to everything else that is ready until half of the session's time or items is used, and the first take of a session SHALL hand out other work where there is any. The parts of an item SHALL count as one item of the item budget. An item that would need more than eight parts SHALL have its longest texts shortened at a marked place that says how much is left out. An item that still needs more than eight parts SHALL fail with that reason as a failed attempt, and the take SHALL go on with other ready work.
 
 #### Scenario: A large item that was never answered
 

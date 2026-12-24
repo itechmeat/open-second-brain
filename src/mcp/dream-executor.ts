@@ -344,22 +344,32 @@ function valuePieces(value: unknown, room: number, begun: number, listed: boolea
   }));
 }
 
-/** `value` with every text longer than `keep` cut to its beginning and its end, the place marked. */
-function shortened(value: unknown, keep: number): unknown {
+/** The least a text outside a list is shortened to: what an item asks stays whole. */
+const TEXT_LEAST_CHARS = 1_000;
+/** The least a text of a list is shortened to: a long list of records shows the ends of each. */
+const LISTED_TEXT_LEAST_CHARS = 50;
+
+/**
+ * `value` with every text longer than `keep` cut to its beginning and its
+ * end, the place marked; one outside a list (`listed`) keeps at least
+ * {@link TEXT_LEAST_CHARS}. A text the mark would make longer stays whole.
+ */
+function shortened(value: unknown, keep: number, listed = false): unknown {
   if (typeof value === "string") {
-    if (value.length <= keep) return value;
-    const half = Math.floor(keep / 2);
+    const most = listed ? keep : Math.max(keep, TEXT_LEAST_CHARS);
+    if (value.length <= most) return value;
+    const half = Math.floor(most / 2);
     // Neither end keeps half of a character of two units.
     const head = value.slice(0, half).replace(/[\ud800-\udbff]$/, "");
     const tail = value.slice(value.length - half).replace(/^[\udc00-\udfff]/, "");
-    return (
+    const cut =
       `${head}\n[${value.length - head.length - tail.length} characters are left out here: ` +
-      `the text is too long for one session]\n${tail}`
-    );
+      `the text is too long for one session]\n${tail}`;
+    return cut.length < value.length ? cut : value;
   }
-  if (Array.isArray(value)) return value.map((entry) => shortened(entry, keep));
+  if (Array.isArray(value)) return value.map((entry) => shortened(entry, keep, true));
   if (!isRecord(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shortened(v, keep)]));
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shortened(v, keep, listed)]));
 }
 
 /**
@@ -381,8 +391,11 @@ export function takeParts(
   const cut = (value: unknown) =>
     valuePieces(value, room, 0, false) as Array<Record<string, unknown>>;
   let pieces = cut(body);
-  // Halved until the item fits its parts; short texts by the thousand stay as they are.
-  for (let keep = room * TAKE_PARTS_MAX; pieces.length > TAKE_PARTS_MAX && keep > 1_000;) {
+  // Halved until the item fits its parts; one that is long by the number of its entries still may not.
+  for (
+    let keep = room * TAKE_PARTS_MAX;
+    pieces.length > TAKE_PARTS_MAX && keep > LISTED_TEXT_LEAST_CHARS;
+  ) {
     pieces = cut(shortened(body, keep));
     keep = Math.floor(keep / 2);
   }
@@ -1002,7 +1015,8 @@ export class DreamExecutorServer {
       }
       // The recheck refused all of it, and it kept other work out of the walk: without it, again.
       if (walked && turn === null && items.length === 0 && reason !== "busy") {
-        for (const id of this.#walked) this.#refused.add(id);
+        // An item that was failed for its size says nothing about what else is ready.
+        if (refusal === null) for (const id of this.#walked) this.#refused.add(id);
         this.#again = this.#walked.size > 0 || refusal !== null;
         if (this.#again) return result({});
       }

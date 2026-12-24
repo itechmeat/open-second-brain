@@ -129,6 +129,22 @@ describe("large items that came back", () => {
     }
   }
 
+  for (const batch of [1, 3]) {
+    test(`batch ${batch}: an item that fails for its size gives none of them the turn of small work`, async () => {
+      await cameBack("large-a");
+      const list = Array.from({ length: 10_000 }, (_, index) => ({ index, why: "tool" }));
+      for (const name of ["oversized-a", "oversized-b"]) q.produce(name, { list });
+      smallWork(3);
+      const names = await work(q.session({ batch, items: 20 }));
+      expect(names.map((name) => name.replace(/-.*/, ""))).toEqual([
+        "small",
+        "small",
+        "small",
+        "large",
+      ]);
+    });
+  }
+
   test("a server started again between two parts hands the item out from its first part", async () => {
     q.produce("large-a", LARGE);
     const session = q.session({ batch: 1, items: 10 });
