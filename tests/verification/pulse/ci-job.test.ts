@@ -155,7 +155,7 @@ function legProblems(workflow: string): string[] {
     [SELF_TEST, selfTest],
   ] as const) {
     if (!/^ {4}timeout-minutes: 30$/m.test(job)) problems.push(`${id} lost the timeout`);
-    if (!job.includes("bun-version: 1.4.4")) problems.push(`${id} lost the pinned Bun`);
+    if (!job.includes("bun-version: 1.5.0")) problems.push(`${id} lost the pinned Bun`);
     if (!job.includes("-apalache-")) problems.push(`${id} lost the Apalache cache`);
     for (const step of ["Check out repository", "Set up Bun", "Cache Apalache"]) {
       if (!stepNames(job).includes(step)) problems.push(`${id} has no ${step} step`);

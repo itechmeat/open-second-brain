@@ -50,7 +50,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: A complete CI run proves this commit
         env:
@@ -131,7 +131,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Resolve release version
         id: version
@@ -276,7 +276,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Check Node version
         run: node -e 'const [a,b,c] = process.versions.node.split(".").map(Number); if (a < 22 || (a === 22 && (b < 14 || (b === 14 && c < 0)))) throw new Error(`Node ${process.versions.node} is below 22.14.0`); console.log(process.versions.node)'
@@ -370,7 +370,7 @@ jobs:
       - name: Set up Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version: 1.5.0
 
       - name: Install JS dependencies
         run: bun install --frozen-lockfile

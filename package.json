@@ -106,7 +106,7 @@
   },
   "devDependencies": {
     "@informalsystems/quint": "0.35.0",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "~1.5.0",
     "@types/commonmark": "0.27.10",
     "@types/node": "^22.20.5",
     "@types/proper-lockfile": "^4.1.4",
