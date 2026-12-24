@@ -1,16 +1,19 @@
 /**
  * The lists of the callers under `boundaries/callers/` (rule D7).
  *
- * `<caller>.txt` holds the flat-root files whose names the caller takes,
- * one path per line. `loads.jsonl` holds the loads the gate cannot
- * follow, `{"file","form","count"}`, and the edges between callers that
- * rule Y2 does not judge, `{"file","target"}`. All of them are recorded
- * once, with the line `callers flat-roots`, and only shrink after that.
+ * `<caller>.txt` holds the files of the flat roots and of undeclared units
+ * whose names the caller takes, one path per line. `loads.jsonl` holds the
+ * loads the gate cannot follow, `{"file","form","count"}`, and the edges
+ * between callers that rule Y2 does not judge, `{"file","target"}`. The
+ * flat-root files, the loads and the edges are recorded once, with the line
+ * `callers flat-roots`, the files of units with the line `callers units`,
+ * and all of them only shrink after that.
  * `reasons.jsonl` says why a recorded inner edge of a caller stays; it is
  * written by hand, and the update only removes a line that no longer holds.
- * One kind of line follows a moved file: a count, from a file that is
- * gone to the one new file of the same caller that holds it whole. A
- * target cannot move, since no new path can lie in a flat root.
+ * Two kinds of line follow a change: a count, from a file that is gone to
+ * the one new file of the same caller that holds it whole; and a target, by
+ * the names it declares (`caller-origins.ts`), which also judges what the
+ * declaration of a module records for a caller.
  */
 
 import {
@@ -22,6 +25,7 @@ import {
 import {
   callerOf,
   isFlatTarget,
+  type ByScope,
   type CallerAnalysis,
   type CallerEdge,
   type CallerLoad,
@@ -34,8 +38,10 @@ import {
   updatedReasons,
   type ReasonsRead,
 } from "./caller-reasons.ts";
+import type { CallerOrigins, Origin } from "./caller-origins.ts";
 import type { Finding, FindingClass } from "./gate.ts";
-import { CALLERS_FLAT_LINE } from "./recording.ts";
+import { CALLERS_FLAT_LINE, CALLERS_UNITS_LINE } from "./recording.ts";
+import { doorOf } from "./source-facts.ts";
 import {
   CALLER_LIST_SUFFIX,
   CALLER_LOADS_PATH,
@@ -46,7 +52,7 @@ import {
   type BoundariesStore,
 } from "./store.ts";
 import { compareCodeUnits } from "./types.ts";
-import { isSourcePath } from "./units.ts";
+import { isCorePath, isSourcePath } from "./units.ts";
 
 const RULE = "D7";
 const USE_IMPORT = "use an import";
@@ -76,8 +82,8 @@ const FORMS: Readonly<Record<CountedForm, readonly [what: string, remedy: string
 type LoadEntry = CallerLoad | CallerEdge;
 
 export interface CallerLists {
-  /** Whether `recorded.txt` holds the line of the first recording. */
-  readonly recorded: boolean;
+  /** For each scope, whether `recorded.txt` holds the line of its first recording. */
+  readonly recorded: ByScope<boolean>;
   /** The list of each caller that has a file, by the name of the file. */
   readonly targets: ReadonlyMap<string, ListRead<string>>;
   readonly loads: ListRead<LoadEntry>;
@@ -138,7 +144,7 @@ function parseLoad(line: string): LoadEntry | null {
 }
 
 function parseTarget(line: string): string | null {
-  return isFlatTarget(line) && isSourcePath(line) ? line : null;
+  return isCorePath(line) && isSourcePath(line) ? line : null;
 }
 
 /** Read the lists of a store, tolerantly. */
@@ -149,21 +155,31 @@ export function readCallerLists(store: BoundariesStore): CallerLists {
     const caller = path.slice(CALLERS_DIR.length + 1, -CALLER_LIST_SUFFIX.length);
     targets.set(
       caller,
-      readList(raw, parseTarget, (line) => line, "source file of a flat root"),
+      readList(raw, parseTarget, (line) => line, "source file under src/core"),
     );
   }
   const loads = store.raw.get(CALLER_LOADS_PATH);
   return {
-    recorded: store.recorded.lines.includes(CALLERS_FLAT_LINE),
+    recorded: {
+      flatRoots: store.recorded.lines.includes(CALLERS_FLAT_LINE),
+      units: store.recorded.lines.includes(CALLERS_UNITS_LINE),
+    },
     targets,
     loads: loads === undefined ? NO_LOADS : readList(loads, parseLoad, loadIdentity, "entry"),
     reasons: readReasons(store.raw.get(CALLER_REASONS_PATH)),
   };
 }
 
+/** Whether the lists hold the scope of a target. */
+function recordsTarget({ recorded }: CallerLists, target: string): boolean {
+  return isFlatTarget(target) ? recorded.flatRoots : recorded.units;
+}
+
 /** The lists of the base and every path it holds. */
 export interface CallersBase extends CallerLists {
   readonly inventory: ReadonlySet<string>;
+  /** Where the targets the base lacks come from. */
+  readonly origins: CallerOrigins;
 }
 
 /** What the lists of a run are compared with. */
@@ -210,11 +226,11 @@ export function callersUnreadable(inputs: CallersInputs): boolean {
   );
 }
 
-/** The flat-root files each caller takes a name of. */
-function flatTargets(analysis: CallerAnalysis): Map<string, Set<string>> {
+/** The files outside declared modules each caller takes a name of. */
+function takenTargets(analysis: CallerAnalysis): Map<string, Set<string>> {
   const taken = new Map(analysis.names.map((name) => [name, new Set<string>()]));
   for (const { caller, target } of analysis.targets) {
-    if (isFlatTarget(target)) taken.get(caller)!.add(target);
+    taken.get(caller)!.add(target);
   }
   return taken;
 }
@@ -284,19 +300,51 @@ function forbiddenFindings(analysis: CallerAnalysis): Finding[] {
   ];
 }
 
-function targetFindings({ analysis, tree }: CallersInputs): Finding[] {
+/** Where a target comes from that a list of the tree or of the base lacks. */
+function originOf({ base }: CallersInputs, caller: string, target: string): Origin {
+  return base !== null && recordsTarget(base, target)
+    ? base.origins.target(caller, target)
+    : { accepted: false, why: "" };
+}
+
+/** The end of a refusal: why no line may follow, when the names tell it, and what to do. */
+function refusal(why: string, instead: string): string {
+  return why === "" ? instead : `${why}; ${instead}`;
+}
+
+function targetFindings(inputs: CallersInputs): Finding[] {
+  const { analysis, tree } = inputs;
   const findings: Finding[] = [];
   for (const { caller, file, target, through } of analysis.targets) {
-    if (!isFlatTarget(target) || tree.targets.get(caller)?.entries.includes(target)) continue;
+    if (!recordsTarget(tree, target)) continue;
+    if (tree.targets.get(caller)?.entries.includes(target)) continue;
     const via = through.length === 0 ? "" : `, reached through ${through.join(", ")}`;
+    const origin = originOf(inputs, caller, target);
+    const next = origin.accepted
+      ? `${origin.from}; ${UPDATE}`
+      : refusal(origin.why, remedy(analysis.ownerOf(target)));
     findings.push(
-      finding(
-        "new",
-        file,
-        `the list of ${caller} does not hold this file${via}; ${remedy(analysis.ownerOf(target))}`,
-        target,
-      ),
+      finding("new", file, `the list of ${caller} does not hold this file${via}; ${next}`, target),
     );
+  }
+  return findings;
+}
+
+/** The imports past a door that a declaration may not record, and the `require` forms none may. */
+function doorFindings({ analysis, base }: CallersInputs): Finding[] {
+  const findings: Finding[] = [];
+  for (const edge of base?.recorded.units ? analysis.innerEdges : []) {
+    const module = base!.origins.newModuleOf(edge.target);
+    const origin = module === null ? null : base!.origins.inner(edge);
+    if (module === null || origin === null || origin.accepted) continue;
+    const next = refusal(origin.why, `import ${doorOf(module)} instead`);
+    findings.push({
+      class: "new",
+      rule: "D1",
+      path: edge.file,
+      target: edge.target,
+      detail: `the declaration of ${module} records for a caller only what it took before; ${next}`,
+    });
   }
   for (const { file, target, module, door } of analysis.pastDoors) {
     const detail = `a require past the door of ${module}; import ${door} instead`;
@@ -331,7 +379,7 @@ function loadFindings(inputs: CallersInputs): Finding[] {
   const listed = new Map(tree.loads.entries.map((entry) => [loadIdentity(entry), entry]));
   const current = new Map(currentLoads(analysis).map((entry) => [loadIdentity(entry), entry]));
   /** The recorded counts their files no longer reach. */
-  const left = (base?.recorded ? base : tree).loads.entries.filter(
+  const left = (base?.recorded.flatRoots ? base : tree).loads.entries.filter(
     (entry): entry is CallerLoad =>
       "form" in entry && entry.count > countOfLine(current.get(loadIdentity(entry))),
   );
@@ -369,7 +417,7 @@ function loadFindings(inputs: CallersInputs): Finding[] {
 
 function staleTargets({ analysis, tree }: CallersInputs): Finding[] {
   const findings: Finding[] = [];
-  const taken = flatTargets(analysis);
+  const taken = takenTargets(analysis);
   for (const [caller, list] of tree.targets) {
     const path = callerListPath(caller);
     const current = taken.get(caller);
@@ -392,22 +440,21 @@ function staleTargets({ analysis, tree }: CallersInputs): Finding[] {
 
 function grownFindings(inputs: CallersInputs): Finding[] {
   const { analysis, tree, base } = inputs;
-  if (base === null || !base.recorded) return [];
+  if (base === null) return [];
   const findings: Finding[] = [];
   for (const [caller, list] of tree.targets) {
     const before = new Set(base.targets.get(caller)?.entries);
     for (const target of list.entries) {
-      if (before.has(target)) continue;
+      if (before.has(target) || !recordsTarget(base, target)) continue;
+      const origin = originOf(inputs, caller, target);
+      if (origin.accepted) continue;
+      const next = refusal(origin.why, `remove it; ${remedy(analysis.ownerOf(target))}`);
       findings.push(
-        finding(
-          "grown",
-          callerListPath(caller),
-          `the base lacks this line; remove it; ${remedy(analysis.ownerOf(target))}`,
-          target,
-        ),
+        finding("grown", callerListPath(caller), `the base lacks this line; ${next}`, target),
       );
     }
   }
+  if (!base.recorded.flatRoots) return findings;
   const before = new Map<string, LoadEntry>([
     ...base.loads.entries.map((entry): [string, LoadEntry] => [loadIdentity(entry), entry]),
     ...movedLoads(inputs),
@@ -431,7 +478,9 @@ export function callerFindings(inputs: CallersInputs): Finding[] {
   return [
     ...callerDefects(inputs),
     ...forbiddenFindings(inputs.analysis),
-    ...(inputs.tree.recorded ? [...targetFindings(inputs), ...loadFindings(inputs)] : []),
+    ...targetFindings(inputs),
+    ...doorFindings(inputs),
+    ...(inputs.tree.recorded.flatRoots ? loadFindings(inputs) : []),
     ...staleTargets(inputs),
     ...reasonFindings(inputs.tree.reasons, inputs.analysis.innerEdges, inputs.inventory, UPDATE),
     ...grownFindings(inputs),
@@ -440,17 +489,23 @@ export function callerFindings(inputs: CallersInputs): Finding[] {
 
 /**
  * The files the update writes under `boundaries/callers/`. Without the
- * recording line in the tree and in the base they hold what the callers
- * take now; with it in either, only the lines that still apply and the
- * counts that follow a moved file.
+ * recording line of a scope in the tree and in the base they hold what the
+ * callers take of it now; with it in either, only the lines that still
+ * apply, the targets the base accounts for and the counts that follow a
+ * moved file.
  */
 export function updatedCallers(inputs: CallersInputs): Map<string, string> {
   const { analysis, tree, base } = inputs;
-  const first = !tree.recorded && !(base?.recorded ?? false);
+  const first = !tree.recorded.flatRoots && !(base?.recorded.flatRoots ?? false);
+  const firstOf = (target: string): boolean =>
+    !recordsTarget(tree, target) && (base === null || !recordsTarget(base, target));
   const files = new Map<string, string>();
-  for (const [caller, taken] of flatTargets(analysis)) {
+  for (const [caller, taken] of takenTargets(analysis)) {
     const listed = new Set(tree.targets.get(caller)?.entries);
-    const lines = [...taken].filter((target) => first || listed.has(target));
+    const lines = [...taken].filter(
+      (target) =>
+        listed.has(target) || firstOf(target) || originOf(inputs, caller, target).accepted,
+    );
     if (lines.length > 0) {
       files.set(callerListPath(caller), joinLines(lines.toSorted(compareCodeUnits)));
     }

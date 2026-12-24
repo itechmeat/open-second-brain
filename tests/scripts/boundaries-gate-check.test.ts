@@ -43,7 +43,10 @@ function variant(files: Record<string, string> = {}): string {
   return root;
 }
 
-const D7_LINE = `unrecorded D7 boundaries/recorded.txt: no line "callers flat-roots"; run bun run boundaries:update -- --base origin/main`;
+const D7_LINES = ["flat-roots", "units"].map(
+  (scope) =>
+    `unrecorded D7 boundaries/recorded.txt: no line "callers ${scope}"; run bun run boundaries:update -- --base origin/main`,
+);
 /** What the gate prints after its verdict: the callers of the tree take nothing of `src/core`. */
 const CALLER_LINES =
   "callers cli: flat roots 0 files, 0 edges; units 0 files, 0 edges\n" +
@@ -57,9 +60,9 @@ describe("the first recording", () => {
       `unrecorded - boundaries/recorded.txt: no line "cuts"`,
       ...ENFORCED.map(
         (rule) => `unrecorded ${rule} boundaries/recorded.txt: no line "rule ${rule}"`,
-      ).toSpliced(ENFORCED.indexOf("L1"), 0, D7_LINE),
+      ).toSpliced(ENFORCED.indexOf("L1"), 0, ...D7_LINES),
     ]);
-    expect(result.stdout).toBe("boundaries: 9 findings\n" + CALLER_LINES);
+    expect(result.stdout).toBe("boundaries: 10 findings\n" + CALLER_LINES);
   });
 
   test("case 2: the update records every breach in the file of its unit, byte for byte", () => {

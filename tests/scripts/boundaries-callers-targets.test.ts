@@ -149,7 +149,7 @@ describe("loads the gate cannot follow", () => {
   test("a literal require in a hook gives a target and a count", () => {
     const { analysis } = analysisOf({ [HOOK]: `const f = require("../src/core/fresh.ts");` });
     expect(analysis.targets.filter(({ file }) => file === HOOK)).toEqual([
-      { caller: "hooks", file: HOOK, target: FRESH, through: [] },
+      { caller: "hooks", file: HOOK, target: FRESH, through: [], names: ["*"] },
     ]);
     expect(analysis.loads).toEqual([{ file: HOOK, form: "require", count: 1 }]);
   });

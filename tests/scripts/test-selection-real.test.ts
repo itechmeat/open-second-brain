@@ -15,7 +15,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 
-import { buildPlan } from "../../scripts/test-selection/build.ts";
+import { buildPlan, declaredBaselinePaths } from "../../scripts/test-selection/build.ts";
 import type { ChangeRecord } from "../../scripts/test-selection/classify.ts";
 import { readCheckout, gitIn } from "../../scripts/test-selection/inputs.ts";
 import type { Plan } from "../../scripts/test-selection/plan.ts";
@@ -208,7 +208,10 @@ function recordsAt(paths: string[]): ChangeRecord[] {
   return paths.map((path) => ({ status: "M", path, mode: tree.get(path) ?? "100644" }));
 }
 
-function selectRecords(paths: string[]): Result {
+function selectRecords(
+  paths: string[],
+  baselinePaths: ReadonlySet<string> = new Set([BASELINE]),
+): Result {
   return resultOf(
     buildPlan({
       root,
@@ -216,7 +219,7 @@ function selectRecords(paths: string[]): Result {
       base: head,
       forced: [],
       records: recordsAt(paths),
-      baselinePaths: new Set([BASELINE]),
+      baselinePaths,
     }).plan,
   );
 }
@@ -434,6 +437,14 @@ CASES.push(
         readFileSync(join(root, ...p.split("/")), "utf8").includes("module-catalogue.json"),
       ),
     ]),
+  ],
+  [
+    "M boundaries/callers/cli.txt",
+    () => {
+      const path = "boundaries/callers/cli.txt";
+      return selectRecords([path], declaredBaselinePaths(new Map([[path, "100644"]])));
+    },
+    affected(() => textImporters("/boundaries/graph.ts")),
   ],
   [
     "R3 step one, one file",

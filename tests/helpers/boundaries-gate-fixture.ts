@@ -59,7 +59,7 @@ export const GATE_BASELINE: Readonly<Record<string, string>> = {
     "",
   ].join("\n"),
   "boundaries/recorded.txt":
-    "callers flat-roots\ncuts\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
+    "callers flat-roots\ncallers units\ncuts\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
 };
 
 /**

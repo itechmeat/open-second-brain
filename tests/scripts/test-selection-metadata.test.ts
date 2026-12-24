@@ -174,17 +174,25 @@ describe("the paths the boundary gate declares", () => {
   const tree = (paths: ReadonlyArray<string>): ReadonlyMap<string, string> =>
     new Map(paths.map((path) => [path, "100644"]));
 
-  test("the record of recording moments and every unit baseline file, nothing else", () => {
+  test("the record of recording moments, every unit baseline file and the lists of the callers, nothing else", () => {
     const declared = [
       "boundaries/recorded.txt",
       "boundaries/baseline/cli.jsonl",
       "boundaries/baseline/core.jsonl",
       "boundaries/baseline/core/store.jsonl",
       "boundaries/baseline/core/brain/text.jsonl",
+      "boundaries/callers/cli.txt",
+      "boundaries/callers/hooks.txt",
+      "boundaries/callers/loads.jsonl",
+      "boundaries/callers/reasons.jsonl",
     ];
     const other = [
       "boundaries/cycle-cuts.jsonl",
       "boundaries/baseline/notes.md",
+      "boundaries/callers/notes.md",
+      "boundaries/callers/other.jsonl",
+      "boundaries/callers/cli/deep.txt",
+      "boundaries/cli.txt",
       "boundaries/baseline/cli/store.jsonl",
       "boundaries/baseline/core/brain/text/deep.jsonl",
       "boundaries/baseline/core/..jsonl",
@@ -205,16 +213,25 @@ describe("the paths the boundary gate declares", () => {
       ...TREE,
       "boundaries/recorded.txt": "rule L1\n",
       "boundaries/baseline/core.jsonl": "",
+      "boundaries/callers/cli.txt": "src/core/a.ts\n",
+      "boundaries/callers/loads.jsonl": "",
+      "boundaries/callers/other.jsonl": "",
       "boundaries/cycle-cuts.jsonl": "",
     });
     const head = gated.head();
     const at = (path: string) =>
       gated.plan({ base: head, records: [{ status: "M", path, mode: "100644" }] }).plan;
-    for (const path of ["boundaries/recorded.txt", "boundaries/baseline/core.jsonl"]) {
+    for (const path of [
+      "boundaries/recorded.txt",
+      "boundaries/baseline/core.jsonl",
+      "boundaries/callers/cli.txt",
+      "boundaries/callers/loads.jsonl",
+    ]) {
       const got = at(path);
       expect(got.mode).toBe("affected");
       expect(got.selected).toEqual(METADATA_CONSUMERS);
     }
     expect(at("boundaries/cycle-cuts.jsonl").mode).toBe("full");
+    expect(at("boundaries/callers/other.jsonl").mode).toBe("full");
   });
 });

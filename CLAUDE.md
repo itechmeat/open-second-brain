@@ -163,12 +163,24 @@ commands. CI gates on `bun run boundaries:check` against the first parent
 (the `validate` job), and the pre-commit hook runs it against `HEAD`.
 `bun run boundaries:report` prints the progress numbers.
 
+What the commands, the tool servers, the OpenClaw plugin and the hooks take
+from undeclared files under `src/core` is listed in
+`boundaries/callers/<caller>.txt`, one path per line, and the lists only
+shrink (rule D7; the lines `callers flat-roots` and `callers units` of
+`boundaries/recorded.txt` stay). A new import of a file its list lacks goes
+to the door of the owner, which the finding names. After a listed file moved
+or was cut, run the update: the line follows the names the file declares.
+Rename a name in another change than the one that moves it.
+
 A `module.json` and a relocation shim are checked by the same gate. A
 finding marked `forbidden` cannot be recorded: repair the code, the
 declaration or the catalogue row. The pull request that declares a module
 or leaves a shim runs `bun run boundaries:update -- --base origin/main`
 once, which records the imports that already reach past the door or point
-at the shim; no later change can add to them.
+at the shim; no later change can add to them. For a command, a tool or a
+hook a declaration records only what the same file took before; a new
+import of an inner file is refused, and a caller file is not moved or
+renamed in the change that declares the module.
 
 `boundaries/cycle-cuts.jsonl` lists the imports to remove so that the
 cycles end: imports against the order of `docs/module-catalogue.json`
@@ -406,8 +418,9 @@ tree. Fixtures,
 snapshots, child entry scripts, the common preload (`tests/setup.ts` and
 its imports) and anything outside `src/` and `tests/` run everything,
 except boundary metadata: a `module.json`, `docs/module-catalogue.json`,
-`boundaries/recorded.txt` and the unit files under `boundaries/baseline/`
-select the boundary tooling's tests and the repository readers.
+`boundaries/recorded.txt`, the unit files under `boundaries/baseline/` and
+the lists under `boundaries/callers/` select the boundary tooling's tests
+and the repository readers.
 The common preload stays small: the shared MCP mode lives in
 `tests/helpers/shared-mode-preload.ts`, which only the shared row of
 `scripts/test-mcp-modes.ts` loads. A change to the selection rules bumps
