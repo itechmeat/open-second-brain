@@ -17,6 +17,7 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "dream", "queue", "approve"],
   ["o2b", "dream", "queue", "reject"],
   ["o2b", "brain", "schema", "apply", "--adopt-unattested"],
+  ["o2b", "brain", "bank-import", "--trusted-restore"],
   ["o2b", "brain", "pulse", "answer"],
   ["o2b", "brain", "pulse", "done"],
   ["o2b", "brain", "pulse", "withdraw"],

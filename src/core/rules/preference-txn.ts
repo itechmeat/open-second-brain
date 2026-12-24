@@ -27,7 +27,8 @@
  *      regardless of whether the write or an expectation threw.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { requirePlatformDirsEnv } from "../paths/index.ts";
 
@@ -37,8 +38,12 @@ import { computeContentHash } from "../integrity/index.ts";
 import { appendEditHistory, type EditHistoryEntry } from "./lifecycle/edit-history.ts";
 import { appendPrefAudit, type PrefAuditSink } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
-import { preferencePathOf, validateSlug } from "../brain/paths.ts";
+import { preferencePathOf, retiredPathOf, validateSlug } from "../brain/paths.ts";
+import { preferenceRecordAuthority } from "../store/fold-preferences.ts";
+import { readStoreEntities } from "../store/read/store-entities.ts";
+import { parseFrontmatter } from "../vault.ts";
 import {
+  isRetiredEntry,
   preferenceLockTarget,
   preferencesStoreOnly,
   storePreferenceEntry,
@@ -48,16 +53,22 @@ import {
   loadPreference,
   writePreference,
   wouldRewritePreference,
+  withStandingScope,
   type WritePreferenceInput,
   type WritePreferenceOptions,
   type WritePreferenceResult,
 } from "./preference.ts";
 import { acquireLockSync } from "../brain/sync-lockfile.ts";
-import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
+import {
+  BRAIN_PREFERENCE_STATUS,
+  BRAIN_RETIRED_REASON,
+  type BrainPreference,
+} from "../brain/types.ts";
 
 /**
- * Machine-friendly discriminants for the four collision modes covered
- * by the brain integrity suite. No human-language strings: the names
+ * Machine-friendly discriminants for the collision modes covered by the
+ * brain integrity suite (the first four) and for the answers of
+ * {@link noUntrustedReplace} and {@link noForgottenReturn}. No human-language strings: the names
  * surface as `.kind` on {@link BrainCollisionError} and as event codes
  * in `Brain/log/`. Languages-of-output stay out of the rule itself.
  */
@@ -66,6 +77,14 @@ export const BRAIN_COLLISION_KIND = Object.freeze({
   unsafeShrink: "UnsafeShrink",
   sourceLock: "SourceLock",
   duplicateWrite: "DuplicateWrite",
+  /** The rule is held past its trial, or pinned, with the same words: nothing to write. */
+  ruleKept: "RuleKept",
+  /** The rule is held past its trial, or pinned, with other words. */
+  ruleHeld: "RuleHeld",
+  /** The owner retired the rule (rejected it, merged it away or deleted its line). */
+  ruleRetiredByOwner: "RuleRetiredByOwner",
+  /** The owner forgot the rule. */
+  ruleForgotten: "RuleForgotten",
 } as const);
 
 export type BrainCollisionKind = (typeof BRAIN_COLLISION_KIND)[keyof typeof BRAIN_COLLISION_KIND];
@@ -267,17 +286,18 @@ export function writePreferenceTxn(
           revision: input.revision ?? (existing?.revision ?? 0) + 1,
         }
       : candidate;
+    // What the history and the audit describe: the rule as it reads after
+    // the write, with a scope that stays beside an input that names none.
+    const recorded =
+      storeOnly && options.overOwner === true
+        ? withStandingScope(inputWithDefaults, storePreferenceEntry(slug, options.configPath))
+        : inputWithDefaults;
     const result = writePreference(vault, inputWithDefaults, options);
     // Edit-history (opt-in): record field-level before/after only when
     // the write actually changed bytes, keyed by the resulting
     // revision. Idempotent appends keep Syncthing peers convergent.
     if (history && willChange) {
-      const entries = editHistoryEntries(
-        existing,
-        inputWithDefaults,
-        inputWithDefaults.revision ?? 1,
-        history,
-      );
+      const entries = editHistoryEntries(existing, recorded, recorded.revision ?? 1, history);
       appendEditHistory(vault, slug, entries, options.platformDirsEnv);
     }
     // Per-preference mutation audit (opt-in, Brain lifecycle suite F1).
@@ -302,7 +322,7 @@ export function writePreferenceTxn(
           revision_before: existing?.revision ?? null,
           revision_after: inputWithDefaults.revision ?? null,
           hash_before: existing ? computeContentHash(existing.principle, existing.scope) : null,
-          hash_after: computeContentHash(inputWithDefaults.principle, inputWithDefaults.scope),
+          hash_after: computeContentHash(recorded.principle, recorded.scope),
           private: () =>
             storeOnly
               ? (storePreferenceEntry(slug, options.configPath)?.private ?? true)
@@ -420,6 +440,131 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
       );
     }
   };
+}
+
+/**
+ * Gate of a replayed record nobody vouches for (an import without
+ * `--trusted-restore`), at revision `incoming`. What this brain's owner
+ * decided about a rule stays:
+ *
+ *   - a rule held past its trial (`confirmed`, `quarantine`) or pinned keeps
+ *     its status, its pin and its words. The same words are `RuleKept`: the
+ *     brain has the rule already, and nothing is written. Other words are
+ *     refused, as a `StaleUpdate` where {@link noRevisionRewind} refuses
+ *     them from anyone, else as `RuleHeld`;
+ *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
+ *     whatever the words;
+ *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
+ *
+ * A rule the brain does not hold, holds unconfirmed and not pinned, or
+ * retired for another reason meets {@link noRevisionRewind} alone.
+ */
+export function noUntrustedReplace(
+  incoming: number,
+  configPath: string,
+): WritePreferenceExpectation {
+  const noRewind = noRevisionRewind(incoming);
+  const notForgotten = noForgottenReturn(configPath);
+  return (ctx) => {
+    notForgotten(ctx);
+    const { existing, input } = ctx;
+    const id = `pref-${input.slug}`;
+    if (existing === null) {
+      if (retiredByOwner(ctx.vault, input.slug, configPath)) {
+        throw new BrainCollisionError(
+          BRAIN_COLLISION_KIND.ruleRetiredByOwner,
+          `the owner retired ${id} (path=${ctx.path})`,
+        );
+      }
+      return;
+    }
+    const stands =
+      existing.pinned ||
+      existing.status === BRAIN_PREFERENCE_STATUS.confirmed ||
+      existing.status === BRAIN_PREFERENCE_STATUS.quarantine;
+    const heldAs = `${existing.pinned ? "pinned and " : ""}${existing.status}`;
+    if (
+      stands &&
+      computeContentHash(existing.principle, existing.scope) ===
+        computeContentHash(input.principle, input.scope)
+    ) {
+      throw new BrainCollisionError(
+        BRAIN_COLLISION_KIND.ruleKept,
+        `${id} is held as ${heldAs} with the same words (path=${ctx.path})`,
+      );
+    }
+    noRewind(ctx);
+    if (stands) {
+      throw new BrainCollisionError(
+        BRAIN_COLLISION_KIND.ruleHeld,
+        `${id} is held as ${heldAs} with other words (path=${ctx.path})`,
+      );
+    }
+  };
+}
+
+/**
+ * Gate of a replayed record, vouched for or not: a rule the owner forgot
+ * stays forgotten (`RuleForgotten`). The store's fold keeps the owner's
+ * removal over a write of an import, which would be reported and change
+ * nothing; only the owner's own new record brings the rule back. A brain in
+ * files keeps no trace of a forgotten rule, so there is nothing to ask.
+ */
+export function noForgottenReturn(configPath: string): WritePreferenceExpectation {
+  return (ctx) => {
+    if (ctx.existing !== null) return;
+    if (ctx.vault !== null && !preferencesStoreOnly(ctx.vault, configPath)) return;
+    const id = `pref-${ctx.input.slug}`;
+    const state = readStoreEntities(configPath)?.preferences.get(id)?.state;
+    if (state === undefined || !state.removed) return;
+    const removal = state.history.find((record) => record.id === state.existenceWinner);
+    if (removal === undefined || preferenceRecordAuthority(removal) !== "human") return;
+    throw new BrainCollisionError(
+      BRAIN_COLLISION_KIND.ruleForgotten,
+      `the owner forgot ${id} (path=${ctx.path})`,
+    );
+  };
+}
+
+/**
+ * Whether the owner's own decision retired the rule `slug`, which is not
+ * live: its last retirement was a rejection, or, in a store, a record of
+ * the owner's authority made it (a merge, a line deleted from a rules page).
+ */
+function retiredByOwner(vault: string | null, slug: string, configPath: string): boolean {
+  if (vault === null || preferencesStoreOnly(vault, configPath)) {
+    const entry = storePreferenceEntry(slug, configPath);
+    if (entry === undefined || !isRetiredEntry(entry)) return false;
+    const { fields, fieldWinners, history } = entry.state;
+    if (fields["retired_reason"] === BRAIN_RETIRED_REASON.userRejected) return true;
+    const retirement = history.find((record) => record.id === fieldWinners["status"]);
+    return retirement !== undefined && preferenceRecordAuthority(retirement) === "human";
+  }
+  // A slug retired more than once has a page per retirement
+  // (`ret-<slug>.md`, `ret-<slug>-2.md`, ...), each naming the rule's id
+  // as an alias; the first may be older than the alias.
+  const first = retiredPathOf(vault, slug);
+  const folder = dirname(first);
+  if (!existsSync(folder)) return false;
+  let last = { at: Number.NEGATIVE_INFINITY, reason: null as unknown };
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name);
+    if (path !== first && !isLaterRetirement(name, slug)) continue;
+    const [meta] = parseFrontmatter(path);
+    const aliases = meta["aliases"];
+    if (path !== first && !(Array.isArray(aliases) && aliases.includes(`pref-${slug}`))) continue;
+    const at = Date.parse(String(meta["retired_at"]));
+    if (Number.isFinite(at) ? at >= last.at : last.reason === null) {
+      last = { at: Number.isFinite(at) ? at : last.at, reason: meta["retired_reason"] };
+    }
+  }
+  return last.reason === BRAIN_RETIRED_REASON.userRejected;
+}
+
+/** Whether `name` is a numbered retired page of `slug`: `ret-<slug>-<number>.md`. */
+function isLaterRetirement(name: string, slug: string): boolean {
+  const prefix = `ret-${slug}-`;
+  return name.startsWith(prefix) && /^\d+\.md$/u.test(name.slice(prefix.length));
 }
 
 /**

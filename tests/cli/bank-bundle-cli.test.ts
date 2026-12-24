@@ -17,7 +17,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -215,6 +223,139 @@ describe("o2b brain bank-export / bank-import", () => {
     // The writer renders "never confirmed" as an explicit null - the same
     // shape every first-party unconfirmed rule carries.
     expect(landed).toContain("_confirmed_at: null");
+  });
+
+  test("bank-import names the confirmed rules it keeps, and fails only on other words", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const bundle = async (over: Record<string, unknown>): Promise<string> => {
+      const file = join(tmp, "own.json");
+      const preferences = [{ ...preferenceRow(), ...over }];
+      writeFileSync(file, JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences }));
+      return file;
+    };
+    const first = await runCli(["brain", "bank-import", await bundle({}), "--trusted-restore"], {
+      env,
+    });
+    expect(first.returncode).toBe(0);
+    const page = join(vault, "Brain", "preferences", "pref-carried-rule.md");
+    const before = readFileSync(page, "utf8");
+
+    const same = await runCli(["brain", "bank-import", await bundle({})], { env });
+    expect(same.returncode).toBe(0);
+    expect(same.stdout).toContain("preferences: restored 0 of 1, kept 1, failed 0");
+    expect(same.stdout).toContain("pref-carried-rule: kept as this brain holds it");
+    expect(readFileSync(page, "utf8")).toBe(before);
+
+    const other = await runCli(
+      ["brain", "bank-import", await bundle({ principle: "other words", revision: 3 })],
+      { env },
+    );
+    expect(other.returncode).toBe(1);
+    expect(other.stdout).toContain("pref-carried-rule: rule_held");
+    expect(other.stdout).toContain("--trusted-restore");
+    expect(readFileSync(page, "utf8")).toBe(before);
+  });
+
+  test("bank-import names what a rule it brought back holds beside the bundle", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const file = join(tmp, "backup.json");
+    const row = preferenceRow();
+    writeFileSync(file, JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences: [row] }));
+    const trusted = (...more: string[]) =>
+      runCli(["brain", "bank-import", file, "--trusted-restore", ...more], { env });
+    const first = await trusted();
+    expect(first.returncode).toBe(0);
+    expect(first.stdout).not.toContain("the bundle has no value");
+    const page = join(vault, "Brain", "preferences", "pref-carried-rule.md");
+    const text = readFileSync(page, "utf8");
+    writeFileSync(page, text.replace("\n---\n", "\nexpiration_date: 2099-06-01\n---\n"));
+    const second = await trusted();
+    expect(second.stdout).toContain(
+      "pref-carried-rule: the bundle has no value for these, so they stay as this brain holds them: expiration_date",
+    );
+    expect(readFileSync(page, "utf8")).toContain("2099-06-01");
+    expect(JSON.parse((await trusted("--json")).stdout).preferences.fieldsStanding).toEqual([
+      { id: "pref-carried-rule", fields: ["expiration_date"] },
+    ]);
+  });
+
+  test("each way back from a lost confirmation that the upgrade notes name works", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const id = "pref-carried-rule";
+    const words = String(preferenceRow()["principle"]);
+    const run = (...args: string[]) => runCli(["brain", ...args], { env });
+    const file = join(tmp, "own.json");
+    writeFileSync(
+      file,
+      JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences: [preferenceRow()] }),
+    );
+    const trusted = () => run("bank-import", file, "--trusted-restore", "--json");
+    const again = () =>
+      run(
+        ...["feedback", "--topic", "carried-rule", "--signal", "positive"],
+        ...["--principle", words, "--force-confirmed"],
+      );
+    const reject = () => run("reject", "--id", id, "--reason", "recorded again");
+    const page = () =>
+      readFileSync(join(vault, "Brain", "preferences", `${id}.md`), "utf8").match(
+        /^_status: (.*)$/m,
+      )?.[1];
+
+    // On trial again: the bundle brings it back as it is; by hand, reject first.
+    expect((await run("bank-import", file)).returncode).toBe(0);
+    expect(page()).toBe("unconfirmed");
+    const live = await again();
+    expect(live.returncode).not.toBe(0);
+    expect(`${live.stdout}${live.stderr}`).toContain("exists");
+    expect((await trusted()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+    expect((await reject()).returncode).toBe(0);
+
+    // Retired: its words can still be read, and it is recorded again.
+    expect((await run("query", "--preference", id)).stdout).toContain(words);
+    expect((await again()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+    expect((await run("pin", "--id", id)).returncode).toBe(0);
+
+    // An older bundle brings back what was rejected since, and lists it.
+    // Retired before, so the page of that time is moved away first.
+    const refused = await run("reject", "--id", id, "--reason", "no longer", "--yes");
+    expect(refused.stderr).toContain("retired already exists");
+    const setAside = (n: number) =>
+      renameSync(
+        join(vault, "Brain", "retired", "ret-carried-rule.md"),
+        join(tmp, `retired-${n}.md`),
+      );
+    setAside(1);
+    expect((await run("reject", "--id", id, "--reason", "no longer", "--yes")).returncode).toBe(0);
+    const old = await trusted();
+    expect(old.returncode).toBe(0);
+    expect(JSON.parse(old.stdout).preferences.restored).toEqual([id]);
+    expect(page()).toBe("confirmed");
+
+    // A higher revision in the brain: the bundle is refused, by hand it works.
+    const path = join(vault, "Brain", "preferences", `${id}.md`);
+    writeFileSync(path, readFileSync(path, "utf8").replace(/^_revision: .*$/m, "_revision: 9"));
+    const behind = await trusted();
+    expect(behind.returncode).toBe(1);
+    expect(JSON.parse(behind.stdout).preferences.failed[0].reason).toBe("revision_conflict");
+    setAside(2);
+    expect((await reject()).returncode).toBe(0);
+    expect((await again()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+  });
+
+  test("bank-import --help states what stays and what --trusted-restore does", async () => {
+    const help = await runCli(["brain", "bank-import", "--help"], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: config },
+    });
+    const text = `${help.stdout}${help.stderr}`;
+    for (const word of ["--trusted-restore", "listed as kept", "A rule you retired"]) {
+      expect(text).toContain(word);
+    }
   });
 
   test("bank-import exits non-zero when a carried preference cannot be restored", async () => {

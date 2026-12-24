@@ -349,6 +349,11 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
   { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
   { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
   { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },
+  {
+    words: [["brain"], ["bank-import"]],
+    onlyWith: "--trusted-restore",
+    agent: "imports a bundle without --trusted-restore",
+  },
 ]);
 
 /** One of {@link OWNER_VERBS} found in the words after the program. */

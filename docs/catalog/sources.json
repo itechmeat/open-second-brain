@@ -192,7 +192,7 @@
         "`okf-export` writes an Open Knowledge Format folder: manifest, index, concepts, queries, references, log",
         "`okf-import` stages pages under `OKF Review/` as pending; `--trusted` writes them to their recorded paths",
         "`bank-export` writes one JSON bundle of preferences, page link graph, page contracts and the sources dashboard",
-        "`bank-import` restores the graph (skip/overwrite/merge) and preferences unconfirmed unless `--trusted-restore`",
+        "`bank-import` restores graph and rules; without `--trusted-restore` rules land on trial, never over yours",
         "Writes a byte-stable `graph.json` of pages, links and relations (`graph-export`)",
         "Seals a selected knowledge pack with a per-file sha256 and a pack digest (`knowledge-pack export`)",
         "`knowledge-pack install` checks the sha256 seal, stages pages in `OKF Review/`, restores rules unconfirmed",

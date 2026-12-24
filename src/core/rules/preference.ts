@@ -84,6 +84,7 @@ import {
   typedPreferenceFields,
 } from "./preference-store.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
+import { preferenceRecordAuthority, RETIRE_ONLY_FIELDS } from "../store/fold-preferences.ts";
 import {
   appendRetiredSection,
   preferencePageProse,
@@ -143,7 +144,12 @@ import {
   type BrainCommitmentTier,
   isBrainMemoryLayer,
 } from "../brain/types.ts";
-import { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
+import {
+  BRAIN_TOMBSTONE_STATUS,
+  SUPERSEDED_BY_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+} from "../paths/index.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 import { readMergedInto } from "../paths/index.ts";
 import type { PageLifecycle } from "../paths/index.ts";
@@ -438,6 +444,17 @@ export interface WritePreferenceOptions {
    * not change the legacy file.
    */
   readonly authority?: Authority;
+  /**
+   * The owner vouched for this write (a trusted restore): where a record of
+   * the owner in the store holds a field this input names with another
+   * value, or retired the rule, that field alone is also written with the
+   * owner's authority ({@link ownersFields}), since the write would not take
+   * effect there otherwise. Every other field keeps the authority of the
+   * write, so who a rule comes from does not change, and a field the owner
+   * set that the input does not name stays
+   * ({@link WritePreferenceResult.fieldsBeyond}).
+   */
+  readonly overOwner?: boolean;
 }
 
 export interface ParsePreferenceOptions {
@@ -453,6 +470,12 @@ export interface WritePreferenceResult {
    * normal write, so existing callers are unaffected.
    */
   readonly deduped?: boolean;
+  /**
+   * With {@link WritePreferenceOptions.overOwner}: the fields the rule still
+   * holds that the input does not name, in code-unit order, without the ones
+   * the product derives.
+   */
+  readonly fieldsBeyond?: ReadonlyArray<string>;
 }
 
 export interface MoveToRetiredOptions {
@@ -637,6 +660,13 @@ function writeJudgedPreference(
 
   let metadata = preferenceFrontmatter(owned, id);
   const body = renderPreferenceBody(owned);
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const heldBefore =
+    named !== null && existsSync(path) ? storeFieldsOf(parseFrontmatter(path)[0]) : {};
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null
+      ? {}
+      : { fieldsBeyond: fieldsBeyond(heldBefore, storeFieldsOf(metadata), named) };
 
   if (options.overwrite && existsSync(path)) {
     // Tier guard (write-time-integrity-governance): rewrites merge
@@ -673,7 +703,7 @@ function writeJudgedPreference(
           unchanged,
           options,
         );
-        return { path, id };
+        return { path, id, ...beyond() };
       }
     } catch {
       // Fall through to the atomic write — a read failure should not
@@ -703,10 +733,12 @@ function writeJudgedPreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        named === null ? null : ownersFieldsInStore(slug, written, named, options.configPath),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /**
@@ -730,13 +762,16 @@ function writeStorePreference(
   const slug = id.slice("pref-".length);
   const found = storePreferenceEntry(slug, options.configPath);
   const live = found !== undefined && !isRetiredEntry(found) ? found : undefined;
-  const frontmatter = preferenceFrontmatter(owned, id);
+  const whole = options.overOwner === true ? withStandingScope(owned, found) : owned;
+  const frontmatter = preferenceFrontmatter(whole, id);
   const written = withGuidance(
     storeFieldsOf(frontmatter),
-    owned,
+    whole,
     frontmatter,
-    renderPreferenceBody(owned),
+    renderPreferenceBody(whole),
   );
+  // A scope that only stays is not written: its record keeps its place.
+  if (whole !== owned) delete written["scope"];
   const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
   if (live !== undefined && options.overwrite !== true) {
     // The records and the receipt of a keyed create are two writes. A
@@ -767,13 +802,33 @@ function writeStorePreference(
   // metadata never rides on a live preference, and a slug brought back
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
+  if (options.overOwner === true && found !== undefined) {
+    if (hasEnded(found)) {
+      for (const name of TOMBSTONE_FIELDS)
+        if ((found.state.fields[name] ?? null) !== null) cleared[name] = null;
+    } else if (ownersRecords(found).has(found.state.fieldWinners[SUPERSEDED_BY_KEY] ?? "")) {
+      // The successor the owner gave a live rule stays.
+      delete cleared[SUPERSEDED_BY_KEY];
+    }
+  }
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null
+      ? {}
+      : {
+          fieldsBeyond: fieldsBeyond(
+            found?.state.fields ?? {},
+            storePreferenceEntry(slug, options.configPath)?.state.fields ?? {},
+            named,
+          ),
+        };
   if (
     options.overwrite === true &&
     Object.keys(cleared).length === 0 &&
     fieldsUnchanged(preferenceFields(written), live)
   ) {
     recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-    return { path, id };
+    return { path, id, ...beyond() };
   }
   const fields = { ...written, ...cleared };
   storeWrite(
@@ -785,11 +840,13 @@ function writeStorePreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        named === null ? null : ownersFields(found, fields, named),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /** The evidence list of a page about to retire: its derived `_evidenced_by`, else a plain `evidenced_by`. */
@@ -800,22 +857,15 @@ function retiredEvidence(meta: FrontmatterMap, prefPath: string): string[] {
     : [...optionalStringArray(meta, "evidenced_by", prefPath)];
 }
 
-/** Fields only a retire writes: never part of a live preference. */
-const RETIRE_ONLY_FIELDS: ReadonlyArray<string> = Object.freeze([
-  "retired_at",
-  "retired_reason",
-  "retired_by",
-  "superseded_by",
-  "user_rejected_reason",
-]);
-
 /**
  * The fields of `found` a write of `written` must clear: the retire-only
  * ones it holds, and, when the write brings a retired slug back
  * (`revive`), every field of the old life the write does not name (its
  * prose, scope, aliases, merge pointer, rejection and guidance fields),
  * so the result is the fresh page an unswitched machine writes beside the
- * retired one. The counters are derived, never fields.
+ * retired one. A revive always clears `retired_at`: that is what says the
+ * retirement is over (`store/fold-preferences.ts`), also when the retirement
+ * wrote none. The counters are derived, never fields.
  */
 function clearedFields(
   found: StorePreference | undefined,
@@ -829,7 +879,137 @@ function clearedFields(
     const held = found.state.fields[name];
     if (!(name in written) && held !== undefined && held !== null) out[name] = null;
   }
+  if (revive) out["retired_at"] = null;
   return out;
+}
+
+/** The fields a write's own input names, whatever the rule holds beside them. */
+function namedFields(input: WritePreferenceInput, id: string): ReadonlySet<string> {
+  return new Set(Object.keys(storeFieldsOf(preferenceFrontmatter(input, id))));
+}
+
+/** Fields a dream pass stamps that are no part of {@link DERIVED_FIELDS}. */
+const FRESHNESS_TREND_FIELD = "freshness_trend";
+
+/**
+ * The names whose value in `before` still stands in `after`, that neither
+ * `named` nor the product accounts for. A value the write itself brought
+ * (the owner it stamps on a new rule) did not stand before and is no such name.
+ */
+function fieldsBeyond(
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  return Object.keys(after)
+    .filter(
+      (name) =>
+        after[name] !== null &&
+        after[name] !== undefined &&
+        canonicalJson(before[name] ?? null) === canonicalJson(after[name]) &&
+        !named.has(name) &&
+        !DERIVED_FIELD_SET.has(name) &&
+        name !== FRESHNESS_TREND_FIELD,
+    )
+    .toSorted();
+}
+
+/** The fields a tombstone writes beside the status and the successor. */
+const TOMBSTONE_FIELDS: ReadonlyArray<string> = Object.freeze([
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+]);
+
+/** The fields that say how a rule ended. */
+const END_FIELDS: ReadonlySet<string> = new Set([...RETIRE_ONLY_FIELDS, ...TOMBSTONE_FIELDS]);
+
+/**
+ * Whether the rule was retired or tombstoned, or still holds the fields of
+ * such an end: a write that brings it back clears them. A successor alone is
+ * no end, a live rule can have one (`lifecycle/temporal-replace.ts`).
+ */
+function hasEnded({ state: { fields } }: StorePreference): boolean {
+  return (
+    fields["status"] === "retired" ||
+    fields["status"] === BRAIN_TOMBSTONE_STATUS ||
+    [...END_FIELDS].some((name) => name !== SUPERSEDED_BY_KEY && (fields[name] ?? null) !== null)
+  );
+}
+
+/** The ids of the records of the owner among those of `found`. */
+function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
+  return new Set(
+    state.history.filter((r) => preferenceRecordAuthority(r) === "human").map((r) => r.id),
+  );
+}
+
+/**
+ * `input` with the scope that stands beside it, where it names none: the
+ * scope of a live rule, or the one a record of the owner holds on a retired
+ * rule. The content hash and the scope tags are made of the scope, so they
+ * have to be those of the rule as it reads afterwards. For what is made of
+ * the scope only: the store keeps the record that holds it.
+ */
+export function withStandingScope(
+  input: WritePreferenceInput,
+  found: StorePreference | undefined,
+): WritePreferenceInput {
+  const scope = found?.state.fields["scope"];
+  if (found === undefined || typeof scope !== "string" || input.scope?.trim()) return input;
+  const stands =
+    !isRetiredEntry(found) || ownersRecords(found).has(found.state.fieldWinners["scope"] ?? "");
+  if (!stands) return input;
+  return {
+    ...input,
+    scope,
+    lenientScopeTags: true,
+    ...(input.content_hash ? { content_hash: computeContentHash(input.principle, scope) } : {}),
+  };
+}
+
+/**
+ * The part of a write of `fields` that only the owner's authority carries
+ * through: each field a record of the owner holds with another value, and,
+ * for a rule the owner retired, the cleared `retired_at` that ends the
+ * retirement (the status itself stays with the writer, or no later pass
+ * could change it). Only the fields the input names (`named`) and, for a
+ * rule that had ended, those of its end count: a field the owner set that the
+ * input does not name (an expiry date, a privacy mark, notes, the successor
+ * of a live rule) is no part of what was vouched for and stays. `null` when
+ * no record of the owner stands in the way.
+ */
+function ownersFields(
+  found: StorePreference | undefined,
+  fields: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): Record<string, unknown> | null {
+  if (found === undefined) return null;
+  const { fields: held, fieldWinners } = found.state;
+  const owners = ownersRecords(found);
+  const ended = hasEnded(found);
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (!named.has(name) && !(ended && END_FIELDS.has(name))) continue;
+    if (!owners.has(fieldWinners[name] ?? "")) continue;
+    if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
+  }
+  if (isRetiredEntry(found) && "status" in out) {
+    delete out["status"];
+    out["retired_at"] = null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** {@link ownersFields} of a page's write, for the store beside the pages. */
+function ownersFieldsInStore(
+  slug: string,
+  written: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+  configPath: string,
+): Record<string, unknown> | null {
+  const found = storePreferenceEntry(slug, configPath);
+  const revive = found !== undefined && isRetiredEntry(found);
+  return ownersFields(found, { ...written, ...clearedFields(found, written, revive) }, named);
 }
 
 export {
@@ -1531,7 +1711,9 @@ export function preferencePrivacy(
  * `shared` when the write lands in `private` (`rule-state-place.ts`);
  * `configPath` names the store that decides whether `shared` shows it,
  * the store the write goes to, and `checked` is the rule's entry a caller
- * already holds from a current read of it (`sharedRuleState`).
+ * already holds from a current read of it (`sharedRuleState`). `owners` are
+ * the fields a write below the owner's authority also carries at it
+ * ({@link ownersFields}), in a record of their own before the whole one.
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1541,12 +1723,21 @@ export function preferenceStoreRecords(
   decided: ReadonlyArray<string> = [],
   configPath?: string,
   checked?: CheckedRuleEntry,
+  owners: Readonly<Record<string, unknown>> | null = null,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
   // A rule the pages show gets its state where they read it, whatever
   // partition the write's words go to (`rule-state-place.ts`).
-  if (authority !== "human") return withRuleState(id, [whole], configPath, checked);
+  const placement = { scope: whole.scope ?? null };
+  if (authority !== "human") {
+    const own =
+      owners === null
+        ? null
+        : preferenceSetRecord({ id, frontmatter: owners, authority: "human", private: isPrivate });
+    const records = own === null ? [whole] : [{ ...own, ...placement }, whole];
+    return withRuleState(id, records, configPath, checked);
+  }
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1554,7 +1745,6 @@ export function preferenceStoreRecords(
     if (DERIVED_FIELD_SET.has(name) && !keep.has(name)) derived[name] = value;
     else own[name] = value;
   }
-  const placement = { scope: whole.scope ?? null };
   const out: DualWriteRecord[] = [];
   for (const record of [
     preferenceSetRecord({ id, frontmatter: own, authority, private: isPrivate }),

@@ -60,6 +60,7 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 | `brain standing-rules set`, `brain standing-rules clear` | |
 | `dream queue approve`, `dream queue reject` | |
 | `brain schema apply` | only with `--adopt-unattested`; any other apply an agent makes with `schema_apply_mutations` as well |
+| `brain bank-import` | only with `--trusted-restore`; any other import an agent makes as well |
 | `brain pulse` with `answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt`, `move` | |
 | `brain settings set`, `brain settings unset` | a name of `OPERATOR_ONLY_SETTINGS` or of the `integrity` block, with or without `brain.`, trimmed |
 

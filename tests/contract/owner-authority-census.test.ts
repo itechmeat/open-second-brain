@@ -33,6 +33,10 @@ const ROOT = join(import.meta.dir, "..", "..");
 
 /** The places whose writes are the owner's call, with the commands that reach them. */
 const OWNERS: Readonly<Record<string, ReadonlyArray<string>>> = {
+  // An import without the flag puts nothing over what the owner recorded.
+  "brain/verbs/bank-import.ts cmdBrainBankImport: importBankBundle": [
+    "brain bank-import x --trusted-restore",
+  ],
   "brain/verbs/pulse-owner.ts cmdPulseAdopt: adoptPulseGroup": ["brain pulse adopt x y"],
   "brain/verbs/pulse-owner.ts cmdPulseMove: movePulseItem": ["brain pulse move x y"],
   "brain/verbs/pulse-owner.ts cmdPulseName: clearPulseProjectName": ["brain pulse name x --clear"],
@@ -76,6 +80,9 @@ const DREAM_QUEUE = "a step of the dream work, held to the device that owns the 
 const EVERYDAY = "an everyday command of the board or the topics";
 const OWNERS_WORDS = "an agent records the owner's words with it by contract, as its tool does";
 
+const OWNERS_WORDS_REJECT =
+  "an agent retires a rule on the owner's words with it, as the memory skill says";
+
 /** The places that ask for no proof, and why. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {
   'brain/verbs/board.ts cmdBrainBoard: "human"': EVERYDAY,
@@ -85,6 +92,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   "brain/verbs/migrate-store.ts migrate: migrateStore": SETUP,
   "brain/verbs/pulse-watch.ts cmdRun: startPulseWatch":
     "the service of the board; its page asks for its own origin before it writes",
+  "brain/verbs/reject.ts cmdBrainReject: moveToRetired": OWNERS_WORDS_REJECT,
   'brain/verbs/set-primary.ts setPrimaryInStore: "human"': MACHINE,
   'brain/verbs/set-primary.ts setPrimaryWithOwner: "human"': MACHINE,
   "dispatch.ts openStoreCreation: ensureBrainStore": SETUP,
@@ -112,6 +120,7 @@ const FARTHER: ReadonlyArray<string> = [
   "applyLargeEdit",
   "clearOperatorRules",
   "clearPulseProjectName",
+  "importBankBundle",
   "movePulseItem",
   "writeOperatorRules",
   "writePulseProjectName",

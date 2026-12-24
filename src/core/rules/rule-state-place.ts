@@ -249,7 +249,8 @@ export function sharedRuleState(
  * Whether `state`, written at `authority`, says something `shared` does
  * not hold yet: another value, or the same value at a higher authority
  * than the one that holds it there (the owner's retirement of a rule an
- * agent retired already).
+ * agent retired already). A cleared `retired_at` is news to a rule that is
+ * retired there whatever time it holds: it says the retirement is over.
  */
 function differs(
   state: Readonly<Record<string, unknown>>,
@@ -258,6 +259,8 @@ function differs(
 ): boolean {
   return Object.entries(state).some(([name, value]) => {
     if ((shared.fields[name] ?? null) !== value) return true;
+    if (name === "retired_at" && value === null && shared.fields["status"] === "retired")
+      return true;
     const held = shared.authorities[name];
     return held !== undefined && authorityRank(authority) > authorityRank(held);
   });

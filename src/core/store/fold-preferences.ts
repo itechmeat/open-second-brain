@@ -47,6 +47,25 @@
  * A repair record the owner's undo voids (`repairs/records.ts`) is read
  * as never written, when the undo is among the records folded.
  *
+ * A rule's state is several fields that only make sense together, and the
+ * records that wrote them can carry different authorities, so registers
+ * resolved one by one can join two lives of a rule: retired by the owner's
+ * old record, with no `retired_at` since the owner's new record cleared it.
+ * {@link readState} reads the state as one thing on top of the registers:
+ *
+ *  - a retirement ends with a later write, at its authority or above, of
+ *    a live version of the rule ({@link endsRetirement}): from there on
+ *    the status is the one the later records say. A weaker write ends
+ *    nothing: no agent brings back what the owner retired;
+ *  - a retired rule takes the retire fields a later life cleared from the
+ *    record that retired it;
+ *  - an unconfirmed rule has the deadline of the record that made it
+ *    unconfirmed, not an older one a stronger record left. A deadline a
+ *    stronger record gave the rule during that trial stays.
+ *
+ * What is stored, and the {@link preferencesFingerprint} machines compare,
+ * stay the plain registers.
+ *
  * Output: one {@link PreferenceState} per preference id, with the winning
  * values, the record that won each, the derived counters and the full
  * history, plus the records rejected as malformed.
@@ -66,6 +85,7 @@ import { repairOf, withoutVoidedRepairs } from "./repair-records.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import { compareHlc, parseHlc, type Hlc } from "../store-engine/index.ts";
 import {
+  authorityRank,
   isAuthority,
   recordAuthority,
   RegisterSet,
@@ -88,16 +108,24 @@ export interface PreferenceState {
   readonly exists: boolean;
   /** Whether a removal won the existence register. */
   readonly removed: boolean;
-  /** Winning field values, keys in code unit order. */
+  /** Field values as they read (the registers, the state read as one), keys in code unit order. */
   readonly fields: Readonly<Record<string, unknown>>;
-  /** Id of the record that won each field. */
+  /** Id of the record each field is read from. */
   readonly fieldWinners: Readonly<Record<string, string>>;
+  /** The plain registers, only when {@link fields} reads the state otherwise. */
+  readonly registers?: FieldRegisters;
   /** Id of the record that won the existence register, or `null` with evidence only. */
   readonly existenceWinner: string | null;
   /** Counters derived from evidence; never written back. */
   readonly counters: PreferenceCounters;
   /** Every set, removal and evidence record of this preference, in fold order. */
   readonly history: ReadonlyArray<StoreRecord>;
+}
+
+/** Field values with the id of the record each came from. */
+export interface FieldRegisters {
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly fieldWinners: Readonly<Record<string, string>>;
 }
 
 export interface PreferencesFold {
@@ -218,6 +246,139 @@ function orderKey(record: StoreRecord): {
 function offeredFields(record: StoreRecord): Array<[string, unknown]> {
   const all = Object.entries(record.body["fields"] as Record<string, unknown>);
   return isStateOnlyRecord(record) ? all.filter(([name]) => STATE_FIELDS.has(name)) : all;
+}
+
+/** The fields only a retirement writes. */
+export const RETIRE_ONLY_FIELDS: ReadonlyArray<string> = Object.freeze([
+  "retired_at",
+  "retired_reason",
+  "retired_by",
+  "superseded_by",
+  "user_rejected_reason",
+]);
+
+const RETIRED = "retired";
+const UNCONFIRMED = "unconfirmed";
+
+/** One `preference-set` of a rule: what it offers, at which rank, in fold order. */
+interface Offer {
+  readonly record: StoreRecord;
+  readonly fields: Readonly<Record<string, unknown>>;
+  readonly rank: number;
+}
+
+/** Epoch second of a time, or `null`. The writers cut a rule's times to the second. */
+function secondOf(value: unknown): number | null {
+  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+
+/**
+ * Whether `offer` says a rule `retirement` retired lives again: it clears
+ * `retired_at`, or it is a whole live version (only those name a deadline)
+ * created no earlier than the retirement. The second covers a retirement
+ * that wrote no `retired_at` to clear (a line deleted from a rules page).
+ * An edit of the old version, by a machine that had not read the
+ * retirement, keeps the old `created_at` and ends nothing.
+ */
+function endsRetirement(offer: Offer, retirement: Offer): boolean {
+  const { fields } = offer;
+  if (fields["status"] === RETIRED) return false;
+  if (fields["retired_at"] === null) return true;
+  if (typeof fields["unconfirmed_until"] !== "string") return false;
+  const created = secondOf(fields["created_at"]);
+  const retired = Math.floor(orderKey(retirement.record).hlc.physical / 1000);
+  return created !== null && created >= retired;
+}
+
+/** The offer that holds register `name` among `offers` (fold order). */
+function holderOf(offers: ReadonlyArray<Offer>, name: string): Offer | undefined {
+  let held: Offer | undefined;
+  for (const offer of offers) {
+    if (!(name in offer.fields)) continue;
+    if (held === undefined || offer.rank >= held.rank) held = offer;
+  }
+  return held;
+}
+
+/**
+ * Where the trial the rule is in began: the first record that made it
+ * unconfirmed after the last one that said something else, among those of
+ * `rank` or above, which decide its status. Later writes of the same status
+ * only repeat it. A state copy begins one of its own: it stands where the
+ * pages read, whose records may not show what ended the trial before, and
+ * its deadline was the rule's when it was copied.
+ */
+function beganTrial(offers: ReadonlyArray<Offer>, rank: number): number {
+  const says = (offer: Offer): boolean => offer.rank >= rank && "status" in offer.fields;
+  const other = offers.findLastIndex((o) => says(o) && o.fields["status"] !== UNCONFIRMED);
+  const copy = offers.findLastIndex(
+    (o) =>
+      says(o) && typeof o.fields["unconfirmed_until"] === "string" && copiedFrom(o.record) !== null,
+  );
+  return copy > other ? copy : offers.findIndex((offer, at) => at > other && says(offer));
+}
+
+/**
+ * A rule's registers with its state read as one (see the module docblock),
+ * from the `sets` that offered them, in fold order. Records of one
+ * authority resolve by clock alone, which already reads as one.
+ */
+function readState(registers: FieldRegisters, sets: ReadonlyArray<StoreRecord>): FieldRegisters {
+  const ranks = sets.map((record) => authorityRank(preferenceRecordAuthority(record)!));
+  if (ranks.every((rank) => rank === ranks[0])) return registers;
+  const offers = sets.map((record, at): Offer => {
+    return { record, fields: Object.fromEntries(offeredFields(record)), rank: ranks[at]! };
+  });
+  const fields: Record<string, unknown> = { ...registers.fields };
+  const winners: Record<string, string> = { ...registers.fieldWinners };
+  const take = (name: string, from: Offer): void => {
+    fields[name] = from.fields[name];
+    winners[name] = from.record.id;
+  };
+  let decided = offers.findIndex((offer) => offer.record.id === winners["status"]);
+  if (decided >= 0 && fields["status"] === RETIRED) {
+    const retirement = offers[decided]!;
+    const ends = offers.findIndex(
+      (offer, at) =>
+        at > decided && offer.rank >= retirement.rank && endsRetirement(offer, retirement),
+    );
+    const next = ends < 0 ? undefined : holderOf(offers.slice(ends), "status");
+    // With no status after it the write is not whole yet: still retired.
+    if (next !== undefined) {
+      decided = offers.indexOf(next);
+      take("status", next);
+    }
+  }
+  const state = offers[decided];
+  if (state !== undefined && fields["status"] === RETIRED) {
+    for (const name of RETIRE_ONLY_FIELDS) {
+      if ((fields[name] ?? null) === null && (state.fields[name] ?? null) !== null) {
+        take(name, state);
+      }
+    }
+  }
+  if (state !== undefined && fields["status"] === UNCONFIRMED) {
+    const trial = offers.findLastIndex(
+      (offer) =>
+        offer.rank >= state.rank &&
+        offer.fields["status"] === UNCONFIRMED &&
+        typeof offer.fields["unconfirmed_until"] === "string",
+    );
+    const held = offers.findIndex((offer) => offer.record.id === winners["unconfirmed_until"]);
+    if (trial > held && held < beganTrial(offers, state.rank)) {
+      take("unconfirmed_until", offers[trial]!);
+    }
+  }
+  const changed = Object.keys(winners).some(
+    (name) => winners[name] !== registers.fieldWinners[name],
+  );
+  return changed ? { fields: inOrder(fields), fieldWinners: inOrder(winners) } : registers;
+}
+
+/** `values` with its keys in code unit order. */
+function inOrder<V>(values: Readonly<Record<string, V>>): Record<string, V> {
+  return Object.fromEntries(Object.entries(values).toSorted(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 const KINDS = new Set<string>([
@@ -368,12 +529,18 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
       values[name] = state.value;
       winners[name] = state.winner.record.id;
     }
+    const registers: FieldRegisters = { fields: values, fieldWinners: winners };
+    const sets = history
+      .get(id)!
+      .filter((r) => r.kind === PREFERENCE_SET_KIND && (!recreated || position.get(r.id)! > cut));
+    const read = winners["status"] === undefined ? registers : readState(registers, sets);
     preferences.set(id, {
       id,
       exists: exist !== undefined && !exist.removed,
       removed: exist?.removed ?? false,
-      fields: values,
-      fieldWinners: winners,
+      fields: read.fields,
+      fieldWinners: read.fieldWinners,
+      ...(read === registers ? {} : { registers }),
       existenceWinner: exist?.winner.record.id ?? null,
       counters: counters.get(id) ?? zeroCounters(),
       history: history.get(id)!,
@@ -384,8 +551,10 @@ export function foldPreferences(input: Iterable<StoreRecord>): PreferencesFold {
 
 /**
  * The resolved preference state as plain JSON, for the state digest: what
- * every machine must agree on for the same records. History is left out;
- * it is the records themselves, which the digest's cut already pins.
+ * every machine must agree on for the same records. The fields are the
+ * plain registers, so a machine on a release that reads a rule's state
+ * field by field still agrees. History is left out; it is the records
+ * themselves, which the digest's cut already pins.
  */
 export function preferencesFingerprint(fold: PreferencesFold): unknown {
   // `Object.fromEntries` defines own properties, so an id such as
@@ -396,8 +565,8 @@ export function preferencesFingerprint(fold: PreferencesFold): unknown {
       {
         exists: state.exists,
         removed: state.removed,
-        fields: state.fields,
-        field_winners: state.fieldWinners,
+        fields: (state.registers ?? state).fields,
+        field_winners: (state.registers ?? state).fieldWinners,
         existence_winner: state.existenceWinner,
         counters: state.counters,
       },

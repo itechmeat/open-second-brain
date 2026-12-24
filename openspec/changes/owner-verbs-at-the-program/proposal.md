@@ -2,7 +2,7 @@
 
 ## Why
 
-Some commands of `o2b` record the owner's own authority: the writing subcommands of `o2b brain pulse`, `o2b view accept`, `o2b brain rules classify`, `o2b brain repair undo` and `withdraw`, `o2b brain standing-rules set` and `clear`, `o2b dream queue approve` and `reject`, `o2b brain schema apply --adopt-unattested`, and `o2b brain settings set` and `unset` of the settings only the operator may set. `brain_settings` refuses those settings to an agent, and its refusal names the command that sets them, which then ran from the same agent's shell. The program does not check who runs them; it refuses some of them in a child session only. The one check that covers an agent's shell is the pre-tool hook, which reads the text of the command.
+Some commands of `o2b` record the owner's own authority: the writing subcommands of `o2b brain pulse`, `o2b view accept`, `o2b brain rules classify`, `o2b brain repair undo` and `withdraw`, `o2b brain standing-rules set` and `clear`, `o2b dream queue approve` and `reject`, `o2b brain schema apply --adopt-unattested`, `o2b brain bank-import --trusted-restore`, and `o2b brain settings set` and `unset` of the settings only the operator may set. `brain_settings` refuses those settings to an agent, and its refusal names the command that sets them, which then ran from the same agent's shell. The program does not check who runs them; it refuses some of them in a child session only. The one check that covers an agent's shell is the pre-tool hook, which reads the text of the command.
 
 Text is a poor place to decide this, in both directions:
 
