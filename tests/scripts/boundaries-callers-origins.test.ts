@@ -194,6 +194,29 @@ describe("a declaration records only what a caller took before", () => {
     expect(findings[0]).toContain("the name of the whole file has no origin in the base");
   });
 
+  test("a merged file with one star that has no origin is refused", () => {
+    const left = "src/core/loose/left.ts";
+    const merged = "src/core/loose/merged.ts";
+    const base = recorded({
+      ...SESSIONS_MODULE,
+      [left]: `export * from "../fs/index.ts";\n`,
+      [OWN]: `import * as left from "../core/loose/left.ts";\nexport const taken = left;\n`,
+    });
+    const root = copyOf(base);
+    remove(root, left);
+    write(root, {
+      [merged]: `export * from "../fs/index.ts";\nexport * from "../sessions/index.ts";\n`,
+      [OWN]: `import * as merged from "../core/loose/merged.ts";\nexport const taken = merged;\n`,
+    });
+    expect(update(root, base).code).toBe(0);
+    expect(read(root, LIST)).not.toContain(`${merged}\n`);
+    const findings = check(root, base).findings.filter((line) =>
+      line.startsWith(`new D7 ${OWN} -> ${merged}:`),
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+  });
+
   test("a caller that follows two whole files merged into one is accepted", () => {
     const left = "src/core/loose/left.ts";
     const right = "src/core/loose/right.ts";
