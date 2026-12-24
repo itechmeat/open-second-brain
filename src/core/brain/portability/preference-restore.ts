@@ -699,7 +699,8 @@ const WAY_OUT: Readonly<Partial<Record<PreferenceRestoreFailure, string>>> = Obj
     "this brain holds the rule as confirmed, in quarantine or pinned, with other words, and " +
     "keeps it; pass --trusted-restore to replace it with the bundle's",
   [PREFERENCE_RESTORE_FAILURE.ruleRetiredByOwner]:
-    "you retired this rule here and it stays retired; pass --trusted-restore to bring it back",
+    "you retired this rule here, or it was tombstoned, and it stays so; pass --trusted-restore " +
+    "to bring it back",
   [PREFERENCE_RESTORE_FAILURE.ruleForgotten]:
     "you forgot this rule here and it stays forgotten, with --trusted-restore too; to have it " +
     "again, record it yourself with `o2b brain feedback ... --force-confirmed`",

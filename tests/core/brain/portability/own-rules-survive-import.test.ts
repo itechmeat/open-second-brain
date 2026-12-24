@@ -730,11 +730,36 @@ describe.each([
     const result = restore(rows);
     expect(result.restored).toEqual([]);
     expect(result.failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+    expect(result.failed[0]!.detail).toContain("or it was tombstoned");
     expect(rule()).toMatchObject({ status: "tombstoned" });
     expect(restore(rows, true).restored).toEqual(["pref-tea"]);
     expect(rule()).toMatchObject({ status: "confirmed" });
   });
 });
+
+test.each(["files", "store"] as const)(
+  "in a brain of %s, a rule a pass retired and that was tombstoned then stays so",
+  (kind) => {
+    brain(kind);
+    confirm("agent");
+    const rows = rowsOf();
+    retire("agent", "stale-no-evidence");
+    if (kind === "store") append(ruleSet("agent", { status: "tombstoned" }));
+    else {
+      const page = retiredPath(env.vault, "tea");
+      const text = readFileSync(page, "utf8");
+      expect(text).toContain("_status: retired");
+      writeFileSync(page, text.replace("_status: retired", "_status: tombstoned"));
+    }
+
+    const result = restore(rows);
+
+    expect(result.restored).toEqual([]);
+    expect(result.failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+    expect(rule()?.status).not.toBe("unconfirmed");
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+  },
+);
 
 describe("in the store, a rule the owner merged into another", () => {
   test("is refused in words that are true of it, and a trusted restore brings it back", () => {

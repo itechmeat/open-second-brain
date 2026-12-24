@@ -30,7 +30,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { BRAIN_TOMBSTONE_STATUS, requirePlatformDirsEnv } from "../paths/index.ts";
+import {
+  BRAIN_TOMBSTONE_STATUS,
+  readLifecycleState,
+  requirePlatformDirsEnv,
+} from "../paths/index.ts";
 
 import { isPrivatePageFile } from "../store/private-page.ts";
 
@@ -81,7 +85,10 @@ export const BRAIN_COLLISION_KIND = Object.freeze({
   ruleKept: "RuleKept",
   /** The rule is held past its trial, or pinned, with other words. */
   ruleHeld: "RuleHeld",
-  /** The owner retired the rule (rejected it, merged it away or deleted its line). */
+  /**
+   * The owner retired the rule (rejected it, merged it away or deleted its
+   * line), or it is tombstoned, whoever did that.
+   */
   ruleRetiredByOwner: "RuleRetiredByOwner",
   /** The owner forgot the rule. */
   ruleForgotten: "RuleForgotten",
@@ -482,7 +489,7 @@ export function noUntrustedReplace(
       if (retiredByOwner(ctx.vault, input.slug, configPath)) {
         throw new BrainCollisionError(
           BRAIN_COLLISION_KIND.ruleRetiredByOwner,
-          `the owner retired ${id} (path=${ctx.path})`,
+          `the owner retired ${id}, or it is tombstoned (path=${ctx.path})`,
         );
       }
       return;
@@ -539,6 +546,8 @@ export function noForgottenReturn(configPath: string): WritePreferenceExpectatio
  * Whether the owner's own decision retired the rule `slug`, which is not
  * live: its last retirement was a rejection, or, in a store, a record of
  * the owner's authority made it (a merge, a line deleted from a rules page).
+ * In files a retired page tombstoned since counts too, whoever did it: the
+ * page does not say.
  */
 function retiredByOwner(vault: string | null, slug: string, configPath: string): boolean {
   if (vault === null || preferencesStoreOnly(vault, configPath)) {
@@ -555,7 +564,7 @@ function retiredByOwner(vault: string | null, slug: string, configPath: string):
   const first = retiredPathOf(vault, slug);
   const folder = dirname(first);
   if (!existsSync(folder)) return false;
-  let last = { at: Number.NEGATIVE_INFINITY, reason: null as unknown };
+  let last = { at: Number.NEGATIVE_INFINITY, reason: null as unknown, tombstoned: false };
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
     if (path !== first && !isLaterRetirement(name, slug)) continue;
@@ -564,10 +573,14 @@ function retiredByOwner(vault: string | null, slug: string, configPath: string):
     if (path !== first && !(Array.isArray(aliases) && aliases.includes(`pref-${slug}`))) continue;
     const at = Date.parse(String(meta["retired_at"]));
     if (Number.isFinite(at) ? at >= last.at : last.reason === null) {
-      last = { at: Number.isFinite(at) ? at : last.at, reason: meta["retired_reason"] };
+      last = {
+        at: Number.isFinite(at) ? at : last.at,
+        reason: meta["retired_reason"],
+        tombstoned: readLifecycleState(meta).tombstoned,
+      };
     }
   }
-  return last.reason === BRAIN_RETIRED_REASON.userRejected;
+  return last.tombstoned || last.reason === BRAIN_RETIRED_REASON.userRejected;
 }
 
 /** Whether `name` is a numbered retired page of `slug`: `ret-<slug>-<number>.md`. */

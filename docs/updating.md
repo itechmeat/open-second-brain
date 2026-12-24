@@ -153,7 +153,8 @@ day, which had passed. A rule recorded again after that could not be read
    row is listed as failed and the exit code is 1.
 2. A rule you retired stays retired, listed as failed: one you rejected,
    and in a brain on the store also one you merged into another or whose
-   line you deleted from a rules page.
+   line you deleted from a rules page. A tombstoned rule stays too, whoever
+   tombstoned it.
 3. `--trusted-restore` takes the status, the pin and the words of the
    bundle, and brings back a retired or rejected rule. It counts as your
    own decision, so an agent hands the command to you instead of running
