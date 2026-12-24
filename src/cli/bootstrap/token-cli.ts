@@ -226,7 +226,7 @@ export async function handleMcpTokenCommand(argv: ReadonlyArray<string>): Promis
     case "limit":
       return await tokenLimit(rest);
     case "rotate":
-      return tokenRotate(rest);
+      return await tokenRotate(rest);
     case "revoke":
       return tokenRevoke(rest);
     case "list":
@@ -339,7 +339,7 @@ async function tokenLimit(argv: string[]): Promise<number> {
   return TOKEN_EXIT.ok;
 }
 
-function tokenRotate(argv: string[]): number {
+async function tokenRotate(argv: string[]): Promise<number> {
   let flags: TokenFlags;
   try {
     flags = parseVerbFlags(argv, {
@@ -377,8 +377,8 @@ function tokenRotate(argv: string[]): number {
     `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - ` +
       (ended
         ? "it has ended, so neither the previous nor the new material works until it gets a new " +
-          `end: o2b mcp token limit --name ${record.name} --expires <value>${sameMap}; the ` +
-          `previous material then works only within ${graceMinutes} minutes of this rotation; `
+          `end${sameMap}; the previous material then works only within ${graceMinutes} minutes of ` +
+          "this rotation; "
         : `the previous material keeps authenticating for ${graceMinutes} minutes ` +
           "while you place the new one, then stops on its own; ") +
       "the new material is shown exactly once, stored only as a hash\n" +
@@ -387,6 +387,14 @@ function tokenRotate(argv: string[]): number {
       `  ${SHOWN_ONCE_NOTICE}\n` +
       `  ${HTTP_BOUNDARY_NOTICE}\n`,
   );
+  if (ended) {
+    const { emitNextStep } = await import("../advisory-rail.ts");
+    emitNextStep(
+      "mcp-token-ended",
+      { command: "mcp", argv: ["token", "rotate", ...argv], jsonRequested: false },
+      `o2b mcp token limit --name ${record.name} --expires <value>`,
+    );
+  }
   return TOKEN_EXIT.ok;
 }
 

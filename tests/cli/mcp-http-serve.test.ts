@@ -19,7 +19,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { connect, createServer, type Server } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
 import { cmdMcpHttp, type McpHttpHost } from "../../src/cli/mcp-http.ts";
@@ -29,6 +29,7 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
+import { trapFolder } from "../helpers/trapped-folder.ts";
 import { type FakeMachine, fakeMachine } from "./fixtures/mcp-http.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS * 2);
@@ -51,9 +52,13 @@ afterEach(async () => {
 /**
  * A machine whose manager runs a real `serve` child: its state is the
  * child's, its stop is SIGTERM. `extra` is what the manager's own
- * environment holds beside what the start handed on.
+ * environment holds beside what the start handed on, `program` what the
+ * service runs with the server's arguments.
  */
-function realMachine(extra: Readonly<Record<string, string>> = {}): {
+function realMachine(
+  extra: Readonly<Record<string, string>> = {},
+  program: ReadonlyArray<string> = [process.execPath, "run", CLI],
+): {
   readonly machine: FakeMachine;
   readonly host: McpHttpHost;
   readonly child: () => Bun.Subprocess;
@@ -72,7 +77,7 @@ function realMachine(extra: Readonly<Record<string, string>> = {}): {
   const log = join(machine.root, "log");
   let child: Bun.Subprocess | null = null;
   manager.onStart = (started) => {
-    child = Bun.spawn([process.execPath, "run", CLI, ...started.arguments], {
+    child = Bun.spawn([...program, ...started.arguments], {
       cwd: started.folder,
       env: { ...extra, ...started.environment },
       stdin: "ignore",
@@ -264,6 +269,43 @@ describe.skipIf(IS_WINDOWS)("a real background server", () => {
     expect(await new Response(child.stderr).text()).toContain("o2b mcp http start");
     expect(await child.exited).toBe(2);
     expect(readFileSync(machine.recordPath, "utf8")).toBe(before);
+  });
+});
+
+describe.skipIf(IS_WINDOWS)("the launcher the service runs", () => {
+  test("a server started in a folder with settings files reads none of them, also after a restart", async () => {
+    const folder = temp("o2b-mcp-serve-trap-");
+    const other = temp("o2b-mcp-serve-other-");
+    const ran = trapFolder(folder, {
+      OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "no-such-profile",
+      OPEN_SECOND_BRAIN_MCP_API_KEY: "from-the-folder",
+      OPEN_SECOND_BRAIN_CONFIG: join(other, "config.yaml"),
+    });
+    const { machine, host, child } = realMachine({}, ["bash", join(ROOT, "scripts/o2b")]);
+    const there = { ...host, folder, runtimeDir: dirname(process.execPath) };
+    expect(await cmdMcpHttp(["start", "--port", "0"], ops, there)).toBe(0);
+    const first = recordOf(machine);
+    expect([first.pid, first.folder]).toEqual([child().pid, folder]);
+    // The key of the folder would have been asked for.
+    expect((await health(first.url)).status).toBe("ok");
+    expect(ran()).toBe(false);
+
+    expect(await cmdMcpHttp(["restart"], ops, there)).toBe(0);
+    expect(recordOf(machine).pid).not.toBe(first.pid);
+    expect(ran()).toBe(false);
+    expect(await cmdMcpHttp(["stop"], ops, there)).toBe(0);
+
+    // The folder is a trap at all: a Bun started there without the launcher runs it.
+    const bare = Bun.spawn([process.execPath, "run", CLI, "--version"], {
+      cwd: folder,
+      env: { ...(machine.host.dirs.env as Record<string, string>), HOME: machine.host.dirs.home },
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "ignore",
+    });
+    children.push(bare);
+    await bare.exited;
+    expect(ran()).toBe(true);
   });
 });
 

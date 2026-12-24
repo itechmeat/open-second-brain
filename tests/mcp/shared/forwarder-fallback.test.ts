@@ -34,6 +34,7 @@ import {
   statusOf,
   waitFor,
 } from "./fixtures/forwarder-sessions.ts";
+import { trapFolder } from "../../helpers/trapped-folder.ts";
 
 const { mkTemp, runDir, startSession } = forwarderHarness();
 
@@ -163,7 +164,9 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
     async () => {
       const { run, env } = runDir();
       const socket = socketOf(env);
-      const session = startSession(env);
+      const cwd = mkTemp("o2b-forward-trap-");
+      const ran = trapFolder(cwd);
+      const session = startSession(env, [], { cwd });
       const tools = await handshake(session);
       const seen = new Set<number>();
       for (let loss = 1; loss <= 3; loss += 1) {
@@ -179,6 +182,8 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
       expect(seen.size).toBe(4);
       expect(await toolCount(session, "after-4")).toBe(tools);
       expect(await statusOf(socket)).toBeNull();
+      // Neither the shared processes nor the server of its own ran what lies in the folder.
+      expect(ran()).toBe(false);
 
       // The ordinary server of a session: nothing of a shared process in how
       // it was started, and the lock of the shared process is free.
