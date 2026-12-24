@@ -825,7 +825,9 @@ byte-identical.
 `generation_trace_enabled` config and persists only `prompt_hash` plus token
 counts, never the prompt.
 `brain_pre_compact_extract` writes idempotent typed continuity records after
-deterministic media/base64 sanitization. `brain_session_grep`,
+deterministic media/base64 sanitization. The records of one call are written
+together; each keeps its own privacy, and `errors` names every line that was
+not written. `brain_session_grep`,
 `brain_session_describe`, and `brain_session_expand` inspect the opt-in session
 recall DAG populated by CLI `import-session --recall` or the core API.
 `brain_session_summary` accepts `operation: "write"|"get"|"list"` (write takes
