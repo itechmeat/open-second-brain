@@ -5,6 +5,7 @@
  */
 import { describe, expect, test } from "bun:test";
 
+import { branchFingerprint } from "../../../src/core/audit/lineage/git-identity.ts";
 import {
   openProjectHistory,
   type ResumeCheckout,
@@ -83,9 +84,11 @@ describe("the checkout of a record and the present one", () => {
     const files = [
       "/work/app-one/src/gone.ts",
       "/work/app-one/src/here.ts",
-      "src/also-gone.ts",
+      "/work/app-one/lib/also-gone.ts",
       "/elsewhere/private.ts",
-      "../outside.ts",
+      "/work/app-one/../outside.ts",
+      // Relative to a folder nobody recorded.
+      "src/unknown.ts",
     ];
     const looked: string[] = [];
     const checkout = resumeCheckout({
@@ -97,11 +100,9 @@ describe("the checkout of a record and the present one", () => {
     const drift = (branch: string, device = DEVICE): string =>
       driftOf({ workspace: stateOn(branch, HERE, device), files }, checkout);
     expect(drift(MAIN)).toBe(
-      "Recorded at the same commit. Files it names that are gone: src/gone.ts, src/also-gone.ts.",
+      "Recorded at the same commit. Files it names that are gone: src/gone.ts, lib/also-gone.ts.",
     );
-    expect(looked.some((path) => path.includes("elsewhere") || path.includes("outside"))).toBe(
-      false,
-    );
+    expect(looked.filter((path) => /elsewhere|outside|unknown/.test(path))).toEqual([]);
     looked.length = 0;
     expect(drift("feat/gate")).not.toContain("gone");
     expect(drift(MAIN, "device-two")).toBe(
@@ -111,14 +112,37 @@ describe("the checkout of a record and the present one", () => {
   });
 
   test("at most five files are named", () => {
-    const files = Array.from({ length: 9 }, (_, i) => `src/file-${i}.ts`);
+    const files = Array.from({ length: 9 }, (_, i) => `/work/app-one/src/file-${i}.ts`);
     const line = driftOf({ workspace: stateOn(MAIN), files }, resumeCheckout({ gone: () => true }));
     expect(line.match(/file-\d/g)).toHaveLength(5);
   });
 
+  test("a long path is told by its end", () => {
+    const files = [`/work/app-one/${"deep/".repeat(20)}gone.ts`];
+    const line = driftOf({ workspace: stateOn(MAIN), files }, resumeCheckout({ gone: () => true }));
+    expect(line).toMatch(/are gone: \.\.\.[a-z/]+\/gone\.ts\.$/);
+  });
+
+  test("a record from before the repository had its remote is of the same branch", () => {
+    const repository = "app-one";
+    const recorded = { ...stateOn(MAIN), repository, branch: branchFingerprint(repository, MAIN) };
+    const record = { workspace: recorded, files: ["/work/app-one/gone.ts"] };
+    expect(driftOf(record, resumeCheckout({ gone: () => true }))).toBe(
+      "Recorded at the same commit. Files it names that are gone: gone.ts.",
+    );
+  });
+
+  test("a record of a checkout on no branch looks for no file", () => {
+    const { branch: _, ...detached } = stateOn(MAIN);
+    const record = { workspace: detached, files: ["/work/app-one/gone.ts"] };
+    expect(driftOf(record, resumeCheckout({ gone: () => true }))).toBe(
+      "Recorded at the same commit.",
+    );
+  });
+
   test("a record that keeps no state, and a value either side lacks, lead to no line", () => {
     const checkout = resumeCheckout({ gone: () => true });
-    expect(driftOf({ workspace: null, files: ["src/a.ts"] }, checkout)).toBe("");
+    expect(driftOf({ workspace: null, files: ["/work/app-one/a.ts"] }, checkout)).toBe("");
     expect(driftOf({ workspace: stateOn(MAIN), files: [] }, resumeCheckout({ state: null }))).toBe(
       "",
     );

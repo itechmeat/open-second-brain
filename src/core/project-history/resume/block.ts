@@ -6,7 +6,7 @@
  */
 
 import { fenceUntrustedContent } from "../../text/index.ts";
-import { checkoutDrift } from "./drift.ts";
+import { checkoutDrift, recordedOn } from "./drift.ts";
 import type { ResumeFacts, ResumeRecord } from "./facts.ts";
 import { clip, minuteOf, recent } from "./line.ts";
 import { sessionSnapshot } from "./snapshot.ts";
@@ -39,8 +39,7 @@ export function resumeBlock(facts: ResumeFacts): string | null {
   if (snapshot !== null) {
     sections.push({ heading: snapshot.head, lines: snapshot.lines });
   } else if (newest !== null) {
-    const here = checkout.state?.branch;
-    const ofBranch = shown.filter((r) => here !== undefined && r.workspace?.branch === here);
+    const ofBranch = shown.filter((record) => recordedOn(record.workspace, checkout.branch));
     sections.push(...recordSections(latest(ofBranch) ?? newest, facts));
   }
   sections.push({
@@ -62,9 +61,18 @@ export function resumeBlock(facts: ResumeFacts): string | null {
 function mayShow(record: ResumeRecord, facts: ResumeFacts): boolean {
   if (record.private || record.project !== facts.project.key) return false;
   if (!recent(record.at, facts.now)) return false;
-  const [then, now] = [record.workspace?.repository, facts.checkout.state?.repository];
-  if (then !== undefined && now !== undefined && then !== now) return false;
+  if (differ(record.workspace?.repository, facts.checkout.state?.repository)) return false;
   return stepsOf(record).length > 0 || requestOf(record) !== "";
+}
+
+/**
+ * Whether two repository values are of two repositories. Only the marks of
+ * two remotes tell: a value without one may be of the time before the
+ * repository got its remote.
+ */
+function differ(then: string | undefined, now: string | undefined): boolean {
+  const [a, b] = [then, now].map((value) => /@[0-9a-f]{8}$/.exec(value ?? "")?.[0]);
+  return a !== undefined && b !== undefined && a !== b;
 }
 
 function latest(records: ReadonlyArray<ResumeRecord>): ResumeRecord | null {

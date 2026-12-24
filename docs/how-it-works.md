@@ -841,7 +841,8 @@ and get none. The block holds, each only when known:
    recorded. When no end is recorded, the block says when the session was
    last seen, and shows it only after 30 minutes without an event, for it
    may still be running;
-4. the five newest commit subjects of the checkout.
+4. the five newest commit subjects of the checkout; in a project linked
+   to a folder inside a repository, of the commits that touch that folder.
 
 The project is the one every record is filed under: the project link of
 the folder, else the repository. A folder that has neither gets no block,

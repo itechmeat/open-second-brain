@@ -41,11 +41,11 @@ The selection and the rendering are pure functions of a new group `resume` behin
 In this order, each only when known:
 
 1. `Project <name>, branch <branch>.`
-2. The newest record of earlier work: the handoff or digest of this project with the latest time, never one marked private and never one of another repository of the same name. One line with its kind, its time and its agent, one line on the checkout (D4), its request in one line, up to three next steps.
+2. The newest record of earlier work: the handoff or digest of this project with the latest time, never one marked private and never one of another repository of the same name (both have a remote, and the two differ; a value without a remote may be of the time before the repository had one). One line with its kind, its time and its agent, one line on the checkout (D4), its request in one line, up to three next steps.
 3. Instead of 2, when the newest session of this project left neither: the snapshot of that session (D5). No older record follows it.
 4. The newest commit subjects of the checkout, at most five, each `<short id> <date> <subject>` with the subject cut at 72 characters.
 
-Of the records of the project, the newest one written on the present branch is taken; only without one the newest of any branch. A record that names no project is not shown. Commits are read from the checkout the session is in and stored nowhere. A project linked to a folder below the top of the checkout is told only of the commits that touch that folder, so those of a sibling in the same repository do not appear; a session of the project that is the whole repository sees the commits of the checkout, those of folders linked inside it included. Every value passes the one-line neutralizer, and a commit subject counts as foreign text like any other.
+Of the records of the project, the newest one written on the present branch is taken; only without one the newest of any branch. A record that names no project is not shown. Commits are read from the checkout the session is in and stored nowhere. A project linked to a folder below the top of the checkout is told only of the commits that touch that folder, so those of a sibling in the same repository do not appear; a session of the project that is the whole repository sees the commits of the checkout, those of folders linked inside it included. A record or an event whose time lies more than five minutes ahead of this device's clock is not shown, for it would stay the newest whatever follows it. Every value passes the one-line neutralizer, and a commit subject counts as foreign text like any other.
 
 ### D4. The state of the checkout in digests and handoffs
 
@@ -69,8 +69,8 @@ The comparison is one pure function over the record and the checkout. It states 
 
 - `Recorded at the same commit.`
 - `Recorded at <old>; this checkout is at <new>.`, with `, a commit this checkout does not hold` where that is so.
-- `Recorded on branch <a>; this checkout is on <b>.` The recorded name is found by hashing the local branch names, which is done only when the two differ; when none fits, the line says `on another branch`.
-- `Files it names that are gone: ...`, at most five of the files a handoff names, only for a record of this device and this branch and only below the checkout.
+- `Recorded on branch <a>; this checkout is on <b>.` The recorded name is found by hashing the local branch names, with the repository value the record holds, which is done only when the two differ; when none fits, the line says `on another branch`.
+- `Files it names that are gone: ...`, at most five of the files a handoff names, only for a record of this device and this branch, and only for absolute paths below the checkout: the folder a relative path belongs to is not recorded.
 - `Written on another device.`
 
 A record without `workspace` leads to no such line.

@@ -71,9 +71,17 @@ describe("the project block", () => {
       resumeRecord({ private: true }),
       resumeRecord({ workspace: { ...stateOn("main"), repository: "app-one@99999999" } }),
       resumeRecord({ at: before(month + 1) }),
+      resumeRecord({ at: before(-6) }),
     ];
     for (const record of records) expect(blockOf({ records: [record] })).toBe("");
-    expect(blockOf({ records: [resumeRecord({ at: before(month - 1) })] })).not.toBe("");
+    const shown = [
+      resumeRecord({ at: before(month - 1) }),
+      // The clock of another device may stand a little ahead.
+      resumeRecord({ at: before(-4) }),
+      // Written before the repository had a remote.
+      resumeRecord({ workspace: { ...stateOn("main"), repository: "app-one" } }),
+    ];
+    for (const record of shown) expect(blockOf({ records: [record] })).not.toBe("");
   });
 
   test("a subject is cut at 72 characters, and no value can end its line or the fence", () => {
@@ -101,7 +109,8 @@ describe("the project block", () => {
   test("a block is at most 1200 characters, whole lines from its start", () => {
     // Law: whatever the values are, the block holds the first lines of the
     // uncut text, so nothing is cut inside a line and no line is skipped.
-    const text = fc.string({ maxLength: 400 }).filter((s) => s.trim() !== "");
+    const text = fc.string({ maxLength: 400, size: "max" }).filter((s) => s.trim() !== "");
+    const body = (over: Partial<ResumeFacts>): string[] => blockOf(over).split("\n").slice(1, -1);
     fc.assert(
       fc.property(
         text,
@@ -109,19 +118,37 @@ describe("the project block", () => {
         fc.array(text, { maxLength: 5 }),
         fc.boolean(),
         (request, nextSteps, subjects, snapshot) => {
-          const block = blockOf({
-            checkout: resumeCheckout({
-              commits: subjects.map((subject) => ({ id: "abc1234", date: "2026-06-09", subject })),
-            }),
-            ...(snapshot
-              ? { events: [request, ...nextSteps].map((t, i) => note(90 - i, t)) }
-              : { records: [resumeRecord({ request, nextSteps })] }),
+          const work = snapshot
+            ? { events: [request, ...nextSteps].map((t, i) => note(90 - i, t)) }
+            : { records: [resumeRecord({ request, nextSteps })] };
+          const checkout = resumeCheckout({
+            commits: subjects.map((subject) => ({
+              id: "c".repeat(40),
+              date: "2026-06-09",
+              subject,
+            })),
           });
+          // The parts fit one by one, so together they are the uncut text.
+          const parts = snapshot
+            ? [work]
+            : [
+                { records: [resumeRecord({ request, nextSteps: [] })] },
+                { records: [resumeRecord({ request: null, nextSteps })] },
+              ];
+          const uncut: string[] = [];
+          for (const line of [...parts, { checkout }].flatMap(body)) {
+            const head = /^(Project app-one, |Last )/.test(line);
+            if (!head || !uncut.includes(line)) uncut.push(line);
+          }
+          const block = blockOf({ checkout, ...work });
           expect(block.length).toBeLessThanOrEqual(MAX_CHARS);
-          const lines = block.split("\n");
-          expect(lines.at(-1)).toBe("</untrusted_source>");
-          // A heading never stands without a line of its own.
-          expect(lines.at(-2)).not.toMatch(/^(Next steps|Newest commits):$/);
+          const lines = block.split("\n").slice(1, -1);
+          expect(lines).toEqual(uncut.slice(0, lines.length));
+          // It ends where the next line, with its heading, no longer fits.
+          const rest = uncut.slice(lines.length);
+          const next = /^(Next steps|Newest commits):$/.test(rest[0] ?? "") ? 2 : 1;
+          const more = rest.slice(0, next).join("\n");
+          expect(more === "" || block.length + more.length + 1 > MAX_CHARS).toBe(true);
         },
       ),
       { numRuns: 300 },

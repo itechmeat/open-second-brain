@@ -4,7 +4,7 @@
 
 ### Requirement: A session start says where the project stands
 
-A session that starts or is cleared in a folder that belongs to a project SHALL receive one block of untrusted text that names the project and holds, each only when known, the newest record of earlier work of that project and the newest commit subjects of the checkout. The block SHALL be at most 1200 characters with its fence. It SHALL be delivered by a hook of its own, and SHALL take no character from any text another hook delivers.
+A session that starts or is cleared in a folder that belongs to a project SHALL receive one block of untrusted text that names the project and holds, each only when known, the newest record of earlier work of that project, one of the present branch before one of another, and the newest commit subjects of the checkout. The block SHALL be at most 1200 characters with its fence. It SHALL be delivered by a hook of its own, and SHALL take no character from any text another hook delivers.
 
 #### Scenario: A project with commits and a handoff
 - **WHEN** a session starts in a checkout with 30 commits whose project has one handoff
@@ -61,6 +61,10 @@ A session whose end was not recorded SHALL be shown only after 30 minutes withou
 #### Scenario: Records that were not read
 - **WHEN** the part of the digests that was read begins after the session's first event
 - **THEN** the block holds no snapshot
+
+#### Scenario: A record from the future
+- **WHEN** another device with a wrong clock wrote a handoff dated next year
+- **THEN** the block does not show it
 
 ### Requirement: The block is bounded in time and fails silently
 

@@ -32,7 +32,7 @@ The repository SHALL be stored as its project name with a fingerprint of its rem
 
 ### Requirement: The session start says what moved
 
-Where the block of a session start shows a digest or a handoff that records its checkout, it SHALL say before the next steps how the present checkout differs from the recorded one: the same commit, another branch, another commit, a commit this checkout does not hold, named files that are gone, or a record of another device. It SHALL state no cause of a difference. A record without these values SHALL lead to no such line.
+Where the block of a session start shows a digest or a handoff that records its checkout, it SHALL say before the next steps how the present checkout differs from the recorded one: the same commit, another branch, another commit, a commit this checkout does not hold, named files that are gone, or a record of another device. It SHALL look for a named file only when the record is of this device and the present branch and names the file by an absolute path. It SHALL state no cause of a difference. A record without these values SHALL lead to no such line.
 
 #### Scenario: Nothing moved
 - **WHEN** a digest was stamped on `main` at `abc1234` and the session starts on `main` at `abc1234`
@@ -49,6 +49,10 @@ Where the block of a session start shows a digest or a handoff that records its 
 #### Scenario: Another repository of the same name
 - **WHEN** the newest digest of the project's name was written in a repository with another remote
 - **THEN** it is not shown
+
+#### Scenario: A repository that got its remote later
+- **WHEN** the newest digest was written on the present branch before the repository had a remote
+- **THEN** it is shown as one of this branch
 
 #### Scenario: A record without a checkout
 - **WHEN** the newest digest was written outside a repository
