@@ -248,20 +248,40 @@ a loopback `Host` header on, or the server answers 403. A plain http address of
 another machine is refused, because the key and the memory would cross the
 network unencrypted. On a network you trust, such as a VPN, set
 `OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP=true` in the same place as the
-address to accept it; the gateway log then says so once. A server bound with `--host` to an address other than loopback treats every
-caller as remote: private pages are left out and the task board is refused.
+address to accept it; the gateway log then says so once. A server bound with
+`--host` to an address other than loopback treats every caller as remote:
+private pages are left out and the task board is refused.
 Certificates are always verified (name a private certificate authority with
 `SSL_CERT_FILE`), redirects are not followed, and proxy variables such as
 `HTTPS_PROXY` are not used.
 
 **When the server is away.** A connection that is not made within 10 seconds
-counts as no server. The turn runs without recall, captured turns are kept for
-the next flush of the session, and every later memory call tries the server
-again, so a restart of the server needs no restart of the gateway.
-`OPEN_SECOND_BRAIN_MCP_TIMEOUT` limits a call as it does for a child. A call
-that may have reached the server is never sent a second time. Calls run side by
-side, so a slow one holds up only its own session. The server reads requests of
-up to 1 MiB; a longer one is refused with a named error before it is sent.
+counts as no server. The 10 seconds count for each call that tries, and
+`OPEN_SECOND_BRAIN_MCP_TIMEOUT` (120 seconds unless set) limits a call as it
+does for a child. After a call that waited in vain, further calls fail at once
+for 30 seconds instead of waiting again; then the next one tries the server
+again. A failure that cost no time, such as a refused connection, is not
+remembered. So a restart of the server needs no restart of the gateway. While
+the server is away a turn runs without recall. Calls run side by side, so a
+slow one holds up only its own session. A call that may have reached the server
+is never sent a second time.
+
+**What happens to captured turns.** The server reads requests of up to 1 MiB,
+so many turns are sent in several requests, each of whole turns; of a single
+turn that is longer, the first 65,536 characters are sent and the log says so.
+Turns that certainly did not arrive are kept in memory, in order, for the next
+flush of the session, up to about 8 million characters; beyond that the oldest
+are given up. While the server refuses the key they are kept as well. Turns the
+server refuses for another reason, or whose request broke off so that nobody
+knows whether it was carried out, are given up. The gateway log names the
+number and the reason each time.
+
+The end of a session has 30 seconds for all its calls together. Turns still
+unsent then are not sent by a later start of the gateway. The provider writes
+every turn it captures to `open-second-brain/session-transcript.jsonl` in the
+Hermes home as well, and they stay there. If the same provider continues with
+another server, key or profile, unsent turns are dropped with a warning and
+never sent there.
 
 ### A memory call that hangs
 

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -94,6 +96,60 @@ class WithoutTheSettingTests(_SharedServerTestCase):
         with self.profile(VAULT_DIR="v"), patch.object(McpBrainBridge, "start"):
             provider = self.session()
         self.assertEqual(provider._bridge._env[KEY], "gateway-key")
+
+    def test_nothing_of_the_http_transport_is_loaded(self):
+        script = """
+import os, sys
+sys.modules["agent"] = None
+from types import SimpleNamespace
+import plugins.hermes
+from plugins.hermes import cli, provider
+# Not by unittest.mock, which loads ssl itself.
+provider.McpBrainBridge.start = lambda self: None
+memory = provider.OpenSecondBrainMemoryProvider()
+memory.is_available()
+memory.get_config_schema()
+memory.get_status_config({})
+memory.initialize("s")
+cli.run(SimpleNamespace(o2b_command="status"))
+cli.run(SimpleNamespace(o2b_command="config"))
+unwanted = ("ssl", "http.client", "email.parser", "plugins.hermes.http_bridge")
+print("loaded:", [name for name in unwanted if name in sys.modules])
+"""
+        for url, loaded in ((None, []), (self.server.url, ["plugins.hermes.http_bridge"])):
+            environment = {**os.environ, "VAULT_DIR": "v", "PYTHONPATH": str(ROOT)}
+            if url:
+                environment[URL] = url
+            with self.subTest(url=url):
+                ran = subprocess.run(  # noqa: S603 - fixed argv, test-only
+                    [sys.executable, "-c", script],
+                    env=environment,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                )
+                self.assertEqual(ran.returncode, 0, ran.stderr)
+                said = ran.stdout.splitlines()[-1]
+                if loaded:
+                    self.assertIn(loaded[0], said)
+                else:
+                    self.assertEqual(said, "loaded: []")
+
+    def test_the_name_of_a_shared_server_session_does_not_follow_to_a_local_child(self):
+        os.environ["VAULT_AGENT_NAME"] = "alpha"
+        os.environ["VAULT_DIR"] = "v"
+        os.environ[URL] = self.server.url
+        provider = self.session()
+        self.assertEqual(provider._remote_agent, "alpha")
+        del os.environ[URL]
+        with (
+            patch.object(McpBrainBridge, "start"),
+            patch.object(McpBrainBridge, "call_tool", return_value={}) as call,
+        ):
+            provider.initialize("t")
+            provider.handle_tool_call("brain_note", {"text": "x"})
+        call.assert_called_once_with("brain_note", {"text": "x"})
 
     def test_no_vault_and_no_server_is_not_available(self):
         self.assertFalse(OpenSecondBrainMemoryProvider().is_available())
@@ -191,6 +247,19 @@ class WithTheSettingTests(_SharedServerTestCase):
             provider.on_session_end([])
         self.assertEqual(provider._buffer, [])
         self.assertEqual(len(self.server.calls("tools/call")), 1)
+
+    def test_an_error_at_the_start_or_an_odd_tool_does_not_cost_the_session(self):
+        def refuse(conn, request):
+            body = {"id": request.body["id"], "error": {"message": "store is busy"}}
+            conn.sendall(http("200 OK", json.dumps(body).encode()))
+
+        self.server.on("initialize", refuse)
+        with self.assertLogs(LOGGER, "WARNING"):
+            provider = self.session()
+        self.server.on("initialize", send_json({"protocolVersion": "2025-06-18"}))
+        self.server.on("tools/list", send_json({"tools": [{"name": ["x"]}, {"name": "brain_note"}]}))
+        self.assertIn("ok", provider.handle_tool_call("brain_note", {"text": "x"}))
+        self.assertIn("ok", self.session().handle_tool_call("brain_note", {"text": "x"}))
 
     def test_a_server_with_a_narrowed_tool_set_is_named(self):
         self.server.on("tools/list", send_json({"tools": [{"name": "brain_note"}]}))

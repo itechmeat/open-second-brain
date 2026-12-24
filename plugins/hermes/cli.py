@@ -11,7 +11,6 @@ import sys
 from typing import Any
 
 from . import config
-from .http_bridge import describe_url
 from .provider import OpenSecondBrainMemoryProvider
 
 # Exit code for a diagnostic that could not read the configuration it exists to
@@ -53,6 +52,14 @@ def _report_unreadable(exc: config.ConfigReadError) -> int:
     return _EXIT_UNREADABLE_CONFIG
 
 
+def _server_label(remote: config.RemoteServer) -> str:
+    """The shared server as output may show it. The transport is loaded here,
+    since without an address nothing of it is."""
+    from .http_bridge import describe_url
+
+    return describe_url(remote.url)
+
+
 def _status() -> int:
     provider = OpenSecondBrainMemoryProvider()
     try:
@@ -66,7 +73,7 @@ def _status() -> int:
     print(f"provider:  {provider.name}")
     print(f"available: {available}")
     if remote:
-        print(f"server:    {describe_url(remote.url)}")
+        print(f"server:    {_server_label(remote)}")
     else:
         print(f"vault:     {vault or '(unset)'}")
     return 0 if available else 1
@@ -101,7 +108,7 @@ def _config() -> int:
     except config.ConfigReadError as exc:
         return _report_unreadable(exc)
     if remote:
-        print(f"server:      {describe_url(remote.url)}")
+        print(f"server:      {_server_label(remote)}")
     else:
         print(f"vault:       {vault or '(unset)'}")
     print(f"agent_name:  {agent_name}")

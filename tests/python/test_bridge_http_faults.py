@@ -28,7 +28,9 @@ from plugins.hermes import http_bridge  # noqa: E402
 from plugins.hermes.bridge import (  # noqa: E402
     BridgeBusyError,
     BridgeError,
+    BridgeRefusedError,
     BridgeTimeoutError,
+    BridgeTooLargeError,
     BridgeTransportError,
 )
 from plugins.hermes.http_bridge import (  # noqa: E402
@@ -205,7 +207,152 @@ class DeadlineTests(_HttpTestCase):
         first.join(PROMPT)
 
 
+class AwayTests(_HttpTestCase):
+    """What a server that does not answer costs the calls after the first."""
+
+    def connections_of(self, bridge: HttpBrainBridge) -> list[float]:
+        """The connect limit of every connection ``bridge`` tries; none is made."""
+        limits: list[float] = []
+
+        def connect(conn):
+            limits.append(conn.timeout)
+            raise TimeoutError("timed out")
+
+        patched = mock.patch.object(http_bridge.http.client.HTTPConnection, "connect", connect)
+        patched.start()
+        self.addCleanup(patched.stop)
+        return limits
+
+    def test_a_connection_is_given_ten_seconds_whatever_the_deadline(self):
+        for timeout, limit in ((120.0, 10.0), (0.0, 10.0), (4.0, 4.0)):
+            with self.subTest(timeout=timeout):
+                bridge = self.bridge(timeout=timeout)
+                limits = self.connections_of(bridge)
+                self.assertRaises(BridgeUnavailableError, bridge.start)
+                self.assertEqual(len(limits), 1)
+                self.assertAlmostEqual(limits[0], limit, delta=0.5)
+
+    def test_a_handshake_that_hung_is_not_repeated_until_the_pause_is_over(self):
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=DEADLINE)
+        self.assertRaises(BridgeUnavailableError, bridge.start)
+        began = time.monotonic()
+        for _ in range(5):
+            with self.assertRaisesRegex(BridgeUnavailableError, "not sent"):
+                bridge.call_tool("brain_note", {"text": "x"})
+        self.assertLess(time.monotonic() - began, DEADLINE)
+        self.assertEqual(len(self.server.calls("initialize")), 1)
+        self.server.on("initialize", send_json({"protocolVersion": "2025-06-18"}))
+        bridge._pause_until = time.monotonic()  # the pause is over
+        self.assertIn("content", bridge.call_tool("brain_note", {"text": "x"}))
+
+    def test_the_pause_is_short(self):
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=DEADLINE)
+        self.assertRaises(BridgeUnavailableError, bridge.start)
+        self.assertLessEqual(bridge._pause_until - time.monotonic(), 30.0)
+
+    def test_a_call_that_hung_is_not_followed_by_another_wait(self):
+        self.server.on("tools/call", self.server.hang)
+        bridge = self.bridge(timeout=DEADLINE)
+        bridge.start()
+        self.assertRaises(BridgeTimeoutError, bridge.call_tool, "brain_note", {"text": "x"})
+        self.server.on("initialize", self.server.hang)
+        began = time.monotonic()
+        with self.assertRaises(BridgeUnavailableError) as caught:
+            bridge.call_tool("brain_note", {"text": "y"})
+        self.assertLess(time.monotonic() - began, DEADLINE)
+        self.assertNotIn("may have been carried out", str(caught.exception))
+        self.assertEqual(len(self.server.calls("tools/call")), 1)
+
+    def test_a_failure_that_cost_no_time_is_not_remembered(self):
+        self.server.on("initialize", send_raw(http("503 Service Unavailable")))
+        bridge = self.bridge()
+        self.assertRaises(BridgeUnavailableError, bridge.start)
+        self.server.on("initialize", send_json({"protocolVersion": "2025-06-18"}))
+        bridge.start()
+
+    def test_the_limit_of_one_caller_ends_its_call_and_no_other(self):
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=30.0)
+        began = time.monotonic()
+        with self.assertRaises(BridgeUnavailableError):
+            bridge.call_tool("brain_note", {}, until=began + 0.3)
+        self.assertLess(time.monotonic() - began, PROMPT)
+        self.server.on("initialize", send_json({"protocolVersion": "2025-06-18"}))
+        bridge.start()
+
+    def test_the_limit_of_a_caller_holds_while_another_shakes_hands(self):
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=30.0)
+        first = threading.Thread(
+            target=lambda: self.assertRaises(BridgeError, bridge.start), daemon=True
+        )
+        first.start()
+        until = time.monotonic() + PROMPT
+        while not self.server.calls("initialize") and time.monotonic() < until:
+            time.sleep(0.02)
+        began = time.monotonic()
+        with self.assertRaises(BridgeBusyError):
+            bridge.call_tool("brain_note", {}, until=began + 0.3)
+        self.assertLess(time.monotonic() - began, PROMPT)
+        self.server.close()
+        first.join(PROMPT)
+
+    def test_a_call_that_ran_out_of_time_unsent_says_so(self):
+        bridge = self.bridge()
+        bridge.start()
+        with self.assertRaises(BridgeUnavailableError) as caught:
+            bridge.call_tool("brain_note", {"text": "x"}, until=time.monotonic() - 1)
+        self.assertIn("nothing was sent", str(caught.exception))
+        self.assertEqual(self.server.calls("tools/call"), [])
+
+
 class AnswerTests(_HttpTestCase):
+    def test_a_json_rpc_error_to_the_handshake_is_a_server_that_is_away(self):
+        def refuse(conn, request):
+            body = {"id": request.body["id"], "error": {"message": "store is busy"}}
+            conn.sendall(http("200 OK", json.dumps(body).encode()))
+
+        for method in ("initialize", "tools/list"):
+            with self.subTest(method=method):
+                server = StandIn()
+                self.addCleanup(server.close)
+                server.on(method, refuse)
+                bridge = HttpBrainBridge(url=server.url, timeout=20)
+                with self.assertRaisesRegex(BridgeUnavailableError, "store is busy"):
+                    bridge.start()
+
+    def test_a_tool_without_a_usable_name_is_left_out(self):
+        odd = [{"name": ["x"]}, {"name": None}, {}, "brain_note", {"name": "brain_note"}]
+        self.server.on("tools/list", send_json({"tools": odd}))
+        self.assertEqual(self.bridge().list_tools(), [{"name": "brain_note"}])
+
+    def test_the_text_of_a_json_rpc_error_is_cut(self):
+        def refuse(conn, request):
+            body = {"id": request.body["id"], "error": {"message": "start " + "x" * 1_000_000}}
+            conn.sendall(http("200 OK", json.dumps(body).encode()))
+
+        self.server.on("tools/call", refuse)
+        with self.assertRaisesRegex(BridgeError, "^start x+") as caught:
+            self.bridge().call_tool("brain_note", {})
+        self.assertLess(len(str(caught.exception)), 2100)
+
+    def test_no_more_than_eight_megabytes_of_an_answer_are_read(self):
+        self.assertEqual(http_bridge.MAX_RESPONSE_BYTES, 8 * 1024 * 1024)
+
+    def test_a_request_that_is_too_long_keeps_the_handshake(self):
+        bridge = self.bridge()
+        for reply in (None, send_raw(http("413 Content Too Large"))):
+            size = 10
+            if reply is None:
+                size = http_bridge.MAX_REQUEST_BYTES
+            else:
+                self.server.on("tools/call", reply)
+            with self.subTest(size=size), self.assertRaises(BridgeTooLargeError):
+                bridge.call_tool("brain_note", {"text": "x" * size})
+        self.assertEqual(len(self.server.calls("initialize")), 1)
+
     def test_an_answer_past_the_limit_is_not_read_to_its_end(self):
         self.server.on("tools/call", send_json({"text": "x" * 200_000}))
         bridge = self.bridge()
@@ -315,6 +462,8 @@ class SentOnceTests(_HttpTestCase):
                 with self.assertRaises(BridgeTransportError) as caught:
                     self.bridge().call_tool("brain_note", {"text": "x"})
                 self.assertNotIsInstance(caught.exception, BridgeBusyError)
+                self.assertNotIsInstance(caught.exception, BridgeRefusedError)
+                self.assertIn("may have been carried out", str(caught.exception))
                 self.assertEqual(len(self.server.calls("tools/call")), 1)
 
     def test_a_server_that_shuts_down_says_that_nothing_was_done(self):

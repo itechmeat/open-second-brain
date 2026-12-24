@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
@@ -34,10 +35,16 @@ from .bridge import (
     BrainBridge,
     BridgeBusyError,
     BridgeError,
+    BridgeRefusedError,
+    BridgeTooLargeError,
+    BridgeTransportError,
+    BridgeUnavailableError,
     McpBrainBridge,
     resolve_request_timeout,
 )
-from .http_bridge import BridgeUnavailableError, HttpBrainBridge, describe_url
+
+# ``http_bridge`` is imported where an address is set and nowhere else: it loads
+# ``ssl`` and ``http.client``, which a gateway with a local child has no use for.
 
 logger = logging.getLogger(__name__)
 
@@ -195,6 +202,18 @@ def _bounded_prefetch_query(query: str) -> str:
     tail = retained - head
     return query[:head] + _PREFETCH_QUERY_OMISSION + query[-tail:]
 
+# Closing a session on a shared server: the longest that all its calls take
+# together, whatever the server does. Within it a server that is there answers;
+# a host that shuts down cannot wait out the request deadline of each call.
+_CLOSE_SECONDS = 30.0
+# Turns a shared server has not confirmed are kept for the next flush up to this
+# many characters, the newest first in line to stay.
+_KEPT_TURNS_CHARS = 8 * 1024 * 1024
+# What is sent of one turn that alone is longer than the server reads. Fits a
+# request in any script, and is more than the core scans of one capture
+# (``DEFAULT_MAX_CHARS`` in ``src/core/delivery/pre-compact-extract.ts``).
+_LONG_TURN_CHARS = 64 * 1024
+
 # A provider instance is created per AIAgent, but the MCP server is a gateway
 # resource rather than a session resource. Keep one bridge per effective server
 # configuration in this Python process. Cache eviction deliberately calls
@@ -273,6 +292,8 @@ def _get_remote_bridge(
     server: config.RemoteServer, timeout: float | None = None
 ) -> BrainBridge:
     """Return the one bridge to this server under this credential."""
+    from .http_bridge import HttpBrainBridge
+
     credential = (server.api_key or "").encode("utf-8", "surrogatepass")
     digest = hashlib.sha256(credential).hexdigest()
     key = (server.url, digest, server.allow_insecure_http, timeout)
@@ -429,6 +450,12 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         # The agent name writes on a shared server carry; None with a local
         # child, which has the name already, or when none is configured.
         self._remote_agent: str | None = None
+        # Whether the bridge is one to a shared server, and the bridge buffered
+        # turns were captured for. Both outlive ``shutdown``.
+        self._remote = False
+        self._turns_bridge: BrainBridge | None = None
+        # When the closing of the current session has to be over; see _close_by.
+        self._closing_until: float | None = None
         self._hermes_home: str | None = None
         self._session_id: str = ""
         self._buffer: list[tuple[str, str]] = []
@@ -482,8 +509,13 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         over. A bridge that is busy at start is not a start failure: see the
         ``BridgeBusyError`` branch below.
         """
+        until = None
+        if self._remote and self._bridge is not None:
+            until = self._close_by()
+            self._drain_captures(until)
         if self._buffer and self._bridge is not None:
-            self._flush_buffer()
+            self._flush_buffer(until=until)
+        self._closing_until = None
         self._session_id = session_id or ""
         self._hermes_home = kwargs.get("hermes_home")
         self._bridge_start_error = None
@@ -543,6 +575,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                     env=env,
                 )
             self._bridge_shared = True
+        self._release_foreign_turns(remote is not None)
         try:
             assert self._bridge is not None
             self._bridge.start()
@@ -553,8 +586,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             # this as a start failure would refuse every memory tool call of
             # the session, also once the server is back.
             logger.warning(
-                "%s: no memory until the shared server answers; each memory call tries "
-                "it again: %s",
+                "%s: no memory until the shared server answers; the session tries it again: %s",
                 self.PROVIDER_NAME,
                 exc,
             )
@@ -575,6 +607,29 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 self.PROVIDER_NAME,
                 exc_info=True,
             )
+
+    def _release_foreign_turns(self, remote: bool) -> None:
+        """Drop turns captured for another bridge when a shared server is involved.
+
+        A provider instance can be initialized again for another profile. Turns
+        still unsent then belong to the memory of the profile before.
+        """
+        moved = self._turns_bridge is not None and self._turns_bridge is not self._bridge
+        if moved and (remote or self._remote):
+            self._drain_captures()
+            with self._lock:
+                dropped = len(self._buffer)
+                self._buffer.clear()
+                self._kept_interrupted = False
+            if dropped:
+                logger.warning(
+                    "%s: %s captured for another server or profile and never sent; dropped, "
+                    "since this session writes elsewhere",
+                    self.PROVIDER_NAME,
+                    "1 turn was" if dropped == 1 else f"{dropped} turns were",
+                )
+        self._turns_bridge = self._bridge
+        self._remote = remote
 
     def _warn_missing_tools(self, tools: list[dict[str, Any]]) -> None:
         """Name the curated tools a shared server does not offer."""
@@ -819,6 +874,8 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         if remote is not None:
             # The vault configured here is not the one memory goes to.
             status.pop("vault", None)
+            from .http_bridge import describe_url
+
             status["server"] = describe_url(remote.url)
         try:
             status["config_file"] = str(config.config_path())
@@ -1062,6 +1119,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                     "%s: capturing a turn failed; it is lost", self.PROVIDER_NAME, exc_info=True
                 )
 
+        self._closing_until = None  # a session that goes on is not closing
         # Drop references to finished capture threads so the list cannot grow
         # unbounded across a long-lived session.
         self._sync_threads = [t for t in self._sync_threads if t.is_alive()]
@@ -1085,8 +1143,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         buffered turns whether the close was clean or interrupted, so no turn is
         lost. Python makes no capture decision - it only forwards the flag.
         """
-        self._drain_captures()
-        self._flush_buffer(interrupted=bool(interrupted), retry_when_busy=True)
+        until = self._close_by() if self._remote else None
+        self._drain_captures(until)
+        self._flush_buffer(interrupted=bool(interrupted), retry_when_busy=True, until=until)
 
     def on_memory_write(
         self,
@@ -1119,8 +1178,18 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
 
     def shutdown(self) -> None:
         """Drain captures, flush, and stop owned test bridges. Never raises."""
-        self._drain_captures()
-        self._flush_buffer(retry_when_busy=True)
+        until = self._close_by() if self._remote else None
+        self._drain_captures(until)
+        self._flush_buffer(retry_when_busy=True, until=until)
+        if self._remote and self._buffer:
+            logger.warning(
+                "%s: the session ends with %d captured %s that never reached the shared "
+                "server; %s",
+                self.PROVIDER_NAME,
+                len(self._buffer),
+                "turn" if len(self._buffer) == 1 else "turns",
+                f"see {self._transcript_path()}" if self._hermes_home else "no transcript is kept",
+            )
         bridge = self._bridge
         bridge_shared = self._bridge_shared
         self._bridge = None
@@ -1134,6 +1203,18 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 pass
 
     # -- internals -----------------------------------------------------------
+
+    def _close_by(self) -> float:
+        """When the closing under way has to be over: one limit for the end of
+        the session, the shutdown after it and the flush before a new session.
+
+        A limit just used up is not renewed: the server was given its time. One
+        that passed a whole limit ago belongs to an earlier closing.
+        """
+        now = time.monotonic()
+        if self._closing_until is None or now > self._closing_until + _CLOSE_SECONDS:
+            self._closing_until = now + _CLOSE_SECONDS
+        return self._closing_until
 
     def _safe_call(self, name: str, args: dict[str, Any], *, busy_raises: bool = False) -> Any:
         """Bridge call that degrades to ``None`` instead of breaking a turn.
@@ -1149,7 +1230,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         except Exception as exc:  # noqa: BLE001 - lifecycle hooks must not raise into Hermes
             if busy_raises and isinstance(exc, BridgeBusyError):
                 raise
-            if isinstance(exc, BridgeUnavailableError):
+            if self._remote and isinstance(exc, BridgeError):
                 logger.warning(
                     "%s: %s failed; degrading to no recall: %s", self.PROVIDER_NAME, name, exc
                 )
@@ -1218,11 +1299,14 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             self._buffer.append((user, assistant))
         self._persist_turn(user, assistant, session_id)
 
+    def _transcript_path(self) -> Path:
+        return Path(self._hermes_home or "") / config.PLUGIN_NAME / SESSION_TRANSCRIPT_FILENAME
+
     def _persist_turn(self, user: str, assistant: str, session_id: str) -> None:
         """Append the raw turn to a transcript under hermes_home for durability."""
         if not self._hermes_home:
             return
-        path = Path(self._hermes_home) / config.PLUGIN_NAME / SESSION_TRANSCRIPT_FILENAME
+        path = self._transcript_path()
         record = json.dumps(
             {"session_id": session_id, "user": user, "assistant": assistant},
             ensure_ascii=False,
@@ -1239,7 +1323,13 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 exc_info=True,
             )
 
-    def _flush_buffer(self, interrupted: bool = False, *, retry_when_busy: bool = False) -> None:
+    def _flush_buffer(
+        self,
+        interrupted: bool = False,
+        *,
+        retry_when_busy: bool = False,
+        until: float | None = None,
+    ) -> None:
         """Hand buffered turns to deterministic extraction, then clear the buffer.
 
         ``interrupted`` is forwarded to the extractor only when set, so a clean
@@ -1251,6 +1341,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         sent go back to the front of the buffer for the next flush, with a
         WARNING naming how many. Any other failure degrades as before: a call
         that may have reached the core is not sent twice.
+
+        A shared server has rules of its own, see :meth:`_send_turns`; ``until``
+        bounds the calls to it.
         """
         with self._lock:
             turns = list(self._buffer)
@@ -1259,7 +1352,44 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             self._kept_interrupted = False
         if not turns:
             return
-        text = "\n\n".join(f"User: {u}\nAssistant: {a}" for u, a in turns)
+        attempts = 2 if retry_when_busy else 1
+        if self._remote:
+            kept, reason = self._send_turns(turns, interrupted, attempts, until)
+            kept = self._within_kept_bound(kept)
+            if kept:
+                self._keep_turns(kept, interrupted)
+                logger.warning(
+                    "%s: %d captured %s kept for the next flush: %s",
+                    self.PROVIDER_NAME,
+                    len(kept),
+                    "turn is" if len(kept) == 1 else "turns are",
+                    reason,
+                )
+            return
+        args = self._extract_args(turns, 0, interrupted)
+        for _attempt in range(attempts):
+            try:
+                self._safe_call("brain_pre_compact_extract", args, busy_raises=True)
+                return
+            except BridgeBusyError:
+                continue
+        self._keep_turns(turns, interrupted)
+        logger.warning(
+            "%s: the memory bridge stayed busy; %d captured %s kept for the next flush",
+            self.PROVIDER_NAME,
+            len(turns),
+            "turn is" if len(turns) == 1 else "turns are",
+        )
+
+    def _extract_args(
+        self,
+        turns: list[tuple[str, str]],
+        start: int,
+        interrupted: bool,
+        limit: int | None = None,
+    ) -> dict[str, Any]:
+        """The extractor's arguments for ``turns``, the first of which is number
+        ``start`` of its flush; ``limit`` cuts the text."""
         # Turn bounds are turn *ids* on the server contract, so they go over as
         # strings — the tool reads them with `requiredStringArg`, which does not
         # coerce, and `_safe_call` swallows the `-32602` it raises. Sending ints
@@ -1267,32 +1397,119 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         # saying so. Matches the sibling Aider bracket, which also sends "0".
         args: dict[str, Any] = {
             "session_id": self._session_id or "hermes",
-            "turn_start": "0",
-            "turn_end": str(len(turns)),
-            "text": text,
+            "turn_start": str(start),
+            "turn_end": str(start + len(turns)),
+            "text": "\n\n".join(f"User: {u}\nAssistant: {a}" for u, a in turns)[:limit],
         }
         if interrupted:
             args["interrupted"] = True
-        for _attempt in range(2 if retry_when_busy else 1):
-            try:
-                self._safe_call("brain_pre_compact_extract", args, busy_raises=True)
-                return
-            except BridgeBusyError:
-                continue
+        return args
+
+    def _keep_turns(self, turns: list[tuple[str, str]], interrupted: bool) -> None:
         with self._lock:
             self._buffer[:0] = turns
             self._kept_interrupted = self._kept_interrupted or interrupted
+
+    def _send_turns(
+        self,
+        turns: list[tuple[str, str]],
+        interrupted: bool,
+        attempts: int,
+        until: float | None,
+    ) -> tuple[list[tuple[str, str]], str]:
+        """Send ``turns`` to the shared server in order, in batches of whole turns.
+
+        Returns the turns that were certainly not taken over, and why. A batch
+        longer than the server reads is halved until it fits. The first batch
+        that finds no server, or whose fate is unknown, ends the flush: the next
+        ones would only meet the same. A batch whose fate is unknown is never
+        sent again; one the server answered with a refusal is given up alone.
+        """
+        bridge: Any = self._bridge
+        sent = 0
+        size = len(turns)
+        limit: int | None = None
+        while sent < len(turns):
+            if bridge is None:
+                return turns[sent:], "the session is over"
+            batch = turns[sent : sent + size]
+            args = self._extract_args(batch, sent, interrupted, limit)
+            lost: str | None = None
+            try:
+                for attempt in range(1, attempts + 1):
+                    try:
+                        bridge.call_tool("brain_pre_compact_extract", args, until=until)
+                        break
+                    except BridgeBusyError:
+                        if attempt == attempts:
+                            raise
+            except BridgeTooLargeError as exc:
+                if len(batch) > 1:
+                    size = len(batch) // 2
+                    continue
+                if limit is None and len(args["text"]) > _LONG_TURN_CHARS:
+                    limit = _LONG_TURN_CHARS
+                    logger.warning(
+                        "%s: a captured turn is too long for the shared server; only its first "
+                        "%d characters are sent: %s",
+                        self.PROVIDER_NAME,
+                        limit,
+                        exc,
+                    )
+                    continue
+                lost = str(exc)
+            except BridgeBusyError as exc:
+                return turns[sent:], str(exc)
+            except BridgeRefusedError as exc:
+                # Nothing was done. A server that turns away the handshake too,
+                # over the key for example, may take the turns later.
+                try:
+                    bridge.start(until=until)
+                except BridgeBusyError as still:
+                    return turns[sent:], str(still)
+                lost = str(exc)
+            except BridgeTransportError as exc:
+                self._warn_lost_turns(len(batch), str(exc))
+                return turns[sent + len(batch) :], "the call before them failed"
+            except BridgeError as exc:
+                lost = str(exc)
+            except Exception as exc:  # noqa: BLE001 - lifecycle hooks must not raise into Hermes
+                lost = type(exc).__name__
+            if lost is not None:
+                self._warn_lost_turns(len(batch), lost)
+            sent += len(batch)
+            size = max(1, size) * 2
+            limit = None
+        return [], ""
+
+    def _warn_lost_turns(self, count: int, reason: str) -> None:
         logger.warning(
-            "%s: the memory bridge stayed busy or out of reach; %d captured %s kept for the next flush",
+            "%s: %d captured %s given up: %s",
             self.PROVIDER_NAME,
-            len(turns),
-            "turn is" if len(turns) == 1 else "turns are",
+            count,
+            "turn is" if count == 1 else "turns are",
+            reason,
         )
 
-    def _drain_captures(self) -> None:
+    def _within_kept_bound(self, turns: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """The newest of ``turns`` that fit :data:`_KEPT_TURNS_CHARS`, in order."""
+        room = _KEPT_TURNS_CHARS
+        kept: list[tuple[str, str]] = []
+        for turn in reversed(turns):
+            length = len(str(turn[0])) + len(str(turn[1]))
+            if length <= room:
+                kept.append(turn)
+                room -= length
+        if len(kept) < len(turns):
+            self._warn_lost_turns(
+                len(turns) - len(kept), f"at most {_KEPT_TURNS_CHARS} characters are kept"
+            )
+        return kept[::-1]
+
+    def _drain_captures(self, until: float | None = None) -> None:
         """Join outstanding capture threads so a turn buffered just before a
         flush still reaches storage. Safe to call any time; used by the
         lifecycle hooks and by tests for determinism."""
         for thread in list(self._sync_threads):
-            thread.join(timeout=5)
+            thread.join(timeout=5 if until is None else min(5, max(0, until - time.monotonic())))
         self._sync_threads.clear()
