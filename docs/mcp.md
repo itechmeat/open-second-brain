@@ -2808,7 +2808,8 @@ from the device id, the session when the host exposes one. The project is,
 in this order:
 
 1. the linked project: the folder holding the nearest `.o2b-vault.json`
-   that names the serving vault (a folder that is no repository too);
+   that names the serving vault, where this machine made the link
+   (a folder that is no repository too);
 2. the repository: its root folder, and for a linked worktree the main
    repository, found by reading files (no `git` process).
 

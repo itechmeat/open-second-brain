@@ -30,6 +30,7 @@ import {
   configPathFromEnv,
   resolveActiveProfileVault,
   resolveDefaultConfigPath,
+  linkConfigPaths,
   resolvePointerVault,
   resolveSkillRewriteMode,
   resolveViewTargetFrom,
@@ -453,20 +454,21 @@ export function resolveVault(
 }
 
 /**
+ * The config files beside which the links that count for the caller are
+ * recorded, for the functions that name a project by its link.
+ */
+export function callerLinkConfigPaths(): ReadonlyArray<string> {
+  return linkConfigPaths({ platform: process.platform, home: homedir(), env: callerEnv() });
+}
+
+/**
  * What the project pointers above `cwd` come to. The links are the ones
  * `o2b brain project link` recorded beside `configPath`, and beside the
  * config file this account has without `OPEN_SECOND_BRAIN_CONFIG`: a host
  * started with a config file of its own keeps the links made in a shell.
  */
 export function projectPointers(configPath: string, cwd: string): PointerResolution {
-  const paths = [configPath];
-  try {
-    const env = { ...callerEnv(), OPEN_SECOND_BRAIN_CONFIG: undefined };
-    paths.push(configPathFromEnv({ platform: process.platform, home: homedir(), env }));
-  } catch {
-    // No standard place on this platform: the given file is the only one.
-  }
-  return resolvePointerVault(cwd, paths);
+  return resolvePointerVault(cwd, [configPath, ...callerLinkConfigPaths()]);
 }
 
 /**

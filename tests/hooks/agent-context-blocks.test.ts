@@ -17,6 +17,7 @@ import { initStore } from "../../src/core/store/store-init.ts";
 import { openStore } from "../../src/core/store/store-open.ts";
 import { newUlid } from "../../src/core/store/ulid.ts";
 import { TEST_DEVICE_ID } from "../helpers/test-vault.ts";
+import { linkProject, recordLink } from "../helpers/link-project.ts";
 
 let base: string;
 let vault: string;
@@ -37,7 +38,7 @@ beforeEach(() => {
   projectDir = join(base, "work", "o2b");
   mkdirSync(join(vault, "Brain"), { recursive: true });
   mkdirSync(projectDir, { recursive: true });
-  writeFileSync(join(projectDir, ".o2b-vault.json"), JSON.stringify({ vault }));
+  linkProject(projectDir, vault);
   for (const key of ENV_KEYS) saved[key] = process.env[key];
   process.env["OPEN_SECOND_BRAIN_STORE_ROOT"] = storeRoot;
   process.env["O2B_DEVICE_ID"] = TEST_DEVICE_ID;
@@ -117,6 +118,7 @@ test("the heads come from the store of the config the hook was given", async () 
     [`vault: ${vault}`, `store_root: ${otherStore}`, `device_id: ${TEST_DEVICE_ID}`].join("\n"),
   );
   process.env["OPEN_SECOND_BRAIN_CONFIG"] = otherConfig;
+  recordLink(projectDir, vault);
   const configPath = join(base, "config.yaml");
   writeFileSync(
     configPath,

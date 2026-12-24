@@ -110,6 +110,7 @@ const MEMBERS: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<str
     ],
   },
   update: {
+    "./adapters/recorded.ts": ["registerRecordedAdapters"],
     "./update.ts": ["driftedRegistrations", "runUpdate"],
   },
   brain: {

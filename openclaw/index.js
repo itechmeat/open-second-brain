@@ -1564,18 +1564,31 @@ function realFolder(path) {
     return null;
   }
 }
+function linksOf(configPaths) {
+  return configPaths.flatMap((path) => Object.entries(readProjectsRegistry(path, { tolerateParseError: true }).projects).map(([project, entry]) => [project, entry.vault]));
+}
+function isLinked(links, dir, vault) {
+  const real = realFolder(dir);
+  return links.some(([project, linkedVault]) => (vault === null || resolve3(linkedVault) === resolve3(vault)) && (resolve3(project) === dir || real !== null && realFolder(project) === real));
+}
+function linkConfigPaths(source) {
+  try {
+    const env = { ...source.env, OPEN_SECOND_BRAIN_CONFIG: undefined };
+    return [...new Set([configPathFromEnv(source), configPathFromEnv({ ...source, env })])];
+  } catch {
+    const own = source.env["OPEN_SECOND_BRAIN_CONFIG"];
+    return own ? [own] : [];
+  }
+}
 function resolvePointerVault(startDir, configPaths) {
   let unlinked = null;
   let links = null;
   for (let dir = resolve3(startDir);; dir = dirname3(dir)) {
     const probe = probeAt(dir);
     if (probe !== null) {
-      links ??= configPaths.flatMap((path) => Object.entries(readProjectsRegistry(path, { tolerateParseError: true }).projects).map(([project, entry]) => [project, entry.vault]));
       const vault = probe.pointer === null ? null : vaultOf(dir, probe.pointer);
-      const real = realFolder(dir);
-      const linked = links.some(([project, linkedVault]) => (vault === null || resolve3(linkedVault) === resolve3(vault)) && (resolve3(project) === dir || real !== null && realFolder(project) === real));
       const usable = vault !== null && isDirectory(vault);
-      if (linked)
+      if (isLinked(links ??= linksOf(configPaths), dir, vault))
         return { vault: usable ? vault : null, unlinked };
       if (usable)
         unlinked ??= { dir, vault };
@@ -1650,6 +1663,7 @@ function resolveActiveProfileVault(configPath) {
 }
 var VAULT_POINTER_FILE = ".o2b-vault.json", VAULT_POINTER_MAX_BYTES, REGISTRY_MAX_BYTES;
 var init_vault_pointer = __esm(() => {
+  init_config_file();
   init_fs();
   VAULT_POINTER_MAX_BYTES = 64 * 1024;
   REGISTRY_MAX_BYTES = 1024 * 1024;
@@ -4670,13 +4684,11 @@ function resolveVault(configPath, opts = {}) {
     return expandTilde(pointerVault, process.platform, homedir2());
   return machineConfiguredVault(opts.discovery ?? discoverConfig(configPath));
 }
+function callerLinkConfigPaths() {
+  return linkConfigPaths({ platform: process.platform, home: homedir2(), env: callerEnv() });
+}
 function projectPointers(configPath, cwd) {
-  const paths = [configPath];
-  try {
-    const env = { ...callerEnv(), OPEN_SECOND_BRAIN_CONFIG: undefined };
-    paths.push(configPathFromEnv({ platform: process.platform, home: homedir2(), env }));
-  } catch {}
-  return resolvePointerVault(cwd, paths);
+  return resolvePointerVault(cwd, [configPath, ...callerLinkConfigPaths()]);
 }
 function machineConfiguredVault(discovery) {
   const profileVault = resolveActiveProfileVault(discovery.path);
@@ -5481,7 +5493,7 @@ function hideCookieHeader(text, out, word, from) {
     return from;
   if (sign[1] !== ":" && /^[^=]*==/.test(start))
     return from;
-  if (COOKIE_SENTENCE_RE.test(start))
+  if (COOKIE_SENTENCE_RE.test(start) && !LOGIN_NAME_RE.test(start))
     return from;
   const end = bareCookieEnd(text, at, false);
   const quote = sign[1] === ":" && end === lineEnd(text, at) ? '"' : "";
@@ -5565,7 +5577,7 @@ function redactCookieFlags(text) {
   }
 }
 function redactCookies(text) {
-  if (!/cookie|\bcurl\b/i.test(text))
+  if (!/cookie|curl/i.test(text))
     return text;
   return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
 }
@@ -5790,6 +5802,11 @@ function argvValueOfCookieFlag(flag, item) {
   const match = COOKIE_FLAG_ITEM_RE.exec(flag);
   return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
 }
+function argvGluedCookie(program, item) {
+  if (typeof program !== "string" || !/curl/i.test(program) || typeof item !== "string")
+    return false;
+  return COOKIE_FLAG_ITEM_RE.exec(item)?.[1] !== undefined;
+}
 function isCookieEntry(item) {
   return typeof item === "object" && item !== null && isPlainContainer(item) && "name" in item && "value" in item && item.value !== "" && item.value !== PLACEHOLDER && !(typeof item.value === "string" && PLAIN_WORDS_RE.test(item.value));
 }
@@ -5856,7 +5873,7 @@ function redactStructured(input, opts = {}) {
       let valueTaken = false;
       return value.map((item, index) => {
         const itemLocation = `${location}[${index}]`;
-        const isValue = index > 0 && !valueTaken && (argvValueOfSecretFlag(value[index - 1], item) || argvValueOfCookieFlag(value[index - 1], item));
+        const isValue = index > 0 && !valueTaken && (argvValueOfSecretFlag(value[index - 1], item) || argvValueOfCookieFlag(value[index - 1], item) || argvGluedCookie(value[0], item));
         valueTaken = isValue;
         if (isValue)
           return walk(item, itemLocation, true, false);
@@ -5880,7 +5897,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, LOGIN_NAME_RE, COOKIE_SENTENCE_RE, PLAIN_WORDS_RE, PLAIN_WORDS_MAX = 160, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, PROGRAM_WITH_B, OTHER_PROGRAM_RE, OTHER_PROGRAM_WINDOW = 160, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -6011,7 +6028,8 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
   NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
   COOKIE_WORD_RE = /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
-  COOKIE_SENTENCE_RE = /^[^\s=;]{1,256}=[a-z]{1,16} [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
+  LOGIN_NAME_RE = /^[^=]{0,256}(?:sess|auth|tok|key|csrf|login|user|pass|id=)/i;
+  COOKIE_SENTENCE_RE = /^[^\s=;]{1,256}=(?:[A-Za-z]?[a-z]{1,7}|\d{1,3}) [a-z][^=;"'\\\r\n]*(?:["'\\\r\n]|$)/;
   PLAIN_WORDS_RE = /^(?:\d{1,6}(?:[.,/]\d{1,4})?|[A-Z]?[a-z]{1,15})(?: (?:\d{1,6}|[A-Z]?[a-z]{1,15})){1,8}$/;
   ESCAPED_QUOTE_RE = /(\\{0,15})(["'`])/y;
   COOKIE_SIGN_RE = /[ \t]{0,64}(=>|[:=])(?:\\?[ \t]){0,64}/y;
@@ -6020,8 +6038,9 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   COOKIE_LIST_HEAD_RE = /(?:\\{0,15}["'`]\]?)?\s{0,64}(?:=>|[:=])\s{0,256}\[/y;
   COOKIE_VALUE_FIRST_RE = /(\\{0,15}["'])value\1\s{0,256}:\s{0,256}\1/g;
   COOKIE_NAME_AFTER_RE = /(\\{0,15}["'])\s{0,256},\s{0,256}\1(?:name|key)\1\s{0,256}:\s{0,256}\1(?:Set-)?Cookie2?\1/iy;
-  COOKIE_FLAG_RE = new RegExp(`(\\bcurl\\b)|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`, "g");
-  OTHER_PROGRAM_RE = /(?:[|;&]\s{1,8}(?!curl\s)[a-z][\w.-]{0,32}|(?:^|\s)(?!-)\S{1,64}\s{1,8}(?!curl\s)[a-z]{1,32}\s{1,8}(?!curl\s)[a-z]{1,32})\s{1,8}$/;
+  COOKIE_FLAG_RE = new RegExp(`(\\bcurl(?![A-Za-z0-9]))|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`, "g");
+  PROGRAM_WITH_B = "(?:(?:docker|podman)\\s{1,8}(?:run|build|create|exec|compose)|" + "git\\s{1,8}(?:checkout|switch|clone|worktree|branch)|tar)";
+  OTHER_PROGRAM_RE = new RegExp("(?:[|;&]\\s{1,8}(?!\\S{0,32}curl)[a-z][\\w.-]{0,32}|" + `(?<![^\\s|;&]|(?:^|\\s)(?:-\\S{0,32}|\\S{0,32}curl(?:[-_.][\\w.]{1,16})?)\\s{1,8})${PROGRAM_WITH_B}` + "(?:\\s{1,8}(?!\\S{0,64}curl)[^\\s|;&\"'`]{1,64}){0,6})\\s{1,8}$");
   COOKIE_FLAG_SIGN_RE = /\\{0,15}["'`]\s{0,256},\s{0,256}|=|(?:[ \t]|[\\^`]\r?\n){1,64}/y;
   COOKIE_FLAG_ITEM_RE = new RegExp(`^(?:--cookie|-${CURL_SWITCHES}b(${COOKIE_PAIR})?)`);
   GLUED_COOKIE_RE = new RegExp(COOKIE_PAIR, "y");

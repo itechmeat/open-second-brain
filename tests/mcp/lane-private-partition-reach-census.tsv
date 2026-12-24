@@ -2,7 +2,7 @@
 # One row per <file>::<function>::<primitive>, tab-separated: key, class, note, reviewed calls (the
 # number of calls of the primitive in the function when the row was reviewed; a call added later
 # fails the test until the row is reviewed again). Kept true by
-# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 247
+# Rows with no handler ancestor (no call chain from src/mcp/ is found above them; reviewed by hand, a call graph through the MCP registration tables is deferred): 255
 # lane-private-partition-reach-census.test.ts; the classes are listed there.
 src/core/audit/attestation/record.ts::writeAttestationRecord::atomicCreateFileSyncExclusive	no-lane-decision	-	1
 src/core/audit/attestation/record.ts::writeStoreAttestation::storeWrite	no-lane-decision	-	1
@@ -85,7 +85,15 @@ src/core/brain/portability/pointer.ts::saveRegistry::atomicWriteFileSync	no-lane
 src/core/brain/portability/pointer.ts::writeVaultPointer::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/profiles.ts::save::atomicWriteFileSync	no-lane-decision	-	1
 src/core/brain/portability/recall-sources.ts::saveRegistry::atomicWriteFileSync	no-lane-decision	-	1
+src/core/config.ts::unlinkedPointerNotice::atomicWriteText	not-reachable	the list of links a person was told of, beside the machine config; holds two folder names each and no lane record	1
 src/core/install/manifest.ts::writeManifest::atomicWriteFileSync	not-reachable	only the install and uninstall commands (o2b install, o2b uninstall) record an installation; the MCP handlers import the install door, which names the file, and no tool calls a writer of it	1
+src/core/maintenance/dependency-tree.ts::fillTree::renameSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	2
+src/core/maintenance/dependency-tree.ts::installDependencyTree::renameSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	1
+src/core/maintenance/dependency-tree.ts::installDependencyTree::rmSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	3
+src/core/maintenance/dependency-tree.ts::markFailed::writeFileSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	1
+src/core/maintenance/dependency-tree.ts::removeLeftFolders::rmSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	1
+src/core/maintenance/dependency-tree.ts::takeClaim::rmSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	1
+src/core/maintenance/dependency-tree.ts::takeClaim::writeFileSync	not-reachable	the packages of the checkout: its claim, its mark and its own install folder; no vault file and no lane read	1
 src/core/repairs/privacy-marker-restamp.ts::restampLaneEntry::writeLanePage	not-reachable	apply true is command-line only (cli/brain/verbs/privacy-marker-restamp.ts); the doctor check plans with apply false	1
 src/core/brain/recompile.ts::archiveStoredPage::removeLanePage	b-fixed	judged per hygiene action (change lane-reach-residuals, R11): members-at-reach.ts lists the members on the whole fold before the first durable step; a member held in private refuses that action with the fixed answer, the others proceed (tests/mcp/lane-reach-residuals-hygiene); archive, forget, recompile and a refresh entry list the page (and what the whole fold's recompile plan does for it)	1
 src/core/brain/recompile.ts::archiveStoredPage::rmSync	b-fixed	judged per hygiene action (change lane-reach-residuals, R11): members-at-reach.ts lists the members on the whole fold before the first durable step; a member held in private refuses that action with the fixed answer, the others proceed (tests/mcp/lane-reach-residuals-hygiene); archive, forget, recompile and a refresh entry list the page (and what the whole fold's recompile plan does for it)	2

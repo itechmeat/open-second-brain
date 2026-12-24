@@ -8,9 +8,9 @@
  * This is the read side only, and it sits in the paths module because
  * the vault resolution (`core/config.ts`), the project identity
  * (`brain/project-identity.ts`) and the scope identity
- * (`brain/scope-identity.ts`) read it. The vault resolution follows a
- * pointer only where the `projects.json` registry of this machine holds
- * the link, so it reads that registry too. The writers stay with the
+ * (`brain/scope-identity.ts`) read it. All of them follow a pointer only
+ * where the `projects.json` registry of this machine holds the link, so
+ * that registry is read here too. The writers stay with the
  * portability module (`brain/portability/pointer.ts` and `profiles.ts`);
  * readers take these names from the paths door. Nothing here writes.
  */
@@ -18,6 +18,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
+import { configPathFromEnv, type ConfigPathEnv } from "./config-file.ts";
 import { isOwnRegularFile, readOwnRegularFile, readRegularHeadBytes } from "../fs/index.ts";
 
 export const VAULT_POINTER_FILE = ".o2b-vault.json";
@@ -133,6 +134,70 @@ function realFolder(path: string): string | null {
   }
 }
 
+/** The links this machine recorded beside `configPaths`: a project folder and its vault each. */
+type Links = ReadonlyArray<readonly [project: string, vault: string]>;
+
+function linksOf(configPaths: ReadonlyArray<string>): Links {
+  return configPaths.flatMap((path) =>
+    Object.entries(readProjectsRegistry(path, { tolerateParseError: true }).projects).map(
+      ([project, entry]) => [project, entry.vault] as const,
+    ),
+  );
+}
+
+/** Whether this machine linked the folder `dir`, to `vault` when that is known. */
+function isLinked(links: Links, dir: string, vault: string | null): boolean {
+  const real = realFolder(dir);
+  return links.some(
+    ([project, linkedVault]) =>
+      (vault === null || resolve(linkedVault) === resolve(vault)) &&
+      (resolve(project) === dir || (real !== null && realFolder(project) === real)),
+  );
+}
+
+/**
+ * The config files whose registry of links counts for a caller: its own,
+ * and the one this account has without `OPEN_SECOND_BRAIN_CONFIG`, for a
+ * host started with a config file of its own keeps the links made in a
+ * shell. Empty where the platform has no standard place.
+ */
+export function linkConfigPaths(source: ConfigPathEnv): ReadonlyArray<string> {
+  try {
+    const env = { ...source.env, OPEN_SECOND_BRAIN_CONFIG: undefined };
+    return [...new Set([configPathFromEnv(source), configPathFromEnv({ ...source, env })])];
+  } catch {
+    const own = source.env["OPEN_SECOND_BRAIN_CONFIG"];
+    return own ? [own] : [];
+  }
+}
+
+/**
+ * The pointers from `startDir` up that this machine linked, the nearest
+ * first; only those that name `vault`, unless it is null. A pointer that
+ * came with a project is none of them, so it neither names that project
+ * nor hides the link of a folder above it. A malformed one is left out.
+ */
+export function linkedPointersAbove(
+  startDir: string,
+  vault: string | null,
+  configPaths: ReadonlyArray<string>,
+): ReadonlyArray<PointerProbe & { readonly pointer: VaultPointer }> {
+  const found: Array<PointerProbe & { readonly pointer: VaultPointer }> = [];
+  const serving = vault === null ? null : (realFolder(vault) ?? resolve(vault));
+  let links: Links | null = null;
+  for (let dir = resolve(startDir); ; dir = dirname(dir)) {
+    const probe = probeAt(dir);
+    if (probe !== null && probe.pointer !== null) {
+      const named = vaultOf(dir, probe.pointer);
+      const same = serving === null || (realFolder(named) ?? resolve(named)) === serving;
+      if (same && isLinked((links ??= linksOf(configPaths)), dir, named)) {
+        found.push({ ...probe, pointer: probe.pointer });
+      }
+    }
+    if (dirname(dir) === dir) return found;
+  }
+}
+
 /** What the pointers above a folder come to on this machine. */
 export interface PointerResolution {
   /** The vault of the nearest pointer this machine linked, or null. */
@@ -158,24 +223,14 @@ export function resolvePointerVault(
   configPaths: ReadonlyArray<string>,
 ): PointerResolution {
   let unlinked: PointerResolution["unlinked"] = null;
-  let links: Array<readonly [string, string]> | null = null;
+  let links: Links | null = null;
   for (let dir = resolve(startDir); ; dir = dirname(dir)) {
     const probe = probeAt(dir);
     if (probe !== null) {
-      links ??= configPaths.flatMap((path) =>
-        Object.entries(readProjectsRegistry(path, { tolerateParseError: true }).projects).map(
-          ([project, entry]) => [project, entry.vault] as const,
-        ),
-      );
       const vault = probe.pointer === null ? null : vaultOf(dir, probe.pointer);
-      const real = realFolder(dir);
-      const linked = links.some(
-        ([project, linkedVault]) =>
-          (vault === null || resolve(linkedVault) === resolve(vault)) &&
-          (resolve(project) === dir || (real !== null && realFolder(project) === real)),
-      );
       const usable = vault !== null && isDirectory(vault);
-      if (linked) return { vault: usable ? vault : null, unlinked };
+      if (isLinked((links ??= linksOf(configPaths)), dir, vault))
+        return { vault: usable ? vault : null, unlinked };
       if (usable) unlinked ??= { dir, vault };
     }
     if (dirname(dir) === dir) return { vault: null, unlinked };

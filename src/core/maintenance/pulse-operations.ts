@@ -19,6 +19,7 @@ import {
   pulsePageHost,
 } from "../pages/index.ts";
 import {
+  callerLinkConfigPaths,
   discoverConfig,
   PULSE_COMMAND_TIMEOUT_MS,
   PULSE_COMMAND_WINDOW_MS,
@@ -142,6 +143,7 @@ export const PULSE_HOST_FACTS: PulseHostFacts = Object.freeze({
   env: () => process.env,
   homeDir: () => homedir(),
   tempRoots: systemTempRoots,
+  linkConfigPaths: callerLinkConfigPaths,
   agentName: resolveAgentName,
   deviceId: readDeviceId,
   config: discoverConfig,

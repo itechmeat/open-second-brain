@@ -460,6 +460,8 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "VAULT_POINTER_FILE",
       "VAULT_POINTER_MAX_BYTES",
       "findVaultPointer",
+      "linkConfigPaths",
+      "linkedPointersAbove",
       "readVaultPointer",
       "resolvePointerVault",
       "projectsRegistryPath",

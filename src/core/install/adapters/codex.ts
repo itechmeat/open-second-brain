@@ -57,7 +57,13 @@ import { dirname, join } from "node:path";
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { codexHome as resolveCodexHome } from "../../runtime/index.ts";
 import { INSTALL_TARGET_ID } from "../../paths/index.ts";
-import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
+import {
+  hasMcpServers,
+  mcpServerTables,
+  plainServerTables,
+  removeMcpServers,
+  upsertMcpServers,
+} from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
 import {
   handshakeNote,
@@ -67,7 +73,14 @@ import {
   HOST_PROBE_RESULT,
 } from "../host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  editedByHand,
+  readManifest,
+  recordEntry,
+  removeEntry,
+  writtenHash,
+} from "../manifest.ts";
 import {
   expectedPayloadFromEnv,
   payloadForHost,
@@ -267,6 +280,33 @@ function undeclared(toml: string): string {
 
 // ---------- Apply helpers ----------
 
+/** The name the hash of our tables is kept under, in the mode that writes the file itself. */
+const TABLES = "config.toml";
+
+/** Our two tables as this build writes them. */
+function tablesFor(payload: McpPayload): string {
+  return mcpServerTables(upsertMcpServers("", codexMcpServers(payload)), SERVER_NAMES);
+}
+
+/**
+ * Whether the tables this build wrote were changed by hand since. Tables
+ * the Codex CLI wrote are not judged: their layout is its own.
+ */
+function tablesEdited(env: InstallEnv, payload: McpPayload): boolean {
+  const recorded = readManifest(env.vault).installs[TARGET];
+  if (recorded === undefined || recorded.operation === "subprocess") return false;
+  const present = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+  if (present === "") return false;
+  const part = {
+    file: configPath(env),
+    present,
+    next: tablesFor(payload),
+    recorded: recorded.written?.[TABLES],
+    plain: plainServerTables,
+  };
+  return editedByHand(part, recorded.applied_at);
+}
+
 /** `codex mcp add <name> [--env K=V ...] -- <command> <args...>`. */
 function addArgs(name: string, entry: McpServerEntry): string[] {
   const args = ["mcp", "add", name];
@@ -411,6 +451,15 @@ export const codexAdapter: InstallAdapter = {
   apply(_plan: InstallPlan, rawPayload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const payload = codexPayload(rawPayload, env);
+    if (!opts.force && tablesEdited(env, payload)) {
+      throw new InstallError(
+        `${TARGET}: our tables in ${configPath(env)} were changed by hand after the last ` +
+          "install. Refusing to overwrite.",
+        TARGET,
+        "user-modified-block",
+        "re-run with --force to overwrite",
+      );
+    }
     let viaCli: boolean;
     if (activeRunner.available()) {
       viaCli = opts.dryRun ? true : applyViaCli(env, payload, opts.stderr);
@@ -426,7 +475,12 @@ export const codexAdapter: InstallAdapter = {
       operation: viaCli ? "subprocess" : "managed-block",
       config_path: configPath(env),
       owned_keys: [...SERVER_NAMES],
-      ...(viaCli ? {} : { fallback_file: configPath(env) }),
+      ...(viaCli
+        ? {}
+        : {
+            fallback_file: configPath(env),
+            written: { [TABLES]: writtenHash(tablesFor(payload)) },
+          }),
     };
     if (!opts.dryRun) recordEntry(env, manifest);
     return { target: TARGET, manifest, steps_executed: opts.dryRun ? 0 : 1 };

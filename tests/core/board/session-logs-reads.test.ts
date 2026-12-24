@@ -27,7 +27,7 @@ import {
   enumerateSessionLogs,
   SESSION_LOG_HASH_MAX_BYTES,
 } from "../../../src/core/board/session-logs.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 import { gitSandbox, srcModule, type GitSandbox } from "../brain/git/fixtures/layouts.ts";
 import { IS_WINDOWS } from "../../helpers/platform.ts";
 import { makeStoreEnv, type StoreEnv } from "../store/fixtures/store-env.ts";
@@ -51,7 +51,7 @@ function setup(prefix: string) {
   const home = join(e.parent, "home");
   mkdirSync(home, { recursive: true });
   const linked = sb.path("linked", true);
-  writeVaultPointer(linked, e.vault);
+  linkProject(linked, e.vault);
   return { e, sb, home, linked, store: configuredBoardStore(OWN_STORE)!, host: { home, env: {} } };
 }
 

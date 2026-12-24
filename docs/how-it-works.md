@@ -719,14 +719,16 @@ or the packager wrote, never from anything a caller names about itself:
 
 - **Project:** the one project rule (see [topics.md](topics.md), "A
   project's identity"): the nearest `.o2b-vault.json` pointer found from
-  the workspace directory (the pointer `o2b brain project link` writes),
-  by its `project` field or its basename, else the git repository the
+  the workspace directory (the pointer `o2b brain project link` writes,
+  where this machine holds the link), by its `project` field or its
+  basename, else the git repository the
   directory is in, by its network remote's repository name or its main
   folder. The hook uses the
   payload's `cwd` (else its own working directory), the MCP server the
   directory it was started in.
   Only a pointer that names the vault serving the session counts: a
-  pointer naming another vault, or one that cannot be read, is skipped
+  pointer naming another vault, one that cannot be read, or one that only
+  came with the project is skipped
   and the walk continues upward. A folder under no such pointer and in
   no repository matches no project file.
 - **Harness:** the `--harness <id>` option of `o2b mcp`, falling back to

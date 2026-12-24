@@ -127,6 +127,13 @@ describe("a host registered by an earlier version", () => {
     const written = readFileSync(file, "utf8");
     writeFileSync(file, written.replaceAll("--no-install ", ""));
     expect(readFileSync(file, "utf8")).not.toBe(written);
+    // That version kept no hash of what it wrote.
+    const manifest = join(vault, ".open-second-brain", "install.lock.json");
+    const record = JSON.parse(readFileSync(manifest, "utf8")) as {
+      installs: Record<string, { written?: object }>;
+    };
+    delete record.installs["grok"]!.written;
+    writeFileSync(manifest, JSON.stringify(record));
     const named = await doctor();
     expect(named).toContain("host_registrations");
     expect(named).toContain("grok");

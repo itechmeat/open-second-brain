@@ -216,6 +216,8 @@ export {
   VAULT_POINTER_FILE,
   VAULT_POINTER_MAX_BYTES,
   findVaultPointer,
+  linkConfigPaths,
+  linkedPointersAbove,
   profilesPath,
   projectsRegistryPath,
   readProfilesRegistry,

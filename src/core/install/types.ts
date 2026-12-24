@@ -136,6 +136,8 @@ export interface ManifestEntry {
   readonly fallback_file?: string | null;
   /** SHA-256 of the last applied MCP payload (update orchestrator). */
   readonly payload_hash?: string;
+  /** SHA-256 of each text the adapter wrote, by its name there (`editedByHand` in `manifest.ts`). */
+  readonly written?: Readonly<Record<string, string>>;
   readonly origin?: InstallOrigin;
 }
 

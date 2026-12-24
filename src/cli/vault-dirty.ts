@@ -77,14 +77,23 @@ function git(vault: string, args: ReadonlyArray<string>): string {
   });
 }
 
-/** A key of a content filter that names a program: its driver is the name between. */
-const FILTER_KEY_RE = /^filter\.(.+)\.(?:clean|smudge|process|required)$/i;
+/** A key of a named content filter: anything between the first dot and the last names it. */
+const FILTER_KEY_RE = /^filter\.[^]*\./i;
+
+/**
+ * Such a key whose name an option repeats byte for byte. `-c` ends the key
+ * at the first `=`, a byte that is no text does not come back as it was,
+ * and a line break or an empty name is easily lost on the way, so only
+ * plain characters count.
+ */
+const PLAIN_FILTER_KEY_RE = /^filter\.([\w @+/:.-]+)\.[a-z][a-z0-9-]*$/i;
 
 /**
  * The options that take the programs out of every content filter the
  * repository's own configuration declares. `git status` runs a filter on
  * each changed file, and a file of the repository says which. A filter the
- * user set for the machine, as Git LFS is, stays.
+ * user set for the machine, as Git LFS is, stays. One whose name cannot be
+ * repeated exactly cannot be turned off, so the whole reading is refused.
  */
 function withoutRepositoryFilters(vault: string): string[] {
   const drivers = new Set<string>();
@@ -98,23 +107,23 @@ function withoutRepositoryFilters(vault: string): string[] {
       throw new VaultDirtyError(`${NOT_A_WORKTREE_MESSAGE} (git config failed: ${firstLine(err)})`);
     }
     for (const name of names.split("\0")) {
-      const driver = FILTER_KEY_RE.exec(name)?.[1];
-      if (driver !== undefined) drivers.add(driver);
+      if (!FILTER_KEY_RE.test(name)) continue;
+      const driver = PLAIN_FILTER_KEY_RE.exec(name)?.[1];
+      if (driver === undefined) {
+        throw new VaultDirtyError(
+          `the repository configures a content filter under the key ${JSON.stringify(name)}, which ` +
+            "git would run and this check cannot turn off; name pages explicitly with --paths instead",
+        );
+      }
+      drivers.add(driver);
     }
   }
-  return [...drivers].flatMap((driver) => {
-    // `-c` ends the key at the first `=`, so such a name cannot be answered.
-    if (driver.includes("=")) {
-      throw new VaultDirtyError(
-        `the repository configures a content filter named ${JSON.stringify(driver)}, which git ` +
-          "would run and this check cannot turn off; name pages explicitly with --paths instead",
-      );
-    }
-    return ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
+  return [...drivers].flatMap((driver) =>
+    ["clean=", "smudge=", "process=", "required=false"].flatMap((setting) => [
       "-c",
       `filter.${driver}.${setting}`,
-    ]);
-  });
+    ]),
+  );
 }
 
 /**

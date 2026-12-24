@@ -12,7 +12,9 @@
  *     primary, highest-priority source): `bun run <repo>/src/cli/deps-bootstrap.ts mcp …`.
  *   - Lifecycle hooks go into `~/.grok/hooks/open-second-brain.json` (grok's
  *     native, always-trusted hooks dir; plugin-provided hooks are NOT
- *     discovered in-session): `bun run <repo>/hooks/<name>.ts`.
+ *     discovered in-session): `bun run <repo>/hooks/<name>.ts`, with
+ *     the same entry loaded first, which waits for the packages of a
+ *     checkout without them.
  *
  * Both are grok-native sources, not Claude-compat impersonation. grok starts
  * them in the project it opened, so both commands carry `bunStartFlags`
@@ -29,7 +31,10 @@ import { cliArgs } from "./payload.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-/** The CLI entry that installs the packages of a checkout without them first, as the launcher does. */
+/**
+ * The CLI entry that installs the packages of a checkout without them
+ * first, as the launcher does. Before a hook Bun loads it for the wait.
+ */
 const CLI_TS = join(REPO_ROOT, "src", "cli", "deps-bootstrap.ts");
 
 /** The bun binary currently running this process - an absolute path. */
@@ -66,7 +71,7 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
 
 /** Build the absolute hook command for a hooks/<name>.ts entry point. */
 function hookCommand(name: string): string {
-  const flags = bunStartFlags(REPO_ROOT, process.platform).join(" ");
+  const flags = [...bunStartFlags(REPO_ROOT, process.platform), `--preload=${CLI_TS}`].join(" ");
   return `${bunBin()} run ${flags} ${join(REPO_ROOT, "hooks", `${name}.ts`)}`;
 }
 
@@ -246,4 +251,25 @@ export function grokHooksJson(payload: McpPayload, hookTimeoutSeconds: number): 
     }));
   }
   return JSON.stringify({ hooks }, null, 2) + "\n";
+}
+
+const HOOK_COMMAND_RE = /^(?:.*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
+const HOOK_FILE_RE = /[\\/]hooks[\\/]([a-z-]+)\.ts$/;
+
+/** `WrittenPart.plain` (`manifest.ts`) of a hooks file as `grokHooksJson` writes it. */
+export function plainHooks(text: string): string | null {
+  let foreign = false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text, (key, value: unknown) => {
+      if (key !== "command") return value;
+      const words = HOOK_COMMAND_RE.exec(String(value))?.[1] ?? "";
+      const name = HOOK_FILE_RE.exec(words)?.[1];
+      foreign ||= name === undefined;
+      return name;
+    });
+  } catch {
+    return null;
+  }
+  return foreign ? null : JSON.stringify(parsed);
 }

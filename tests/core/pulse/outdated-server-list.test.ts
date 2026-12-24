@@ -38,6 +38,7 @@ import {
   type ProcessFactsOptions,
 } from "../../../src/core/runtime/process-identity.ts";
 import { tempDirs } from "../../helpers/temp-dir.ts";
+import { linkProject } from "../../helpers/link-project.ts";
 
 const mkTemp = tempDirs();
 const children: Array<ReturnType<typeof Bun.spawn>> = [];
@@ -391,10 +392,8 @@ describe.skipIf(process.platform !== "linux")(
         project: "outer",
         folder: "sub",
       });
-      writeFileSync(
-        join(outer, "associated", ".o2b-vault.json"),
-        JSON.stringify({ vault: join(root, "some-vault") }),
-      );
+      mkdirSync(join(root, "some-vault"));
+      linkProject(join(outer, "associated"), join(root, "some-vault"));
       const associated = liveChild(sub);
       expect(
         processServerFacts(associated, processStartIdentity(associated)!, { home: homedir() }),

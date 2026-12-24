@@ -147,16 +147,53 @@ describe("a repository whose configuration names programs", () => {
     expect(programsRun()).toEqual([]);
   });
 
-  test("a filter whose name no option can carry is refused by name", () => {
-    git(["config", "filter.a=b.clean", program("odd-filter")]);
-    writeFileSync(join(repo, ".gitattributes"), "*.md filter=a=b\n");
+  for (const [what, name] of [
+    ["an equals sign", Buffer.from("a=b")],
+    ["a line separator", Buffer.from("a\u2028b")],
+    ["a byte that is no text", Buffer.from([0x61, 0xff, 0x62])],
+    ["nothing at all", Buffer.from("")],
+  ] as const) {
+    test(`a filter whose name holds ${what} is refused`, () => {
+      touchNote("odd\n");
+      const config = join(repo, ".git", "config");
+      const attributes = join(repo, ".gitattributes");
+      const before = [readFileSync(config), readFileSync(attributes)] as const;
+      const section = Buffer.from(`"]\n\tclean = ${program("odd-filter")}\n`);
+      writeFileSync(config, Buffer.concat([before[0], Buffer.from('[filter "'), name, section]));
+      writeFileSync(
+        attributes,
+        Buffer.concat([Buffer.from("*.md filter="), name, Buffer.from("\n")]),
+      );
+      try {
+        expect(() => listDirtyMarkdownPaths(repo)).toThrow(VaultDirtyError);
+        expect(() => listDirtyMarkdownPaths(repo)).toThrow("cannot turn off");
+        expect(programsRun()).toEqual([]);
+      } finally {
+        writeFileSync(config, before[0]);
+        writeFileSync(attributes, before[1]);
+      }
+    });
+  }
+
+  test("a filter with a name of several plain words is turned off", () => {
+    git(["config", "filter.my own/filter.v2.clean", program("plain-filter")]);
+    touchNote("seven\n");
     try {
-      expect(() => listDirtyMarkdownPaths(repo)).toThrow(VaultDirtyError);
-      expect(() => listDirtyMarkdownPaths(repo)).toThrow('named "a=b"');
+      expect(listDirtyMarkdownPaths(repo)).toContain("note.md");
       expect(programsRun()).toEqual([]);
     } finally {
-      git(["config", "--unset", "filter.a=b.clean"]);
+      git(["config", "--unset", "filter.my own/filter.v2.clean"]);
     }
+  });
+
+  test("the index is not written again, so nothing tied to that runs", () => {
+    const index = join(repo, ".git", "index");
+    // The committed text with another time: git would note the new time in the index.
+    touchNote("one\n");
+    const before = readFileSync(index);
+    expect(listDirtyMarkdownPaths(repo)).toEqual([]);
+    expect(readFileSync(index).equals(before)).toBe(true);
+    expect(programsRun()).toEqual([]);
   });
 
   test("a missing object is not fetched from the remote the folder names", () => {

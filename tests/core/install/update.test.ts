@@ -244,6 +244,8 @@ describe("a registration an earlier version wrote", () => {
       expect(old).not.toMatch(FLAGS);
       writeFileSync(file, old);
     }
+    // Such a version kept no hash of what it wrote.
+    recordEntry(env, { ...readManifest(vault).installs["grok"]!, written: undefined });
     return { reg, env };
   }
 

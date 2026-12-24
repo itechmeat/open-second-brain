@@ -820,6 +820,7 @@ export async function startPulseWatch(
       "deviceId",
       "homeDir",
       "tempRoots",
+      "linkConfigPaths",
       "repositoryRoot",
       "repositoryRootNameBefore",
     ],

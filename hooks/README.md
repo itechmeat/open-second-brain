@@ -520,7 +520,11 @@ Bun with flags that keep the `.env` files, `bunfig.toml`, `tsconfig.json`
 and `.npmrc` of the project folder from steering a hook. When the packages
 of the checkout are missing it starts one installation in the background and
 waits for it up to seven seconds, two for a hook that also runs at the end
-of a session, then runs the hook either way.
+of a session, then runs the hook either way. An installation that fails, or
+that a hook waited for in vain, leaves a dated mark in the checkout, and for
+five minutes no hook waits again. A hook that loads no package
+(`post-write-reminder`, `pretool-host-backup`, `pulse-gate`) never waits: add
+a new one to that list only when it runs in a checkout without packages.
 
 The global `~/.local/bin/{o2b,o2b-hook,o2b-mcp,vault-log}` entries of a
 Claude Code plugin-cache install lead to a launcher outside the cache that

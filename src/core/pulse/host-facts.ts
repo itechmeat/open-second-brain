@@ -13,6 +13,8 @@ export interface PulseHostFacts {
   readonly homeDir: () => string;
   /** The temp roots of the machine: a repository there is no project. */
   readonly tempRoots: () => ReadonlyArray<string>;
+  /** The config files beside which the links that count for the caller are recorded. */
+  readonly linkConfigPaths: () => ReadonlyArray<string>;
   /** The agent name the machine config at `configPath` gives a record. */
   readonly agentName: (configPath?: string) => string;
   /** The device id of this machine, `null` when it has none. */
@@ -56,5 +58,5 @@ export type PulseDispatchHost = PulseCommandSettings & Pick<PulseHostFacts, "ali
 /** What names the project of a working folder. */
 export type PulsePlaceHost = Pick<
   PulseHostFacts,
-  "homeDir" | "tempRoots" | "repositoryRoot" | "repositoryRootNameBefore"
+  "homeDir" | "tempRoots" | "linkConfigPaths" | "repositoryRoot" | "repositoryRootNameBefore"
 >;

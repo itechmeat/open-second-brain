@@ -20,7 +20,8 @@
  * `schema_version` is a hard error — refuse to read.
  */
 
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -129,4 +130,50 @@ function writeManifest(vault: string, m: Manifest): void {
 function ensureDir(dir: string): void {
   if (existsSync(dir)) return;
   mkdirSync(dir, { recursive: true });
+}
+
+/*
+ * Whether the text of a registration was changed by hand since it was
+ * written, for a host whose file is compared as text: the
+ * `[mcp_servers.*]` tables of Grok Build and of Codex, and Grok's hooks.
+ *
+ * The entry keeps a hash of what was written (`written`), so any later
+ * change shows, whoever else writes to the same file. An entry of a
+ * version that kept no hash is judged by the text: a command no version of
+ * ours writes is an edit, and so is any other difference in a file changed
+ * after the install. The way a command starts us is no such difference:
+ * that is what a newer version writes again.
+ */
+
+/** How much later than the install the write itself may have happened. */
+const WRITE_ALLOWANCE_MS = 60_000;
+
+/** The hash the manifest keeps of a text as it was written. */
+export function writtenHash(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+export interface WrittenPart {
+  /** The file the text stands in. */
+  readonly file: string;
+  /** Our text in it now, empty when there is none. */
+  readonly present: string;
+  /** The text this version writes. */
+  readonly next: string;
+  /** The hash of the text as it was written, when the install kept one. */
+  readonly recorded: string | undefined;
+  /** The text without the way its commands start us, null when no version of ours wrote it. */
+  readonly plain: (text: string) => string | null;
+}
+
+/** Whether `part` was changed by hand since the install at `appliedAt`. */
+export function editedByHand(part: WrittenPart, appliedAt: string): boolean {
+  if (part.present === part.next) return false;
+  // Taken out, the plain way to turn it off.
+  if (part.present === "") return true;
+  if (part.recorded !== undefined) return writtenHash(part.present) !== part.recorded;
+  const plain = part.plain(part.present);
+  if (plain === null) return true;
+  if (plain === part.plain(part.next)) return false;
+  return statSync(part.file).mtimeMs > Date.parse(appliedAt) + WRITE_ALLOWANCE_MS;
 }

@@ -105,7 +105,7 @@ import {
   type SessionRootsContext,
   type SessionRootView,
 } from "../paths/index.ts";
-import { TRANSPORT_REACH } from "../paths/index.ts";
+import { linkConfigPaths, TRANSPORT_REACH } from "../paths/index.ts";
 import { DUAL_WRITE_LEDGERS } from "../store/dual-write-records.ts";
 import { laneVaultRoot } from "../store/lane-pages.ts";
 import { readLedgerRows } from "../store/read/ledger-rows.ts";
@@ -414,10 +414,14 @@ function lifecycleSessions(vault: string | null, configPath?: string): Set<strin
 }
 
 /** The link's project key of `cwd` in the vault this store serves, or `null`. */
-function linkedProject(cwd: string | null, vault: string | null): string | null {
+function linkedProject(
+  cwd: string | null,
+  vault: string | null,
+  configPaths: ReadonlyArray<string>,
+): string | null {
   if (cwd === null) return null;
   try {
-    return resolveProjectScope(cwd, laneVaultRoot(vault));
+    return resolveProjectScope(cwd, laneVaultRoot(vault), configPaths);
   } catch {
     return null;
   }
@@ -475,6 +479,8 @@ function indexedFile(
 
 /** What {@link enumerateSessionLogs} asks of the host. */
 export const ENUMERATION_HOST = Object.freeze([
+  "environment",
+  "homeFolder",
   "repositoryLayout",
   "sessions.sessionRoots",
   "sessions.detectAdapterFromHead",
@@ -489,6 +495,11 @@ export async function enumerateSessionLogs(
 ): Promise<SessionLogEnumeration> {
   const boardHost = requireBoardHost(options.boardHost, "enumerateSessionLogs", ENUMERATION_HOST);
   const sessions = boardHost.sessions;
+  const links = linkConfigPaths({
+    platform: process.platform,
+    home: boardHost.homeFolder(),
+    env: boardHost.environment(),
+  });
   const host = options.host;
   const limit = options.limit ?? SESSION_LOGS_PER_PASS;
   const unreadable: string[] = [];
@@ -656,7 +667,7 @@ export async function enumerateSessionLogs(
     if (options.sessions?.has(session) === true) {
       named.set(session, [...(named.get(session) ?? []), file.read]);
     }
-    const linked = linkedProject(cwd, options.vault);
+    const linked = linkedProject(cwd, options.vault, links);
     // A file the index names is admitted because the index names it: this
     // machine's hook was handed the path for this store's board.
     let admitted =

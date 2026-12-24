@@ -219,7 +219,9 @@ export interface GitCall {
  * runs. Left out are the file system monitor, the check of signatures, the
  * hooks and the pager; no protocol is allowed, so a partial clone is not
  * completed from its remote, whose address and transport are in the same
- * file. `git status` also runs the filters of the folder, whose names only
+ * file. Nor does a reading write the index again for the sake of speed, an
+ * event the folder may tie a program to under a name of its own choice.
+ * `git status` also runs the filters of the folder, whose names only
  * its caller can read (`src/cli/vault-dirty.ts`).
  */
 export function gitFolderCall(
@@ -235,7 +237,7 @@ export function gitFolderCall(
   ].flatMap((setting) => ["-c", setting]);
   return {
     args: ["-C", folder, "--no-pager", ...off, ...args],
-    env: { ...env, GIT_ALLOW_PROTOCOL: "none" },
+    env: { ...env, GIT_ALLOW_PROTOCOL: "none", GIT_OPTIONAL_LOCKS: "0" },
   };
 }
 

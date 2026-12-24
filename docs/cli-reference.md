@@ -131,7 +131,7 @@ table:
 | `1`  | I/O or runtime error during `--apply`                                                                                                                                                                             |
 | `2`  | Usage error: unknown `--target`, a bad `--format` value, or a vault that is not configured                                                                                                                        |
 | `3`  | `--check` found drift in at least one target                                                                                                                                                                      |
-| `4`  | `--apply` hit a user-modified managed block; re-run with `--force` to overwrite it                                                                                                                                |
+| `4`  | `--apply` hit a managed block or a registration changed by hand; re-run with `--force` to overwrite it                                                                                                            |
 | `5`  | `--check` found a runtime it proved unreachable (since v1.46.0)                                                                                                                                                   |
 | `6`  | `--apply` refused for want of consent in a non-interactive run (`--json`, CI, no TTY), or the prompt of an interactive run was answered no; nothing was written, and the headless refusal names `--yes` on stderr |
 

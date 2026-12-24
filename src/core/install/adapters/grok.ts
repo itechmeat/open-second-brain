@@ -10,12 +10,15 @@
  * and plugin-provided hooks are not discovered in-session. So this adapter:
  *
  *   - writes the two Open Second Brain servers into `~/.grok/config.toml`
- *     with an absolute command (`bun run <repo>/src/cli/main.ts mcp …`);
+ *     with an absolute command (`bun run <repo>/src/cli/deps-bootstrap.ts mcp …`);
  *   - writes the lifecycle hooks into `~/.grok/hooks/open-second-brain.json`
  *     with absolute bun commands.
  *
  * Both are grok-native sources (not Claude-compat). `GROK_HOME` overrides the
  * `~/.grok` base dir.
+ *
+ * What was changed in either by hand since the install stays, and is named,
+ * until the user asks for `--force` (`../manifest.ts`).
  *
  * A `config.toml` is not checked before our tables are added. The built-in
  * TOML parser refuses files grok loads (a 64-bit integer; a date on the
@@ -28,13 +31,27 @@ import { dirname, join } from "node:path";
 import { HOST_FILE_WRITE, atomicWriteFileSync, readHostFile } from "../../fs-atomic.ts";
 import { UnsupportedPlatformError } from "../../paths/index.ts";
 import type { InstallTargetId } from "../../paths/index.ts";
-import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers } from "../grok-asset.ts";
-import { hasMcpServers, removeMcpServers, upsertMcpServers } from "../grok-config.ts";
+import { GROK_HOOKS_FILENAME, grokHooksJson, grokMcpServers, plainHooks } from "../grok-asset.ts";
+import {
+  hasMcpServers,
+  mcpServerTables,
+  plainServerTables,
+  removeMcpServers,
+  upsertMcpServers,
+} from "../grok-config.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
-import { assertManifestWritable, readManifest, recordEntry, removeEntry } from "../manifest.ts";
+import {
+  assertManifestWritable,
+  editedByHand,
+  readManifest,
+  recordEntry,
+  removeEntry,
+  writtenHash,
+} from "../manifest.ts";
 import { expectedPayloadFromEnv, payloadForHost } from "../payload-host.ts";
 import { defaultRegistry } from "../registry.ts";
 import { installSettingsSource, resolveInstallHookTimeoutSeconds } from "../settings.ts";
+import { InstallError } from "../types.ts";
 import type {
   ApplyOpts,
   ApplyResult,
@@ -111,6 +128,35 @@ function desired(rawPayload: McpPayload, env: InstallEnv): DesiredState {
   };
 }
 
+/** The names the hashes of our two texts are kept under. */
+const TABLES = "config.toml";
+const HOOKS = "hooks";
+
+/** The files whose text of ours was changed or taken out by hand since the recorded install. */
+function editedFiles(state: DesiredState, env: InstallEnv): ReadonlyArray<string> {
+  const recorded = readManifest(env.vault).installs[TARGET];
+  if (recorded === undefined) return [];
+  const parts = [
+    {
+      file: configPath(env),
+      present: mcpServerTables(state.currentToml, SERVER_NAMES),
+      next: mcpServerTables(state.nextToml, SERVER_NAMES),
+      recorded: recorded.written?.[TABLES],
+      plain: plainServerTables,
+    },
+    {
+      file: hooksPath(env),
+      present: state.currentHooks,
+      next: state.hooksContent,
+      recorded: recorded.written?.[HOOKS],
+      plain: plainHooks,
+    },
+  ];
+  // Nothing of ours is left: the install begins anew.
+  if (parts.every((part) => part.present === "")) return [];
+  return parts.filter((part) => editedByHand(part, recorded.applied_at)).map((part) => part.file);
+}
+
 /** mcp = in sync when our tables are present verbatim; hooks = file matches. */
 function syncState(env: InstallEnv): { mcpOk: boolean; hooksOk: boolean; anyPresent: boolean } {
   const toml = readFileOrEmpty(configPath(env));
@@ -182,6 +228,17 @@ export const grokAdapter = {
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const state = desired(payload, env);
+    const edited = opts.force ? [] : editedFiles(state, env);
+    if (edited.length > 0) {
+      throw new InstallError(
+        `${TARGET}: ${edited.join(" and ")} was changed or removed by hand after the last install. ` +
+          "Refusing to overwrite.",
+        TARGET,
+        "user-modified-block",
+        `keep hooks of your own in another file of ${dirname(hooksPath(env))}, and re-run with ` +
+          "--force to write ours again",
+      );
+    }
     const entry: ManifestEntry = {
       target: TARGET,
       applied_at: env.now.toISOString(),
@@ -189,6 +246,10 @@ export const grokAdapter = {
       config_path: configPath(env),
       owned_keys: [...SERVER_NAMES],
       owned_paths: [hooksPath(env)],
+      written: {
+        [TABLES]: writtenHash(mcpServerTables(state.nextToml, SERVER_NAMES)),
+        [HOOKS]: writtenHash(state.hooksContent),
+      },
     };
     if (opts.dryRun) {
       return { target: TARGET, manifest: entry, steps_executed: 0 };

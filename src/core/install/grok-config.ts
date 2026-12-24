@@ -22,6 +22,10 @@
  * string-array `args`, and an optional inline-table `env`.
  */
 
+import { basename } from "node:path";
+
+import { runScriptIndex } from "./payload.ts";
+
 export interface GrokMcpEntry {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
@@ -50,24 +54,55 @@ export function serializeMcpServerTable(name: string, entry: GrokMcpEntry): stri
   return lines.join("\n") + "\n";
 }
 
+/** A line of a comment, or an empty one. */
+const COMMENT_RE = /^\s*(?:#.*)?$/;
+
 /**
  * Remove the named `[mcp_servers.<name>]` sections: a section runs from its
  * header line to the line before the next table/array-of-table header (a line
- * starting with `[`) or end of file. Other sections are preserved verbatim.
+ * starting with `[`) or end of file. Other sections are preserved verbatim,
+ * and so are comments between the last line of a removed section and the
+ * next header: they speak of what follows.
  */
 export function removeMcpServers(toml: string, names: ReadonlyArray<string>): string {
   const targets = new Set(names.map(tableHeader));
   const out: string[] = [];
   let skipping = false;
+  let after: string[] = [];
+  const keepComments = () => {
+    if (after.some((line) => line.trim() !== "")) out.push(...after);
+    after = [];
+  };
   for (const line of toml.split("\n")) {
     if (/^\s*\[/.test(line)) {
+      keepComments();
       skipping = targets.has(line.trim());
       if (skipping) continue;
     }
-    if (skipping) continue;
-    out.push(line);
+    if (!skipping) out.push(line);
+    else if (COMMENT_RE.test(line)) after.push(line);
+    else after = [];
   }
+  keepComments();
   return out.join("\n");
+}
+
+/**
+ * The named tables as they stand in the text, in the order of `names` and
+ * without the comments after their last line; empty when none stands there.
+ */
+export function mcpServerTables(toml: string, names: ReadonlyArray<string>): string {
+  const lines = new Map(names.map((name) => [tableHeader(name), [] as string[]]));
+  let own: string[] | undefined;
+  for (const line of toml.split(/\r?\n/)) {
+    if (/^\s*\[/.test(line)) own = lines.get(line.trim());
+    own?.push(line);
+  }
+  return [...lines.values()]
+    .map((table) => table.slice(0, table.findLastIndex((line) => !COMMENT_RE.test(line)) + 1))
+    .filter((table) => table.length > 0)
+    .map((table) => table.join("\n"))
+    .join("\n\n");
 }
 
 /**
@@ -97,4 +132,47 @@ export function hasMcpServers(
   return Object.entries(entries).every(([name, entry]) =>
     toml.includes(serializeMcpServerTable(name, entry).trimEnd()),
   );
+}
+
+const ENTRY_FILE_RE = /[\\/](?:src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts|bin[\\/]o2b\.js)$/;
+
+/** The arguments of ours in a server command, or null when it is none a version of ours wrote. */
+function ownArguments(command: string, args: ReadonlyArray<string>): ReadonlyArray<string> | null {
+  const program = basename(command.replaceAll("\\", "/"));
+  let own = args;
+  if (program === "cmd" && args[2] === "o2b") own = args.slice(3);
+  else if (/^bun\b/.test(program) && args[0] === "run") {
+    const at = runScriptIndex(args);
+    if (!ENTRY_FILE_RE.test(args[at] ?? "")) return null;
+    own = args.slice(at + 1);
+  } else if (program !== "o2b") return null;
+  return own[0] === "mcp" ? own : null;
+}
+
+/** `WrittenPart.plain` (`manifest.ts`) of `[mcp_servers.*]` tables as `serializeMcpServerTable` writes them. */
+export function plainServerTables(text: string): string | null {
+  const out: string[] = [];
+  let command: string | null = null;
+  for (const line of text.split("\n")) {
+    const value = /^(command|args) = (.+)$/.exec(line);
+    if (value === null) {
+      if (line !== "" && !/^(?:\[mcp_servers\.[\w-]+\]|env = \{ .+ \})$/.test(line)) return null;
+      out.push(line);
+      continue;
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(value[2]!);
+    } catch {
+      return null;
+    }
+    if (value[1] === "command" && typeof parsed === "string") command = parsed;
+    else if (command !== null && Array.isArray(parsed)) {
+      const own = ownArguments(command, parsed.map(String));
+      if (own === null) return null;
+      out.push(JSON.stringify(own));
+      command = null;
+    } else return null;
+  }
+  return out.join("\n");
 }

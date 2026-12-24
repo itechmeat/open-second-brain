@@ -6,7 +6,8 @@
  *   1  runtime error
  *   2  usage error
  *   3  drift detected after update
- *   4  user-modified-block conflict (use `--force` to override)
+ *   4  a registration changed by hand was kept (use `--force` to override);
+ *      this one goes before 3 and 1
  *
  * After the update, the store migration step (change auto-store-migration)
  * runs the migration in the foreground when one is available, with
@@ -405,6 +406,8 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     args.json,
   );
 
+  if (result.targets.some((t) => t.kind === "user-modified-block")) return 4;
+
   if (!args.dryRun) {
     const targets = args.target ? [defaultRegistry.get(args.target)!] : defaultRegistry.list();
     const verifyResults: VerifyResult[] = [];
@@ -413,8 +416,7 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
         verifyResults.push(adapter.verify(env));
       }
     }
-    const drift = verifyResults.some((r) => r.status === "drift");
-    if (drift) {
+    if (verifyResults.some((r) => r.status === "drift")) {
       process.stderr.write(
         "\nwarning: drift detected after update. Run `o2b install --check` for details.\n",
       );
@@ -422,10 +424,5 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
     }
   }
 
-  const hasError = result.targets.some((t) => t.status === "error");
-  if (hasError) {
-    const hasUserModifiedBlock = result.targets.some((t) => t.kind === "user-modified-block");
-    return hasUserModifiedBlock ? 4 : 1;
-  }
-  return 0;
+  return result.targets.some((t) => t.status === "error") ? 1 : 0;
 }

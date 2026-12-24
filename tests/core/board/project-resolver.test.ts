@@ -27,7 +27,7 @@ import {
 } from "../../../src/core/board/project-resolver.ts";
 import { readGitRepositoryLayout } from "../../../src/core/project-history/git/reader.ts";
 import { brainScopedRulePath } from "../../../src/core/brain/paths.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject, processLinks } from "../../helpers/link-project.ts";
 import { projectKeyOf } from "../../../src/core/brain/project-identity.ts";
 import { recordOriginOf } from "../../../src/core/brain/record-origin.ts";
 import { resolveProjectScope } from "../../../src/core/brain/scope-identity.ts";
@@ -84,12 +84,12 @@ describe("resolveBoardProject: a link, else the repository", () => {
   test("a linked directory gives its key via linked, also inside a repository of another name", () => {
     const { sb, vault, resolve } = setup("o2b-resolver-linked-");
     const linked = sb.path("Café", true);
-    writeVaultPointer(linked, vault);
+    linkProject(linked, vault);
     expect(resolve(join(linked))).toEqual({ key: "café", via: "linked" });
     const app = sb.repo("app");
     const inner = join(app, "Client Work");
     mkdirSync(join(inner, "src"), { recursive: true });
-    writeVaultPointer(inner, vault);
+    linkProject(inner, vault);
     expect(resolve(join(inner, "src"))).toEqual({ key: "client-work", via: "linked" });
   });
 
@@ -442,14 +442,17 @@ describe("one project rule for the board and every other reader (change topics-b
     mkdirSync(join(rule, ".."), { recursive: true });
     writeFileSync(rule, "Always answer in haiku.\n");
     // The link-only primitive still names no project without a pointer.
-    expect(resolveProjectScope(app, vault)).toBeNull();
+    expect(resolveProjectScope(app, vault, processLinks())).toBeNull();
     // The one identity rule names the repository: records and scoped rules follow it.
-    expect(recordOriginOf(app, vault, "s-1")).toEqual({ project: "app", session: "s-1" });
+    expect(recordOriginOf(app, vault, "s-1", processLinks())).toEqual({
+      project: "app",
+      session: "s-1",
+    });
     expect(
       readScopedRules(
         vault,
         {
-          project: projectKeyOf(app, vault),
+          project: projectKeyOf(app, vault, { configPaths: processLinks() }),
           harness: null,
           host: null,
         },
@@ -459,18 +462,18 @@ describe("one project rule for the board and every other reader (change topics-b
     expect(resolve(app)).toEqual(repository("app"));
     // A temp root is no project's, for the board as for the records.
     expect(resolve(app, { tempRoots: [app] })).toBeNull();
-    expect(projectKeyOf(app, vault, { tempRoots: [app] })).toBeNull();
+    expect(projectKeyOf(app, vault, { configPaths: processLinks(), tempRoots: [app] })).toBeNull();
     // A remote whose name gives no key: both fall back to the folder.
     sb.git("app", "remote", "add", "origin", "https://h.example/o/---.git");
-    expect(projectKeyOf(app, vault)).toBe("app");
+    expect(projectKeyOf(app, vault, { configPaths: processLinks() })).toBe("app");
     expect(resolve(app)).toEqual(repository("app"));
     // Linked, the same rule applies.
-    writeVaultPointer(app, vault);
+    linkProject(app, vault);
     expect(
       readScopedRules(
         vault,
         {
-          project: projectKeyOf(app, vault),
+          project: projectKeyOf(app, vault, { configPaths: processLinks() }),
           harness: null,
           host: null,
         },

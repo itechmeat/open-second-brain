@@ -132,6 +132,22 @@ async function registeredCommand(): Promise<string[]> {
   return [command, ...args];
 }
 
+/**
+ * The command the installer writes for a hook of Grok, which starts no
+ * launcher either, from the text `grok-hook-timeout.test.ts` holds it to.
+ */
+function registeredHook(root: string, name: string): string[] {
+  const golden = join(REPO, "tests", "fixtures", "install", "grok-hooks.golden.json");
+  const words = /"command": "([^"]*\/hooks\/NAME\.ts)"/.source.replace("NAME", name);
+  const command = new RegExp(words).exec(readFileSync(golden, "utf8"))![1]!;
+  const none = IS_WINDOWS ? join(root, "scripts", "_empty-settings") : "/dev/null";
+  return command
+    .split(" ")
+    .map((word) =>
+      word.replace("<BUN>", process.execPath).replace("<REPO>", root).replace("/dev/null", none),
+    );
+}
+
 const INITIALIZE =
   '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05",' +
   '"capabilities":{},"clientInfo":{"name":"cold","version":"1"}}}\n';
@@ -171,6 +187,39 @@ describe("a checkout without its packages", () => {
     expect(readFileSync(join(root, CLAIM), "utf8")).toBe(`${process.pid}\n`);
   });
 
+  test("an install ends with the process that started it, though the registry never answers", async () => {
+    const root = coldCheckout();
+    let open = 0;
+    const silent = Bun.listen({
+      hostname: "127.0.0.1",
+      port: 0,
+      socket: { open: () => void (open += 1), close: () => void (open -= 1), data: () => {} },
+    });
+    const until = async (done: () => boolean) => {
+      for (let left = 200; left > 0 && !done(); left -= 1) await Bun.sleep(50);
+      expect(done()).toBe(true);
+    };
+    try {
+      const registry = `http://127.0.0.1:${silent.port}/`;
+      const entry = join(root, "src", "cli", "deps-bootstrap.ts");
+      const holder = Bun.spawn([process.execPath, "run", entry, "--install-only"], {
+        cwd: root,
+        env: {
+          ...startEnv(),
+          BUN_CONFIG_REGISTRY: registry,
+          BUN_INSTALL_CACHE_DIR: mkTemp("o2b-cold-empty-cache-"),
+        },
+        stdio: ["ignore", "ignore", "ignore"],
+      });
+      await until(() => open > 0);
+      holder.kill(9);
+      await holder.exited;
+      await until(() => open === 0);
+    } finally {
+      silent.stop(true);
+    }
+  });
+
   test("answers through the command line a host registers without a launcher", async () => {
     const root = coldCheckout();
     // The registered command of this checkout, with the copy in its place.
@@ -181,6 +230,41 @@ describe("a checkout without its packages", () => {
       expect(stdout).toStartWith('{"jsonrpc":"2.0","id":1,"result"');
     }
     expect(leftovers(root)).toEqual([]);
+  });
+});
+
+describe("a checkout without its packages, started from every side at once", () => {
+  test("loses no launcher, no tool server and no hook, and installs once", async () => {
+    const root = coldCheckout();
+    const direct = (await registeredCommand()).map((word) => word.replace(REPO, root));
+    const payload = '{"hook_event_name":"SessionStart","session_id":"cold"}\n';
+    const hooks = ["active-inject", "session-capture"].map((name) => registeredHook(root, name));
+    const [servers, versions, launched, grok] = await Promise.all([
+      Promise.all(
+        [launcher(root, "o2b-mcp"), launcher(root, "o2b-mcp"), direct].map((argv) =>
+          start(argv, INITIALIZE),
+        ),
+      ),
+      Promise.all([1, 2].map(() => start([...launcher(root, "o2b"), "version"]))),
+      Promise.all(SESSION_START_HOOKS.map((name) => hook(root, name))),
+      Promise.all(hooks.map((argv) => start(argv, payload))),
+    ]);
+    for (const { stdout } of servers)
+      expect(stdout).toStartWith('{"jsonrpc":"2.0","id":1,"result"');
+    expect(versions.map(({ code }) => code)).toEqual([0, 0]);
+    for (const { code, stderr } of [...launched, ...grok]) expect({ code, stderr }).toEqual(RAN);
+    expect(leftovers(root)).toEqual([]);
+  });
+
+  test("a hook that loads no package runs at once and installs nothing", async () => {
+    const root = coldCheckout();
+    writeFileSync(join(root, CLAIM), `${process.pid}\n`);
+    for (const name of ["post-write-reminder", "pretool-host-backup", "pulse-gate"]) {
+      const { code, stderr, ms } = await hook(root, name);
+      expect({ name, code, stderr }).toEqual({ name, ...RAN });
+      expect(ms).toBeLessThan(2_000);
+    }
+    expect(existsSync(join(root, "node_modules"))).toBe(false);
   });
 });
 

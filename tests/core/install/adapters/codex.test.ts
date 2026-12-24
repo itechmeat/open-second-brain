@@ -337,6 +337,25 @@ describe("codex adapter — the CLI is absent", () => {
     );
   });
 
+  test("a table changed by hand is kept until it is forced, and a new payload is not such a change", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const other = buildPayload({ vault, agent_name: "claude-other", timezone: "UTC" });
+    codexAdapter.apply(codexAdapter.plan(other, env()), other, env(), applyOpts());
+    expect(readFileSync(configPath(), "utf8")).not.toBe(written);
+    const edited = readFileSync(configPath(), "utf8").replace(
+      /^args = .*$/m,
+      (args) => `startup_timeout_sec = 60\n${args}`,
+    );
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
   test("a second apply leaves the file byte-identical", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });
     writeFileSync(configPath(), FOREIGN_TOML);

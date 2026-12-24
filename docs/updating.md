@@ -1822,12 +1822,14 @@ scan `caution` under Hermes 0.23, so their update asks for a confirmation
 
 A Codex marketplace add or upgrade replaces the clone wholesale, so the
 clone arrives without `node_modules`. No step follows: the first `o2b`
-call, tool server or hook notices the missing dependency tree and runs
-`bun install --frozen-lockfile` inside the clone once, announced by a
-one-line notice on stderr. If that install cannot run - no network, or a
-clone the launcher cannot write - the launcher exits nonzero and names the
-manual command; running `bun install --frozen-lockfile` inside the clone
-yourself is the fallback. See [`install/codex.md`](../install/codex.md).
+call, tool server or hook notices the missing dependency tree and starts
+one `bun install --frozen-lockfile --production`; everything else that
+starts meanwhile waits for it. If it cannot run - no network, or a clone
+your account may not write to - a command exits nonzero and names what to
+run instead: `bun install --frozen-lockfile` inside the clone, by its
+owner, or `bun add -g open-second-brain` for your account alone. A hook
+goes on without the packages, and for the next five minutes the hooks do
+not wait again. See [`install/codex.md`](../install/codex.md).
 
 You do **not** need to delete or re-create any `~/.local/bin` symlink by hand.
 The hooks of a new host process run the installed version on their own. For

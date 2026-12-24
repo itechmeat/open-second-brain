@@ -52,7 +52,7 @@ import { readBoardDreamLogs } from "../../../src/core/board/dream-reads.ts";
 import { configuredBoardStore } from "../../../src/core/board/read.ts";
 import * as regularFile from "../../../src/core/fs/index.ts";
 import * as dreamTranscript from "../../../src/core/brain/sessions/dream-transcript.ts";
-import { writeVaultPointer } from "../../../src/core/brain/portability/pointer.ts";
+import { linkProject, recordLink } from "../../helpers/link-project.ts";
 import {
   readSessionLedger,
   recordSessionImports,
@@ -152,7 +152,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("an imported log and a new one of a linked folder: path, runtime, size, content hash and working directory", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-linked-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const imported = claudeLog(home, "s-imported", cafe, 1);
     const fresh = claudeLog(home, "s-new", cafe, 2);
     recordSessionImports(e.vault, [{ path: imported, runtime: "claude-code" }]);
@@ -197,7 +197,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a log under a pointer in the home folder names no project; a pointer's project field names the log's", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-home-pointer-");
     // The home folder is named after the account; its pointer admits the log but names nothing.
-    writeVaultPointer(home, e.vault);
+    linkProject(home, e.vault);
     const documents = join(home, "Documents");
     mkdirSync(documents, { recursive: true });
     claudeLog(home, "s-home", documents, 1);
@@ -206,6 +206,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       join(web, ".o2b-vault.json"),
       JSON.stringify({ vault: e.vault, linked_at: null, project: "Atlas Web" }),
     );
+    recordLink(web, e.vault);
     claudeLog(home, "s-web", web, 2);
     const found = await enumerateSessionLogs({
       ...BOARD_FOLD,
@@ -223,7 +224,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a Codex log and a Grok log of the linked folder: the working directory and session id each records, in the fixtures' shape", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-hosts-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     // The shape of tests/fixtures/sessions/codex-minimal.jsonl: a session_meta line first.
     const codex = join(home, ".codex", "sessions", "2026", "11", "01", "rollout-c1.jsonl");
     const codexLines = [
@@ -374,7 +375,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("an extra root the host names: an ordinary log is admitted, a dream session's is skipped", async () => {
     const { e, sb, home, store } = setup("o2b-logs-extra-root-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const extra = join(home, "claude-profile", "projects");
     const kept = writeLog(
       join(extra, "-p", "s-extra.jsonl"),
@@ -400,7 +401,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a log whose first line starts with a byte order mark records its session id and cwd, and is admitted", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-bom-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const path = join(home, ".claude", "projects", "-p", "s-bom.jsonl");
     mkdirSync(dirname(path), { recursive: true });
     const body =
@@ -427,7 +428,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a log of one Claude message line with a byte order mark records its session id and cwd, and is admitted", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-bom-one-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const path = join(home, ".claude", "projects", "-p", "s-bom-one.jsonl");
     mkdirSync(dirname(path), { recursive: true });
     const body = `${JSON.stringify(claudeLine("s-bom-one", cafe, `please ${MARKER} rename the button`))}\n`;
@@ -448,7 +449,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a dream session is skipped", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-dream-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     claudeLog(home, "s-dream", cafe, 1, "open-second-brain-dream-session run-1 do the work");
     const kept = claudeLog(home, "s-kept", cafe, 2);
     const found = await enumerateSessionLogs({
@@ -464,7 +465,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("at most twenty a call, oldest first", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-twenty-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const paths = Array.from({ length: 22 }, (_, i) =>
       claudeLog(home, `s-${String(i).padStart(2, "0")}`, cafe, 22 - i),
     );
@@ -481,7 +482,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a session of a profile no root names: a log the index names is found once, admitted, with runtime claude-code", async () => {
     const { e, sb, store, host } = setup("o2b-logs-indexed-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     // A folder no root names: under a profile the operator keeps outside the home.
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const indexed = srvLog(e, srv, "s", cafe);
@@ -516,7 +517,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a machine config that cannot be read offers no log through the index: where the view folder lies is unknown", async () => {
     const { e, sb, store, host } = setup("o2b-logs-indexed-unread-config-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const indexed = srvLog(e, srv, "s", cafe);
     index(e, store, "s", indexed);
@@ -555,7 +556,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("a log under a root and in the index is found once, under the root's spelling", async () => {
     const { e, sb, home, store, host } = setup("o2b-logs-indexed-root-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const underRoot = claudeLog(home, "s-both", cafe, 1);
     index(e, store, "s-both", underRoot);
     const found = await enumerateSessionLogs({
@@ -573,7 +574,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("an index entry for a missing file yields nothing and names nothing; one for a file whose head is not Claude's yields nothing", async () => {
     const { e, sb, store, host } = setup("o2b-logs-indexed-gone-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     const at = new Date("2026-11-15T10:00:00Z");
     expect(
@@ -615,7 +616,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("the index is a hint: an entry is offered only when its file passes every check of it", async () => {
     const { e, sb, store, host } = setup("o2b-logs-index-refused-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     // The one entry that passes: absolute, its own name `<id>.jsonl`, no link at the name, a
     // Claude head naming the id, outside the vault, the store and the view.
@@ -764,7 +765,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("entries naming one file by the same path or by aliases offer it once and take one slot", async () => {
     const { e, sb, store, host } = setup("o2b-logs-indexed-alias-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     // `twin` is a link to `srv`: the same files by a second spelling. The folder is made before
     // the link, and the link is a junction on Windows: a link made to a missing target there is
@@ -830,7 +831,7 @@ describe("enumerateSessionLogs (12.1)", () => {
   test("an absolute path that climbs out with `..` is judged by the file it reaches: another session's file, a secret, the store", async () => {
     const { e, sb, store, host } = setup("o2b-logs-index-traversal-");
     const cafe = sb.path("Café", true);
-    writeVaultPointer(cafe, e.vault);
+    linkProject(cafe, e.vault);
     const srv = join(e.parent, "srv", "claude", "projects", "p");
     mkdirSync(srv, { recursive: true });
     // A file that is no session log at all, named as the entry's session.
@@ -887,7 +888,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     async () => {
       const { e, sb, store, host } = setup("o2b-logs-index-retarget-");
       const cafe = sb.path("Café", true);
-      writeVaultPointer(cafe, e.vault);
+      linkProject(cafe, e.vault);
       const srv = join(e.parent, "srv");
       // Two profile folders, each with a log of session `s`: the one the checks judge, and
       // another a same-user process would swap in.
@@ -948,7 +949,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     async () => {
       const { e, sb, home, store, host } = setup("o2b-logs-index-root-retarget-");
       const cafe = sb.path("Café", true);
-      writeVaultPointer(cafe, e.vault);
+      linkProject(cafe, e.vault);
       const srv = join(e.parent, "srv");
       const judged = writeLog(
         join(srv, "a", "projects", "p", "s.jsonl"),
@@ -1062,7 +1063,7 @@ describe("enumerateSessionLogs (12.1)", () => {
     async () => {
       const { e, sb, home, store, host } = setup("o2b-logs-unreadable-");
       const cafe = sb.path("Café", true);
-      writeVaultPointer(cafe, e.vault);
+      linkProject(cafe, e.vault);
       claudeLog(home, "s-1", cafe, 1);
       const root = join(home, ".claude", "projects");
       chmodSync(root, 0o000);

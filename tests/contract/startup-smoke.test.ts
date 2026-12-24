@@ -167,11 +167,11 @@ describe("the exclusion check", () => {
     });
   }
 
-  test("accepts the two real entries with texts that carry their evidence", () => {
-    const problems = checkExclusions(SMOKE_EXCLUSIONS, {
-      [BOOTSTRAP]: BOOTSTRAP_TEXT,
-      [OPENCLAW_ENTRY]: OPENCLAW_TEXT,
-    });
+  test("accepts both kinds of entry with texts that carry their evidence", () => {
+    const problems = checkExclusions(
+      { [BOOTSTRAP]: entry(), ...SMOKE_EXCLUSIONS },
+      { [BOOTSTRAP]: BOOTSTRAP_TEXT, [OPENCLAW_ENTRY]: OPENCLAW_TEXT },
+    );
     expect(problems).toEqual([]);
   });
 
@@ -202,8 +202,8 @@ describe("the exclusion check", () => {
     expect(checkExclusions({}, { [BOOTSTRAP]: guarded })).toEqual([]);
   });
 
-  test("the real list holds exactly the two kinds of the design", () => {
-    expect(Object.keys(SMOKE_EXCLUSIONS).toSorted()).toEqual([BOOTSTRAP, OPENCLAW_ENTRY]);
+  test("the real list holds the host entry alone: the bootstrap entry is guarded", () => {
+    expect(Object.keys(SMOKE_EXCLUSIONS)).toEqual([OPENCLAW_ENTRY]);
     expect(APPROVED_ENTRY_PATHS).toEqual([BOOTSTRAP]);
   });
 });

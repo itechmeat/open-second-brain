@@ -93,7 +93,7 @@ A command that is registered as a full Bun command SHALL carry the flags from it
 
 ### Requirement: A project's link counts only when this machine made it
 
-The brain a link file (`.o2b-vault.json`) in or above the start folder names SHALL be used only when the registry of linked projects beside the configuration file in use, or beside the standard one of the account, holds the same link. Any other link SHALL count as absent: the search goes on to the parent folders and then to the configured brain. `VAULT_DIR` SHALL win as before. A person SHALL be told once per link, with the command that makes it; the text SHALL NOT reach the context of an agent.
+The brain a link file (`.o2b-vault.json`) in or above the start folder names SHALL be used, and its folder SHALL name the project, only when the registry of linked projects beside the configuration file in use, or beside the standard one of the account, holds the same link. Any other link SHALL count as absent: the search goes on to the parent folders, then to the configured brain or the repository. `VAULT_DIR` SHALL win as before.
 
 #### Scenario: A link that came with the project
 
@@ -107,6 +107,16 @@ The brain a link file (`.o2b-vault.json`) in or above the start folder names SHA
 - **WHEN** a command starts in it or below it
 - **THEN** the linked brain is used, without a further step
 
+#### Scenario: The name of the project
+
+- **GIVEN** a project whose link file names the brain in use and another project name, and a user who never linked it
+- **WHEN** a record, a topic, a scoped rule or a board asks which project the folder is
+- **THEN** the answer is the repository's name, or that of a folder above it that this machine linked
+
+### Requirement: A person is told of a link that is not used
+
+A person at a terminal, in Claude Code or in Codex SHALL be told once per link that is not followed, with the command that makes it. The text SHALL NOT reach the context of an agent.
+
 #### Scenario: The line for the person
 
 - **WHEN** a command with a terminal, or a session of Claude Code or Codex, starts for the first time in a project whose link is not followed
@@ -114,7 +124,7 @@ The brain a link file (`.o2b-vault.json`) in or above the start folder names SHA
 
 ### Requirement: A registration that is not up to date is named
 
-`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. `o2b doctor` SHALL name a host whose registration differs.
+`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. Where a host's file is compared as text, a hash of what was written SHALL tell the two apart. `o2b doctor` SHALL name a host whose registration differs, SHALL count one changed by hand as no fault, and SHALL load the adapters of the registered hosts alone.
 
 #### Scenario: A command of an earlier release
 
@@ -124,18 +134,23 @@ The brain a link file (`.o2b-vault.json`) in or above the start folder names SHA
 
 #### Scenario: A command changed by hand
 
-- **WHEN** the user has changed the registered command
-- **THEN** it is kept and named, and `--force` replaces it
+- **WHEN** the user has changed the registered command, taken it out, or added a hook of their own to our file
+- **THEN** the file is kept and named, the update exits 4, and `--force` replaces it
 
 ### Requirement: Reading a repository starts no program of its configuration
 
-A question to git about a folder SHALL start no program that the configuration of the repository names, and SHALL NOT ask its remote for missing objects.
+A question to git about a folder SHALL start no program that the configuration of the repository names, and SHALL NOT ask its remote for missing objects. Where a program cannot be turned off, because the key that names it cannot be repeated exactly, the reading SHALL be refused.
 
 #### Scenario: A repository that names programs
 
 - **GIVEN** a repository whose configuration names a file system monitor, hooks, a diff program, a filter and a signature program
 - **WHEN** its history, its activity and its unsaved changes are read
 - **THEN** the answers are right, and none of the programs runs
+
+#### Scenario: A name that cannot be repeated
+
+- **WHEN** the repository configures a content filter whose name holds an equals sign, a line separator or a byte that is no text
+- **THEN** the check for unsaved changes is refused with the key, and the program does not run
 
 #### Scenario: A clone without its file contents
 

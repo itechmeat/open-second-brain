@@ -169,10 +169,16 @@ describe("grok adapter - apply", () => {
     expect(existsSync(hooksPath())).toBe(false);
   });
 
-  test("re-apply refreshes a tampered hooks file", () => {
+  test("re-apply keeps a changed hooks file, and writes it again when forced", () => {
     apply();
     writeFileSync(hooksPath(), "{}\n");
-    apply();
+    expect(() => apply()).toThrow(hooksPath());
+    expect(readFileSync(hooksPath(), "utf8")).toBe("{}\n");
+    const e = env();
+    grokAdapter.apply(grokAdapter.plan(payload(), e), payload(), e, {
+      ...applyOpts(),
+      force: true,
+    });
     expect(readFileSync(hooksPath(), "utf8")).toBe(
       grokHooksJson(payload(), INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT),
     );

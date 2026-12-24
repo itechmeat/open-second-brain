@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { Writable } from "node:stream";
 
 import { MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
@@ -80,19 +81,53 @@ function hostAbsent(status: DetectResult["status"]): boolean {
   return status === "not-installed" || status === "unsupported-on-this-platform";
 }
 
+function payloadOf(env: InstallEnv): McpPayload {
+  return buildPayload({
+    vault: env.vault,
+    agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
+    timezone: env.env["VAULT_TIMEZONE"] ?? null,
+    origin: env.origin,
+    configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
+  });
+}
+
+/** Whether an update would leave the registration as it is because it was changed by hand. */
+function keptByHand(adapter: InstallAdapter, env: InstallEnv): boolean {
+  const silent = new Writable({ write: (_chunk, _encoding, done) => done() });
+  const opts: ApplyOpts = { dryRun: true, force: false, stdout: silent, stderr: silent };
+  try {
+    // A dry run writes nothing and refuses what a real one refuses.
+    adapter.apply({ target: adapter.target, steps: [], postNotes: [] }, payloadOf(env), env, opts);
+    return false;
+  } catch (exc) {
+    if (exc instanceof InstallError) return exc.kind === "user-modified-block";
+    throw exc;
+  }
+}
+
+/** A registration that is not the one this version writes. */
+export interface DriftedRegistration {
+  readonly target: string;
+  readonly reason: string;
+  /** Changed by hand, so an update keeps it. */
+  readonly byHand: boolean;
+}
+
 /**
  * Every host registered from `env.vault` whose registration drifted
- * ({@link registrationDrift}) and an update would write again.
+ * ({@link registrationDrift}): an update writes it again, or keeps it
+ * because the user changed it.
  */
 export function driftedRegistrations(
   registry: Registry,
   env: InstallEnv,
-): ReadonlyArray<{ readonly target: string; readonly reason: string }> {
+): ReadonlyArray<DriftedRegistration> {
   const { installs } = readManifest(env.vault);
   return registry.list().flatMap((adapter) => {
     if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
     const reason = registrationDrift(adapter, installs[adapter.target], env);
-    return reason === null ? [] : [{ target: adapter.target, reason }];
+    if (reason === null) return [];
+    return [{ target: adapter.target, reason, byHand: keptByHand(adapter, env) }];
   });
 }
 
@@ -115,13 +150,7 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
 
     let payload: McpPayload;
     try {
-      payload = buildPayload({
-        vault: env.vault,
-        agent_name: env.env["VAULT_AGENT_NAME"] ?? null,
-        timezone: env.env["VAULT_TIMEZONE"] ?? null,
-        origin: env.origin,
-        configPath: env.env["OPEN_SECOND_BRAIN_CONFIG"],
-      });
+      payload = payloadOf(env);
     } catch (exc) {
       results.push({
         target: adapter.target,

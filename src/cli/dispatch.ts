@@ -652,23 +652,33 @@ export function doctorExitCode(
 async function checkHostRegistrations(
   vault: string,
   configPath: string,
-): Promise<{ name: string; ok: false; message: string; fix: string } | null> {
+): Promise<{ name: string; ok: boolean; message: string; fix?: string } | null> {
   const { machineStatePath } = await import("../core/state/machine-state.ts");
   try {
     // Looked at first, so a machine with no registration loads no adapter.
     if (!existsSync(machineStatePath(vault, INSTALL_MANIFEST_REL))) return null;
-    const { buildInstallEnv, defaultRegistry, driftedRegistrations, ...install } = await (
-      await import("../core/install/index.ts")
-    )
-      .openInstall()
-      .groups("environment", "adapters", "update");
-    install.registerAllAdapters();
-    const loadInstallBlockSafe = await install.openInstallBlockReader();
+    const { openInstall } = await import("../core/install/index.ts");
+    const {
+      buildInstallEnv,
+      driftedRegistrations,
+      openInstallBlockReader,
+      registerRecordedAdapters,
+    } = await openInstall().groups("environment", "update");
+    const loadInstallBlockSafe = await openInstallBlockReader();
     const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
-    const drifted = driftedRegistrations(defaultRegistry, env);
-    if (drifted.length === 0) return null;
-    const message = drifted.map((d) => `${d.target}: ${d.reason}`).join("; ");
-    return { name: "host_registrations", ok: false, message, fix: "o2b update" };
+    const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
+    if (found.length === 0) return null;
+    const message = found
+      .map(({ target, reason, byHand }) =>
+        byHand
+          ? `${target}: changed by hand, so \`o2b update\` keeps it (--force writes it again)`
+          : `${target}: ${reason}`,
+      )
+      .join("; ");
+    const name = "host_registrations";
+    // What the user changed and keeps is no fault.
+    if (found.every(({ byHand }) => byHand)) return { name, ok: true, message };
+    return { name, ok: false, message, fix: "o2b update" };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
     return null;

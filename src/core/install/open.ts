@@ -117,11 +117,11 @@ export interface InstallLaunchersGroup
       | "within"
     > {}
 
-/** The update group: the update of the installed targets. */
-export interface InstallUpdateGroup extends Pick<
-  typeof import("./update.ts"),
-  "driftedRegistrations" | "runUpdate"
-> {}
+/** The update group: the update of the installed targets, and which of them it would find changed. */
+export interface InstallUpdateGroup
+  extends
+    Pick<typeof import("./adapters/recorded.ts"), "registerRecordedAdapters">,
+    Pick<typeof import("./update.ts"), "driftedRegistrations" | "runUpdate"> {}
 
 /** The brain group: the creation of a brain in a vault, or in a store without one. */
 export interface InstallBrainGroup extends Pick<typeof import("./init.ts"), "bootstrapBrain"> {}
@@ -354,8 +354,12 @@ export function openInstall(): InstallHandle {
       };
     },
     async update(): Promise<InstallUpdateGroup> {
-      const update = await import("./update.ts");
+      const [recorded, update] = await Promise.all([
+        import("./adapters/recorded.ts"),
+        import("./update.ts"),
+      ]);
       return {
+        registerRecordedAdapters: recorded.registerRecordedAdapters,
         driftedRegistrations: update.driftedRegistrations,
         runUpdate: update.runUpdate,
       };

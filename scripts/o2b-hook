@@ -96,7 +96,11 @@ O2B_BUN_FLAGS=(--no-install --config=/dev/null --env-file=/dev/null --tsconfig-o
 # Bun fetches no package on its own here. One file stat when the tree is
 # there; when it is not, one install that every hook of the session waits for,
 # no longer than a host gives a hook (src/core/maintenance/dependency-tree.ts).
-# A root inside a node_modules folder is a package manager's own install.
+# The hooks that load no package never wait (PACKAGE_FREE_HOOKS there). A root
+# inside a node_modules folder is a package manager's own install.
+case "$HOOK_NAME" in
+  post-write-reminder | pretool-host-backup | pulse-gate) O2B_SKIP_DEP_BOOTSTRAP=1 ;;
+esac
 if [[ ! -f "${ROOT}/node_modules/proper-lockfile/package.json" && "$ROOT" != */node_modules/* \
   && -z ${O2B_SKIP_DEP_BOOTSTRAP:-} && -f "${ROOT}/src/cli/deps-bootstrap.ts" ]]; then
   bun run "${O2B_BUN_FLAGS[@]}" "${ROOT}/src/cli/deps-bootstrap.ts" --wait-for-hook "$HOOK_NAME" </dev/null 1>&2 \

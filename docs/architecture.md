@@ -241,8 +241,10 @@ directory "/dev/null"`. It changes nothing; Bun 1.4.3 no longer prints it.
 The folder can still choose among the brains of this machine, but only when
 its user linked it here: a `.o2b-vault.json` is followed when the
 `projects.json` beside the configuration file holds the same link, which
-`o2b brain project link` records. Any other pointer counts as absent, and
-the person is told once, with the command that links it, on a terminal or
+`o2b brain project link` records. Any other pointer counts as absent, also
+for the name of the project. That includes one that git carried into a
+second clone or into a worktree outside the linked folder. The person is
+told once, with the command that links it, on a terminal or
 through the message Claude Code and Codex show to their user and not to the
 model.
 
