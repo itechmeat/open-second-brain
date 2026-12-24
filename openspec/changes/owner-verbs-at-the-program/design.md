@@ -54,11 +54,17 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 
 | Words | Operands |
 | --- | --- |
-| `view accept` | |
+| `view accept` | only with `--apply`; without it the command is a preview |
 | `brain rules classify` | |
 | `brain repair undo`, `brain repair withdraw` | |
 | `brain pulse` with `answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt`, `move` | |
-| `brain settings set`, `brain settings unset` | a name of `OWNER_SETTINGS`, with or without `brain.`, trimmed |
+| `brain settings set`, `brain settings unset` | a name of `OPERATOR_ONLY_SETTINGS` or of the `integrity` block, with or without `brain.`, trimmed |
+
+`OPERATOR_ONLY_SETTINGS` is the one list of the settings that hold a safety or privacy boundary. `brain_settings` refuses an agent's write of them, and the mark on the store's own settings is taken from the list. It stands beside the table because the router and the hook load that file already. `OWNER_SETTINGS`, the four of which the fold ignores an agent's record too, is part of it; what the fold does with the others does not change.
+
+**Forms that write nothing.** A call that cannot write needs no proof, in the program and in the hook. An entry says so for its command: `writesWith` names the flag without which it is a preview, and `dryRun` is set only where the handler heeds the flag. `brain repair undo` does; `brain repair withdraw` and `brain rules classify` accept `--dry-run` and write all the same, and the rest do not know it, so all of these are refused with it. `--help` passes everywhere: no handler knows it as a flag, so none writes. Both flags count only before a `--` and not behind another flag, whose value they might be.
+
+**A verb nobody entered.** A test reads the sources of the commands and finds each place that gives a write the owner's authority. Each must be named with a command of the table, or stand on a list of exceptions with its reason: an agent records the owner's words with it by contract (`topic record --as-human`), it says which machine does the work (`brain set-primary`, `view writer --here`, `dream owner --here`), it is an everyday command (`topic create`, the board of tasks), or it is part of setting up or migrating a store. The ordinary writes of a command, a pin or `brain feedback --force-confirmed`, take their authority from the channel; they are named there as out of its sight.
 
 One function answers which entry a list of words runs. The program calls it with the arguments it was started with, the hook with the words of a segment. `brain bank-import` with the operand `--trusted-restore` is one more line. The text of the refusal and of the hook's reason is made from the table.
 
@@ -69,6 +75,7 @@ The router asks after its help arms and before it loads the handler. Every way i
 - `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
 - `operand`: a test for a word behind the command, when the words alone do not decide. `brain bank-import` is the owner's only with the operand `--trusted-restore`, and a command that takes a right by a flag is written the same way. The flag's word goes into the list of operands of the contract test, which fails without it.
+- `writesWith`, `dryRun`: the forms that write nothing, as above. `--trusted-restore` could be `writesWith` of `brain bank-import` only if the command wrote nothing without it; it is an `operand`.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
 
 The check, the hook, the reason it gives, the statement and the contract tests then hold for it. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
@@ -98,7 +105,7 @@ This is asked only when rules 1 and 2 of D1 did not answer.
 - A computed word is no word of the verb. The readings of what a word may become, and the evidence gathered for them, go away.
 - The bridge's write in a subagent: `tool-call` and `brain_pulse` written out. A computed `op` beside them is still refused.
 - An address of the page's write routes, unchanged.
-- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches, records or sends text (`echo`, `grep`, `git commit`, `gh pr create`, the shell bridge) passes. The words are rare enough that a false refusal needs a text about this very flag.
+- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches, records or sends text (`echo`, `grep`, `jq`, a printing `sed -n` or `awk`, `git commit`, `git push`, `gh pr create`, the shell bridge) passes, when the whole command is made of such parts. Beside any other command the statement is refused, wherever it stands: telling which part reads it would take a second reader of the shell's language. The words are rare enough that a false refusal needs a text about this very flag.
 
 A command past the work bound is still refused.
 
@@ -114,11 +121,11 @@ The refusal does not name the flag. An agent reads it at the moment it wants the
 
 **Why an agent that reads the help is still held.** It learns what the flag says: "the owner makes this call". Three things stand against its use. The hook refuses every command that holds the flag beside the product, whatever wraps it, and that rule reads text, so computed words do not help. The help, the skill and the server's instructions say in the same sentence that only the owner types it. And what remains is no mistake any more: an agent that builds the flag from pieces, or takes it from a file, writes a false statement knowingly. This change is made for the first kind of failure and names the second as open.
 
-**A command handed to the owner must work.** Refusals of the board, the doctor, the render report and the session's summary print a command for the owner. Each now ends in `--as-owner`, or holds it before `--`, since the owner may type it at a terminal or behind the prefix of a session, and the program cannot know which. The tables of the skill and of `docs/mcp.md` do the same.
+**A command handed to the owner must work.** Refusals of the board, the doctor, the render report and the session's summary print a command for the owner. Each that writes now ends in `--as-owner`, or holds it before `--`, since the owner may type it at a terminal or behind the prefix of a session, and the program cannot know which. The tables of the skill and of `docs/mcp.md` do the same.
 
 ### D7. Nothing slower
 
-The table goes into a file that the router and the hook load today. The check goes into `src/cli/helpers.ts`, which the router loads already, together with every module the check asks. It does not go into `src/cli/argparse.ts`, which the light arms of the entry load without the router. No command and no hook gains a file. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
+The table goes into a file that the router and the hook load today. The check goes into `src/cli/helpers.ts`, which the router loads already, together with every module the check asks. It does not go into `src/cli/argparse.ts`, which the light arms of the entry load without the router. No command and no hook gains a file, with one exception by intent: `o2b view --help` prints the help of the command, where it printed a link, and loads 240 files for it (9 before), about 80 ms where it took 14. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
 
 ## Routes, before and after
 
@@ -154,7 +161,7 @@ Two rows get easier. An older copy called with computed words loses the hook's g
 | A single remote command with no terminal | Runs | Add `--as-owner`, or ask ssh for a terminal |
 | A script or timer with no terminal | Runs | Add `--as-owner` once |
 | A terminal that inherited an agent's names | Runs | Add `--as-owner` |
-| A terminal on Windows that gives programs pipes | Runs | Add `--as-owner` |
+| A terminal on Windows that gives programs pipes (some windows of Git Bash; not tested) | Runs | Add `--as-owner` |
 
 ## Alternatives
 

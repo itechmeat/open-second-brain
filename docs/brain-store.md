@@ -2514,7 +2514,7 @@ tree may be the only other copy of what that shard holds; fix the shard
 read only in part (a record whose blob has not arrived) is the case
 `--force` goes past.
 The setting is shared by every machine of the store,
-and only you set it:
+and only you set it, at your terminal, or elsewhere with `--as-owner`:
 
 <!-- doc-test: scenario=migration machine=laptop exit=0 expect="migration.silent_device_days" -->
 ```sh
@@ -2974,7 +2974,8 @@ still on disk (the store is the truth there):
   apply and nothing is written until every shard reads again. Where that archive is gone (or the
   tree was removed on another machine), the built-in folder names apply
   until you set the map yourself:
-  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`.
+  `o2b brain settings set vault_map.document "$(cat _vault-map.yaml)"`
+  (outside your own terminal with `--as-owner`).
 - **Consumed and archived signals.** A signal page's state on a legacy
   machine is its folder. A page that sits in `Brain/inbox/processed/` or
   `Brain/inbox/archived/` with no state of its own (moved there by hand)

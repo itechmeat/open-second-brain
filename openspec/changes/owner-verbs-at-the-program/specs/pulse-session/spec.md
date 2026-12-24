@@ -4,7 +4,7 @@
 
 ### Requirement: The hook leaves computed words to the program and refuses the statement
 
-The hook SHALL let a command pass whose words of a verb are computed by the shell, since the program checks the call (`owner-verbs`). It SHALL deny every entry of the table of owner's verbs that is written out, and a command whose text names the program and `--as-owner`, the body of a here-document that is certain to be data left out. A command that only prints, searches or records text SHALL pass.
+The hook SHALL let a command pass whose words of a verb are computed by the shell, since the program checks the call (`owner-verbs`). It SHALL deny every entry of the table of owner's verbs that is written out, and a command whose text names the program and `--as-owner`, the body of a here-document that is certain to be data left out. A command made only of parts that print, search, record or send text SHALL pass, and so SHALL a form of a verb that writes nothing.
 
 #### Scenario: The statement of the owner
 - **WHEN** the hook receives a `Bash` call whose command is `run() { o2b "$@"; }; run brain pulse done 5 --as-owner`

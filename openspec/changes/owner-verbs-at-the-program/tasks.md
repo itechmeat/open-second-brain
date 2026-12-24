@@ -6,7 +6,7 @@ One pull request.
 
 1. Failing test first, through the program and the hook as they are started.
 2. No test runs a verb against the machine's real brain. A test of a refusal uses a brain that is not scratch by D4: a folder outside the temporary ones, without the mark, removed at the end.
-3. No command and no hook loads another file. The pins stay as they are or fall.
+3. No command and no hook loads another file, `o2b view --help` excepted (D7). The pins stay as they are or fall.
 4. No existing test of a refusal is weakened. A test that expects a refusal of a computed word is replaced by one that shows the program refusing the same call.
 
 ## 1. The table (D3)
@@ -14,6 +14,10 @@ One pull request.
 - [x] 1.1 Failing first: the function over the table answers every entry, every spelling of the owner's settings, flags among the operands, and nothing for the reading subcommands.
 - [x] 1.2 `OWNER_VERBS` and its reader in `src/core/store/constants.ts`; `hooks/lib/detect.ts` takes its places and words from it.
 - [x] 1.3 A test that reads the subcommands of the board from its help and holds them against the table.
+
+- [x] 1.4 One list of the settings only the operator sets, read by `brain_settings`, by the store's own settings and by the table; a test holds the three together.
+- [x] 1.5 A census of the places under `src/cli` that give a write the owner's authority: each is in the table or an exception with its reason.
+- [x] 1.6 The forms that write nothing, each run against its handler with the store compared; `--dry-run` refused where the command does not heed it.
 
 ## 2. The program (D1, D2, D4, D6)
 

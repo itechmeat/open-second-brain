@@ -36,6 +36,44 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 - **WHEN** an agent runs `o2b brain pulse list` or `o2b brain settings set` of a setting that is not the owner's
 - **THEN** it runs as before
 
+### Requirement: The settings that hold a boundary are the owner's to set
+
+`o2b brain settings set` and `unset` of every setting that `brain_settings` refuses with `operator_only_setting` SHALL be owner's verbs. The tool and the command SHALL read these settings from one list.
+
+#### Scenario: The settings of the list
+
+- **WHEN** an agent's shell with no terminal sets or unsets every field of the `integrity` block, `notes.read_paths`, `vault.ignore_paths`, `vault.include_paths`, `write_binding.path_prefixes`, `sessions.ignore_patterns`, `sessions.stateless_patterns`, `sessions.ignore_message_patterns`, `guardrails.promotion_min_signals`, `guardrails.promotion_min_distinct_agents`, `guardrails.promotion_min_age_days`, `guardrails.instruction_file_max_lines`, `guardrails.untrusted_source_delimiting`, `guardrails.provenance_trust_ordering`, `guardrails.owner_scoped_facts`, `decision_model.enabled`, `permissions.document`, `vault_map.document`, `topics.new_min_records`, `topics.new_min_sessions`, `topics.new_min_notes`, `topics.new_min_note_sessions`, `topics.new_min_note_days`, `topics.quiet_days`, `migration.silent_device_days`, `pulse.project_order`, `pulse.project_names`, `repairs.off` or `rules.strike_limit`
+- **THEN** the program exits 1 with reason `owner-only`, and the setting is unchanged
+
+#### Scenario: The command the tool's refusal names
+
+- **WHEN** `brain_settings` refuses an agent's set of `notes.read_paths`, and the agent runs the command the refusal names, without the statement
+- **THEN** the program exits 1 with reason `owner-only`, the setting is unchanged, and the hook denies the call where it is written out
+
+#### Scenario: A later field of a guarded block
+
+- **WHEN** the block `integrity` gains a field
+- **THEN** setting it is an owner's verb without another entry
+
+### Requirement: A form that writes nothing needs no proof
+
+`--help`, `o2b view accept` without `--apply`, and `o2b brain repair undo --dry-run` SHALL run for every caller, and the hook SHALL let them pass. `--dry-run` SHALL change nothing for a command that does not heed it.
+
+#### Scenario: A preview
+
+- **WHEN** an agent runs `o2b view accept about-me.md` or `o2b brain repair undo --rule x --dry-run`
+- **THEN** it prints what the change would do, and the store is unchanged
+
+#### Scenario: A dry run the command does not heed
+
+- **WHEN** an agent runs `o2b brain rules classify x --dry-run` or `o2b brain repair withdraw x --dry-run`
+- **THEN** it is refused `owner-only`
+
+#### Scenario: The word as a value
+
+- **WHEN** a call is `o2b brain pulse done 5 --note --help` or `o2b brain pulse name web -- --help`
+- **THEN** the word is no request for help, and the call is refused
+
 ### Requirement: A refused call says what to do instead
 
 Every other call SHALL exit 1 with reason `owner-only` and write nothing. The refusal SHALL name what an agent does instead and the help that says how the owner runs the command without a terminal, and SHALL NOT name the flag itself.
@@ -47,7 +85,7 @@ Every other call SHALL exit 1 with reason `owner-only` and write nothing. The re
 
 ### Requirement: A command handed to the owner runs where the owner types it
 
-Every command of the owner that the product prints for a person to type, in a refusal, a report, an instruction or the documentation of a table an agent reads, SHALL hold `--as-owner` before any `--`.
+Every owner's verb that the product prints for a person to type, in a refusal, a report, an instruction or the documentation of a table an agent reads, SHALL hold `--as-owner` before any `--`.
 
 #### Scenario: A notice only the owner ends
 
@@ -120,6 +158,11 @@ The program and the pre-tool hook SHALL take the owner's verbs from one table an
 
 - **WHEN** each entry of the table is run through the program with no terminal and no statement, and given to the hook written out
 - **THEN** both refuse it, and the store is unchanged
+
+#### Scenario: A command nobody entered
+
+- **WHEN** a command under `src/cli` begins to give a write the owner's authority, itself or through a function of the core that does
+- **THEN** a test fails until the command is in the table or on the list of exceptions with its reason
 
 #### Scenario: Every way into the program
 

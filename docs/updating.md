@@ -7,8 +7,8 @@ the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
 Some commands named here are the owner's alone, `o2b brain repair undo` and
-`withdraw`, `o2b brain rules classify` and `o2b brain settings set
-repairs.off` among them. They run at your terminal as they stand. In a
+`withdraw`, `o2b brain rules classify` and `o2b brain settings set` of
+`repairs.off` or `migration.silent_device_days` among them. They run at your terminal as they stand. In a
 script, or behind the shell prefix of an agent's session, add `--as-owner`
 ([the owner's commands](cli-reference.md#the-owners-commands)).
 

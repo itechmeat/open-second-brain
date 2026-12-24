@@ -789,11 +789,23 @@ and which no agent may write:
 
 - `o2b brain pulse` with `answer`, `done`, `withdraw`, `reopen`,
   `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`,
-- `o2b brain settings set` and `unset` of `pulse.project_names`,
-  `pulse.project_order`, `repairs.off` and `rules.strike_limit`,
-- `o2b view accept`,
+- `o2b brain settings set` and `unset` of a setting that holds a safety or
+  privacy boundary: every `integrity` setting, `notes.read_paths`,
+  `vault.ignore_paths` and `vault.include_paths`,
+  `write_binding.path_prefixes`, the three `sessions` capture patterns, the
+  promotion thresholds, the instruction-file ceiling and the trust and
+  owner-scope toggles of `guardrails`, `decision_model.enabled`,
+  `permissions.document`, `vault_map.document`, the six `topics` settings,
+  `migration.silent_device_days`, `pulse.project_names`,
+  `pulse.project_order`, `repairs.off` and `rules.strike_limit`
+  (`o2b brain settings --help` lists them by name),
+- `o2b view accept` with `--apply`,
 - `o2b brain rules classify`,
 - `o2b brain repair undo` and `withdraw`.
+
+A form that writes nothing asks for nothing: `--help`, `o2b view accept`
+without `--apply`, and `o2b brain repair undo --dry-run`. The other
+commands know no `--dry-run`, or do not heed it, and are refused with it.
 
 Each runs only when something shows that the owner makes the call:
 
@@ -801,6 +813,9 @@ Each runs only when something shows that the owner makes the call:
    One of its three streams is a terminal there. A shell that an agent's
    program opened, which it marks in the environment, does not count as
    the owner's even at a terminal: there the owner adds the flag of 2.
+   A window of Git Bash on Windows that gives programs pipes in place of
+   a console would not count as a terminal either, and would need the
+   flag; this is known from how such windows work and is untested.
 2. **Without a terminal the owner adds `--as-owner`**, before a `--` when
    the command has one. That is a script or a timer of the owner's, and a
    command the owner types behind the shell prefix of an agent's session
