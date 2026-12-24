@@ -393,6 +393,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "fileAgeMs",
       "msToWholeDays",
       "APP_DIR_NAME",
+      "bunStartFlags",
       "cacheBaseDir",
       "configBaseDir",
       "dataBaseDir",

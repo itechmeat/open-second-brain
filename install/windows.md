@@ -69,7 +69,7 @@ carries the host.
 
 - **Hermes Agent** - install the plugin as in [`hermes.md`](hermes.md). On
   Windows the memory provider starts the MCP bridge as
-  `bun run <plugin>\src\cli\main.ts mcp`, without a console window, and reads
+  `bun run <flags> <plugin>\src\cli\main.ts mcp`, without a console window, and reads
   the config from `%LOCALAPPDATA%\open-second-brain\config.yaml`.
 - **Claude Code** (`claude.exe`) - install the plugin as in
   [`claudecode.md`](claudecode.md). Claude Code starts the plugin's MCP

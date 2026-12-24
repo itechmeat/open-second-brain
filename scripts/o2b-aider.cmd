@@ -40,5 +40,9 @@ if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
     popd
   )
 )
-"%O2B_BUN%" run "%O2B_ROOT%\src\cli\main.ts" aider wrap %*
+rem Bun would read .env, bunfig.toml, tsconfig.json and .npmrc from the folder
+rem it starts in, the project that is open. An empty file stands in for each;
+rem _bun-precheck.sh says more.
+set "O2B_NONE=%~dp0_empty-settings"
+"%O2B_BUN%" run --no-install "--config=%O2B_NONE%" "--env-file=%O2B_NONE%" "--tsconfig-override=%O2B_NONE%" "%O2B_ROOT%\src\cli\main.ts" aider wrap %*
 exit /b %ERRORLEVEL%

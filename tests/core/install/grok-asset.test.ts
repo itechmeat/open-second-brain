@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../../../src/core/brain/policy/blocks/install.ts";
 import { grokHooksJson, grokMcpServers } from "../../../src/core/install/grok-asset.ts";
+import { bunStartFlags } from "../../../src/core/paths/index.ts";
 import type { McpPayload } from "../../../src/core/install/types.ts";
 
 const PAYLOAD: McpPayload = {
@@ -32,6 +33,7 @@ describe("grokMcpServers", () => {
     expect(full.command).toBe(process.execPath);
     expect(full.args).toEqual([
       "run",
+      ...bunStartFlags(join(import.meta.dir, "..", "..", ".."), process.platform),
       expect.stringContaining(join("src", "cli", "main.ts")),
       "mcp",
       "--vault",

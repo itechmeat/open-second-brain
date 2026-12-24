@@ -5223,6 +5223,296 @@ function privateRegionTexts(text) {
     return [];
   return privateRegionSpans(text).map((span) => text.slice(span.start, span.end));
 }
+function matchAt(re, text, at) {
+  re.lastIndex = at;
+  return re.exec(text);
+}
+function quoteAt(text, at) {
+  const match = matchAt(ESCAPED_QUOTE_RE, text, at);
+  return match === null ? null : { quote: match[2], escapes: match[1].length, start: at + match[0].length };
+}
+function backslashesBefore(text, at, from) {
+  let count = 0;
+  while (at - count > from && text[at - count - 1] === "\\")
+    count += 1;
+  return count;
+}
+function quoteClose(text, open, limit) {
+  for (let at = open.start;at < limit; at += 1) {
+    const char = text[at];
+    if (char === `
+` || char === "\r")
+      return -1;
+    if (char !== open.quote)
+      continue;
+    const slashes = backslashesBefore(text, at, open.start);
+    if (slashes % (2 * (open.escapes + 1)) === open.escapes)
+      return at - open.escapes;
+  }
+  return -1;
+}
+function quoteBefore(text, at) {
+  let start = at;
+  while (start > 0 && at - start < 64 && identifierCode(text.charCodeAt(start - 1)))
+    start -= 1;
+  const quote = text[start - 1];
+  if (quote !== '"' && quote !== "'" && quote !== "`")
+    return null;
+  return { quote, escapes: backslashesBefore(text, start - 1, Math.max(0, start - 16)), start };
+}
+function cookieStartsAt(text, at, limit) {
+  const window = text.slice(at, Math.min(limit, at + COOKIE_WINDOW));
+  const line = window.search(/[\r\n]/);
+  return COOKIE_PAIR_RE.test(line === -1 ? window : window.slice(0, line));
+}
+function bareCookieEnd(text, from, word) {
+  let at = from;
+  while (at < text.length) {
+    const char = text[at];
+    if (char === `
+` || char === "\r")
+      return at;
+    if (word && (char === " " || char === "\t"))
+      return at;
+    if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r"))
+      return at;
+    const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
+    if (pair !== null) {
+      at += pair[0].length;
+      continue;
+    }
+    const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;
+    if (open === null) {
+      at += 1;
+      continue;
+    }
+    const close = at > from && text[at - 1] === "=" ? quoteClose(text, open, text.length) : -1;
+    if (close !== -1)
+      at = close + open.escapes + 1;
+    else if (/^(?:$|[\s,:)\]}>|&\\])/.test(text.slice(open.start, open.start + 1)) || text[open.start] === ";" && matchAt(NEXT_COOKIE_PAIR_RE, text, open.start) === null) {
+      return at;
+    } else
+      at = open.start;
+  }
+  return at;
+}
+
+class Rewriter {
+  text;
+  parts = [];
+  kept = 0;
+  constructor(text) {
+    this.text = text;
+  }
+  hide(from, to, by) {
+    this.parts.push(this.text.slice(this.kept, from), by);
+    this.kept = to;
+  }
+  done() {
+    return this.parts.join("") + this.text.slice(this.kept);
+  }
+}
+function hideQuoted(text, out, open, from) {
+  const close = quoteClose(text, open, text.length);
+  if (close === -1) {
+    const end = lineEnd(text, from);
+    out.hide(from, end, PLACEHOLDER);
+    return end;
+  }
+  let after = close + open.escapes + 1;
+  if (open.escapes === 0 && open.quote !== "`") {
+    while (after < text.length && /["'$\\A-Za-z0-9_%{-]/.test(text[after])) {
+      const char = text[after];
+      if (char === "\\" && /^(?:$|[\r\n])/.test(text.slice(after + 1, after + 2)))
+        break;
+      if (char === '"' || char === "'") {
+        const next = quoteClose(text, { quote: char, escapes: 0, start: after + 1 }, text.length);
+        if (next === -1)
+          break;
+        after = next + 1;
+      } else
+        after += char === "\\" ? 2 : 1;
+    }
+  }
+  out.hide(from, after, `${PLACEHOLDER}${"\\".repeat(open.escapes)}${open.quote}`);
+  return after;
+}
+function hideCookieArray(text, out, from) {
+  let at = from;
+  for (;; ) {
+    at += matchAt(/\s{0,256}/y, text, at)?.[0].length ?? 0;
+    const open = quoteAt(text, at);
+    if (open === null)
+      return at;
+    if (cookieStartsAt(text, open.start, text.length)) {
+      at = hideQuoted(text, out, open, open.start);
+    } else {
+      const close = quoteClose(text, open, text.length);
+      if (close === -1)
+        return open.start;
+      at = close + open.escapes + 1;
+    }
+    const comma = matchAt(/\s{0,256},/y, text, at);
+    if (comma === null)
+      return at;
+    at += comma[0].length;
+  }
+}
+function hideCookieList(text, out, from) {
+  let depth = 1;
+  let at = from;
+  while (depth > 0) {
+    COOKIE_LIST_TOKEN_RE.lastIndex = at;
+    const token = COOKIE_LIST_TOKEN_RE.exec(text);
+    if (token === null)
+      return at;
+    at = token.index + token[0].length;
+    const word = token[0];
+    if (word === "[" || word === "{")
+      depth += 1;
+    else if (word === "]" || word === "}")
+      depth -= 1;
+    else {
+      const key = word === "value" ? null : quoteAt(text, token.index);
+      if (key !== null) {
+        const close = quoteClose(text, key, text.length);
+        if (close === -1)
+          return at;
+        at = close + key.escapes + 1;
+        if (text.slice(key.start, close) !== "value")
+          continue;
+      }
+      const sign = matchAt(/\s{0,256}:\s{0,256}/y, text, at);
+      if (sign === null)
+        continue;
+      at += sign[0].length;
+      const value = quoteAt(text, at);
+      if (value !== null) {
+        const empty = quoteClose(text, value, value.start + value.escapes + 1) === value.start;
+        at = empty ? value.start + value.escapes + 1 : hideQuoted(text, out, value, value.start);
+        continue;
+      }
+      const number = matchAt(/-?\d[\w.+-]{0,64}/y, text, at);
+      if (number === null)
+        continue;
+      const quote = key === null ? '"' : `${"\\".repeat(key.escapes)}${key.quote}`;
+      out.hide(at, at + number[0].length, `${quote}${PLACEHOLDER}${quote}`);
+      at += number[0].length;
+    }
+  }
+  return at;
+}
+function hideCookieHeader(text, out, word, from) {
+  const closing = quoteAt(text, from);
+  const sign = matchAt(closing === null ? COOKIE_SIGN_RE : COOKIE_KEY_SIGN_RE, text, closing === null ? from : closing.start);
+  if (sign === null)
+    return from;
+  let at = sign.index + sign[0].length;
+  const around = closing === null ? quoteBefore(text, word) : null;
+  if (around !== null) {
+    return cookieStartsAt(text, at, text.length) ? hideQuoted(text, out, around, at) : from;
+  }
+  if (sign[1] === ",")
+    at += matchAt(COOKIE_ENTRY_VALUE_RE, text, at)?.[0].length ?? 0;
+  if (text[at] === "[")
+    return hideCookieArray(text, out, at + 1);
+  const open = quoteAt(text, at);
+  if (open !== null) {
+    return cookieStartsAt(text, open.start, text.length) ? hideQuoted(text, out, open, open.start) : from;
+  }
+  if (sign[1] === "," || !cookieStartsAt(text, at, text.length))
+    return from;
+  const start = text.slice(at, at + COOKIE_WINDOW);
+  if (sign[0] === ":" && /^[^=]*\[/.test(start))
+    return from;
+  if (sign[1] !== ":" && /^[^=]*==/.test(start))
+    return from;
+  const end = bareCookieEnd(text, at, false);
+  const quote = sign[1] === ":" && end === lineEnd(text, at) ? '"' : "";
+  out.hide(at, end, `${quote}${PLACEHOLDER}${quote}`);
+  return end;
+}
+function redactCookieHeaders(text) {
+  const out = new Rewriter(text);
+  COOKIE_WORD_RE.lastIndex = 0;
+  for (;; ) {
+    const word = COOKIE_WORD_RE.exec(text);
+    if (word === null)
+      return out.done();
+    const from = word.index + word[0].length;
+    if (word[1] === undefined) {
+      COOKIE_WORD_RE.lastIndex = hideCookieHeader(text, out, word.index, from);
+      continue;
+    }
+    const list = matchAt(COOKIE_LIST_HEAD_RE, text, from);
+    if (list !== null)
+      COOKIE_WORD_RE.lastIndex = hideCookieList(text, out, from + list[0].length);
+  }
+}
+function redactCookieValuesFirst(text) {
+  const out = new Rewriter(text);
+  COOKIE_VALUE_FIRST_RE.lastIndex = 0;
+  for (;; ) {
+    const head = COOKIE_VALUE_FIRST_RE.exec(text);
+    if (head === null)
+      return out.done();
+    const start = head.index + head[0].length;
+    const open = { quote: head[1].at(-1), escapes: head[1].length - 1, start };
+    const close = quoteClose(text, open, text.length);
+    if (close === -1 || matchAt(COOKIE_NAME_AFTER_RE, text, close) === null)
+      continue;
+    if (!cookieStartsAt(text, start, close))
+      continue;
+    out.hide(start, close, PLACEHOLDER);
+    COOKIE_VALUE_FIRST_RE.lastIndex = close;
+  }
+}
+function commandGoesOn(text, at) {
+  return /[\\^`,][ \t]{0,64}$/.test(text.slice(Math.max(0, at - 66), at));
+}
+function redactCookieFlags(text) {
+  const out = new Rewriter(text);
+  let curl = false;
+  COOKIE_FLAG_RE.lastIndex = 0;
+  for (;; ) {
+    const match = COOKIE_FLAG_RE.exec(text);
+    if (match === null)
+      return out.done();
+    if (match[1] !== undefined)
+      curl = true;
+    else if (match[2] !== undefined)
+      curl &&= commandGoesOn(text, match.index);
+    else if (curl || match[3] !== undefined) {
+      const from = match.index + match[0].length;
+      const sign = matchAt(COOKIE_FLAG_SIGN_RE, text, from);
+      let at = from + (sign?.[0].length ?? 0);
+      if (sign === null && matchAt(GLUED_COOKIE_RE, text, at) === null)
+        continue;
+      if (text[at] === "$" && quoteAt(text, at + 1) !== null)
+        at += 1;
+      const open = quoteAt(text, at);
+      const end = open === null ? bareCookieEnd(text, at, true) : quoteClose(text, open, Math.min(text.length, open.start + QUOTED_VALUE_MAX));
+      const stop = end === -1 ? Math.min(lineEnd(text, at), at + QUOTED_VALUE_MAX) : end;
+      if (!text.slice(at, stop).includes("="))
+        continue;
+      if (open !== null)
+        at = hideQuoted(text, out, open, open.start);
+      else {
+        out.hide(at, end, PLACEHOLDER);
+        at = end;
+      }
+      COOKIE_FLAG_RE.lastIndex = at;
+    }
+  }
+}
+function redactCookies(text) {
+  if (!/cookie|\bcurl\b/i.test(text))
+    return text;
+  return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+}
+function isCookieValue(name, value) {
+  return typeof name === "string" && COOKIE_NAME_RE.test(name) && typeof value === "string" && cookieStartsAt(value, 0, value.length);
+}
 function lineBreaksOf(span) {
   return span.match(/\r\n|\n|\r/g)?.join("") ?? "";
 }
@@ -5324,6 +5614,7 @@ function scanRawOutput(text, opts = {}) {
     out = redactUrlCredentials(out);
   out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
+  out = redactCookies(out);
   out = quoteRedactedFrontmatter(out);
   return { text: out, truncated };
 }
@@ -5430,7 +5721,18 @@ function siblingPairDeclaresSecret(item) {
   if (!isPlainContainer(item))
     return false;
   const record = item;
-  return "value" in record && isSecretKeyName(record["name"]);
+  if (!("value" in record))
+    return false;
+  return isSecretKeyName(record["name"]) || isCookieValue(record["name"] ?? record["key"], record["value"]);
+}
+function argvValueOfCookieFlag(flag, item) {
+  if (typeof flag !== "string" || typeof item !== "string")
+    return false;
+  const match = COOKIE_FLAG_ITEM_RE.exec(flag);
+  return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
+}
+function isCookieEntry(item) {
+  return typeof item === "object" && item !== null && isPlainContainer(item) && "name" in item && "value" in item && item.value !== "" && item.value !== PLACEHOLDER;
 }
 function redactStructured(input, opts = {}) {
   let redacted = false;
@@ -5440,6 +5742,20 @@ function redactStructured(input, opts = {}) {
     if (secretIdentifiers.size < MAX_REPORTED_IDENTIFIERS)
       secretIdentifiers.add(location);
   };
+  const cookiesHidden = (key, child) => {
+    if (!Array.isArray(child))
+      return child;
+    const entries = key.toLowerCase() === "cookies";
+    if (!entries && !COOKIE_NAME_RE.test(key))
+      return child;
+    return child.map((item) => {
+      const hide = entries ? isCookieEntry(item) : isCookieValue(key, item);
+      if (!hide)
+        return item;
+      redacted = true;
+      return entries ? { ...item, value: PLACEHOLDER } : PLACEHOLDER;
+    });
+  };
   const walkEntries = (source, location, secretKey) => {
     const out = {};
     let index = 0;
@@ -5447,7 +5763,7 @@ function redactStructured(input, opts = {}) {
       if (keyNameCarriesSecret(key))
         record(`${location === "" ? "" : location}#${index}`);
       const childLocation = location === "" ? key : `${location}.${key}`;
-      out[key] = walk(child, childLocation, secretKey(key), isIdentifierKeyName(key));
+      out[key] = walk(cookiesHidden(key, child), childLocation, secretKey(key, child), isIdentifierKeyName(key));
       index += 1;
     }
     return out;
@@ -5481,7 +5797,7 @@ function redactStructured(input, opts = {}) {
       let valueTaken = false;
       return value.map((item, index) => {
         const itemLocation = `${location}[${index}]`;
-        const isValue = index > 0 && !valueTaken && argvValueOfSecretFlag(value[index - 1], item);
+        const isValue = index > 0 && !valueTaken && (argvValueOfSecretFlag(value[index - 1], item) || argvValueOfCookieFlag(value[index - 1], item));
         valueTaken = isValue;
         if (isValue)
           return walk(item, itemLocation, true, false);
@@ -5494,7 +5810,7 @@ function redactStructured(input, opts = {}) {
     if (typeof value === "object" && value !== null) {
       if (!isPlainContainer(value))
         return value;
-      return walkEntries(value, location, isSecretKeyName);
+      return walkEntries(value, location, (key, child) => isSecretKeyName(key) || isCookieValue(key, child));
     }
     return value;
   };
@@ -5505,7 +5821,7 @@ function redactStructured(input, opts = {}) {
     secretIdentifiers: Object.freeze([...secretIdentifiers].toSorted())
   };
 }
-var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
+var REDACTION_PLACEHOLDER = "***REDACTED***", PLACEHOLDER, PLACEHOLDER_PATTERN, PRIVATE_REGION_PLACEHOLDER = "***PRIVATE***", MAX_REDACTOR_INPUT, SCAN_TRUNCATED_SENTINEL = "***SCAN_TRUNCATED***", SCAN_TRUNCATED_MARKER, PRIVATE_OPEN_TAG_RE, PRIVATE_CLOSE_TAG_RE, SECRET_KEYS, KEY_PATTERN, LABEL_PREFIX = "(?:[A-Za-z0-9]+[-_.])*", LABEL_SUFFIX = "[-_](?:access[-_]?)?key", LABEL_PATTERN, QUOTED_VALUE_MAX = 4096, INNER_LABEL, NOT_KEY, GLUED_PREFIX = "(?:[A-Za-z0-9]+[-_.]){0,8}", WHOLE_KEY, GLUED_LABEL, STRING_END = `["'](?:[\\s,;:)\\]}]|(?![\\s\\S]))`, WORD_STRING_END = `["'][,;:)\\]}]*(?:\\s|(?![\\s\\S]))`, GLUED_FLAG, WORD_END, WORD, UNFINISHED_HELD, LABEL_START, LABEL_VALUE, BEARER_CHARS = "A-Za-z0-9._\\-+/=~%", GLUED_TAIL, LABEL_VALUE_ACROSS_LINES, ON_LATER_LINE = `[ \\t]*(?:\\r\\n?|\\n)\\s*`, LABEL_WORD, KEY_CLOSE = `(?:\\\\?["'\`]\\]?|\\])`, LABEL_PAST_LINE, LABEL_PAST_LINE_START, LABELS_PAST_LINE_MAX = 256, LINE_REST = "(?#rest-of-line)", NEXT_LABEL_PAST_LINE_RE, NEXT_LABEL_PAST_LINE_START_RE, BEARER_TOKEN, SECRET_KEY_NAME_FRAGMENTS, SECRET_KEY_NAME_RE, ENV_RE, ENV_SUFFIXED_RE, ENV_SUFFIXED_TOKEN_LABEL_RE, BEARER_HEADER_DONE, COLON_VALUE_RE, COLON_QUOTED_LINES_RE, COLON_WIDE_RE, REDACTED_BEARER_VALUE_RE, SECRET_FLAG_PATTERN, FLAG_VALUE_RE, BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`, YAML_SECRET_BLOCK_RE, YAML_SECRET_LIST_BLOCK_RE, ENTRY_SIGN = `(?:=>|[:=](?!>))`, BARE_ENTRY_VALUE = `[^\\s"',:{}\\[\\]][^\\s,}\\]]*`, MEMBER_KEY_MAX = 256, MEMBER_KEY_START = `(["'])(?<=[{,]\\s*["'])`, NEXT_MEMBER, JSON_MEMBER_RE, JSON_ENTRY_RE, JSON_WIDE_ENTRY_RE, JSON_WIDE_LAST_RE, BEARER_RE, ESCAPED_BODY = `(?:\\\\\\\\(?:\\\\[^\\r\\n]|[^\\\\\\r\\n])|\\\\(?!\\\\|\\2)[^\\r\\n]|[^\\\\\\r\\n])*`, ESCAPED_JSON_ENTRY_RE, JWT_RE, IPV4_OCTET = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)", IPV4, BASIC_AUTH_URL_RE, IPV4_PORT_RE, FQDN_PORT_SOURCE_EXTS, FQDN_PORT_RE, INTERNAL_HOST_RE, IPV6_RE, IPV4_BARE_RE, VENDOR_TOKEN_RE, HIGH_ENTROPY_TOKEN_RE, CONTENT_ADDRESS_RE, SIGNAL_ID_RE, BASE64_SECRET_RE, HIGH_ENTROPY_RUN_RE, CREDENTIAL_QUERY_KEYS, CREDENTIAL_QUERY_KEY_SET, TOKEN_USERINFO_SCHEMES, FRONTMATTER_BLOCK_RE, FRONTMATTER_SCALAR_RE, FRONTMATTER_QUOTED_TAIL_RE, FRONTMATTER_ITEM_RE, FRONTMATTER_FLOW_ITEM_RE, COOKIE_WINDOW = 512, COOKIE_PAIR = "[A-Za-z0-9!#$%&*+.^_|~\\[\\]-]{1,256}=(?!>)", COOKIE_PAIR_RE, NEXT_COOKIE_PAIR_RE, COOKIE_WORD_RE, ESCAPED_QUOTE_RE, COOKIE_SIGN_RE, COOKIE_KEY_SIGN_RE, COOKIE_ENTRY_VALUE_RE, COOKIE_LIST_HEAD_RE, COOKIE_VALUE_FIRST_RE, COOKIE_NAME_AFTER_RE, CURL_SWITCHES = "[0-9aBfgGiIjklLMnNOpqRsSvZ#:]{0,16}", COOKIE_FLAG_RE, COOKIE_FLAG_SIGN_RE, COOKIE_FLAG_ITEM_RE, GLUED_COOKIE_RE, COOKIE_LIST_TOKEN_RE, COOKIE_NAME_RE, MAY_END_WITH_LABEL_RE, FLAG_AT_END_RE, IDENTIFIER_KEY_RE, PATH_ANCHOR_RE, VENDOR_TOKEN_TEST_RE, MAX_REPORTED_IDENTIFIERS = 12, SECRET_FLAG_RE;
 var init_redactor = __esm(() => {
   PLACEHOLDER = REDACTION_PLACEHOLDER;
   PLACEHOLDER_PATTERN = PLACEHOLDER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -5590,7 +5906,12 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
     "\\bxox[baprs]-[A-Za-z0-9-]{6,200}",
     "\\bAKIA[0-9A-Z]{16}\\b",
     "\\bAIza[0-9A-Za-z._-]{10,100}",
-    "\\bglpat-[A-Za-z0-9_-]{6,100}"
+    "\\bgl(?:pat|oas|dt|rtr?|cbt|jsrt|ptt|ft|imt|agent|wt|soat|ffct|hcat)-[A-Za-z0-9_-]{6,300}" + "(?:\\.[0-9a-z]{2}\\.[0-9a-z]{9})?",
+    "\\bdp\\.(?:ct|pt|st|sa|said|scim|audit)\\.(?:[a-z0-9_-]{2,35}\\.)?[A-Za-z0-9]{40,200}",
+    "\\b(?:sb_secret|sbp)_[A-Za-z0-9_-]{16,200}",
+    "\\bcf(?:k|ut|at)_[A-Za-z0-9_-]{40,200}",
+    "\\bcfoat_[A-Za-z0-9._-]{16,200}",
+    "(?<!\\d)\\d{5,16}:(?=[A-Za-z0-9_-]{0,63}[a-z])(?=[A-Za-z0-9_-]{0,63}[A-Z])" + "(?=[A-Za-z0-9_-]{0,63}\\d)[A-Za-z0-9_-]{30,64}(?![A-Za-z0-9_-])"
   ].join("|"), "g");
   HIGH_ENTROPY_TOKEN_RE = /\b(?=[A-Za-z0-9_-]{24,200}\b)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)[A-Za-z0-9_-]{24,200}\b/g;
   CONTENT_ADDRESS_RE = /^[0-9a-fA-F]+(?:-[0-9a-fA-F]+)*$/;
@@ -5628,6 +5949,22 @@ ${SCAN_TRUNCATED_SENTINEL} [redactor scan window exceeded (> 1 MiB); the unscann
   FRONTMATTER_QUOTED_TAIL_RE = new RegExp(`^([ \\t]*[^\\s#][^:\\r\\n]*:[ \\t]*)("${PLACEHOLDER_PATTERN}"|'${PLACEHOLDER_PATTERN}')[ \\t]+[^\\s#][^\\r\\n]*$`, "gm");
   FRONTMATTER_ITEM_RE = new RegExp(`^([ \\t]*-[ \\t]+)(${PLACEHOLDER_PATTERN}[^\\r\\n]*)$`, "gm");
   FRONTMATTER_FLOW_ITEM_RE = new RegExp(`([[{,][ \\t]*)(${PLACEHOLDER_PATTERN})(?=[ \\t]*[,\\]}])`, "g");
+  COOKIE_PAIR_RE = new RegExp(`(?:^|;)\\s{0,64}${COOKIE_PAIR}`);
+  NEXT_COOKIE_PAIR_RE = new RegExp(`;[ \\t]{0,64}${COOKIE_PAIR}`, "y");
+  COOKIE_WORD_RE = /(?:(?<![A-Za-z0-9])|(?<=\\[nrt]))(?:Set[-_]?)?Cookie(?:2|(s))?(?![A-Za-z0-9_-])/gi;
+  ESCAPED_QUOTE_RE = /(\\{0,15})(["'`])/y;
+  COOKIE_SIGN_RE = /[ \t]{0,64}(=>|[:=])(?:\\?[ \t]){0,64}/y;
+  COOKIE_KEY_SIGN_RE = /\]?\s{0,256}(=>|[:=,])\s{0,256}/y;
+  COOKIE_ENTRY_VALUE_RE = /\\{0,15}["']value\\{0,15}["']\s{0,256}:\s{0,256}/y;
+  COOKIE_LIST_HEAD_RE = /(?:\\{0,15}["'`]\]?)?\s{0,64}(?:=>|[:=])\s{0,256}\[/y;
+  COOKIE_VALUE_FIRST_RE = /(\\{0,15}["'])value\1\s{0,256}:\s{0,256}\1/g;
+  COOKIE_NAME_AFTER_RE = /(\\{0,15}["'])\s{0,256},\s{0,256}\1(?:name|key)\1\s{0,256}:\s{0,256}\1(?:Set-)?Cookie2?\1/iy;
+  COOKIE_FLAG_RE = new RegExp(`(\\bcurl\\b)|(\\r\\n?|\\n)|(?<![A-Za-z0-9_-])(?:(--cookie)(?![A-Za-z0-9_-])|-${CURL_SWITCHES}b)`, "g");
+  COOKIE_FLAG_SIGN_RE = /\\{0,15}["'`]\s{0,256},\s{0,256}|=|(?:[ \t]|[\\^`]\r?\n){1,64}/y;
+  COOKIE_FLAG_ITEM_RE = new RegExp(`^(?:--cookie|-${CURL_SWITCHES}b(${COOKIE_PAIR})?)`);
+  GLUED_COOKIE_RE = new RegExp(COOKIE_PAIR, "y");
+  COOKIE_LIST_TOKEN_RE = /\\{0,15}["'`]|\bvalue(?=\s{0,64}:)|[[\]{}]/g;
+  COOKIE_NAME_RE = /^(?:[A-Za-z0-9]+[-_.])*(?:Set[-_]?)?Cookie2?$/i;
   MAY_END_WITH_LABEL_RE = new RegExp(`["']|(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?["']?\\s*(?:=>|[:=])[ \\t]*$|\\bbearer$`, "i");
   FLAG_AT_END_RE = new RegExp(`^-{1,2}[A-Za-z0-9._-]*(?:${KEY_PATTERN})(?:${LABEL_SUFFIX})?$`, "i");
   IDENTIFIER_KEY_RE = /(^|[_-])(id|ids|uuid|uuids|guid|path|paths|slug|slugs|filename|filenames|basename)$/i;

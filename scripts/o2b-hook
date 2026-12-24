@@ -91,7 +91,12 @@ fi
 # (e.g. 2) can never bubble out and block the agent. Stdout still passes
 # through (hooks that emit JSON decisions on stdout keep working). The
 # wrapper always exits 0 - the fail-soft contract.
-bun run "${ROOT}/hooks/${HOOK_NAME}.ts" "$@"
+#
+# The flags keep the files of the project folder the host opened (`.env*`,
+# `bunfig.toml`, `tsconfig.json`, `.npmrc`) from steering Bun before the hook
+# runs; scripts/_bun-precheck.sh says more.
+bun run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null \
+  "${ROOT}/hooks/${HOOK_NAME}.ts" "$@"
 status=$?
 if [[ $status -ne 0 ]]; then
   warn "hook ${HOOK_NAME} exited ${status}; suppressed to keep the runtime unblocked"

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { bunStartFlags } from "../../src/core/paths/index.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { sqliteVecLoadable } from "../helpers/sqlite-vec.ts";
 import {
@@ -152,8 +153,9 @@ if (registryFailure) {
       };
       const registered = codex.mcp_servers["open-second-brain"]!;
       expect(registered.command).toBe(process.execPath);
-      expect(registered.args.slice(0, 2)).toEqual([
+      expect(registered.args.slice(0, 6)).toEqual([
         "run",
+        ...bunStartFlags(install.installDir, process.platform),
         join(install.installDir, "bin", "o2b.js"),
       ]);
     });
@@ -189,8 +191,9 @@ if (registryFailure) {
         };
         const registered = parsed.mcpServers["open-second-brain"]!;
         expect(registered.command).toBe(process.execPath);
-        expect(registered.args.slice(0, 2)).toEqual([
+        expect(registered.args.slice(0, 6)).toEqual([
           "run",
+          ...bunStartFlags(install.installDir, process.platform),
           join(install.installDir, "bin/o2b.js"),
         ]);
         const check = runPackedCommand(install, "o2b", [

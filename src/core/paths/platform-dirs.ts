@@ -189,6 +189,23 @@ export function noVaultRootFrom(source: PlatformDirsEnv): string {
   return join(stateRootDir(source), "no-vault");
 }
 
+/**
+ * The flags every start of our own code hands Bun, right after `run`. Bun
+ * reads `.env*`, `bunfig.toml`, `tsconfig.json` and, for a package it would
+ * install by itself, `.npmrc` from the folder it starts in, before any code
+ * of ours. An agent host starts us in the project it opened, so those files
+ * are not the user's settings: an empty file stands in for each, and nothing
+ * is installed on the way. Exported variables, `BUN_OPTIONS` among them,
+ * reach the process as before. `root` is the checkout or package the code
+ * runs from: Windows has no `/dev/null`, so there the empty file is the one
+ * that ships in `scripts/`. The launchers carry the same list
+ * (`scripts/_bun-precheck.sh`).
+ */
+export function bunStartFlags(root: string, platform: string): string[] {
+  const none = platform === "win32" ? win32.join(root, "scripts", "_empty-settings") : "/dev/null";
+  return ["--no-install", `--config=${none}`, `--env-file=${none}`, `--tsconfig-override=${none}`];
+}
+
 /** Restrict `path` to the current user: the Windows ACL, a no-op elsewhere. */
 export type OwnerRestriction = (
   path: string,

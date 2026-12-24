@@ -14,6 +14,18 @@
 # shellcheck shell=bash
 set -euo pipefail
 
+# What every start of our own code hands Bun, right after `bun run`. Bun
+# reads `.env*`, `bunfig.toml`, `tsconfig.json` and, for a package it would
+# install by itself, `.npmrc` from the folder it starts in. An agent host
+# starts us in the project it opened, so those files are not the user's
+# settings: an empty file stands in for each, and nothing is installed on the
+# way. Exported variables, `BUN_OPTIONS` among them, reach us as before.
+# Every Bun from 1.1.0 on accepts these flags; `--no-env-file` does not work
+# before 1.3.3. The other starters carry the same list, and
+# tests/scripts/start-folder-flags.test.ts holds them together.
+# shellcheck disable=SC2034  # read by the launchers that source this file
+O2B_BUN_FLAGS=(--no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null)
+
 MIN_BUN_MAJOR=1
 MIN_BUN_MINOR=1
 MIN_BUN_PATCH=0

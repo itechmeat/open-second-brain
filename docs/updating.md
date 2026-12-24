@@ -2149,12 +2149,18 @@ version — never assume a clean prior state.**
    vault. It must never throw and never block startup - slow work (reindex) runs
    detached in the background. Any new manual-after-upgrade step a future change
    introduces must be folded into `ensureVaultCurrent` so the user never runs it.
+6. **The start folder steers nothing.** Every start of our own code hands Bun
+   the flags of `scripts/_bun-precheck.sh` right after `run`, so no `.env`,
+   `bunfig.toml`, `tsconfig.json` or `.npmrc` of the project a host opened is
+   read. Use only flags the lowest supported Bun accepts, in the
+   `--flag=value` form: a refused flag would stop every hook.
 
 These properties are locked by tests; do not weaken them:
 
 - `tests/hooks/o2b-hook.test.ts` — fail-soft + `$CLAUDE_PLUGIN_ROOT`-first resolution.
 - `tests/hooks/hooks-json-shape.test.ts` — every command is version-current, has a PATH fallback, and ends with `exit 0`.
 - `tests/cli/install-cli.test.ts` — idempotent reclaim and conservative self-heal.
+- `tests/scripts/start-folder-flags.test.ts` - every starter carries the same flags, and no file of the start folder reaches a command or a hook.
 - `tests/scripts/launcher-bootstrap.test.ts` — the launchers re-install the
   dependency tree a marketplace replacement removed, degrade to a named
   manual command when the install cannot run, and add nothing when the tree

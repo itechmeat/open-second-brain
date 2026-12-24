@@ -14,6 +14,8 @@ if "%O2B_HOOK%"=="" (
   >&2 echo o2b-hook: missing hook name; skipping
   exit /b 0
 )
+rem Read here, not where it is used: "shift" below moves %%0 as well.
+set "O2B_NONE=%~dp0_empty-settings"
 set "O2B_ROOT=%~dp0.."
 if defined CLAUDE_PLUGIN_ROOT if exist "%CLAUDE_PLUGIN_ROOT%\hooks\%O2B_HOOK%.ts" set "O2B_ROOT=%CLAUDE_PLUGIN_ROOT%"
 if not exist "%O2B_ROOT%\hooks\%O2B_HOOK%.ts" if defined O2B_PLUGIN_ROOT set "O2B_ROOT=%O2B_PLUGIN_ROOT%"
@@ -43,7 +45,10 @@ set O2B_ARGS=%O2B_ARGS% %1
 shift
 goto collect
 :run
-"%O2B_BUN%" run "%O2B_ROOT%\hooks\%O2B_HOOK%.ts"%O2B_ARGS%
+rem Bun would read .env, bunfig.toml, tsconfig.json and .npmrc from the folder
+rem it starts in, the project an agent host opened. An empty file beside this
+rem launcher stands in for each; _bun-precheck.sh says more.
+"%O2B_BUN%" run --no-install "--config=%O2B_NONE%" "--env-file=%O2B_NONE%" "--tsconfig-override=%O2B_NONE%" "%O2B_ROOT%\hooks\%O2B_HOOK%.ts"%O2B_ARGS%
 rem Not "if errorlevel 1": that is false for a negative code such as a crash.
 if not "%ERRORLEVEL%"=="0" >&2 echo o2b-hook: hook %O2B_HOOK% exited %ERRORLEVEL%; suppressed to keep the runtime unblocked
 exit /b 0
