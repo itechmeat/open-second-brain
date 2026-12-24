@@ -533,7 +533,8 @@ function readConfidenceValue(row: Record<string, unknown>): number | null {
 }
 
 function readSlug(row: Record<string, unknown>): string {
-  const id = requireText(row, "id");
+  // Trimmed as the write trims it, so that every check asks about the same rule.
+  const id = requireText(row, "id").trim();
   if (!id.startsWith(PREFERENCE_ID_PREFIX) || id.length <= PREFERENCE_ID_PREFIX.length) {
     throw new RowShapeError(PREFERENCE_RESTORE_FAILURE.malformedRow, "id");
   }

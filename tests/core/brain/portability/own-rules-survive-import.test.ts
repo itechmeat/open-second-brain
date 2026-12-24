@@ -689,6 +689,17 @@ describe("in the store, a rule the owner forgot", () => {
     expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
   });
 
+  test("stays forgotten under an id with a space around it", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf().map((row) => ({ ...row, id: `${row["id"]} ` }));
+    forget("human");
+    const result = restore(rows, false);
+    expect(result.restored).toEqual([]);
+    expect(result.failed.map((f) => f.reason)).toEqual(["rule_forgotten"]);
+    expect(rule()).toBeNull();
+  });
+
   test("is told from one an agent's clean-up removed, which an import brings back as before", () => {
     brain("store");
     confirm("agent");

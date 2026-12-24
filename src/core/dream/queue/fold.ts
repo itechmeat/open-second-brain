@@ -176,6 +176,11 @@ export interface DreamWorkItem {
    * verdict about a subject is read by this, not by the queue's order.
    */
   readonly settled_seq: number | null;
+  /**
+   * When the item was leased last, as the position of that lease in the
+   * fold's record order (as `settled_seq`); `null` before the first take.
+   */
+  readonly leased_seq: number | null;
 }
 
 export interface DreamWorkState {
@@ -230,6 +235,8 @@ interface Building {
   timed: boolean;
   /** Position of the record that settled the item in the fold's record order. */
   settled_seq: number | null;
+  /** Position of the newest lease in the fold's record order. */
+  leased_seq: number | null;
 }
 
 /**
@@ -314,6 +321,7 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
         leased_at: 0,
         timed: false,
         settled_seq: null,
+        leased_seq: null,
       });
       continue;
     }
@@ -329,6 +337,7 @@ export function foldDreamWork(input: DreamWorkFoldInput): DreamWorkState {
       continue;
     }
     tally(runs, target, record, before);
+    if (target.newest !== before) target.leased_seq = seq;
     if (target.settled_seq === null && (target.applied !== null || target.closed !== null)) {
       target.settled_seq = seq;
     }
@@ -825,6 +834,7 @@ function finish(
       served_runs: served.get(item.id) ?? (state === "waiting" ? servedRuns(item) : 0),
       life_over: lifeOver.has(item.id),
       settled_seq: item.settled_seq,
+      leased_seq: item.leased_seq,
     });
   }
   const used = new Map<string, ReadonlyMap<string, DreamWorkRunUse>>();
