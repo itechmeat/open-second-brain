@@ -5062,10 +5062,13 @@ format characters), when it contains NUL, or when it exceeds the cap.
   where a tool has a code of its own, and does not depend on the text that was
   sent. Appending stays possible. Not covered: `brain_tension` writes its page
   anew from its own fields, so text added to that page by hand is dropped; a
-  confirmed delete by `brain_note_lifecycle` removes a note as a whole; and
+  confirmed delete by `brain_note_lifecycle` removes a note as a whole;
   `brain_topic` still writes a new version of an item it was shown, also when a
-  later version of that item is private. At local reach the same refusal meets a
-  text that has the placeholder where the page has the region; pinned text is
+  later version of that item is private; and a `merge` of topics shows the
+  texts of the topic merged into until it is undone. At local reach the same
+  refusal meets a text that has the placeholder where the page has the region,
+  and a private region given to a tool that does not keep one (`write` of
+  `brain_pinned_context`, `outcome` and `rate` of `brain_decision`); pinned text is
   then changed with `replace` and `append`, which leave the region in place.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
