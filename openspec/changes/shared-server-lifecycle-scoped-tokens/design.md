@@ -33,7 +33,7 @@ Rejected: a scope handed in by the caller or the configuration, because the hold
 
 ### D2. A map with a limit is a newer format
 
-A map in which any record carries one of the two members is written as `version: 2`; without one it stays `version: 1`. The writers (mint, limit, rotate, revoke) derive the version from the records; the reader accepts both. An older version of Open Second Brain refuses a version 2 map as a whole. That is safe only together with D3: with the requirement on, an older server that cannot read the map refuses requests without a credential as well. An older command line cannot revoke in such a map and says why.
+A map in which any record carries one of the two members is written as `version: 2`; without one it stays `version: 1`. The writers (mint, limit, rotate, revoke) derive the version from the records; the reader accepts both. An older version of Open Second Brain refuses a version 2 map as a whole. That is safe only together with D3: with the requirement on, an older server that cannot read the map refuses requests without a credential as well. An older command line cannot revoke in such a map and says why. A server of an older version whose requirement is off reads no token from the map and serves a loopback request without a credential as it always did; the documentation says so.
 
 A rollback of the store migration hands the map of the device back to the vault. Where the vault's own map was changed meanwhile it only takes over revocations today; it takes over the limits of a token too, so a rollback never widens one.
 
@@ -75,7 +75,7 @@ Why not a lock and a record of our own: who holds the server, whether it lives a
 
 `start` checks the arguments with the resolver of the foreground server first, so a bind outside loopback without a token is refused before anything starts. It refuses, naming process id and address, while the unit runs. It passes the location variables the watch service passes and the configuration, never a variable that names a session or an agent. `--api-key` and its variable are refused by name. It waits until the server recorded itself or ended, prints process id and address, and exits non-zero with the last log line when the server ended (a taken port reads "address in use"). The port is `7858` unless named.
 
-`stop` asks the manager: the server gets the signal it drains on today, and the manager forces it after the drain deadline and five seconds. `restart` runs the same definition again. `logs` prints the last lines from the journal or the log file, `--follow` goes on.
+`stop` asks the manager: the server gets the signal it drains on today, and the manager forces it after the drain deadline and five seconds. `restart` starts it again with the same arguments and resolves the installed command anew, so an update that moved the command does not leave the service at a folder that is gone. The removal of the product from the machine stops the server and removes its files. `logs` prints the last lines from the journal or the log file, `--follow` goes on.
 
 ### D6. The server records itself, the manager proves it
 
@@ -85,7 +85,7 @@ Why not a lock and a record of our own: who holds the server, whether it lives a
 
 ### D7. The forwarder falls back instead of ending
 
-After the third loss, and when a new shared process stays silent during the replay, the forwarder starts the server of its own it already knows how to start and stays with it. Only the end of that server ends the session. Calls in flight are answered as today.
+After the third loss, and when a new shared process stays silent during the replay, the forwarder starts the server of its own it already knows how to start and stays with it. Only the end of that server ends the session, and the user is told once, in one line. That server is the ordinary server of a session; the lock, the socket and the modules of the shared process stay with the shared process. A call in flight is answered once and never sent again, and its error does not claim that nothing was done, since a silent process may still finish it.
 
 ## Modules, load points and generated files
 

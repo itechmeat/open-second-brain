@@ -34,6 +34,26 @@ A `start` while the background server runs SHALL exit non-zero, name its process
 - **WHEN** `o2b mcp http start --api-key k` runs
 - **THEN** it exits 2, names tokens as the way, and starts nothing
 
+### Requirement: No secret in the service and no stale command
+
+No service definition, argument, handed-on variable or record SHALL hold a key, a token or a passphrase. The service SHALL run the installed `o2b` command, and `restart` SHALL resolve that command anew. When the folder of the running server is gone, `status` and `stop` SHALL still work.
+
+#### Scenario: The command moved with an update
+- **WHEN** the server was started, an update moved the installed command, and `o2b mcp http restart` runs
+- **THEN** the server runs from the new place
+
+#### Scenario: Secrets in the environment of the owner
+- **WHEN** `start` runs with an API key and a passphrase in its environment
+- **THEN** neither reaches the service manager or a file
+
+### Requirement: Removal leaves nothing behind
+
+The removal of Open Second Brain from the machine by the owner's command SHALL stop a running background server and remove its record, its definition and its log, and its preview SHALL name them.
+
+#### Scenario: Uninstall with a running server
+- **WHEN** the background server runs and the owner removes the product from the machine
+- **THEN** the server is stopped and none of its files is left
+
 ### Requirement: Stop drains before it forces
 
 `o2b mcp http stop` SHALL let requests in flight finish up to the drain deadline, force the end only after it, and return once the server is gone. With no server running it SHALL say so. `restart` SHALL stop the server the same way and run it with the arguments it was started with.

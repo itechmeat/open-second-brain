@@ -10,6 +10,10 @@ What an agent token of the HTTP server of Open Second Brain allows its holder, u
 
 A token record MAY carry an access (`read` or `write`) and an end. A token without them SHALL behave as before: it may write and has no end. An access value that is not known SHALL allow reading only, and an end that cannot be read SHALL count as passed. A request that presents a token past its end SHALL get the same answer as one that presents an unknown token.
 
+#### Scenario: A record written before limits existed
+- **WHEN** a map written by an earlier version is read
+- **THEN** each of its active tokens may read and write and has no end, and the file keeps its bytes
+
 #### Scenario: An unknown access
 - **WHEN** a record holds the access `admin`
 - **THEN** its token is answered for a search and refused for an append to a note
@@ -20,7 +24,7 @@ A token record MAY carry an access (`read` or `write`) and an end. A token witho
 
 ### Requirement: A request acts inside the access of its token
 
-The access SHALL be read from the stored record of the presented token, never from the request or the configuration of the caller. With read access a tool call SHALL run only when the tool is registered as reading or the call is declared a read; every other call SHALL be refused with `token_read_only`, naming the tool and the operation, before its handler runs. A call or an operation that no declaration knows SHALL be refused.
+The access SHALL be read from the stored record of the presented token, never from the request or the configuration of the caller. With read access a tool call SHALL run only when the tool is registered as reading or the call is declared a read; every other call SHALL be refused with `token_read_only`, naming the tool and the operation, before its handler runs.
 
 #### Scenario: Search and append
 - **WHEN** a read token calls `brain_search` and then `brain_append_note`
@@ -32,6 +36,14 @@ The access SHALL be read from the stored record of the presented token, never fr
 
 #### Scenario: A writing argument of a reading tool
 - **WHEN** a read token calls `brain_search` with `reinforce`
+- **THEN** the call is refused with `token_read_only`
+
+### Requirement: What is not known counts as writing
+
+For a read token a tool or an operation that no declaration knows SHALL be refused, a tool added later included. Every way to call a tool SHALL pass this one check.
+
+#### Scenario: A new writing tool
+- **WHEN** a writing tool is registered without a declaration and a read token calls it
 - **THEN** the call is refused with `token_read_only`
 
 ### Requirement: A reading request changes no content
@@ -56,7 +68,11 @@ The command line SHALL refuse to set a limit while `mcp_tokens_required` is off,
 
 ### Requirement: Only the command line changes a limit, for one token, at the next request
 
-`o2b mcp token mint` SHALL take `--access` and `--expires`, `o2b mcp token limit --name` SHALL change them on a live token, `rotate` SHALL keep them and `list` SHALL show them. No tool SHALL change a token. A change SHALL hold at the next request without a restart and SHALL leave every other token as it was.
+`o2b mcp token mint` SHALL take `--access` and `--expires`, `o2b mcp token limit --name` SHALL change them on a live token, `rotate` SHALL keep them and `list` SHALL show them. No tool SHALL change a token. A change SHALL hold at the next request without a restart, also on a connection that is already open, and SHALL leave every other token as it was.
+
+#### Scenario: An open connection
+- **WHEN** a client finished its handshake with a write token, the token is set to `read`, and the client writes on the same connection
+- **THEN** that write is refused
 
 #### Scenario: Narrowing one of two tokens
 - **WHEN** two write tokens exist and `limit` sets the first to `read`
