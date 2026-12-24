@@ -296,7 +296,8 @@ export const OUT_OF_VAULT_STATE: ReadonlyArray<OutOfVaultState> = Object.freeze(
     removed_by: "`o2b mcp http stop` (all but the log), `o2b uninstall --apply-local` (all of it)",
     note:
       "What the server started in the background says about itself: process, version, address, and " +
-      "the arguments, folder, location variables and PATH it was started with. No key, token or " +
+      "the arguments, folder, location variables, access rules, drain deadline and PATH it was " +
+      "started with. No key, token or " +
       "passphrase, and no vault text. On Linux its log is in the user journal instead.",
     sources: ["src/core/serving/network-server.ts", "src/cli/mcp-http.ts"],
   },

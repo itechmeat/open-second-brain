@@ -3,7 +3,7 @@
  * service manager that keeps the state of its one service. A real server
  * under these verbs is `mcp-http-serve.test.ts`.
  */
-import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { beforeEach, describe, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -496,6 +496,73 @@ for (const platform of PLATFORMS) {
       expect(machine.manager.stops).toHaveLength(calls);
     });
 
+    test("a start in progress is not told to be ended at once", async () => {
+      const during: string[] = [];
+      machine.manager.onStart = (service, manager) => {
+        during.push(checkNetworkMcp(machine.host).message);
+        listens(() => machine)(service, manager);
+      };
+      expect(await http("start")).toBe(0);
+      expect(during).toEqual([expect.stringContaining("a start takes up to a minute")]);
+    });
+
+    test("stop waits as long as a server without a record of itself may drain", async () => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { O2B_MCP_DRAIN_MS: "60000" },
+      });
+      machine.manager.refusesStop = true;
+      expect(await http("start")).toBe(1);
+      machine.manager.refusesStop = false;
+      machine.manager.drainLooks = 400;
+      const patient = {
+        ...machine.host,
+        sleep: async (ms: number) => void setSystemTime(new Date(Date.now() + ms)),
+      };
+      try {
+        expect(await cmdMcpHttp(["stop"], ops, patient)).toBe(0);
+      } finally {
+        setSystemTime();
+      }
+      expect(machine.manager.pid).toBeNull();
+    });
+
+    test("restart takes the settings of the last start, not of the record an earlier server left", async () => {
+      expect(await http("start", "--port", "7900")).toBe(0);
+      machine.manager.end({ signal: 9 });
+      // The next server runs, says nothing, and ends by itself later.
+      machine.manager.onStart = (_service, manager) => {
+        manager.refusesStop = true;
+      };
+      expect(await http("start", "--port", "7901")).toBe(1);
+      machine.manager.refusesStop = false;
+      machine.manager.end({ signal: 9 });
+      const started: string[][] = [];
+      machine.manager.onStart = (service, manager) => {
+        started.push([...service.arguments]);
+        listens(() => machine)(service, manager);
+      };
+      expect(await http("restart")).toBe(0);
+      expect(started).toEqual([["mcp", "http", "serve", "--port=7901"]]);
+    });
+
+    test("a restart cut off between the two servers leaves the settings for the next one", async () => {
+      expect(await http("start", "--port", "7900")).toBe(0);
+      const cut = {
+        ...machine.host,
+        out: (line: string) => {
+          if (line.includes("stopped")) throw new Error("cut off");
+        },
+      };
+      await expect(cmdMcpHttp(["restart"], ops, cut)).rejects.toThrow("cut off");
+      expect(machine.manager.pid).toBeNull();
+      expect(await http("restart")).toBe(0);
+      const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as {
+        arguments: string[];
+      };
+      expect(record.arguments).toEqual(["--port=7900"]);
+    });
+
     test("after a failed restart nothing runs, and status and the doctor say so", async () => {
       expect(await http("start")).toBe(0);
       machine.manager.onStart = (_started, manager) => manager.end({ code: 1 });
@@ -665,6 +732,17 @@ for (const platform of PLATFORMS) {
       expect(existsSync(machine.state)).toBe(false);
     });
 
+    test("uninstall keeps the files of a started server it cannot ask about", async () => {
+      machine.manager.onStart = () => undefined;
+      machine.manager.refusesStop = true;
+      expect(await http("start")).toBe(1);
+      machine.manager.answers = false;
+      const removal = await removeNetworkServer(machine.host);
+      expect(removal.stillRuns).toBe(true);
+      expect(removal.lines.join("\n")).toContain("may still run");
+      expect(existsSync(join(machine.state, "start.json"))).toBe(true);
+    });
+
     test("uninstall keeps the files of a server it cannot stop", async () => {
       machine.record({ pid: process.pid });
       machine.manager.answers = false;
@@ -685,6 +763,17 @@ describe.skipIf(IS_WINDOWS)("what only one manager does", () => {
     expect(await http("stop")).toBe(0);
     expect(said()).toContain("time limit");
     expect(machine.manager.loaded).toBe(false);
+  });
+
+  test("systemd: a start that work of the last server blocks names that work", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+    machine.manager.onStart = listens(() => machine);
+    expect(await http("start")).toBe(0);
+    machine.manager.workers = [4001, 4002];
+    machine.manager.keepsWorkers = true;
+    expect(await http("restart")).toBe(1);
+    expect(said()).toContain("already loaded");
+    expect(said()).toContain("work of the last server still runs (pid 4001, 4002)");
   });
 
   test("systemd: work the server started detached goes on, and its unit is free again", async () => {

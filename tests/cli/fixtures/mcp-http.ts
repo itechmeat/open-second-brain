@@ -78,6 +78,8 @@ export class FakeManager implements UnitCommandRunner {
   refusesStart: string | null = null;
   /** Processes the server started detached: they stay in the unit's control group. */
   workers: number[] = [];
+  /** Whether the manager refuses to move them out of the unit. */
+  keepsWorkers = false;
   /** What was moved out of the unit: the scope and its processes. */
   readonly scopes: Array<{ readonly name: string; readonly pids: number[] }> = [];
   private onlyMainEnds = false;
@@ -233,6 +235,7 @@ export class FakeManager implements UnitCommandRunner {
     }
     const made = argv.indexOf("StartTransientUnit");
     if (made === -1) throw new Error(argv.join(" "));
+    if (this.keepsWorkers) return failed("Call failed: Access denied");
     const [signature, name, mode, one, property, type, count, ...rest] = argv.slice(made + 1);
     expectSame(
       [signature, mode, one, property, type],

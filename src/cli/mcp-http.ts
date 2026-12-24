@@ -243,8 +243,11 @@ interface Manager {
   start(service: NetworkServiceStart): string | null;
   /** Ask the server to end, without waiting; the manager's words when it refuses. */
   stop(): string | null;
-  /** Forget a service that ended, so the next one can take its name. */
-  clear(): void;
+  /**
+   * Forget a service that ended, so the next one can take its name: what
+   * still holds the name, `null` when nothing is known to.
+   */
+  clear(): string | null;
   /** The last line the server of `state` wrote, `null` when it wrote none. */
   lastLine(state: NetworkServiceState): string | null;
   /** The command that prints the log. */
@@ -276,11 +279,14 @@ function systemdManager(host: McpHttpHost): Manager {
       // Work the server left behind goes on, but no longer holds the unit's name.
       // Looked at again, since that work may start or end a process meanwhile.
       const { unit: name } = host.names;
+      let held: string | null = null;
       for (let look = 0; look < 3; look++) {
         const left = parseUnitProcesses(runner.run(unitProcessesCommand(name)).stdout);
-        if (left.length === 0) return;
-        runner.run(scopeCommand(`${name}-work-${left[0]}`, left));
+        if (left.length === 0) return null;
+        const refusal = refusalOf(runner.run(scopeCommand(`${name}-work-${left[0]}`, left)));
+        if (refusal !== null) held = `work of the last server still runs (pid ${left.join(", ")})`;
       }
+      return held;
     },
     lastLine: (state) =>
       lastOf(
@@ -382,7 +388,10 @@ function launchdManager(host: McpHttpHost): Manager {
       const result = runner.run(["launchctl", "bootout", service]);
       return result.exitCode === LAUNCHD_IN_PROGRESS ? null : refusalOf(result);
     },
-    clear: () => void runner.run(["launchctl", "bootout", service]),
+    clear: () => {
+      runner.run(["launchctl", "bootout", service]);
+      return null;
+    },
     lastLine: () => lastOf(runner.run(["tail", "-c", `+${logStart + 1}`, files.log]).stdout),
     logCommand: (lines, follow) => [
       "tail",
@@ -632,12 +641,14 @@ async function bringUp(
 ): Promise<number> {
   const before = manager.state();
   if (before.running) return await refuseSecond(host, manager);
-  if (before.loaded) manager.clear();
+  const held = before.loaded ? manager.clear() : null;
   const drainMs = drainDeadlineMs(definition.environment);
   const files = networkServerFiles(host.dirs, host.names);
   const forget = (): void => removeFiles(host, "log", ...(again ? (["start"] as const) : []));
   ensureFolder(files.folder);
   writeOwnerOnly(files.start, networkServerRecordText(definition));
+  // What an earlier run left must not be taken for this one's by a later restart.
+  rmSync(files.record, { force: true });
   const refusal = manager.start({
     command,
     arguments: ["mcp", "http", "serve", ...definition.arguments],
@@ -654,7 +665,10 @@ async function bringUp(
   if (refusal !== null) {
     if (manager.state().running) return await refuseSecond(host, manager);
     forget();
-    host.err(`o2b mcp http: the service manager did not start the server: ${refusal}`);
+    host.err(
+      `o2b mcp http: the service manager did not start the server: ${refusal}` +
+        (held === null ? "" : `; ${held} and holds its name`),
+    );
     return 1;
   }
   const state = await settled(host, manager);
@@ -757,14 +771,17 @@ async function end(
   }
 }
 
-/** Stop the server `state` names and remove what it kept of itself. */
+/** Stop the server `state` names and remove what it kept of itself but `keep`. */
 async function takeDown(
   host: McpHttpHost,
   manager: Manager,
   state: NetworkServiceState,
+  ...keep: ReadonlyArray<"start">
 ): Promise<boolean> {
   const record = readNetworkServerRecord(host.dirs);
-  const drainMs = drainDeadlineMs(record?.environment ?? {});
+  // One that never recorded itself drains as long as its definition says.
+  const known = record?.pid === state.pid ? record : readNetworkServerStart(host.dirs);
+  const drainMs = drainDeadlineMs(known?.environment ?? {});
   const { gone, said } = await end(host, manager, drainMs);
   const who = `pid ${state.pid ?? "unknown"}`;
   if (!gone) {
@@ -772,7 +789,7 @@ async function takeDown(
     return false;
   }
   manager.clear();
-  removeFiles(host, "log");
+  removeFiles(host, "log", ...keep);
   host.out(`background network server stopped (${who})${said === null ? "" : `: ${said}`}`);
   return true;
 }
@@ -824,7 +841,8 @@ async function restart(ops: McpHttpOps, host: McpHttpHost): Promise<number> {
     host.err("o2b mcp http: the server would not start again; nothing was changed");
     return refused;
   }
-  if (state.running && !(await takeDown(host, manager, state))) return 1;
+  // The definition stays, so a restart cut off here is made good by the next one.
+  if (state.running && !(await takeDown(host, manager, state, "start"))) return 1;
   const code = await bringUp(
     host,
     manager,
@@ -854,7 +872,8 @@ function readoutOf(host: McpHttpHost, manager: Manager): NetworkServerReadout {
 
 /** What is known of a server that runs without a record of itself. */
 const silentServer = (readout: NetworkServerReadout): string =>
-  `background network server: pid ${readout.pid} runs and has not said that it listens`;
+  `background network server: pid ${readout.pid} runs and has not said that it listens; a start ` +
+  "takes up to a minute, so end it only when this stays so";
 
 function status(argv: string[], host: McpHttpHost): number {
   const { flags } = parseFlags(argv, { json: { type: "boolean" } });
@@ -1062,6 +1081,14 @@ export async function removeNetworkServer(
       say(
         `process ${pid} may be the background network server, and the service manager does not ` +
           "answer: stop it by hand and run this again; its files and the machine-local config " +
+          "folder are kept",
+      );
+      return { lines, stillRuns: true };
+    }
+    if (pid === undefined && existsSync(networkServerFiles(host.dirs, host.names).start)) {
+      say(
+        "a background network server was started and may still run, and the service manager does " +
+          "not answer: run this again once it does; its files and the machine-local config " +
           "folder are kept",
       );
       return { lines, stillRuns: true };
