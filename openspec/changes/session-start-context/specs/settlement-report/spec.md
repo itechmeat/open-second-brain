@@ -1,0 +1,47 @@
+# settlement-report Specification Delta
+
+## ADDED Requirements
+
+### Requirement: An agent is told what became of its staged write
+
+With `write_approval.report_settled` on, an agent whose note or source page was staged for review on this device SHALL be told at its next session start on this device after the write settles whether it was applied or rejected, with the reason of a rejection, and SHALL be told nothing before. A start SHALL report at most three settlements and the count of the rest, which later starts report.
+
+#### Scenario: Applied
+- **WHEN** a note staged by an agent is applied by the operator and the agent starts a session
+- **THEN** the start says that the note was applied
+
+#### Scenario: Still pending
+- **WHEN** the same note is not settled yet
+- **THEN** the start says nothing about it
+
+#### Scenario: Staged again after a rejection
+- **WHEN** a note is staged, rejected, staged again under the same id and applied
+- **THEN** the first staging is reported as rejected and the second as applied
+
+#### Scenario: Another agent
+- **WHEN** an agent of another name starts a session on the device
+- **THEN** the start says nothing about it
+
+### Requirement: One settlement is reported once
+
+Two sessions of the agent that start at the same moment SHALL report a settlement once between them. A start that is stopped before it wrote the report SHALL NOT lose it: a later start reports it. A start stopped after it wrote the report and before it recorded that MAY lead to a second report.
+
+#### Scenario: Two starts at once
+- **WHEN** two sessions start together after one settlement
+- **THEN** exactly one of them reports it
+
+#### Scenario: A start killed before its output
+- **WHEN** a start is killed after it took the report and before it wrote it
+- **THEN** the next start reports it
+
+### Requirement: Without consent nothing is recorded or reported
+
+With `write_approval.report_settled` off, which is the default, staging SHALL write no interest and a start SHALL report nothing. Sources staged in bulk by extraction SHALL register no interest. A private note SHALL be reported without its path and its reason. An interest without a verdict SHALL end after 90 days. A failure to record an interest SHALL NOT fail the staging.
+
+#### Scenario: Off
+- **WHEN** a note is staged and applied with the setting off
+- **THEN** no interest file is written and the next start says nothing
+
+#### Scenario: A private note
+- **WHEN** a staged note that is stored privately is rejected with a reason
+- **THEN** the start says that a private note was rejected, without path and reason
