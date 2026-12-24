@@ -1158,7 +1158,10 @@ writes is the stdio payload above (`o2b mcp --vault ...`), which presents no
 credential, so the bootstrapped harness keeps its config-derived identity
 and the minted token changes nothing for it. The material authenticates
 HTTP MCP clients an operator configures by hand (`Authorization: Bearer` or
-`X-API-Key`) - the bootstrap output says the same beside every mint, and
+`X-API-Key`), and the Hermes memory provider when it is pointed at a shared
+server (see "One shared brain server" in
+[`install/hermes.md`](../install/hermes.md)) - the bootstrap output says the
+same beside every mint, and
 `o2b bootstrap --remove <target>` tears a provision down again (adapter
 uninstall, token revoked, receipt entry dropped).
 
