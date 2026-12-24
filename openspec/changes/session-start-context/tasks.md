@@ -28,9 +28,9 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 5. The state of the checkout in digests and handoffs (design D4)
 
-- [ ] 5.1 `tests/core/brain/session-workspace.test.ts`: written inside and outside a repository, hashes unchanged, no branch name and no remote in the stored bytes, nothing below local reach, no tool answer changed.
-- [ ] 5.2 The fingerprints and the probe behind the door of `core/project-history`; `appendUnderConfig`, `writeHandoffNote` and their entries (session end, tools, commands).
-- [ ] 5.3 Tests, then the repairs: the session id and the project of `o2b brain handoff`, the project of a digest written without one.
+- [x] 5.1 `tests/core/brain/session-workspace.test.ts`: written inside and outside a repository, hashes unchanged, no branch name and no remote in the stored bytes, nothing below local reach, no tool answer changed.
+- [x] 5.2 The fingerprints and the probe behind the door of `core/project-history`; `appendUnderConfig`, `writeHandoffNote` and their entries (session end, tools, commands).
+- [x] 5.3 Tests, then the repairs: the session id and the project of `o2b brain handoff`, the project of a digest written without one.
 
 ## 6. The stamp of the writing session (design D5)
 

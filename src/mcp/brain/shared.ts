@@ -7,7 +7,8 @@
 import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origin.ts";
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
-import { resolveTimezone, defaultConfigPath } from "../../core/config.ts";
+import { resolveTimezone, defaultConfigPath, readDeviceId } from "../../core/config.ts";
+import type { CheckoutState } from "../../core/project-history/index.ts";
 import type { RecallTelemetryOptions } from "../../core/search/index.ts";
 import { RECALL_CHANNEL } from "../../core/audit/gate-telemetry.ts";
 import { isoSecond } from "../../core/paths/index.ts";
@@ -378,4 +379,24 @@ export function contextRecordOrigin(ctx: ServerContext, session?: string | null)
   const workspaceDir =
     contextReach(ctx) === TRANSPORT_REACH.local ? (ctx.ruleScope?.workspaceDir ?? null) : null;
   return recordOriginOf(workspaceDir, contextVault(ctx), session);
+}
+
+/**
+ * The state of the checkout a session digest this server writes carries,
+ * from one bounded probe of the folder the server was launched in. `null`
+ * below local reach, for the reason {@link contextRecordOrigin} gives, and
+ * where the folder is in no repository.
+ */
+export async function contextCheckoutState(
+  ctx: ServerContext,
+  project: string | undefined,
+): Promise<CheckoutState | null> {
+  const dir = ctx.ruleScope?.workspaceDir;
+  if (contextReach(ctx) !== TRANSPORT_REACH.local || !dir) return null;
+  const { openProjectHistory } = await import("../../core/project-history/index.ts");
+  const { readCheckoutState } = await openProjectHistory().repository();
+  return readCheckoutState(dir, {
+    project: project ?? null,
+    device: readDeviceId(ctx.configPath),
+  });
 }

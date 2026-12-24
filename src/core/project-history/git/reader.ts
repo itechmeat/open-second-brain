@@ -28,11 +28,15 @@ import { execFileSync } from "node:child_process";
 import { basename, join, resolve } from "node:path";
 import {
   canonicalizeGitRemote,
+  checkoutStateOf,
+  type CheckoutState,
   type GitWorkspaceIdentity,
 } from "../../audit/lineage/git-identity.ts";
 
 export {
   canonicalizeGitRemote,
+  checkoutStateOf,
+  type CheckoutState,
   type GitWorkspaceIdentity,
 } from "../../audit/lineage/git-identity.ts";
 
@@ -451,6 +455,18 @@ export function readGitWorkspaceIdentity(
 
   if (repo === null && branch === null && commit === null) return null;
   return Object.freeze({ repo, branch, commit });
+}
+
+/**
+ * The state of the checkout `dir` is in, as a record keeps it: one bounded
+ * probe ({@link readGitWorkspaceIdentity}) and {@link checkoutStateOf}.
+ */
+export function readCheckoutState(
+  dir: string,
+  names: { readonly project: string | null; readonly device: string | null },
+  opts: { readonly timeoutMs?: number } = {},
+): CheckoutState | null {
+  return checkoutStateOf(readGitWorkspaceIdentity(dir, opts), names);
 }
 
 // ----- Repository layout (change task-board, WP6, design D27.2) -------------

@@ -11,6 +11,7 @@
 
 import { join } from "node:path";
 
+import type { CheckoutState } from "../audit/lineage/git-identity.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
@@ -36,6 +37,14 @@ export interface WriteHandoffNoteInput extends HandoffNoteOptions {
    * (continuity-hygiene-freshness suite).
    */
   readonly sourcePaths?: ReadonlyArray<string>;
+  /** The project key of the session's folder. */
+  readonly project?: string;
+  /**
+   * The state of the checkout the session ended in, stored as flat
+   * `workspace_*` fields. Absent for a note that is derived again: the page
+   * keeps the state it was written with.
+   */
+  readonly workspace?: CheckoutState | null;
   /**
    * Exact page path to (over)write instead of the default
    * `Brain/handoffs/<date>-<scope>.md` - the targeted-recompile
@@ -49,6 +58,23 @@ export interface HandoffNoteResult {
   readonly path: string;
   readonly scope: string;
   readonly content: string;
+}
+
+/** The frontmatter fields of {@link WriteHandoffNoteInput.workspace}. */
+const WORKSPACE_FIELDS = {
+  repository: "workspace_repository",
+  branch: "workspace_branch",
+  commit: "workspace_commit",
+  device: "workspace_device",
+} as const satisfies Record<keyof CheckoutState, string>;
+
+function workspaceFields(state: CheckoutState): Record<string, string> {
+  return Object.fromEntries(
+    (Object.keys(WORKSPACE_FIELDS) as (keyof CheckoutState)[]).flatMap((key) => {
+      const value = state[key];
+      return value === undefined ? [] : [[WORKSPACE_FIELDS[key], value]];
+    }),
+  );
 }
 
 const MAX_LINES_PER_SECTION = 5;
@@ -162,12 +188,19 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
     agent: input.agent,
     created_at: isoSecond(now),
     turns: input.turns.length,
+    ...(input.project !== undefined ? { project: input.project } : {}),
+    ...(input.workspace ? workspaceFields(input.workspace) : {}),
     ...(input.sourcePaths !== undefined && input.sourcePaths.length > 0
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),
   };
-  // The stamp is written only when source paths were given.
-  const metadata = withHeldFields(vault, path, rendered, ["source_paths", "source_hashes"]);
+  // The stamp is written only when source paths were given. A new state of
+  // the checkout replaces the whole one before, the values it lacks too.
+  const metadata = withHeldFields(vault, path, rendered, [
+    "source_paths",
+    "source_hashes",
+    ...(input.workspace ? Object.values(WORKSPACE_FIELDS) : []),
+  ]);
   // `overwrite` because both callers re-derive in place: the SessionEnd
   // hook rewrites the day's note and the targeted-recompile executor
   // refreshes an existing one by path. The atomic writer creates the

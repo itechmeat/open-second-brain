@@ -42,7 +42,7 @@ import { isoDate, isoSecond } from "../paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "./types.ts";
 import { discoverConfig, resolveSessionHandoff, VIEW_TARGET_HOST } from "../config.ts";
-import type { HandoffNoteResult } from "../delivery/handoff.ts";
+import type { HandoffNoteResult, WriteHandoffNoteInput } from "../delivery/handoff.ts";
 import { detectAdapterFromHead } from "./sessions/registry.ts";
 import { readSessionDetectHead } from "../paths/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
@@ -57,7 +57,11 @@ import {
   resolveWorkIdentity,
   WORK_IDENTITY_SOURCE,
 } from "../audit/lineage/identity.ts";
-import { readGitWorkspaceIdentity } from "../project-history/git/reader.ts";
+import {
+  checkoutStateOf,
+  readGitWorkspaceIdentity,
+  type GitWorkspaceIdentity,
+} from "../project-history/git/reader.ts";
 import { type DegradationNotice, formatDegradationNotice } from "../integrity/index.ts";
 import { isCompressionEvidenceEvent, type SessionLineage } from "../audit/lineage/types.ts";
 import { refreshAnticipatoryCache } from "../delivery/anticipatory-cache.ts";
@@ -461,6 +465,8 @@ async function captureEvent(
    * will read next time is missing a line.
    */
   const lineageDrops: DegradationNotice[] = [];
+  /** The working state this event was observed in; the handoff records it. */
+  let workspace: GitWorkspaceIdentity | null = null;
   if (normalized.sessionId !== undefined) {
     try {
       // Unit C: probe the working state ONCE per lifecycle event, at
@@ -468,8 +474,7 @@ async function captureEvent(
       // function of its inputs. Two bounded git invocations; a
       // directory outside any repository attests nothing and costs one
       // failed spawn.
-      const workspace =
-        normalized.cwd !== undefined ? readGitWorkspaceIdentity(normalized.cwd) : null;
+      workspace = normalized.cwd !== undefined ? readGitWorkspaceIdentity(normalized.cwd) : null;
       // Unit 9: source the DECLARED work identity here for the same
       // reason the git probe lives here - resolution stays a pure
       // function of its inputs. Absent when nothing declares one, which
@@ -706,8 +711,15 @@ async function captureEvent(
     resolveSessionHandoff()
   ) {
     try {
-      handoffPath = (await writeHandoffNoteFromTranscript(vault, normalized, capturingAgent, now))
-        ?.path;
+      const { project } = recordOriginOf(normalized.cwd, vault);
+      const written = await writeHandoffNoteFromTranscript(vault, normalized, capturingAgent, now, {
+        ...(project !== undefined ? { project } : {}),
+        workspace: checkoutStateOf(workspace, {
+          project: project ?? null,
+          device: opts.readDeviceId(),
+        }),
+      });
+      handoffPath = written?.path;
     } catch {
       // ignore - a malformed transcript never blocks lifecycle capture
     }
@@ -919,6 +931,7 @@ async function writeHandoffNoteFromTranscript(
   normalized: NormalizedPayload,
   agent: string,
   now: Date,
+  place: Pick<WriteHandoffNoteInput, "project" | "workspace">,
 ): Promise<HandoffNoteResult | null> {
   const path = normalized.transcriptPath!;
   const turns = await readTranscriptTurns(path);
@@ -930,6 +943,7 @@ async function writeHandoffNoteFromTranscript(
     agent,
     now,
     sourcePaths: [path],
+    ...place,
   });
 }
 

@@ -14,6 +14,7 @@ export interface ProjectHistoryRepositoryGroup extends Pick<
   typeof import("./git/reader.ts"),
   | "GIT_PROBE_TIMEOUT_MS"
   | "derivedStoreGitState"
+  | "readCheckoutState"
   | "readGitRepositoryLayout"
   | "readGitWorkspaceIdentity"
 > {}
@@ -92,6 +93,7 @@ export function openProjectHistory(): ProjectHistoryHandle {
       return {
         GIT_PROBE_TIMEOUT_MS: reader.GIT_PROBE_TIMEOUT_MS,
         derivedStoreGitState: reader.derivedStoreGitState,
+        readCheckoutState: reader.readCheckoutState,
         readGitRepositoryLayout: reader.readGitRepositoryLayout,
         readGitWorkspaceIdentity: reader.readGitWorkspaceIdentity,
       };

@@ -4,11 +4,15 @@
  */
 
 import { existsSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, extname } from "node:path";
 
 import { resolveAgentName } from "../../../core/config.ts";
 import { writeHandoffNote } from "../../../core/delivery/handoff.ts";
-import { detectAdapterFromHead, getAdapter } from "../../../core/brain/sessions/registry.ts";
+import {
+  detectAdapterFromHead,
+  getAdapter,
+  recordedSession,
+} from "../../../core/brain/sessions/registry.ts";
 import { isSessionAdapterId } from "../../../core/paths/index.ts";
 import { readSessionDetectHead } from "../../../core/paths/index.ts";
 import type { SessionTurn } from "../../../core/paths/index.ts";
@@ -30,18 +34,18 @@ export async function cmdBrainHandoff(argv: string[]): Promise<number> {
 
   const { config, vault } = brainVerbContext(flags);
   const agent = normalizeFlagString(flags["agent"]) ?? resolveAgentName(config);
-  const sessionId = normalizeFlagString(flags["session-id"]) ?? basename(sessionPath);
 
   // CLI error boundary: read/parse/write failures land as fail(...)
   // (controlled exit), never an uncaught exception.
   try {
     const formatRaw = flags["format"] as string | undefined;
+    const head = readSessionDetectHead(sessionPath);
     let adapter;
     if (formatRaw !== undefined && formatRaw !== "auto") {
       if (!isSessionAdapterId(formatRaw)) return fail(`unknown --format: ${formatRaw}`);
       adapter = getAdapter(formatRaw);
     } else {
-      adapter = detectAdapterFromHead(readSessionDetectHead(sessionPath));
+      adapter = detectAdapterFromHead(head);
       if (adapter === null) {
         return fail(`could not autodetect session format for ${sessionPath}; pass --format`);
       }
@@ -50,7 +54,16 @@ export async function cmdBrainHandoff(argv: string[]): Promise<number> {
     const turns: SessionTurn[] = [];
     for await (const turn of adapter.iterate(sessionPath)) turns.push(turn);
 
-    const result = writeHandoffNote(vault, { turns, sessionId, agent });
+    // The id the log names joins the handoff to the other records of its
+    // session; the file's name stands in for a log that names none.
+    const recorded = recordedSession(adapter.id, head);
+    const sessionId =
+      normalizeFlagString(flags["session-id"]) ??
+      recorded.session ??
+      basename(sessionPath, extname(sessionPath));
+    const { commandCheckout } = await import("../checkout.ts");
+    const place = await commandCheckout(recorded.cwd ?? process.cwd(), vault, config);
+    const result = writeHandoffNote(vault, { turns, sessionId, agent, ...place });
     if (flags["json"]) {
       okJson({ ok: true, path: result.path, scope: result.scope, turns: turns.length });
       return 0;

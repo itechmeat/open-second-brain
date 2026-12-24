@@ -256,7 +256,14 @@ regardless of the capture boundary. And when `session_handoff` is `"true"`
 `Brain/handoffs/<date>-<scope>.md` - request, completed work, changed files,
 learned context, next steps - extracted from the recorded transcript by
 deterministic regex (`o2b brain handoff <session-file>` is the manual
-equivalent). Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
+equivalent; its session id is the one the log names, unless `--session-id`
+says another). A handoff and a session digest written in a repository also
+record the project and the state of the checkout: the repository as the
+project's name with a short hash of its remote, the branch as a hash, the
+commit id and the device. Neither a branch name nor a host, an owner or a
+path of a remote is stored, the values are part of no hash and of no
+answer about a digest, and below local reach none is recorded. A page
+derived again keeps the state it was written with. Alongside the scope-free `Brain/pinned.md` scratchpad, scoped
 current-intention chains live at `Brain/intentions/<scope>.md`
 (`o2b brain intention set|show|list|move`, MCP `brain_intention`): every
 update bumps `version` and appends the superseded text to an in-file history
