@@ -2448,6 +2448,11 @@ async function freeParkedName(
       : null;
   }
   try {
+    // The damaged index goes first and the marker names the one to come back:
+    // a stop between two moves then leaves no journal beside a main file it
+    // does not belong to, and the next command that writes finishes the move.
+    writeParkMarker(dbPath, path);
+    discardSqliteFileSet(dbPath, undefined, () => lease.assertHeld());
     unparkSqliteFileSet(path, dbPath, undefined, () => lease.assertHeld());
     return null;
   } catch (e) {

@@ -376,6 +376,40 @@ function parkWithLog(): void {
   }
 }
 
+/** Kill a rebuild before this step of its swap, and run the next one; the step's name. */
+async function putBackKilledAt(step: number): Promise<string> {
+  place("c0", "-", "c4");
+  parkWithLog();
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      join(import.meta.dir, "fixtures", "killed-rebuild.ts"),
+      cfg.vault!,
+      dbPath,
+      String(step),
+    ],
+    { env: { ...process.env }, stdin: "ignore", stdout: "pipe", stderr: "ignore" },
+  );
+  const at = (await new Response(child.stdout).text()).trim();
+  await child.exited;
+  // The dead process holds no lock any more.
+  rmSync(`${dbPath}.lock`, { recursive: true, force: true });
+  await rebuild();
+  expect([step, at, holdings().sound >= 2]).toEqual([step, at, true]);
+  return at;
+}
+
+test("a rebuild killed while it puts a previous index back over a damaged one costs no embeddings", async () => {
+  const steps: string[] = [];
+  while (steps.at(-1) !== "finished") {
+    // eslint-disable-next-line no-await-in-loop -- one index, one kill at a time
+    steps.push(await putBackKilledAt(steps.length));
+  }
+  // Not vacuous: one kill came between the log and the main file of the previous index.
+  expect(steps.indexOf("rename .bak-wal")).toBeGreaterThan(-1);
+  expect(steps.indexOf("rename .bak-wal")).toBeLessThan(steps.indexOf("rename .bak"));
+}, 60_000);
+
 // Windows does not rename an index that a search has open.
 for (const journals of ["with its journals", "without its journals"] as const) {
   test.skipIf(process.platform === "win32")(
