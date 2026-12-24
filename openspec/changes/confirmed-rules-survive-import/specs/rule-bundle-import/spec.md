@@ -53,7 +53,7 @@ Each preference row of a bundle SHALL be listed exactly once, as restored, as ke
 
 ### Requirement: A restore the owner vouched for takes effect
 
-An import with `--trusted-restore` SHALL make the status, the pin and the words of the bundle hold for a rule it lists as restored, also where the owner recorded other words or another pin, or retired the rule. It SHALL NOT change whose rule it is: a rule whose words an agent recorded SHALL stay an agent's rule, open to what later passes learn. A row whose revision is lower than that of a live rule in the brain SHALL be refused with `revision_conflict`.
+An import with `--trusted-restore` SHALL make the status, the pin and the words of the bundle hold for a rule it lists as restored, also where the owner recorded other words or another pin, or retired the rule. It SHALL NOT change whose rule it is: a rule whose words a record of an agent holds SHALL stay an agent's rule, open to what later passes learn. A row whose revision is lower than that of a live rule in the brain SHALL be refused with `revision_conflict`.
 
 #### Scenario: The owner rejected the rule since
 
@@ -63,7 +63,8 @@ An import with `--trusted-restore` SHALL make the status, the pin and the words 
 #### Scenario: An agent's rule the owner retired
 
 - **WHEN** the restored rule was recorded by an agent and retired by the owner
-- **THEN** it is confirmed again, and its words are still held by a record of an agent's authority
+- **THEN** it is confirmed again, and the restore writes no words of it with the owner's authority
+- **AND** the words the rejection itself recorded as the owner's stay the owner's, as before
 
 #### Scenario: A later pass
 

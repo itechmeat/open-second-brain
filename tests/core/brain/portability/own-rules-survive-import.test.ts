@@ -18,7 +18,7 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
 import type { BrainRetiredReason } from "../../../../src/core/brain/types.ts";
-import { verifyContentHash } from "../../../../src/core/integrity/index.ts";
+import { computeContentHash } from "../../../../src/core/integrity/index.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
@@ -405,7 +405,10 @@ describe("in the store, a trusted restore of a rule an agent recorded", () => {
   test("ends the owner's rejection and nothing more: a later pass still decides", () => {
     restored("agent", () => retire("human", "user-rejected"));
     const own = recordsOfRule().filter((r) => r.body["authority"] === "human");
-    expect(Object.keys(own.at(-1)!.body["fields"] as object)).not.toContain("status");
+    const written = Object.keys(own.at(-1)!.body["fields"] as object);
+    expect(written).toContain("retired_at");
+    expect(written).not.toContain("status");
+    expect(written).not.toContain("principle");
     retire("agent", "stale-no-evidence");
     expect(rule()).toBeNull();
     expect(retiredRule()).toMatchObject({ retired_reason: "stale-no-evidence" });
@@ -491,7 +494,7 @@ describe("what the owner set since the backup and the bundle does not name", () 
       expect(restore(rows, true).fieldsStanding).toEqual([{ id: "pref-tea", fields: ["scope"] }]);
       const now = rule()!;
       expect(now.scope).toBe("drinks");
-      expect(verifyContentHash(now)).toMatchObject({ ok: true });
+      expect(now.content_hash).toBe(computeContentHash(WORDS, "drinks"));
       expect(fields().fields["tags"]).toContain("brain/scope/drinks");
     },
   );
