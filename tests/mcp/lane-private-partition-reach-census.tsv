@@ -10,9 +10,9 @@ src/core/audit/attestation/signing.ts::generateAttestationKeypair::atomicCreateF
 src/core/audit/attestation/signing.ts::generateAttestationKeypair::atomicWriteFileSync	no-lane-decision	-	2
 src/core/audit/continuity/store.ts::appendContinuityRecord::appendRecord	call-record	a record of what this call itself did or served (telemetry, a receipt, an audit or ledger row, an idempotency key, a resume checkpoint): its target is fixed and its content is the call's own work, narrowed with it; it decides no lane entry	1
 src/core/audit/continuity/store.ts::appendContinuityRecords::storeWrite	no-lane-decision	-	1
-src/core/audit/continuity/store.ts::appendContinuityRecords::writeFileSync	no-lane-decision	-	1
 src/core/audit/continuity/store.ts::appendContinuitySourceInvalidation::appendRecord	b-fixed	judged per hygiene action (change lane-reach-residuals, R11): members-at-reach.ts lists the members on the whole fold before the first durable step; a member held in private refuses that action with the fixed answer, the others proceed (tests/mcp/lane-reach-residuals-hygiene); reached by a hygiene retire after its copy, canonical, retargeted pages and duplicate group were judged; the deleteBySource caller is decided on the whole fold (ruling 5)	1
-src/core/audit/continuity/store.ts::appendRecord::writeFileSync	primitive	a write helper: the caller match is a lane writer or a name collision; the decision is judged at the callers' rows	1
+src/core/audit/continuity/store.ts::appendToStoreApart::storeWrite	no-lane-decision	-	1
+src/core/audit/continuity/store.ts::storeApart::storeWrite	no-lane-decision	-	1
 src/core/audit/lineage/identity.ts::boundMarkerDirectory::unlinkSync	no-lane-decision	-	1
 src/core/audit/lineage/identity.ts::clearWorkIdentityMarker::unlinkSync	no-lane-decision	-	1
 src/core/audit/lineage/identity.ts::recordWorkIdentityMarker::atomicWriteFileSync	no-lane-decision	-	1

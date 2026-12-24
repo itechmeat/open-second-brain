@@ -65,7 +65,7 @@ export interface DreamBoardOutcome {
   readonly offeredLogs: number;
   /** Logs of this machine not admitted to this store. */
   readonly withheldLogs: number;
-  /** Whether the pass was handed this machine's session logs (`DreamOptions.boardReads`). */
+  /** Whether the pass was handed a scan, whole or in part, of this machine's session logs (`DreamOptions.boardReads`). */
   readonly logsRead: boolean;
   /** A failed board part: the board's code and a message naming the part only. */
   readonly warnings: ReadonlyArray<DreamWarning>;

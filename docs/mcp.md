@@ -828,7 +828,9 @@ byte-identical.
 `generation_trace_enabled` config and persists only `prompt_hash` plus token
 counts, never the prompt.
 `brain_pre_compact_extract` writes idempotent typed continuity records after
-deterministic media/base64 sanitization. `brain_session_grep`,
+deterministic media/base64 sanitization. The records of one call are written
+together; each keeps its own privacy, and `errors` holds one message for each
+line that was not written. `brain_session_grep`,
 `brain_session_describe`, and `brain_session_expand` inspect the opt-in session
 recall DAG populated by CLI `import-session --recall` or the core API.
 `brain_session_summary` accepts `operation: "write"|"get"|"list"` (write takes
@@ -1954,7 +1956,11 @@ answer work of the dream queue (see [dream.md](dream.md)). It is exact:
    text, model, confidence? }` (the queue's answer rules; the agent
    recorded is the worker's name for the command it started, the model is
    what the session states) and `dream_work_finish {}` (releases every
-   lease the session still holds).
+   lease the session still holds). With `dream_agent_batch` above 1 a take
+   answers `{ items, reason }` and an answer call carries a list. The answer
+   of a take is at most 38,000 bytes as it is sent; an item larger than that
+   comes in parts (`part`, `parts`), one per take, and is answered after the
+   last (see [dream.md](dream.md#how-much-one-take-hands-out)).
 2. `resources/list`, `resources/templates/list` and `prompts/list` answer
    empty lists, `resources/read` is refused, and `initialize` advertises
    tools only, with the session's fixed task as its instructions.

@@ -247,6 +247,7 @@ export function buildLaneTasks(
         // spends it first, never more than its own budget, and the dream
         // pass gets the same guard (as the MCP dream tool shares its call's).
         const safeguard = safeguardFor(LANE_TASK.dream);
+        const guardedAt = performance.now();
         const { place } = opts;
         const {
           DreamNotOwnerError,
@@ -320,12 +321,17 @@ export function buildLaneTasks(
                   runAt: now,
                   ...(deadlineMs !== undefined ? { deadlineMs } : {}),
                 });
-          // The board's reads of this machine's session logs (bounded, never throws; change task-board).
+          // The board's reads of this machine's session logs (never throws; change task-board),
+          // bounded by what is left of the task's safeguard.
           const boardReads =
             (await readBoardDreamLogs(vault, {
               boardHost: opts.boardHost,
               source: opts.boardSource,
               dream: { readDreamWork },
+              leftMs:
+                safeguard.timeoutMs === null
+                  ? null
+                  : safeguard.timeoutMs - (performance.now() - guardedAt),
             })) ?? undefined;
           try {
             const dreamHost = await opts.dreamHost.load(topicOperations);
