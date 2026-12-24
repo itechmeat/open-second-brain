@@ -14,3 +14,9 @@
 - [x] 12. Private regions longer than a chunk: lines, lists, tables, code, line ends, callouts. Redirects, contradicting exemptions, a handed-in plan, store records.
 - [x] 13. No number of a remote answer gives the count away.
 - [x] 14. Status, a search without a hit, an index run without changes and a backfill measured on some thousand pages.
+- [x] 15. The lists over the vault: each generated page through the command that writes it, for the embedding provider, a hosted reranker and decision model, and a remote reader; the rows two tools show.
+- [x] 16. Label suggestions for a page that repeats a private note.
+- [x] 17. Markers in a private note, in a note with an unclear visibility, in a private region and in an open note, as a line and as a block: the signal, the rule, the fact, the skill, and the same in a conversation.
+- [x] 18. The check of a head measured by the lines it looks at.
+- [x] 19. A decision model on this machine behind a proxy, for each use that sends private records.
+- [x] 20. A preference of the private part of the store in the duplicate check, and the other conditions no test had held.

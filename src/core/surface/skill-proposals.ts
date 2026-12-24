@@ -565,6 +565,8 @@ export interface DeclaredSkillProposalInput {
   readonly body: string;
   /** Where the declaration was found, as wikilinks. */
   readonly sourceRefs: ReadonlyArray<string>;
+  /** The visibility of the text the declaration stands in; the draft gets it. */
+  readonly visibility?: ReadonlyArray<string>;
   readonly now?: Date;
 }
 
@@ -599,6 +601,11 @@ export type DeclaredSkillProposalResult = DeclaredSkillProposalResultBase &
     /** `reason` is required here: a decline the caller cannot explain is a silent drop. */
     | { readonly outcome: "suppressed"; readonly reason: string }
   );
+
+/** The `visibility` a draft takes from its source, or none; accepting it hands it on. */
+function inheritedVisibility(tokens: ReadonlyArray<string> | undefined): FrontmatterMap {
+  return tokens === undefined || tokens.length === 0 ? {} : { visibility: [...tokens] };
+}
 
 /**
  * Draft a PENDING proposal from an author's `@o2b skill` declaration.
@@ -643,6 +650,7 @@ export function draftDeclaredSkillProposal(
       updated_at: now,
       evidence_count: String(sourceRefs.length),
       source_refs: sourceRefs,
+      ...inheritedVisibility(input.visibility),
     },
     renderProposalDocument({
       title: plan.name,
@@ -736,6 +744,8 @@ export interface MaturePageSkillProposalInput {
   readonly body: string;
   /** Where the draft came from, as wikilinks - the mature page itself. */
   readonly sourceRefs: ReadonlyArray<string>;
+  /** The visibility of that page; the draft gets it. */
+  readonly visibility?: ReadonlyArray<string>;
   readonly now?: Date;
 }
 
@@ -789,6 +799,7 @@ export function draftMaturePageSkillProposal(
       [SKILL_DRAFT_DESCRIPTION_KEY]: input.description.trim(),
       [SKILL_DRAFT_TRIGGERS_KEY]: triggers,
       source_refs: sourceRefs,
+      ...inheritedVisibility(input.visibility),
     },
     renderProposalDocument({
       title: plan.name,

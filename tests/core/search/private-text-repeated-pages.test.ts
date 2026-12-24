@@ -140,6 +140,29 @@ describe.skipIf(!sqliteVecLoadable())("a page that repeats a note is held back w
     expect(sent.filter((text) => text.includes("quotemark"))).toHaveLength(2);
   });
 
+  for (const [name, spelled] of Object.entries<() => string>({
+    "an absolute path": () => JSON.stringify(join(vault, "notes", "source.md")),
+    "a path without its ending": () => "notes/source",
+    "a link without its ending": () => '"[[notes/source]]"',
+  })) {
+    for (const kind of ["distillation", "source summary"]) {
+      test(`${kind}: its note named by ${name}`, async () => {
+        const repeat = REPEATING[kind]!(spelled());
+        writeMd(vault, "notes/repeat.md", repeat);
+        writeMd(vault, "notes/source.md", "an open source\n");
+        expect(await embed()).toContain("quotemark");
+        expect(remote("notes/repeat.md")).toBe(true);
+        sent.length = 0;
+        writeMd(vault, "notes/source.md", PRIVATE);
+        writeMd(vault, "notes/repeat.md", `${repeat}more of the quotemark\n`);
+        expect(await embed()).not.toContain("quotemark");
+        expect(remote("notes/repeat.md")).toBe(false);
+        const listed = listVaultPages(vault, { reach: "remote" }).map((page) => page.title);
+        expect(listed).toEqual(["open"]);
+      });
+    }
+  }
+
   test("two pages that restate each other end the question", async () => {
     const repeat = REPEATING["distillation"]!;
     writeMd(vault, "notes/one.md", repeat("notes/two.md"));
@@ -206,4 +229,18 @@ test("the detector reads no private region", () => {
   writeMd(vault, "Notes/spaces.md", `${never}\n\n<private>\nquotemark\n</private>\n`);
   expect(detect()).toBe(1);
   expect(JSON.stringify(listTensions(vault))).not.toContain("quotemark");
+});
+
+test("a page the index holds as private is settled without reading it", () => {
+  writeMd(vault, "notes/source.md", PRIVATE);
+  const cache = new Map();
+  for (const tokens of [["private"], ["team", "private"]]) {
+    expect(pageTextForRemote(vault, "notes/source.md", tokens, cache)).toEqual({
+      refusal: "private",
+    });
+  }
+  // Every page that is read is kept in the cache.
+  expect(cache.size).toBe(0);
+  expect(pageTextForRemote(vault, "notes/source.md", [], cache)).toEqual({ refusal: "private" });
+  expect(cache.size).toBe(1);
 });

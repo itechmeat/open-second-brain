@@ -38,7 +38,7 @@ import {
 import { appendLogEvent } from "../brain/log.ts";
 import { BRAIN_LOG_EVENT_KIND } from "../paths/index.ts";
 import { BRAIN_SIGNAL_SOURCE_TYPE } from "../brain/types.ts";
-import { sanitiseTextField } from "../redactor.ts";
+import { sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
 import { brainDirsForWrite } from "../brain/paths.ts";
 import type { DedupIndexEntry } from "../brain/dedup-hash.ts";
 import { buildEntityIndex } from "./entities/index-builder.ts";
@@ -60,7 +60,7 @@ export interface ExtractedFact {
   readonly family: FactFamily;
   /** Whitespace-collapsed matched span, length-capped. */
   readonly text: string;
-  /** 1-based line number in the (sanitised) input. */
+  /** 1-based line number in the (sanitised) input, its private regions cut. */
   readonly line: number;
 }
 
@@ -158,7 +158,8 @@ function collapse(span: string): string {
  */
 export function extractFacts(text: string): ExtractedFact[] {
   if (!text || text.trim().length === 0) return [];
-  const lines = sanitise(text).split(/\r?\n/);
+  // A fact goes into an open signal, so a private region gives none.
+  const lines = sanitise(stripPrivateRegions(text)).split(/\r?\n/);
   const out: ExtractedFact[] = [];
   const seenSpans = new Set<string>();
 

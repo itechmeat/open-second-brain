@@ -61,7 +61,7 @@ import { existsSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { homedir } from "node:os";
 
-import { delegatedAgentName } from "../../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, delegatedAgentName } from "../../paths/index.ts";
 import { readSkillOfferId, SKILL_OFFER_ID_KEY } from "../../surface/skill-offer.ts";
 import { checkpointingEnabled } from "../checkpoint-store.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
@@ -514,6 +514,7 @@ export async function importSession(
       scope?: string;
       agent: string;
       note?: string;
+      visibility?: ReadonlyArray<string>;
       turnId: string;
       /** Origin turn's ISO timestamp; used for per-row event-time backfill. */
       eventTimestamp?: string;
@@ -565,6 +566,7 @@ export async function importSession(
                 }
               : {}),
             ...(input.scope ? { scope: input.scope } : {}),
+            ...(input.visibility ? { visibility: input.visibility } : {}),
             source: [`[[${sessionRef}]]`],
             source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
             dedup_hash: input.dedupHash,
@@ -855,6 +857,7 @@ export async function importSession(
             ...(m.scope ? { scope: m.scope } : {}),
             agent: m.agent ?? agentLabelForTurn(turn, opts.agent),
             ...(m.note ? { note: m.note } : {}),
+            ...(m.inPrivateRegion === true ? { visibility: [REMOTE_DENY_VISIBILITY_TOKEN] } : {}),
             turnId: turn.turnId,
             eventTimestamp: turn.timestamp,
             dedupHash: hash,

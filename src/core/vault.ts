@@ -48,7 +48,7 @@
 
 import { STORE_VAULT_DIR } from "./fs/index.ts";
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, posix, relative } from "node:path";
+import { dirname, isAbsolute, join, posix, relative } from "node:path";
 
 import { WIKILINK_TARGET_RE, isLiveWikilinkSpan, maskCodeRegions } from "./brain/wikilink.ts";
 import {
@@ -65,7 +65,8 @@ import {
   emitDegradationNotice,
 } from "./integrity/index.ts";
 import { vaultRelative } from "./path-safety.ts";
-import { type TransportReach } from "./paths/index.ts";
+import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
+import { isGeneratedListRel } from "./brain/path-constants.ts";
 import { remoteDenyVisibilityTokens } from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
@@ -1445,19 +1446,28 @@ const RESTATING_KINDS: ReadonlyArray<string> = Object.freeze([
 
 /**
  * The page a distillation or an ingest summary restates, or `null` for any
- * other page. The source may as well be an address or a file outside the
- * vault, so whether a page stands there is the caller's to ask.
+ * other page. The source may as well be an address, a file outside the vault
+ * or a page named without its ending, so whether a page stands there is the
+ * caller's to ask.
  */
 export function restatedNote(meta: FrontmatterMap): string | null {
   const { kind, source_path: source } = meta;
   if (typeof kind !== "string" || !RESTATING_KINDS.includes(kind)) return null;
-  return typeof source === "string" ? pageNamedBy(source) : null;
+  if (typeof source !== "string" || source.trim() === "" || source.includes("://")) return null;
+  return pageNamedBy(source) ?? pageNamedBy(`${unlinked(source)}.md`);
 }
 
-/** The Markdown page a recorded source names, its link brackets taken off; `null` for free text. */
+/** The name a recorded source holds, its link brackets taken off. */
+function unlinked(source: string): string {
+  return source
+    .trim()
+    .replace(/^\[\[(.*)\]\]$/u, "$1")
+    .trim();
+}
+
+/** The Markdown page a recorded source names; `null` for free text. */
 function pageNamedBy(source: string): string | null {
-  const name = source.trim().replace(/^\[\[(.*)\]\]$/u, "$1");
-  const page = posix.normalize(name.trim().replaceAll("\\", "/"));
+  const page = posix.normalize(unlinked(source).replaceAll("\\", "/"));
   return page.toLowerCase().endsWith(".md") ? page : null;
 }
 
@@ -1472,15 +1482,18 @@ function pageNamedBy(source: string): string | null {
  *
  * A page that restates a source ({@link restatedNote}) is asked the same while
  * the source is a page of the vault (`exists`); one that restates anything
- * else, or a page that is gone, is judged by its own frontmatter alone.
+ * else, or a page that is gone, is judged by its own frontmatter alone. A
+ * source recorded as an absolute path into `vault` is the page there.
  */
 export function quotesReadable(
+  vault: string,
   meta: FrontmatterMap,
   readable: (rel: string) => boolean,
   declaring: (id: string) => ReadonlyArray<string>,
   exists: (rel: string) => boolean,
 ): boolean {
-  const source = restatedNote(meta);
+  const named = restatedNote(meta);
+  const source = named !== null && isAbsolute(named) ? vaultRelative(named, vault) : named;
   if (source !== null && exists(source) && !readable(source)) return false;
   return quotedNotes(meta).every((subject) => {
     if (readable(subject)) return true;
@@ -1540,7 +1553,9 @@ export function declaredNoteIds(
  * same substitution those roots make.
  *
  * A page is dropped with any note it quotes or restates
- * ({@link quotesReadable}), over the same walk.
+ * ({@link quotesReadable}), over the same walk. Below local reach a page that
+ * lists the notes of the vault ({@link isGeneratedListRel}) is dropped too: its
+ * frontmatter alone may name a private one.
  */
 export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): VaultPage[] {
   const skipDirs = new Set(opts.skipDirs ?? DEFAULT_SKIP_DIRS);
@@ -1557,7 +1572,13 @@ export function listVaultPages(vaultDir: string, opts: ListVaultPagesOptions): V
       opts.reach,
     ),
   );
-  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach).map((w) => w.page);
+  const pages = withQuotesReadable(vaultDir, walked, readable, opts.reach)
+    .filter(
+      (w) =>
+        opts.reach === TRANSPORT_REACH.local ||
+        !isGeneratedListRel(vaultRelative(w.page.path, vaultDir)),
+    )
+    .map((w) => w.page);
   pages.sort((a, b) => COLLATOR.compare(a.title.toLowerCase(), b.title.toLowerCase()));
   return pages;
 }
@@ -1578,6 +1599,7 @@ function withQuotesReadable(
   const ids = declaredNoteIds(walked.map((w) => ({ rel: relOf(w), meta: w.page.metadata })));
   const shown = (w: WalkedPage, asked: ReadonlySet<string>): boolean =>
     quotesReadable(
+      vaultDir,
       w.page.metadata,
       (rel) => {
         const note = keptByRel.get(rel);

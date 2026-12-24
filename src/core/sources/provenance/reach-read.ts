@@ -20,7 +20,11 @@ import {
 } from "../../vault.ts";
 import { privateRegionSpans } from "../../redactor.ts";
 import { pathIsInside, posixRel } from "../../path-safety.ts";
-import { isBrainLogRel, isCompiledDigestRel } from "../../brain/path-constants.ts";
+import {
+  isBrainLogRel,
+  isCompiledDigestRel,
+  isGeneratedListRel,
+} from "../../brain/path-constants.ts";
 import { DEGRADATION_CODE } from "../../integrity/index.ts";
 import type { FrontmatterMap } from "../../text/index.ts";
 import {
@@ -245,7 +249,8 @@ const FRONTMATTER_CACHE_SITE = "search.result-filters";
  * `false` at remote reach whatever its frontmatter says: it compiles
  * records that may be reserved, and its own tags cannot say so. Its
  * dedicated readers render it per reader and never ask this predicate
- * about the page itself.
+ * about the page itself. The same holds of a page that lists the notes of the
+ * vault ({@link BRAIN_GENERATED_LISTS_REL}).
  *
  * A Brain log page ({@link isBrainLogRel}) answers `false` below local
  * reach for the same reason: its event bodies name reserved preference
@@ -273,10 +278,7 @@ export function isPathReadableAtReach(
   asksQuotes = false,
 ): boolean {
   if (vault !== null && !pathIsInside(join(vault, path), vault)) return false;
-  if (
-    reach !== TRANSPORT_REACH.local &&
-    (isCompiledDigestRel(path) || isBrainLogRel(path) || isStoreRecordPath(path))
-  ) {
+  if (reach !== TRANSPORT_REACH.local && (namesNotesUnsaid(path) || isStoreRecordPath(path))) {
     return false;
   }
   const entry = readCachedFrontmatterEntry(frontmatterCache, vault, path);
@@ -309,6 +311,7 @@ export function quotedNotesReadable(
   if (!repeatsNotes(meta)) return true;
   if (vault === null) return quotedNotes(meta).length === 0 && !sending;
   return quotesReadable(
+    vault,
     meta,
     (rel) => {
       const note = readCachedFrontmatterEntry(cache, vault, rel).meta;
@@ -325,6 +328,15 @@ export function quotedNotesReadable(
       pathIsInside(join(vault, rel), vault) &&
       (existsSync(join(vault, rel)) || storedMemoryPageText(cache, vault, rel) !== null),
   );
+}
+
+/**
+ * Whether the page at `path` is one the product compiles from notes and rules
+ * that may be private, without a visibility that says so: a digest, a list over
+ * the vault, a log page.
+ */
+function namesNotesUnsaid(path: string): boolean {
+  return isCompiledDigestRel(path) || isGeneratedListRel(path) || isBrainLogRel(path);
 }
 
 /** Whether a sentence repeated from the page at `path` may leave this machine with another page. */
@@ -344,7 +356,8 @@ function givesQuotes(vault: string, path: string, cache: FrontmatterCache): bool
  *
  * `leavesMachine` says that the model runs on another machine, which is what
  * is assumed of a caller that does not say: a page whose visibility cannot be
- * told is `null` then, and the notes it repeats are held to the same.
+ * told is `null` then, the notes it repeats are held to the same, and so is a
+ * page the product compiles from notes it does not mark ({@link namesNotesUnsaid}).
  */
 export function sendableVisibility(
   vault: string | null,
@@ -352,6 +365,7 @@ export function sendableVisibility(
   cache: FrontmatterCache,
   leavesMachine = true,
 ): ReadonlyArray<string> | null {
+  if (leavesMachine && namesNotesUnsaid(path)) return null;
   const entry = readCachedFrontmatterEntry(cache, vault, path);
   if (entry.unreadable) return null;
   if (!quotedNotesReadable(vault, entry.meta, TRANSPORT_REACH.remote, cache, leavesMachine)) {
@@ -382,6 +396,9 @@ export function pageTextForRemote(
   cache: FrontmatterCache,
 ): { readonly refusal: RemoteTextRefusal } | { readonly refusal: null; readonly text: string } {
   if (isStoreRecordPath(path)) return { refusal: "internal" };
+  // What the index says is settled without the file: a search that finds
+  // nothing asks this of every page that waits for a vector.
+  if (indexed?.includes(REMOTE_DENY_VISIBILITY_TOKEN)) return { refusal: "private" };
   if (indexed === null || readCachedFrontmatterEntry(cache, vault, path).unreadable) {
     return { refusal: "unreadable" };
   }

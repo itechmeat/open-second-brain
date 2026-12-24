@@ -57,12 +57,19 @@ releases have none, so this step reports nothing to do.
 **A remote embedding provider no longer gets private pages.** This concerns
 you only when semantic search is on and its provider is on another machine.
 Private pages, pages whose visibility cannot be told, pages that repeat one
-of these, the logs and the records of the brain store are found by words from
-now on, not by meaning;
+of these, the logs, the page index and other lists of notes, and the records of
+the brain store are found by words from now on, not by meaning;
 vectors that exist are kept. `o2b search status` prints how many pages stay
 out. Text that earlier releases sent cannot be called back: ask the provider
 about deletion. A provider on this machine works as before. Details:
 [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
+
+**Signals from private notes.** In a brain that still keeps its memory as files
+under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
+Signals, rules and skill drafts that an earlier release made of such markers
+stay as they are. If you put markers into private notes, look through
+`Brain/inbox/`, `Brain/processed/` and `Brain/preferences/`, and add
+`visibility: private` where the text came from one.
 
 This release takes retired rules off the Rules page. Up to 2.6.4 a rule
 with any record in the private partition (the private history a brain

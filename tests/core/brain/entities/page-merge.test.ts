@@ -635,6 +635,31 @@ describe("planEntityMerge", () => {
 });
 
 describe("applyEntityMerge", () => {
+  for (const [declares, visibility] of [
+    ["visibility: [private]", ["private"]],
+    ["access: private", ["private"]],
+    ["aliases: [Countess]", undefined],
+  ] as const) {
+    test(`a survivor takes the reservation with the text of a page with ${declares}`, () => {
+      const { keepId, dropId } = seedPair();
+      const refs = { keep: keepId, drop: dropId };
+      const dropPath = getEntity(vault, { query: "Ada" })!.path;
+      const text = readFileSync(dropPath, "utf8");
+      writeFileSync(dropPath, text.replace("---\n", `---\n${declares}\n`));
+      __clearEntityIndexCache();
+      const expectHash = entityMergePlanHash(planEntityMerge(vault, refs));
+      applyEntityMerge(vault, refs, {
+        agent: "test-agent",
+        now: NOW,
+        expectHash,
+        withDestructiveSnapshot,
+      });
+      const [meta, body] = parseFrontmatter(getEntity(vault, { query: "Ada Lovelace" })!.path);
+      expect(body).toContain("Short note about Ada.");
+      expect(meta["visibility"]).toEqual(visibility as unknown as string[]);
+    });
+  }
+
   test("refuses before any write without a verified hash", () => {
     const { keepId, dropId } = seedPair();
     const before = vaultFingerprint(vault);

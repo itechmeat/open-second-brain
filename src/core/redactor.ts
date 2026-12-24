@@ -1807,6 +1807,33 @@ export function privateRegionTexts(text: string): string[] {
   return privateRegionSpans(text).map((span) => text.slice(span.start, span.end));
 }
 
+/** Whole lines taken out of a text: a marker as its parser gives it. */
+export interface TakenLines {
+  /** 1-based line the excerpt starts on. */
+  readonly originLine: number;
+  readonly originText: string;
+  /** A `block` starts at its fence line, which `originText` leaves out. */
+  readonly shape: "inline" | "block";
+}
+
+/**
+ * Whether whole lines taken out of `text` touch one of its private regions, for
+ * a caller that takes them and leaves the tags behind. The regions are found
+ * once, for every excerpt asked about.
+ */
+export function privateLinesOf(text: string): (taken: TakenLines) => boolean {
+  const regions = privateRegionSpans(text);
+  if (regions.length === 0) return () => false;
+  const starts = [0];
+  for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
+  return ({ originLine, originText, shape }) => {
+    const count = originText.split("\n").length + (shape === "block" ? 1 : 0);
+    const from = starts[originLine - 1] ?? 0;
+    const to = starts[originLine - 1 + count] ?? text.length + 1;
+    return regions.some((region) => region.start < to && region.end > from);
+  };
+}
+
 const ORPHAN_PRIVATE_CLOSE_RE = /<\/private\s*>/i;
 
 /**

@@ -317,7 +317,10 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "exclude); it now drops a proposal WHOLE when either end is withheld. Detection stays " +
       "vault-wide and the shared artifact is still written unfiltered - a bridge proposed from " +
       "the visible half of a link graph would differ per caller - so the rule is applied to what " +
-      "the caller is told, which is the same shape brain_clusters run uses.",
+      "the caller is told, which is the same shape brain_clusters run uses. The artifact names " +
+      "pages without a visibility of its own, so every general reader withholds it below local " +
+      "reach (isGeneratedListRel), and the list mode, which has the pages at hand, judges it by " +
+      "its own visibility and drops each proposal that names a withheld page.",
   },
   {
     surface: "brain_clusters",
@@ -326,7 +329,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "the list mode readdirSyncs Brain/clusters/*.md by path rather than through a read root, so " +
       "it asks reachView at the site of the read: a withheld cluster is dropped and nothing " +
-      "counts it, which is the row the root-closure sweep in " +
+      "counts it. A cluster page lists its members without a visibility of its own, so a cluster " +
+      "with a member the caller may not read is dropped whole, and the general readers withhold " +
+      "the folder below local reach (isGeneratedListRel). This is the row the root-closure sweep in " +
       "tests/core/architecture/visibility-surface-census.test.ts registers as guarded.",
   },
   {
@@ -1099,8 +1104,11 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "by its two notes as well: root A and root C in isPathReadableAtReach " +
       "(quotedNotesReadable), root B in listVaultPages; a decision model outside this machine is " +
       "sent it by the same rule (sendableVisibility). Pledges, distillations and " +
-      "ingest summaries are judged the same way (quotedNotes, restatedNote). Residual: any " +
-      "other page that repeats a note is judged by its own fields alone.",
+      "ingest summaries are judged the same way (quotedNotes, restatedNote). Digests, logs and " +
+      "the lists the product writes over the vault are withheld below local reach as a kind " +
+      "(isCompiledDigestRel, isBrainLogRel, isGeneratedListRel); signals, rules and skill drafts " +
+      "carry the visibility of the text they were made of. Residual: a page that an agent or " +
+      "the owner wrote about a note in other words is judged by its own fields alone.",
   },
   {
     surface: "brain_lifecycle",

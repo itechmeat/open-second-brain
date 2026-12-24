@@ -31,6 +31,8 @@ import {
   setKey,
   writeConfig,
 } from "../../helpers/advisory-decision-harness.ts";
+import { pageSendVisibility } from "../../../src/core/sources/reach-view.ts";
+import { runCli } from "../../helpers/run-cli.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
 import { defaultConfigPath } from "../../../src/core/config.ts";
@@ -39,6 +41,10 @@ let server: FakeSystemOne;
 let root: string;
 let vault: string;
 let fetchCounter: ReturnType<typeof countFetch>;
+
+/** The entry's operation: the page rule over the note and the notes it repeats. */
+const noteVisibility = (rel: string, leavesMachine: boolean) =>
+  pageSendVisibility(vault)(rel, leavesMachine);
 
 const SCHEMA = [
   "schema_version: 1",
@@ -197,6 +203,36 @@ describe("brain_labels suggest: activation", () => {
     expect(server.requests).toHaveLength(0);
   });
 
+  for (const [name, head] of [
+    ["distillation", "kind: brain-distillation\nsource_path: notes/secret.md"],
+    [
+      "pledge",
+      'due: 2027-01-01\nsource: "[[notes/secret.md]]"\nevidence: [thoughts]\nfulfilled: false',
+    ],
+    ["summary of an open note", "kind: brain-source\nsource_path: notes/plan.md"],
+  ] as const) {
+    const stays = !name.includes("open");
+    test(`a ${name} ${stays ? "stays with the private note it repeats" : "is sent"}`, async () => {
+      setKey(true);
+      scriptedReply();
+      writeFileSync(join(vault, "notes", "copy.md"), `---\n${head}\n---\nprivate thoughts\n`);
+      const configPath = writeConfig(root, decisionEntries(server, "labels:enforce"));
+      const tool = await callTool(
+        await mcpServer(vault, configPath, { reach: "local" }),
+        "brain_labels",
+        { operation: "suggest", path: "notes/copy.md" },
+      );
+      const args = ["brain", "label", "notes/copy.md", "--suggest", "--vault", vault];
+      const verb = await runCli(args, {
+        cwd: root,
+        env: { ...(process.env as Record<string, string>), OPEN_SECOND_BRAIN_CONFIG: configPath },
+      });
+      expect([tool.isError, verb.returncode]).toEqual([stays, stays ? 2 : 0]);
+      expect(server.requests).toHaveLength(stays ? 0 : 2);
+      if (stays) expect(tool.text + verb.stderr).toContain("or repeats such a note");
+    });
+  }
+
   test("unknown dimensions are refused like `assign`", async () => {
     setKey(true);
     const out = await suggest(writeConfig(root, decisionEntries(server, "labels:enforce")), {
@@ -228,6 +264,7 @@ describe("suggestNoteLabels", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
+        noteVisibility,
         dimensions: ["priority"],
         config: enforce(),
         provider,
@@ -245,6 +282,15 @@ describe("suggestNoteLabels", () => {
     expect(Object.keys(provider.requests[0]!.questions)).toEqual(["dim_0"]);
   });
 
+  test("without the page rule it refuses by name and sends nothing", async () => {
+    const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
+    const opts = { pack: parseSchemaPack(`${SCHEMA}\n`), config: enforce(), provider };
+    await expect(
+      suggestNoteLabels(vault, NOTE, opts as never, defaultConfigPath()),
+    ).rejects.toThrow("noteVisibility");
+    expect(provider.requests).toHaveLength(0);
+  });
+
   test("a private note is refused with a clear error and nothing is sent", async () => {
     const provider = new FakeChoiceProvider(() => ({ choice: "low", p: 0.9 }));
     await expect(
@@ -256,6 +302,7 @@ describe("suggestNoteLabels", () => {
           markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           pack: parseSchemaPack(`${SCHEMA}\n`),
+          noteVisibility,
           config: enforce(),
           provider,
 
@@ -282,6 +329,7 @@ describe("suggestNoteLabels", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
+        noteVisibility,
         config: enforce(),
         provider,
 
@@ -310,6 +358,7 @@ describe("suggestNoteLabels", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
+        noteVisibility,
         config: { ...enforce(), maxChoiceOptions: 52 },
         provider,
 
@@ -336,6 +385,7 @@ describe("suggestNoteLabels", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack,
+        noteVisibility,
         dimensions: ["status"],
         config: enforce(),
         provider,
@@ -364,6 +414,7 @@ describe("suggestNoteLabels", () => {
           markSource: processDirsEnv(),
           protectToOwner: restrictToOwner,
           pack: parseSchemaPack(`${SCHEMA}\n`),
+          noteVisibility,
           config: enforce(),
           provider,
 
@@ -388,6 +439,7 @@ describe("suggestNoteLabels", () => {
         markSource: processDirsEnv(),
         protectToOwner: restrictToOwner,
         pack: parseSchemaPack(`${SCHEMA}\n`),
+        noteVisibility,
         config: { ...enforce(), maxStateTokens: 20 },
         provider,
 

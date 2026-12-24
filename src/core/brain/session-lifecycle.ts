@@ -68,6 +68,7 @@ import {
   type DeviceIdReader,
   type PlatformDirsEnv,
   MissingOperationError,
+  REMOTE_DENY_VISIBILITY_TOKEN,
   withConfigFile,
   beginsWithDreamSessionLine,
   insideDreamSession,
@@ -1041,6 +1042,7 @@ function captureMarkers(
       ...(marker.scope ? { scope: marker.scope } : {}),
       agent: marker.agent ?? opts.agent,
       ...(marker.note ? { raw: marker.note } : {}),
+      ...(marker.inPrivateRegion === true ? { visibility: [REMOTE_DENY_VISIBILITY_TOKEN] } : {}),
       dedupHash,
     });
   }
@@ -1089,6 +1091,7 @@ interface SignalPayload {
   readonly scope?: string;
   readonly agent: string;
   readonly raw?: string;
+  readonly visibility?: ReadonlyArray<string>;
   readonly dedupHash: string;
 }
 
@@ -1172,6 +1175,7 @@ function writeSignalFor(
       date: isoDate(now),
       slug: signal.topic,
       ...(signal.scope ? { scope: signal.scope } : {}),
+      ...(signal.visibility ? { visibility: signal.visibility } : {}),
       source: [`[[${sessionRef}]]`],
       source_type: BRAIN_SIGNAL_SOURCE_TYPE.session,
       dedup_hash: signal.dedupHash,

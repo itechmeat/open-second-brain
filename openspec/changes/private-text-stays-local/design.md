@@ -18,9 +18,21 @@ For a remote reader the older question stays: may that reader see the note. It n
 
 Tension pages written before are not rewritten. The page is the owner's to read, a new detection refreshes the quotes, and until the region is gone nothing of the page is sent.
 
+A distillation or a summary may name its source by an absolute path, or without the ending of the file. Both are looked up in the vault before the page is judged by its own mark.
+
+## Lists over the vault
+
+The page index and the proposals, clusters, forecasts and stage reports name notes and carry no mark that says whose. Filtering each at the time it is written would make one file differ by reader, so they are held as a kind, by their place, like the digests and the logs. The two tools that show a remote caller single rows of such a file judge the file by its own mark and each row by the notes it names.
+
+## What a marker makes
+
+A pledge already takes the visibility of its page. The signal, the fact and the skill draft of a marker now do the same, and the folds that make rules out of signals and skills out of drafts already take the strictest visibility of what they were made of. The visibility is taken from the text the scan has just read. A head that cannot be told makes a private record, as it holds the page itself. The parser says of each marker whether its lines touch a private region, so the scan and the capture of a conversation need no rule of their own. Facts that are recognised without a marker are not taken from a private region at all.
+
+A record is not written twice, so a signal that an open note made stays open when a private note says the same.
+
 ## The reranker and the decision model
 
-`sendableVisibility` and `pageEgressFacts` ask the unclear check and the stricter question only when the text leaves the machine, and the address decides that by the function the embedding path uses. One hosted entry in the chain of a decision model is enough. The rule for private records of topics is as before.
+`sendableVisibility` and `pageEgressFacts` ask the unclear check and the stricter question only when the text leaves the machine, and the address decides that by the function the embedding path uses. One hosted entry in the chain of a decision model is enough. Whether a private record of a topic may be sent is decided by the same address rule. The label suggestions get the page rule as an operation of the entry, because their module may not load it.
 
 ## The address
 
@@ -30,7 +42,9 @@ The runtime reads the exemptions in two spellings, `NO_PROXY` and `no_proxy`. Wh
 
 ## The cost
 
-A search without a hit asks only whether some page is still owed a vector, and stops at the first. A remote status reads no page, because it says no count. The pages of the memory records are built once for a run and not for every batch; a page of the store itself is built again. Without a provider on another machine none of this runs.
+A search without a hit asks only whether some page is still owed a vector, and stops at the first. A remote status reads no page, because it says no count. A page the index holds as private is settled by the index and not opened, so a brain with many private pages does not read them again for every such search. A page that repeats another one, or whose mark cannot be told, is still opened: some hundredths of a millisecond each. The pages of the memory records are built once for a run and not for every batch; a page of the store itself is built again. Without a provider on another machine none of this runs.
+
+The check of a head looks at each line a fixed number of times, however the lines are arranged.
 
 ## A page that becomes private
 

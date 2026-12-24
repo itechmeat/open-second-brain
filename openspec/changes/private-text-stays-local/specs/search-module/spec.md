@@ -50,15 +50,52 @@ A tension, a pledge, a distillation and an ingest summary SHALL be sent to anoth
 - **WHEN** the vault is indexed while the note still has a private region
 - **THEN** nothing of the tension page is sent
 
+#### Scenario: A source in another spelling
+
+- **GIVEN** a distillation whose source is recorded as an absolute path into the vault, or without the ending of the file
+- **WHEN** that page is private
+- **THEN** no text of the distillation is sent
+
+### Requirement: Lists the product writes over the vault stay on this machine
+
+The page index and the proposals, clusters, forecasts and stage reports the product writes SHALL NOT be sent to another machine, and a remote reader SHALL NOT be able to open them. A tool that shows a remote caller single entries of such a list SHALL leave out each entry that names a page that caller may not read.
+
+#### Scenario: The page index
+
+- **GIVEN** a vault with a private page and a page index written by `o2b index`
+- **WHEN** the vault is embedded with a provider on another machine
+- **THEN** neither the title nor the path of the private page is sent
+- **AND** a remote reader cannot open the page index
+
+### Requirement: What a marker makes has the visibility of its text
+
+A signal, a fact and a skill draft made of an `@o2b` marker SHALL carry the visibility of the note the marker stands in, and SHALL be private when that visibility cannot be told or when the marker touches a private region. A rule or a skill made of them SHALL be no less private. A marker in an open note SHALL make what it made before. A signal that exists SHALL NOT be rewritten.
+
+#### Scenario: A marker in a private note
+
+- **GIVEN** a private note with a feedback marker
+- **WHEN** the note is scanned
+- **THEN** the signal is private, and so is a rule the nightly pass makes of it
+
+#### Scenario: A marker in a private region of a conversation
+
+- **WHEN** a conversation with a marker inside a private region is captured
+- **THEN** the signal is private
+
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 
-A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before.
+A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before. A private record that only a model on this machine may get SHALL NOT be sent to one that a proxy stands before.
 
 #### Scenario: A page with a quoted key
 
 - **GIVEN** a page whose visibility cannot be told
 - **WHEN** results are reranked, notes recalled, labels suggested, or duplicates, entity names or tensions judged with a hosted model
 - **THEN** the request holds nothing of the page
+
+#### Scenario: Labels for a page that repeats a private one
+
+- **WHEN** labels are suggested for a distillation of a private note
+- **THEN** the request is refused and nothing is sent
 
 ### Requirement: The address used decides whether a provider is on this machine
 

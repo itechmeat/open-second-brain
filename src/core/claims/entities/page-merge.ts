@@ -55,7 +55,11 @@ import {
   removeLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
-import { isoSecondAt } from "../../paths/index.ts";
+import {
+  isoSecondAt,
+  remoteDenyVisibilityTokens,
+  strictestVisibilityOf,
+} from "../../paths/index.ts";
 
 /** Why an entity merge refused, as a stable code an operator scripts on. */
 export type EntityMergeErrorCode =
@@ -580,6 +584,14 @@ export function applyEntityMerge(
           const kept = items.filter((item) => normalizeRelationTarget(String(item)) !== drop.id);
           if (kept.length === 0) delete nextMeta[key];
           else nextMeta[key] = kept;
+        }
+        // The survivor takes the dropped page's names and text, so a page
+        // that reserves itself keeps its reservation inside the survivor.
+        const dropped = remoteDenyVisibilityTokens(dropMeta);
+        if (dropped.length > 0) {
+          nextMeta["visibility"] = [
+            ...strictestVisibilityOf([remoteDenyVisibilityTokens(keepMeta), dropped]),
+          ];
         }
         nextMeta["updated_at"] = stamp;
         const foldedBody =

@@ -7,9 +7,10 @@
  * was sent.
  */
 
-import { afterEach, beforeEach, describe, expect, test, type Mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test, type Mock } from "bun:test";
 import { unlinkSync } from "node:fs";
 
+import { declaresVisibilityUnclearly } from "../../../src/core/paths/index.ts";
 import type { ResolvedEmbeddingConfig } from "../../../src/core/search/index.ts";
 import { openSearch } from "../../../src/core/search/index.ts";
 import { recordEmbeddingRequests } from "../../helpers/embedding-recorder.ts";
@@ -259,6 +260,10 @@ describe.skipIf(!sqliteVecLoadable())("a visibility that cannot be told", () => 
     ["a map on one line", "---\n{visibility: private}\n---\nunclearmark\n"],
     ["an explicit key", "---\n? visibility\n: private\n---\nunclearmark\n"],
     ["a character that is not seen", "---\nvisibility: private\u200b\n---\nunclearmark\n"],
+    ["a character that is not seen in the key", "---\nvisi\u200bbility: team\n---\nunclearmark\n"],
+    ["a marker as an item of a list", "---\n- access: private\n---\nunclearmark\n"],
+    ["a list under an item", "---\n- access:\n  - private\n---\nunclearmark\n"],
+    ["a head under a title", "# Title\n---\naccess: secret\n---\nunclearmark\n"],
     ["marker words in one value", "---\naccess: private, secret\n---\nunclearmark\n"],
     ["a head after an empty line", "\n---\nvisibility: private\n---\nunclearmark\n"],
     ["a fence with a comment", "--- # head\nvisibility: private\n---\nunclearmark\n"],
@@ -290,6 +295,12 @@ describe.skipIf(!sqliteVecLoadable())("a visibility that cannot be told", () => 
     ["no value", page("visibility:\ntitle: Plain", "plainmark")],
     ["a marker that is a sentence", page("sensitivity: not confidential", "plainmark")],
     ["the word in the text", "---\ntitle: Plain\n---\nvisibility: private\nplainmark\n"],
+    [
+      "a title, a rule and text with such a word",
+      "# Title\n---\nplainmark was said of it:\naccess: secret\n---\n",
+    ],
+    ["a rule, text and a list of hours", "---\nplainmark\n- Access: from 9\n- access: write\n"],
+    ["a list of hours in a head", "---\n- Access: from 9\n---\nplainmark\n"],
     ["a rule on top and the word further down", "---\n\nplainmark\n\n---\naccess: secret\n"],
   ];
   for (const [title, text] of PLAIN) {
@@ -539,4 +550,35 @@ test("a provider says whether its texts stay on this machine", () => {
   const staysAt = (baseUrl: string) =>
     makeProvider({ ...configFor({ baseUrl }).semantic, configPath: null }).textStaysOnMachine;
   expect([EXTERNAL, "http://127.0.0.1:9/v1"].map(staysAt)).toEqual([false, true]);
+});
+
+describe("the check of a head reads a long one once", () => {
+  /** How often the check trims a line: once for each line it looks at. */
+  function linesRead(text: string): number {
+    const { trim } = String.prototype;
+    const spy = spyOn(String.prototype, "trim").mockImplementation(function (this: string) {
+      return trim.call(this);
+    });
+    try {
+      declaresVisibilityUnclearly(text);
+      return spy.mock.calls.length;
+    } finally {
+      spy.mockRestore();
+    }
+  }
+  const HEADS: Readonly<Record<string, (lines: number) => string>> = {
+    "items without a value": (n) => `# Title\n---\n${"- access:\n".repeat(n)}---\n`,
+    "items of every key": (n) =>
+      `# Title\n---\n${"- access:\n- visibility:\n- sensitivity:\n".repeat(n / 3)}---\n`,
+    "keys without a value": (n) => `# Title\n---\n${"access:\n".repeat(n)}---\n`,
+    "keys of a head the reader takes": (n) => `---\n${"access:\n- open\n".repeat(n / 2)}---\n`,
+  };
+  for (const [name, head] of Object.entries(HEADS)) {
+    test(name, () => {
+      const lines = 1200;
+      const read = linesRead(head(lines));
+      expect(read).toBeGreaterThan(lines / 2);
+      expect(read).toBeLessThan(lines * 20);
+    });
+  }
 });

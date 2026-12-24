@@ -9,8 +9,8 @@
  *
  *   - `suggest` never assigns and never writes; assignment stays the
  *     explicit, fail-closed `assign`.
- *   - A note whose visibility carries `private` is refused with an error
- *     and nothing is sent.
+ *   - A note whose visibility carries `private`, or that repeats such a
+ *     note, is refused with an error and nothing is sent.
  *   - `off` or no active config: `{ available: false, reason:
  *     "decision_model_off" }`, not an error.
  *   - `shadow`: sent and recorded, and every suggestion is null, so the
@@ -35,14 +35,15 @@ import { parseFrontmatter } from "../vault.ts";
 import { LabelVocabularyError } from "./labels.ts";
 import type { SchemaPack } from "./schema-pack.ts";
 import { normalizeSchemaToken, readLabels } from "../text/index.ts";
-import { resolveNotePathIn } from "../paths/index.ts";
+import { requireMembers, resolveNotePathIn } from "../paths/index.ts";
+import { vaultRelative } from "../path-safety.ts";
 
 /** Refusal of a note that may not leave the machine. */
 export class LabelSuggestPrivateNoteError extends Error {
   constructor(path: string) {
     super(
-      `note ${path} has private visibility, or one that cannot be read; label suggestions ` +
-        "never send private notes to a decision model",
+      `note ${path} has private visibility, or one that cannot be read, or repeats such a note; ` +
+        "label suggestions never send private notes to a decision model",
     );
     this.name = "LabelSuggestPrivateNoteError";
   }
@@ -75,6 +76,13 @@ export type LabelSuggestResult =
 
 export interface SuggestNoteLabelsOptions extends AdvisoryDecisionOptions {
   readonly pack: SchemaPack;
+  /**
+   * The visibility tokens of the note at this vault-relative path for a model,
+   * or `null` when it may not be told: the entry's operation
+   * (`sendableVisibility` of the page rule), which asks about the notes a page
+   * repeats as well. `leavesMachine` says that the model runs elsewhere.
+   */
+  readonly noteVisibility: (rel: string, leavesMachine: boolean) => ReadonlyArray<string> | null;
   /** Dimensions to ask about; default every declared dimension. */
   readonly dimensions?: ReadonlyArray<string>;
 }
@@ -165,23 +173,31 @@ export async function suggestNoteLabels(
   opts: SuggestNoteLabelsOptions,
   configPath: string,
 ): Promise<LabelSuggestResult> {
+  requireMembers(opts, ["noteVisibility"], "suggestNoteLabels");
   const abs = resolveNotePathIn({ vaultRoot: vault }, relPath);
   const [meta, body] = parseFrontmatter(abs);
-  const { CHOICE_MAX_OPTIONS, advisoryDecisionConfig, advisoryUseActive, pageEgressFacts } =
+  const { CHOICE_MAX_OPTIONS, advisoryDecisionConfig, advisoryUseActive } =
     await openDecisionModel().advisory();
   const cfg = advisoryDecisionConfig(vault, opts, configPath);
   if (!advisoryUseActive(cfg, "labels")) {
     return { available: false, reason: "decision_model_off", path: relPath };
   }
-  const { LABELS_QUESTIONS, decisionModelModeFor, estimateTokens, mayLeaveMachine, runDecision } =
-    await openDecisionModel().groups("config", "questions", "run");
+  const {
+    LABELS_QUESTIONS,
+    decisionModelModeFor,
+    estimateTokens,
+    mayLeaveMachine,
+    decisionTextLeavesMachine,
+    runDecision,
+  } = await openDecisionModel().groups("config", "questions", "run");
   const mode = decisionModelModeFor(cfg, "labels") as "shadow" | "enforce";
 
   const dimensions = requestedDimensions(opts.pack, opts.dimensions);
   // The page rule of every advisory use: an informal privacy marker reserves
-  // the note, and so does a visibility nobody can read when the model runs on
-  // another machine.
-  if (!mayLeaveMachine(pageEgressFacts(abs, { config: cfg, env: opts.env }).visibility)) {
+  // the note, so does a visibility nobody can read when the model runs on
+  // another machine, and a page that repeats a note stays with that note.
+  const leavesMachine = decisionTextLeavesMachine({ config: cfg, env: opts.env });
+  if (!mayLeaveMachine(opts.noteVisibility(vaultRelative(abs, vault), leavesMachine))) {
     throw new LabelSuggestPrivateNoteError(relPath);
   }
 

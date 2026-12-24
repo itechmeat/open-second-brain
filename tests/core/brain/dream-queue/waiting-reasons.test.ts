@@ -45,14 +45,14 @@ afterEach(() => {
   f.cleanup();
 });
 
-function groups(uses: string | null) {
+function groups(uses: string | null, extraEnv: Record<string, string> = {}) {
   const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
   return waitingByOperation(status, {
     decisions: testDreamStatus.decisions,
     platformDirsEnv: processDirsEnv(),
     protectToOwner: restrictToOwner,
     place: testPlace(f.configPath),
-    env: uses === null ? {} : f.env(uses),
+    env: uses === null ? {} : { ...f.env(uses), ...extraEnv },
     now: f.still(),
   });
 }
@@ -88,6 +88,14 @@ describe("the reasons a closed question waits", () => {
     await ask(f, "topic_route:shadow", route());
     const reasons = groups("topic_route:shadow")[0]!.reasons;
     expect(reasons["needs-local-executor"]).toBe(1);
+    const local = { OPEN_SECOND_BRAIN_DECISION_MODEL_BASE_URL: "http://127.0.0.1:9/v1" };
+    expect(groups("topic_route:shadow", local)[0]!.reasons).not.toHaveProperty(
+      "needs-local-executor",
+    );
+    const proxied = { ...local, HTTP_PROXY: "http://proxy.example:3128" };
+    expect(groups("topic_route:shadow", proxied)[0]!.reasons).toMatchObject({
+      "needs-local-executor": 1,
+    });
   });
 
   test("a failed attempt: retry-at", async () => {

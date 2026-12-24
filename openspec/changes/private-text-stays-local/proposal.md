@@ -14,7 +14,10 @@ With semantic search switched on and a provider on another machine, Open Second 
 
 6. A page that repeats another one follows it: a tension, a pledge, a distillation and an ingest summary stay while the page they repeat is private, unclear or holds a private region. The tension detector reads no private region.
 7. The reranker, the rerank probe and the decision model ask the same rule when they run on another machine, for every use that sends text of a page or a skill. On this machine they get what they got.
-8. A remote caller gets no number from which the count of the withheld text can be worked out.
+8. The lists the product writes over the vault (the page index, bridge and hallway proposals, clusters, forecasts, the reports of the nightly pass) name notes that may be private. They count like the digests: not sent, and not readable for a remote reader.
+9. What is made of a marker has the visibility of the note the marker stands in: the signal, the fact and the skill draft, and through them the rules and skills. A marker inside a private region is private.
+10. A private record goes to a decision model by the address rule of every other sender, so a proxy before a loopback host counts here too.
+11. A remote caller gets no number from which the count of the withheld text can be worked out.
 
 The text of a query is sent as before. No setting is added.
 
@@ -23,8 +26,9 @@ The text of a query is sent as before. No setting is added.
 - Text sent by an earlier release cannot be called back.
 - The records of the brain store, the logs and the digests are not embedded remotely any more, because a remote reader may not read them either.
 - The dream agent and the research service keep their own rules.
+- Signals, rules and skill drafts that an earlier release made of a marker in a private note keep the visibility they were written with.
 - A mark in a form no frontmatter has is plain text, and text copied by hand into another page is not recognised.
-- Signals that inline markers wrote out of a note, and rules derived from them, are records of their own and do not follow the note.
+- What a marker made does not follow its note later: it has the visibility the note had when the marker was read. A signal that exists already is not written again when a private note repeats it.
 
 ## Capabilities
 
@@ -38,6 +42,6 @@ None.
 
 ## Impact
 
-- `src/core/search`, `src/core/decision-model` and its callers, the page rule in `src/core/sources/provenance/reach-read.ts`, the duplicate finders, the doctor check, and the documents. No load point gains a file.
+- `src/core/search`, `src/core/decision-model` and its callers, the marker scan and the capture of a conversation, the skill drafts, the page rule in `src/core/sources/provenance/reach-read.ts`, the duplicate finders, the doctor check, and the documents. No load point gains a file.
 - The JSON answers of index, status, check and backfill gain one optional field. The doctor gains one advice code.
 - `search-module` is defined by the open change `search-door`; this change adds to it.

@@ -50,15 +50,19 @@ import {
   requireDeviceIdReader,
   type DeviceIdReader,
   type PlatformDirsEnv,
+  REMOTE_DENY_VISIBILITY_TOKEN,
+  declaresVisibilityUnclearly,
   isoDateAt,
   isoSecondAt,
+  remoteDenyVisibilityTokens,
 } from "../../paths/index.ts";
 import { relative, sep } from "node:path";
 
 import { emitIngestDedupReport, type IngestDedupSourceCount } from "../../audit/dedup-telemetry.ts";
 import { computeDedupHash, type DedupIndexEntry } from "../dedup-hash.ts";
 import { loadDedupIndex } from "../../audit/dedup-telemetry.ts";
-import { discoverMarkersDetailed, isFeedbackMarker } from "./inline.ts";
+import { discoverMarkersDetailed, isFeedbackMarker, type ParsedMarker } from "./inline.ts";
+import { parseFrontmatterText } from "../../vault.ts";
 import { rewriteMarkers, type RewriteOp } from "./inline-rewrite.ts";
 import {
   FACT_MARKER_POLICY_MEMBERS,
@@ -189,6 +193,18 @@ async function unconfirmedWindowDays(vault: string, configPath: string): Promise
   }
 }
 
+/**
+ * The visibility of what a marker in a note with this text says: the note's own,
+ * and `private` for a marker that touches a private region or stands in a note
+ * whose visibility cannot be told. What the scan writes inherits it.
+ */
+function markerVisibility(content: string): (marker: ParsedMarker) => ReadonlyArray<string> {
+  const reserved = [REMOTE_DENY_VISIBILITY_TOKEN];
+  if (declaresVisibilityUnclearly(content)) return () => reserved;
+  const own = remoteDenyVisibilityTokens(parseFrontmatterText(content)[0]);
+  return (marker) => (marker.inPrivateRegion === true ? reserved : own);
+}
+
 export async function scanInline(
   vault: string,
   opts: ScanInlineOptions,
@@ -317,6 +333,7 @@ export async function scanInline(
     }
     const vaultRelSource = relative(vault, filePath).split(sep).join("/");
 
+    const visibilityAt = markerVisibility(content);
     const rewriteOps: RewriteOp[] = [];
 
     // Feedback markers become inbox signals. Loop markers are live-derived
@@ -361,6 +378,7 @@ export async function scanInline(
           vault,
           {
             topic: marker.topic,
+            visibility: visibilityAt(marker),
             signal: marker.signal,
             agent: marker.agent ?? opts.agent,
             principle: marker.principle,
@@ -403,19 +421,20 @@ export async function scanInline(
     // preview: it counts what would be written and reports what would be
     // refused, and writes nothing. Reporting neither, while queueing the
     // writes for the next real run, would be a preview of nothing.
-    const routeCtx = {
+    const routeCtx = (marker: ParsedMarker) => ({
+      visibility: visibilityAt(marker),
       sourceRef: `[[${vaultRelSource}]]`,
       now,
       platformDirsEnv: opts.platformDirsEnv,
       policy: opts.policy,
       skillProposals: opts.skillProposals,
       unconfirmedWindowDays: windowDays,
-    };
+    });
     for (const marker of routedMarkers) {
       try {
         const routed = opts.dryRun
-          ? previewCaptureMarker(vault, marker, routeCtx)
-          : routeCaptureMarker(vault, marker, routeCtx, opts.configPath);
+          ? previewCaptureMarker(vault, marker, routeCtx(marker))
+          : routeCaptureMarker(vault, marker, routeCtx(marker), opts.configPath);
         if (routed.outcome === "suppressed") {
           // The destination stored nothing, so the marker is the only copy
           // of what the author declared: consuming it would destroy that

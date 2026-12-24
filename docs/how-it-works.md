@@ -238,7 +238,7 @@ Two important properties of this flow:
 Four independent paths land a signal in `Brain/inbox/`:
 
 - **Live** - the agent calls `brain_feedback` (MCP) or `o2b brain feedback` (CLI) the moment the rule is formulated. This is the path the end-to-end sequence above documents.
-- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside.
+- **Inline** - the user (or agent) writes an `@o2b` marker into a vault Markdown file outside `Brain/`. `o2b brain scan-inline` scans only the folders listed in `notes.read_paths` (in `_brain.yaml`, empty by default, so a bare run scans nothing) or named with `--path`, finds every marker there, creates the corresponding signal, and annotates the source file with `@o2b✓ [[sig-...]]` so a re-run is a no-op. Two marker shapes: a single line `@o2b feedback negative topic=... principle="..."` or a fenced ` ```o2b` block with YAML inside. What a marker makes has the visibility of its note, and is private inside a `<private>` region.
 - **Session import** - `o2b brain import-session <path>` reads a Claude Code / Codex CLI / Hermes session JSONL and extracts both `@o2b` markers from message text and replays of `brain_feedback` tool-use calls. Useful when MCP was not available at recording time or the agent did not make the call live. Since v1.50.0 the same verb also sweeps the machine: `--status` reports per-runtime coverage over the session roots this build declares, `--discover` lists the logs that have never been imported, and `--discover --all` imports them through the same code path a named path takes. A content-digest ledger under `<vault>/.open-second-brain/` keeps a re-run from re-parsing a log whose bytes have not changed.
 - **Lifecycle hook** - Claude Code / Codex hooks run `hooks/session-capture.ts` (`o2b-hook session-capture`), which captures the payload in-process through the same core entry point as the CLI bridge `o2b brain session-hook` (it does not start that verb), handing an event that needs the signal dedup index to a detached worker. `UserPromptSubmit` prompt markers and `PostToolUse` `brain_feedback` inputs are captured immediately through the same signal dedup hash, while SessionStart / Stop / SubagentStop / SessionEnd / PostCompact observations append non-blocking lifecycle audit/log rows. The PostToolUse replay takes the tool under the name the host gives it (`brain_feedback`, or `mcp__<server>__brain_feedback` and `<server>__brain_feedback` for an MCP tool; the plugin's matcher is `(^|__)brain_feedback$`) and skips a call the host reports as failed. A payload creates a signal when its `tool_input` passes the `brain_feedback` validation (topic, a `positive` or `negative` sign, a principle that passes the quality gate) and the session is captured; it counts as deduped when a signal with the same hash (topic, sign, principle, scope) already exists in the inbox, processed or archived signals, on either layout.
 
@@ -1425,9 +1425,10 @@ Key behaviours, all driven from `Brain/_brain.yaml`-free `search_*` /
   unless `--force-cost`.
 - **Private text stays here.** A provider on another machine gets what a
   remote reader may read: no private page, no page whose visibility
-  cannot be told, no log, digest or store record, no `<private>` region,
-  and no page that repeats one of these, such as a tension or a pledge. A
-  reranker and a decision model on another machine follow it too. The rule stands at the one place that sends page text and asks
+  cannot be told, no log, digest, list of notes or store record, no
+  `<private>` region, and no page that repeats one of these, such as a
+  tension or a pledge. A reranker and a decision model on another machine
+  follow it too. The rule stands at the one place that sends page text and asks
   the page itself, again right before each batch. Such chunks are not
   pending, are not priced and are reported as a count. In a hybrid search
   they take the semantic share from their own keyword score, so a missing

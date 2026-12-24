@@ -3319,7 +3319,10 @@ stay here and are found by their words, not by their meaning:
 - a page that repeats another one, while that page is private, its
   visibility cannot be told, or it has a `<private>` region: a tension, a
   pledge, a distillation, the summary of an ingested source;
-- the logs, the compiled digests and the records of the brain store;
+- the logs, the compiled digests, the lists the product writes over the vault
+  (the page index, the bridge and hallway proposals, the clusters, the
+  forecasts, the reports of the nightly pass) and the records of the brain
+  store;
 - the text inside `<private>...</private>` on a page that is otherwise sent.
 
 Other `visibility:` words, such as `team`, and an `owner:` do not make a
@@ -3340,6 +3343,11 @@ What this rule cannot do:
   its own words into another page. Mark that page as well.
 - A distillation or a summary whose source is an address, a file outside the
   vault or a deleted page is judged by its own mark.
+- What an `@o2b` marker says has the visibility of its note, and is private
+  inside a `<private>` region: the signal, the fact and the skill draft are
+  written that way, and the rules and skills made of them keep it. This holds
+  from the release that brought it. Signals, rules and skills written before
+  are not changed; mark the ones that came from a private note.
 - A request that is repeated after an error of the provider carries the text
   that was judged before the first attempt.
 

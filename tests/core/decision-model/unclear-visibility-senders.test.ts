@@ -27,6 +27,8 @@ import {
 import { openSearch, type ResolvedRerankConfig } from "../../../src/core/search/index.ts";
 import { buildSkillAttachmentWithDecision } from "../../../src/core/surface/skill-attach-decision.ts";
 import { discoverSkills } from "../../../src/core/surface/skills.ts";
+import { withOperationPrivacy } from "../../../src/core/store/operation-scope.ts";
+import { openRules } from "../../../src/core/rules/index.ts";
 import { openUpkeep } from "../../../src/core/upkeep/index.ts";
 import { diagnosticHost } from "../../helpers/diagnostic-host.ts";
 import { doctorRulePolicy } from "../../helpers/doctor-policy.ts";
@@ -36,8 +38,11 @@ import { activeDecisionConfig } from "../../helpers/fake-decision-provider.ts";
 import { attestationIndexStamp } from "../../helpers/host-inputs.ts";
 import { hostReindexStartInput } from "../../helpers/reindex-start-input.ts";
 import { testRulePolicy } from "../../helpers/rule-policy.ts";
+import { pageSendVisibility } from "../../../src/core/sources/reach-view.ts";
 import { createTempVault, makeConfig, writeMd } from "../../helpers/search-fixtures.ts";
 import { searchOperations } from "../../helpers/search-ports.ts";
+import { switchDevice } from "../brain/store-only/fixtures.ts";
+import { makeStoreEnv } from "../store/fixtures/store-env.ts";
 import { aliasVerdictPort, dedupVerdictPort, hygieneScanPort } from "../../helpers/upkeep-ports.ts";
 
 const { indexVault, search, rerankFitCheck } = await openSearch().groups(
@@ -62,6 +67,7 @@ const { annotateDedupFindings, runHygieneScan } = await openUpkeep().groups(
   "hygieneScan",
   "hygieneVerdicts",
 );
+const { writePreference: storePreference } = await openRules().preferences();
 const { tensionNoteWalk } = await openNotes().groups("walk");
 const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
 
@@ -218,19 +224,15 @@ const SENDERS: Readonly<Record<string, (baseUrl: string) => Promise<unknown>>> =
     expect(handedOver()).toContain("openmark");
   },
 
-  "label suggestions": async (baseUrl) => {
-    writeMd(vault, "notes/unclear.md", `---\n${UNCLEAR}\n---\nunclearmark\n`);
-    const labels = "schema_version: 1\nschema:\n  labels:\n    - a=x\n    - a=y\n";
-    writeMd(vault, "Brain/_brain.yaml", labels);
-    const pack = loadSchemaPack(vault);
-    await suggestNoteLabels(
+  "label suggestions": (baseUrl) => suggestLabels(baseUrl, "notes/unclear.md"),
+
+  "label suggestions of a page that repeats it": async (baseUrl) => {
+    writeMd(
       vault,
-      "notes/unclear.md",
-      { ...advisory(baseUrl, "labels"), pack },
-      defaultConfigPath(),
-    ).catch((error: unknown) => {
-      expect(String(error)).toContain("private visibility, or one that cannot be read");
-    });
+      "notes/copy.md",
+      "---\nkind: brain-distillation\nsource_path: notes/unclear.md\n---\nunclearmark\n",
+    );
+    await suggestLabels(baseUrl, "notes/copy.md");
   },
 
   "duplicate verdicts": async (baseUrl) => {
@@ -312,42 +314,72 @@ const SENDERS: Readonly<Record<string, (baseUrl: string) => Promise<unknown>>> =
     await verifyQuote(baseUrl);
   },
 
-  "the choice of skills": async (baseUrl) => {
-    const root = join(vault, "..", `${made.vault.split(/[\\/]/u).at(-1)}-skills`);
-    try {
-      for (const [name, about, extra] of [
-        ["release-cut", "Cut a release with openmark.", ""],
-        ["release-notes", "Draft the notes of a release with unclearmark.", `${UNCLEAR}\n`],
-        ["vault-health", "Check the health of an Obsidian vault.", ""],
-        ["schema-author", "Author schema tokens and aliases.", ""],
-        ["codegraph", "Answer structural code questions.", ""],
-      ]) {
-        const text = `---\nname: ${name}\ndescription: ${about}\n${extra}---\n\nBody.\n`;
-        writeMd(root, `${name}/SKILL.md`, text);
-      }
-      await buildSkillAttachmentWithDecision({
-        query: "cut a release and write the notes",
-        skills: discoverSkills([root]),
-        config: modelAt(baseUrl, "skills"),
-        provider,
-        protectToOwner: restrictToOwner,
-        env: process.env,
-        resolveSecret: resolveNamedSecret,
-      });
-      expect(handedOver()).toContain("openmark");
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
+  "the choice of skills": (baseUrl) => chooseSkills(baseUrl, UNCLEAR),
+
+  "the choice of skills, one with a privacy marker": (baseUrl) =>
+    chooseSkills(baseUrl, "access: private"),
+
+  "tension verdicts of a page with a mark of its own": async (baseUrl) => {
+    writeMd(vault, "notes/unclear.md", "Never use unclearmark.\n");
+    writeMd(vault, "notes/open.md", "Always use tabs.\n");
+    await verifyQuote(baseUrl, UNCLEAR);
   },
 };
 
-async function verifyQuote(baseUrl: string): Promise<void> {
+async function suggestLabels(baseUrl: string, rel: string): Promise<void> {
+  writeMd(vault, "notes/unclear.md", `---\n${UNCLEAR}\n---\nunclearmark\n`);
+  const labels = "schema_version: 1\nschema:\n  labels:\n    - a=x\n    - a=y\n";
+  writeMd(vault, "Brain/_brain.yaml", labels);
+  await suggestNoteLabels(
+    vault,
+    rel,
+    {
+      ...advisory(baseUrl, "labels"),
+      pack: loadSchemaPack(vault),
+      noteVisibility: pageSendVisibility(vault),
+    },
+    defaultConfigPath(),
+  ).catch((error: unknown) => {
+    expect(String(error)).toContain("private visibility, or one that cannot be read");
+  });
+}
+
+async function chooseSkills(baseUrl: string, mark: string): Promise<void> {
+  const root = join(vault, "..", `${made.vault.split(/[\\/]/u).at(-1)}-skills`);
+  try {
+    for (const [name, about, extra] of [
+      ["release-cut", "Cut a release with openmark.", ""],
+      ["release-notes", "Draft the notes of a release with unclearmark.", `${mark}\n`],
+      ["vault-health", "Check the health of an Obsidian vault.", ""],
+      ["schema-author", "Author schema tokens and aliases.", ""],
+      ["codegraph", "Answer structural code questions.", ""],
+    ]) {
+      const text = `---\nname: ${name}\ndescription: ${about}\n${extra}---\n\nBody.\n`;
+      writeMd(root, `${name}/SKILL.md`, text);
+    }
+    await buildSkillAttachmentWithDecision({
+      query: "cut a release and write the notes",
+      skills: discoverSkills([root]),
+      config: modelAt(baseUrl, "skills"),
+      provider,
+      protectToOwner: restrictToOwner,
+      env: process.env,
+      resolveSecret: resolveNamedSecret,
+    });
+    expect(handedOver()).toContain("openmark");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+async function verifyQuote(baseUrl: string, mark?: string): Promise<void> {
   writeMd(
     vault,
     "Brain/tensions/tension-tabs.md",
     [
       "---",
       "type: tension",
+      ...(mark === undefined ? [] : [mark]),
       "id: tension-tabs",
       "status: open",
       "subject_a: notes/open.md",
@@ -387,6 +419,59 @@ describe("a page whose visibility cannot be told", () => {
       expect(handedOver().toLowerCase()).toContain("unclearmark");
     });
   }
+
+  test("a preference from the private part of the store goes to no other machine", async () => {
+    const env = makeStoreEnv("o2b-private-senders-", { legacyTree: false });
+    try {
+      switchDevice(env.storeRoot);
+      const write = (slug: string, isPrivate: boolean) =>
+        withOperationPrivacy(isPrivate, () =>
+          storePreference(
+            env.vault,
+            {
+              slug,
+              topic: "indent",
+              principle: `always indent code with tabs not spaces in every ${slug} file`,
+              created_at: "2026-01-01T00:00:00Z",
+              unconfirmed_until: "2026-01-15T00:00:00Z",
+              status: "confirmed",
+              evidenced_by: [],
+            },
+            {
+              policy: testRulePolicy,
+              platformDirsEnv: processDirsEnv(),
+              configPath: env.configPath,
+            },
+          ),
+        );
+      write("storemark", true);
+      write("openmark", false);
+      write("plainmark", false);
+      // The page says nothing of it: only the part of the store it lies in does.
+      const stored = dedupVerdictPort.storePagesIn(
+        env.vault,
+        join(env.vault, "Brain", "preferences"),
+      );
+      expect(stored.map((page) => [page.id, page.private, page.meta["visibility"]])).toEqual([
+        ["pref-openmark", false, undefined],
+        ["pref-plainmark", false, undefined],
+        ["pref-storemark", true, undefined],
+      ]);
+      const { findings } = runHygieneScan(env.vault, {
+        operations: hygieneScanPort,
+        now: new Date(),
+        configPath: env.configPath,
+      });
+      expect(JSON.stringify(findings)).toContain("pref-storemark");
+      const options = { ...advisory(HOSTED, "dedup"), configPath: env.configPath };
+      await annotateDedupFindings(env.vault, findings, options, env.configPath, dedupVerdictPort);
+      expect(handedOver()).toContain("openmark");
+      expect(handedOver()).toContain("plainmark");
+      expect(handedOver()).not.toContain("storemark");
+    } finally {
+      env.cleanup();
+    }
+  });
 
   const sentTo = (config: ResolvedDecisionModelConfig) => ({ config, env: {} });
 

@@ -194,6 +194,7 @@ export function declaresVisibilityUnclearly(raw: string): boolean {
   const written = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
   const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
   if (!lines.some((line) => RESERVING_WORD_RE.test(line))) return false;
+  const listsPlainValues = plainListsOf(lines);
   for (const [at, line] of lines.entries()) {
     const text = line.trim();
     if (MAPPED_KEY_RE.test(text) || INDIRECT_KEY_RE.test(text)) return true;
@@ -203,15 +204,18 @@ export function declaresVisibilityUnclearly(raw: string): boolean {
     // A bare word is a declaration only as an explicit key, `? visibility`:
     // in a list it is a tag or another name of the page.
     if (sign === undefined && !item?.startsWith("?")) continue;
+    const key = spelled!.toLowerCase();
+    const value = rest?.trim() ?? "";
+    // `- Access: from 9` in a list of opening hours: a marker with a value that
+    // is all there and plain, and that reserves nothing in any head.
+    if (key !== "visibility" && value !== "" && !unclearValue(key, value)) continue;
     // A head that never closes is no frontmatter to the reader at all.
     if (block === null || item !== undefined || sign !== ":") return true;
     if (properties !== "" || quote !== "") return true;
     // The reader finds no key in a word that an unseen character splits.
     if (!DECLARED_KEY_RE.test(written[at]!.trim())) return true;
-    const key = spelled!.toLowerCase();
-    const value = rest!.trim();
     if (unclearValue(key, value)) return true;
-    if (value === "" && !listsPlainValues(key, lines, at + 1)) return true;
+    if (value === "" && !listsPlainValues(key, at + 1)) return true;
   }
   return false;
 }
@@ -241,11 +245,12 @@ function headAfterPreamble(text: string): string[] {
   const end = lines.findIndex((line) => HEAD_ENDS_RE.test(line));
   const head = lines.slice(0, Math.max(end, 0));
   if (!head.every((line) => HEAD_LINE_RE.test(line))) return [];
+  const listsPlainValues = plainListsOf(head);
   return head.filter((line, at) => {
     const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
     if (declared === null || declared[5] === undefined) return false;
     const [key, value] = [declared[4]!.toLowerCase(), declared[6]!.trim()];
-    return value === "" ? !listsPlainValues(key, head, at + 1) : unclearValue(key, value);
+    return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
   });
 }
 
@@ -267,15 +272,31 @@ function unclearValue(key: string, value: string): boolean {
     : words.length > 0 && words.every((word) => PRIVACY_DENY_MARKER_VALUES.includes(word));
 }
 
-/** Whether what follows an empty value is a list of plain words, or nothing that belongs to it. */
-function listsPlainValues(key: string, lines: ReadonlyArray<string>, from: number): boolean {
-  for (let i = from; i < lines.length; i++) {
-    const line = lines[i]!;
-    const text = line.trim();
-    if (text === "" || text.startsWith("#")) continue;
-    if (!text.startsWith("-")) return !/^\s/.test(line);
-    const item = text.slice(1).trim();
-    if (unclearValue(key, item) || /:\s/.test(item)) return false;
-  }
-  return true;
+/**
+ * Whether what follows an empty value is a list of plain words, or nothing that
+ * belongs to it. The line that settles it settles the same question for every
+ * line before it, so a list whose items each hold an empty value is read once
+ * for each key and not once for each item.
+ */
+function plainListsOf(lines: ReadonlyArray<string>): (key: string, from: number) => boolean {
+  const settled = new Map<string, { readonly at: number; readonly plain: boolean }>();
+  const settle = (key: string, from: number): { at: number; plain: boolean } => {
+    for (let at = from; at < lines.length; at++) {
+      const line = lines[at]!;
+      const text = line.trim();
+      if (text === "" || text.startsWith("#")) continue;
+      if (!text.startsWith("-")) return { at, plain: !/^\s/.test(line) };
+      const item = text.slice(1).trim();
+      if (unclearValue(key, item) || /:\s/.test(item)) return { at, plain: false };
+    }
+    return { at: lines.length, plain: true };
+  };
+  return (key, from) => {
+    let known = settled.get(key);
+    if (known === undefined || known.at < from) {
+      known = settle(key, from);
+      settled.set(key, known);
+    }
+    return known.plain;
+  };
 }

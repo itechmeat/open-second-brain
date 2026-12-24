@@ -4,6 +4,7 @@
  */
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { appendFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
@@ -90,4 +91,25 @@ test("no number of a remote status block tells how many chunks stay out", async 
   expect("embeddings" in block).toBe(false);
   expect(block["chunk_window_undeclared"]).not.toHaveProperty("chunks_measured");
   expect(block).toMatchObject({ documents: 2, stale_embeddings: 0 });
+});
+
+test("a warning about long chunks names their total to a local caller only", async () => {
+  appendFileSync(configPath, "embedding_input_window_tokens: 20\n");
+  writeMd(tmp.vault, "notes/open.md", `${"word ".repeat(400)}\n`);
+  writeMd(tmp.vault, "notes/short.md", "short\n");
+  await indexVault(
+    resolveSearchConfig({
+      searchOperations,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault: tmp.vault,
+      configPath,
+    }),
+  );
+  const warned = async (reach: "local" | "remote") => {
+    const block = await buildSearchStatusBlock({ vault: tmp.vault, configPath, reach } as never);
+    return (block["warnings"] as string[]).filter((line) => line.includes("indexed chunk(s)"));
+  };
+  expect(await warned("local")).toEqual([expect.stringMatching(/^\d+ of \d+ indexed chunk/)]);
+  expect(await warned("remote")).toEqual([expect.stringMatching(/^\d+ indexed chunk/)]);
 });

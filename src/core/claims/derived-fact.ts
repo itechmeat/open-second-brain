@@ -51,6 +51,7 @@ export interface DerivedPreferenceFields {
   readonly status: "unconfirmed";
   readonly evidenced_by: ReadonlyArray<string>;
   readonly provenance: ProvenanceLevel;
+  readonly visibility?: ReadonlyArray<string>;
 }
 
 /** The policy operations and the claims operations the preference write reads. */
@@ -94,6 +95,8 @@ export interface DeriveFactOptions {
    * caller reads it through the settings group of the policy module.
    */
   readonly unconfirmedWindowDays: number;
+  /** The visibility of the text the fact was taken from; the preference gets it. */
+  readonly visibility?: ReadonlyArray<string>;
   /**
    * Plugin config the writing agent's identity is resolved from when the
    * ownership gate stamps the new preference. Absent falls back to the
@@ -228,6 +231,7 @@ export function deriveFact(
       status: "unconfirmed",
       evidenced_by: evidencedBy,
       provenance: level,
+      ...(opts.visibility !== undefined ? { visibility: opts.visibility } : {}),
     } satisfies DerivedPreferenceFields,
     {
       configPath,

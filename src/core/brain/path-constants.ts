@@ -313,6 +313,8 @@ export const BRAIN_ACTIVE_FILE = "active.md";
 export const BRAIN_LESSONS_FILE = "lessons.md";
 /** The digest `o2b brain profile` writes for readers that open one file. */
 export const BRAIN_PROFILE_FILE = "profile.md";
+/** The list of every page by title and path that `o2b index` writes. */
+export const BRAIN_INDEX_FILE = "_INDEX.md";
 /**
  * The compiled digest pages, vault-relative. Each is generated from records
  * (preferences, retired preferences, dead-ends) that may reserve themselves
@@ -321,13 +323,27 @@ export const BRAIN_PROFILE_FILE = "profile.md";
  * (`isPathReadableAtReach`) therefore withholds these pages at remote reach;
  * their dedicated readers (`brain_context`, `brain_pre_compress_pack`, and
  * the `o2b://preferences/active` and `o2b://lessons` resources) render the
- * digest per reader instead. The profile has no such reader: it is a file for
- * this machine.
+ * digest per reader instead. The profile and the page index have no such
+ * reader: they are files for this machine.
  */
 export const BRAIN_COMPILED_DIGEST_RELS: ReadonlyArray<string> = Object.freeze([
   posix.join(BRAIN_ROOT_REL, BRAIN_ACTIVE_FILE),
   posix.join(BRAIN_ROOT_REL, BRAIN_LESSONS_FILE),
   posix.join(BRAIN_ROOT_REL, BRAIN_PROFILE_FILE),
+  posix.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE),
+]);
+/**
+ * The folders under `Brain/` whose pages the product generates over the whole
+ * vault: proposed links and associations, clusters of linked notes, the
+ * upcoming items, a staged dream. Each names notes or rules that may be
+ * private and, like a compiled digest, carries no `visibility:` that could say
+ * so. Their own readers filter them row by row for the caller.
+ */
+export const BRAIN_GENERATED_LISTS_REL: ReadonlyArray<string> = Object.freeze([
+  posix.join(BRAIN_ROOT_REL, "proposals"),
+  posix.join(BRAIN_ROOT_REL, "clusters"),
+  posix.join(BRAIN_ROOT_REL, "foresight"),
+  posix.join(BRAIN_ROOT_REL, "dream"),
 ]);
 /**
  * Operator-authored standing rules injected at the head of every session
@@ -351,7 +367,6 @@ export const BRAIN_STANDING_RULES_FILE = "standing-rules.md";
  */
 export const BRAIN_SCOPED_RULES_DIR = "standing-rules";
 export const BRAIN_PINNED_FILE = "pinned.md";
-export const BRAIN_INDEX_FILE = "_INDEX.md";
 /** Persisted claim-graph projection artifact (Belief lifecycle suite, A3). */
 export const BRAIN_CLAIM_GRAPH_FILE = "claim-graph.json";
 /** Persisted rollup-ladder counter ledger (knowledge-intake-and-consolidation, S3). */
@@ -429,7 +444,7 @@ export function isCompiledDigestRel(relPath: string): boolean {
   const tail = brainRootSegments(relPath);
   if (tail === null || tail.length !== 1) return false;
   const name = foldSegment(tail[0]!);
-  return [BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_PROFILE_FILE].some(
+  return [BRAIN_ACTIVE_FILE, BRAIN_LESSONS_FILE, BRAIN_PROFILE_FILE, BRAIN_INDEX_FILE].some(
     (file) => foldSegment(file) === name,
   );
 }
@@ -444,6 +459,11 @@ export function isCompiledDigestRel(relPath: string): boolean {
  */
 export function isBrainLogRel(relPath: string): boolean {
   return isInBrainLane(relPath, [BRAIN_LOG_REL]);
+}
+
+/** Does `relPath` name a page of one of the {@link BRAIN_GENERATED_LISTS_REL}? */
+export function isGeneratedListRel(relPath: string): boolean {
+  return isInBrainLane(relPath, BRAIN_GENERATED_LISTS_REL);
 }
 
 /** Does `relPath` land at or under `Brain/`? See {@link brainRootSegments}. */
