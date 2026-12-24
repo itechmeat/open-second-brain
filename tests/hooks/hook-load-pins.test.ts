@@ -237,7 +237,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: "src/core/brain/sessions/mining-census.ts",
   },
   { name: "log-catchup", event: "SessionStart", pin: 207, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 448, base: 487 },
+  { name: "view-render", event: "SessionStart", pin: 449, base: 487 },
   { name: "stop-log-guardrail", event: "Stop", pin: 224, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 255, base: 265 },
   { name: "hygiene-digest", event: "Stop", pin: 72, base: 160 },
