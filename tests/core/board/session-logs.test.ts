@@ -1000,6 +1000,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       symlinkSync(join(srv, "a"), link);
       retargeted = false;
       const reads = await readBoardDreamLogs(e.vault, {
+        leftMs: null,
         ...BOARD_FOLD,
         host,
         store,
@@ -1099,6 +1100,28 @@ describe("the scan ledger (12.1)", () => {
     const path = scanLedgerPath(store.storeId);
     expect(path).toBe(join(deviceStateDirFor(store.storeId), "board", "scanned.json"));
     expect(readFileSync(path, "utf8")).not.toContain(MARKER);
+  });
+
+  test("a scan place keeps whether it lies before a log, and a place with another marker is dropped", () => {
+    const { store } = setup("o2b-logs-ledger-place-");
+    const after = {
+      entries: { "/logs/a.jsonl": { completed: 4, outstanding: null } },
+      scanAfter: { mtimeMs: 1_700_000_000_000, path: "/logs/b.jsonl" },
+    };
+    writeScanLedger(store.storeId, after);
+    expect(readScanLedger(store.storeId)).toEqual(after);
+    const before = {
+      entries: after.entries,
+      scanAfter: { mtimeMs: 1_700_000_000_000, path: "/logs/b.jsonl", before: true as const },
+    };
+    writeScanLedger(store.storeId, before);
+    expect(readScanLedger(store.storeId)).toEqual(before);
+    const path = scanLedgerPath(store.storeId);
+    const raw = JSON.parse(readFileSync(path, "utf8")) as { scan_after: { before: unknown } };
+    raw.scan_after.before = "yes";
+    writeFileSync(path, JSON.stringify(raw));
+    // Only the place is dropped: the ledger itself stays readable, with no warning.
+    expect(readScanLedger(store.storeId)).toEqual({ entries: before.entries });
   });
 
   test("a crash while writing leaves the old file", () => {

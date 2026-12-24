@@ -124,6 +124,7 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
     ["readDreamWork"],
     ({ dream, boardHost }) =>
       readBoardDreamLogs(env.vault, {
+        leftMs: null,
         ...BOARD_FOLD,
         boardHost,
         dream,
@@ -136,7 +137,11 @@ const FUNCTIONS: ReadonlyArray<Entry> = [
 const SOURCES: ReadonlyArray<Entry> = [
   ["boardDreamPassStep", ["look", "configPath"], (inputs) => boardDreamPassStep(inputs)],
   ["withBoardPass", ["look", "configPath"], pass],
-  ["readBoardDreamLogs", ["look", "configPath"], (inputs) => readBoardDreamLogs(null, inputs)],
+  [
+    "readBoardDreamLogs",
+    ["look", "configPath"],
+    (inputs) => readBoardDreamLogs(null, { ...inputs, leftMs: null }),
+  ],
 ];
 
 /** What `run` ends with, thrown or rejected; `null` when it ends well. */
