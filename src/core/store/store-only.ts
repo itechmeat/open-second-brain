@@ -459,13 +459,19 @@ export function storeOnlyAnswer(
  * a store still arriving by sync has its shards before its identity file.
  */
 function holdsBrainRecords(root: string): boolean {
+  return holdsShards(root, (stream) => stream !== MIGRATION_STREAM);
+}
+
+/** Whether a partition folder of the store at `root` has a shard of a stream that `counts`. */
+function holdsShards(root: string, counts: (stream: string) => boolean): boolean {
   return STORE_PARTITIONS.some((partition) => {
     const dir = partitionDir(root, partition);
-    return streamRefs(dir).some(
-      (ref) => ref.stream !== MIGRATION_STREAM && listShards(dir, ref).length > 0,
-    );
+    return streamRefs(dir).some((ref) => counts(ref.stream) && listShards(dir, ref).length > 0);
   });
 }
+
+const stillArriving = (root: string): Error =>
+  new Error(`${root} holds records and no store.json yet; let sync finish`);
 
 /** Whether `a` and `b` are one folder, with the links on their way followed. */
 function sameFolder(a: string, b: string): boolean {
@@ -499,13 +505,15 @@ function vaultStoreInUse(
   }
   const store = inspectStore(root);
   if (!holdsBrainRecords(root)) {
-    const switched =
-      orSwitched && store !== null && switchedDevices(sharedSettings(store)).size > 0;
-    return switched ? root : null;
+    if (!orSwitched) return null;
+    if (store === null) {
+      // Its settings may be the switch of another device, which cannot be read yet.
+      if (holdsShards(root, () => true)) throw stillArriving(root);
+      return null;
+    }
+    return switchedDevices(sharedSettings(store)).size > 0 ? root : null;
   }
-  if (store === null) {
-    throw new Error(`${root} holds records and no store.json yet; let sync finish`);
-  }
+  if (store === null) throw stillArriving(root);
   return root;
 }
 

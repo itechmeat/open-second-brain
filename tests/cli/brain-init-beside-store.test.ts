@@ -162,6 +162,17 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
     expect(doctor).toContain("holds records and no store.json yet; let sync finish");
     expect(doctor).not.toContain("o2b brain init");
   });
+
+  test("settings that arrived before the store's identity file may be another device's switch", () => {
+    const inVault = join(env.vault, ".open-second-brain-store");
+    delete process.env[STORE_ROOT_ENV];
+    const settings = join(inVault, "shared", "settings", "dev-z");
+    mkdirSync(settings, { recursive: true });
+    writeFileSync(join(settings, "2026-12.jsonl"), "");
+
+    expect(() => init(env.vault)).toThrow("holds records and no store.json yet");
+    expect(hasTree()).toBe(false);
+  });
 });
 
 test("another machine's switch is enough: its next rule is found here", async () => {
