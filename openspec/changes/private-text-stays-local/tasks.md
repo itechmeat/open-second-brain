@@ -33,3 +33,4 @@
 - [x] 31. The same for the commands, from the census of commands that write; the ones that are not run are named with a reason.
 - [x] 32. Each writer that renders a page again, over a page whose mark cannot be read.
 - [x] 33. A second block of fields and a conflict around the whole file; the warning of the diagnosis; the pages a knowledge pack leaves out.
+- [x] 34. Every tool and every resource the server lists, asked by a remote reader about a private page, one with an unreadable mark, one marked later and an open page that links to them: a name that is nowhere gets the same answer, and a tool or a resource without a case fails the test. A write session on such a page.

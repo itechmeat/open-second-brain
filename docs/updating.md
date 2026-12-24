@@ -77,6 +77,11 @@ nothing is needed: when the product writes the page again, it sets a plain
 `visibility: private` in place of a mark it could not read. On this machine
 nothing changes.
 
+A closed page is not read elsewhere, but some signs of it remain there: a few
+figures count it, a write to its name is refused, and an open page that links to
+it is shown as you wrote it. Where a name alone tells too much, keep it off open
+pages and choose another file name.
+
 **Signals from private notes.** In a brain that still keeps its memory as files
 under `Brain/`, an `@o2b` marker in a private note now makes a private signal.
 Signals, rules and skill drafts that an earlier release made of such markers

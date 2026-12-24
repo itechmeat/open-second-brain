@@ -716,7 +716,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "dispatchSubmit / listWriteSessions / readWriteSession (core/brain/notes/write-session/*) read " +
       "and mutate staged write-session records - Brain's own queue, not general vault notes - " +
-      "with no visibility check.",
+      "with no visibility check of their own. The handler opens no session on a page the caller " +
+      "may not read, and treats one whose target became such a page as an unknown session.",
   },
   {
     surface: "brain_brief",

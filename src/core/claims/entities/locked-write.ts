@@ -24,6 +24,7 @@ import {
   withLaneLock,
 } from "../../store/lane-pages.ts";
 import type { LaneEntrySnapshot } from "../../store/lane-entry-store.ts";
+import { keepHeldFields } from "../../vault.ts";
 import { parseEntityFile } from "./index-builder.ts";
 import { BRAIN_ENTITY_KIND, type BrainEntity } from "./types.ts";
 
@@ -69,7 +70,8 @@ export function writeLockedEntity(
     const [meta, body] = readLanePageToReplace(vault, target.path);
     const draft: EntityDraft = {
       entity,
-      fields: entityFields(entity, updatedAt),
+      // The registry writes its own two tags; the others are the operator's.
+      fields: keepHeldFields({ tags: meta["tags"] ?? [] }, entityFields(entity, updatedAt)),
       extras: { ...meta },
       body,
     };

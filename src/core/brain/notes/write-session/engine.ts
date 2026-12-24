@@ -57,7 +57,7 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { assertLaneWriteAtReach } from "../../../store/lane-reach-guard.ts";
+import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../../store/lane-reach-guard.ts";
 
 export const DEFAULT_RETRY_CAP = 3;
 export const DEFAULT_TTL_MS = 24 * 3600 * 1000;
@@ -102,8 +102,35 @@ export interface OpenArtifactSessionInput {
   readonly requireReview?: boolean;
   readonly retryCap?: number;
   readonly ttlMs?: number;
+  /** Whether the caller may read a vault-relative page; absent, it may read every page. */
+  readonly readable?: (rel: string) => boolean;
   /** ISO timestamp; fixtures pass a constant for determinism. */
   readonly now?: string;
+}
+
+/**
+ * Whether a page is at the target of a session that its caller may not read:
+ * the envelope would describe it, and a commit would replace it.
+ */
+export function sessionTargetWithheld(
+  vault: string,
+  targetPath: string,
+  readable: ((rel: string) => boolean) | undefined,
+): boolean {
+  if (readable === undefined || readable(targetPath)) return false;
+  return inspectExistingTarget(vault, targetPath) !== null;
+}
+
+/**
+ * Refuse such a target with the fixed answer. Asked once the target passed
+ * its own rules, so a session cannot be used to ask about any other page.
+ */
+export function assertSessionTargetReadable(
+  vault: string,
+  targetPath: string,
+  readable: ((rel: string) => boolean) | undefined,
+): void {
+  if (sessionTargetWithheld(vault, targetPath, readable)) throw new LaneEntryWithheldError();
 }
 
 /** Open an artifact session; throws {@link WriteSessionRequestError} on a bad target. */
@@ -122,6 +149,7 @@ export function openArtifactSession(
   // Below local reach a session is never opened on a target the store
   // holds in `private`: refused with the fixed answer before it exists.
   assertLaneWriteAtReach(vault, [join(vault, input.targetPath)]);
+  assertSessionTargetReadable(vault, input.targetPath, input.readable);
   const now = resolveNow(input.now);
   const schemaType = input.schemaType?.trim() || null;
   const expiresAt = new Date(Date.parse(now) + normalizeTtlMs(input.ttlMs)).toISOString();

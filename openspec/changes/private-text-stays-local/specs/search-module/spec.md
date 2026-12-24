@@ -174,6 +174,11 @@ A page whose head declares a visibility in a form that cannot be read for certai
 - **WHEN** the mark stands in a block of fields right after the first one, or in a file whose conflict markers stand around all of it
 - **THEN** the page is closed
 
+#### Scenario: A write session on a closed page
+
+- **WHEN** a remote caller opens a write session on a page it may not read
+- **THEN** the call is refused without a word about the page, and the page is not changed
+
 #### Scenario: The owner looks for closed pages
 
 - **WHEN** the owner runs the diagnosis on the machine of the brain

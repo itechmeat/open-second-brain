@@ -32,6 +32,7 @@ The text of a query is sent as before. No setting is added.
 - Signals, rules and skill drafts that an earlier release made of a marker in a private note keep the visibility they were written with.
 - A mark in a form no frontmatter has is plain text, and text copied by hand into another page is not recognised.
 - Some figures of a remote answer still count a page that is left out: the number of candidates behind a short search, the number of indexed pages, the numbers of the chunks of a page, and whether a check over private entities is listed. None of them holds a name or a text.
+- A write to the name of a page that is left out is refused, so the caller learns that the name is taken. In a brain of files an entity named again from another machine is answered as updated, with its id. What another machine files from a private note is private as well, so that caller does not find it again.
 - A successor, a link or a relation the owner names in a command is written as it is named, on an open page too.
 - A private capture is not filed; carrying its mark over to the page it would become is left for later.
 - An evidence line about a note that was deleted cannot be judged any more. A retired page, a mined draft and an entity page that exist are not written again.

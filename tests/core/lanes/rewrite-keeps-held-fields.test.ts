@@ -324,10 +324,6 @@ const WRITERS: ReadonlyArray<Writer> = [
     writeProfileDoc(vault, { policy: testRulePolicy, now }, defaultConfigPath());
     return join(vault, "Brain", "profile.md");
   }),
-];
-
-/** An entity keeps its reservation and the keys nobody knows; its tags are the registry's. */
-const ENTITY_WRITERS: ReadonlyArray<Writer> = [
   entityWriter("an entity that is set", (vault) =>
     upsertEntity(vault, { ...ENTITY, name: "Zed", aliases: ["zz"], now: LATER }),
   ),
@@ -382,24 +378,21 @@ describe.each(["legacy", "store"] as const)("a rewritten page (%s)", (mode) => {
   );
 });
 
-test.each([...WRITERS, ...ENTITY_WRITERS])(
-  "$name keeps a page closed whose mark it cannot read",
-  (writer) => {
-    lane = makeLaneEnv("legacy");
-    const { vault } = lane;
-    const path = writer.create(vault);
-    hold(vault, path, writer.filesOnly === true);
-    const plain = readFileSync(path, "utf8");
-    const marked = plain.replace(/^visibility: .*$/m, () => '"visibility": private');
-    expect(marked).not.toBe(plain);
-    writeFileSync(path, marked);
-    writer.change(vault, path);
+test.each(WRITERS)("$name keeps a page closed whose mark it cannot read", (writer) => {
+  lane = makeLaneEnv("legacy");
+  const { vault } = lane;
+  const path = writer.create(vault);
+  hold(vault, path, writer.filesOnly === true);
+  const plain = readFileSync(path, "utf8");
+  const marked = plain.replace(/^visibility: .*$/m, () => '"visibility": private');
+  expect(marked).not.toBe(plain);
+  writeFileSync(path, marked);
+  writer.change(vault, path);
 
-    expect(readFileSync(path, "utf8")).not.toBe(marked);
-    const rel = relative(vault, path);
-    expect(isPathReadableAtReach(vault, rel, TRANSPORT_REACH.remote, new Map())).toBe(false);
-  },
-);
+  expect(readFileSync(path, "utf8")).not.toBe(marked);
+  const rel = relative(vault, path);
+  expect(isPathReadableAtReach(vault, rel, TRANSPORT_REACH.remote, new Map())).toBe(false);
+});
 
 /** What `write` leaves of the page at `path` when the page cannot be read meanwhile. */
 function afterUnreadable(path: string, write: () => unknown): { text: string; refused: boolean } {

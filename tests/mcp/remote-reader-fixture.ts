@@ -31,11 +31,8 @@ export const MARKS = {
 export type MarkKind = keyof typeof MARKS;
 export const MARK_KINDS = Object.keys(MARKS) as ReadonlyArray<MarkKind>;
 
-/** Names of pages that are nowhere, one for every call that needs one of its own. */
-export const ABSENT: ReadonlyArray<string> = Array.from(
-  { length: 60 },
-  (_, index) => `zzmissing${index + 10}rkzz`,
-);
+/** The name of a page that is nowhere, as long as the others. */
+export const ABSENT = "zzmissingmarkzz";
 
 /** Words every note holds, so a search and a topic meet all of them. */
 export const WORDS = "lattice widgets";
@@ -218,7 +215,7 @@ export async function seedRemoteReaderVault(root: string): Promise<RemoteReaderV
       `---\nsubject: ${name}\n---\n\n# ${name}\n\n${WORDS} [[shared]] [[pref-shared]] [[missing-${name}]]\n`,
     );
     note(`${name}-rule`, RULE);
-    for (const lane of ["procedures", "research"]) {
+    for (const lane of ["procedures", "research", "reports"]) {
       mkdirSync(join(vault, "Brain", lane), { recursive: true });
       writeFileSync(join(vault, "Brain", lane, `${name}.md`), lanePage(name));
     }
@@ -231,9 +228,9 @@ export async function seedRemoteReaderVault(root: string): Promise<RemoteReaderV
   commitAll(vault);
   markPages(vault, "reserved");
   markPages(vault, "unclear");
-  // An open page names all of them, and as many pages that are nowhere, so a
+  // An open page names all of them, and one page that is nowhere, so a
   // reader who meets a name there cannot tell one from the other.
-  const named = [...MARK_KINDS.map((kind) => MARKS[kind]), ...ABSENT];
+  const named = [...MARK_KINDS.map((kind) => MARKS[kind]), ABSENT];
   note(
     "linker",
     `# Linker\n\n${WORDS} [[pref-shared]]\n\n${named.map((name) => `[[${name}]] [a](${name}.md)`).join("\n")}`,
