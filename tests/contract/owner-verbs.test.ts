@@ -78,6 +78,8 @@ function machine(name: string, vault: string): Record<string, string> {
     OPEN_SECOND_BRAIN_STORE_ROOT: join(home, "store"),
     // The mark of an agent's call, so that the terminal of whoever runs the tests counts for nothing.
     CODEX_CI: "1",
+    // Nor does the role of the session that runs the tests.
+    OPEN_SECOND_BRAIN_SESSION_ROLE: "",
   };
 }
 
@@ -193,6 +195,13 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
     for (const words of COMMANDS) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       passes(await runCli([...words, OWNER_STATEMENT_FLAG], { env: stated }), words.join(" "));
+    }
+    for (const words of [
+      ["brain", "pulse", "name", "web", OWNER_STATEMENT_FLAG, "--", "Shop"],
+      ["brain", "repair", OWNER_STATEMENT_FLAG, "undo", "--rule", "x"],
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one run at a time
+      passes(await runCli(words, { env: stated }), words.join(" "));
     }
   });
 
@@ -350,6 +359,21 @@ describe("the table", () => {
     expect(undo).toMatchObject({ name: "brain repair undo", writes: false });
   });
 
+  test("a word of a verb as the value of another subcommand's flag makes no verb", () => {
+    for (const line of [
+      "dream queue cancel i --reason reject",
+      "dream queue retry i --reason approve",
+      "brain repair run --rule undo",
+      "brain rules list --topic classify",
+    ]) {
+      expect(ownerVerbIn(line.split(" ")), line).toBeNull();
+    }
+    const undo = ownerVerbIn("brain repair undo --rule withdraw --dry-run".split(" "));
+    expect(undo).toMatchObject({ name: "brain repair undo", writes: false });
+    // A word that may be a flag or nothing leaves the place open.
+    expect(ownerVerbIn(["dream", "queue", null, "approve", "i"])).not.toBeNull();
+  });
+
   test("reads a word its reader does not know as no word of a verb", () => {
     expect(ownerVerbIn(["view", "accept"])).toMatchObject({ name: "view accept", writes: false });
     expect(ownerVerbIn(["view", null])).toBeNull();
@@ -386,6 +410,23 @@ describe("every way in", () => {
     expect(err).toContain("error: owner-only: o2b view accept");
     expect(code).toBe(1);
     expect(wroteNothing()).toBe(true);
+  });
+
+  test("a call with a stripped environment", () => {
+    // Windows starts no program without its system folder.
+    const system = process.env["SystemRoot"];
+    const child = Bun.spawnSync(
+      [process.execPath, join(ROOT, "src", "cli", "main.ts"), "view", "accept", "x", "--apply=y"],
+      {
+        cwd: folder,
+        env: system === undefined ? {} : { SystemRoot: system },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+      },
+    );
+    expect(child.stderr.toString()).toContain("error: owner-only: o2b view accept");
+    expect(child.exitCode).toBe(1);
   });
 
   // The gate passes each of these, since the shell computes a word of the

@@ -15,7 +15,8 @@ import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
-let terminal = false;
+/** The streams that are a terminal: all three, none, or the one of a descriptor. */
+let terminal: boolean | number = false;
 let accountHome = "";
 const realOs = { ...os };
 const realTty = { ...tty };
@@ -24,7 +25,11 @@ mock.module("node:os", () => ({
   default: realOs,
   userInfo: () => ({ ...realOs.userInfo(), homedir: accountHome }),
 }));
-mock.module("node:tty", () => ({ ...realTty, default: realTty, isatty: () => terminal }));
+mock.module("node:tty", () => ({
+  ...realTty,
+  default: realTty,
+  isatty: (descriptor: number) => terminal === true || terminal === descriptor,
+}));
 
 const { configPathFromEnv } = await import("../../src/core/paths/index.ts");
 const { runCli } = await import("../helpers/run-cli.ts");
@@ -88,6 +93,12 @@ describe("the owner's terminal", () => {
     expect(await goesOn(`vault: ${FAR}`)).toBe(false);
   });
 
+  test.each([0, 1, 2])("is shown by stream %i alone", async (descriptor) => {
+    terminal = descriptor;
+    expect(await goesOn(`vault: ${FAR}`)).toBe(true);
+    terminal = false;
+  });
+
   test.each(Object.keys(NO_MARKS))("is not the owner's under %s", async (name) => {
     terminal = true;
     expect(await goesOn(`vault: ${FAR}`, { [name]: "1" })).toBe(false);
@@ -118,6 +129,13 @@ describe("a scratch brain", () => {
     );
     expect(await goesOn(`vault: ${vault}\nview_target: ${join(FAR, "pages")}`)).toBe(false);
     expect(await goesOn(`vault: ${vault}`, { VAULT_DIR: FAR })).toBe(false);
+  });
+
+  test("may be named by the environment alone, with its store in the vault", async () => {
+    const own = { VAULT_DIR: vaultIn("session-vault"), OPEN_SECOND_BRAIN_STORE_ROOT: "" };
+    expect(await goesOn("timezone: UTC", own)).toBe(true);
+    // With no vault at all the store is the one of the user, which is no scratch one.
+    expect(await goesOn("timezone: UTC", { ...own, VAULT_DIR: "", HOME: FAR })).toBe(false);
   });
 
   test("is not made by a temporary config that names a vault elsewhere", async () => {

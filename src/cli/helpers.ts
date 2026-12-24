@@ -482,10 +482,12 @@ function actsOnScratchBrain(argv: ReadonlyArray<string>): boolean {
     const configPath = commandLineConfig()?.given || defaultConfigPath();
     const config = discoverConfig(configPath);
     const pages = (dir: string | null): string[] => (dir === null ? [] : [landingPath(dir)]);
+    const configured = machineConfiguredVault(config);
     const folders = [
       ...brainFolders(configPath, [
         resolveVault(configPath),
-        machineConfiguredVault(config),
+        // Where the config names none, the vault above alone says where the store is.
+        ...(configured === null ? [] : [configured]),
         ...givenVaults(argv).map((vault) => expandTilde(vault, platform, homedir())),
       ]),
       ...pages(configuredViewTargetDir(configPath)),

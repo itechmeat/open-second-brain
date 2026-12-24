@@ -413,8 +413,11 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
     const last = entry.words.length - 1;
     const names = entry.words[last]!;
     if (!entry.words.slice(0, last).every((place, at) => isOneOf(place, words[at]))) continue;
+    // A word there that is no flag is the subcommand itself: nothing behind it can be.
+    const flagsFirst =
+      entry.flagsBeforeLast && (words[last] === null || words[last]?.startsWith("--"));
     const end = words.findIndex(
-      (word, at) => (at === last || (at > last && entry.flagsBeforeLast)) && isOneOf(names, word),
+      (word, at) => (at === last || (at > last && flagsFirst)) && isOneOf(names, word),
     );
     if (end === -1) continue;
     const { onlyWith, operand } = entry;
