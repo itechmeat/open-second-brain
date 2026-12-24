@@ -126,6 +126,13 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
         `  ${id}: kept as this brain holds it, nothing written; use --trusted-restore to take the carried state`,
       );
     }
+    // A field set here since the backup is no part of the bundle, and the
+    // restore leaves it: named, so nobody takes the rule for the bundle's.
+    for (const held of p.fieldsStanding) {
+      lines.push(
+        `  ${held.id}: the bundle has no value for these, so they stay as this brain holds them: ${held.fields.join(", ")}`,
+      );
+    }
     // A value the bundle did not carry is reported as derived, never folded
     // into the restored count as if the backup had contained it.
     for (const d of p.derived) {

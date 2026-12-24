@@ -291,6 +291,16 @@ export interface RestoredTopicKeyCollision {
   readonly prefIds: ReadonlyArray<string>;
 }
 
+/** A restored rule that holds more than the bundle carries for it. */
+export interface PreferenceRestoreStanding {
+  readonly id: string;
+  /**
+   * The fields this brain keeps although the row does not name them (an
+   * expiry date, a privacy mark, notes), in code-unit order.
+   */
+  readonly fields: ReadonlyArray<string>;
+}
+
 /** One carried row that did not land, and why. */
 export interface PreferenceRestoreFailureRecord {
   /** The row's preference id, or `null` when it carried no usable one. */
@@ -319,6 +329,12 @@ export interface PreferenceRestoreResult {
   readonly failed: ReadonlyArray<PreferenceRestoreFailureRecord>;
   /** Exported fields a restore cannot reconstruct; see the constant. */
   readonly fieldsNotRestored: ReadonlyArray<keyof ExportedPreferenceRow>;
+  /**
+   * The rules a trusted restore brought back that still hold fields the
+   * bundle does not name, so they are not in every point what the bundle
+   * holds. A subset of `restored`; empty for an untrusted restore.
+   */
+  readonly fieldsStanding: ReadonlyArray<PreferenceRestoreStanding>;
   /**
    * Rows that landed on a field the bundle did not carry, and where the
    * value came from. A subset of `restored`, never of `failed`.
@@ -389,7 +405,9 @@ export interface RestorePreferencesOptions {
    * owner retired it, as it is. A trusted restore is the owner's own
    * decision: where a record of the owner holds the words, the pin or the
    * retirement, the carried ones replace it with the owner's authority
-   * (`overOwner`); nothing else of a rule becomes the owner's.
+   * (`overOwner`); nothing else of a rule becomes the owner's, and a field
+   * the owner set that the row does not name stays
+   * ({@link PreferenceRestoreResult.fieldsStanding}).
    */
   readonly trustedRestore?: boolean;
   /**
@@ -710,6 +728,7 @@ export function restorePreferences(
   const kept: string[] = [];
   const failed: PreferenceRestoreFailureRecord[] = [];
   const derived: PreferenceRestoreDerivation[] = [];
+  const fieldsStanding: PreferenceRestoreStanding[] = [];
   // The destination's topics BEFORE this run, so a row that overwrites a
   // rule of the same id replaces its claim rather than contending with it.
   // Partial by design, and reported: see `topicScanUnreadable`.
@@ -776,6 +795,9 @@ export function restorePreferences(
         { agent, reason: auditReason, ...clock },
       );
       restored.push(result.id);
+      if ((result.fieldsBeyond?.length ?? 0) > 0) {
+        fieldsStanding.push(Object.freeze({ id: result.id, fields: result.fieldsBeyond! }));
+      }
       restoredTopics.set(result.id, effective.topic);
       if (packStamp !== null) {
         // Only a row that arrived past its trial counts as demoted; an
@@ -806,6 +828,7 @@ export function restorePreferences(
     kept: Object.freeze(kept),
     failed: Object.freeze(failed),
     fieldsNotRestored: PREFERENCE_FIELDS_NOT_RESTORED,
+    fieldsStanding: Object.freeze(fieldsStanding),
     derived: Object.freeze(derived),
     topicKeyCollisions: collisionsAfterRestore(priorTopics, restoredTopics),
     topicScanUnreadable: Object.freeze(scan.failures),

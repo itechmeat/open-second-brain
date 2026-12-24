@@ -441,11 +441,13 @@ export interface WritePreferenceOptions {
   readonly authority?: Authority;
   /**
    * The owner vouched for this write (a trusted restore): where a record of
-   * the owner in the store holds a field with another value, or retired the
-   * rule, that field alone is also written with the owner's authority
-   * ({@link ownersFields}), since the write would not take effect there
-   * otherwise. Every other field keeps the authority of the write, so who
-   * a rule comes from does not change.
+   * the owner in the store holds a field this input names with another
+   * value, or retired the rule, that field alone is also written with the
+   * owner's authority ({@link ownersFields}), since the write would not take
+   * effect there otherwise. Every other field keeps the authority of the
+   * write, so who a rule comes from does not change, and a field the owner
+   * set that the input does not name stays
+   * ({@link WritePreferenceResult.fieldsBeyond}).
    */
   readonly overOwner?: boolean;
 }
@@ -463,6 +465,12 @@ export interface WritePreferenceResult {
    * normal write, so existing callers are unaffected.
    */
   readonly deduped?: boolean;
+  /**
+   * With {@link WritePreferenceOptions.overOwner}: the fields the rule still
+   * holds that the input does not name, in code-unit order, without the ones
+   * the product derives.
+   */
+  readonly fieldsBeyond?: ReadonlyArray<string>;
 }
 
 export interface MoveToRetiredOptions {
@@ -647,6 +655,9 @@ function writeJudgedPreference(
 
   let metadata = preferenceFrontmatter(owned, id);
   const body = renderPreferenceBody(owned);
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null ? {} : { fieldsBeyond: fieldsBeyond(storeFieldsOf(metadata), named) };
 
   if (options.overwrite && existsSync(path)) {
     // Tier guard (write-time-integrity-governance): rewrites merge
@@ -683,7 +694,7 @@ function writeJudgedPreference(
           unchanged,
           options,
         );
-        return { path, id };
+        return { path, id, ...beyond() };
       }
     } catch {
       // Fall through to the atomic write — a read failure should not
@@ -714,11 +725,11 @@ function writeJudgedPreference(
         [],
         options.configPath,
         undefined,
-        options.overOwner === true ? ownersFieldsInStore(slug, written, options.configPath) : null,
+        named === null ? null : ownersFieldsInStore(slug, written, named, options.configPath),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /**
@@ -779,13 +790,23 @@ function writeStorePreference(
   // metadata never rides on a live preference, and a slug brought back
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
+  const named = options.overOwner === true ? namedFields(input, id) : null;
+  const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
+    named === null
+      ? {}
+      : {
+          fieldsBeyond: fieldsBeyond(
+            storePreferenceEntry(slug, options.configPath)?.state.fields ?? {},
+            named,
+          ),
+        };
   if (
     options.overwrite === true &&
     Object.keys(cleared).length === 0 &&
     fieldsUnchanged(preferenceFields(written), live)
   ) {
     recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-    return { path, id };
+    return { path, id, ...beyond() };
   }
   const fields = { ...written, ...cleared };
   storeWrite(
@@ -798,12 +819,12 @@ function writeStorePreference(
         [],
         options.configPath,
         undefined,
-        options.overOwner === true ? ownersFields(found, fields) : null,
+        named === null ? null : ownersFields(found, fields, named),
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
   recordPreferenceKey(vault, idKey, idContentHash, owned.created_at, id, path, privacy, options);
-  return { path, id };
+  return { path, id, ...beyond() };
 }
 
 /** The evidence list of a page about to retire: its derived `_evidenced_by`, else a plain `evidenced_by`. */
@@ -840,16 +861,46 @@ function clearedFields(
   return out;
 }
 
+/** The fields a write's own input names, whatever the rule holds beside them. */
+function namedFields(input: WritePreferenceInput, id: string): ReadonlySet<string> {
+  return new Set(Object.keys(storeFieldsOf(preferenceFrontmatter(input, id))));
+}
+
+/** Fields a dream pass stamps that are no part of {@link DERIVED_FIELDS}. */
+const FRESHNESS_TREND_FIELD = "freshness_trend";
+
+/** The names in `held` with a value that neither `named` nor the product accounts for. */
+function fieldsBeyond(
+  held: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  return Object.keys(held)
+    .filter(
+      (name) =>
+        held[name] !== null &&
+        held[name] !== undefined &&
+        !named.has(name) &&
+        !DERIVED_FIELD_SET.has(name) &&
+        !RETIRE_ONLY_FIELDS.includes(name) &&
+        name !== FRESHNESS_TREND_FIELD,
+    )
+    .toSorted();
+}
+
 /**
  * The part of a write of `fields` that only the owner's authority carries
  * through: each field a record of the owner holds with another value, and,
  * for a rule the owner retired, the cleared `retired_at` that ends the
  * retirement (the status itself stays with the writer, or no later pass
- * could change it). `null` when no record of the owner stands in the way.
+ * could change it). Only the fields the input names (`named`) and those of
+ * a retirement count: a field the owner set that the input does not name (an
+ * expiry date, a privacy mark, notes) is no part of what was vouched for and
+ * stays. `null` when no record of the owner stands in the way.
  */
 function ownersFields(
   found: StorePreference | undefined,
   fields: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
 ): Record<string, unknown> | null {
   if (found === undefined) return null;
   const { fields: held, fieldWinners, history } = found.state;
@@ -858,6 +909,7 @@ function ownersFields(
   );
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(fields)) {
+    if (!named.has(name) && !RETIRE_ONLY_FIELDS.includes(name)) continue;
     if (!owners.has(fieldWinners[name] ?? "")) continue;
     if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
   }
@@ -872,11 +924,12 @@ function ownersFields(
 function ownersFieldsInStore(
   slug: string,
   written: Readonly<Record<string, unknown>>,
+  named: ReadonlySet<string>,
   configPath: string,
 ): Record<string, unknown> | null {
   const found = storePreferenceEntry(slug, configPath);
   const revive = found !== undefined && isRetiredEntry(found);
-  return ownersFields(found, { ...written, ...clearedFields(found, written, revive) });
+  return ownersFields(found, { ...written, ...clearedFields(found, written, revive) }, named);
 }
 
 export {

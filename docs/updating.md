@@ -180,7 +180,19 @@ again or retired already. Read before you run it:
 
 - The bundle also brings back every rule it holds that was rejected or
   retired since it was made. With `--json` the command lists the restored
-  rules under `preferences.restored`; reject the ones you do not want.
+  rules under `preferences.restored`; reject the ones you do not want. In
+  a brain in files `o2b brain reject` refuses a rule that was retired
+  before (`retired already exists`): move the page it names out of
+  `Brain/retired/` first.
+- What you set on a rule since the bundle was made and the bundle gives no
+  value for stays in a brain on the store: an expiry date, a privacy mark,
+  notes, an owner, aliases, a scope, a commitment. The command names what
+  stays for each rule (`preferences.fieldsStanding` with `--json`; the
+  notes are the field `text`). A brain
+  in files keeps less: a rule loses its scope, its aliases and the text
+  you added to its page, and one that was retired is written anew from the
+  bundle, without its privacy mark and its expiry date. Set them again,
+  the privacy mark first; the page in `Brain/retired/` still shows both.
 - A rule whose revision in this brain is higher than in the bundle is not
   restored: the row fails as `revision_conflict` and the exit code is 1.
   Record it again by hand, as below.
@@ -191,9 +203,8 @@ that is still on trial has to be rejected first, with `o2b brain reject
 --id <id> --reason "recorded again"`, or the command answers that the rule
 exists already. The words and the scope of a retired rule are still in the
 brain: `o2b brain query --preference <id>` shows them. Give the scope again
-with `--scope`, and the pin with `o2b brain pin`. In a brain in files
-`o2b brain reject` refuses a rule that was retired before (`retired
-already exists`): move the page it names out of `Brain/retired/` first.
+with `--scope`, and the pin with `o2b brain pin`. Where `o2b brain reject`
+answers `retired already exists`, the first point above has the way out.
 
 **Let the sync finish before an import.** On a machine that has not
 received your confirmation or your rejection yet, an import does not know

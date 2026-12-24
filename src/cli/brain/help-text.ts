@@ -929,7 +929,8 @@ export const VERB_HELP: Record<string, string> = {
     "stays retired and is listed as failed.\n" +
     "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
     "own decision, for a backup you vouch for; an agent hands this command\n" +
-    "to the owner. A rule you forgot in a brain on the store stays forgotten\n" +
+    "to the owner. A field that stays although the bundle gives no value for\n" +
+    "it is named. A rule you forgot in a brain on the store stays forgotten\n" +
     "and is listed as failed.\n" +
     "Let the sync finish first: an import does not know of a decision this\n" +
     "machine has not received.\n" +

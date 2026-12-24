@@ -257,6 +257,30 @@ describe("o2b brain bank-export / bank-import", () => {
     expect(readFileSync(page, "utf8")).toBe(before);
   });
 
+  test("bank-import names what a rule it brought back holds beside the bundle", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const file = join(tmp, "backup.json");
+    const row = preferenceRow();
+    writeFileSync(file, JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences: [row] }));
+    const trusted = (...more: string[]) =>
+      runCli(["brain", "bank-import", file, "--trusted-restore", ...more], { env });
+    const first = await trusted();
+    expect(first.returncode).toBe(0);
+    expect(first.stdout).not.toContain("the bundle has no value");
+    const page = join(vault, "Brain", "preferences", "pref-carried-rule.md");
+    const text = readFileSync(page, "utf8");
+    writeFileSync(page, text.replace("\n---\n", "\nexpiration_date: 2099-06-01\n---\n"));
+    const second = await trusted();
+    expect(second.stdout).toContain(
+      "pref-carried-rule: the bundle has no value for these, so they stay as this brain holds them: expiration_date",
+    );
+    expect(readFileSync(page, "utf8")).toContain("2099-06-01");
+    expect(JSON.parse((await trusted("--json")).stdout).preferences.fieldsStanding).toEqual([
+      { id: "pref-carried-rule", fields: ["expiration_date"] },
+    ]);
+  });
+
   test("each way back from a lost confirmation that the upgrade notes name works", async () => {
     await bootstrap();
     const env = { OPEN_SECOND_BRAIN_CONFIG: config };

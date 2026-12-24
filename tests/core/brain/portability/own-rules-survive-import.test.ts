@@ -11,6 +11,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openPortability } from "../../../../src/core/brain/portability/index.ts";
@@ -405,6 +406,94 @@ describe("in the store, a trusted restore of a rule an agent recorded", () => {
     retire("agent", "stale-no-evidence");
     expect(rule()).toBeNull();
     expect(retiredRule()).toMatchObject({ retired_reason: "stale-no-evidence" });
+  });
+});
+
+describe("what the owner set since the backup and the bundle does not name", () => {
+  /** What the owner may set on a rule that an export does not carry, or carries as absent. */
+  const SINCE = {
+    visibility: ["private"],
+    expiration_date: "2099-06-01",
+    text: "Ask for the second floor.",
+    owner: "sam",
+    aliases: ["morning-tea"],
+    scope: "drinks",
+    commitment: "committed",
+  };
+  const names = Object.keys(SINCE).toSorted();
+  const fields = () =>
+    foldPreferences(
+      (["shared", "private"] as const).flatMap((partition) =>
+        readPartition(partitionDir(env.storeRoot, partition)).flatMap((shard) => shard.records),
+      ),
+    ).preferences.get("pref-tea")!;
+
+  const sharedRecords = () =>
+    readPartition(partitionDir(env.storeRoot, "shared")).flatMap((shard) => shard.records).length;
+
+  test.each(["rejected", "live"] as const)(
+    "stays in a store after a trusted restore of a %s rule, held by a record of the owner, and is named",
+    (state) => {
+      brain("store");
+      confirm("agent");
+      const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+      append(ruleSet("human", SINCE));
+      if (state === "rejected") retire("human", "user-rejected");
+
+      const result = restore(rows, true);
+
+      expect(result.restored).toEqual(["pref-tea"]);
+      expect(result.fieldsStanding).toEqual([{ id: "pref-tea", fields: names }]);
+      const now = fields();
+      expect(now.fields).toMatchObject({ ...SINCE, status: "confirmed", principle: WORDS });
+      const holder = new Map(recordsOfRule().map((r) => [r.id, r.body["authority"]]));
+      for (const name of names)
+        expect([name, holder.get(now.fieldWinners[name]!)]).toEqual([name, "human"]);
+    },
+  );
+
+  test("keeps a rule marked private out of an export and out of what other machines read", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf();
+    append(ruleSet("human", { visibility: ["private"] }));
+    retire("human", "user-rejected");
+    const before = sharedRecords();
+    restore(rows, true);
+    expect(sharedRecords()).toBe(before);
+    expect(rule()).toMatchObject({ status: "confirmed" });
+    const shown = exportBankBundleDetailed(env.vault, { policy: testPortabilityPolicy }).bundle;
+    expect(shown.preferences).toEqual([]);
+  });
+
+  test("is not named for a rule that holds nothing beside the bundle, or by an untrusted restore", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf();
+    retire("agent", "stale-no-evidence");
+    expect(restore(rows, true).fieldsStanding).toEqual([]);
+    retire("agent", "stale-no-evidence");
+    append(ruleSet("human", { expiration_date: "2099-06-01" }));
+    expect(restore(rows)).toMatchObject({ restored: ["pref-tea"], fieldsStanding: [] });
+  });
+
+  test("stays on a live page in files, and a retired rule is written anew there", () => {
+    brain("files");
+    confirm("human");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 5 }));
+    const page = preferencePath(env.vault, "tea");
+    const marks = "visibility: [private]\nexpiration_date: 2099-06-01";
+    writeFileSync(page, readFileSync(page, "utf8").replace("\n---\n", `\n${marks}\n---\n`));
+    expect(restore(rows, true)).toMatchObject({
+      restored: ["pref-tea"],
+      fieldsStanding: [{ id: "pref-tea", fields: ["expiration_date", "visibility"] }],
+    });
+    expect(readFileSync(page, "utf8")).toContain(marks);
+
+    retire("human", "user-rejected");
+    expect(restore(rows, true)).toMatchObject({ restored: ["pref-tea"], fieldsStanding: [] });
+    expect(readFileSync(page, "utf8")).not.toMatch(/visibility|expiration_date/);
+    expect(readFileSync(retiredPath(env.vault, "tea"), "utf8")).toContain(marks);
   });
 });
 
