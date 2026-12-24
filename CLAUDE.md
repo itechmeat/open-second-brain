@@ -144,7 +144,9 @@ and no entry unit imports another), R1 to R5 (every relocation), and C2
 and C3 (no process state, no child process) for code under `src/core` that
 is not host code. Which code is host code follows from the layers in
 `docs/module-catalogue.json`. Existing breaches are tolerated and not
-rewritten merely to conform.
+rewritten merely to conform. After the end of the planned work, old
+code moves only as the section "After the plan" of
+[docs/module-graduation.md](docs/module-graduation.md) allows.
 
 The baseline of B1 is `boundaries/`: one file per unit under
 `boundaries/baseline/`, one entry per line, and `boundaries/recorded.txt`.

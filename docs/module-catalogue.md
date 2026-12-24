@@ -413,6 +413,8 @@ The running total reaches 80 percent at rank 18.
 
 The line is an order of priority, not a limit. Modules above it come first. Whatever such a module needs comes with it, wherever it ranks: every module in its `allow` and `intended` lists, and theirs in turn, because declaration is bottom-up; and every module whose imports must change to break a cycle it is part of, to retire an `exceptions` entry, or to remove a host dependency from it. A module below the line that none of this reaches waits.
 
+After the end of the planned work the ranking orders no work and serves the review alone. The rank of a row without a door opens nothing by itself: [the graduation page](module-graduation.md#after-the-plan) names the findings that do, and the review reads the ranking of the 90 days before it.
+
 ## Flat roots
 
 Of the 389 files that lie directly in `src/core` or `src/core/brain`, the groups of the data file claim 322 and leave 67. The files they leave took 138 of the 5383 touches, 2.6 percent. Since then every file of the two flat roots has an owner, and `tests/core/architecture/flat-root-owners.test.ts` holds that. A new row, `core/answers`, holds the rules commands and tools share when they shape an answer; it stands directly after `core/brain/policy`, which four of its files import, and it raises the ceiling of modules below composition to 40. An owner is a plan: recording it moves no file.

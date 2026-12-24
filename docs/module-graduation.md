@@ -10,17 +10,19 @@ This page holds two templates. A mechanical wave claims the files of planned row
 
 The mechanical wave starts only when all of these hold:
 
-1. the changes it depends on are merged, and its design names them;
-2. `bun run boundaries:check -- --base origin/main` passes on `main`;
-3. every move plan of an open change is reconciled with the wave plan: `bun scripts/relocate.ts direct --plan <file> --other <file>` refuses an overlap with the move plan of another open change;
-4. the destinations of its rules file agree with the module catalogue and with the roots "Roots and claims" fixes.
+1. its design names the finding of "After the plan" that opens the work again, and the row that finding names;
+2. the changes it depends on are merged, and its design names them;
+3. `bun run boundaries:check -- --base origin/main` passes on `main`;
+4. every move plan of an open change is reconciled with the wave plan: `bun scripts/relocate.ts direct --plan <file> --other <file>` refuses an overlap with the move plan of another open change;
+5. the destinations of its rules file agree with the module catalogue and with the roots "Roots and claims" fixes.
 
 The substantive batch starts only when all of these hold:
 
-1. the mechanical wave that claims the files of its rows is merged, and its design names the path map the wave published;
-2. `bun run boundaries:check -- --base origin/main` passes on `main`;
-3. no open change relocates a file of its rows by direct relocation;
-4. the layer and the tier of each catalogue row of the batch stand.
+1. its design names the finding of "After the plan" that opens the work again, and the row that finding names;
+2. the mechanical wave that claims the files of its rows is merged, and its design names the path map the wave published;
+3. `bun run boundaries:check -- --base origin/main` passes on `main`;
+4. no open change relocates a file of its rows by direct relocation;
+5. the layer and the tier of each catalogue row of the batch stand.
 
 ## Mechanical wave
 
@@ -139,3 +141,164 @@ ln -s "$PWD/node_modules" "$T/copy/node_modules"
 ```
 
 In the copy the gate runs as `bun run boundaries:check`, without `--base`. A violation that needs no history is made in a disposable copy of the tracked and untracked files. A control that runs `bun scripts/relocate.ts verify`, a command with `--base`, or `--compare` against a saved tree is made in a detached worktree of the head, or of the base where the control says so, under the temporary directory, because a copy of the files has no history to read a base from. The copy is removed after each control.
+
+## After the plan
+
+The planned work on modules ended on 2026-12-24. The [record of its check](../openspec/changes/modularity-stop-rule/check.md) gives the command, the figure and the outcome of each of the nine conditions.
+
+Of the product changes below the entry units in 90 days, 84.8 percent belong to a row with a declaration, and the floor is 80. That figure counts ownership and nothing else. 67.6 percent lie in files inside a declared root, and the floor is 67.6. A third of the changes therefore lies behind no door.
+
+### Code that is touched later
+
+1. A pull request that only moves, declares or re-routes old code is not opened. Being old, flat or listed is no reason.
+2. A feature or a fix may take an import to a door, or add a name to a door, when no load point gains a file. It does not have to. Touching a file obliges nobody to move it.
+3. Rule R1 stays: a move and a change of behaviour never share a pull request. A move that a feature or a fix needs goes directly before it and names it.
+4. A flat-root file moves once, into its module, on the day the door can take it.
+5. The lists and the baseline shrink as a by-product. The update removes what is stale in the pull request that made it stale. Nobody works to shorten a list.
+6. New code follows every rule for new code. A new unit may be a module from its first day.
+7. A recorded reason or an end condition that has come true is used by the next change that edits that file, and is no work of its own.
+
+### What opens the work again
+
+Only these three findings, and only for the row they name:
+
+| Finding | Decided by |
+| --- | --- |
+| Two repaired faults within 90 days that came from going round a door or into an undeclared file of the row | The maintainer, from the changelog |
+| A protocol that meets a test of tier 2 appears in a row without evidence | The change that brings it, checked in review |
+| The review names a row by the three tests below | The maintainer, on 2027-03-31 |
+
+A failing gate does not open the work. It is repaired in the change that made it fail. A wish for a better figure does not open it either.
+
+### The review
+
+The maintainer holds one review, on 2027-03-31, with the boundary report, the ranking of the 90 days before and the table below. It answers two questions:
+
+1. Does a row marked "Review" pass the three tests?
+2. Are machines without the brain store still supported? If they are, the restore of a snapshot gets a model, without a door. If they are not, `core/snapshots` loses tier 2.
+
+A row that passes gets a change of its own. If none passes, the table is closed and no new date is set.
+
+### Rows without a door
+
+A row gets a door when all three hold:
+
+1. It takes at least 4 percent of the product touches of 90 days below the entry units, or at least two faults repaired in that time came from an importer that went round what the row promises.
+2. No load point gains a file.
+3. The door ends more exceptions of other modules than its own declaration adds, or it closes a protocol of tier 2.
+
+The touches are those from 2026-09-24T00:00:00Z to 2026-12-23T00:00:00Z, and the last 30 days are the end of that window. A fix touch is a file named by a commit of the kind fix. "Imports of callers" counts pairs of a file of the commands, tools or hooks and a file of the row. The last column gives the lines under `exceptions` that name a file of the row, and the files of other rows, no door, that the row imports.
+
+| Row | Files | Touches, share | Last 30 days | Fix touches, commits | Imports of callers | Exceptions a door ends, needs | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `core/sources` | 55 | 137, 3.3 % | 27 | 31, 13 | 109 | 28, 59 | Review |
+| `core/delivery` | 43 | 101, 2.4 % | 19 | 24, 15 | 75 | 1, 123 | Review |
+| `core/audit` | 55 | 97, 2.3 % | 7 | 18, 11 | 107 | 93, 58 | Review |
+| `core/repairs` | 24 | 50, 1.2 % | 45 | 15, 5 | 14 | 8, 62 | Review |
+| `core/snapshots` | 9 | 29, 0.7 % | 1 | 22, 17 | 43 | 8, 30 | Review, for its protocol |
+| `core/commitments` | 26 | 77, 1.8 % | 25 | 34, 9 | 41 | 6, 45 | No door |
+| `core/brain/temporal` | 27 | 52, 1.2 % | 5 | 8, 8 | 53 | 1, 66 | No door |
+| `core/surface` | 20 | 35, 0.8 % | 11 | 11, 3 | 27 | 1, 43 | No door |
+| `core/egress` | 7 | 22, 0.5 % | 6 | 5, 5 | 17 | 22, 1 | No door |
+| `core/answers` | 12 | 8, 0.2 % | 2 | 1, 1 | 86 | 31, 4 | No door |
+| `core/graph` | 4 | 8, 0.2 % | 0 | 0, 0 | 2 | 11, 1 | No door |
+
+No row reaches 4 percent. A cheap door without a fault to prevent is the door these tests exist to refuse, so the balance of the last column alone gives `core/audit`, `core/egress`, `core/answers` and `core/graph` none.
+
+`core/snapshots` is the only row of tier 2 without a model. Until the review, a change to the order of the restore steps brings its model along.
+
+### Flat files that stay
+
+These 89 files lie directly in `src/core` or `src/core/brain`. "Room" means that the owner is declared and the file moves on the day its door can offer the names without a load point gaining a file. "Declaration, then room" means that the owner has no declaration yet.
+
+| File under `src/core/` | Owner | Waits for |
+| --- | --- | --- |
+| `brain/artifact-ref-resolve.ts` | `core/store-engine` | Room |
+| `brain/artifact-ref-view.ts` | `core/store-engine` | Room |
+| `brain/audit-dirs.ts` | `core/paths` | Room |
+| `brain/checkpoint-store.ts` | `core/store-engine` | Room |
+| `brain/claude-memory-manifest.ts` | `core/brain/sessions` | Room |
+| `brain/claude-memory-parser.ts` | `core/brain/sessions` | Room |
+| `brain/claude-memory-paths.ts` | `core/brain/sessions` | Room |
+| `brain/config-template.ts` | `core/install` | Room |
+| `brain/dedup-hash.ts` | `core/paths` | Room |
+| `brain/derived-artifact.ts` | `core/store-engine` | Room |
+| `brain/export-transcripts.ts` | `core/brain/sessions` | Room |
+| `brain/freeze-marker.ts` | `core/store-engine` | Room |
+| `brain/gitignore-guard.ts` | `core/install` | Room |
+| `brain/host-memory-promotions.ts` | `core/brain/sessions` | Room |
+| `brain/host-memory-write.ts` | `core/brain/sessions` | Room |
+| `brain/host-path-free.ts` | `core/text` | Room |
+| `brain/idea-lineage.ts` | `core/brain/sessions` | Room |
+| `brain/idempotency-ledger.ts` | `core/store-engine` | Room |
+| `brain/idempotency-reach.ts` | `core/store-engine` | Room |
+| `brain/import-census.ts` | `core/brain/sessions` | Room |
+| `brain/import-claude-memory.ts` | `core/brain/sessions` | Room |
+| `brain/intent-review.ts` | `core/rules` | Room |
+| `brain/ledger-shards.ts` | `core/store-engine` | Room |
+| `brain/log-append-io.ts` | `core/store-engine` | Room |
+| `brain/log-events-at-reach.ts` | `core/store-engine` | Room |
+| `brain/log-jsonl.ts` | `core/store-engine` | Room |
+| `brain/log.ts` | `core/store-engine` | Room |
+| `brain/manifest.ts` | `core/brain/notes` | Room |
+| `brain/near-duplicate.ts` | `core/text` | Room |
+| `brain/no-vault.ts` | `core/store-engine` | Room |
+| `brain/pack-stamp.ts` | `core/paths` | Room |
+| `brain/parse-error.ts` | `core/text` | Room |
+| `brain/path-constants.ts` | `core/paths` | Room |
+| `brain/paths.ts` | `core/store-engine` | Room |
+| `brain/payload-json.ts` | `core/text` | Room |
+| `brain/payload-registry.ts` | `core/store-engine` | Room |
+| `brain/present-time.ts` | `core/paths` | Room |
+| `brain/project-identity.ts` | `core/paths` | Room |
+| `brain/recent-turns.ts` | `core/brain/sessions` | Room |
+| `brain/recompile.ts` | `core/brain/sessions` | Room |
+| `brain/record-name.ts` | `core/store-engine` | Room |
+| `brain/record-origin.ts` | `core/store-engine` | Room |
+| `brain/regions.ts` | `core/text` | Room |
+| `brain/runtime-notices.ts` | `core/install` | Room |
+| `brain/scope-identity.ts` | `core/paths` | Room |
+| `brain/sdk.ts` | `core/serving` | Room |
+| `brain/session-checkpoint.ts` | `core/brain/sessions` | Room |
+| `brain/session-lifecycle.ts` | `core/brain/sessions` | Room |
+| `brain/session-recall.ts` | `core/brain/sessions` | Room |
+| `brain/session-summary.ts` | `core/brain/sessions` | Room |
+| `brain/sync-lockfile.ts` | `core/store-engine` | Room |
+| `brain/tag-syntax.ts` | `core/text` | Room |
+| `brain/temporal-extract.ts` | `core/paths` | Room |
+| `brain/thread-topics.ts` | `core/brain/sessions` | Room |
+| `brain/tool-outcome.ts` | `core/brain/sessions` | Room |
+| `brain/types.ts` | `core/paths` | Room |
+| `brain/undated-quantity.ts` | `core/text` | Room |
+| `brain/vault-identity.ts` | `core/store-engine` | Room |
+| `brain/vault-instruction-file.ts` | `core/runtime` | Room |
+| `brain/vault-seed.ts` | `core/store-engine` | Room |
+| `brain/wikilink.ts` | `core/text` | Room |
+| `brain/yaml-parse.ts` | `core/text` | Room |
+| `config.ts` | `core/runtime` | Room |
+| `diff.ts` | `core/text` | Room |
+| `doctor.ts` | `core/install` | Room |
+| `fs-atomic.ts` | `core/fs` | Room |
+| `fs-lock.ts` | `core/fs` | Room |
+| `fs-utils.ts` | `core/fs` | Room |
+| `lock-wait-allowance.ts` | `core/fs` | Room |
+| `markdown-fence.ts` | `core/text` | Room |
+| `math.ts` | `core/text` | Room |
+| `migration-gate.ts` | `core/store-engine` | Room |
+| `origin-channel.ts` | `core/paths` | Room |
+| `path-safety.ts` | `core/fs` | Room |
+| `record-path.ts` | `core/paths` | Room |
+| `redactor.ts` | `core/egress` | Declaration, then room |
+| `scope-key.ts` | `core/paths` | Room |
+| `shell-quote.ts` | `core/text` | Room |
+| `short-name.ts` | `core/paths` | Room |
+| `sqlite-close.ts` | `core/fs` | Room |
+| `sqlite-file-set.ts` | `core/fs` | Room |
+| `strings.ts` | `core/text` | Room |
+| `types.ts` | `core/paths` | Room |
+| `validate.ts` | `core/paths` | Room |
+| `vault-backing.ts` | `core/paths` | Room |
+| `vault-presence.ts` | `core/paths` | Room |
+| `vault.ts` | `core/paths` | Room |
+| `vault-unexaminable.ts` | `core/paths` | Room |
+| `version.ts` | `core/paths` | Room |
