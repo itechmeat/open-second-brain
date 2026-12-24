@@ -519,4 +519,82 @@ describe("rule lifecycle properties", () => {
       dev.cleanup();
     }
   });
+
+  test("stateAsOne: generated histories reach the owner's return, the retirement reason and the trial deadline", () => {
+    const dev = makeDevice("o2b-prop-sa-");
+    const D1 = "2026-11-24T00:00:00Z";
+    const D2 = "2026-12-20T00:00:00Z";
+    const D3 = "2026-12-30T00:00:00Z";
+    let returns = 0;
+    let reasons = 0;
+    let deadlines = 0;
+    try {
+      for (const seed of SEEDS) {
+        const returned = `sa-return-${seed}`;
+        const words = `Returned rule ${seed}`;
+        dev.write(returned, words, { authority: "human", topic: "property" });
+        dev.retire(returned, "user-rejected", "human");
+        dev.write(returned, words, {
+          authority: "human",
+          overwrite: true,
+          topic: "property",
+        });
+        expect(prefState(dev, returned)?.fields["status"]).toBe("confirmed");
+        returns += 1;
+
+        const reason = seed % 2 === 0 ? "user-rejected" : "stale-no-evidence";
+        const kept = `sa-reason-${seed}`;
+        dev.write(kept, `Retired rule ${seed}`, { authority: "agent", topic: "property" });
+        dev.retire(kept, reason, seed % 2 === 0 ? "human" : "agent");
+        expect(prefState(dev, kept)?.fields).toMatchObject({
+          status: "retired",
+          retired_reason: reason,
+        });
+        reasons += 1;
+
+        const trial = `sa-trial-${seed}`;
+        const trialWords = `Trial rule ${seed}`;
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          status: "unconfirmed",
+          until: D1,
+          topic: "property",
+        });
+        dev.write(trial, trialWords, {
+          authority: "human",
+          status: "unconfirmed",
+          until: D2,
+          overwrite: true,
+          topic: "property",
+        });
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          status: "unconfirmed",
+          until: D1,
+          overwrite: true,
+          topic: "property",
+        });
+        expect(prefState(dev, trial)?.fields["unconfirmed_until"]).toBe(D2);
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          overwrite: true,
+          topic: "property",
+        });
+        dev.write(trial, trialWords, {
+          authority: "agent",
+          status: "unconfirmed",
+          until: D3,
+          overwrite: true,
+          topic: "property",
+        });
+        expect(prefState(dev, trial)?.fields["unconfirmed_until"]).toBe(D3);
+        deadlines += 1;
+      }
+      expect(returns).toBeGreaterThanOrEqual(10);
+      expect(reasons).toBeGreaterThanOrEqual(10);
+      expect(deadlines).toBeGreaterThanOrEqual(10);
+    } finally {
+      dev.cleanup();
+    }
+  });
 });
