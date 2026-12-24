@@ -1192,9 +1192,10 @@ token gets a new end with `limit`; a revoked token stays revoked.
 on the loopback address that has no shared key also serves a request without
 a credential, so the holder of a limited token would only have to leave it
 out. `mint` and `limit` refuse to set a limit while the setting is off, and
-`list` says so beside a token that has one. A server that starts with the
-setting off warns when a token that is not revoked has a limit. The server
-reads the setting when it starts, so restart it after a change.
+`list` says so beside a token that has one. A server on the loopback address
+without a shared key that starts with the setting off warns when a token that
+is not revoked has a limit. The server reads the setting when it starts, so
+restart it after a change.
 
 **An end.** From its end on, a token gets the same `401` as an unknown or a
 revoked one.
@@ -1206,8 +1207,12 @@ it:
   for a record, whatever its value, `false` included (`receipt` and
   `telemetry` of `brain_context_pack` and `brain_pre_compress_pack`,
   `telemetry` of `brain_query`). A tool that can also write runs only for the
-  operations that are declared as reading. Everything else is refused, and a
-  tool or an operation the check does not know counts as writing.
+  operations that are declared as reading, and not when the call names an
+  argument that writes, again whatever its value (`triggers` of
+  `brain_deep_synthesis` and `brain_idea_discovery`, `reinforce` of
+  `brain_search`, `operations` of `brain_pinned_context`). Everything else is
+  refused, and a tool or an operation the check does not know counts as
+  writing.
 - The refusal carries the code `token_read_only` and names the tool and,
   where the call names one, the operation. A retry gets the same answer
   until the limit of the token is changed.
@@ -1216,9 +1221,10 @@ it:
   record either, and it never starts the nightly pass. Resources are answered
   too, and a digest that has no file yet is rendered without making one. While
   the configuration of the machine holds no installation secret, `vault_path`
-  says so instead of naming the vault, until a call that may write makes one.
-  The one exception is the count of paid calls to a decision model, because
-  the daily spending limit rests on it.
+  says so instead of naming the vault, until a call that may write asks for
+  it. The one exception is the count of paid calls to a decision model,
+  because the daily spending limit rests on it; on a machine without a
+  device id that count makes one.
 - Some calls that mostly read are refused because they may write as well,
   among them `brain_doctor`, `brain_board`, `brain_dream` and the views
   `morning`, `daily`, `weekly`, `digest` and `operator` of `brain_brief`.
@@ -1284,7 +1290,8 @@ foreground command, `o2b mcp --transport http --port <port>`.
 - **`status`** shows the process id, the address, the running and the
   installed version, and `restart needed` when the two differ. A server that
   runs but has not said that it listens is shown with its process id alone,
-  and `stop` ends it. After a crash it says how the server ended. `--json`
+  and `stop` ends it; a start takes up to a minute, so end it only when it
+  stays so. After a crash it says how the server ended. `--json`
   prints the same as one object. It
   exits 0 whether or not a server runs, and does not list a server started in
   a terminal. `o2b doctor` shows the same as `network_mcp`.
