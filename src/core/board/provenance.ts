@@ -137,6 +137,8 @@ export function detectedSessionAdapter(
 export interface SessionTurnsRead {
   readonly adapter: string;
   readonly turns: ReadonlyArray<SourceTurn>;
+  /** The read was stopped (`part.stop`): turns may follow the ones here. */
+  readonly cut?: true;
 }
 
 /**
@@ -144,17 +146,28 @@ export interface SessionTurnsRead {
  * adapter that recognises its head, with that adapter's id; `null` when no
  * adapter does, or the file cannot be read or parsed. A host that lacks
  * the detection is refused by its name: it is no unreadable transcript.
+ * With `part.until` nothing after that turn is read; with `part.stop` the
+ * read ends before the first turn it answers `true` at and gives the turns
+ * before it, marked `cut` (a read of a file already in memory lets no timer
+ * run, so a bound on it is asked here).
  */
 export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
+  part: {
+    readonly until?: number;
+    readonly stop?: () => boolean;
+    /** Filled turn by turn, for a caller that may not wait for the end of the read. */
+    readonly into?: SourceTurn[];
+  } = {},
 ): Promise<SessionTurnsRead | null> {
   const host = requireSessionHost(sessions, "readSessionTurns", ["detectAdapterFromHead"]);
   try {
     const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
-    const turns: SourceTurn[] = [];
+    const turns = part.into ?? [];
     for await (const turn of adapter.iterate(path)) {
+      if (part.stop?.() === true) return { adapter: adapter.id, turns, cut: true };
       turns.push({
         index: turns.length,
         role: turn.role,
@@ -163,6 +176,7 @@ export async function readSessionTurns(
         ...(turn.sidechain === true ? { sidechain: true as const } : {}),
         ...(turn.agentId !== undefined ? { agentId: turn.agentId } : {}),
       });
+      if (part.until !== undefined && turns.length > part.until) break;
     }
     return { adapter: adapter.id, turns };
   } catch (err) {

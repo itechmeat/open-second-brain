@@ -151,7 +151,7 @@
         "Uses a command only after agent check answered two canary items in a throwaway store within 120 s",
         "Gives the agent dream_agent_budget_ms (300 s) per pass; at the deadline it ends the session's process tree",
         "Caps a session at dream_agent_items (100); one that meets it is followed by another while work and time last",
-        "Hands a session up to dream_agent_batch (10) items per take, and as many per answer call",
+        "Takes and answer calls hold up to dream_agent_batch (10) items; a take fits 38,000 bytes, more comes in parts",
         "Tries one dream_agent_fallbacks entry when a session fails to start, exits with an error or answers nothing",
         "Marks the session process so hooks capture nothing and no dream pass starts inside it"
       ],

@@ -153,6 +153,7 @@ describe("below local reach the board reads nothing", () => {
   test("readBoardDreamLogs makes no reads", async () => {
     const logs = (store: StoreHandle) =>
       readBoardDreamLogs(d.e.vault, {
+        leftMs: null,
         ...BOARD_FOLD,
         store,
         configPath: undefined,

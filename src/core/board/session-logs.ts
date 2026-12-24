@@ -135,6 +135,7 @@ export {
   type ScanLedgerWrite,
   type ScanOutstanding,
 } from "./scan-ledger.ts";
+import type { ScanPlace } from "./scan-ledger.ts";
 
 /** At most this many logs a call (design D8 item 1). */
 export const SESSION_LOGS_PER_PASS = 20;
@@ -226,6 +227,15 @@ export interface EnumerateSessionLogsOptions extends BoardTopicFold {
   readonly open?: ReadonlySet<string>;
   /** Per seen path, the byte count through which every turn was offered (the ledger's `size`). */
   readonly offeredSizes?: ReadonlyMap<string, number>;
+  /** Judge the logs after this place first, those up to it last (a scan cut by its time goes on). */
+  readonly after?: ScanPlace;
+  /**
+   * Asked between two logs: `true` ends that part of the scan. At least one
+   * log is judged and one is hashed, so every call gets somewhere.
+   */
+  readonly stop?: (part: "judge" | "hash") => boolean;
+  /** Handed each admitted log once it is hashed, before the next one is. */
+  readonly each?: (log: SessionLog) => Promise<void>;
 }
 
 /** The share of the limit kept for seen logs with turns after `completed` (ruling 5). */
@@ -246,6 +256,10 @@ export interface SessionLogEnumeration {
    * {@link SessionLog.readPath} when it has one).
    */
   readonly named: ReadonlyMap<string, ReadonlyArray<string>>;
+  /** The last log judged when `stop` ended the judging; absent when every log was. `named` is then empty. */
+  readonly cutAt?: ScanPlace;
+  /** Set when `stop` ended the hashing with admitted logs left that the limit had room for. */
+  readonly hashCut?: true;
 }
 
 /** Every file of `root`'s declared glob, or a read failure (as `discoverSessions` walks). */
@@ -654,7 +668,21 @@ export async function enumerateSessionLogs(
   // The admitted logs of each kind, in the order the window takes them (ruling 5).
   const fresh: Admitted[] = [];
   const grown: Admitted[] = [];
-  for (const file of found) {
+  const { after, stop } = options;
+  const later = (file: ScanPlace): boolean =>
+    after === undefined ||
+    file.mtimeMs > after.mtimeMs ||
+    (file.mtimeMs === after.mtimeMs &&
+      (after.before === true ? file.path >= after.path : file.path > after.path));
+  const inOrder = [...found.filter(later), ...found.filter((file) => !later(file))];
+  let cutAt: ScanPlace | undefined;
+  for (const [at, file] of inOrder.entries()) {
+    if (at > 0 && stop?.("judge") === true) {
+      const last = inOrder[at - 1]!;
+      cutAt = { mtimeMs: last.mtimeMs, path: last.path };
+      named.clear();
+      break;
+    }
     const {
       adapter,
       cwd,
@@ -739,12 +767,22 @@ export async function enumerateSessionLogs(
   };
   const taken = { fresh: [] as SessionLog[], grown: [] as SessionLog[] };
   const queues = { fresh, grown };
+  let hashed = false;
+  let hashCut = false;
   /** Take logs of `kind` in its order until it holds `max` or has none left. */
   const fill = async (kind: "fresh" | "grown", max: number): Promise<void> => {
     while (taken[kind].length < max && queues[kind].length > 0) {
+      if (hashed && stop?.("hash") === true) {
+        hashCut = true;
+        return;
+      }
+      hashed = true;
       // oxlint-disable-next-line no-await-in-loop -- one log at a time, in the window's order, bounded by the limit
       const log = await accept(queues[kind].shift()!);
-      if (log !== null) taken[kind].push(log);
+      if (log === null) continue;
+      taken[kind].push(log);
+      // oxlint-disable-next-line no-await-in-loop -- the log's turns are read before the next log
+      await options.each?.(log);
     }
   };
   const grownShare = Math.min(limit, Math.round(limit * SEEN_SHARE));
@@ -754,5 +792,12 @@ export async function enumerateSessionLogs(
   await fill("fresh", limit - taken.grown.length);
   await fill("grown", limit - taken.fresh.length);
   const logs = [...taken.fresh, ...taken.grown];
-  return { logs, withheld, unreadable: unreadable.toSorted(), named };
+  return {
+    logs,
+    withheld,
+    unreadable: unreadable.toSorted(),
+    named,
+    ...(cutAt !== undefined ? { cutAt } : {}),
+    ...(hashCut ? { hashCut } : {}),
+  };
 }
