@@ -276,6 +276,19 @@ describe("the deadline of an unconfirmed rule", () => {
     const { fields } = read([shown, ownerDeadline, copy]);
     expect(fields["unconfirmed_until"]).toBe(at(50));
   });
+
+  test("a state copy that repeats a deadline of several earlier trials leaves the owner's deadline", () => {
+    const shown = set(1, "agent", { status: "unconfirmed", unconfirmed_until: at(14) });
+    const later = set(2, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const ownerDeadline = set(3, "human", { unconfirmed_until: at(40) });
+    const original = set(4, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const copy = stateCopy(5, original, {
+      status: "unconfirmed",
+      unconfirmed_until: at(50),
+    });
+    const { fields } = read([shown, later, ownerDeadline, copy]);
+    expect(fields["unconfirmed_until"]).toBe(at(40));
+  });
 });
 
 test("the fingerprint machines compare is the plain registers", () => {

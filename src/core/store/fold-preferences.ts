@@ -306,35 +306,27 @@ function holderOf(offers: ReadonlyArray<Offer>, name: string): Offer | undefined
  * unconfirmed after the last one that said something else, among those of
  * `rank` or above, which decide its status. Later writes of the same status
  * only repeat it. A state copy that names both the status and a deadline
- * other than one an earlier unconfirmed record already gave begins a trial
- * of its own: it stands where the pages read, whose records may not show
- * what ended the trial before.
+ * begins a trial of its own when earlier unconfirmed records of the trial
+ * gave a deadline and none of them gave this one: it stands where the pages
+ * read, whose records may not show what ended the trial before. Where none
+ * gave a deadline, the copy only adds it to the trial under way.
  */
 function beganTrial(offers: ReadonlyArray<Offer>, rank: number): number {
   const says = (offer: Offer): boolean => offer.rank >= rank && "status" in offer.fields;
   const other = offers.findLastIndex((o) => says(o) && o.fields["status"] !== UNCONFIRMED);
   const first = offers.findIndex((offer, at) => at > other && says(offer));
   if (first < 0) return offers.length;
-  const copy = offers.findLastIndex(
-    (o, at) =>
-      at > other &&
-      says(o) &&
-      o.fields["status"] === UNCONFIRMED &&
-      typeof o.fields["unconfirmed_until"] === "string" &&
-      copiedFrom(o.record) !== null,
-  );
-  if (copy <= first) return first;
-  const deadline = offers[copy]!.fields["unconfirmed_until"];
-  const earlier = offers
-    .slice(first, copy)
-    .some(
-      (o) =>
-        says(o) &&
-        o.fields["status"] === UNCONFIRMED &&
-        typeof o.fields["unconfirmed_until"] === "string" &&
-        o.fields["unconfirmed_until"] !== deadline,
-    );
-  return earlier ? copy : first;
+  let began = first;
+  const given = new Set<string>();
+  for (let at = first; at < offers.length; at += 1) {
+    const offer = offers[at]!;
+    if (!says(offer)) continue;
+    const deadline = offer.fields["unconfirmed_until"];
+    if (typeof deadline !== "string") continue;
+    if (given.size > 0 && !given.has(deadline) && copiedFrom(offer.record) !== null) began = at;
+    given.add(deadline);
+  }
+  return began;
 }
 
 /**
