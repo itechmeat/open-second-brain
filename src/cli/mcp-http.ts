@@ -32,8 +32,8 @@ import {
   type HttpServerHandle,
   loadNetworkServer,
   type McpLaunch,
-  type NetworkServerDefinition,
   type NetworkServerReadout,
+  type NetworkServerRecord,
   type NetworkServiceNames,
   type NetworkServiceStart,
   type NetworkServiceState,
@@ -530,6 +530,9 @@ function drainDeadlineMs(env: Readonly<Record<string, string | undefined>>): num
   }
 }
 
+/** What a server is started with, as `start` reads it and the record keeps it. */
+type Definition = Pick<NetworkServerRecord, "arguments" | "folder" | "environment">;
+
 /**
  * Whether the server of `args` would be refused: the exit code, its reason
  * written. What the foreground server refuses is refused before anything
@@ -553,7 +556,7 @@ async function refusedLaunch(
 /** Run `work` where the server of `definition` runs: in its folder, with its variables alone. */
 async function asServer<T>(
   host: McpHttpHost,
-  definition: NetworkServerDefinition,
+  definition: Definition,
   work: () => Promise<T>,
 ): Promise<T> {
   const shell = process.env;
@@ -623,7 +626,7 @@ async function lastLineOf(
 async function bringUp(
   host: McpHttpHost,
   manager: Manager,
-  definition: NetworkServerDefinition,
+  definition: Definition,
   command: string,
   again: boolean,
 ): Promise<number> {

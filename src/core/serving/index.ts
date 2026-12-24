@@ -86,7 +86,6 @@ export {
 export type { HttpTransport } from "./load-transports.ts";
 export type { HttpServerHandle } from "./http.ts";
 export type {
-  NetworkServerDefinition,
   NetworkServerReadout,
   NetworkServerRecord,
   NetworkServiceNames,
