@@ -1643,8 +1643,9 @@ Measured on Linux with Bun 1.4.5 (temp config and store, 120 s windows):
 while the runtime holds a connected socket of its own (`node:net` and
 `Bun.listen` alike) its event loop arms a 1 s and a 4 s housekeeping
 timer, which kept an idle shared process with one session at about 200
-wakeups a minute; a listening socket alone costs none. So the process
-takes each accepted connection over after its hello: it duplicates the
+wakeups a minute; a listening socket alone costs none. Bun 1.5.0 arms no
+such timer for an idle connection, but older versions stay supported. So
+the process takes each accepted connection over after its hello: it duplicates the
 descriptor (`dup`), lets the runtime close its socket object, and serves
 the duplicate with `Bun.file(fd).stream()` for reading and `node:fs`
 writes (an `EAGAIN` retry timer exists only while a write is blocked).

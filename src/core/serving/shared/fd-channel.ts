@@ -3,9 +3,9 @@
  * process, read and written as a plain file descriptor once its hello is
  * accepted, instead of through the runtime's socket layer.
  *
- * Why (measured, `docs/mcp.md` "Shared server", "Wakeups"): while the
- * runtime holds any connected socket of its own, its event loop arms a
- * 1 s and a 4 s timer (socket timeout housekeeping), so an idle process
+ * Why (measured, `docs/mcp.md` "Shared server", "Wakeups"): while a
+ * runtime before Bun 1.5 holds any connected socket of its own, its event
+ * loop arms a 1 s and a 4 s timer (socket timeout housekeeping), so an idle process
  * with one open session wakes about 75 times a minute on its main thread,
  * plus the threads each wake hands work to; a listening socket alone, or
  * the same connection read as a descriptor, wakes it not at all. A
@@ -34,8 +34,8 @@
  *
  * Where the runtime does not expose the accepted socket's descriptor, or
  * the C library cannot be reached, {@link takeOverSocket} answers `null`
- * and the connection stays on the runtime's socket: it works the same and
- * costs the wakeups above.
+ * and the connection stays on the runtime's socket: it works the same and,
+ * before Bun 1.5, costs the wakeups above.
  */
 
 import { closeSync, write as fsWrite } from "node:fs";

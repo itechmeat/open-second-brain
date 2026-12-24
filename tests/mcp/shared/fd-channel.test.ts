@@ -323,7 +323,7 @@ function mainThreadWakes(pid: number): number {
 // The runtime's own heap timer runs about a second after start-up work,
 // whatever the socket; it is switched off in these children so the count
 // shows the socket alone (`docs/mcp.md` "Shared server", "Wakeups").
-async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
+async function wakesWith(mode: "descriptor" | "socket" | "ticking"): Promise<number> {
   const path = join(mkTemp("o2b-fdchan-idle-"), "s.sock");
   const child = Bun.spawn({
     cmd: [process.execPath, join(import.meta.dir, "fixtures", "idle-listener.ts"), path, mode],
@@ -336,7 +336,7 @@ async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
   const first = await new Promise<string>((done) =>
     peer.once("data", (c: Buffer) => done(c.toString())),
   );
-  expect(first.trim()).toBe(mode);
+  expect(first.trim()).toBe(mode === "ticking" ? "descriptor" : mode);
   await Bun.sleep(2000);
   const before = mainThreadWakes(child.pid);
   await Bun.sleep(6000);
@@ -344,12 +344,19 @@ async function wakesWith(mode: "descriptor" | "socket"): Promise<number> {
 }
 
 describe.skipIf(process.platform !== "linux")("an idle open connection", () => {
-  test("taken over as a descriptor, it does not wake the process; on the runtime's socket it does", async () => {
-    const [descriptor, socket] = await Promise.all([wakesWith("descriptor"), wakesWith("socket")]);
-    // The runtime's socket housekeeping wakes once a second (and once every
-    // four): about seven or more in six seconds. The descriptor: none, plus
-    // at most a stray one.
-    expect(socket).toBeGreaterThanOrEqual(5);
+  test("taken over as a descriptor, it does not wake the process; on the socket of a Bun before 1.5 it does", async () => {
+    const [descriptor, ticking, socket] = await Promise.all([
+      wakesWith("descriptor"),
+      wakesWith("ticking"),
+      wakesWith("socket"),
+    ]);
+    // The descriptor: none, plus at most a stray one.
     expect(descriptor).toBeLessThanOrEqual(2);
+    // The same process with a one-second timer of its own: the count sees wakes.
+    expect(ticking).toBeGreaterThanOrEqual(5);
+    // The socket housekeeping of a Bun before 1.5 wakes once a second (and
+    // once every four): about seven or more in six seconds. Bun 1.5 arms no
+    // such timer for an idle connection.
+    if (Bun.semver.satisfies(Bun.version, "<1.5.0")) expect(socket).toBeGreaterThanOrEqual(5);
   }, 30_000);
 });
