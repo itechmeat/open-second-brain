@@ -195,13 +195,16 @@ describe("why an item was not reached names what held it", () => {
     ],
     ["the agent's session ended before it", {}, "a later pass answers it"],
     ["the agent has not run yet", null, "has not been started for it yet"],
-  ] as const)("%s", async (_title, last, ...named) => {
-    await ask(f, "topic_route:off", route());
-    const text = agentText("topic_route:off", last);
-    for (const one of named) expect(text).toContain(one);
-    // The time of the decision model, which was never asked, changes nothing here.
-    expect(text).not.toContain("dream.model_budget_ms");
-  });
+  ] as ReadonlyArray<readonly [string, object | null, ...string[]]>)(
+    "%s",
+    async (_title, last, ...named) => {
+      await ask(f, "topic_route:off", route());
+      const text = agentText("topic_route:off", last);
+      for (const one of named) expect(text).toContain(one);
+      // The time of the decision model, which was never asked, changes nothing here.
+      expect(text).not.toContain("dream.model_budget_ms");
+    },
+  );
 
   test("a decision model answers the use: its own time is named", async () => {
     await ask(f, "topic_route:off", route());
