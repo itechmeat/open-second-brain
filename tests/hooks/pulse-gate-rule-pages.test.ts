@@ -47,7 +47,12 @@ describe("the owner's verbs of the rule pages", () => {
     `${O2B} brain rules unclassified`,
     `${O2B} brain rules check --dry-run`,
     `echo view accept`,
+    `${O2B} brain standing-rules show`,
+    `${O2B} brain schema apply --mutation '{}'`,
+    `${O2B} dream queue retry x`,
+    `${O2B} dream queue --state awaiting-review`,
     // Forms that write nothing.
+    `${O2B} brain schema apply --adopt-unattested --dry-run`,
     `${O2B} view accept about-me.md`,
     `${O2B} view accept --help`,
     `${O2B} brain repair undo --rule x --dry-run`,

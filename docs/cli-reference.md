@@ -47,9 +47,9 @@ o2b dream queue retry <id>
 o2b dream queue cancel <id> --reason <text>
                               Close an item as cancelled with the reason; items that come after it are cancelled or released as their operation declares. Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream queue approve <id>
-                              Approve a text answer held for review (`dream.apply_drafts: review`, state `awaiting-review`); the next pass applies it. Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
+                              Approve a text answer held for review (`dream.apply_drafts: review`, state `awaiting-review`); the next pass applies it. [The owner's command](#the-owners-commands). Refused like `retry` off the owner's device. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream queue reject <id> --reason <text>
-                              Reject a text answer held for review: nothing is written and the item is closed with the reason. Refused like `retry` off the owner's device; an unknown item is refused with exit 1. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
+                              Reject a text answer held for review: nothing is written and the item is closed with the reason. [The owner's command](#the-owners-commands). Refused like `retry` off the owner's device; an unknown item is refused with exit 1. --vault, --config, --json. Exit 0, 1 for a refusal, 2 for a usage error
 o2b dream agent [show]        The command that starts the dream agent on this machine (see docs/dream.md): the machine config key `dream_agent_command` (a preset name or a JSON array of the program and its arguments, env `OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND`) and its fallbacks (`dream_agent_fallbacks`), whether it was verified and when, the last run (the agent, the model, the items answered, how it ended, or why no session started). --config, --json. Exit 0
 o2b dream agent set <preset | JSON array> [--fallback <preset | JSON array> ...]
                               Write `dream_agent_command` (and `dream_agent_fallbacks`) in the machine config. A JSON array is kept as it is: nothing is split or quoted. A changed command is unverified until it is checked. --config. Exit 0, 2 for a usage error (an invalid value names the key)
@@ -705,7 +705,7 @@ o2b brain sources             Read-only dashboard of signals by (agent, source_t
 o2b brain schema              Runtime schema report/admin (since v0.26.0): report|stats|lint|graph|explain|orphans|apply|sync; mutation writes are locked and audited
                               report names the pack's integrity: `ok` (digests to what the newest audited apply recorded), `modified` (with both digests), or `unverified` with the reason - `no-apply-recorded`, `audit-unreadable`, or `config-absent`. The digest is over the rendered `schema:` block, so comment and whitespace churn elsewhere in `_brain.yaml` never moves it
                               sync is NOT implemented and exits non-zero. It previously returned `{updated: 0, skipped: 0}` with a "no backfill was required" note without reading the vault at all, so a caller could not tell "nothing needed doing" from "nothing was done"
-o2b brain schema apply        --mutation '<json>' (repeatable) applies audited, locked mutations to Brain/_brain.yaml (the shared schema records on a store-only machine); --actor NAME --reason TEXT annotate the audit record; --adopt-unattested (store-only, the operator only) adopts records deciding the pack that no audited apply wrote instead of refusing, and the audit row names them and the actor; given alone, without --mutation (or with --mutation '[]'), it adopts and changes no entry, and only on a store-only machine
+o2b brain schema apply        --mutation '<json>' (repeatable) applies audited, locked mutations to Brain/_brain.yaml (the shared schema records on a store-only machine); --actor NAME --reason TEXT annotate the audit record; --adopt-unattested (store-only, the operator only) adopts records deciding the pack that no audited apply wrote instead of refusing, and the audit row names them and the actor; adopting is [the owner's command](#the-owners-commands), needing `--as-owner` where there is no terminal; given alone, without --mutation (or with --mutation '[]'), it adopts and changes no entry, and only on a store-only machine
                               --dry-run previews instead (since v1.43.0): it returns the pack that would result plus its leaf-level diff and writes nothing at all - no config write, no audit record, no lock file. Before v1.43.0 `apply` parsed the flag and mutated anyway. The preview runs the same pack validator the apply runs, but NOT the two checks that exist only because the apply writes (the vault-identity write guard, and the atomic writer's re-parse of the rendered YAML), so a batch that renders to unparseable YAML previews clean and fails on apply
 o2b brain watchdog            Probe Brain config/dirs/search index and plan safe recovery (since v0.26.0): --remediate [--dry-run], --restore <run_id> [--force-restore], --json
 o2b brain graph-export        Serialise the vault knowledge graph (pages, wikilinks, typed relations) to a stable graph.json (since v0.22.0): stdout or --out <file>
@@ -801,11 +801,15 @@ and which no agent may write:
   (`o2b brain settings --help` lists them by name),
 - `o2b view accept` with `--apply`,
 - `o2b brain rules classify`,
-- `o2b brain repair undo` and `withdraw`.
+- `o2b brain repair undo` and `withdraw`,
+- `o2b brain standing-rules set` and `clear`,
+- `o2b dream queue approve` and `reject`,
+- `o2b brain schema apply` with `--adopt-unattested`.
 
 A form that writes nothing asks for nothing: `--help`, `o2b view accept`
-without `--apply`, and `o2b brain repair undo --dry-run`. The other
-commands know no `--dry-run`, or do not heed it, and are refused with it.
+without `--apply`, `o2b brain repair undo --dry-run` and `o2b brain schema
+apply --adopt-unattested --dry-run`. The other commands know no
+`--dry-run`, or do not heed it, and are refused with it.
 
 Each runs only when something shows that the owner makes the call:
 
@@ -1736,7 +1740,7 @@ collisions instead of forking.
 
 ```text
 o2b brain state              set <aspect> <value> | get <aspect> | list | clear <aspect> - overwrite-only per-aspect operational-state lane under Brain/state/; writing an aspect replaces its canonical value; the lane never enters FTS/vector/graph and a retrieval-time barrier drops superseded exact-state rows from recall; Brain/pinned.md deliberately stays a searchable scratchpad
-o2b brain standing-rules     (CLI-only) show | set (--file <path> | --stdin) | clear [--project <name> | --harness <id> | --host <device id>] - the operator's standing rules, vault-wide or one scoped rule file. `set` replaces them with the text byte for byte, `clear` removes them. On a machine switched to the brain store they are entries of the store's `standing-rule` lane and the vault may have no `Brain/` folder, so this is how to change them there; elsewhere it writes `Brain/standing-rules.md` or the scoped file. No agent tool writes them
+o2b brain standing-rules     (CLI-only) show | set (--file <path> | --stdin) | clear [--project <name> | --harness <id> | --host <device id>] - the operator's standing rules, vault-wide or one scoped rule file. `set` replaces them with the text byte for byte, `clear` removes them. On a machine switched to the brain store they are entries of the store's `standing-rule` lane and the vault may have no `Brain/` folder, so this is how to change them there; elsewhere it writes `Brain/standing-rules.md` or the scoped file. No agent tool writes them. `set` and `clear` are [the owner's commands](#the-owners-commands)
 o2b search rerank-fit        sample recorded demand-log queries and correlate reranker scores against the base retrieval signal; verdicts fits | out_of_domain | inverted | inapplicable with a disable-or-swap recommendation; strictly read-only (probes disable cache and self-heal)
 ```
 

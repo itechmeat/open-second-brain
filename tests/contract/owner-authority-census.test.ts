@@ -45,11 +45,21 @@ const OWNERS: Readonly<Record<string, ReadonlyArray<string>>> = {
   "brain/verbs/repair.ts cmdBrainRepair undo: undoRepairs": ["brain repair undo"],
   "brain/verbs/repair.ts cmdBrainRepair withdraw: withdrawRequirement": ["brain repair withdraw x"],
   'brain/verbs/rules.ts cmdBrainRules classify: "human"': ["brain rules classify x"],
+  // Any other apply an agent makes with `schema_apply_mutations` as well.
+  'brain/verbs/schema.ts runBrainSchema apply: "human"': ["brain schema apply --adopt-unattested"],
   // Of every other setting an agent's write is lawful, with `brain_settings` as well.
   'brain/verbs/settings.ts cmdBrainSettings: "human"': [
     "brain settings set repairs.off all",
     "brain settings unset notes.read_paths",
   ],
+  "brain/verbs/standing-rules.ts cmdBrainStandingRules: clearOperatorRules": [
+    "brain standing-rules clear",
+  ],
+  "brain/verbs/standing-rules.ts cmdBrainStandingRules: writeOperatorRules": [
+    "brain standing-rules set --file x",
+  ],
+  "dream/queue.ts change: approveWork": ["dream queue approve x"],
+  "dream/queue.ts change: rejectWork": ["dream queue reject x --reason y"],
   "view.ts cmdAccept: applyLargeEdit": ["view accept x --apply y"],
 };
 
@@ -69,19 +79,13 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
   "brain/verbs/migrate-store.ts migrate: migrateStore": SETUP,
   "brain/verbs/pulse-watch.ts cmdRun: startPulseWatch":
     "the service of the board; its page asks for its own origin before it writes",
-  'brain/verbs/schema.ts runBrainSchema apply: "human"':
-    "the vocabulary of the brain, which an agent changes with schema_apply_mutations as well",
   'brain/verbs/set-primary.ts setPrimaryInStore: "human"': MACHINE,
   'brain/verbs/set-primary.ts setPrimaryWithOwner: "human"': MACHINE,
-  "brain/verbs/standing-rules.ts cmdBrainStandingRules: writeOperatorRules":
-    "the standing rules as a file, which any editor writes on an unswitched machine",
   "dispatch.ts openStoreCreation: ensureBrainStore": SETUP,
   "dispatch.ts recordFreshSwitchQuietly: recordFreshInstallSwitch": SETUP,
   "dream/agent.ts check: checkDreamAgent": "tries the agent on a brain of its own that it removes",
   'dream/owner.ts ownerUnderConfig: "human"': MACHINE,
-  "dream/queue.ts change: approveWork": DREAM_QUEUE,
   "dream/queue.ts change: cancelWork": DREAM_QUEUE,
-  "dream/queue.ts change: rejectWork": DREAM_QUEUE,
   "dream/queue.ts change: retryWork": DREAM_QUEUE,
   "store-device.ts cmdRetire: retireDevice": MACHINE,
   "store-migration-host.ts storeMigrationHost: claimViewWriter": SETUP,
@@ -100,6 +104,7 @@ const EXCEPTIONS: Readonly<Record<string, string>> = {
 /** Functions of `src/core` whose write of that authority lies more calls away. */
 const FARTHER: ReadonlyArray<string> = [
   "applyLargeEdit",
+  "clearOperatorRules",
   "clearPulseProjectName",
   "movePulseItem",
   "writeOperatorRules",

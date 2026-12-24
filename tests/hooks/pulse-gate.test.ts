@@ -33,7 +33,9 @@ const SHELL_REASON =
   "These commands record the owner's own authority: " +
   "o2b brain pulse answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move, " +
   "o2b brain settings set|unset (of what is the owner's), o2b view accept --apply, " +
-  "o2b brain rules classify, o2b brain repair undo, o2b brain repair withdraw. An agent writes the board with " +
+  "o2b brain rules classify, o2b brain repair undo, o2b brain repair withdraw, " +
+  "o2b brain standing-rules set|clear, o2b dream queue approve|reject, " +
+  "o2b brain schema apply --adopt-unattested. An agent writes the board with " +
   "brain_pulse, classifies rules with brain_rules, and gives the owner any other of them to type.";
 const STATEMENT_REASON =
   "The flag that tells o2b the owner makes a call is the owner's own statement, and in an agent's " +

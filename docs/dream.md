@@ -401,7 +401,9 @@ Every text answer is kept with its author. The shared setting
    waiting text with `o2b dream queue --state awaiting-review`, then
    `o2b dream queue approve <id>` (the next pass applies it) or
    `o2b dream queue reject <id> --reason <text>` (nothing is written and
-   the item is closed with the reason).
+   the item is closed with the reason). Both are your judgment and
+   [yours alone](cli-reference.md#the-owners-commands): outside your own
+   terminal add `--as-owner`.
 
 ## The board
 

@@ -303,6 +303,8 @@ export interface OwnerVerb {
   readonly flagsBeforeLast?: true;
   /** What one of the words after them must be, where they alone do not decide. */
   readonly operand?: (word: string) => boolean;
+  /** The flag, one that takes no value, with which alone the command is the owner's. */
+  readonly onlyWith?: string;
   /** The flag without which the command writes nothing: a preview. */
   readonly writesWith?: string;
   /** Set when the command writes nothing with `--dry-run`. Not every one that takes the flag heeds it. */
@@ -341,12 +343,15 @@ export const OWNER_VERBS: ReadonlyArray<OwnerVerb> = Object.freeze([
   },
   { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
   { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
+  { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
+  { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
+  { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true },
 ]);
 
 /** One of {@link OWNER_VERBS} found in the words after the program. */
 export interface OwnerVerbFound {
   readonly entry: OwnerVerb;
-  /** The verb as it was written: `brain pulse done`. */
+  /** The verb as it was written: `brain pulse done`, with the flag that makes it the owner's. */
   readonly name: string;
   /** How many words it takes, the ones before its last word included. */
   readonly length: number;
@@ -357,22 +362,29 @@ export interface OwnerVerbFound {
 /**
  * Whether `words` hold the flag `name` where the command reads it as a flag:
  * before a `--`, and not behind another flag, whose value it may be. Only
- * `--json` is known to take none.
+ * `--json` and `plain` are known to take none.
  */
-const holdsFlag = (words: ReadonlyArray<string | null>, name: string): boolean => {
+const holdsFlag = (
+  words: ReadonlyArray<string | null>,
+  name: string,
+  plain: string | undefined,
+): boolean => {
   const end = words.indexOf("--");
   return words.some((word, at) => {
     if (word !== name || (end !== -1 && at > end)) return false;
     const before = words[at - 1];
-    return !before?.startsWith("--") || before === "--json" || before.includes("=");
+    return (
+      !before?.startsWith("--") || before === "--json" || before === plain || before.includes("=")
+    );
   });
 };
 
 /** Whether the command `entry` with these words may write. */
 function mayWrite(entry: OwnerVerb, words: ReadonlyArray<string | null>): boolean {
   // No command of the table knows `--help` among its flags: each refuses the call.
-  if (holdsFlag(words, "--help") || (entry.dryRun && holdsFlag(words, "--dry-run"))) return false;
-  const { writesWith } = entry;
+  const { onlyWith, writesWith } = entry;
+  if (holdsFlag(words, "--help", onlyWith)) return false;
+  if (entry.dryRun && holdsFlag(words, "--dry-run", onlyWith)) return false;
   return (
     writesWith === undefined ||
     words.some((word) => word === writesWith || word?.startsWith(`${writesWith}=`))
@@ -396,11 +408,12 @@ export function ownerVerbIn(words: ReadonlyArray<string | null>): OwnerVerbFound
       (word, at) => (at === last || (at > last && entry.flagsBeforeLast)) && isOneOf(names, word),
     );
     if (end === -1) continue;
-    const { operand } = entry;
+    const { onlyWith, operand } = entry;
+    if (onlyWith !== undefined && !words.includes(onlyWith)) continue;
     if (operand && !words.some((word, at) => at > end && word !== null && operand(word))) continue;
     return {
       entry,
-      name: [...words.slice(0, last), words[end]].join(" "),
+      name: [...words.slice(0, last), words[end], ...(onlyWith ? [onlyWith] : [])].join(" "),
       length: end + 1,
       writes: mayWrite(entry, words),
     };

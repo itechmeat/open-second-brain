@@ -172,7 +172,7 @@ describe("an unattested record under an apply", () => {
     const opts = { env: { ...process.env, OPEN_SECOND_BRAIN_CONFIG: b.configPath } };
     const refused = await runCli([...args, "--actor", "ann"], opts);
     expect(refused.returncode).not.toBe(0);
-    expect(refused.stderr).toContain("--adopt-unattested");
+    expect(refused.stderr).toContain("--adopt-unattested --as-owner`");
     const adopted = await runCli([...args, "--actor", "ann", "--adopt-unattested"], opts);
     expect(adopted.returncode).toBe(0);
     const [row] = schemaRows(b.storeRoot, "shared").slice(-1);

@@ -54,7 +54,8 @@ const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb
     (rows, place) => rows.flatMap((row) => place.map((word) => [...row, word])),
     [[]],
   );
-  const { operand, writesWith } = verb;
+  const { onlyWith, operand, writesWith } = verb;
+  if (onlyWith !== undefined) return heads.map((head) => [...head, onlyWith]);
   if (writesWith !== undefined) return heads.map((head) => [...head, "x", writesWith, "x"]);
   const operands = operand === undefined ? ["x"] : OPERANDS.filter(operand);
   if (operands.length === 0) throw new Error(`no operand in OPERANDS for ${verb.words.join(" ")}`);
@@ -117,6 +118,7 @@ describe("a call that nothing shows to be the owner's", () => {
       const forms: ReadonlyArray<readonly [ReadonlyArray<string>, boolean]> = [
         [[...words, "--help"], true],
         [[...words, "--dry-run"], entry!.dryRun === true],
+        [[...words, "--json", "--help"], true],
         // The value of a flag, and a word behind `--`, are no flags.
         [[...words, "--agent", "--help"], false],
         [[...words, "--agent", "--dry-run"], false],
@@ -226,6 +228,10 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
       ["brain", "settings", "set", "dream.auto", "false"],
       ["brain", "pulse", "list"],
       ["brain", "repair", "status"],
+      ["brain", "standing-rules", "show"],
+      ["brain", "schema", "apply"],
+      ["dream", "queue"],
+      ["dream", "queue", "retry", "x"],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       const run = await runCli([...words, OWNER_STATEMENT_FLAG], { env });
@@ -283,6 +289,15 @@ describe("a form that writes nothing, against its handler", () => {
       await runCli([...words, "--help"], { env: live });
       expect(tree(), words.join(" ")).toEqual(before);
     }
+  });
+
+  test("a dry run of a schema apply that adopts leaves the brain as it is", async () => {
+    const before = tree();
+    const dry = await runCli(["brain", "schema", "apply", "--adopt-unattested", "--dry-run"], {
+      env: live,
+    });
+    expect(dry.stdout + dry.stderr).not.toContain("owner-only");
+    expect(tree()).toEqual(before);
   });
 
   test("a dry run of an undo names the targets and takes nothing back; the undo itself does", async () => {

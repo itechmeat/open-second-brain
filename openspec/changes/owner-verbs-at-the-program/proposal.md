@@ -2,7 +2,7 @@
 
 ## Why
 
-Some commands of `o2b` record the owner's own authority: the writing subcommands of `o2b brain pulse`, `o2b view accept`, `o2b brain rules classify`, `o2b brain repair undo` and `withdraw`, and `o2b brain settings set` and `unset` of the settings only the operator may set. `brain_settings` refuses those settings to an agent, and its refusal names the command that sets them, which then ran from the same agent's shell. The program does not check who runs them; it refuses some of them in a child session only. The one check that covers an agent's shell is the pre-tool hook, which reads the text of the command.
+Some commands of `o2b` record the owner's own authority: the writing subcommands of `o2b brain pulse`, `o2b view accept`, `o2b brain rules classify`, `o2b brain repair undo` and `withdraw`, `o2b brain standing-rules set` and `clear`, `o2b dream queue approve` and `reject`, `o2b brain schema apply --adopt-unattested`, and `o2b brain settings set` and `unset` of the settings only the operator may set. `brain_settings` refuses those settings to an agent, and its refusal names the command that sets them, which then ran from the same agent's shell. The program does not check who runs them; it refuses some of them in a child session only. The one check that covers an agent's shell is the pre-tool hook, which reads the text of the command.
 
 Text is a poor place to decide this, in both directions:
 
@@ -18,7 +18,7 @@ The arguments are exact in one place only: in the program, when it runs.
 3. **The hook refuses what is certain.** The verb written out, the bridge's write written out in a subagent, an address of the page's write routes, and a command that names `--as-owner` together with the program. A word the shell computes no longer counts as a word of the verb. The program meets that call with its real arguments.
 4. **One table.** The owner's verbs are entries of one table, read by the program with the real arguments and by the hook with the words written out. A new verb is one entry. The settings only the operator sets are one list, which `brain_settings` and the table both read.
 5. **Scratch brains.** A brain whose store and vault both lie in a temporary folder of the machine needs no ceremony. A scratch brain anywhere else says so in its own configuration file with `scratch_brain: true`. Neither counts for the brain the account's own configuration names.
-6. **Forms that write nothing pass.** `--help`, the preview of `o2b view accept` and `o2b brain repair undo --dry-run` need no proof. A command that does not heed `--dry-run` is refused with it.
+6. **Forms that write nothing pass.** `--help`, the preview of `o2b view accept`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` need no proof. A command that does not heed `--dry-run` is refused with it.
 
 The page's writes need no new check. The page already refuses a write that does not carry its own origin.
 

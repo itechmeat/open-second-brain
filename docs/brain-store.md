@@ -2815,7 +2815,8 @@ at them with `o2b brain schema report`; if they are right, adopt them with
 that refused), which records the records and your name in the audit row.
 Adoption alone works only on a store-only machine; an empty batch there
 (no `--mutation`, or `--mutation '[]'`) changes no entry.
-An agent cannot adopt. A record under `brain.schema.` for a name the pack
+An agent cannot adopt, not from its shell either: outside your own terminal
+add `--as-owner`. A record under `brain.schema.` for a name the pack
 does not read is no part of the pack and needs no adoption.
 
 Panel personas are store records once a machine is switched: curate them
@@ -2873,7 +2874,9 @@ still on disk (the store is the truth there):
   `o2b brain standing-rules set --file my-rules.md`;
   `o2b brain standing-rules show` prints them, `clear` removes them, and
   `--project <name>`, `--harness <id>` or `--host <device id>` names one
-  scoped rule file instead. No agent tool writes them.
+  scoped rule file instead. No agent tool writes them, and `set` and
+  `clear` are refused in an agent's shell: outside your own terminal add
+  `--as-owner`.
 - **Who wrote a Brain page, and what a write may answer.** Each stored
   version of a Brain page carries the standing of whoever decided it: you
   (a command, or a tool call made on your explicit request), an agent, or

@@ -601,7 +601,8 @@ export const VERB_HELP: Record<string, string> = {
     "show prints them as stored, set replaces them with the text of --file or stdin byte for byte, clear removes them.\n" +
     "On a machine switched to the brain store the rules live in the store, and the vault may have no Brain/ folder:\n" +
     "this verb is how to change them there. Elsewhere it writes Brain/standing-rules.md or the scoped file.\n" +
-    "No agent tool writes the standing rules.\n",
+    "No agent tool writes the standing rules. Of set and clear:\n" +
+    OWNER_CALL_HELP,
   rollback:
     "usage: o2b brain rollback <run_id> [--vault <path>] [--yes]\n" +
     "                          [--force-rollback] [--json]\n" +
@@ -901,7 +902,9 @@ export const VERB_HELP: Record<string, string> = {
     "report names the pack's integrity: ok, modified, or unverified with the reason.\n" +
     "apply --adopt-unattested (store-only machines, the operator only; alone or with\n" +
     "--mutation): adopt the records deciding the pack that no audited apply wrote.\n" +
-    "sync is not implemented and refuses; it never reported real work.\n",
+    "sync is not implemented and refuses; it never reported real work.\n" +
+    "Of apply with --adopt-unattested:\n" +
+    OWNER_CALL_HELP,
   "session-hook":
     "usage: o2b brain session-hook [--vault <path>] [--agent <name>] [--dry-run] [--json]\n" +
     "Read one runtime hook JSON payload from stdin, capture inline @o2b markers / brain_feedback tool calls,\n" +

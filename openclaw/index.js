@@ -2587,7 +2587,10 @@ var init_constants = __esm(() => {
       agent: "classifies rules with brain_rules"
     },
     { words: [["brain"], ["repair"], ["undo"]], flagsBeforeLast: true, dryRun: true },
-    { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true }
+    { words: [["brain"], ["repair"], ["withdraw"]], flagsBeforeLast: true },
+    { words: [["brain"], ["standing-rules"], ["set", "clear"]] },
+    { words: [["dream"], ["queue"], ["approve", "reject"]], flagsBeforeLast: true },
+    { words: [["brain"], ["schema"], ["apply"]], onlyWith: "--adopt-unattested", dryRun: true }
   ]);
   SETTING_KEYS = Object.freeze([
     SETTING_TOPIC_MIN_RECORDS,

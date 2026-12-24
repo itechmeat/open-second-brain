@@ -55,9 +55,28 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 - **WHEN** the block `integrity` gains a field
 - **THEN** setting it is an owner's verb without another entry
 
+### Requirement: The owner's texts and judgments are the owner's to write
+
+`o2b brain standing-rules set` and `clear`, `o2b dream queue approve` and `reject`, and `o2b brain schema apply` with `--adopt-unattested` SHALL be owner's verbs. Reading these, `o2b dream queue retry` and `cancel`, and `o2b brain schema apply` without that flag SHALL run as before.
+
+#### Scenario: The standing rules
+
+- **WHEN** an agent's shell with no terminal runs `o2b brain standing-rules set --file rules.md` or `o2b brain standing-rules clear`
+- **THEN** the program exits 1 with reason `owner-only`, the rules are unchanged, and `o2b brain standing-rules show` still prints them
+
+#### Scenario: A text held for review
+
+- **WHEN** an agent's shell with no terminal runs `o2b dream queue approve <id>` or `o2b dream queue reject <id> --reason x`
+- **THEN** the program exits 1 with reason `owner-only`, and the text still waits
+
+#### Scenario: Schema records nobody attested
+
+- **WHEN** an agent's shell with no terminal runs `o2b brain schema apply --adopt-unattested`
+- **THEN** the program exits 1 with reason `owner-only`, and the same command without the flag runs as before
+
 ### Requirement: A form that writes nothing needs no proof
 
-`--help`, `o2b view accept` without `--apply`, and `o2b brain repair undo --dry-run` SHALL run for every caller, and the hook SHALL let them pass. `--dry-run` SHALL change nothing for a command that does not heed it.
+`--help`, `o2b view accept` without `--apply`, and `--dry-run` of `o2b brain repair undo` and `o2b brain schema apply` SHALL run for every caller, and the hook SHALL let them pass. `--dry-run` SHALL change nothing for a command that does not heed it.
 
 #### Scenario: A preview
 

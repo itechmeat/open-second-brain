@@ -113,11 +113,13 @@ describe("a command of the owner that is written out is refused", () => {
   test("the table of spellings holds every verb of the owner", () => {
     const reached = OWNER_COMMANDS.map((words) => ownerVerbIn(words.slice(1))?.name);
     const every = OWNER_VERBS.flatMap((verb) =>
-      verb.words.reduce<string[]>(
-        (names, place) =>
-          names.flatMap((name) => place.map((word) => (name === "" ? word : `${name} ${word}`))),
-        [""],
-      ),
+      verb.words
+        .reduce<string[]>(
+          (names, place) =>
+            names.flatMap((name) => place.map((word) => (name === "" ? word : `${name} ${word}`))),
+          [""],
+        )
+        .map((name) => (verb.onlyWith === undefined ? name : `${name} ${verb.onlyWith}`)),
     );
     expect(new Set(reached)).toEqual(new Set(every));
   });

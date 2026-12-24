@@ -57,16 +57,19 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 | `view accept` | only with `--apply`; without it the command is a preview |
 | `brain rules classify` | |
 | `brain repair undo`, `brain repair withdraw` | |
+| `brain standing-rules set`, `brain standing-rules clear` | |
+| `dream queue approve`, `dream queue reject` | |
+| `brain schema apply` | only with `--adopt-unattested`; any other apply an agent makes with `schema_apply_mutations` as well |
 | `brain pulse` with `answer`, `done`, `withdraw`, `reopen`, `checkpoint`, `rename`, `name`, `order`, `adopt`, `move` | |
 | `brain settings set`, `brain settings unset` | a name of `OPERATOR_ONLY_SETTINGS` or of the `integrity` block, with or without `brain.`, trimmed |
 
 `OPERATOR_ONLY_SETTINGS` is the one list of the settings that hold a safety or privacy boundary. `brain_settings` refuses an agent's write of them, and the mark on the store's own settings is taken from the list. It stands beside the table because the router and the hook load that file already. `OWNER_SETTINGS`, the four of which the fold ignores an agent's record too, is part of it; what the fold does with the others does not change.
 
-**Forms that write nothing.** A call that cannot write needs no proof, in the program and in the hook. An entry says so for its command: `writesWith` names the flag without which it is a preview, and `dryRun` is set only where the handler heeds the flag. `brain repair undo` does; `brain repair withdraw` and `brain rules classify` accept `--dry-run` and write all the same, and the rest do not know it, so all of these are refused with it. `--help` passes everywhere: no handler knows it as a flag, so none writes. Both flags count only before a `--` and not behind another flag, whose value they might be.
+**Forms that write nothing.** A call that cannot write needs no proof, in the program and in the hook. An entry says so for its command: `writesWith` names the flag without which it is a preview, and `dryRun` is set only where the handler heeds the flag. `brain repair undo` and `brain schema apply` do; `brain repair withdraw` and `brain rules classify` accept `--dry-run` and write all the same, and the rest do not know it, so all of these are refused with it. `--help` passes everywhere: no handler knows it as a flag, so none writes. Both flags count only before a `--` and not behind another flag, whose value they might be.
 
 **A verb nobody entered.** A test reads the sources of the commands and finds each place that gives a write the owner's authority. Each must be named with a command of the table, or stand on a list of exceptions with its reason: an agent records the owner's words with it by contract (`topic record --as-human`), it says which machine does the work (`brain set-primary`, `view writer --here`, `dream owner --here`), it is an everyday command (`topic create`, the board of tasks), or it is part of setting up or migrating a store. The ordinary writes of a command, a pin or `brain feedback --force-confirmed`, take their authority from the channel; they are named there as out of its sight.
 
-One function answers which entry a list of words runs. The program calls it with the arguments it was started with, the hook with the words of a segment. `brain bank-import` with the operand `--trusted-restore` is one more line. The text of the refusal and of the hook's reason is made from the table.
+One function answers which entry a list of words runs. The program calls it with the arguments it was started with, the hook with the words of a segment. `brain bank-import` with `--trusted-restore` is one more line. The text of the refusal and of the hook's reason is made from the table.
 
 The router asks after its help arms and before it loads the handler. Every way into the program ends there: `src/cli/main.ts`, `src/cli/deps-bootstrap.ts`, the launcher of the package and the script that starts the checkout. A contract test makes a command of every entry of the table, runs it with no terminal and no statement, and expects `owner-only` and an unchanged store; it starts one command through each way in. A second test reads the subcommands of the board from its help and expects each in the table, except the readers and the service.
 
@@ -74,13 +77,14 @@ The router asks after its help arms and before it loads the handler. Every way i
 
 - `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
-- `operand`: a test for a word behind the command, when the words alone do not decide. `brain bank-import` is the owner's only with the operand `--trusted-restore`, and a command that takes a right by a flag is written the same way. The flag's word goes into the list of operands of the contract test, which fails without it.
-- `writesWith`, `dryRun`: the forms that write nothing, as above. `--trusted-restore` could be `writesWith` of `brain bank-import` only if the command wrote nothing without it; it is an `operand`.
+- `onlyWith`: the flag with which alone the command is the owner's, as `brain schema apply` is with `--adopt-unattested`. `brain bank-import` is written the same way with `--trusted-restore`.
+- `operand`: a test for a word behind the command, when neither the words nor one flag decide. The word goes into the list of operands of the contract test, which fails without it.
+- `writesWith`, `dryRun`: the forms that write nothing, as above.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
 
 The check, the hook, the reason it gives, the statement and the contract tests then hold for it. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
 
-**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint`, `limit` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with the operand `--token` or `--rotate`. Neither is added here.
+**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint`, `limit` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with `--token` or `--rotate`. Neither is added here.
 
 ### D4. Scratch brains
 
