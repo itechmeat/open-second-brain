@@ -1,6 +1,6 @@
 # Open Second Brain packed file manifest
-# Maximum packed size: 9389603 bytes
-# Maximum unpacked size: 32360114 bytes
+# Maximum packed size: 9414721 bytes
+# Maximum unpacked size: 32445104 bytes
 # Optional paths (`? <path>`): packed when built, never required.
 ? native/forward/bin/linux-x64/o2b-forward
 ? native/forward/bin/linux-arm64/o2b-forward
@@ -102,6 +102,7 @@ schemas/brain/monthly-review.schema.json
 schemas/brain/retention-review.schema.json
 schemas/brain/search-query.schema.json
 scripts/_bun-precheck.sh
+scripts/_empty-settings
 scripts/_macos-sqlite.sh
 scripts/_shared-forward.sh
 scripts/o2b

@@ -657,6 +657,19 @@ class ProviderStaticSchemaFallbackTests(unittest.TestCase):
         self.assertEqual(Path(command[0]).stem, "bun")
         self.assertEqual(command[1], "run")
         self.assertEqual(command[-1], "mcp")
+        # Nothing of the gateway's folder steers Bun: an empty file for each.
+        none = (
+            str(Path("/repo") / "scripts" / "_empty-settings") if os.name == "nt" else "/dev/null"
+        )
+        self.assertEqual(
+            list(command[2:6]),
+            [
+                "--no-install",
+                f"--config={none}",
+                f"--env-file={none}",
+                f"--tsconfig-override={none}",
+            ],
+        )
 
     def test_resolve_env_puts_the_discovered_bun_directory_first_on_path(self):
         # Issue #173: the o2b wrapper checks `command -v bun` against the PATH

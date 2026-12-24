@@ -14,12 +14,14 @@
  *     native, always-trusted hooks dir; plugin-provided hooks are NOT
  *     discovered in-session): `bun run <repo>/hooks/<name>.ts`.
  *
- * Both are grok-native sources, not Claude-compat impersonation.
+ * Both are grok-native sources, not Claude-compat impersonation. grok starts
+ * them in the project it opened, so both commands carry `bunStartFlags`
+ * after `run`: the files of that folder do not steer Bun.
  */
 
 import { join } from "node:path";
 
-import { INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
+import { bunStartFlags, INSTALL_HOOK_TIMEOUT_SECONDS_DEFAULT } from "../paths/index.ts";
 import { payloadWithRuntimeIdentity, runtimeAgentNameFromPayload } from "./payload-host.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "./json-merge.ts";
 import type { GrokMcpEntry } from "./grok-config.ts";
@@ -52,7 +54,7 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
   const identified = payloadWithRuntimeIdentity(payload, GROK_RUNTIME_ID);
   const toEntry = (entry: McpServerEntry) => ({
     command: bunBin(),
-    args: ["run", MAIN_TS, ...cliArgs(entry)],
+    args: ["run", ...bunStartFlags(REPO_ROOT, process.platform), MAIN_TS, ...cliArgs(entry)],
     env: { ...entry.env },
   });
   return {
@@ -63,7 +65,8 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
 
 /** Build the absolute hook command for a hooks/<name>.ts entry point. */
 function hookCommand(name: string): string {
-  return `${bunBin()} run ${join(REPO_ROOT, "hooks", `${name}.ts`)}`;
+  const flags = bunStartFlags(REPO_ROOT, process.platform).join(" ");
+  return `${bunBin()} run ${flags} ${join(REPO_ROOT, "hooks", `${name}.ts`)}`;
 }
 
 interface HookGroupSpec {

@@ -42,5 +42,9 @@ if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
     popd
   )
 )
-"%O2B_BUN%" run "%O2B_ROOT%\src\cli\main.ts" mcp %*
+rem Bun would read .env, bunfig.toml, tsconfig.json and .npmrc from the folder
+rem it starts in, the project an agent host opened. An empty file stands in
+rem for each; _bun-precheck.sh says more.
+set "O2B_NONE=%~dp0_empty-settings"
+"%O2B_BUN%" run --no-install "--config=%O2B_NONE%" "--env-file=%O2B_NONE%" "--tsconfig-override=%O2B_NONE%" "%O2B_ROOT%\src\cli\main.ts" mcp %*
 exit /b %ERRORLEVEL%

@@ -125,6 +125,7 @@ export type {
 } from "./time.ts";
 export {
   APP_DIR_NAME,
+  bunStartFlags,
   cacheBaseDir,
   configBaseDir,
   dataBaseDir,

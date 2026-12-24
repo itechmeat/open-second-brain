@@ -204,6 +204,27 @@ never shared between machines.
 
 Machine-local config may contain absolute paths. It must not contain secrets.
 
+A setting comes from the environment of the process or from this file, never
+from the folder a command, a hook or a tool server starts in. An agent host
+starts them in the project it has open, and Bun by itself would read that
+folder's `.env` files, `bunfig.toml`, `tsconfig.json` and `.npmrc`. Every
+start of our own code therefore hands Bun an empty file in place of each and
+turns its automatic install off:
+
+```text
+bun run --no-install --config=/dev/null --env-file=/dev/null --tsconfig-override=/dev/null <entry>
+```
+
+On Windows the empty file is `scripts\_empty-settings`. To load variables
+from a file on purpose, export them in the shell, or set
+`BUN_OPTIONS="--env-file=<file>"` for the command (Bun 1.2.15 or newer).
+
+Two gaps remain. A Bun older than 1.3.2 may accept the `tsconfig.json` flag without
+effect. And Bun itself starts the commands of an install from the npm
+registry (`bin/*.js`): that first process still reads the folder's files
+before it starts the real one with the flags. Host registrations written by
+`o2b install` carry the flags from the start.
+
 ### Vault-portable config
 
 Vault-portable config lives at `<vault>/Brain/_brain.yaml` and travels

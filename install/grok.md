@@ -6,8 +6,9 @@ integration in one pass, writing to grok's own primary config locations:
 - **MCP servers** - registers `open-second-brain` and `open-second-brain-writer`
   in `${GROK_HOME:-$HOME/.grok}/config.toml` under `[mcp_servers.*]` (grok's
   highest-priority MCP source), each with an absolute command
-  (`bun run <repo>/src/cli/main.ts mcp …`). User-authored `[mcp_servers.*]`
-  and other config sections are preserved.
+  (`bun run <flags> <repo>/src/cli/main.ts mcp …`; the flags keep the files of
+  the project folder from steering it). User-authored `[mcp_servers.*]` and
+  other config sections are preserved.
 - **Lifecycle hooks** - writes `${GROK_HOME:-$HOME/.grok}/hooks/open-second-brain.json`
   (grok's native, always-trusted hooks dir), again with absolute `bun` commands.
 

@@ -515,7 +515,9 @@ r="$CLAUDE_PLUGIN_ROOT"; if [ -n "$r" ] && [ -x "$r/scripts/o2b-hook" ]; then ex
 (`$CLAUDE_PLUGIN_ROOT` → its own realpath → `$O2B_PLUGIN_ROOT`) and is
 **fail-soft**: any unresolved hook, missing Bun, or other internal
 error prints a warning to stderr and exits `0`. It must never `exit 2`
-— that is the only hook exit code Claude Code treats as blocking.
+— that is the only hook exit code Claude Code treats as blocking. It starts
+Bun with flags that keep the `.env` files, `bunfig.toml`, `tsconfig.json`
+and `.npmrc` of the project folder from steering a hook.
 
 The global `~/.local/bin/{o2b,o2b-hook,vault-log}` entries of a
 Claude Code plugin-cache install lead to a launcher outside the cache that
