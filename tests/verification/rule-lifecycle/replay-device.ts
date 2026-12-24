@@ -32,7 +32,8 @@ export const DAY = 86_400_000;
  * other order their records by the wall clock alone, so each turn of a
  * device starts one second after the turn before it: a step of the
  * machine's clock cannot turn the order of the trace around.
- * `replayTrace` gives the real clock back.
+ * `replayTrace` gives the real clock back, and a test that makes a device
+ * itself does so after it.
  */
 let clock = T2.getTime() + DAY;
 function tick(): void {
