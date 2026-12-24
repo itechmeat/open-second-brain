@@ -253,7 +253,13 @@ export function grokHooksJson(payload: McpPayload, hookTimeoutSeconds: number): 
   return JSON.stringify({ hooks }, null, 2) + "\n";
 }
 
-const HOOK_COMMAND_RE = /^(?:.*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
+/**
+ * Bun, by its name or its full path, and the file it runs. The path may
+ * hold spaces; a word that begins another path or sets a variable means
+ * that a program stands in front.
+ */
+const HOOK_COMMAND_RE =
+  /^(?:(?:[A-Za-z]:)?[\\/](?:(?!\s(?:[\\/]|[A-Za-z]:|\S*=)).)*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
 const HOOK_FILE_RE = /[\\/]hooks[\\/]([a-z-]+)\.ts$/;
 
 /** The hooks without the way their commands start, null when one of them is none of ours. */

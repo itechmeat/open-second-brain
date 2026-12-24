@@ -43,8 +43,8 @@ const cli = (...args: string[]) => runCli(args, { env, cwd: home, subprocess: tr
 const update = (target: string, ...args: string[]) => cli("update", "--target", target, ...args);
 const read = (file: string) => readFileSync(file, "utf8");
 
-async function install(target: string): Promise<void> {
-  const args = ["install", "--target", target, "--vault", vault, "--apply", "--yes"];
+async function install(target: string, of = vault): Promise<void> {
+  const args = ["install", "--target", target, "--vault", of, "--apply", "--yes"];
   const { returncode, stderr } = await cli(...args);
   expect({ returncode, stderr }).toMatchObject({ returncode: 0 });
 }
@@ -79,8 +79,8 @@ function addHook(): string {
 }
 
 /** The registration as a version before the hashes and the start flags left it. */
-function asEarlierVersion(): void {
-  const manifest = join(vault, ".open-second-brain", "install.lock.json");
+function asEarlierVersion(of = vault): void {
+  const manifest = join(of, ".open-second-brain", "install.lock.json");
   const record = JSON.parse(read(manifest)) as { installs: Record<string, { written?: object }> };
   delete record.installs["grok"]!.written;
   writeFileSync(manifest, JSON.stringify(record));
@@ -163,6 +163,46 @@ describe("Grok Build", () => {
     expect((await update("grok")).returncode).toBe(0);
     expect((await update("grok", "--force")).returncode).toBe(0);
     expect(read(grokConfig())).toContain(mine.trim());
+  });
+});
+
+test("a host that moved to another brain stays there, and the command the update names repairs it", async () => {
+  await install("grok");
+  // A space, so the printed command has to quote it.
+  const other = join(home, "the other");
+  mkdirSync(join(other, "Brain"), { recursive: true });
+  await install("grok", other);
+  const theirs = read(grokConfig());
+  const left = await update("grok");
+  expect({ code: left.returncode, out: left.stdout }).toMatchObject({
+    code: 0,
+    out: expect.stringContaining(other),
+  });
+  expect(read(grokConfig())).toBe(theirs);
+  expect(await registrations()).toBeUndefined();
+
+  asEarlierVersion(other);
+  const old = read(grokConfig());
+  const named = await update("grok");
+  expect({ code: named.returncode, out: named.stdout }).toMatchObject({
+    code: 1,
+    out: expect.stringContaining("still starts commands"),
+  });
+  expect(read(grokConfig())).toBe(old);
+  const { fix } = (await registrations()) as { fix: string };
+  expect(fix).toMatch(/^o2b install --target grok --vault ['"].*the other['"] --apply$/);
+  expect(named.stdout).toContain(fix);
+  await install("grok", other);
+  expect(read(grokConfig())).toBe(theirs);
+  expect(await registrations()).toBeUndefined();
+});
+
+test("the doctor says when it cannot compare the registrations", async () => {
+  await install("grok");
+  writeFileSync(join(vault, ".open-second-brain", "install.lock.json"), "{");
+  expect(await registrations()).toMatchObject({
+    ok: true,
+    message: expect.stringContaining("could not check"),
   });
 });
 

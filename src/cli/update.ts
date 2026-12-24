@@ -103,6 +103,7 @@ import {
   type SharedUpdateReport,
 } from "./shared-update.ts";
 import { isWindows } from "../core/runtime/index.ts";
+import { platformWord } from "../core/shell-quote.ts";
 import type { PlatformDirsEnv } from "../core/paths/index.ts";
 
 interface ParsedUpdateArgs {
@@ -309,6 +310,16 @@ async function startWatchAgain(configPath: string): Promise<number | null> {
   }
 }
 
+/** How a host that works with another brain is written again, or taken back. */
+function otherBrainHint(target: string, brain: string, vault: string): string {
+  const install = (of: string) =>
+    `\`o2b install --target ${target} --vault ${platformWord(of)} --apply\``;
+  return (
+    `${install(brain)} writes it again for that brain, with --force also what was changed by hand; ` +
+    `${install(vault)} moves it to this one`
+  );
+}
+
 export async function cmdUpdate(argv: string[]): Promise<number> {
   let args: ParsedUpdateArgs;
   try {
@@ -337,11 +348,16 @@ export async function cmdUpdate(argv: string[]): Promise<number> {
   const migrationHost = await storeMigrationHost();
   const sharedModule = await import("./mcp-shared.ts");
   await loadSharedUpdateStep(process.env);
-  const result = runUpdate(defaultRegistry, env, {
+  const updated = runUpdate(defaultRegistry, env, {
     dryRun: args.dryRun,
     force: args.force,
     target: args.target,
   });
+  const result: UpdateResult = {
+    targets: updated.targets.map((t) =>
+      t.brain === undefined ? t : { ...t, hint: otherBrainHint(t.target, t.brain, env.vault) },
+    ),
+  };
 
   const storeMigration = migrationStep.updateStoreMigration(env.vault, {
     host: migrationHost,

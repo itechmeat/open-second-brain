@@ -17,6 +17,9 @@ A command you change by hand in either file, or a hook you add to ours, is
 kept: `o2b install` and `o2b update` then name the file, leave it as it is and
 exit 4, and `--force` writes our form again. The other file is still brought
 up to date. While kept commands lack the flags above, `o2b doctor` reports it.
+Grok works with one brain at a time. When you registered it for another brain
+since, `o2b update` leaves it there and names the `o2b install --target grok`
+command for that brain, and the one that moves Grok back to this brain.
 A hook of your own is safest in a file of its own beside ours.
 
 Why an absolute command rather than a bare `o2b`: verified against live grok

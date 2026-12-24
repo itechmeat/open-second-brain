@@ -21,14 +21,15 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { assertStoreContentWrite } from "../store/content-write-gates.ts";
+import { MissingOperationError } from "../paths/index.ts";
 import { installOrigin } from "./origin.ts";
-import type { InstallEnv, ManifestEntry } from "./types.ts";
+import type { InstallEnv, ManifestEntry, OtherBrain } from "./types.ts";
 import {
   machineStatePath,
   machineStatePathIn,
@@ -155,6 +156,31 @@ export function writtenHash(text: string): string {
 }
 
 /**
+ * The brain `named` in the text of a host, when it is another one than
+ * `vault` and holds a record of `target` of its own. A record that cannot
+ * be read, or is no regular file, counts as none. It is only looked at:
+ * finding the state of another brain must not settle it.
+ */
+export function otherBrain(
+  vault: string,
+  target: string,
+  named: string | undefined,
+): OtherBrain | undefined {
+  if (named === undefined || !isAbsolute(named)) return undefined;
+  try {
+    if (realpathSync.native(named) === realpathSync.native(vault)) return undefined;
+    const { root } = pendingStateSources(named).location;
+    const path = machineStatePathIn(root, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
+    const entry = statSync(path).isFile() ? readManifestAt(path).installs[target] : undefined;
+    const whole = typeof entry?.applied_at === "string" && Array.isArray(entry.owned_paths ?? []);
+    return whole ? { vault: named, entry } : undefined;
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    return undefined;
+  }
+}
+
+/**
  * The entries of `target` that can have written the text there now: the
  * one of `vault`, and the one of the brain the text names, where another
  * brain was registered after it.
@@ -164,14 +190,8 @@ export function writingEntries(
   target: string,
   named: string | undefined,
 ): ReadonlyArray<ManifestEntry> {
-  const manifests = [readManifest(vault)];
-  if (named !== undefined && named !== vault) {
-    // Only looked at: finding the state of another brain must not settle it.
-    const { root } = pendingStateSources(named).location;
-    const path = machineStatePathIn(root, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
-    manifests.push(readManifestAt(path));
-  }
-  return manifests.flatMap(({ installs }) => installs[target] ?? []);
+  const entries = [readManifest(vault).installs[target], otherBrain(vault, target, named)?.entry];
+  return entries.filter((entry) => entry !== undefined);
 }
 
 export interface WrittenPart {

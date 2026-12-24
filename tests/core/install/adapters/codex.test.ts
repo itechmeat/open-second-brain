@@ -356,6 +356,40 @@ describe("codex adapter — the CLI is absent", () => {
     expect(readFileSync(configPath(), "utf8")).toBe(written);
   });
 
+  test("the variables of a server in a table of their own are an edit, and go with --force", () => {
+    setCodexRunner(absentCodex());
+    install();
+    const written = readFileSync(configPath(), "utf8");
+    const pairs = /^env = \{ (.*) \}$/m.exec(written)![1]!.replaceAll(", ", "\n");
+    const table = `\n[mcp_servers.${O2B_KEY_FULL}.env]\n${pairs}`;
+    const edited = written.replace(/^env = .*$/m, () => table);
+    writeFileSync(configPath(), edited);
+    expect(() => install()).toThrow("changed by hand");
+    expect(readFileSync(configPath(), "utf8")).toBe(edited);
+    const p = payload();
+    codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
+    expect(readFileSync(configPath(), "utf8")).toBe(written);
+  });
+
+  test("the other brain that has the host now is told apart, while it has a record", () => {
+    setCodexRunner(absentCodex());
+    mkdirSync(join(vault, "Brain"));
+    install();
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+    const second = join(home, "second");
+    mkdirSync(join(second, "Brain"), { recursive: true });
+    const theirs = buildPayload({ vault: second, agent_name: "claude-vps", timezone: "UTC" });
+    const at = { ...env(), vault: second };
+    codexAdapter.apply(codexAdapter.plan(theirs, at), theirs, at, applyOpts());
+    expect(codexAdapter.otherBrain!(env())).toMatchObject({
+      vault: second,
+      entry: { target: "codex" },
+    });
+    expect(codexAdapter.otherBrain!(at)).toBeUndefined();
+    rmSync(join(second, ".open-second-brain", "install.lock.json"));
+    expect(codexAdapter.otherBrain!(env())).toBeUndefined();
+  });
+
   describe.each(["v1.98.0", "v2.0.0", "v2.6.4"])(
     "tables %s wrote, with no hash kept",
     (version) => {

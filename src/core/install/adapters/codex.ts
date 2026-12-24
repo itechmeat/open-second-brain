@@ -77,6 +77,7 @@ import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import {
   assertManifestWritable,
   editedByHand,
+  otherBrain,
   readManifest,
   recordEntry,
   removeEntry,
@@ -100,6 +101,7 @@ import {
   type ManifestEntry,
   type McpPayload,
   type McpServerEntry,
+  type OtherBrain,
   type UninstallResult,
   type VerifyResult,
   type SessionPathsResult,
@@ -536,6 +538,11 @@ export const codexAdapter: InstallAdapter = {
     // that is still registered. grok already guards this; codex did not.
     if (!opts.dryRun && !failed) removeEntry(env.vault, TARGET);
     return { target: TARGET, removed_keys, removed_paths, skipped };
+  },
+
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    const tables = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
+    return otherBrain(env.vault, TARGET, serverTablesVault(tables));
   },
 
   verify(env: InstallEnv): VerifyResult {

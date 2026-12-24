@@ -21,7 +21,7 @@ const INSTALLED = new Date(NOW.getTime() - 24 * HOUR);
 const LATER = '\n[models]\ndefault = "other"\n';
 const PROXY = 'env = { HTTPS_PROXY = "http://proxy", ';
 
-const { defaultRegistry, driftedRegistrations, registerAllAdapters, runUpdate } =
+const { buildPayload, defaultRegistry, driftedRegistrations, registerAllAdapters, runUpdate } =
   await openInstall().groups("adapters", "update");
 registerAllAdapters();
 type InstallEnv = Parameters<typeof runUpdate>[1];
@@ -82,6 +82,14 @@ function oldGrok(version: string): { tables: string; hooks: string } {
   put(grokHooks(), hooks, INSTALLED);
   record("grok", { config_path: grokConfig(), owned_paths: [grokHooks()] });
   return { tables, hooks };
+}
+
+/** The record of `brain` as a version kept it that wrote no hash. */
+function forgetHashes(brain: string): void {
+  const file = join(brain, ".open-second-brain", "install.lock.json");
+  const kept = JSON.parse(read(file)) as { installs: { grok: { written?: object } } };
+  delete kept.installs.grok.written;
+  writeFileSync(file, JSON.stringify(kept));
 }
 
 /** Change one of the files as a user does, long after the install. */
@@ -177,26 +185,152 @@ test("a kept registration whose commands carry the flags is named as safe", () =
   update("grok");
   edit(grokConfig(), "env = { ", PROXY);
   expect(drifted()).toMatchObject([{ byHand: true, unprotected: false }]);
-  // A server turned off by a comment starts nothing.
-  edit(grokConfig(), /^(?=\S)/gm, "# ");
-  expect(drifted()).toMatchObject([{ unprotected: false }]);
+  // A server turned off by a comment starts nothing, whatever its command lacks.
+  const old = released("v2.6.4.grok.toml").replace(/^(?=\S)/gm, "# ");
+  put(grokConfig(), old, NOW);
+  expect(drifted()).toMatchObject([{ byHand: true, unprotected: false }]);
 });
 
-test("after another brain was registered and the first one again, nothing counts as an edit", () => {
+describe("a host that works with another brain", () => {
+  let second = "";
+  const theirs = () => env({ vault: second, env: { VAULT_AGENT_NAME: "second" } });
+  /** What `o2b install` does for the brain of `of`. */
+  const install = (of: InstallEnv) => {
+    const adapter = defaultRegistry.get("grok")!;
+    const agent_name = of.env["VAULT_AGENT_NAME"]!;
+    const payload = buildPayload({ vault: of.vault, agent_name, timezone: null });
+    const { stdout, stderr } = process;
+    const opts = { dryRun: false, force: false, stdout, stderr };
+    adapter.apply(adapter.plan(payload, of), payload, of, opts);
+  };
+  const files = () => [read(grokConfig()), read(grokHooks())];
+  beforeEach(() => {
+    second = mkTemp("o2b-released-o-");
+    mkdirSync(join(second, "Brain"));
+    oldGrok("v2.6.4");
+    update("grok");
+  });
+
+  test("an update leaves it there, forced or not, and an install takes it back", () => {
+    install(theirs());
+    const registered = files();
+    for (const force of [false, true]) {
+      expect(update("grok", { force })).toMatchObject({ status: "skipped", brain: second });
+    }
+    expect(files()).toEqual(registered);
+    expect(drifted()).toEqual([]);
+    install(env());
+    const back = files();
+    expect(back).not.toEqual(registered);
+    expect(update("grok").brain).toBeUndefined();
+    expect(files()).toEqual(back);
+  });
+
+  test("its commands without the flags are named with that brain, and that brain writes them", () => {
+    install(theirs());
+    const old = released("v2.6.4.grok.toml").replaceAll('"/srv/brain"', JSON.stringify(second));
+    put(grokConfig(), old, NOW);
+    forgetHashes(second);
+    expect(update("grok")).toMatchObject({
+      status: "error",
+      error: expect.stringContaining("still starts commands"),
+      brain: second,
+    });
+    expect(read(grokConfig())).toBe(old);
+    expect(drifted()).toMatchObject([{ unprotected: true, byHand: false, brain: second }]);
+    install(theirs());
+    expect(read(grokConfig())).toContain(FLAG);
+    expect(drifted()).toEqual([]);
+  });
+
+  test("an install keeps an edit made while the other brain had the host", () => {
+    install(theirs());
+    const edited = edit(grokConfig(), "env = { ", PROXY);
+    expect(() => install(env())).toThrow("by hand");
+    expect(read(grokConfig())).toBe(edited);
+  });
+
+  test("a brain without a record keeps an edited hooks file at the first install and the next", () => {
+    const third = mkTemp("o2b-released-t-");
+    mkdirSync(join(third, "Brain"));
+    const edited = edit(grokHooks(), '"timeout": ', '"note": "mine", "timeout": ');
+    for (const _ of [1, 2]) {
+      expect(() => install(env({ vault: third }))).toThrow(grokHooks());
+      expect(read(grokHooks())).toBe(edited);
+    }
+  });
+
+  test.each([
+    ["no JSON", (file: string) => writeFileSync(file, "{")],
+    ["of an unknown form", (file: string) => writeFileSync(file, '{ "schema_version": 9 }')],
+    [
+      "without our entry",
+      (file: string) => writeFileSync(file, '{ "schema_version": 1, "installs": { "grok": {} } }'),
+    ],
+    ["a folder", (file: string) => mkdirSync(file)],
+    // Opening it would wait without end.
+    ["a named pipe", (file: string) => void Bun.spawnSync(["mkfifo", file])],
+  ])("a record there that is %s counts as none", (name, make) => {
+    if (name === "a named pipe" && process.platform === "win32") return;
+    const old = released("v2.6.4.grok.toml").replaceAll('"/srv/brain"', JSON.stringify(second));
+    oldGrok("v2.6.4");
+    put(grokConfig(), old, NOW);
+    mkdirSync(join(second, ".open-second-brain"));
+    make(join(second, ".open-second-brain", "install.lock.json"));
+    expect(drifted()).toMatchObject([{ byHand: false }]);
+    expect(update("grok").status).toBe("applied");
+    expect(read(grokConfig())).toContain(FLAG);
+  });
+});
+
+test("the variables of a server in a table of their own are an edit, and go with --force", () => {
   oldGrok("v2.6.4");
-  update("grok");
-  const second = mkTemp("o2b-released-o-");
-  mkdirSync(join(second, "Brain"));
-  const other = env({ vault: second, env: { VAULT_AGENT_NAME: "second" } });
-  expect(update("grok", { env: other }).status).toBe("applied");
-  const theirs = read(grokConfig());
-  expect(update("grok").status).toBe("applied");
-  expect(read(grokConfig())).not.toBe(theirs);
-  // An edit made while the other brain was registered is still one.
-  update("grok", { env: other });
-  const edited = edit(grokConfig(), "env = { ", PROXY);
+  const edited = read(grokConfig()).replace(
+    /^env = \{ (.*) \}$/m,
+    (_, pairs: string) =>
+      `\n[mcp_servers.open-second-brain.env]\nHTTPS_PROXY = "p"\n${pairs.replaceAll(", ", "\n")}`,
+  );
+  expect(edited).toContain(".env]");
+  put(grokConfig(), edited, NOW);
   expect(update("grok").kind).toBe("user-modified-block");
   expect(read(grokConfig())).toBe(edited);
+  expect(update("grok", { force: true }).status).toBe("applied");
+  expect(read(grokConfig())).not.toContain(".env]");
+  const { mcp_servers } = Bun.TOML.parse(read(grokConfig())) as { mcp_servers: object };
+  expect(Object.keys(mcp_servers)).toEqual(["open-second-brain", "open-second-brain-writer"]);
+});
+
+test("the file written beside a kept one is known as ours when its text changes later", () => {
+  oldGrok("v2.6.4");
+  edit(grokConfig(), "env = { ", PROXY);
+  update("grok");
+  const renamed = env({ env: { VAULT_AGENT_NAME: "renamed" } });
+  const { error } = update("grok", { env: renamed });
+  expect(error).toContain(grokConfig());
+  expect(error).not.toContain(grokHooks());
+  expect(read(grokHooks())).toContain("renamed");
+});
+
+describe("a hooks file of 2.6.4 whose time says nothing", () => {
+  test.each([
+    ["a program in front of our command", "env HTTPS_PROXY=http://proxy /opt/bun/bin/bun run "],
+    ["a program with a full path in front", "/usr/bin/env A=1 /opt/bun/bin/bun run "],
+    ["a flag of Bun", "/opt/bun/bin/bun run --smol "],
+  ])("%s stays", (_name, start) => {
+    oldGrok("v2.6.4");
+    const edited = read(grokHooks()).replace("/opt/bun/bin/bun run ", start);
+    expect(edited).toContain(start);
+    put(grokHooks(), edited, INSTALLED);
+    expect(update("grok").error).toContain(grokHooks());
+    expect(read(grokHooks())).toBe(edited);
+  });
+
+  test("a folder name with a space is no program", () => {
+    oldGrok("v2.6.4");
+    const spaced = read(grokHooks()).replaceAll("/opt/bun/", "/opt/my tools/");
+    put(grokHooks(), spaced, INSTALLED);
+    expect(update("grok").status).toBe("applied");
+  });
 });
 
 test("a kept registration of a host with a JSON file is named too, when its command lacks the flags", () => {

@@ -176,3 +176,18 @@ A question to git about a folder SHALL start no program that the configuration o
 
 - **WHEN** the activity of a partial clone is read
 - **THEN** the remote is not asked, and the caller gets no figure from git
+
+### Requirement: An update leaves a host with the brain it works with
+
+Where the tool servers in the settings file of Grok Build or Codex name another brain that holds a readable record of that host, `o2b update` SHALL change nothing there, with `--force` too, and SHALL name that brain and the command that writes the host again for it. While the commands lack the flags, the update SHALL end with an error and `o2b doctor` SHALL report a fault. An install asked for by name SHALL still move the host.
+
+#### Scenario: Grok Build was registered for a second brain
+
+- **GIVEN** Grok Build registered for one brain and then for another
+- **WHEN** `o2b update` runs for the first brain
+- **THEN** Grok Build still works with the second one, and the update says so
+
+#### Scenario: The record of the other brain cannot be read
+
+- **WHEN** that record is damaged, or is no regular file
+- **THEN** it counts as none, and the update neither fails nor waits for it

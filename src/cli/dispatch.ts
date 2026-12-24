@@ -645,15 +645,17 @@ export function doctorExitCode(
  * The hosts registered from this vault whose entry is not the one this
  * version writes, or null when there is none: a healthy doctor prints what
  * it did before. An old entry can lack what a release changed in the
- * command itself, which the host starts as it stands. A registration that
- * cannot be read is no finding of this check: the `installed_runtimes`
- * probe of `--readiness` names it as one it could not measure.
+ * command itself, which the host starts as it stands. Registrations that
+ * cannot be read are named as not checked, and are no fault of this check:
+ * the `installed_runtimes` probe of `--readiness` counts them as one it
+ * could not measure.
  */
 async function checkHostRegistrations(
   vault: string,
   configPath: string,
 ): Promise<{ name: string; ok: boolean; message: string; fix?: string } | null> {
   const { machineStatePath } = await import("../core/state/machine-state.ts");
+  const name = "host_registrations";
   try {
     // Looked at first, so a machine with no registration loads no adapter.
     if (!existsSync(machineStatePath(vault, INSTALL_MANIFEST_REL))) return null;
@@ -668,26 +670,38 @@ async function checkHostRegistrations(
     const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
     const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
     if (found.length === 0) return null;
+    const { platformWord } = await import("../core/shell-quote.ts");
+    const command = ({ target, brain }: (typeof found)[number]) =>
+      brain === undefined
+        ? `o2b update --target ${target} --force`
+        : `o2b install --target ${target} --vault ${platformWord(brain)} --apply`;
     const message = found
-      .map(({ target, reason, byHand, unprotected }) => {
+      .map((host) => {
+        const { target, reason, byHand, unprotected, brain } = host;
+        const again = `\`${command(host)}\` writes it again`;
+        if (brain !== undefined) {
+          return (
+            `${target}: ${reason}, and still starts commands that read the settings files of the ` +
+            `project you are in; ${again}, with --force also what was changed by hand`
+          );
+        }
         if (!byHand) return `${target}: ${reason}`;
-        const again = `\`o2b update --target ${target} --force\` writes it again`;
         return unprotected
           ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
               `settings files of the project you are in; ${again}`
           : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
       })
       .join("; ");
-    const name = "host_registrations";
     // What the user changed and keeps is no fault while its commands carry the start flags.
     const faults = found.filter(({ byHand, unprotected }) => !byHand || unprotected);
     if (faults.length === 0) return { name, ok: true, message };
-    const kept = faults.every(({ byHand }) => byHand);
-    const fix = kept ? `o2b update --target ${faults[0]!.target} --force` : "o2b update";
+    const plain = faults.some(({ byHand, brain }) => !byHand && brain === undefined);
+    const fix = plain ? "o2b update" : command(faults[0]!);
     return { name, ok: false, message, fix };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
-    return null;
+    const why = (exc as Error).message.replace(/\s+/g, " ");
+    return { name, ok: true, message: `could not check the commands your hosts start: ${why}` };
   }
 }
 

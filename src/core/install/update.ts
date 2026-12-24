@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { Writable } from "node:stream";
 
 import { bunStartFlags, MissingOperationError } from "../paths/index.ts";
@@ -27,6 +27,8 @@ export interface UpdateTargetResult {
   readonly error?: string;
   readonly hint?: string;
   readonly kind?: InstallStepKind | "user-modified-block";
+  /** The brain the host works with, when the update leaves the host to it. */
+  readonly brain?: string;
 }
 
 export interface UpdateResult {
@@ -114,6 +116,8 @@ export interface DriftedRegistration {
   readonly byHand: boolean;
   /** Kept, and a command in it starts Bun without the flags of `bunStartFlags`. */
   readonly unprotected: boolean;
+  /** The brain the host works with, when it is another one with a record of its own. */
+  readonly brain?: string;
 }
 
 /** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
@@ -127,9 +131,11 @@ function startsWithoutFlags(entry: ManifestEntry | undefined): boolean {
   return files.some((file) => {
     let text: string;
     try {
-      text = readFileSync(file ?? "", "utf8").replace(/^\s*#.*$/gm, "");
+      // A folder starts nothing, and a pipe would never answer.
+      if (!statSync(file ?? "").isFile()) return false;
+      text = readFileSync(file!, "utf8").replace(/^\s*#.*$/gm, "");
     } catch {
-      return false; // no such file, or a folder: it starts nothing
+      return false;
     }
     return [...text.matchAll(START_RE)].some(([, words]) =>
       flags.some((flag) => !words!.includes(flag)),
@@ -144,7 +150,8 @@ const UNPROTECTED_NOTE =
 /**
  * Every host registered from `env.vault` whose registration drifted
  * ({@link registrationDrift}): an update writes it again, or keeps it
- * because the user changed it.
+ * because the user changed it. A host that works with another brain now is
+ * named only while its commands lack the start flags.
  */
 export function driftedRegistrations(
   registry: Registry,
@@ -153,6 +160,14 @@ export function driftedRegistrations(
   const { installs } = readManifest(env.vault);
   return registry.list().flatMap((adapter) => {
     if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
+    const other = adapter.otherBrain?.(env);
+    if (other !== undefined) {
+      if (!startsWithoutFlags(other.entry)) return [];
+      const reason = `works with the brain at ${other.vault}`;
+      return [
+        { target: adapter.target, reason, byHand: false, unprotected: true, brain: other.vault },
+      ];
+    }
     const reason = registrationDrift(adapter, installs[adapter.target], env);
     if (reason === null) return [];
     const byHand = keptByHand(adapter, env);
@@ -175,6 +190,18 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
         reason: `${adapter.label} is ${detect.status}`,
         postNotes: detect.notes.length > 0 ? detect.notes : undefined,
       });
+      continue;
+    }
+
+    const other = adapter.otherBrain?.(env);
+    if (other !== undefined) {
+      const { target } = adapter;
+      const left = `works with the brain at ${other.vault}, and this update leaves it there`;
+      results.push(
+        startsWithoutFlags(other.entry)
+          ? { target, status: "error", error: `${left}. ${UNPROTECTED_NOTE}`, brain: other.vault }
+          : { target, status: "skipped", reason: left, brain: other.vault },
+      );
       continue;
     }
 

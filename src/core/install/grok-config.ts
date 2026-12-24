@@ -44,6 +44,11 @@ function tableHeader(name: string): string {
   return `[mcp_servers.${name}]`;
 }
 
+/** The variables of a server as a table of its own, another form of its `env` line. */
+function envHeader(name: string): string {
+  return `[mcp_servers.${name}.env]`;
+}
+
 /** Render one `[mcp_servers.<name>]` table (no leading/trailing blank lines). */
 export function serializeMcpServerTable(name: string, entry: GrokMcpEntry): string {
   const lines = [tableHeader(name), `command = ${tomlString(entry.command)}`];
@@ -63,12 +68,13 @@ const COMMENT_RE = /^\s*(?:#.*)?$/;
 /**
  * Remove the named `[mcp_servers.<name>]` sections: a section runs from its
  * header line to the line before the next table/array-of-table header (a line
- * starting with `[`) or end of file. Other sections are preserved verbatim,
- * and so are comments between the last line of a removed section and the
- * next header: they speak of what follows.
+ * starting with `[`) or end of file, and the table of its variables goes
+ * with it. Other sections are preserved verbatim, and so are comments
+ * between the last line of a removed section and the next header: they
+ * speak of what follows.
  */
 export function removeMcpServers(toml: string, names: ReadonlyArray<string>): string {
-  const targets = new Set(names.map(tableHeader));
+  const targets = new Set(names.flatMap((name) => [tableHeader(name), envHeader(name)]));
   const out: string[] = [];
   let skipping = false;
   let after: string[] = [];
@@ -91,11 +97,13 @@ export function removeMcpServers(toml: string, names: ReadonlyArray<string>): st
 }
 
 /**
- * The named tables as they stand in the text, in the order of `names` and
- * without the comments after their last line; empty when none stands there.
+ * The named tables as they stand in the text, each with the table of its
+ * variables if it has one, in the order of `names` and without the
+ * comments after their last line; empty when none stands there.
  */
 export function mcpServerTables(toml: string, names: ReadonlyArray<string>): string {
-  const lines = new Map(names.map((name) => [tableHeader(name), [] as string[]]));
+  const headers = names.flatMap((name) => [tableHeader(name), envHeader(name)]);
+  const lines = new Map(headers.map((header) => [header, [] as string[]]));
   let own: string[] | undefined;
   for (const line of toml.split(/\r?\n/)) {
     if (/^\s*\[/.test(line)) own = lines.get(line.trim());

@@ -15,6 +15,7 @@
 
 - [x] 1.10 Keep what the user changed by hand in a registration, by a hash of what was written, and tell it from the text of a release that kept none (seventh and eighth requirement: `tests/cli/update-hand-edits.test.ts`, `tests/core/install/released-registrations.test.ts`, `tests/core/install/adapters/grok.test.ts`, `tests/core/install/adapters/codex.test.ts`).
 - [x] 1.11 Name a project by its link only where this machine made the link (fifth requirement: `tests/core/brain/project-identity.test.ts`, `tests/core/brain/scope-identity.test.ts`).
+- [x] 1.12 Leave a host with the brain it was registered for last, and name the command that updates it there (tenth requirement: `tests/core/install/released-registrations.test.ts`, `tests/core/install/adapters/codex.test.ts`, `tests/cli/update-hand-edits.test.ts`).
 
 ## 2. The redactor
 

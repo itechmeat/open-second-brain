@@ -768,6 +768,7 @@ const RETHROWS: Readonly<Record<string, number>> = {
   "src/core/dream/trigger/due.ts": 1,
   "src/core/install/doctor-readiness.ts": 4,
   "src/core/install/doctor-selftest.ts": 1,
+  "src/core/install/manifest.ts": 1,
   "src/core/install/ownership-measure.ts": 1,
   "src/core/install/update.ts": 2,
   "src/core/maintenance/ensure-current.ts": 6,

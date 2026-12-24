@@ -235,7 +235,10 @@ One of an earlier release, written for Grok Build or by an install from
 the npm registry, gets them with `o2b update`, and `o2b doctor` names it
 until then (`host_registrations`). A file the user changed by hand is kept;
 while its commands lack the flags, `o2b doctor` counts it as a fault and
-names the `--force` command that writes it again.
+names the `--force` command that writes it again. Grok Build or Codex that
+was registered for another brain since, one with a record of its own, stays
+with that brain: `o2b update` names it and the `o2b install` command that
+updates it there, and so does `o2b doctor` while its commands lack the flags.
 
 On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error
 at every start with these flags, `Internal error: directory mismatch for

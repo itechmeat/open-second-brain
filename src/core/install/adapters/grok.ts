@@ -45,6 +45,7 @@ import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../json-merge.ts";
 import {
   assertManifestWritable,
   editedByHand,
+  otherBrain,
   readManifest,
   recordEntry,
   removeEntry,
@@ -63,6 +64,7 @@ import type {
   InstallPlan,
   ManifestEntry,
   McpPayload,
+  OtherBrain,
   UninstallResult,
   VerifyResult,
   SessionPathsResult,
@@ -93,6 +95,11 @@ function readFileOrEmpty(path: string): string {
   } catch {
     return "";
   }
+}
+
+/** The brain our tables in `toml` name. */
+function namedVault(toml: string): string | undefined {
+  return serverTablesVault(mcpServerTables(toml, SERVER_NAMES));
 }
 
 interface DesiredState {
@@ -139,9 +146,12 @@ const HOOKS = "hooks";
 const WRITE_ALLOWANCE_MS = 60_000;
 
 /** Which of our two texts were changed or taken out by hand since they were written. */
-function editedParts(state: DesiredState, env: InstallEnv): ReadonlySet<string> {
+function editedParts(
+  state: DesiredState,
+  env: InstallEnv,
+  entries: ReadonlyArray<ManifestEntry>,
+): ReadonlySet<string> {
   const tables = mcpServerTables(state.currentToml, SERVER_NAMES);
-  const entries = writingEntries(env.vault, TARGET, serverTablesVault(tables));
   // Nothing of ours is recorded or left: the install begins anew.
   if (entries.length === 0 || (tables === "" && state.currentHooks === "")) return new Set();
   const changedLater = () =>
@@ -251,7 +261,8 @@ export const grokAdapter = {
   apply(_plan: InstallPlan, payload: McpPayload, env: InstallEnv, opts: ApplyOpts): ApplyResult {
     assertManifestWritable(env.vault, opts);
     const state = desired(payload, env);
-    const edited = opts.force ? new Set<string>() : editedParts(state, env);
+    const entries = writingEntries(env.vault, TARGET, namedVault(state.currentToml));
+    const edited = opts.force ? new Set<string>() : editedParts(state, env, entries);
     const written = {
       [TABLES]: writtenHash(mcpServerTables(state.nextToml, SERVER_NAMES)),
       [HOOKS]: writtenHash(state.hooksContent),
@@ -272,7 +283,8 @@ export const grokAdapter = {
       steps += 1;
     }
     if (edited.size > 0) {
-      const before = readManifest(env.vault).installs[TARGET];
+      // Without a record of its own the brain goes on from the one that wrote the text.
+      const [before] = entries;
       const fresh = Object.entries(written).filter(([name]) => !edited.has(name));
       if (!opts.dryRun && before && fresh.some(([name, hash]) => before.written?.[name] !== hash)) {
         // The rest of the entry stays: the kept text is judged by the install that wrote it.
@@ -308,6 +320,10 @@ export const grokAdapter = {
       return { target: TARGET, status: "drift", details, fix_hint: FIX_HINT };
     }
     return { target: TARGET, status: "ok", details: [], fix_hint: null };
+  },
+
+  otherBrain(env: InstallEnv): OtherBrain | undefined {
+    return otherBrain(env.vault, TARGET, namedVault(readFileOrEmpty(configPath(env))));
   },
 
   uninstall(env: InstallEnv, opts: ApplyOpts & { fromSnippet?: boolean }): UninstallResult {
