@@ -402,6 +402,19 @@ Open Second Brain must not store:
 
 If secret-like content appears in input, tools should redact it as `***REDACTED***` before writing.
 
+The redactor (`src/core/redactor.ts`) reads in two levels. Always: a value
+under a name that declares a credential, a Bearer token, a JWT and a login
+cookie. A cookie is read by its place: a `Cookie:` or `Set-Cookie:` header in
+raw text, in JSON or in an HTTP archive, an archive's `cookies` list, and what
+follows `--cookie`, or `-b` behind `curl`. A value with no `name=` in it stays,
+so the name of a cookie file does. With token redaction on (exports to a file,
+the audit trail and the output of `o2b brain secret run`, custom maintenance
+tasks) also a bare token: a long run of mixed letters and digits, or one of a
+known shape of OpenAI, Stripe, GitHub, Slack, AWS, Google, GitLab, Doppler,
+Supabase, Cloudflare or a Telegram bot. It is a safety net, not a proof: a
+map of cookie names to values, the lines of a cookie file and a token without a
+known shape can pass.
+
 Every path that writes vault content to a destination OUTSIDE the vault - the
 export verbs and `o2b export-config` - goes through `src/core/egress/guard.ts`
 and is declared in `src/core/egress/registry.ts`, with

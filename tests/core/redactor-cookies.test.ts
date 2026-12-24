@@ -1,0 +1,217 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  REDACTION_PLACEHOLDER as HIDDEN,
+  redactRawOutput,
+  redactStructured,
+} from "../../src/core/redactor.ts";
+
+/**
+ * A login cookie names no credential word, so no labelled rule reads it. It
+ * is read by its place instead: a cookie header, an entry of an HTTP
+ * archive, the cookie flag of curl.
+ */
+
+const URL_END = "https://x.test/a?b=c";
+
+describe("a login cookie is hidden", () => {
+  const ROWS: ReadonlyArray<readonly [name: string, text: string, expected: string]> = [
+    ["-b, quoted", `curl -b 'sid=v1; t=v2' ${URL_END}`, `curl -b '${HIDDEN}' ${URL_END}`],
+    ["-b, bare", `curl -b sid=v1 ${URL_END}`, `curl -b ${HIDDEN} ${URL_END}`],
+    ["-b, bare with two pairs", `curl -b sid=v1; t=v2 ${URL_END}`, `curl -b ${HIDDEN} ${URL_END}`],
+    [
+      "-b behind other switches",
+      `curl -sLb "sid=v1" ${URL_END}`,
+      `curl -sLb "${HIDDEN}" ${URL_END}`,
+    ],
+    ["-b, glued", `curl -bsid=v1 ${URL_END}`, `curl -b${HIDDEN} ${URL_END}`],
+    [
+      "-b on a continued line",
+      `curl -s \\\n  -b 'sid=v1' \\\n  ${URL_END}`,
+      `curl -s \\\n  -b '${HIDDEN}' \\\n  ${URL_END}`,
+    ],
+    ["--cookie", `curl --cookie "sid=v1" ${URL_END}`, `curl --cookie "${HIDDEN}" ${URL_END}`],
+    ["--cookie=", `curl --cookie=sid=v1 ${URL_END}`, `curl --cookie=${HIDDEN} ${URL_END}`],
+    ["-H", `curl -H 'Cookie: sid=v1; t=v2' ${URL_END}`, `curl -H 'Cookie: ${HIDDEN}' ${URL_END}`],
+    [
+      "--header",
+      `wget --header="Cookie: sid=v1" ${URL_END}`,
+      `wget --header="Cookie: ${HIDDEN}" ${URL_END}`,
+    ],
+    [
+      "a header put together by the shell",
+      `curl -H 'Cookie: sid='"$SID"'; t=v2' ${URL_END}`,
+      `curl -H 'Cookie: ${HIDDEN}' ${URL_END}`,
+    ],
+    [
+      "a header with quotes in its value",
+      `curl -H "Cookie: sid=\\"v 1\\"; t=v2" ${URL_END}`,
+      `curl -H "Cookie: ${HIDDEN}" ${URL_END}`,
+    ],
+    [
+      "a cookie whose name a labelled rule reads",
+      `curl -H 'Cookie: password=v1; sid=v2' ${URL_END}`,
+      `curl -H 'Cookie: ${HIDDEN}' ${URL_END}`,
+    ],
+    ["a header line", "Cookie: sid=v1; t=v2\nHost: x.test", `Cookie: "${HIDDEN}"\nHost: x.test`],
+    ["a header of a trace", "< set-cookie: sid=v1; Path=/", `< set-cookie: "${HIDDEN}"`],
+    [
+      "a JSON member",
+      '{"Cookie":"sid=v1; t=v2","Accept":"*/*"}',
+      `{"Cookie":"${HIDDEN}","Accept":"*/*"}`,
+    ],
+    [
+      "a JSON array",
+      '{"set-cookie":["sid=v1; Path=/","t=v2"],"n":1}',
+      `{"set-cookie":["${HIDDEN}","${HIDDEN}"],"n":1}`,
+    ],
+    [
+      "an archive header",
+      '{\n  "name": "Cookie",\n  "value": "sid=v1"\n},\n{ "name": "Accept", "value": "a" }',
+      `{\n  "name": "Cookie",\n  "value": "${HIDDEN}"\n},\n{ "name": "Accept", "value": "a" }`,
+    ],
+    [
+      "an archive header, its value first",
+      '{"value":"sid=v1","name":"Set-Cookie"},{"value":"a=b","name":"Accept"}',
+      `{"value":"${HIDDEN}","name":"Set-Cookie"},{"value":"a=b","name":"Accept"}`,
+    ],
+    [
+      "an archive cookie list",
+      '{"cookies":[{"name":"sid","value":"v1","path":"/"},{"name":"n","value":""}],"value":"kept"}',
+      `{"cookies":[{"name":"sid","value":"${HIDDEN}","path":"/"},{"name":"n","value":""}],"value":"kept"}`,
+    ],
+    [
+      "JSON inside a JSON string",
+      '{"log":"{\\"Cookie\\":\\"sid=v1\\",\\"n\\":1}","k":2}',
+      `{"log":"{\\"Cookie\\":\\"${HIDDEN}\\",\\"n\\":1}","k":2}`,
+    ],
+    [
+      "a request inside a JSON string",
+      '{"raw":"GET / HTTP/1.1\\r\\nCookie: sid=v1\\r\\nAccept: a\\r\\n","k":2}',
+      `{"raw":"GET / HTTP/1.1\\r\\nCookie: ${HIDDEN}\\r\\nAccept: a\\r\\n","k":2}`,
+    ],
+    [
+      "a serialized argument list",
+      `["curl","-b","sid=v1","${URL_END}"]`,
+      `["curl","-b","${HIDDEN}","${URL_END}"]`,
+    ],
+    ["source code", 'document.cookie = "sid=v1";', `document.cookie = "${HIDDEN}";`],
+  ];
+  for (const [name, text, expected] of ROWS) {
+    test(name, () => {
+      expect(redactRawOutput(text)).toBe(expected);
+      // A second run finds nothing left to hide, and token redaction hides no less.
+      expect(redactRawOutput(expected)).toBe(expected);
+      expect(redactRawOutput(text, { redactTokens: true })).not.toMatch(/v ?1|v2/);
+    });
+  }
+
+  test("JSON stays JSON", () => {
+    const har = JSON.stringify(
+      {
+        headers: [{ name: "Cookie", value: 'sid="v 1"; t=v2' }],
+        cookies: [{ name: "sid", value: 'v"1' }],
+        body: "kept",
+      },
+      null,
+      2,
+    );
+    expect(JSON.parse(redactRawOutput(har))).toEqual({
+      headers: [{ name: "Cookie", value: HIDDEN }],
+      cookies: [{ name: "sid", value: HIDDEN }],
+      body: "kept",
+    });
+  });
+});
+
+describe("what is no cookie stays", () => {
+  const ROWS: ReadonlyArray<string> = [
+    `curl -b cookies.txt -c jar.txt '${URL_END}'`,
+    `curl --cookie-jar jar.txt --cookie jar.txt "${URL_END}"`,
+    "wget --load-cookies jar=1.txt",
+    "docker build -b key=value .",
+    "curl x\ngit checkout -b topic=1",
+    "A cookie recipe: 2 cups of flour; bake = 12 min",
+    "cookies: 24, sugar=200g",
+    "Cookie: the browser sends name=value pairs",
+    "Cookie: <name>=<value>",
+    ".cookie:hover[lang=en] { color: red }",
+    '<div class="cookie" data-x="1">',
+    "const cookie = a==b; const cookies = [parse(x)];",
+    '{"cookie":"chocolate chip","cookies":[{"type":"oat"}]}',
+  ];
+  for (const text of ROWS) {
+    test(text, () => expect(redactRawOutput(text)).toBe(text));
+  }
+});
+
+describe("redactStructured hides a cookie by its place", () => {
+  test("argument lists, headers, archives", () => {
+    const input = {
+      args: ["curl", "-b", "sid=v1", "-b", "jar.txt", "--cookie", "t=v2"],
+      headers: { Cookie: "sid=v1", "set-cookie": ["sid=v1; Path=/"], accept: "a=b" },
+      har: [
+        { name: "Cookie", value: "sid=v1" },
+        { name: "Accept", value: "a=b" },
+      ],
+      cookies: [{ name: "sid", value: "v1", path: "/" }],
+      recipe: { cookie: "oat", cookies: ["chip=1"] },
+    };
+    const result = redactStructured(input);
+    expect(result.value).toEqual({
+      args: ["curl", "-b", HIDDEN, "-b", "jar.txt", "--cookie", HIDDEN],
+      headers: { Cookie: HIDDEN, "set-cookie": [HIDDEN], accept: "a=b" },
+      har: [
+        { name: "Cookie", value: HIDDEN },
+        { name: "Accept", value: "a=b" },
+      ],
+      cookies: [{ name: "sid", value: HIDDEN, path: "/" }],
+      recipe: { cookie: "oat", cookies: ["chip=1"] },
+    });
+    expect(result.redacted).toBe(true);
+    expect(redactStructured(result.value).redacted).toBe(false);
+  });
+});
+
+/** Built from parts, so no scanner takes a test value for a real one. */
+const body = (length: number) => "aB3dE5fG7h".repeat(Math.ceil(length / 10)).slice(0, length);
+const GITLAB = "pat oas dt rt rtr cbt jsrt ptt ft imt agent wt soat ffct hcat".split(" ");
+const DOPPLER = "ct pt st sa said scim audit".split(" ");
+const VENDOR: ReadonlyArray<readonly [string, string]> = [
+  ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${body(20)}`] as const),
+  ["GitLab, routable", `gl${"pat"}-${body(27)}.01.${"0k1c2d3e4"}`],
+  ...DOPPLER.map((kind) => [`Doppler ${kind}`, `dp.${kind}.${body(43)}`] as const),
+  ["Doppler, with a configuration", `dp.st.${"dev_eu"}.${body(40)}`],
+  ["Supabase secret key", `sb_${"secret"}_${body(31)}`],
+  ["Supabase access token", `sb${"p"}_${body(40)}`],
+  ...["cfk", "cfut", "cfat"].map((kind) => [`Cloudflare ${kind}`, `${kind}_${body(48)}`] as const),
+  ["Cloudflare OAuth", `cfoat_${body(43)}`],
+  ["Telegram bot", `${"110201543"}:${body(35)}`],
+];
+
+describe("the token shapes of more vendors", () => {
+  for (const [name, token] of VENDOR) {
+    test(name, () => {
+      const out = redactRawOutput(`run ${token} now`, { redactTokens: true });
+      expect(out).toBe(`run ${HIDDEN} now`);
+    });
+  }
+
+  test("a Telegram token in the address of a call goes whole", () => {
+    const url = `https://api.telegram.org/bot${"110201543"}:${body(35)}/getMe`;
+    expect(redactRawOutput(url, { redactTokens: true })).toBe(
+      `https://api.telegram.org/bot${HIDDEN}/getMe`,
+    );
+  });
+
+  for (const text of [
+    "sb_publishable_key",
+    "glad-handed glft- dp.st.dev",
+    "12345:a-long-file-name-with-many-words-in-it",
+    "cfut_short",
+  ]) {
+    test(`${text} stays`, () => {
+      expect(redactRawOutput(text, { redactTokens: true })).toBe(text);
+    });
+  }
+});

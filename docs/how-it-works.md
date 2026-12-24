@@ -2184,7 +2184,8 @@ group of its own and can still be split across search chunks.
 
 The redactor does not catch everything in a cell. It replaces whole
 columns under a credential-named header, `key=value` and `key: value`
-pairs, JSON entries, Bearer tokens, JWTs, private regions and URL
+pairs, JSON entries, Bearer tokens, JWTs, login cookies (a `Cookie:` or
+`Set-Cookie:` header, curl's `-b` and `--cookie`), private regions and URL
 userinfo. It does not redact a bare vendor token (an access key with a
 vendor prefix and nothing naming it), a base64 or other high-entropy
 blob, a PEM block inside a quoted multi-line cell, or a credential-like
