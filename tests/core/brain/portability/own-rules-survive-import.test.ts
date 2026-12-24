@@ -11,16 +11,18 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openPortability } from "../../../../src/core/brain/portability/index.ts";
 import { preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
 import type { BrainRetiredReason } from "../../../../src/core/brain/types.ts";
+import { verifyContentHash } from "../../../../src/core/integrity/index.ts";
 import { openRules } from "../../../../src/core/rules/index.ts";
 import { processDirsEnv, restrictToOwner } from "../../../../src/core/runtime/index.ts";
 import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
-import type { Authority } from "../../../../src/core/store/constants.ts";
+import { SETTING_SET_KIND, type Authority } from "../../../../src/core/store/constants.ts";
 import { foldPreferences } from "../../../../src/core/store/fold-preferences.ts";
 import { DEVICE_SWITCHED_KIND } from "../../../../src/core/store/store-only.ts";
 import { readPartition } from "../../../../src/core/store/state-digest.ts";
@@ -418,7 +420,7 @@ describe("what the owner set since the backup and the bundle does not name", () 
     owner: "sam",
     aliases: ["morning-tea"],
     scope: "drinks",
-    commitment: "committed",
+    commitment: "decided",
   };
   const names = Object.keys(SINCE).toSorted();
   const fields = () =>
@@ -476,6 +478,67 @@ describe("what the owner set since the backup and the bundle does not name", () 
     append(ruleSet("human", { expiration_date: "2099-06-01" }));
     expect(restore(rows)).toMatchObject({ restored: ["pref-tea"], fieldsStanding: [] });
   });
+
+  test.each(["rejected", "live"] as const)(
+    "leaves a %s rule whose scope stays with the hash and the tags of that scope",
+    (state) => {
+      brain("store");
+      confirm("agent");
+      const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+      append(ruleSet("human", { scope: "drinks" }));
+      if (state === "rejected") retire("human", "user-rejected");
+      expect(restore(rows, true).fieldsStanding).toEqual([{ id: "pref-tea", fields: ["scope"] }]);
+      const now = rule()!;
+      expect(now.scope).toBe("drinks");
+      expect(verifyContentHash(now)).toMatchObject({ ok: true });
+      expect(fields().fields["tags"]).toContain("brain/scope/drinks");
+    },
+  );
+
+  test("keeps and names the successor the owner gave a live rule, and clears it for a retired one", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    const since = { superseded_by: "[[pref-coffee]]", valid_until: "2099-01-01" };
+    append(ruleSet("human", since));
+    expect(restore(rows, true).fieldsStanding).toEqual([
+      { id: "pref-tea", fields: ["superseded_by", "valid_until"] },
+    ]);
+    expect(fields().fields).toMatchObject(since);
+
+    retire("human", "user-rejected");
+    expect(restore(rows, true).fieldsStanding).toEqual([
+      { id: "pref-tea", fields: ["valid_until"] },
+    ]);
+    expect(fields().fields["superseded_by"]).toBeNull();
+  });
+
+  test.each(["files", "store"] as const)(
+    "does not name an owner the restore itself stamped on a new rule in a brain of %s",
+    (kind) => {
+      brain(kind);
+      confirm("human");
+      const rows = rowsOf().map((row) => ({ ...row, id: "pref-new", topic: "new" }));
+      mkdirSync(join(env.vault, "Brain"), { recursive: true });
+      writeFileSync(
+        join(env.vault, "Brain", "_brain.yaml"),
+        "schema_version: 1\nintegrity:\n  owner_scope_delivery: warn\n",
+      );
+      if (kind === "store") {
+        append({
+          partition: "shared",
+          stream: "settings",
+          kind: SETTING_SET_KIND,
+          agent: "o2b",
+          body: { authority: "human", key: "brain.integrity.owner_scope_delivery", value: "warn" },
+        });
+      }
+      appendFileSync(env.configPath, "\nagent_name: restorer\n");
+      expect(restore(rows, true)).toMatchObject({ restored: ["pref-new"], fieldsStanding: [] });
+      const made = loadPreference(env.vault, "new", { configPath: defaultConfigPath() });
+      expect(made).toMatchObject({ owner: "restorer" });
+    },
+  );
 
   test("stays on a live page in files, and a retired rule is written anew there", () => {
     brain("files");

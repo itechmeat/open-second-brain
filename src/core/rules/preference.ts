@@ -656,8 +656,12 @@ function writeJudgedPreference(
   let metadata = preferenceFrontmatter(owned, id);
   const body = renderPreferenceBody(owned);
   const named = options.overOwner === true ? namedFields(input, id) : null;
+  const heldBefore =
+    named !== null && existsSync(path) ? storeFieldsOf(parseFrontmatter(path)[0]) : {};
   const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
-    named === null ? {} : { fieldsBeyond: fieldsBeyond(storeFieldsOf(metadata), named) };
+    named === null
+      ? {}
+      : { fieldsBeyond: fieldsBeyond(heldBefore, storeFieldsOf(metadata), named) };
 
   if (options.overwrite && existsSync(path)) {
     // Tier guard (write-time-integrity-governance): rewrites merge
@@ -753,12 +757,13 @@ function writeStorePreference(
   const slug = id.slice("pref-".length);
   const found = storePreferenceEntry(slug, options.configPath);
   const live = found !== undefined && !isRetiredEntry(found) ? found : undefined;
-  const frontmatter = preferenceFrontmatter(owned, id);
+  const whole = options.overOwner === true ? withStandingScope(owned, found) : owned;
+  const frontmatter = preferenceFrontmatter(whole, id);
   const written = withGuidance(
     storeFieldsOf(frontmatter),
-    owned,
+    whole,
     frontmatter,
-    renderPreferenceBody(owned),
+    renderPreferenceBody(whole),
   );
   const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
   if (live !== undefined && options.overwrite !== true) {
@@ -796,6 +801,7 @@ function writeStorePreference(
       ? {}
       : {
           fieldsBeyond: fieldsBeyond(
+            found?.state.fields ?? {},
             storePreferenceEntry(slug, options.configPath)?.state.fields ?? {},
             named,
           ),
@@ -869,22 +875,57 @@ function namedFields(input: WritePreferenceInput, id: string): ReadonlySet<strin
 /** Fields a dream pass stamps that are no part of {@link DERIVED_FIELDS}. */
 const FRESHNESS_TREND_FIELD = "freshness_trend";
 
-/** The names in `held` with a value that neither `named` nor the product accounts for. */
+/**
+ * The names whose value in `before` still stands in `after`, that neither
+ * `named` nor the product accounts for. A value the write itself brought
+ * (the owner it stamps on a new rule) did not stand before and is no such name.
+ */
 function fieldsBeyond(
-  held: Readonly<Record<string, unknown>>,
+  before: Readonly<Record<string, unknown>>,
+  after: Readonly<Record<string, unknown>>,
   named: ReadonlySet<string>,
 ): ReadonlyArray<string> {
-  return Object.keys(held)
+  return Object.keys(after)
     .filter(
       (name) =>
-        held[name] !== null &&
-        held[name] !== undefined &&
+        after[name] !== null &&
+        after[name] !== undefined &&
+        canonicalJson(before[name] ?? null) === canonicalJson(after[name]) &&
         !named.has(name) &&
         !DERIVED_FIELD_SET.has(name) &&
-        !RETIRE_ONLY_FIELDS.includes(name) &&
         name !== FRESHNESS_TREND_FIELD,
     )
     .toSorted();
+}
+
+/** The ids of the records of the owner among those of `found`. */
+function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
+  return new Set(
+    state.history.filter((r) => preferenceRecordAuthority(r) === "human").map((r) => r.id),
+  );
+}
+
+/**
+ * `input` with the scope that stands beside it, where it names none: the
+ * scope of a live rule, or the one a record of the owner holds on a retired
+ * rule. The content hash and the scope tags are made of the scope, so they
+ * have to be those of the rule as it reads afterwards.
+ */
+function withStandingScope(
+  input: WritePreferenceInput,
+  found: StorePreference | undefined,
+): WritePreferenceInput {
+  const scope = found?.state.fields["scope"];
+  if (found === undefined || typeof scope !== "string" || input.scope?.trim()) return input;
+  const stands =
+    !isRetiredEntry(found) || ownersRecords(found).has(found.state.fieldWinners["scope"] ?? "");
+  if (!stands) return input;
+  return {
+    ...input,
+    scope,
+    lenientScopeTags: true,
+    ...(input.content_hash ? { content_hash: computeContentHash(input.principle, scope) } : {}),
+  };
 }
 
 /**
@@ -892,10 +933,11 @@ function fieldsBeyond(
  * through: each field a record of the owner holds with another value, and,
  * for a rule the owner retired, the cleared `retired_at` that ends the
  * retirement (the status itself stays with the writer, or no later pass
- * could change it). Only the fields the input names (`named`) and those of
- * a retirement count: a field the owner set that the input does not name (an
- * expiry date, a privacy mark, notes) is no part of what was vouched for and
- * stays. `null` when no record of the owner stands in the way.
+ * could change it). Only the fields the input names (`named`) and, for a
+ * retired rule, those of its retirement count: a field the owner set that the
+ * input does not name (an expiry date, a privacy mark, notes, the successor
+ * of a live rule) is no part of what was vouched for and stays. `null` when
+ * no record of the owner stands in the way.
  */
 function ownersFields(
   found: StorePreference | undefined,
@@ -903,17 +945,16 @@ function ownersFields(
   named: ReadonlySet<string>,
 ): Record<string, unknown> | null {
   if (found === undefined) return null;
-  const { fields: held, fieldWinners, history } = found.state;
-  const owners = new Set(
-    history.filter((r) => preferenceRecordAuthority(r) === "human").map((r) => r.id),
-  );
+  const { fields: held, fieldWinners } = found.state;
+  const owners = ownersRecords(found);
+  const retired = isRetiredEntry(found);
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(fields)) {
-    if (!named.has(name) && !RETIRE_ONLY_FIELDS.includes(name)) continue;
+    if (!named.has(name) && !(retired && RETIRE_ONLY_FIELDS.includes(name))) continue;
     if (!owners.has(fieldWinners[name] ?? "")) continue;
     if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
   }
-  if (isRetiredEntry(found) && "status" in out) {
+  if (retired && "status" in out) {
     delete out["status"];
     out["retired_at"] = null;
   }
