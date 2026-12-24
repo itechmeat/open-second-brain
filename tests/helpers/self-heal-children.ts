@@ -37,6 +37,13 @@ function unpairedRunIds(vault: string): string[] {
     .filter((id) => !done.has(id));
 }
 
+/** The run ids of every reindex child started for `vault`, finished or not. */
+export function startedReindexRuns(vault: string): string[] {
+  return readSelfHealReindexRows(vault)
+    .filter((r) => r.decision === SELF_HEAL_SPAWN.spawned)
+    .map((r) => r.runId ?? "");
+}
+
 export async function waitForSelfHealChildren(
   vault: string,
   budgetMs = CHILD_BUDGET_MS,
