@@ -39,8 +39,8 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 7. Bounded tails (design D5)
 
-- [ ] 7.1 `tests/core/store/stream-tail.test.ts`: the law with its fault, a line longer than the bound, a shard shorter than it, no entry in the list of seen shards.
-- [ ] 7.2 `tailBytes` in `readStreamRecords`.
+- [x] 7.1 `tests/core/store/stream-tail.test.ts`: the law with its fault, a line longer than the bound, a shard shorter than it, no entry in the list of seen shards.
+- [x] 7.2 `tailBytes` in `readStreamRecords`.
 
 ## 8. Where the project stands (design D1 to D5)
 
