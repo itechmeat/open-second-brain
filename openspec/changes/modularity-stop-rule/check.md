@@ -10,17 +10,17 @@ Taken on 2026-12-24, version 2.6.4 with the unreleased changes, before the relea
 | 2 | `bun run boundaries:cycles`; the report, `cuts.unlisted`; `tests/core/architecture/module-cycles.test.ts` | policy, secrets, runtime, store engine; at most 2 | the same four; 2; the test passes | holds |
 | 3 | the report, `directionFaults` | 0 from the core, 3 between entry units | 0; 3, all from `src/cli` to `src/mcp` | holds |
 | 4 | the report, `modules.declared`, `modules.invalid` | 29 less the rows without room, 0 | 29, 0; no row is excused | holds |
-| 5 | the report, `recorded.flatRoots`, `recorded.units`, the sum of `callers.*.innerEdges`; the lines of `boundaries/callers/reasons.jsonl` in the commit that added it | true, true; 193 to 240, and not above the file | true, false; 457, against 488 lines | does not hold |
+| 5 | the report, `recorded.flatRoots`, `recorded.units`, the sum of `callers.*.innerEdges`; the lines of `boundaries/callers/reasons.jsonl` in the commit that added it | true, true; 193 to 240, and not above the file | true, false; 457, against 457 lines | does not hold |
 | 6 | `bun run boundaries:cycles`, `unassignedFiles`; the report, `flatRootFiles`; the table of the flat files | 0; 82 to 89 | 0; 89, the files of the table | holds |
 | 7 | `bun run verify:models` | 6 protocols pass | the 6 protocols and the sample, 160 checks, each with its expected word | holds |
 | 8 | `python3 -I openspec/changes/modularity-stop-rule/coverage.py origin/main 2026-09-24T00:00:00Z 2026-12-23T00:00:00Z` | at least 80, forecast 83.5; at least 67.6 | 84.8 by owner, 67.6 inside a declared root | holds |
-| 9 | the release, its whole-suite run, the archive | yes | no release; 48871 tests passed, 75 skipped, none failed on this code; `caller-door-gate` is not carried out | open |
+| 9 | the release, its whole-suite run, the archive | yes | no release; 48871 tests passed, 75 skipped, none failed on this code; `caller-door-gate` is not carried out in this tree | open |
 
 ## Condition 5
 
-The report says that the lists of the callers do not cover the units. The change that makes them do so is `caller-door-gate`. Its specification is written and none of its tasks is done. The repair is to carry it out. No figure of another condition depends on it.
+The report says that the lists of the callers do not cover the units. The change that makes them do so is `caller-door-gate`. Its specification is written, and none of its tasks is done in the tree this check was taken on. The repair is to carry it out. No figure of another condition depends on it.
 
-The callers have 457 recorded imports past a door: 332 from the commands, 74 from the hooks, 47 from the tools and 4 from the OpenClaw entry. Each has a reason. The file began with 488 lines, so the bound is kept. When the change that added it reaches the main branch as one commit, the file begins with the number of lines it has on that day, and the bound is that number.
+The callers have 457 recorded imports past a door: 332 from the commands, 74 from the hooks, 47 from the tools and 4 from the OpenClaw entry. Each has a reason. The commit of the main branch that added the file holds 457 lines, so the bound is 457 and no line may be added.
 
 ## Condition 8
 

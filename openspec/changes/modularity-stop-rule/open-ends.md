@@ -1,6 +1,6 @@
 # Open ends
 
-Every exception with an end condition, every date and every promised follow-up of the planned work. Keep: it stays, recorded, and ends by its own condition. Do: it is finished before the check. Drop: it is no longer an intention.
+Every exception with an end condition, every date and every promised follow-up of the planned work. Keep: it stays, recorded, and ends by its own condition. Do: it is finished before the check. Done: it was finished before the check. Drop: it is no longer an intention.
 
 ## Exceptions with an end condition
 
@@ -13,8 +13,9 @@ Every exception with an end condition, every date and every promised follow-up o
 | The cycle of policy, secrets, runtime and store engine, with its cut list | `boundaries/cycle-cuts.jsonl` | The storage code receives the facts of the host | Keep |
 | 3 imports from `src/cli` to `src/mcp` | baseline, rule Y2 | The assembly of the server lies below both | Keep |
 | 4 imports between hooks and `src/cli`, 5 loading forms the gate cannot follow | `boundaries/callers/loads.jsonl` | The import or the form goes | Keep |
-| `policy/config-exports`, `temporal/render/activity-line`, the forward in `upkeep/maintenance/journal` | register of forwarding paths | The condition of each row | Keep |
-| The other forwarding files and shims | the same register | `forwarder-removal` | Do |
+| `brain/policy/config-exports`, `brain/temporal/render/activity-line`, the forward in `upkeep/maintenance/journal` | The table of the design of `forwarder-removal`, as files that stay. The register has no row for them: it holds what the `doors` command lists as a shim, a forwarder or a mixed forwarder, and the command lists the first and the third as inner files and the second not at all | The door offers the names without a load point gaining a file | Keep |
+| The 17 files of the register that forward a door name beside code of their own | `docs/modules/forwarding-paths.md` | The condition of each row | Keep |
+| The other forwarding files and shims | the design of `forwarder-removal` | That change, which is merged and removed 29 files | Done |
 | The exception of the store engine for `core/store/format-doc-text.ts` | its declaration | The file is claimed into the engine | Keep |
 | Values kept per process: secrets 4, decision model 4, claims 4, search 9, topics 3, board 3, dream 1 | the contract page of each module | Composition opens one handle per vault or process | Keep |
 | Recorded process state (47 files), programs started (7 files), `require` (16 files), one `export *` | baseline, rules C2, C3, L1, D2 | The use goes | Keep |
