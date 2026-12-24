@@ -151,7 +151,7 @@ A first start after the memory of verified prefixes was lost still reads and ver
 The hourly pass of `view-render` reads the whole store before its limit applies to the first page; on 685 MB it takes 11.5 s of processor time, reaches its ceiling and writes no page, each hour again. The hook now only decides whether a pass is due and starts it as a detached process of the same script, with the same function and the same inputs, and returns.
 
 - The decision is a file of its own in `core/view`: no store or no device id means nothing runs; the hourly record is read and written under a local lock, so two sessions that start together start one pass.
-- The detached pass has a ceiling of `VIEW_WORKER_CEILING_MS` = 50 s and a page budget of 40 s, both under the 60 s after which another process may take the view's lock for abandoned.
+- The detached pass has a ceiling of `VIEW_WORKER_CEILING_MS` = 50 s and a page budget of 40 s, both under the 60 s after which another process may take the view's lock for abandoned. A timer cannot fire while the store is read, one synchronous step of the pass, so the read itself asks for the ceiling at each record and ends the pass there; what it verified so far is kept, and the next pass gets further. The import of late writes of an older release runs before the lock is taken and has no limit of its own; the time it took counts against the ceiling.
 - The pass holds no ledger row: no page uses one, and on that store 420 000 of them were kept and sorted.
 - The pages are the same bytes, written by the same pass. Its failures go to the same audit file.
 - `OPEN_SECOND_BRAIN_VIEW_WORKER=off` keeps the hook from starting a process, as the other detached workers have it; the common test preload sets it.

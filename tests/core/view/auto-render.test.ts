@@ -187,6 +187,24 @@ describe("automatic view render", () => {
     ).toBe(true);
   });
 
+  test("a pass past its ceiling ends while it reads the store, writes nothing and leaves the lock and the pages to the next one", () => {
+    writerStore();
+    runAutoViewPass({ ...VIEW_PORTS, trigger: "dream", boardPage: null });
+    const pass = { ...VIEW_PORTS, trigger: "session-start" } as const;
+    const late = runAutoViewPass({ ...pass, ceilingMs: -1 });
+    expect(late).toEqual({
+      status: "error",
+      error: "the pass ran out of its time while it read the store",
+    });
+    expect(fs.existsSync(view)).toBe(false);
+    const started = Date.now();
+    const next = runAutoViewPass({ ...pass, ceilingMs: 50_000 });
+    expect(next?.status === "rendered" && next.pages.some((p) => p.status === "written")).toBe(
+      true,
+    );
+    expect(Date.now() - started).toBeLessThan(10_000);
+  });
+
   test("a dream or worker pass handed no board page step is refused before anything runs; a session start needs none", () => {
     expect(() => runAutoViewPass({ ...VIEW_PORTS, trigger: "dream" } as never)).toThrow(
       /board page step/u,

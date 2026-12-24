@@ -77,7 +77,7 @@ import {
   replacePage,
   type ReplaceHooks,
 } from "./page-io.ts";
-import { isViewInput } from "./pages.ts";
+import { viewInputs } from "./pages.ts";
 import {
   partitionFor,
   bytesSum,
@@ -111,6 +111,7 @@ export interface BoardFamilyContext {
     readonly board: ViewBoardOperations;
     readonly hooks?: ReplaceHooks;
     readonly shouldStop?: () => boolean;
+    readonly readUntilMs?: number;
   };
   /** The pass's catch-up; the family replaces it after each record it writes. */
   read: ViewCatchUp;
@@ -220,7 +221,7 @@ function keep(ctx: BoardFamilyContext, page: string, text: string, reason: Repla
       : keptAlready(ctx.read, page, sum, nowMs);
   if (known) return;
   ingestVersion(ctx.store, page, text, reason, { kept: true }, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, viewInputs(ctx.options), ctx.options.now);
 }
 
 /** Write one family file when its bytes change, keeping whatever it replaces (D19). */

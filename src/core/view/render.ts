@@ -98,9 +98,9 @@ import { SETTING_VIEW_ABOUT_ME_LIMIT } from "../store/constants.ts";
 import {
   confirmedPreferences,
   historyPages,
-  isViewInput,
   sharedPreferences,
   viewEntries,
+  viewInputs,
   type PageModel,
 } from "./pages.ts";
 import {
@@ -168,6 +168,12 @@ export interface ViewPassOptions extends RecordOptions {
    * refresh waits for its lock only until then.
    */
   readonly deadlineMs?: number;
+  /**
+   * The epoch millisecond, on the pass's clock, past which a read of the
+   * store ends the pass with an error ({@link viewInputs}): for a pass that
+   * must not outlive the render lock.
+   */
+  readonly readUntilMs?: number;
   /**
    * The machine config of the pass's caller, which the pulse board's
    * refresh reads (its page goes to the pass's own folder either way).
@@ -493,7 +499,7 @@ function ingest(
         ? { kept: true, ...(detail !== null ? { refused: detail } : {}) }
         : { read: reviewed.records };
   const done = ingestVersion(ctx.store, page, text, reason, outcome, ctx.options);
-  ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
+  ctx.read = catchUpWhere(ctx.store, viewInputs(ctx.options), ctx.options.now);
   delete ctx.models;
   return {
     records: done.records,
@@ -784,8 +790,7 @@ function recoverIntents(ctx: PageContext, target: string): void {
   // Read again only when a render record was written: the pass's own read
   // (taken under the render lock) already holds everything else, and a
   // second whole-store read cost a large store as much as the first.
-  if (wrote)
-    ctx.read = catchUpWhere(ctx.store, (r) => isViewInput(r, ctx.options.topics), ctx.options.now);
+  if (wrote) ctx.read = catchUpWhere(ctx.store, viewInputs(ctx.options), ctx.options.now);
 }
 
 /** Errors of a page another program holds; the page is rendered on a later pass. */
@@ -970,7 +975,7 @@ export function runViewPass(store: StoreHandle, options: ViewPassOptions): ViewP
     // The catch-up is taken under the lock too: a pass that rendered while
     // this one waited wrote render records a read from before the wait
     // would not know, and its pages would then read as a human edit.
-    const read = catchUpWhere(store, (r) => isViewInput(r, topics), options.now);
+    const read = catchUpWhere(store, viewInputs(options), options.now);
     if (read.unreadable.length > 0) {
       return { status: "incomplete-read", shards: read.unreadable.map((s) => s.path) };
     }

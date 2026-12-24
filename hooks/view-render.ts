@@ -137,6 +137,7 @@ async function runPass(): Promise<void> {
       topics,
       trigger: "session-start",
       budgetMs: view.VIEW_WORKER_BUDGET_MS,
+      ceilingMs,
     });
     if (result !== null && needsAudit(result)) audit("view_render", ...view.autoViewAudit(result));
   } finally {

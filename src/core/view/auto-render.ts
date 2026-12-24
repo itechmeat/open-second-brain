@@ -52,6 +52,12 @@ interface AutoViewPassOptions extends ViewAutoPorts {
   /** Stop between pages once this many milliseconds have passed. */
   readonly budgetMs?: number;
   /**
+   * End a read of the store, and the pass with it, once this many
+   * milliseconds have passed. A pass that has a ceiling passes it here: its
+   * timer cannot fire while the store is read.
+   */
+  readonly ceilingMs?: number;
+  /**
    * Called once the store is known to be in use here, before anything is
    * read: a dream pass opens its `view`
    * progress stage there.
@@ -148,6 +154,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
     steps.collectGarbage();
     const target = host.viewTarget(store.root, options.configPath, vault);
     const budget = options.budgetMs;
+    const ceiling = options.ceilingMs;
     const report = runViewPass(store, {
       target: target?.dir ?? null,
       ...(target !== null ? { targetOrigin: target.origin } : {}),
@@ -162,6 +169,7 @@ function autoViewPass(options: AutoViewOptions): AutoViewResult | null {
       ...(budget !== undefined
         ? { shouldStop: () => now() - started > budget, deadlineMs: started + budget }
         : {}),
+      ...(ceiling !== undefined ? { readUntilMs: started + ceiling } : {}),
     });
     // The board's page, while it exists, at the end of a dream pass or a
     // migration worker's pass, inside what is left of the budget, failing

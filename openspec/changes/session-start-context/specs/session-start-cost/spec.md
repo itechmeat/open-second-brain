@@ -30,6 +30,10 @@ The hook that keeps the human view current SHALL decide at a session start wheth
 - **WHEN** a session starts on the device that writes the view and the last pass is older than an hour
 - **THEN** the hook returns without rendering a page and the pages appear with the bytes a pass in place writes
 
+#### Scenario: The store is too large for one pass
+- **WHEN** the pass is still reading the store at its ceiling
+- **THEN** it ends there, writes no page, lets the view's lock go and is recorded in the hook audit
+
 #### Scenario: Two starts at once
 - **WHEN** two sessions start together and a pass is due
 - **THEN** one pass is started

@@ -188,6 +188,26 @@ export function isViewInput(
   );
 }
 
+/**
+ * What a pass keeps of each record it reads ({@link isViewInput}). Past
+ * `readUntilMs` on the pass's clock the read ends in an error: a read of
+ * the whole store is one synchronous step, which no timer can end.
+ */
+export function viewInputs(options: {
+  readonly topics: Pick<ViewTopicOperations, "isDecisionEvent">;
+  readonly now?: () => number;
+  readonly readUntilMs?: number;
+}): (record: StoreRecord) => boolean {
+  const { topics, readUntilMs: until } = options;
+  const now = options.now ?? Date.now;
+  return (record) => {
+    if (until !== undefined && now() > until) {
+      throw new Error("the pass ran out of its time while it read the store");
+    }
+    return isViewInput(record, topics);
+  };
+}
+
 /** The confirmed and retired statuses of a preference. */
 const CONFIRMED = "confirmed";
 const RETIRED = "retired";

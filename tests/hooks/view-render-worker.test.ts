@@ -156,6 +156,29 @@ describe("the view pass of a session start", () => {
     expect(beside("start")).toHaveLength(1);
   });
 
+  test("a pass still reading the store at its ceiling ends there, and the hook audit says so", async () => {
+    process.env["O2B_TEST_VIEW_CLOCK_STEP_MS"] = "20000";
+    try {
+      await start();
+      await finishPass();
+    } finally {
+      delete process.env["O2B_TEST_VIEW_CLOCK_STEP_MS"];
+    }
+    expect(existsSync(env.view)).toBe(false);
+    const audited = Object.entries(pagesOf(join(env.parent, "state")))
+      .flatMap(([path, text]) => (path.endsWith(".jsonl") ? text.split("\n") : []))
+      .filter((line) => line.includes('"view_render"'))
+      .map((line) => JSON.parse(line) as { ok: boolean; details: Record<string, unknown> });
+    expect(audited).toHaveLength(1);
+    expect(audited[0]).toMatchObject({
+      ok: false,
+      details: {
+        status: "error",
+        error: "the pass ran out of its time while it read the store",
+      },
+    });
+  });
+
   test("the pass ends inside the window after which its lock counts as abandoned", async () => {
     const limits = await openView().auto();
     expect(limits.VIEW_WORKER_BUDGET_MS).toBeLessThan(limits.VIEW_WORKER_CEILING_MS);

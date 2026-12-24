@@ -3,7 +3,9 @@
  * of the hook's script, at its start and at its end, in the file
  * `O2B_TEST_VIEW_PROCESSES` names. A process started with a flag (the pass
  * beside the start) waits for the file `O2B_TEST_VIEW_GO` before it runs,
- * so a test sees what the hook itself left.
+ * so a test sees what the hook itself left. `O2B_TEST_VIEW_CLOCK_STEP_MS`
+ * moves that process's clock on by so much at each look at it, as on a store
+ * whose reading takes long.
  */
 import { appendFileSync, existsSync } from "node:fs";
 
@@ -19,5 +21,11 @@ if (log !== undefined && script >= 0) {
   const deadline = Date.now() + 30_000;
   while (args.length > 0 && go !== undefined && !existsSync(go) && Date.now() < deadline) {
     Bun.sleepSync(10);
+  }
+  const step = Number(process.env["O2B_TEST_VIEW_CLOCK_STEP_MS"] ?? 0);
+  if (args.length > 0 && step > 0) {
+    const real = Date.now;
+    let looks = 0;
+    Date.now = () => real() + step * ++looks;
   }
 }
