@@ -16,6 +16,7 @@ import {
   readMigrationGate,
 } from "../../../src/core/migration-gate.ts";
 import { processDirsEnv } from "../../../src/core/runtime/platform-dirs.ts";
+import { processStartIdentity } from "../../../src/core/runtime/index.ts";
 import { STATE_SURFACE_ID, STATE_SURFACES } from "../../../src/core/state/surfaces.ts";
 import { readAutoRemovalState } from "../../../src/core/store-migration/auto-removal-notice.ts";
 import { runAutoLegacyRemoval } from "../../../src/core/store-migration/auto-removal.ts";
@@ -67,7 +68,7 @@ import {
   standingHost,
   type GivenMachine,
 } from "./fixtures/given-machine.ts";
-import { digestVaultTree } from "../../helpers/vault-digest.ts";
+import { treeSnapshot } from "../../helpers/vault-digest.ts";
 import {
   dropUnparseable,
   makeMigrationBench,
@@ -82,7 +83,7 @@ const NOW = new Date();
 
 let bench: MigrationBench;
 let decoy: string;
-let before: string;
+let before: string[];
 let at: MigrationSite;
 let given: GivenMachine;
 
@@ -92,6 +93,10 @@ let saved: Record<string, string | undefined>;
 
 beforeEach(() => {
   saved = { ...process.env };
+  // On Windows a process reads its own start from PowerShell, which keeps
+  // files of its own below LOCALAPPDATA and may write them after it
+  // answered. Asked here, once per process, it never sees the decoy.
+  processStartIdentity(process.pid);
   bench = makeMigrationBench("o2b-context-");
   dropUnparseable(bench.vault);
 
@@ -128,7 +133,7 @@ beforeEach(() => {
   expect(isStoreOnly({ vault: bench.vault })).toBe(false);
   mkdirSync(join(theirs.deviceStateDir, "index"), { recursive: true });
   writeFileSync(join(theirs.deviceStateDir, "index", "store-root"), theirs.root);
-  before = digestVaultTree(decoy, { mtime: true });
+  before = treeSnapshot(decoy, { mtime: true });
 });
 
 afterEach(() => {
@@ -138,7 +143,7 @@ afterEach(() => {
 });
 
 function expectDecoyUntouched(): void {
-  expect(digestVaultTree(decoy, { mtime: true })).toBe(before);
+  expect(treeSnapshot(decoy, { mtime: true })).toEqual(before);
   expect(readMigrationGate()?.run_id).toBe(DECOY_RUN);
 }
 
@@ -206,7 +211,7 @@ describe("the machine the caller names, not the one of the environment", () => {
     // A gate for this very vault, held on the machine of the environment only.
     rmSync(migrationGatePath());
     holdMigrationGate(bench.vault, DECOY_RUN, null);
-    before = digestVaultTree(decoy, { mtime: true });
+    before = treeSnapshot(decoy, { mtime: true });
     const plan = planStateMigration({
       writerLockHeldAt: SEARCH_READS.isWriterLockHeld,
       vault: bench.vault,
@@ -225,6 +230,6 @@ describe("the machine the caller names, not the one of the environment", () => {
 
 test("a write into the decoy is seen", () => {
   clearSwitchMarker(given.storeRoot, DEVICE);
-  expect(digestVaultTree(decoy, { mtime: true })).not.toBe(before);
+  expect(treeSnapshot(decoy, { mtime: true })).not.toEqual(before);
   rmSync(decoy, { recursive: true, force: true });
 });
