@@ -20,6 +20,7 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../paths.ts";
 import type { DoctorCheck } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import {
   describeStoreSetAside,
   RESTORE_SETTINGS_FIRST,
@@ -30,7 +31,8 @@ import type { DoctorIssue } from "../types.ts";
 
 export const configCheck: DoctorCheck = {
   failSoft: false,
-  run({ vault, configPath, policy }, { issues }) {
+  run(ctx, { issues }) {
+    const { vault, configPath, policy } = ctx;
     // On a store-only machine the settings come from the store, so there
     // is no `_brain.yaml` to miss (design D14 item 3): the folded settings
     // are validated under the store reader's label instead.
@@ -45,8 +47,12 @@ export const configCheck: DoctorCheck = {
     // parse: the declaration could not be honoured, for a stated reason.
     const absence = fromStore ? null : configAbsence(cfgPath);
     // A folder made beside a store: `o2b brain init` would only add files to
-    // it, and the records are in the store.
-    const aside = absence?.code === "config-missing" ? storeSetAside({ vault, configPath }) : null;
+    // it, and the records are in the store. Below local reach the plain finding
+    // stands: that a store holds records may rest on private ones alone.
+    const aside =
+      absence?.code === "config-missing" && !withholdsPrivate(ctx)
+        ? storeSetAside({ vault, configPath })
+        : null;
     if (aside !== null) {
       issues.push({
         severity: "error",

@@ -305,6 +305,48 @@ test("a lost settings file is restored first, and upgrade says a whole sentence"
   );
 });
 
+/** What tells that a store holds records this machine leaves aside. */
+const TOLD = /store-set-aside|holds records/u;
+
+test("a caller below local reach is not told that a store was set aside", async () => {
+  await recordRule("tea");
+  const surfaces = ["brain_doctor", "brain_status", "brain_watchdog", "vault_health"];
+  const asked = async (reach: "local" | "remote") => {
+    const out: string[] = [];
+    for (const name of surfaces) {
+      // oxlint-disable-next-line no-await-in-loop -- one tool at a time
+      if (TOLD.test(await askTool(name, reach))) out.push(name);
+    }
+    return out;
+  };
+  mkdirSync(join(env.vault, "Brain"));
+  expect(await asked("local")).toEqual(surfaces);
+  expect(await asked("remote")).toEqual([]);
+  expect(await askTool("brain_status", "remote")).toContain("`_brain.yaml` is missing");
+});
+
+test("nor where the folder holds only what brain init writes", async () => {
+  await recordRule("tea");
+  mkdirSync(join(env.vault, "Brain"));
+  init(env.vault);
+  expect(await askTool("brain_doctor")).toContain("store-set-aside");
+  expect(await askTool("brain_doctor", "remote")).not.toMatch(TOLD);
+});
+
+test("the watchdog plans no migration before a lost settings file is looked for", async () => {
+  await recordRule("tea");
+  mkdirSync(join(env.vault, "Brain"));
+
+  const result = JSON.parse((await o2b("brain", "watchdog", "--json")).stdout);
+
+  const check = result.report.checks.find((c: { name: string }) => c.name === "brain-config");
+  expect(check.remediation).toBe(
+    "restore Brain/_brain.yaml if this machine keeps its memory in files; otherwise run " +
+      "o2b brain migrate-store",
+  );
+  expect(JSON.stringify(result.remediation_plan)).not.toContain("migrate-store");
+});
+
 test("the connect command names the shell where the two Windows shells differ", () => {
   expect(connectStoreCommand("C:\\My Vault", "win32")).toBe('`o2b init --vault "C:\\My Vault"`');
   expect(connectStoreCommand("C:\\a$b", "win32")).toBe(

@@ -10,18 +10,21 @@
  * one of them makes a clean report mean less than it says.
  */
 
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { existsSync } from "node:fs";
 
 import type { DegradationNotice } from "../../integrity/index.ts";
+import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { listVaultPages } from "../../vault.ts";
 import { verifyLineageLedger } from "../../audit/lineage/verify.ts";
 import { syncConflictOriginalName } from "../ledger-shards.ts";
-import { brainConfigPath, brainDirs } from "../paths.ts";
+import { BRAIN_CONFIG_FILE } from "../path-constants.ts";
+import { brainDirs } from "../paths.ts";
 import { scanStaleLocks } from "../sync-lockfile.ts";
 import { storeSetAside, unmarkedBesideStore } from "../../store/store-only.ts";
 import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
+import { withholdsPrivate } from "./store-check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
 import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
 
@@ -112,12 +115,17 @@ export const lineageLedgerProbe: DoctorCheck = {
  */
 export const vaultMarkerProbe: DoctorCheck = {
   failSoft: true,
-  run({ vault, configPath }, { uncertain }) {
+  run(ctx, { uncertain }) {
+    const { vault, configPath } = ctx;
     const notice = vaultMarkerAbsentNotice(vault);
     if (notice === null) return;
     // A folder without settings beside a store has its own finding, whose
     // command writes the marker too (`config-checks.ts`).
-    if (!existsSync(brainConfigPath(vault)) && storeSetAside({ vault, configPath }) !== null) {
+    if (
+      !withholdsPrivate(ctx) &&
+      !existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE)) &&
+      storeSetAside({ vault, configPath }) !== null
+    ) {
       return;
     }
     const beside = unmarkedBesideStore({ vault, configPath });

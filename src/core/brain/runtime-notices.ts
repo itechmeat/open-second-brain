@@ -41,7 +41,7 @@ import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "../answers/next-step.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
-import { brainConfigPath } from "./paths.ts";
+import { BRAIN_CONFIG_FILE } from "./path-constants.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";
 import {
   AUTO_MIGRATION_LOCK_JUDGE,
@@ -112,6 +112,11 @@ export interface RuntimeNoticeOptions {
   readonly searchOperations: SearchConfigOperations;
   readonly platformDirsEnv: PlatformDirsEnv;
   readonly env?: Record<string, string | undefined>;
+  /**
+   * The caller is below local reach: it is not told that a store holds
+   * records this machine leaves aside, which may rest on private ones alone.
+   */
+  readonly withholdsPrivate?: boolean;
   /**
    * Include the one-time notices: the store migration's success notice,
    * which only a session start shows (and then clears, `active-context.ts`).
@@ -239,9 +244,11 @@ function collectRuntimeNoticesJudged(
       if (absent !== null) {
         // A folder without settings beside a store with records: `o2b brain
         // init` would only fill it, and the migration writes the marker too.
-        const aside = existsSync(brainConfigPath(vault))
-          ? null
-          : storeSetAside({ vault, configPath });
+        const aside =
+          opts.withholdsPrivate === true ||
+          existsSync(join(vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE))
+            ? null
+            : storeSetAside({ vault, configPath });
         const beside = aside === null ? unmarkedBesideStore({ vault, configPath }) : null;
         const detail =
           aside !== null

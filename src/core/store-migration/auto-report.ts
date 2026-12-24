@@ -52,8 +52,8 @@ import {
 import type { GatherPlace, MigrationSite, StatePlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { BRAIN_CONFIG_FILE } from "../brain/path-constants.ts";
-import { brainConfigPath } from "../brain/paths.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** The doctor, the status block and the upgrade plan can afford the exact check. */
@@ -253,7 +253,8 @@ export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigr
     progress: runProgress(g.context.own, at),
     upgradeLock: upgradeLockText(source.vault, at, now),
   });
-  return g.state.switched || existsSync(brainConfigPath(source.vault))
+  // As written: a settings file that is a link out of the vault is there too.
+  return g.state.switched || existsSync(join(source.vault, BRAIN_ROOT_REL, BRAIN_CONFIG_FILE))
     ? answer
     : withoutSettingsFile(answer);
 }
