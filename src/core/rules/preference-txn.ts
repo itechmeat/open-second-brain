@@ -30,7 +30,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { requirePlatformDirsEnv } from "../paths/index.ts";
+import { BRAIN_TOMBSTONE_STATUS, requirePlatformDirsEnv } from "../paths/index.ts";
 
 import { isPrivatePageFile } from "../store/private-page.ts";
 
@@ -453,7 +453,8 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
  *     refused, as a `StaleUpdate` where {@link noRevisionRewind} refuses
  *     them from anyone, else as `RuleHeld`;
  *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
- *     whatever the words;
+ *     whatever the words, and so does a tombstoned one: neither its page nor
+ *     a migrated record says who tombstoned it;
  *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
  *
  * A rule the brain does not hold, holds unconfirmed and not pinned, or
@@ -469,6 +470,14 @@ export function noUntrustedReplace(
     notForgotten(ctx);
     const { existing, input } = ctx;
     const id = `pref-${input.slug}`;
+    // The loader also returns a tombstoned rule, whose status is no trial status.
+    const status: string | null = existing?.status ?? null;
+    if (status === BRAIN_TOMBSTONE_STATUS) {
+      throw new BrainCollisionError(
+        BRAIN_COLLISION_KIND.ruleRetiredByOwner,
+        `${id} is tombstoned (path=${ctx.path})`,
+      );
+    }
     if (existing === null) {
       if (retiredByOwner(ctx.vault, input.slug, configPath)) {
         throw new BrainCollisionError(
