@@ -154,6 +154,8 @@ describe("a call that nothing shows to be the owner's", () => {
       ["brain", "settings", "set", "--json", "brain.repairs.off", "all"],
       ["brain", "settings", "unset", "--vault", folder, "repairs.off"],
       ["brain", "pulse", "name", "o2b", "--", "Shop", OWNER_STATEMENT_FLAG],
+      // A `--` that is the value of a flag ends nothing: the import is a trusted one.
+      ["brain", "bank-import", "x", "--agent", "--", "--trusted-restore"],
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- one run at a time
       const run = await runCli(words, { env });

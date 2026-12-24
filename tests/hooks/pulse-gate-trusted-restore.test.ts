@@ -43,6 +43,8 @@ const REFUSED: ReadonlyArray<string> = [
 const REFUSED_WITH_THE_FLAG_ELSEWHERE: ReadonlyArray<string> = [
   `${IMPORT} bank.json --agent ${TRUST}`,
   `${IMPORT} -- ${TRUST}`,
+  // With `X` unset the `--` is the value, and the flag behind it is one.
+  `${IMPORT} bank.json --agent $X -- ${TRUST}`,
 ];
 
 /** The flag comes of the shell: the hook cannot read it, the program can. */
@@ -128,6 +130,9 @@ describe("the import with the owner's flag", () => {
     [["bank.json", TRUST]],
     [[TRUST, "bank.json"]],
     [["bank.json", "--mode", "merge", TRUST, "--json"]],
+    [["bank.json", "--agent", "--", TRUST]],
+    [["bank.json", "--mode", "--", TRUST]],
+    [["bank.json", "--vault", "--", TRUST]],
   ])("the program finds the owner's command in %j", (args) => {
     expect(ownerVerbIn(["brain", "bank-import", ...args])).toMatchObject({
       name: `brain bank-import ${TRUST}`,
