@@ -23,7 +23,7 @@ import { mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync } from "no
 import { join, resolve } from "node:path";
 
 import { atomicCreateFileSyncExclusive } from "../../../fs-atomic.ts";
-import { REVIEW_LANE, type ReviewLane } from "../../../paths/index.ts";
+import { REVIEW_LANE, isReviewLane, type ReviewLane } from "../../../paths/index.ts";
 import { stripPrivateRegions } from "../../../redactor.ts";
 import { fenceUntrustedContent, neutralizeSingleLine } from "../../../text/index.ts";
 import type { DecisionLedgerRow } from "../../policy/index.ts";
@@ -79,10 +79,13 @@ const OPEN_SUFFIX = ".json";
 /** `<open name>.<time of the claim>.<a random part>.claim` */
 const CLAIM_RE = /^(.+\.json)\.(\d+)\.[0-9a-f-]+\.claim$/;
 
-/** An interest as its file holds it: no target for an entry stored privately. */
+/**
+ * An interest as its file holds it: no target for an entry stored
+ * privately, and the digest of the entry's id, which spells the target out.
+ */
 interface Interest {
   readonly lane: ReviewLane;
-  readonly id: string;
+  readonly entry: string;
   readonly at: string;
   readonly target?: string;
 }
@@ -94,6 +97,8 @@ interface OpenInterest {
 
 interface SettledInterest extends OpenInterest {
   readonly row: SettledRow;
+  /** Earlier open interests of the same id: no verdict on them can come any more. */
+  readonly superseded: ReadonlyArray<string>;
 }
 
 const key = (value: string): string =>
@@ -108,7 +113,7 @@ export function interestFolder(stateRoot: string, vault: string, agent: string):
 export function recordPendingInterest(folder: string, write: StagedWrite): void {
   const interest: Interest = {
     lane: write.lane,
-    id: write.id,
+    entry: key(write.id),
     at: write.at.toISOString(),
     ...(write.private ? {} : { target: write.target }),
   };
@@ -177,7 +182,10 @@ function settledInterests(input: SettledReportInput): SettledInterest[] {
     if (!name.endsWith(OPEN_SUFFIX) && !CLAIM_RE.test(name)) continue;
     const interest = readInterest(path);
     if (interest === null) continue;
-    stagings.set(interest.id, [...(stagings.get(interest.id) ?? []), Date.parse(interest.at)]);
+    stagings.set(interest.entry, [
+      ...(stagings.get(interest.entry) ?? []),
+      Date.parse(interest.at),
+    ]);
     if (name.endsWith(OPEN_SUFFIX)) open.push({ path, interest });
   }
   if (open.length === 0) return [];
@@ -185,20 +193,23 @@ function settledInterests(input: SettledReportInput): SettledInterest[] {
 
   const rows = new Map<string, SettledRow[]>();
   for (const row of input.rows(new Date(open[0]!.interest.at))) {
-    const id = row.correlation_id;
-    if (row.action !== "resolution" || id === undefined || !stagings.has(id)) continue;
-    rows.set(id, [...(rows.get(id) ?? []), row]);
+    if (row.action !== "resolution" || row.correlation_id === undefined) continue;
+    const entry = key(row.correlation_id);
+    if (stagings.has(entry)) rows.set(entry, [...(rows.get(entry) ?? []), row]);
   }
   const settled: SettledInterest[] = [];
+  const waiting = new Map<string, string[]>();
   for (const { path, interest } of open) {
     const from = Date.parse(interest.at);
-    const until = Math.min(...stagings.get(interest.id)!.filter((at) => at > from), Infinity);
-    const row = rows.get(interest.id)?.find(({ ts }) => {
+    const until = Math.min(...stagings.get(interest.entry)!.filter((at) => at > from), Infinity);
+    const row = rows.get(interest.entry)?.find(({ ts }) => {
       const at = Date.parse(ts);
       return at >= from && at < until;
     });
-    if (row !== undefined) settled.push({ path, interest, row });
+    const earlier = waiting.get(interest.entry) ?? [];
+    if (row !== undefined) settled.push({ path, interest, row, superseded: earlier });
     else if (input.now().getTime() - from > INTEREST_MAX_AGE_MS) removed(path);
+    else waiting.set(interest.entry, [...earlier, path]);
   }
   return settled;
 }
@@ -209,8 +220,13 @@ function claimSettledInterest(one: SettledInterest, now: Date): SettledInterest 
   return moved(one.path, path) ? { ...one, path } : null;
 }
 
-/** The report is written: delete the claim, of this start's own name alone. */
+/**
+ * The report is written: delete the claim, of this start's own name alone.
+ * What it superseded goes first: without the later staging beside it, an
+ * earlier one would take this verdict for its own.
+ */
 function finishSettledInterest(claim: SettledInterest): void {
+  for (const path of claim.superseded) removed(path);
   removed(claim.path);
 }
 
@@ -243,7 +259,8 @@ function oneLine(value: string, max: number): string {
 function readInterest(path: string): Interest | null {
   try {
     const read = JSON.parse(readFileSync(path, "utf8")) as Partial<Interest> | null;
-    if (typeof read?.id !== "string" || typeof read.at !== "string") return null;
+    if (typeof read?.entry !== "string" || typeof read.at !== "string") return null;
+    if (!isReviewLane(read.lane)) return null;
     if (Number.isNaN(Date.parse(read.at))) return null;
     if (read.target !== undefined && typeof read.target !== "string") return null;
     return read as Interest;

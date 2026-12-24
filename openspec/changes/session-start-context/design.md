@@ -107,12 +107,12 @@ A host that filters the environment of its tool server has to pass the variable 
 
 ### D7. A report when a staged write settles
 
-`write_approval.report_settled` (environment `OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED`, default off) is the owner's consent. With it on, staging a note or a source page on this device by an agent identity is the registered interest: `stageForReview` takes an optional `onStaged` port, and the entry layer passes the one of the new group `settlement`. Extraction, which stages in bulk, passes none. The port writes one small file under the device-local state, `pending-interest/<vault key>/<agent key>/`, holding the lane, the id, a time taken before the staging and the target, or no target when the entry is stored privately. A failure to write it costs the report, never the staging.
+`write_approval.report_settled` (environment `OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED`, default off) is the owner's consent. With it on, staging a note or a source page on this device by an agent identity is the registered interest: `stageForReview` takes an optional `onStaged` port, and the entry layer passes the one of the new group `settlement`. Extraction, which stages in bulk, passes none. The port writes one small file under the device-local state, `pending-interest/<vault key>/<agent key>/`, holding the lane, a digest of the entry's id, which spells its path out, a time taken before the staging and the target, or no target when the entry is stored privately. A failure to write it costs the report, never the staging.
 
 The resolution row of the decision ledger, which every settling writes last, carries the id of its entry in its existing field `correlation_id`. At the start the hook, with at least one interest file present:
 
 1. puts back a claim older than `SETTLEMENT_CLAIM_MS` = 60 s: the host ends a hook long before;
-2. reads the resolution rows once, from the shards of the month of the oldest open interest and later, and takes for each interest the first row with its id at or after its time and before the next staging of the same id; no row, no word: the interest stays, and is dropped after 90 days;
+2. reads the resolution rows once, from the shards of the month of the oldest open interest and later, and takes for each interest the first row with its id at or after its time and before the next staging of the same id; no row, no word: the interest stays, and is dropped after 90 days, or once a later staging of the same id was reported, whose verdict it would otherwise take for its own;
 3. claims the interest by renaming its file to a name that holds the time and a random part of its own; the loser of the rename reports nothing;
 4. prints `Settled: note "<target>", staged <date>, was rejected: <reason>`, at most three lines and a count of the rest, which stay registered;
 5. deletes the claim once the text is written to standard output.

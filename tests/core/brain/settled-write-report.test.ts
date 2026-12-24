@@ -4,7 +4,7 @@
  * many a start reports, and when an interest ends.
  */
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -59,8 +59,11 @@ describe("the report of settled writes", () => {
     const first = stagedWrite();
     settlement.recordPendingInterest(here, first);
     settlement.recordPendingInterest(here, stagedWrite({ at: new Date(STAGED_AT + 2 * HOUR) }));
-    expect(lines(wholeStart(here, [settledRow(first.id, 180)], STAGED_AT + DAY))).toHaveLength(1);
-    expect(interestFiles(here)).toHaveLength(1);
+    const rows = [settledRow(first.id, 180)];
+    expect(lines(wholeStart(here, rows, STAGED_AT + DAY))).toHaveLength(1);
+    // Nor at a later start, when the next staging is no longer beside it.
+    expect(wholeStart(here, rows, STAGED_AT + DAY + HOUR)).toBeNull();
+    expect(interestFiles(here)).toEqual([]);
   });
 
   test("a start reports three, oldest first, and counts the rest, which the next one reports", () => {
@@ -136,10 +139,25 @@ describe("the report of settled writes", () => {
   test("a file that is no interest is left alone and hides nothing", () => {
     const here = folder();
     settlement.recordPendingInterest(here, stagedWrite());
-    writeFileSync(join(here, "torn.json"), '{"id": "note-2026');
-    writeFileSync(join(here, "other.json"), '{"id": "x", "at": "2026-06-10", "target": 5}');
+    const good = JSON.parse(readFileSync(interestFiles(here)[0]!, "utf8")) as object;
+    writeFileSync(join(here, "torn.json"), '{"lane": "notes", "entry": "note-2026');
+    writeFileSync(join(here, "target.json"), JSON.stringify({ ...good, target: 5 }));
+    writeFileSync(join(here, "lane.json"), JSON.stringify({ ...good, lane: "elsewhere" }));
+    writeFileSync(join(here, "time.json"), JSON.stringify({ ...good, at: "no time" }));
     const text = wholeStart(here, [settledRow(stagedWrite().id, 60)], STAGED_AT + DAY);
     expect(lines(text)).toHaveLength(1);
-    expect(interestFiles(here)).toHaveLength(2);
+    expect(interestFiles(here)).toHaveLength(4);
+  });
+
+  test("the file of a private entry names neither its path nor its id, and its verdict is found", () => {
+    const here = folder();
+    const write = stagedWrite({ private: true });
+    settlement.recordPendingInterest(here, write);
+    const kept = readFileSync(interestFiles(here)[0]!, "utf8");
+    expect(kept).not.toContain("Plan");
+    expect(kept).not.toContain(write.id);
+    expect(lines(wholeStart(here, [settledRow(write.id, 60)], STAGED_AT + DAY))).toEqual([
+      "Settled: a private note, staged 2026-06-10, was applied.",
+    ]);
   });
 });
