@@ -77,11 +77,15 @@ function callerCwd() {
   const connection = storage.getStore();
   return connection === undefined ? realCwd() : connection.cwd;
 }
-var storage, realEnv, realCwd, SHARED_SESSION_ONLY_ENV;
+function readerRequestRuns() {
+  return readerRequest.getStore() === true;
+}
+var storage, realEnv, realCwd, readerRequest, SHARED_SESSION_ONLY_ENV;
 var init_connection_context = __esm(() => {
   storage = new AsyncLocalStorage;
   realEnv = process.env;
   realCwd = process.cwd.bind(process);
+  readerRequest = new AsyncLocalStorage;
   SHARED_SESSION_ONLY_ENV = Object.freeze([
     "OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE",
     "OPEN_SECOND_BRAIN_SESSION_ID",
@@ -4665,6 +4669,8 @@ function resolveDeviceId(configPath) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    return "";
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4719,6 +4725,8 @@ function resolveInstallationSecret(configPath, secretsVault, protectToOwner) {
   const existing = read();
   if (existing !== null)
     return existing;
+  if (readerRequestRuns())
+    throw new InstallationSecretAbsentError;
   const dir = dirname6(resolved);
   ensureConfigDirectory(resolved);
   let release;
@@ -4767,7 +4775,7 @@ function resolveStoreDualWrite(configPath) {
 function resolvePartnerCodegraphDisabled(configPath) {
   return resolveConfigFlag(PARTNER_CODEGRAPH_DISABLED_ENV, PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY, configPath);
 }
-var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
+var namedSecretResolver, CONFIG_VALUE_REJECTED_CHARS, VIEW_TARGET_HOST, INSTALLATION_SECRET_CONFIG_KEY = "installation_secret", INSTALLATION_SECRET_ENV_KEY = "O2B_INSTALLATION_SECRET", INSTALLATION_SECRET_RE, InstallationSecretAbsentError, VAULT_STORE_REF_PREFIX = "vault://", VAULT_STORE_REF_HEX_LEN = 32, AUTO_STORE_MIGRATION_ON_VALUES, AUTO_STORE_MIGRATION_OFF_VALUES, quoteCheckWarnedUnknownKeys, PARTNER_CODEGRAPH_DISABLED_ENV = "OPEN_SECOND_BRAIN_PARTNER_CODEGRAPH_DISABLED", PARTNER_CODEGRAPH_DISABLED_CONFIG_KEY = "partner_codegraph_disabled", PULSE_COMMAND_TIMEOUT_MS, PULSE_COMMAND_WINDOW_MS, PULSE_WATCH_INTERVAL_S, MCP_SHARED_IDLE_EXIT_S;
 var init_config = __esm(() => {
   init_connection_context();
   init_fs_atomic();
@@ -4795,6 +4803,12 @@ var init_config = __esm(() => {
     resolveViewTargetDir: (storeRoot, configPath, vault) => resolveViewTargetDir(storeRoot, configPath, vault)
   });
   INSTALLATION_SECRET_RE = /^[0-9a-f]{32}$/;
+  InstallationSecretAbsentError = class InstallationSecretAbsentError extends Error {
+    constructor() {
+      super("the device-local config holds no installation secret");
+      this.name = "InstallationSecretAbsentError";
+    }
+  };
   AUTO_STORE_MIGRATION_ON_VALUES = Object.freeze([
     "true",
     "1",
@@ -19321,11 +19335,15 @@ var CONFIG_UNREADABLE_REASON = "the device-local config could not be read, so th
 var SECRET_STORE_LOCKED_REASON = "the vault's credential store is locked, so the installation secret " + "reference cannot be resolved; set OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE " + "for the server process, pass --passphrase-from-env or the passphrase on " + "stdin to any key-bearing verb, or run `o2b brain secret unwrap` to " + "return the store to its raw state";
 var SECRET_STORE_KEYFILE_MISSING_REASON = "the vault's credential store is missing its keyfile, so the installation " + "secret reference cannot be resolved; restore the keyfile and retry";
 var SECRET_REFERENCE_UNRESOLVED_REASON = "the installation secret is a $secret: reference the vault's credential " + "store cannot resolve; inspect the device config and the store with " + "`o2b secrets list`";
+var INSTALLATION_SECRET_ABSENT_REASON = "this machine has no installation secret yet and a request that may only " + "read does not create one, so this reference cannot be resolved; it " + "resolves after a call that may write asks for it, such as " + "second_brain_status with a token that may write";
 function hostPathReference(path, source) {
   const configPath = source.configPath ?? undefined;
   try {
     return resolveExposeHostPaths(configPath) ? path : vaultStoreReference(path, configPath, source.protectToOwner);
   } catch (err) {
+    if (err instanceof InstallationSecretAbsentError) {
+      return { error: INSTALLATION_SECRET_ABSENT_REASON };
+    }
     if (err instanceof ConfigReadError)
       return { error: CONFIG_UNREADABLE_REASON };
     if (err instanceof SecretStoreLockedError)
