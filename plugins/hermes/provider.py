@@ -13,6 +13,7 @@ and the optional readback hook ``get_status_config`` are added alongside.
 from __future__ import annotations
 
 import atexit
+import hashlib
 import json
 import logging
 import os
@@ -33,10 +34,10 @@ from .bridge import (
     BrainBridge,
     BridgeBusyError,
     BridgeError,
-    HttpBrainBridge,
     McpBrainBridge,
     resolve_request_timeout,
 )
+from .http_bridge import BridgeUnavailableError, HttpBrainBridge, describe_url
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +63,14 @@ MEMORY_TOOLS: tuple[str, ...] = (
     # the task board (capture works on hosts without hooks)
     "brain_board",
 )
+
+# Curated writers with an optional ``agent`` argument, which a server fills with
+# its own configured name. A local child runs under the profile's name, so the
+# default is right there; a shared server is told the name instead.
+_AGENT_ARGUMENT_TOOLS = frozenset(
+    {"brain_feedback", "brain_apply_evidence", "brain_note", "brain_board"}
+)
+
 
 class _ConfigField(NamedTuple):
     """One config field the setup wizard collects and this provider persists."""
@@ -194,12 +203,12 @@ def _bounded_prefetch_query(query: str) -> str:
 # The trailing tuple is the identity the child runs under on a multiplexed
 # gateway (agent name, timezone, config path, request deadline); it is empty
 # without multiplexing, where those are constant for the whole process.
-# A bridge identity: what it runs, where, and with which environment. The
-# trailing ``str`` carries the remote MCP URL the factory was asked for
-# (empty for a local spawn), so gateways pointing at different brain
-# servers never share one bridge object.
-_SharedBridgeKey = tuple[str | None, str | None, tuple[str, ...], str | None, tuple[Any, ...], str]
-_SHARED_BRIDGES: dict[_SharedBridgeKey, BrainBridge] = {}
+_SharedBridgeKey = tuple[str | None, str | None, tuple[str, ...], str | None, tuple[Any, ...]]
+# A shared server is keyed by its address, a digest of the credential and the
+# deadline: profiles that present different credentials write under different
+# names, so they must not share one bridge.
+_RemoteBridgeKey = tuple[str, str, bool, float | None]
+_SHARED_BRIDGES: dict[_SharedBridgeKey | _RemoteBridgeKey, BrainBridge] = {}
 _SHARED_BRIDGES_LOCK = threading.RLock()
 
 
@@ -209,7 +218,6 @@ def _shared_bridge_key(
     command: tuple[str, ...],
     env: Mapping[str, str] | None = None,
     identity: tuple[Any, ...] = (),
-    mcp_url: str = "",
 ) -> _SharedBridgeKey:
     """Identity of a bridge: what it runs, where, and the ``PATH`` it runs with.
 
@@ -228,7 +236,6 @@ def _shared_bridge_key(
         tuple(command),
         None if env is None else env.get("PATH"),
         tuple(identity),
-        mcp_url,
     )
 
 
@@ -246,27 +253,33 @@ def _get_shared_bridge(
     ``timeout`` is passed to the bridge only when given (a multiplexed
     gateway); otherwise the bridge reads its deadline at start, as before.
     """
-    mcp_url = os.environ.get("OPEN_SECOND_BRAIN_MCP_URL", "").strip()
-    key = _shared_bridge_key(vault, repo_root, command, env, identity, mcp_url)
+    key = _shared_bridge_key(vault, repo_root, command, env, identity)
     with _SHARED_BRIDGES_LOCK:
         bridge = _SHARED_BRIDGES.get(key)
         if bridge is None:
             extra: dict[str, Any] = {} if timeout is None else {"timeout": timeout}
-            if mcp_url:
-                api_key = (
-                    os.environ.get("OPEN_SECOND_BRAIN_MCP_API_KEY", "").strip()
-                    or os.environ.get("O2B_MCP_KEY", "").strip()
-                    or None
-                )
-                bridge = HttpBrainBridge(url=mcp_url, api_key=api_key, **extra)
-            else:
-                bridge = McpBrainBridge(
-                    vault=vault,
-                    repo_root=repo_root,
-                    command=command,
-                    env=env,
-                    **extra,
-                )
+            bridge = McpBrainBridge(
+                vault=vault,
+                repo_root=repo_root,
+                command=command,
+                env=env,
+                **extra,
+            )
+            _SHARED_BRIDGES[key] = bridge
+        return bridge
+
+
+def _get_remote_bridge(
+    server: config.RemoteServer, timeout: float | None = None
+) -> BrainBridge:
+    """Return the one bridge to this server under this credential."""
+    credential = (server.api_key or "").encode("utf-8", "surrogatepass")
+    digest = hashlib.sha256(credential).hexdigest()
+    key = (server.url, digest, server.allow_insecure_http, timeout)
+    with _SHARED_BRIDGES_LOCK:
+        bridge = _SHARED_BRIDGES.get(key)
+        if bridge is None:
+            bridge = HttpBrainBridge(**server._asdict(), timeout=timeout)
             _SHARED_BRIDGES[key] = bridge
         return bridge
 
@@ -413,6 +426,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         self._bridge: BrainBridge | None = None
         self._bridge_shared = False
         self._bridge_start_error: Exception | None = None
+        # The agent name writes on a shared server carry; None with a local
+        # child, which has the name already, or when none is configured.
+        self._remote_agent: str | None = None
         self._hermes_home: str | None = None
         self._session_id: str = ""
         self._buffer: list[tuple[str, str]] = []
@@ -431,7 +447,8 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         return self.PROVIDER_NAME
 
     def is_available(self) -> bool:
-        """Activation eligibility without network calls: a vault is configured.
+        """Activation eligibility without network calls: a vault is configured,
+        or a shared server that holds one is.
 
         A present-but-unreadable config is NOT answered here. The host renders
         this boolean as a setup badge, and ``False`` on that badge means "you
@@ -444,7 +461,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         carrying its own remedy instead of vanishing into a wrong badge.
         """
         try:
-            return config.resolve_vault() is not None
+            return config.remote_server() is not None or config.resolve_vault() is not None
         except config.ConfigReadError as exc:
             logger.error("%s: cannot determine availability: %s", self.PROVIDER_NAME, exc)
             raise
@@ -474,6 +491,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         old_bridge_shared = self._bridge_shared
         self._bridge = None
         self._bridge_shared = False
+        self._remote_agent = None
         if old_bridge is not None and not old_bridge_shared:
             # Re-initialization (a new session on a reused instance) must not
             # leak an injected/test bridge's subprocess. Gateway bridges are
@@ -484,8 +502,21 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 logger.warning(
                     "%s: could not stop the previous bridge", self.PROVIDER_NAME, exc_info=True
                 )
+        remote = None if self._bridge_override is not None else config.remote_server()
         if self._bridge_override is not None:
             self._bridge = self._bridge_override
+        elif remote is not None:
+            # The server holds the vault, so none is resolved here and no
+            # runtime is looked for. An address that cannot be used is a start
+            # failure below, never a reason to start a local child instead.
+            timeout = None
+            if config.is_multiplexed():
+                deadline = resolve_request_timeout()
+                timeout = 0.0 if deadline is None else deadline
+            agent = config.resolve_agent_name()
+            self._remote_agent = None if agent == config.DEFAULT_AGENT else agent
+            self._bridge = _get_remote_bridge(remote, timeout)
+            self._bridge_shared = True
         else:
             vault = config.resolve_vault()
             repo_root = self._repo_root()
@@ -515,6 +546,18 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         try:
             assert self._bridge is not None
             self._bridge.start()
+            if remote is not None:
+                self._warn_missing_tools(self._bridge.list_tools())
+        except BridgeUnavailableError as exc:
+            # A shared server comes and goes without this gateway. Recording
+            # this as a start failure would refuse every memory tool call of
+            # the session, also once the server is back.
+            logger.warning(
+                "%s: no memory until the shared server answers; each memory call tries "
+                "it again: %s",
+                self.PROVIDER_NAME,
+                exc,
+            )
         except BridgeBusyError:
             # Another session held the bridge while its child was starting.
             # That says nothing about whether the child can start, and a
@@ -531,6 +574,18 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
                 "memory tool calls will be refused until it does",
                 self.PROVIDER_NAME,
                 exc_info=True,
+            )
+
+    def _warn_missing_tools(self, tools: list[dict[str, Any]]) -> None:
+        """Name the curated tools a shared server does not offer."""
+        offered = {tool.get("name") for tool in tools}
+        missing = [name for name in MEMORY_TOOLS if name not in offered]
+        if missing:
+            logger.warning(
+                "%s: the shared server does not offer %s; start it without a narrowed "
+                "tool scope and with a release that matches this plugin",
+                self.PROVIDER_NAME,
+                ", ".join(missing),
             )
 
     @staticmethod
@@ -719,6 +774,9 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             forward_args.setdefault("host", _PREFETCH_RECEIPT_HOST)
             if self._session_id:
                 forward_args.setdefault("session_id", self._session_id)
+        if self._remote_agent is not None and tool_name in _AGENT_ARGUMENT_TOOLS:
+            if not forward_args.get("agent"):
+                forward_args["agent"] = self._remote_agent
         return self._as_tool_content(self._bridge.call_tool(tool_name, forward_args))
 
     def get_config_schema(self) -> list[dict[str, Any]]:
@@ -732,11 +790,13 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         force rather than asking for it again.
         """
         current = _resolved_config_values()
+        # A shared server holds the vault, so none has to be named here.
+        remote = self._remote_server_or_none() is not None
         return [
             {
                 "key": field.key,
                 "description": field.description,
-                "required": field.required,
+                "required": field.required and not remote,
                 "default": current.get(field.key, ""),
             }
             for field in _CONFIG_FIELDS
@@ -755,6 +815,11 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         """
         del provider_config  # the host's own store holds nothing for us
         status: dict[str, Any] = dict(_resolved_config_values())
+        remote = self._remote_server_or_none()
+        if remote is not None:
+            # The vault configured here is not the one memory goes to.
+            status.pop("vault", None)
+            status["server"] = describe_url(remote.url)
         try:
             status["config_file"] = str(config.config_path())
         except config.ConfigReadError:
@@ -763,6 +828,14 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             # unreadable value rather than failing the status call.
             pass
         return status
+
+    @staticmethod
+    def _remote_server_or_none() -> config.RemoteServer | None:
+        """``config.remote_server`` for the readback hooks, which never raise."""
+        try:
+            return config.remote_server()
+        except config.ConfigReadError:
+            return None
 
     def save_config(self, values: dict[str, Any], hermes_home: str) -> None:
         """Persist non-secret config to the canonical Open Second Brain config.
@@ -1076,7 +1149,12 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         except Exception as exc:  # noqa: BLE001 - lifecycle hooks must not raise into Hermes
             if busy_raises and isinstance(exc, BridgeBusyError):
                 raise
-            logger.warning("%s: %s failed; degrading to no recall", self.PROVIDER_NAME, name)
+            if isinstance(exc, BridgeUnavailableError):
+                logger.warning(
+                    "%s: %s failed; degrading to no recall: %s", self.PROVIDER_NAME, name, exc
+                )
+            else:
+                logger.warning("%s: %s failed; degrading to no recall", self.PROVIDER_NAME, name)
             return None
 
     @staticmethod
@@ -1205,7 +1283,7 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
             self._buffer[:0] = turns
             self._kept_interrupted = self._kept_interrupted or interrupted
         logger.warning(
-            "%s: the memory bridge stayed busy; %d captured %s kept for the next flush",
+            "%s: the memory bridge stayed busy or out of reach; %d captured %s kept for the next flush",
             self.PROVIDER_NAME,
             len(turns),
             "turn is" if len(turns) == 1 else "turns are",

@@ -1,0 +1,536 @@
+"""``HttpBrainBridge`` against servers that misbehave, and what it keeps private."""
+
+from __future__ import annotations
+
+import faulthandler
+import json
+import logging
+import os
+import re
+import socket
+import ssl
+import sys
+import threading
+import time
+import traceback
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+for entry in (str(ROOT), str(Path(__file__).resolve().parent)):
+    if entry not in sys.path:
+        sys.path.insert(0, entry)
+
+from http_standin import StandIn, http, result, send_json, send_raw, send_sse  # noqa: E402
+
+from plugins.hermes import http_bridge  # noqa: E402
+from plugins.hermes.bridge import (  # noqa: E402
+    BridgeBusyError,
+    BridgeError,
+    BridgeTimeoutError,
+    BridgeTransportError,
+)
+from plugins.hermes.http_bridge import (  # noqa: E402
+    BridgeUnavailableError,
+    HttpBrainBridge,
+    describe_url,
+)
+
+KEY = "sample-credential-0123456789"
+LOGGER = "plugins.hermes.http_bridge"
+TEST_TIMEOUT_SECONDS = 60
+#: The request deadline of the tests with a server that hangs, and how long
+#: such a call may take at most on a loaded runner.
+DEADLINE = 1.0
+PROMPT = 8.0
+
+
+class _HttpTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        faulthandler.dump_traceback_later(TEST_TIMEOUT_SECONDS, exit=True)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
+        environment = mock.patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        for name in ("OPEN_SECOND_BRAIN_MCP_TIMEOUT", "OPEN_SECOND_BRAIN_MCP_LOCK_WAIT"):
+            os.environ.pop(name, None)
+        self.server = StandIn()
+        self.addCleanup(self.server.close)
+
+    def bridge(self, *, timeout: float | None = 20.0, key: str | None = KEY) -> HttpBrainBridge:
+        return HttpBrainBridge(url=self.server.url, api_key=key, timeout=timeout)
+
+    def text_of(self, exc: BaseException) -> str:
+        """Everything a log with a traceback would show of ``exc``."""
+        return "".join(traceback.format_exception(exc))
+
+
+class DeadlineTests(_HttpTestCase):
+    def test_a_server_that_never_answers_costs_one_deadline_and_one_request(self):
+        self.server.on("tools/call", self.server.hang)
+        bridge = self.bridge(timeout=DEADLINE)
+        bridge.start()
+        began = time.monotonic()
+        with self.assertRaises(BridgeTimeoutError) as caught:
+            bridge.call_tool("brain_note", {"text": "x"})
+        self.assertLess(time.monotonic() - began, PROMPT)
+        self.assertIn("may have been carried out", str(caught.exception))
+        self.assertEqual(len(self.server.calls("tools/call")), 1)
+
+    def test_a_server_that_sends_a_byte_now_and_then_is_left_at_the_deadline(self):
+        def drip(conn, _request):
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n")
+            while not self.server.closing.wait(0.1):
+                conn.sendall(b" ")
+
+        self.server.on("tools/call", drip)
+        bridge = self.bridge(timeout=DEADLINE)
+        bridge.start()
+        began = time.monotonic()
+        with self.assertRaises(BridgeTimeoutError):
+            bridge.call_tool("brain_note", {"text": "x"})
+        self.assertLess(time.monotonic() - began, PROMPT)
+
+    def test_headers_that_drip_are_left_at_the_deadline_and_the_worker_ends(self):
+        def drip(conn, _request):
+            conn.sendall(b"HTTP/1.1 200 OK\r\nX-Slow: ")
+            while not self.server.closing.wait(0.1):
+                conn.sendall(b"a")
+
+        self.server.on("tools/call", drip)
+        bridge = self.bridge(timeout=DEADLINE)
+        bridge.start()
+        with self.assertRaises(BridgeTimeoutError):
+            bridge.call_tool("brain_note", {"text": "x"})
+        until = time.monotonic() + PROMPT
+        while time.monotonic() < until:
+            if not [t for t in threading.enumerate() if t.name == "o2b-mcp-http"]:
+                return
+            time.sleep(0.05)
+        self.fail("the worker of an abandoned request still reads")
+
+    def test_a_call_given_up_while_it_connects_is_never_sent(self):
+        bridge = self.bridge(timeout=DEADLINE)
+        bridge.start()
+        connect = http_bridge.http.client.HTTPConnection.connect
+        given_up = threading.Event()
+
+        def slow(conn):
+            given_up.wait(PROMPT)
+            connect(conn)
+
+        with mock.patch.object(http_bridge.http.client.HTTPConnection, "connect", slow):
+            with self.assertRaises(BridgeTimeoutError):
+                bridge.call_tool("brain_note", {"text": "x"})
+            given_up.set()
+            for thread in threading.enumerate():
+                if thread.name == "o2b-mcp-http":
+                    thread.join(PROMPT)
+        self.assertEqual(self.server.calls("tools/call"), [])
+
+    def test_a_deadline_of_zero_waits_without_a_limit(self):
+        # What a multiplexed gateway passes for a disabled timeout.
+        bridge = self.bridge(timeout=0.0)
+        self.assertEqual(bridge.call_tool("brain_note", {})["content"][0]["text"], "ok")
+
+    def test_a_hung_call_holds_up_no_other_session(self):
+        hung = threading.Event()
+
+        def reply(conn, request):
+            if request.body["params"]["name"] == "brain_search":
+                hung.set()
+                self.server.hang(conn, request)
+            else:
+                send_json({"content": []})(conn, request)
+
+        self.server.on("tools/call", reply)
+        bridge = self.bridge(timeout=20.0)
+        bridge.start()
+
+        def stuck():
+            try:
+                bridge.call_tool("brain_search", {})
+            except BridgeError:
+                pass
+
+        thread = threading.Thread(target=stuck, daemon=True)
+        thread.start()
+        self.assertTrue(hung.wait(PROMPT))
+        began = time.monotonic()
+        bridge.call_tool("brain_note", {})
+        bridge.stop()
+        self.assertLess(time.monotonic() - began, PROMPT)
+        self.server.close()
+        thread.join(PROMPT)
+        self.assertFalse(thread.is_alive())
+
+    def test_sessions_queued_behind_a_dead_handshake_leave_together(self):
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=DEADLINE)
+        errors: list[BaseException] = []
+
+        def open_session():
+            try:
+                bridge.start()
+            except BridgeError as exc:
+                errors.append(exc)
+
+        threads = [threading.Thread(target=open_session, daemon=True) for _ in range(8)]
+        began = time.monotonic()
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        self.assertLess(time.monotonic() - began, 5 * DEADLINE)
+        self.assertEqual(len(errors), 8)
+        for exc in errors:
+            self.assertIsInstance(exc, BridgeUnavailableError)
+
+    def test_a_session_waits_for_a_handshake_no_longer_than_the_lock_wait(self):
+        os.environ["OPEN_SECOND_BRAIN_MCP_LOCK_WAIT"] = "0.3"
+        self.server.on("initialize", self.server.hang)
+        bridge = self.bridge(timeout=6.0)
+        first = threading.Thread(
+            target=lambda: self.assertRaises(BridgeError, bridge.start), daemon=True
+        )
+        first.start()
+        until = time.monotonic() + PROMPT
+        while not self.server.calls("initialize") and time.monotonic() < until:
+            time.sleep(0.02)
+        with self.assertRaises(BridgeBusyError) as caught:
+            bridge.start()
+        self.assertIn("0.3s", str(caught.exception))
+        self.server.close()
+        first.join(PROMPT)
+
+
+class AnswerTests(_HttpTestCase):
+    def test_an_answer_past_the_limit_is_not_read_to_its_end(self):
+        self.server.on("tools/call", send_json({"text": "x" * 200_000}))
+        bridge = self.bridge()
+        bridge.start()
+        with mock.patch.object(http_bridge, "MAX_RESPONSE_BYTES", 100_000):
+            with self.assertRaisesRegex(BridgeTransportError, "more than 100000 bytes"):
+                bridge.call_tool("brain_search", {})
+
+    def test_an_answer_may_come_after_other_events_and_the_stream_may_stay_open(self):
+        def reply(conn, request):
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\n\r\n")
+            conn.sendall(b": hello\n\nevent: message\ndata: {\"method\":\"notifications/x\"}\n\n")
+            conn.sendall(b"data: {\"id\":%d,\"method\":\"ping\"}\n\n" % request.body["id"])
+            conn.sendall(b"data: " + result(request, {"n": 1}) + b"\n\n")
+            self.server.hang(conn, request)
+
+        self.server.on("tools/call", reply)
+        began = time.monotonic()
+        self.assertEqual(self.bridge(timeout=30.0).call_tool("brain_search", {}), {"n": 1})
+        self.assertLess(time.monotonic() - began, PROMPT)
+
+    def test_every_line_end_and_any_split_of_the_bytes_gives_the_same_answer(self):
+        value = {"text": "caf\u00e9 \u2028 \u0085 \u000b end"}
+        raw = json.dumps({"id": 1, "result": value}, ensure_ascii=False)
+        cut = raw.index(",") + 1
+        for end in ("\n", "\r\n", "\r"):
+            body = f"event: message{end}data: {raw[:cut]}{end}data:{raw[cut:]}{end}{end}"
+            data = body.encode("utf-8")
+            for size in (1, 2, 7, len(data)):
+                with self.subTest(end=end, size=size):
+                    pieces = (data[i : i + size] for i in range(0, len(data), size))
+                    events = list(http_bridge._sse_data(pieces))
+                    self.assertEqual(len(events), 1)
+                    self.assertEqual(json.loads(events[0])["result"], value)
+
+    def test_a_unicode_line_separator_in_an_answer_does_not_cut_it(self):
+        # JSON.stringify leaves U+2028 and U+0085 as they are.
+        value = {"text": "one\u2028two\u0085three"}
+        self.server.on(
+            "tools/call",
+            send_sse(
+                lambda r: b"event: message\ndata: "
+                + json.dumps({"id": r.body["id"], "result": value}, ensure_ascii=False).encode()
+                + b"\n\n"
+            ),
+        )
+        self.assertEqual(self.bridge().call_tool("brain_search", {}), value)
+
+    def test_an_answer_to_another_request_is_not_taken(self):
+        self.server.on("tools/call", send_raw(http("200 OK", b'{"id":999,"result":{"n":1}}')))
+        with self.assertRaisesRegex(BridgeTransportError, "no usable answer"):
+            self.bridge().call_tool("brain_search", {})
+
+    def test_an_error_without_an_id_is_reported_in_the_words_of_the_server(self):
+        # What the server says to a request it could not read.
+        body = b'data: {"id":null,"error":{"code":-32600,"message":"request body too large"}}\n\n'
+        self.server.on("tools/call", send_sse(lambda _r: body))
+        with self.assertRaisesRegex(BridgeError, "request body too large") as caught:
+            self.bridge().call_tool("brain_search", {})
+        self.assertNotIsInstance(caught.exception, BridgeTransportError)
+
+    def test_a_json_rpc_error_keeps_its_code(self):
+        body = b'{"id":%d,"error":{"message":"bad","data":{"code":"unknown_argument"}}}'
+        self.server.on(
+            "tools/call",
+            lambda conn, r: conn.sendall(http("200 OK", body % r.body["id"])),
+        )
+        with self.assertRaises(BridgeError) as caught:
+            self.bridge().call_tool("brain_search", {})
+        self.assertEqual(caught.exception.code, "unknown_argument")
+
+    def test_a_request_the_server_would_not_read_is_not_sent(self):
+        bridge = self.bridge()
+        bridge.start()
+        with self.assertRaisesRegex(BridgeTransportError, "nothing was sent"):
+            bridge.call_tool("brain_note", {"text": "x" * http_bridge.MAX_REQUEST_BYTES})
+        self.assertEqual(self.server.calls("tools/call"), [])
+
+    def test_text_travels_as_utf8_and_a_lone_surrogate_does_not_stop_it(self):
+        bridge = self.bridge()
+        bridge.call_tool("brain_note", {"text": "d\u00e9j\u00e0 vu"})
+        self.assertIn("d\u00e9j\u00e0 vu".encode(), self.server.requests[-1].raw)
+        bridge.call_tool("brain_note", {"text": "\udc80"})
+        self.assertEqual(self.server.requests[-1].body["params"]["arguments"]["text"], "\udc80")
+
+    def test_the_limits_match_the_server(self):
+        source = (ROOT / "src" / "core" / "serving" / "http.ts").read_text(encoding="utf-8")
+        self.assertIn("const MAX_BODY_BYTES = 1024 * 1024;", source)
+        self.assertEqual(http_bridge.MAX_REQUEST_BYTES, 1024 * 1024)
+        self.assertIn(f"Service Unavailable: {http_bridge.DRAIN_MARKER}", source)
+
+
+class SentOnceTests(_HttpTestCase):
+    def test_a_connection_lost_after_the_request_is_not_tried_again(self):
+        self.server.on("tools/call", lambda _conn, _request: None)
+        bridge = self.bridge()
+        with self.assertRaisesRegex(BridgeTransportError, "may have been carried out") as caught:
+            bridge.call_tool("brain_note", {"text": "x"})
+        self.assertNotIsInstance(caught.exception, BridgeBusyError)
+        self.assertEqual(len(self.server.calls("tools/call")), 1)
+
+    def test_a_server_error_is_not_tried_again(self):
+        for status in ("500 Internal Server Error", "502 Bad Gateway", "503 Service Unavailable"):
+            with self.subTest(status=status):
+                self.server.requests.clear()
+                self.server.on("tools/call", send_raw(http(status, b"upstream")))
+                with self.assertRaises(BridgeTransportError) as caught:
+                    self.bridge().call_tool("brain_note", {"text": "x"})
+                self.assertNotIsInstance(caught.exception, BridgeBusyError)
+                self.assertEqual(len(self.server.calls("tools/call")), 1)
+
+    def test_a_server_that_shuts_down_says_that_nothing_was_done(self):
+        body = f"Service Unavailable: {http_bridge.DRAIN_MARKER}\n".encode()
+        self.server.on("tools/call", send_raw(http("503 Service Unavailable", body)))
+        with self.assertRaises(BridgeUnavailableError):
+            self.bridge().call_tool("brain_note", {"text": "x"})
+
+    def test_a_server_that_comes_back_is_used_again_with_a_new_handshake(self):
+        bridge = self.bridge()
+        bridge.call_tool("brain_note", {})
+        self.server.on("tools/call", lambda _conn, _request: None)
+        with self.assertRaises(BridgeTransportError):
+            bridge.call_tool("brain_note", {})
+        self.server.on("tools/call", send_json({"n": 2}))
+        self.server.on("tools/list", send_json({"tools": [{"name": "brain_board"}]}))
+        self.assertEqual(bridge.call_tool("brain_note", {}), {"n": 2})
+        self.assertEqual([t["name"] for t in bridge.list_tools()], ["brain_board"])
+
+
+class SessionTests(_HttpTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.known = "first"
+        self.server.on(
+            "initialize",
+            lambda conn, r: send_json({"protocolVersion": "2025-06-18"}, {"Mcp-Session-Id": self.known})(
+                conn, r
+            ),
+        )
+
+        def call(conn, request):
+            if request.headers.get("mcp-session-id") != self.known:
+                conn.sendall(http("404 Not Found", b"unknown session"))
+            else:
+                send_json({"n": 1})(conn, request)
+
+        self.server.on("tools/call", call)
+
+    def test_a_forgotten_session_is_opened_again_and_the_call_answered(self):
+        bridge = self.bridge()
+        bridge.start()
+        self.known = "second"  # the server restarted
+        self.assertEqual(bridge.call_tool("brain_note", {}), {"n": 1})
+        self.assertEqual(len(self.server.calls("initialize")), 2)
+        self.assertNotIn("mcp-session-id", self.server.calls("initialize")[1].headers)
+        sent = [r.headers["mcp-session-id"] for r in self.server.calls("tools/call")]
+        self.assertEqual(sent, ["first", "second"])
+
+    def test_a_server_that_forgets_every_session_ends_the_call(self):
+        self.server.on("tools/call", send_raw(http("404 Not Found")))
+        with self.assertRaises(BridgeTransportError):
+            self.bridge().call_tool("brain_note", {})
+        self.assertEqual(len(self.server.calls("tools/call")), 2)
+
+    def test_the_negotiated_protocol_version_is_named_after_the_handshake(self):
+        self.bridge().start()
+        versions = [r.headers.get("mcp-protocol-version") for r in self.server.requests]
+        self.assertEqual(versions, [None, "2025-06-18", "2025-06-18"])
+
+    def test_a_404_without_a_session_is_a_wrong_address(self):
+        self.server.on("initialize", send_raw(http("404 Not Found")))
+        with self.assertRaisesRegex(BridgeTransportError, "HTTP 404"):
+            self.bridge().start()
+        self.assertEqual(self.server.connections, 1)
+
+
+class PrivacyTests(_HttpTestCase):
+    def test_a_redirect_is_not_followed_and_the_key_stays_here(self):
+        other = StandIn()
+        self.addCleanup(other.close)
+        for status in ("301 Moved", "302 Found", "307 Temporary Redirect", "308 Permanent Redirect"):
+            with self.subTest(status=status):
+                self.server.on("initialize", send_raw(http(status, headers={"Location": other.url})))
+                with self.assertRaisesRegex(BridgeTransportError, "redirect") as caught:
+                    self.bridge().start()
+                self.assertNotIn(str(other.port), str(caught.exception))
+        self.assertEqual(other.connections, 0)
+
+    def test_a_proxy_of_the_environment_gets_nothing(self):
+        proxy = StandIn()
+        self.addCleanup(proxy.close)
+        for name in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+            os.environ[name] = f"http://127.0.0.1:{proxy.port}"
+        for name in ("no_proxy", "NO_PROXY"):
+            os.environ.pop(name, None)
+        self.bridge().start()
+        self.assertEqual(proxy.connections, 0)
+        self.assertEqual(len(self.server.requests), 3)
+
+    def test_no_message_repeats_the_key(self):
+        echo = b"you sent Authorization: Bearer " + KEY.encode()
+        answers = {
+            "401": send_raw(http("401 Unauthorized", echo)),
+            "500": send_raw(http("500 Oops", echo)),
+            "json": lambda conn, r: conn.sendall(
+                http(
+                    "200 OK",
+                    json.dumps({"id": r.body["id"], "error": {"message": echo.decode()}}).encode(),
+                )
+            ),
+        }
+        for name, answer in answers.items():
+            with self.subTest(answer=name):
+                self.server.on("tools/call", answer)
+                bridge = self.bridge()
+                with self.assertRaises(BridgeError) as caught:
+                    bridge.call_tool("brain_note", {})
+                self.assertIn("you sent", str(caught.exception))
+                self.assertNotIn(KEY, self.text_of(caught.exception))
+                self.assertNotIn(KEY, repr(bridge))
+
+    def test_a_key_that_no_header_can_carry_is_refused_without_naming_it(self):
+        for key in (f"{KEY}\nX-Other: 1", f"{KEY}\r", f"{KEY}\u20ac", f"{KEY}\udc80"):
+            with self.subTest(key=ascii(key)):
+                bridge = HttpBrainBridge(url=self.server.url, api_key=key, timeout=5)
+                with self.assertLogs(level="DEBUG") as logs, self.assertRaises(BridgeError) as caught:
+                    logging.getLogger("test").debug("at least one line")
+                    bridge.start()
+                self.assertNotIn(KEY, self.text_of(caught.exception))
+                self.assertNotIn(KEY, "".join(logs.output))
+        self.assertEqual(self.server.connections, 0)
+
+    def test_an_address_that_cannot_be_used_is_refused_without_quoting_it(self):
+        unusable = (
+            "file:///etc/hostname",
+            "ftp://host/private-part",
+            "data:text/plain,private-part",
+            "host:8765/private-part",
+            "http://",
+            "http:///private-part",
+            "http://host:private-part/mcp",
+            "http://host:99999/private-part",
+            "http://[::1/private-part",
+            "http://host/private-part\nx",
+            "http://user:private-part@host/mcp",
+            "https://private-part@host/mcp",
+        )
+        for url in unusable:
+            with self.subTest(url=url):
+                bridge = HttpBrainBridge(url=url, api_key=KEY, timeout=5)
+                with self.assertRaisesRegex(BridgeError, "OPEN_SECOND_BRAIN_MCP_URL") as caught:
+                    bridge.start()
+                self.assertNotIn("private-part", self.text_of(caught.exception))
+                self.assertNotIn("private-part", describe_url(url))
+
+    def test_plain_http_to_another_machine_is_refused_without_consent(self):
+        # 192.0.2.0/24 is reserved for documentation; nothing is sent there.
+        with mock.patch.object(http_bridge.http.client.HTTPConnection, "connect") as connect:
+            bridge = HttpBrainBridge(url="http://192.0.2.1:8765/mcp", api_key=KEY, timeout=5)
+            with self.assertRaisesRegex(BridgeError, "MCP_ALLOW_INSECURE_HTTP"):
+                bridge.start()
+        connect.assert_not_called()
+
+    def test_plain_http_with_consent_is_warned_about_once(self):
+        bridge = HttpBrainBridge(
+            url="http://192.0.2.1:8765/mcp?q=private",
+            api_key=KEY,
+            allow_insecure_http=True,
+            timeout=5,
+        )
+        with (
+            mock.patch.object(http_bridge.http.client.HTTPConnection, "connect", side_effect=OSError),
+            self.assertLogs(LOGGER, "WARNING") as logs,
+        ):
+            for _ in range(2):
+                self.assertRaises(BridgeUnavailableError, bridge.start)
+        self.assertEqual(len(logs.output), 1)
+        self.assertIn("http://192.0.2.1:8765 is plain http", logs.output[0])
+        self.assertNotIn(KEY, logs.output[0])
+        self.assertNotIn("private", logs.output[0])
+
+    def test_loopback_and_https_need_no_consent(self):
+        for url in (
+            "http://127.0.0.1:1/",
+            "http://localhost:1/",
+            "http://[::1]:1/",
+            "http://127.9.9.9:1/",
+            "https://192.0.2.1/",
+        ):
+            with (
+                self.subTest(url=url),
+                mock.patch.object(
+                    http_bridge.http.client.HTTPConnection, "connect", side_effect=OSError
+                ),
+                self.assertNoLogs(LOGGER, "WARNING"),
+            ):
+                bridge = HttpBrainBridge(url=url, api_key=KEY, timeout=5)
+                self.assertRaises(BridgeUnavailableError, bridge.start)
+
+    def test_a_certificate_is_verified_also_where_the_host_turned_that_off(self):
+        contexts = []
+
+        def connect(conn):
+            contexts.append(conn._context)
+            raise OSError
+
+        with (
+            mock.patch.object(ssl, "_create_default_https_context", ssl._create_unverified_context),
+            mock.patch.object(http_bridge.http.client.HTTPSConnection, "connect", connect),
+        ):
+            bridge = HttpBrainBridge(url="https://192.0.2.1/mcp", api_key=KEY, timeout=5)
+            self.assertRaises(BridgeUnavailableError, bridge.start)
+        self.assertEqual(contexts[0].verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(contexts[0].check_hostname)
+
+    def test_an_unreachable_server_is_named_and_nothing_was_sent(self):
+        with socket.create_server(("127.0.0.1", 0)) as unused:
+            port = unused.getsockname()[1]
+        bridge = HttpBrainBridge(url=f"http://127.0.0.1:{port}/private", api_key=KEY, timeout=10)
+        with self.assertRaises(BridgeUnavailableError) as caught:
+            bridge.call_tool("brain_note", {})
+        self.assertRegex(str(caught.exception), re.escape(f"127.0.0.1:{port} cannot be reached"))
+        self.assertIn("nothing was sent", str(caught.exception))
+        self.assertNotIn("private", str(caught.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()

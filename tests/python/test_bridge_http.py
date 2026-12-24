@@ -12,33 +12,31 @@ loopback HTTP server (no Bun, no network):
 3. both response body shapes the server may use: a bare JSON document and a
    ``text/event-stream`` whose ``data:`` lines carry the message;
 4. failure mapping: an HTTP error status is a ``BridgeTransportError`` that
-   names the status, an unreachable endpoint is a ``BridgeTimeoutError``;
-5. the provider factory routes to ``HttpBrainBridge`` only when the URL
-   environment is set, and to the local ``McpBrainBridge`` otherwise.
+   names the status, an unreachable endpoint is a ``BridgeUnavailableError``.
+
+``test_bridge_http_faults.py`` holds a misbehaving server against the bridge,
+``test_provider_shared_server.py`` the provider on top of it, and
+``test_bridge_http_live.py`` the real server.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import sys
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from plugins.hermes import bridge as bridge_module  # noqa: E402,F401
-from plugins.hermes.bridge import (  # noqa: E402
-    BridgeTimeoutError,
-    BridgeTransportError,
+from plugins.hermes.bridge import BridgeTransportError  # noqa: E402
+from plugins.hermes.http_bridge import (  # noqa: E402
+    BridgeUnavailableError,
     HttpBrainBridge,
 )
-from plugins.hermes.provider import _get_shared_bridge  # noqa: E402
 
 SESSION_ID = "test-session-0123456789abcdef"
 
@@ -236,11 +234,11 @@ class HttpBrainBridgeTest(unittest.TestCase):
         finally:
             bridge.stop()
 
-    def test_unreachable_endpoint_maps_to_timeout_error(self):
+    def test_unreachable_endpoint_maps_to_unavailable(self):
         # Port 1 is a privileged, closed port: the connection is refused.
         bridge = HttpBrainBridge(url="http://127.0.0.1:1/mcp", timeout=3)
         try:
-            with self.assertRaises(BridgeTimeoutError):
+            with self.assertRaises(BridgeUnavailableError):
                 bridge.start()
         finally:
             bridge.stop()
@@ -262,32 +260,6 @@ class HttpBrainBridgeTest(unittest.TestCase):
         with self.assertRaises(BridgeTransportError) as ctx:
             self.bridge.call_tool("second_brain_status", {})
         self.assertIn("503", str(ctx.exception))
-
-    def test_factory_routes_by_environment(self):
-        # Leave the provider's bridge cache as it was found: these probes
-        # must not leak a bridge into other test classes.
-        from plugins.hermes.provider import _SHARED_BRIDGES
-
-        snapshot = dict(_SHARED_BRIDGES)
-
-        def _restore_cache():
-            _SHARED_BRIDGES.clear()
-            _SHARED_BRIDGES.update(snapshot)
-
-        self.addCleanup(_restore_cache)
-
-        argv_probe = ("o2b", "mcp")
-        env = dict(os.environ)
-        env["OPEN_SECOND_BRAIN_MCP_URL"] = self.server.url
-        env["O2B_MCP_KEY"] = "test-key"
-        with mock.patch.dict("os.environ", env, clear=False):
-            bridge = _get_shared_bridge(vault=None, repo_root=None, command=argv_probe)
-            self.assertIsInstance(bridge, HttpBrainBridge)
-        stripped = dict(os.environ)
-        stripped.pop("OPEN_SECOND_BRAIN_MCP_URL", None)
-        with mock.patch.dict("os.environ", stripped, clear=True):
-            bridge = _get_shared_bridge(vault=None, repo_root=None, command=argv_probe)
-            self.assertNotIsInstance(bridge, HttpBrainBridge)
 
 
 if __name__ == "__main__":

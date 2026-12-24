@@ -11,6 +11,7 @@ import sys
 from typing import Any
 
 from . import config
+from .http_bridge import describe_url
 from .provider import OpenSecondBrainMemoryProvider
 
 # Exit code for a diagnostic that could not read the configuration it exists to
@@ -56,14 +57,18 @@ def _status() -> int:
     provider = OpenSecondBrainMemoryProvider()
     try:
         available = provider.is_available()
-        vault = config.resolve_vault()
+        remote = config.remote_server()
+        vault = None if remote else config.resolve_vault()
     except config.ConfigReadError as exc:
         print(f"provider:  {provider.name}")
         print(f"available: (unreadable configuration)")
         return _report_unreadable(exc)
     print(f"provider:  {provider.name}")
     print(f"available: {available}")
-    print(f"vault:     {vault or '(unset)'}")
+    if remote:
+        print(f"server:    {describe_url(remote.url)}")
+    else:
+        print(f"vault:     {vault or '(unset)'}")
     return 0 if available else 1
 
 
@@ -89,12 +94,16 @@ def _config() -> int:
         # process looked at. It is inside the try because on a multiplexed
         # gateway with no profile scope bound it cannot be resolved at all.
         print(f"config_path: {config.config_path()}")
-        vault = config.resolve_vault()
+        remote = config.remote_server()
+        vault = None if remote else config.resolve_vault()
         agent_name = config.resolve_agent_name()
         timezone = config.resolve_timezone()
     except config.ConfigReadError as exc:
         return _report_unreadable(exc)
-    print(f"vault:       {vault or '(unset)'}")
+    if remote:
+        print(f"server:      {describe_url(remote.url)}")
+    else:
+        print(f"vault:       {vault or '(unset)'}")
     print(f"agent_name:  {agent_name}")
     print(f"timezone:    {timezone or '(unset)'}")
     return 0

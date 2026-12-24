@@ -1523,17 +1523,9 @@ class ProviderLifecycleTests(unittest.TestCase):
 
 class SharedProviderBridgeTests(unittest.TestCase):
     def setUp(self):
-        # A deployment's environment may point the factory at the remote HTTP
-        # bridge; these tests pin the local stdio factory, so pin the
-        # variables the factory reads off the process environment.
-        pin = patch.dict(
-            os.environ,
-            {
-                "OPEN_SECOND_BRAIN_MCP_URL": "",
-                "OPEN_SECOND_BRAIN_MCP_API_KEY": "",
-                "O2B_MCP_KEY": "",
-            },
-        )
+        # A deployment's environment may point the provider at a shared server;
+        # these tests pin the local child.
+        pin = patch.dict(os.environ, {"OPEN_SECOND_BRAIN_MCP_URL": ""})
         pin.start()
         self.addCleanup(pin.stop)
 
@@ -2061,16 +2053,8 @@ class ProviderChildEnvironmentTests(unittest.TestCase):
     """The overlay the provider computes has to reach the bridge it builds."""
 
     def setUp(self):
-        # Pin the local stdio factory regardless of the host's environment
-        # (see SharedProviderBridgeTests.setUp).
-        pin = patch.dict(
-            os.environ,
-            {
-                "OPEN_SECOND_BRAIN_MCP_URL": "",
-                "OPEN_SECOND_BRAIN_MCP_API_KEY": "",
-                "O2B_MCP_KEY": "",
-            },
-        )
+        # See SharedProviderBridgeTests.setUp.
+        pin = patch.dict(os.environ, {"OPEN_SECOND_BRAIN_MCP_URL": ""})
         pin.start()
         self.addCleanup(pin.stop)
 
