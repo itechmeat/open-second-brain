@@ -30,12 +30,14 @@ const SUBAGENT_REASON =
   "A subagent or child session may read the pulse board but not write it: " +
   "put the question for the owner into your report.";
 const SHELL_REASON =
-  "o2b brain pulse answer, done, withdraw, reopen, checkpoint, rename, name, order, " +
-  "adopt and move, o2b brain settings set and unset of pulse.project_names, " +
-  "pulse.project_order, repairs.off and rules.strike_limit, o2b view accept, " +
-  "o2b brain rules classify and o2b brain repair undo and withdraw " +
-  "record the owner's own authority: an agent writes the board with brain_pulse and " +
-  "classifies rules with brain_rules.";
+  "These commands record the owner's own authority: " +
+  "o2b brain pulse answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move, " +
+  "o2b brain settings set|unset (of what is the owner's), o2b view accept, " +
+  "o2b brain rules classify, o2b brain repair undo|withdraw. An agent writes the board with " +
+  "brain_pulse, classifies rules with brain_rules, and gives the owner any other of them to type.";
+const STATEMENT_REASON =
+  "The flag that tells o2b the owner makes a call is the owner's own statement, and in an agent's " +
+  "command it is false. Give the owner the command to type instead.";
 const PAGE_REASON =
   "A post to the pulse page (the order of the projects, a notice marked seen) records the " +
   "owner's own authority: only the owner writes through the page.";
@@ -273,12 +275,10 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
         toolPayload("Bash", { command: "cat <<< 'o2b brain pulse name my-app My App'" }),
       ),
     );
-    // A subcommand held in a variable may be the owner's: denied (second review, finding 1).
-    expect(
-      shellDenyReason(
-        await runHook(toolPayload("Bash", { command: "C=name; o2b brain pulse $C my-app Shop" })),
-      ),
-    ).toBe(SHELL_REASON);
+    // A subcommand held in a variable is the program's to refuse.
+    expectSilent(
+      await runHook(toolPayload("Bash", { command: "C=name; o2b brain pulse $C my-app Shop" })),
+    );
     expect(
       shellDenyReason(
         await runHook(toolPayload("Bash", { command: "o2b brain pulse $'adopt\\0ignored' zz q" })),
@@ -460,21 +460,35 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
   });
 
   test("the reason names the words that were read as the verb, their line and nothing else", async () => {
-    const command = "cd repo\nTOKEN=s3cr3tvalue o2b view $PAGE s3cr3tvalue";
+    const command = "cd repo\nTOKEN=s3cr3tvalue $RUN view accept s3cr3tvalue";
     const reason = denyReason(await runHook(toolPayload("Bash", { command })));
     expect(reason).toStartWith(
-      `${SHELL_REASON} The part that was read as o2b view accept: \`o2b view $PAGE\` on line 2. `,
+      `${SHELL_REASON} The part that was read as a command of the owner: \`$RUN view accept\` on line 2. `,
     );
     expect(reason).not.toContain("s3cr3tvalue");
   });
 
-  test("words the shell computes pass when nothing names the verb, in a string and in an array", async () => {
+  test("words the shell computes are left to the program, in a string and in an array", async () => {
     const array = (...words: string[]) =>
       toolPayload("shell", { command: ["bash", "-c", '"$0" "$1" "$2" page', ...words] });
     expectSilent(await runHook(toolPayload("Bash", { command: "$HV $R/a.sh $R/a.log $A" })));
     expectSilent(await runHook(array("a", "b", "c")));
-    // The positional parameters are the words the script runs.
-    expect(shellDenyReason(await runHook(array("o2b", "view", "accept")))).toBe(SHELL_REASON);
+    expectSilent(await runHook(array("o2b", "view", "accept")));
+    expectSilent(await runHook(toolPayload("Bash", { command: 'bun src/cli/main.ts "$@"' })));
+  });
+
+  test("the owner's statement is denied to every agent, in a string and in an array", async () => {
+    const command = "for c in $LIST; do o2b $c --as-owner; done";
+    for (const payload of [
+      toolPayload("Bash", { command }),
+      toolPayload("Bash", { command }, { agentId: AGENT }),
+      toolPayload("shell", { command: ["bash", "-lc", 'o2b $C "$0"', "--as-owner"] }),
+      toolPayload("exec_command", { cmd: ["o2b", "store", "status", "--as-owner"] }),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- one hook run at a time
+      expect(shellDenyReason(await runHook(payload))).toBe(STATEMENT_REASON);
+    }
+    expectSilent(await runHook(toolPayload("Bash", { command: "grep -rn -- --as-owner docs" })));
   });
 
   test("exec_command and shell are read as the transcript reads them", async () => {
