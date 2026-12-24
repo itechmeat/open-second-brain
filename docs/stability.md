@@ -46,7 +46,10 @@ On a Hermes gateway that multiplexes profiles, the Hermes plugin reads
 `VAULT_DIR`, `VAULT_AGENT_NAME`, `VAULT_TIMEZONE`,
 `OPEN_SECOND_BRAIN_CONFIG` and `OPEN_SECOND_BRAIN_MCP_TIMEOUT` from the
 turn's profile scope in place of the process environment (since 1.70.0);
-the order is otherwise the same.
+the order is otherwise the same. `OPEN_SECOND_BRAIN_MCP_URL`, which points
+the plugin at a shared server, and the `OPEN_SECOND_BRAIN_MCP_API_KEY` and
+`OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP` that go with it are read the
+same way.
 
 ### Search index schema
 

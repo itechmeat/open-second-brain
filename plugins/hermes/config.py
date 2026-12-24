@@ -79,6 +79,7 @@ import stat
 import threading
 from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,15 @@ REQUEST_TIMEOUT_ENV = "OPEN_SECOND_BRAIN_MCP_TIMEOUT"
 #: profile scope to read a profile's value from.
 LOCK_WAIT_ENV = "OPEN_SECOND_BRAIN_MCP_LOCK_WAIT"
 
+#: Address of a shared ``o2b mcp --transport http`` server, and the credential
+#: presented to it: the server's shared key or a per-agent token. The second is
+#: the name ``o2b mcp`` itself reads its key from.
+MCP_URL_ENV = "OPEN_SECOND_BRAIN_MCP_URL"
+MCP_API_KEY_ENV = "OPEN_SECOND_BRAIN_MCP_API_KEY"
+#: Accepts plain http to another machine for that address, named like the same
+#: consent for the other endpoints (``embedding_allow_insecure_http``).
+MCP_ALLOW_INSECURE_HTTP_ENV = "OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP"
+
 #: The settings that belong to a Hermes profile rather than to the process.
 #: On a multiplexed gateway these come from the bound profile scope only.
 #: ``PATH``, ``PATHEXT`` and ``HOME`` describe the operating system and stay
@@ -116,6 +126,16 @@ PROFILE_SCOPED_ENV: tuple[str, ...] = (
     TIMEZONE_ENV,
     CONFIG_PATH_ENV,
     REQUEST_TIMEOUT_ENV,
+)
+
+#: The shared server's settings. They belong to a profile like the names above,
+#: since the credential decides whose name a write carries. A tuple of its own
+#: because no local child needs them: the environment of an ``o2b mcp`` child,
+#: which is built from :data:`PROFILE_SCOPED_ENV`, stays what it was.
+REMOTE_SERVER_ENV: tuple[str, ...] = (
+    MCP_URL_ENV,
+    MCP_API_KEY_ENV,
+    MCP_ALLOW_INSECURE_HTTP_ENV,
 )
 
 #: The config directories, which are scope-first on a multiplexed gateway.
@@ -294,11 +314,12 @@ def env_setting(name: str) -> str | None:
     profile scope only - a miss is ``None`` and the caller's chain continues;
     the process environment is never consulted. Names outside
     :data:`PROFILE_SCOPED_ENV` are process-global and always read from
-    ``os.environ``.
+    ``os.environ``. The names in :data:`REMOTE_SERVER_ENV` are scoped too.
 
     :raises ProfileScopeError: when multiplexed and no scope is bound.
     """
-    scope_module = _profile_scope_module() if name in PROFILE_SCOPED_ENV else None
+    scoped = name in PROFILE_SCOPED_ENV or name in REMOTE_SERVER_ENV
+    scope_module = _profile_scope_module() if scoped else None
     if scope_module is None or not scope_module.is_multiplex_active():
         return os.environ.get(name) or None
     _warn_ignored_process_value(name)
@@ -307,6 +328,37 @@ def env_setting(name: str) -> str | None:
     except scope_module.UnscopedSecretError as exc:
         raise ProfileScopeError(name) from exc
     return value or None
+
+
+class RemoteServer(NamedTuple):
+    """The shared server a profile is pointed at."""
+
+    url: str
+    api_key: str | None
+    allow_insecure_http: bool
+
+    def __repr__(self) -> str:
+        """Without the values: the key is a secret and the address may hold one."""
+        return f"RemoteServer(api_key={'set' if self.api_key else 'unset'})"
+
+
+def remote_server() -> RemoteServer | None:
+    """The shared server's settings, or ``None`` for a local child.
+
+    The rest is looked at only when an address is set, so a gateway that
+    exports the key for other reasons behaves as before.
+
+    :raises ProfileScopeError: when multiplexed and no scope is bound.
+    """
+    url = (env_setting(MCP_URL_ENV) or "").strip()
+    if not url:
+        return None
+    consent = (env_setting(MCP_ALLOW_INSECURE_HTTP_ENV) or "").strip().lower()
+    return RemoteServer(
+        url=url,
+        api_key=(env_setting(MCP_API_KEY_ENV) or "").strip() or None,
+        allow_insecure_http=consent in ("true", "1", "yes", "on"),
+    )
 
 
 def scope_first_setting(name: str) -> str | None:

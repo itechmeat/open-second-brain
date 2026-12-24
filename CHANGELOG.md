@@ -49,6 +49,10 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 - **The write gate of the pulse board sees a command it could overlook.** Earlier releases could miss a command that is yours alone when certain shell expressions stood in front of it in the same call, so an agent could have run it. Such a command is refused now. A command too long or too deeply nested to be judged in time is refused with that reason, where the time limit of the host could let it through before.
 - **A restore writes through no link that leads out of the vault, and a revoked token stays revoked.** This concerns `o2b state rollback` and the way back from a store migration. The recovery of a stopped skill accept changes a file outside the vault only on the machine that began it.
 
+### Added
+
+- **Several Hermes profiles can share one brain over the network.** Set `OPEN_SECOND_BRAIN_MCP_URL` to the address of a running `o2b mcp --transport http` server, and `OPEN_SECOND_BRAIN_MCP_API_KEY` to its key or to a token minted for the agent. The Hermes memory provider then uses that server and starts no `o2b mcp` child; the vault is the one of the server. On a gateway with several profiles both are read from the `.env` of each profile, and notes, rules and evidence carry the agent name of the profile. A plain http address of another machine is refused unless `OPEN_SECOND_BRAIN_MCP_ALLOW_INSECURE_HTTP=true` accepts it. Without the address nothing changes. Contributed by Christian Boettger in #477. See "One shared brain server" in `install/hermes.md`.
+
 ### Fixed
 
 **Your brain and its settings**
