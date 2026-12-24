@@ -327,6 +327,47 @@ function remembered(judge: (key: string) => boolean): (key: string) => boolean {
   };
 }
 
+/** What stands in a bundle for a link the reader may not follow. */
+const LINK_WITHHELD = "(link withheld)";
+
+/** `(…)` with up to two levels of parentheses inside, on one line. */
+const DESTINATION = String.raw`(?:[^()\n]|\((?:[^()\n]|\([^()\n]*\))*\))*`;
+
+/** The links and embedded pages of a text: `[[…]]`, `[…](…)` and the line that defines a `[…]:`. */
+const LINKS_RE = new RegExp(
+  [
+    String.raw`!?\[\[(?:(?!\]\]|\[\[)[^\n])+\]\]`,
+    String.raw`!?\[(?:[^[\]\n]|\[[^[\]\n]*\])*\]\((?:\s*<[^<>\n]*>[^()\n]*|${DESTINATION})\)`,
+    String.raw`^ {0,3}\[[^[\]\n]+\]:[ \t]*(?<defined>\S[^\n]*)$`,
+  ].join("|"),
+  "gmu",
+);
+
+/** What a bundle put together for one reader asks about the pages its texts name. */
+export interface ShownLinks {
+  /** The text without the links to a page the reader may not read. */
+  readonly text: (text: string) => string;
+  /** May the reader see what this one reference names? */
+  readonly ref: (ref: string) => boolean;
+}
+
+/**
+ * The links of a text that name no page the reader may read give way to one
+ * fixed word, the label included. A link to a page that is gone goes the same
+ * way, so the word does not tell a reserved page from an absent one. A name
+ * that stands in a sentence without a link is text, and stays.
+ */
+export function shownLinks(shown: SourceShown): ShownLinks {
+  return {
+    ref: (ref) => shown(ref),
+    text: (text) =>
+      text.replace(LINKS_RE, (link, ...rest: unknown[]) => {
+        const { defined } = rest.at(-1) as { defined?: string };
+        return shown(defined === undefined ? link : `[](${defined})`) ? link : LINK_WITHHELD;
+      }),
+  };
+}
+
 /** The id of a signal. */
 const SIGNAL_ID_RE = /^sig-[^/\\]+$/u;
 

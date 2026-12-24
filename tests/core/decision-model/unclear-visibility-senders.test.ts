@@ -498,4 +498,40 @@ describe("a page whose visibility cannot be told", () => {
     expect(pageEgressFacts(path, sentTo(modelAt(HOSTED, "tension")))).toEqual(held);
     expect(pageEgressFacts(path, sentTo(modelAt(LOOPBACK, "tension"))).visibility).toEqual([]);
   });
+
+  // A note with an unclear mark counts as the owner's own text for a model on
+  // this machine. What the product compiles, a log and a record are not such
+  // notes: they repeat private pages without a mark that says so.
+  describe("a page that repeats", () => {
+    const visibilityHere = (source: string): ReadonlyArray<string> | null => {
+      writeMd(vault, "notes/open.md", "Open.\n");
+      const head = `type: tension\nsubject_a: "${source}"\nsubject_b: "notes/open.md"`;
+      writeMd(vault, "Brain/tensions/one.md", `---\n${head}\n---\nbody\n`);
+      return pageSendVisibility(vault)("Brain/tensions/one.md", false);
+    };
+    const unclearPage = (rel: string): void => {
+      writeMd(vault, rel, `---\n${UNCLEAR}\n---\nunclearmark\n`);
+    };
+
+    test("a note goes to a model on this machine", () => {
+      unclearPage("notes/unclear.md");
+      expect(visibilityHere("notes/unclear.md")).toEqual([]);
+    });
+
+    test.each([
+      ["a digest", "Brain/active.md"],
+      ["the index of the vault", "Brain/_INDEX.md"],
+      ["a list over the vault", "Brain/clusters/one.md"],
+      ["a log", "Brain/log/2026-05-01.md"],
+      ["a store record", ".brain-store/private/record.md"],
+      ["a page outside the vault", "../outside.md"],
+    ])("%s goes to none", (_what, rel) => {
+      unclearPage(rel);
+      try {
+        expect(visibilityHere(rel)).toBeNull();
+      } finally {
+        rmSync(join(vault, rel));
+      }
+    });
+  });
 });

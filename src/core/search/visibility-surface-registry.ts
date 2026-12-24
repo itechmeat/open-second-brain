@@ -166,17 +166,16 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
   {
     surface: "brain_context_pack",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
       "packContext() (core/delivery/context-pack.ts) draws candidates only from Brain/preferences " +
       "and Brain/retired via collectPreferencePages, and the MCP tool hands packContext a " +
       "reachView predicate that drops a reserved candidate before ranking and budgeting - so a " +
       "page tagged visibility: private contributes nothing to items, lanes, skipped, warnings, " +
-      "deduped_from or the receipt at remote reach (t_sec_pack_reach). It stays " +
-      "EXCLUDED because the slice also injects the bodies of pages that ARE readable, and a " +
-      "readable hub page's body can name a reserved page in a wikilink - second-hand text no " +
-      "per-page gate can rewrite, which is true of every content-returning surface and is why " +
-      "`search check` still reports this surface to operators.",
+      "deduped_from or the receipt at remote reach (t_sec_pack_reach). Below local reach a link " +
+      "or an evidence reference on a kept page to one the caller may not read, or to one that " +
+      "is gone, is replaced or dropped before a query is matched and a token is counted " +
+      "(shownLinks). A name written as plain prose, outside a link, stays as its author wrote it.",
   },
   {
     surface: "brain_query",
@@ -566,7 +565,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     reason:
       "queryAgentSources (core/audit/agent-source/query.ts) takes the handler's " +
       "reachView(ctx.vault, contextReach(ctx)) as its view option and drops, before the roster " +
-      "is folded, every contribution whose named page or event-body string the caller may not " +
+      "is folded, every contribution whose own page, named page or event-body string the caller may not " +
       "read at its reach, so a note-write row for a withheld page is answered as one for an " +
       "absent page; agent_scope still gates ownership. Delivery shaping (delivery-trust, lane " +
       "A): note-write contribution bodies (and the principle their data block echoes) are " +
@@ -613,7 +612,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
   {
     surface: "brain_anticipatory_context",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
       "below local reach the handler builds the bundle for the caller with the same reachView " +
       "candidate filter brain_context_pack hands packContext, asked before ranking and " +
@@ -621,17 +620,17 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "cached for the operator is never served to a remote caller and a filtered bundle never " +
       "replaces the operator's, and it answers cache_state miss. Session hits follow the " +
       "session tools' <private> region model, a stated residual. Local reach is byte-identical. " +
-      "It stays EXCLUDED for the reason brain_context_pack does: the bundle carries the bodies " +
-      "of readable pages, and a readable page's body can name a reserved page in a wikilink.",
+      "Links on the kept pages are treated as brain_context_pack treats them, with the same limit.",
   },
   {
     surface: "brain_context_receipts",
     kind: K.mcpTool,
-    category: C.excluded,
+    category: C.covered,
     reason:
-      "show returns a stored receipt's payload - the same content a prior brain_context_pack " +
-      "call recorded - with no visibility re-check at read time; only a receipt-level " +
-      "private/redacted flag applies, which is a different axis. Below local reach a " +
+      "below local reach every item and source reference of a stored receipt is judged when it is " +
+      "read, by its path and by its id: one that names a page the caller may not read, or one " +
+      "that is gone, leaves list, show and summary, and the hash, length, budget and skip count " +
+      "of the whole pack leave with it. A " +
       "SessionStart injection receipt (pack-tools.ts receiptAtReach) drops the standing-rules " +
       "and scoped-rules items and source references and every figure that counts or measures " +
       "them (item_count, final_text_hash, final_text_chars, total_bytes, total_tokens, " +
@@ -842,6 +841,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "several pages in one finding or quote claims (dedup, conflicts, tags, frontmatter-tags, " +
       "slug-collisions) are handed the same two views, so a reserved member is left out before " +
       "the finding is built instead of taking the finding with it. " +
+      "The pages a kept finding names in its evidence are asked one by one. " +
       "At local reach the detectors walk the whole brain, also with the owner gate on.",
   },
   {
@@ -1025,7 +1025,8 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "reader opens a page there for it. " +
       "Every trigger row - created, skipped, list, history - is kept only when each " +
       "artifact it names (source_artifacts, the wikilinks in its reason, the cooldown key " +
-      "segments) passes the gated owner view ANDed with reachView, and a transition on a trigger " +
+      "segments) passes the gated owner view ANDed with reachView, and below local reach also resolves by the id " +
+      "the page writes about itself; a transition on a trigger " +
       "the caller may not see is refused with the 'unknown trigger' error an absent id gets.",
   },
   {
@@ -1161,7 +1162,7 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
     category: C.covered,
     reason:
       "list drops sources the caller may not read (the owner scope ANDed with " +
-      "readableAtContextReach(ctx)) and a target left with no readable source; write refuses an " +
+      "readableAtContextReach(ctx)) a target left with no readable source and a target that is itself a page they may not read; write refuses an " +
       "unreadable source as unknown_source; the target_resolves and target_ambiguous refusals " +
       "name no unreadable path. An occupied withheld target still refuses, the inherent " +
       "create-collision residual.",

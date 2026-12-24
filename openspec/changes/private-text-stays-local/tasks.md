@@ -27,3 +27,5 @@
 - [x] 25. A remote search and a remote list over 3,000 pages, before and after.
 - [x] 26. The writers searched a second time from every durable write back to its command: captures, the repair lane, retired duplicates, derived facts, the link format, the nightly enrichment, bridges, hallways and the source section of an entity, each with an open and a private page, and the store-only forms of the first three.
 - [x] 27. The files two commands load, held at what they loaded before the change.
+- [x] 28. What this machine prepares and a remote reader reads later: both packs with the links of an open page, receipts, outcomes, claims, triggers, findings, the list of missing links and the agent queries, each with a private page, an unclear one and one made private after the record was written.
+- [x] 29. A page that repeats a digest, a list, a log, a store record or a file outside the vault, for a model on this machine.

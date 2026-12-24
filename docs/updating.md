@@ -930,8 +930,8 @@ for Codex, and included in the Grok hook install; flag off keeps its stdout
 byte-identical to an install without it.
 To turn the brief off, set `counterparty_brief_enabled: "false"` or clear the
 trigger list; per-hook detail lives in `hooks/README.md`. One limit stated
-plainly, the same one `brain_context_pack` already carries: a readable page
-may name a private page, and no per-page gate rewrites prose.
+plainly: a readable page may name a private page in its own words, and they
+are not rewritten.
 
 **`brain_context_pack` gains an opt-in `entity_facts` section, off by
 default.** With `entity_facts_context_pack: "true"` in the machine-local main

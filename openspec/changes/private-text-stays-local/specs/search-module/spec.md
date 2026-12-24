@@ -152,6 +152,23 @@ A page whose head declares a visibility in a form that cannot be read for certai
 - **WHEN** a repair or a retirement writes such a page again
 - **THEN** the new page is marked private
 
+### Requirement: What this machine prepared is judged when a remote reader reads it
+
+A context pack, a prepared context, a receipt, a trigger, a finding and a list of agent work SHALL name to a remote reader no page that reader may not read, by its path, by its id or by a link on a page that is shown. A record written earlier SHALL be judged when it is read. A page that is gone SHALL be treated like a private one, except in a list of links that lead nowhere. The words of an open page outside a link are its author's and SHALL NOT be changed.
+
+#### Scenario: A page becomes private after a pack
+
+- **GIVEN** a receipt of a pack that held a rule page
+- **WHEN** the page is marked private and a remote reader asks for the receipt
+- **THEN** the answer holds neither the item nor a figure that measured the whole pack
+- **AND** on the same machine the receipt is shown in full
+
+#### Scenario: A link on an open page
+
+- **GIVEN** an open rule page with a link to a private page
+- **WHEN** a remote reader asks for a context pack
+- **THEN** the link and its label are replaced by a fixed text
+
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 
 A reranker, a rerank probe and a decision model on another machine SHALL NOT be sent text of a page whose visibility cannot be told, or of a page that may not be sent because of what it repeats. One entry on another machine SHALL make the whole provider chain count as such. A model on this machine SHALL be sent what it was sent before. A private record that only a model on this machine may get SHALL NOT be sent to one that a proxy stands before.

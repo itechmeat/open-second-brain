@@ -43,6 +43,7 @@ import {
   readableAtContextReach,
   readableAtContextReachOrUndefined,
   recordedRefShown,
+  recordedSources,
   type SourceShown,
   sourceReach,
 } from "./reach-readable.ts";
@@ -71,6 +72,22 @@ export function sourceRefShown(ctx: ServerContext): SourceShown {
     requestRefView(ctx),
     sourceReach(ctx),
   );
+}
+
+/**
+ * Does a reference a report repeats name a page that is there and is withheld
+ * from the caller? One to a page that is gone does not: a report about what is
+ * missing keeps it. Absent at local reach, where nothing is withheld.
+ */
+export function refWithheld(ctx: ServerContext): ((ref: string) => boolean) | undefined {
+  if (contextReach(ctx) === TRANSPORT_REACH.local) return undefined;
+  const { verdict } = recordedSources(
+    ctx.vault,
+    readableAtContextReach(ctx),
+    requestRefView(ctx),
+    sourceReach(ctx),
+  );
+  return (ref) => verdict(ref) === "withheld";
 }
 
 /**

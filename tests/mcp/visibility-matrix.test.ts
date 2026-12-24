@@ -546,12 +546,11 @@ const COVERED_TOOLS: ReadonlySet<string> = new Set(
  * The list is per RECIPE rather than per tool because a tool need not be
  * one classification: `brain_trigger operation=scan` named the pages it
  * queued while a transition did not, until the reach view joined its
- * owner view and its sources ran over the readable records.
+ * owner view and its sources ran over the readable records. It is empty
+ * since both packs leave out the links of a readable page that lead to a
+ * reserved one.
  */
-const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set([
-  "brain_anticipatory_context",
-  "brain_context_pack",
-]);
+const STILL_NAMED_AT_REMOTE: ReadonlySet<string> = new Set<string>();
 
 /**
  * How many recipes the fixture actually puts the reserved page in front

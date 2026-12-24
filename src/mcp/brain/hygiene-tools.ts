@@ -80,7 +80,12 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import type { ServerContext, ToolDefinition } from "../tool-contract.ts";
 import { enforceCountGuard, readCountGuardArgs, vaultRelativeSafe } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
+import { sourceRefShown } from "./reach-events.ts";
+import {
+  readableAtContextReach,
+  readableAtContextReachOrUndefined,
+  type SourceShown,
+} from "./reach-readable.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import {
@@ -173,6 +178,22 @@ export function findingRefs(vault: string, finding: HygieneFinding): ReadonlyArr
   return finding.targets.map((target) =>
     isAbsolute(target) ? vaultRelativeSafe(vault, target) : target,
   );
+}
+
+/**
+ * The finding without the pages its evidence names that the caller may not
+ * read. A page that is gone leaves with them, so what is missing from the
+ * evidence does not tell one from the other.
+ */
+function withShownEvidence(finding: HygieneFinding, shown: SourceShown): HygieneFinding {
+  const hidden = (value: unknown): boolean => typeof value === "string" && !shown(value);
+  const evidence = Object.entries(finding.evidence)
+    .filter(([, value]) => !hidden(value))
+    .map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.filter((each) => !hidden(each)) : value,
+    ]);
+  return { ...finding, evidence: Object.fromEntries(evidence) };
 }
 
 function findingView(vault: string, finding: HygieneFinding): Record<string, unknown> {
@@ -483,7 +504,11 @@ async function toolBrainHygiene(
   // says, leave a refused page out themselves (`HygieneDetectorContext`);
   // this is where any other finding about one stops, a detector added
   // later included.
-  const findings = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
+  const kept = view.keep(scanned.findings, (f) => findingRefs(ctx.vault, f));
+  const findings =
+    contextReach(ctx) === TRANSPORT_REACH.local
+      ? kept
+      : kept.map((finding) => withShownEvidence(finding, sourceRefShown(ctx)));
   const report: HygieneScanReport = Object.freeze({ ...scanned, findings });
 
   if (mode === "scan") {

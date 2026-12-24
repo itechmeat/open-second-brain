@@ -5014,10 +5014,20 @@ format characters), when it contains NUL, or when it exceeds the cap.
   refuse with the same `no pledge` error an absent slug gets, with the
   archive name left out of a withheld `remove` answer. An intake whose
   `source` names a page the caller cannot read is refused whole, before
-  any write. The family inherits the standing limit `brain_context_pack`
-  already carries: a readable page may name a private page, and no
-  per-page gate rewrites prose - a stored pledge cites bytes its source
-  contained, not a privacy guarantee over every name the source spelled.
+  any write. A stated limit: a readable page may name a private page in
+  its own words, and they are not rewritten - a stored pledge cites bytes
+  its source contained, not a privacy guarantee over every name the source
+  spelled.
+- `brain_context_pack` and `brain_anticipatory_context` leave out, below local reach, what the links
+  on a readable page name when the caller may not read that page: the link
+  and its label give way to `(link withheld)`, for a page that is gone as
+  well, and such a page is no longer listed in `evidence_refs`.
+  `brain_context_receipts` and the evidence check of
+  `brain_context_pack_outcome` judge a stored receipt when it is read: an
+  item that names such a page is left out, and with it the hash, the
+  length, the budget and the skip count of the whole pack. A name in plain
+  words, outside a link, stays, and `brain_search` shows a readable page as
+  it is written.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
   lock's three-state read (`held` / `free` / `unknown` - a state the

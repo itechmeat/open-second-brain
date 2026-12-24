@@ -97,6 +97,18 @@ describe("brain_hygiene capture-scope at the caller's reach", () => {
     expect(await flaggedAt(TRANSPORT_REACH.local)).toEqual([absent]);
   });
 
+  test("the evidence of a finding names neither a withheld page nor an absent one", async () => {
+    await reportCiting("Withheld", WITHHELD_SOURCE);
+    await reportCiting("Absent", ABSENT_SOURCE);
+    const scan = { mode: "scan", detectors: [CAPTURE_SCOPE_DETECTOR_ID] };
+    const remote = (await hygiene({ ...ctx, reach: TRANSPORT_REACH.remote }, scan)) as {
+      findings: ReadonlyArray<{ evidence: Record<string, unknown> }>;
+    };
+    expect(remote.findings.map(({ evidence }) => evidence["sources"])).toEqual([[], []]);
+    const local = await hygiene({ ...ctx, reach: TRANSPORT_REACH.local }, scan);
+    expect(JSON.stringify(local)).toContain(ABSENT_SOURCE);
+  });
+
   test("the status snapshot counts a withheld citation as an absent one", async () => {
     await reportCiting("Withheld", WITHHELD_SOURCE);
     const withheldRemote = await hygieneLineAt(TRANSPORT_REACH.remote);
