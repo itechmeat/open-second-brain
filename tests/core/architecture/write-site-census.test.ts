@@ -534,11 +534,12 @@ const DIRECT_WRITE_EXCLUSIONS: Readonly<Record<string, WriteExclusion>> = Object
   },
   "src/core/audit/continuity/store.ts": {
     categories: [C.appendOnlyLedger],
-    calls: ["writeFileSync"],
+    calls: ["ftruncateSync", "writeSync"],
     reason:
-      "`writeFileSync(..., { flag: 'a' })` under the shard lock - an O_APPEND write, " +
-      "not a rewrite. Continuity appends are deliberately unfsynced and fail-open so " +
-      "telemetry can never fail the operation it observes.",
+      "a write on a descriptor opened with the append flag, under the shard lock - not a " +
+      "rewrite. Continuity appends are deliberately unfsynced and fail-open so telemetry can " +
+      "never fail the operation it observes. The truncate, under the same lock and only on the " +
+      "file that was appended to, takes off the half line an append stopped by a full disk left.",
   },
   "src/core/commitments/decisions/receipts.ts": {
     categories: [C.appendOnlyLedger],
