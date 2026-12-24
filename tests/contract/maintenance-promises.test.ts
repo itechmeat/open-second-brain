@@ -27,7 +27,7 @@ import {
   releaseMigrationGate,
 } from "../../src/core/migration-gate.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
-import { migrationSite } from "../helpers/store-migration-site.ts";
+import { markerOperation, migrationSite } from "../helpers/store-migration-site.ts";
 import { treeSnapshot } from "../helpers/vault-digest.ts";
 
 const maintenance = openMaintenance();
@@ -98,7 +98,7 @@ test("an upgrade writes nothing while a migration holds the vault", () => {
 test("a failure recorded for one vault holds nothing off in another", () => {
   const other = join(env.parent, "other");
   mkdirSync(other);
-  bootstrapBrain(other, { configPath: env.configPath });
+  bootstrapBrain(other, { configPath: env.configPath, ...markerOperation(env.configPath) });
   const failureOf = (vault: string) => state.readSelfHealUpgradeFailure(vault, migrationSite());
   const now = new Date("2026-09-28T10:00:00.000Z");
   state.recordSelfHealUpgradeFailure(env.vault, "no space", ["Brain/_BRAIN.md"], now);

@@ -161,7 +161,7 @@ describe("the write protection of a host", () => {
     mkdirSync(home);
     const policy = openPolicy({ vault, configPath, home });
     const protection = await policy.protection();
-    expect(() => protection.applyProtect({ target: "claudecode" })).toThrow("o2b brain init");
+    expect(() => protection.applyProtect({ target: "claudecode" })).toThrow("o2b init --vault");
     expect(existsSync(join(vault, ".claude"))).toBe(false);
   });
 });

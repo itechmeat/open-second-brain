@@ -28,13 +28,16 @@
  * those names from there.
  */
 
-import { AUTHORITY_FIELD, type StorePartition } from "../store-engine/index.ts";
+import { statSync } from "node:fs";
+
+import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "../fs/index.ts";
 import { SETTING_SILENT_DEVICE_DAYS } from "../store/constants.ts";
 import { latestRetirements } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
 import { parseHlc } from "../store-engine/index.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
-import { forEachPartitionRecord } from "../store/state-digest.ts";
+import { forEachPartitionRecord, type CutEntry } from "../store/state-digest.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { newestRecordOfEachDevice, type NewestRecords } from "../store/newest-records.ts";
 import { partitionDir } from "../store-engine/index.ts";
@@ -50,6 +53,7 @@ import {
   DEVICE_SWITCHED_KIND,
   DEVICE_UNSWITCHED_KIND,
   MIGRATION_COHORT_KIND,
+  MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
@@ -66,6 +70,7 @@ export {
   DEVICE_UNSWITCHED_KIND,
   LEGACY_DEVICE_FIELD,
   MIGRATION_COHORT_KIND,
+  MIGRATION_DONE_KIND,
   MIGRATION_STREAM,
   deviceSwitchedBody,
   isDeviceSwitched,
@@ -76,7 +81,6 @@ export {
 };
 export type { JournalVault, MigratedMark, PartitionCut };
 
-export const MIGRATION_DONE_KIND = "migration-done";
 /** The legacy tree left the vault into a device-local archive (task 2.5). */
 export const LEGACY_TREE_REMOVED_KIND = "legacy-tree-removed";
 
@@ -365,4 +369,465 @@ export function switchRecordsWithCuts(store: StoreHandle): StoreRecord[] {
       r.body["device"] === r.device &&
       r.body["cuts"] !== undefined,
   );
+}
+
+/*
+ * What a machine waits for before it imports: the cuts of the migrations on
+ * record, and the completion of a migration another device began.
+ */
+
+export interface CutWait {
+  /** `<partition>/<shard>` entries the local store does not hold yet. */
+  readonly missing: ReadonlyArray<string>;
+  /** Partitions a completion record names that this machine does not hold. */
+  readonly skipped: ReadonlyArray<StorePartition>;
+  /** Devices whose `migration-done` this machine waited on. */
+  readonly firstMachines: ReadonlyArray<string>;
+  /**
+   * Whether the wait is for the vault's identity marker: this vault has
+   * none yet, and another device's migration named the vault it migrated
+   * by one. If it is the same vault, sync delivers that marker; minting a
+   * second one now would import the whole vault again (`journal-scope.ts`).
+   */
+  readonly marker?: boolean;
+  /**
+   * Whether the wait is for the completion of a migration: `firstMachines`
+   * began to migrate into this store, and no record here says they finished
+   * ({@link unfinishedMigrations}).
+   */
+  readonly unfinished?: boolean;
+  /**
+   * Set with `unfinished` when the store holds no record of `firstMachines`
+   * at all: only the vault's synced log names their migration, which may
+   * have gone into a store this machine never receives.
+   */
+  readonly onlyLogged?: boolean;
+  /**
+   * Set with `marker` when only the marks of imported records name the
+   * vault, and no migration is on record.
+   */
+  readonly fromMarks?: boolean;
+  /** Set with `marker` when the vault's id is known all the same: `o2b brain init` writes the marker again. */
+  readonly markerKnown?: boolean;
+  /** Set with `marker` when the vault has no `Brain/`: `o2b init --vault` connects this machine. */
+  readonly noTree?: boolean;
+  /** Set with `marker` when the marker left its vault with the legacy tree: sync does not bring it. */
+  readonly markerLeft?: boolean;
+  /** Per device whose record's cut is not held in full, how many of its entries are missing. */
+  readonly missingByDevice?: ReadonlyMap<string, number>;
+}
+
+function isCutEntry(value: unknown): value is CutEntry {
+  if (value === null || typeof value !== "object") return false;
+  const { shard, count, last } = value as Record<string, unknown>;
+  return (
+    typeof shard === "string" &&
+    typeof last === "string" &&
+    typeof count === "number" &&
+    Number.isInteger(count) &&
+    count >= 0
+  );
+}
+
+/**
+ * The per-partition cuts of a synced `migration-done` body, or null when
+ * any part of it is not the shape this release writes (another device or
+ * release wrote it, so nothing about it is trusted).
+ */
+function cutsOf(value: unknown): Array<[StorePartition, ReadonlyArray<CutEntry>]> | null {
+  if (value === undefined) return [];
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const out: Array<[StorePartition, ReadonlyArray<CutEntry>]> = [];
+  for (const [partition, cut] of Object.entries(value as Record<string, unknown>)) {
+    if (!(STORE_PARTITIONS as ReadonlyArray<string>).includes(partition)) return null;
+    const entries = (cut as { cut?: unknown } | null)?.cut;
+    if (!Array.isArray(entries) || !entries.every(isCutEntry)) return null;
+    out.push([partition as StorePartition, entries]);
+  }
+  return out;
+}
+
+/**
+ * What the store still lacks of every `migration-done` cut it holds. An
+ * entry is satisfied when the local shard holds at least the cut's record
+ * count and the cut's last record id (shards only grow). A partition this
+ * machine does not hold is skipped and named. A cut whose shape this
+ * release cannot read is waited on and named, never skipped.
+ */
+export function cutWait(store: StoreHandle, cache: CutShardCache = new Map()): CutWait {
+  return recordsCutWait(store, migrationDoneRecords(store), cache);
+}
+
+/**
+ * What the store still lacks of every migration cut it holds, in one read:
+ * the first machine's `migration-done` cut, and the cut each later
+ * machine's `device-switched` record carries (that device's own shards
+ * right before its switch). `missingByDevice` names whose records have not
+ * arrived; `firstMachines` names every device whose cut was judged.
+ */
+export function migrationCutWait(store: StoreHandle): CutWait {
+  return recordsCutWait(
+    store,
+    [...migrationDoneRecords(store), ...switchRecordsWithCuts(store)],
+    new Map(),
+  );
+}
+
+/** What the store still lacks of the cuts `records` carry in their `cuts` body field. */
+function recordsCutWait(
+  store: StoreHandle,
+  records: ReadonlyArray<StoreRecord>,
+  cache: CutShardCache,
+): CutWait {
+  const missing: string[] = [];
+  const skipped = new Set<StorePartition>();
+  const firstMachines = new Set<string>();
+  const byDevice = new Map<string, number>();
+  const miss = (entry: string, device: string): void => {
+    missing.push(entry);
+    byDevice.set(device, (byDevice.get(device) ?? 0) + 1);
+  };
+  // Every cut first: a shard is then read for its count and for only the
+  // ids some cut ends on, never for every id it holds.
+  const cuts: Array<[StorePartition, ReadonlyArray<CutEntry>, string]> = [];
+  for (const done of records) {
+    firstMachines.add(done.device);
+    const parsed = cutsOf(done.body["cuts"]);
+    if (parsed === null) {
+      // A cut this release cannot read is waited on, never skipped: the
+      // marks it stands for may not have arrived, and importing now would
+      // import them twice. The entry names the record to look at.
+      miss(`${done.kind} ${done.id} of ${done.device} (unreadable cut)`, done.device);
+      continue;
+    }
+    for (const [partition, cut] of parsed) {
+      if (!store.partitions.has(partition)) {
+        skipped.add(partition);
+        continue;
+      }
+      cuts.push([partition, cut, done.device]);
+    }
+  }
+  const wanted = new Map<StorePartition, Set<string>>();
+  for (const [partition, cut] of cuts) {
+    const ids = wanted.get(partition) ?? new Set<string>();
+    for (const entry of cut) ids.add(entry.last);
+    wanted.set(partition, ids);
+  }
+  const local = new Map<StorePartition, Map<string, { count: number; ids: Set<string> }>>();
+  const shardsOf = (partition: StorePartition) => {
+    let shards = local.get(partition);
+    if (shards === undefined) {
+      const want = wanted.get(partition) ?? new Set<string>();
+      const wantKey = [...want].toSorted().join(",");
+      const held = new Map<string, { count: number; ids: Set<string> }>();
+      // Record by record, keeping only each shard's count and the wanted
+      // ids it holds; a shard whose file is unchanged since the last poll,
+      // read for the same ids, is not read again.
+      const known = cache.get(partition) ?? new Map<string, CachedCutShard>();
+      const next = new Map<string, CachedCutShard>();
+      // The stamp is taken before the shard is read: a shard that grows
+      // while it is read carries a newer stamp and is read again.
+      const stamps = new Map<string, string | null>();
+      const reading = new Map<string, { count: number; ids: Set<string> }>();
+      forEachPartitionRecord(
+        partitionDir(store.root, partition),
+        {
+          dirs: stateDirsOf(store),
+          onUnreadable: () => {},
+          reuse: ({ rel, path }) => {
+            const stamp = fileStampOf(path);
+            stamps.set(rel, stamp);
+            const hit = known.get(rel);
+            if (stamp === null || hit === undefined || hit.stamp !== stamp) return false;
+            if (hit.wanted !== wantKey) return false;
+            next.set(rel, hit);
+            held.set(rel, hit);
+            return true;
+          },
+        },
+        {
+          record: (shard, record) => {
+            let entry = reading.get(shard.rel);
+            if (entry === undefined) {
+              entry = { count: 0, ids: new Set<string>() };
+              reading.set(shard.rel, entry);
+            }
+            entry.count += 1;
+            if (want.has(record.id)) entry.ids.add(record.id);
+          },
+          shard: (totals) => {
+            const read = reading.get(totals.rel) ?? { count: 0, ids: new Set<string>() };
+            reading.delete(totals.rel);
+            const entry = {
+              stamp: stamps.get(totals.rel) ?? null,
+              wanted: wantKey,
+              count: read.count,
+              ids: read.ids,
+            };
+            if (entry.stamp !== null) next.set(totals.rel, entry);
+            held.set(totals.rel, entry);
+          },
+        },
+      );
+      cache.set(partition, next);
+      shards = held;
+      local.set(partition, shards);
+    }
+    return shards;
+  };
+  for (const [partition, cut, device] of cuts) {
+    const shards = shardsOf(partition);
+    for (const entry of cut) {
+      const held = shards.get(entry.shard);
+      if (held === undefined || held.count < entry.count || !held.ids.has(entry.last)) {
+        miss(`${partition}/${entry.shard}`, device);
+      }
+    }
+  }
+  return {
+    missing: [...new Set(missing)].toSorted(),
+    skipped: [...skipped].toSorted(),
+    firstMachines: [...firstMachines].toSorted(),
+    missingByDevice: byDevice,
+  };
+}
+
+/** What a poll of {@link cutWait} knew of one shard, by the file's stamp. */
+interface CachedCutShard {
+  readonly stamp: string | null;
+  /** The ids the read looked for, sorted and joined: another set reads the shard again. */
+  readonly wanted: string;
+  readonly count: number;
+  /** The ids looked for that the shard holds. */
+  readonly ids: Set<string>;
+}
+
+/** Per partition, per shard: what the last poll read. */
+export type CutShardCache = Map<StorePartition, Map<string, CachedCutShard>>;
+
+/** `size:mtimeMs:ctimeMs:ino` of a file, or null when it cannot be read. */
+function fileStampOf(path: string): string | null {
+  try {
+    const stat = statSync(path);
+    return `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/** A migration of another device that the synced log names, with its time in ms when it is readable. */
+export interface DeviceMark {
+  readonly device: string;
+  readonly at: number | null;
+}
+
+/**
+ * The other devices that began to migrate into this store without a record
+ * here that says they finished, sorted. Their import marks, the cohort they
+ * recorded or their mark in the synced log (`marks`) are here, and their
+ * `migration-done` is not: it is still on its way, or their run stopped
+ * half way. A machine that imported now would take itself for the first one
+ * and import again whatever has not arrived.
+ *
+ * Not among them, once their records say so:
+ *
+ *  - a device that rolled its migration back since;
+ *  - a device that had switched before it imported anything: it never
+ *    migrated, and imported only late lines (`transition.ts`);
+ *  - a device that switched as a later machine, once any completion is
+ *    here: that completion's cut is what is waited for;
+ *  - a device a person retired for good ({@link deviceStillWaitedOn});
+ *  - a device that began after this machine's own run, still to be
+ *    resumed: of two that began together the earlier one goes on, so they
+ *    never wait for each other.
+ */
+export function unfinishedMigrations(
+  store: StoreHandle,
+  marks: ReadonlyArray<DeviceMark> = [],
+): string[] {
+  // A completion that stands makes this a later machine: the cuts decide.
+  if (standingDoneRecords(store).length > 0) return [];
+  const settings = sharedSettings(store);
+  const completed = settings.some((r) => r.kind === MIGRATION_DONE_KIND && isHuman(r));
+  const rolledBack = new Map<string, StoreRecord>();
+  for (const r of settings) {
+    if (r.kind === DEVICE_UNSWITCHED_KIND && isHuman(r)) keepBy(rolledBack, r, 1);
+  }
+  const current = (r: StoreRecord): boolean => {
+    const undone = rolledBack.get(r.device);
+    return undone === undefined || compareRecords(r, undone) > 0;
+  };
+  const switched = new Map<string, StoreRecord>();
+  const began = new Map<string, StoreRecord>();
+  for (const r of settings) {
+    if (!isHuman(r) || !current(r)) continue;
+    if (r.kind === DEVICE_SWITCHED_KIND) keepBy(switched, r, -1);
+    if (r.kind === MIGRATION_COHORT_KIND) keepBy(began, r, -1);
+  }
+  for (const partition of store.partitions) {
+    forEachPartitionRecord(
+      partitionDir(store.root, partition),
+      { dirs: stateDirsOf(store), onUnreadable: () => {} },
+      {
+        record: (_shard, r) => {
+          if (migratedMark(r) !== null && current(r)) keepBy(began, r, -1);
+        },
+      },
+    );
+  }
+  const own = switched.has(store.device) ? undefined : began.get(store.device);
+  const out = new Set<string>();
+  for (const [device, first] of began) {
+    const since = switched.get(device);
+    if (since !== undefined && (completed || compareRecords(since, first) < 0)) continue;
+    if (own !== undefined && compareRecords(own, first) < 0) continue;
+    out.add(device);
+  }
+  const ownAt = own === undefined ? undefined : parseHlc(own.hlc)?.physical;
+  for (const { device, at } of marks) {
+    if (switched.has(device)) continue;
+    const undone = rolledBack.get(device);
+    const undoneAt = undone === undefined ? undefined : parseHlc(undone.hlc)?.physical;
+    if (undone !== undefined && (at === null || (undoneAt ?? 0) >= at)) continue;
+    if (ownAt !== undefined && at !== null && ownAt < at) continue;
+    out.add(device);
+  }
+  out.delete(store.device);
+  if (out.size === 0) return [];
+  const waitedOn = deviceStillWaitedOn(store);
+  return [...out].filter(waitedOn).toSorted();
+}
+
+/**
+ * What a machine that has not migrated this vault waits for before it may
+ * import: the rest of a completed migration's records, or the completion of
+ * a migration another device began.
+ */
+export function firstMachineWait(
+  store: StoreHandle,
+  marks: ReadonlyArray<DeviceMark> = [],
+  cache: CutShardCache = new Map(),
+): CutWait {
+  const cut = cutWait(store, cache);
+  if (cut.missing.length > 0) return cut;
+  const unfinished = unfinishedMigrations(store, marks);
+  if (unfinished.length === 0) return cut;
+  const { newest, uncertain } = newestRecordOfEachDevice(store);
+  const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
+  return {
+    ...cut,
+    firstMachines: unfinished,
+    unfinished: true,
+    ...(onlyLogged ? { onlyLogged } : {}),
+  };
+}
+
+/** Whether `wait` still names something to wait for. */
+export function mustWait(wait: CutWait): boolean {
+  return wait.missing.length > 0 || wait.unfinished === true || wait.marker === true;
+}
+
+/** Where a machine keeps the copy of the marker its migration made, below its state folder. */
+const markerCopyOf = (storeId: string): string =>
+  `stores/${storeId}/migration/backup/files/${BRAIN_ROOT_REL}/vault-id.json`;
+
+/** What `wait` waits for, as one sentence. */
+export function describeWait(wait: CutWait): string {
+  const from = wait.firstMachines.join(", ") || "another device";
+  if (wait.onlyLogged === true) {
+    return (
+      `waiting for the records of ${from}: the log of this vault says that it began to migrate ` +
+      "the vault into a brain store, and the store here holds no record of it."
+    );
+  }
+  if (wait.unfinished === true) {
+    return (
+      `waiting for the end of the migration ${from} began: what it imported is on record, and ` +
+      "nothing here says that it finished."
+    );
+  }
+  if (wait.marker === true) {
+    return `this vault has no identity marker here, and the first migration (${from}) gave it one.`;
+  }
+  return (
+    `waiting for the brain store files of the first migration (${from}) to arrive by sync: ` +
+    `${wait.missing.length} shard(s) are missing or short (${wait.missing.slice(0, 5).join(", ")}` +
+    `${wait.missing.length > 5 ? ", ..." : ""}).`
+  );
+}
+
+/**
+ * What to do about `wait` when what it waits for does not come by itself,
+ * as whole sentences: the one text of the command, the refusals and the
+ * notices.
+ */
+export function waitAdvice(wait: CutWait, storeId: string): string {
+  const from = wait.firstMachines.join(", ") || "the other device";
+  if (wait.onlyLogged === true) {
+    return (
+      "If sync is still bringing the store's files, run the migration again once they are here. " +
+      `If ${from} keeps its store outside the vault, sync never brings it: move it into the vault ` +
+      "there with `o2b store move-into-vault`, let sync bring it, and set `store_root` on this " +
+      `machine to the folder ${STORE_VAULT_DIR} of the vault. If this machine is to keep a store ` +
+      `of its own, without the records of ${from}, run \`o2b store device retire <device-id> ` +
+      "--force`. Then run the migration again."
+    );
+  }
+  if (wait.unfinished === true) {
+    return (
+      "If sync is still bringing the store's files, run the migration again once they are here. " +
+      `If the migration stopped half way on ${from}, finish it there first. If that device ` +
+      "will never sync again, run `o2b store device retire <device-id>`, then run the migration " +
+      "again. Retire no other: what it imported and has not arrived is imported again here, and " +
+      "is in the store twice if it arrives after all."
+    );
+  }
+  if (wait.marker !== true) {
+    return (
+      "Run the migration again once they arrive. Nothing is lost while it waits: a machine that " +
+      "has not migrated yet keeps working on its files."
+    );
+  }
+  if (wait.noTree === true) {
+    return (
+      `This vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, connect ` +
+      "this machine with `o2b init --vault` instead."
+    );
+  }
+  if (wait.markerKnown === true) {
+    return wait.markerLeft === true
+      ? "The marker left that vault with its legacy tree, so sync does not bring it, but the " +
+          "store tells which vault this is: run `o2b brain migrate-store`."
+      : `Run the migration again once sync delivers it. If the ${BRAIN_ROOT_REL}/ folder was ` +
+          "deleted on that device, sync brings nothing: run `o2b brain init`, which writes the " +
+          "marker again with the id the store records, then run the migration again.";
+  }
+  return (
+    (wait.markerLeft === true
+      ? "The marker left that vault with its legacy tree, so sync does not bring it. "
+      : "Run the migration again once sync delivers it. If it does not come, copy it by hand. ") +
+    `If this is the same vault, copy vault-id.json into its ${BRAIN_ROOT_REL}/ folder, from the ` +
+    `${BRAIN_ROOT_REL}/ folder of ${from} or from the copy its migration keeps in the state ` +
+    `folder of Open Second Brain there (${markerCopyOf(storeId)}). If this is another vault, ` +
+    "give it its own marker with `o2b brain init`. Then run the migration again."
+  );
+}
+
+/** A machine that may not import yet; nothing was imported. */
+export class MigrationWaitingError extends Error {
+  override readonly name = "MigrationWaitingError";
+  constructor(
+    readonly wait: CutWait,
+    storeId: string,
+  ) {
+    super(`${describeWait(wait)} ${waitAdvice(wait, storeId)}`);
+  }
+}
+
+/** Keep `record` for its device when it is the newest (`side` 1) or the oldest (`side` -1) seen. */
+function keepBy(into: Map<string, StoreRecord>, record: StoreRecord, side: 1 | -1): void {
+  const seen = into.get(record.device);
+  if (seen === undefined || compareRecords(record, seen) * side > 0)
+    into.set(record.device, record);
 }

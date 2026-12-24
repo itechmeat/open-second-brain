@@ -1115,12 +1115,14 @@ async function cmdIndex(argv: string[]): Promise<number> {
   const [
     { listVaultPages, writeFrontmatter },
     { BRAIN_INDEX_REL },
+    { BRAIN_ROOT_REL, lookAtDirectory },
     { pathIsInside, vaultRelative },
     { assertVaultIdentityForWrite },
     { CLI_TRANSPORT_REACH },
   ] = await Promise.all([
     import("../core/vault.ts"),
     import("../core/brain/paths.ts"),
+    import("../core/fs/index.ts"),
     import("../core/path-safety.ts"),
     import("../core/brain/vault-identity.ts"),
     import("./transport-reach.ts"),
@@ -1134,6 +1136,19 @@ async function cmdIndex(argv: string[]): Promise<number> {
   }
   if (pages.length === 0) {
     process.stdout.write(`no markdown pages found in vault: ${vault}\n`);
+    return 0;
+  }
+  // The index is a file of the `Brain/` tree, and a vault without that
+  // folder keeps its brain in the store. Creating the folder for the index
+  // would make every machine of this vault that has no switch record of its
+  // own read as one with file memory (`store-only.ts`), its records in the
+  // store set aside. Only a folder that is not there counts: a failed look
+  // goes on to the write, which names its own error.
+  if (lookAtDirectory(resolve(vault, BRAIN_ROOT_REL)) === "absent") {
+    process.stdout.write(
+      `no index written: ${vault} has no ${BRAIN_ROOT_REL}/ folder. A brain kept in the brain ` +
+        `store has no ${BRAIN_INDEX_REL}; a search finds the pages without one.\n`,
+    );
     return 0;
   }
   const lines: string[] = [

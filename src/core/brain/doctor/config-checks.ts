@@ -13,12 +13,18 @@ import {
   BRAIN_CONFIG_SUPPORTED_VERSIONS,
   BrainConfigError,
   MissingOperationError,
+  STORE_SET_ASIDE_CODE,
 } from "../../paths/index.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { brainConfigPath } from "../paths.ts";
 import type { DoctorCheck } from "./check.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../../store/store-only.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
@@ -38,6 +44,18 @@ export const configCheck: DoctorCheck = {
     // the catch arm below reports for a file that opens and does not
     // parse: the declaration could not be honoured, for a stated reason.
     const absence = fromStore ? null : configAbsence(cfgPath);
+    // A folder made beside a store: `o2b brain init` would only add files to
+    // it, and the records are in the store.
+    const aside = absence?.code === "config-missing" ? storeSetAside({ vault, configPath }) : null;
+    if (aside !== null) {
+      issues.push({
+        severity: "error",
+        code: STORE_SET_ASIDE_CODE,
+        path: aside,
+        message: `_brain.yaml is missing; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`,
+      });
+      return;
+    }
     if (absence !== null) {
       issues.push(absence);
       return;

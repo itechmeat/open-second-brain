@@ -95,3 +95,19 @@ export function windowsShellWords(value: string): {
   if (!/[$`%!\u201C-\u201E]/u.test(value)) return { cmd, powershell: cmdWord(value) };
   return { cmd, powershell: "'" + value.replace(/['\u2018-\u201B]/gu, "$&$&") + "'" };
 }
+
+/**
+ * The command that connects this machine to the brain store of `vault`, in
+ * backticks, as printed for an operator. Where the two Windows shells need
+ * the path quoted differently, each form names its shell.
+ */
+export function connectStoreCommand(
+  vault: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const command = (word: string): string => `\`o2b init --vault ${word}\``;
+  if (platform !== "win32") return command(shellWord(vault));
+  const { cmd, powershell } = windowsShellWords(vault);
+  if (cmd === powershell) return command(powershell);
+  return `${command(powershell)} in PowerShell${cmd === null ? "" : `, ${command(cmd)} in cmd.exe`}`;
+}

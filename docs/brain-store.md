@@ -2308,9 +2308,13 @@ needs no setting: its automatic migration takes the later-machine path.
 
 Run the first migration on one machine, and wait for its completion
 record to sync before migrating the others. A machine that already holds
-another device's `migration-done` takes the later-machine path; two
-machines that migrate before either record has synced both run as the
-first machine, and doctor then reports `migration-done-twice`.
+another device's `migration-done` takes the later-machine path. The
+records another device imported can arrive before its `migration-done`.
+They say that a first machine exists: a machine that finds them waits for
+that record too, and never migrates as the first machine. Only a machine
+that has received nothing at all of the first migration cannot know of
+it: two machines that migrate then both run as the first machine, and
+doctor reports `migration-done-twice`.
 
 <!-- doc-test: scenario=migration machine=desktop exit=0 expect="later machine" -->
 ```sh
@@ -2325,6 +2329,52 @@ nothing, names the missing files and exits 1; run it again later, or add
 is skipped and named. It then imports the legacy items the store does not
 hold yet (this machine may have records the first one never saw), copies
 its own device-local state and records `device-switched`.
+
+A wait can also last because of something sync does not bring. The command
+and doctor say which one it is and what to run:
+
+- **The first migration did not finish.** Its records are here and its
+  `migration-done` is not. Finish it on the machine that began it. If that
+  machine will never sync again, run `o2b store device retire <device-id>`,
+  then run the migration again. Retire no other machine: what it imported
+  and has not arrived is imported again here, and is in the store twice if
+  it arrives after all.
+- **The first migration finished, and some of its files never come.** The
+  command names them. Nothing is lost while it waits: a machine that has not
+  migrated keeps working on its files.
+- **The other machine has a store of its own.** The log of the vault names
+  its migration, and the store here holds no record of it. If that store
+  lies outside the vault, sync never brings it. Move it into the vault there
+  with `o2b store move-into-vault` (with `store_root` set there, remove the
+  setting and move the folder to `.open-second-brain-store` in the vault
+  yourself), let sync bring it, and set `store_root` on this machine to that
+  folder of the vault. To keep a store of its own here, without the records
+  of that machine, run `o2b store device retire <device-id> --force`. Then
+  run the migration again.
+- **The vault has no identity marker** (`Brain/vault-id.json`). The marker
+  tells which imported records belong to this vault, so nothing is imported
+  without it. When the store lies in the vault, the store tells the id, by
+  its migration records or, before those arrive, by the imported records. If
+  the first machine moved its `Brain/` folder out, `o2b brain
+  migrate-store` goes on with that id; if somebody deleted the folder, run
+  `o2b brain init` first, which writes the marker again with the same id.
+- **The marker is missing and the store lies outside the vault.** Such a
+  store may serve another vault, so the id is not guessed. If it is the
+  same vault, copy `vault-id.json` into `Brain/` from another machine of
+  the vault. The first machine also keeps a copy in its state folder, at
+  `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
+  brain init` refuses there while the store holds the log of this vault, or
+  while the store has not arrived in full. If it is another vault, `o2b
+  brain init` gives it a marker of its own, also on a machine that already
+  works in the store.
+
+`o2b brain init` prints the id it took and where it found it. When that is
+not the vault you mean, a store of another vault lies in this one: move that
+store out of the vault and remove the marker before you migrate.
+
+The same rule holds on a machine that already works in the store: when an
+old `Brain/` folder comes back without its marker, its lines are imported
+under the id the vault had, or not at all.
 
 ### 4. The transition
 
@@ -2520,8 +2570,8 @@ o2b brain settings set migration.silent_device_days 30
 A change of the threshold takes effect on a machine once the setting has
 synced to it, and the removal report prints the threshold it used.
 
-Retire a machine that is gone for good before its silence counts, from any
-other machine (never from the machine itself, which is refused). Retiring
+Retire a machine that will never sync again before its silence counts, from
+any other machine (never from the machine itself, which is refused). Retiring
 writes one record in the shared settings that takes the machine off the
 digest roster (`store-digest-silent` stops naming it) and out of the
 devices the removal waits for:
@@ -2591,6 +2641,42 @@ If a `Brain/` folder appears in the vault again (an agent or tool still
 follows old instructions), doctor reports `legacy-tree-reappeared` with the
 writer when a file names it. Stop the writer and move the folder out of the
 vault.
+
+A machine that has not switched reads any `Brain/` folder in its vault as
+file memory. Earlier releases made that folder when `o2b index` ran on a
+vault without it, so the machine left its records in the store aside; so
+did `o2b brain init`, and `o2b brain migrate-store` on a machine that had not
+switched. `o2b index` now writes nothing there and says so, and
+`migrate-store` switches the machine without a folder. If a machine went
+through it, `o2b brain doctor` reports `store-set-aside` and names the way
+back: `o2b brain migrate-store` switches the machine to the store again,
+where its records still are, and imports what was written to the files
+meanwhile. The migration leaves the index file in place; it goes to the
+archive with the rest of `Brain/` when the tree leaves the vault. If the
+machine keeps its memory in files on purpose and only lost
+`Brain/_brain.yaml`, restore that file from sync or a backup instead.
+
+This also works after another machine has moved its tree out of the vault.
+The identity marker went with that tree, so sync does not bring it. A store
+inside the vault still tells the vault's id, and the machine takes that one;
+with another id the same files would be imported twice. A store outside the
+vault may serve another vault, so there the command goes on only when
+`Brain/` holds nothing to migrate; otherwise it waits and says what to do.
+While the tree has not left, or part of the store is still on its way, the
+command waits as before, and so does the automatic migration. A `Brain` link
+whose target is missing is refused: connect the disk it leads to, or remove
+the link.
+
+A machine that receives a vault with its store by sync finds the records at
+once, as long as the vault has no `Brain/` folder. `o2b init --vault <path>`
+connects it: it records the switch, and no folder that appears later turns
+the machine away from the store. Until then `o2b brain doctor` reports
+`store-not-connected`, and `o2b brain init` creates nothing there, names that
+command and exits 1. It also creates nothing when the store cannot be read or
+has not arrived in full, since the vault's brain may be in it; the doctor
+reports `store-unreadable` with the reason then. A store that holds only its
+set-up does not stop `o2b brain init`, unless another machine has recorded
+that it uses that store: its next record goes there.
 
 The `legacy-tree-removed` record names the devices retired by silence when
 the tree left, so the doctor on every machine can say why it left. A
@@ -3026,8 +3112,9 @@ still on disk (the store is the truth there):
   Every refusal names the missing folder before any advice to initialise
   a new brain, and the advice it carried stays, second. The doctor
   (`brain_doctor` and `o2b brain doctor`) reports the missing folder
-  ahead of the "brain root absent" entry, whose `o2b brain init` advice
-  stays, behind the new `o2b status` exit. The command line writes the
+  ahead of the "brain root absent" entry, whose advice stays, behind the new
+  `o2b status` exit: `o2b brain init`, or `o2b init --vault` where there is a
+  brain store. The command line writes the
   notice on stderr before the verb's own error, and the session start
   carries it in its runtime notices; that start no longer runs the
   background maintenance either, which would have created the very
@@ -3126,6 +3213,9 @@ that come from the store, the migration and the view:
 | `store-missing` | No store exists at the configured root. | Run `o2b init` (or `o2b store init`) on the first machine; on other machines check `store_root` and wait for sync. |
 | `store-outside-vault` | The store sits at the per-user folder where 2.0.0 put it, outside the vault, so no other machine can receive its records. Nothing moves it by itself. The last refusal of the move command, if any, is named too. | Close every agent session on the machine, then run `o2b store move-into-vault` (`--dry-run` first shows the plan). |
 | `store-late-writes` | After the store moved into the vault, a process of an older release wrote to the old folder; those records wait there. | Close every agent session on the machine, then run `o2b store move-into-vault --carry`. |
+| `store-not-connected` | The vault has no `Brain/` folder and there is a brain store, but this machine has not recorded that it uses the store. It finds the records there only while the folder stays absent. | Run `o2b init --vault <path>`. If the vault is not the intended one, correct the configured path instead. |
+| `store-set-aside` | The vault's store holds records this machine does not read: a `Brain/` folder is there, without its settings file or with nothing recorded in it, and this machine has not switched. | Run `o2b brain migrate-store`. It imports what the folder holds and switches this machine to the store. If the machine keeps its memory in files and `Brain/_brain.yaml` was lost, restore that file instead. |
+| `store-unreadable` | The vault has no `Brain/` folder, and its store has not arrived in full or cannot be read, so it is not known whether the brain is there. The finding names the reason. | Let sync finish, or repair what the finding names. Do not create a `Brain/` folder meanwhile. |
 | `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
 | `store-clock-damaged` | The saved clock of this device does not read as a clock (a disk error, a hand edit). Every store write on this machine is refused, because a new record could order before an earlier one. | Run `o2b store clock restore`. It sets the clock from the records on this machine and the wall clock, keeps the damaged file beside it, and names what it did not count; see [A damaged clock](#a-damaged-clock). |

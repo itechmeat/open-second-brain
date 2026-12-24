@@ -445,3 +445,39 @@ function coerceEntry(
     body: Object.freeze(body),
   };
 }
+
+/**
+ * The oldest legacy log shard with a line (names sort by day, then device)
+ * and its first line, or null when there is none or the log cannot be read.
+ *
+ * It is the datum every machine of a legacy vault holds alike before the
+ * update (patch 2.0.1): a finished day of one device that sync delivered
+ * long ago.
+ */
+export function oldestLegacyLogLine(
+  vault: string,
+): { readonly name: string; readonly line: string } | null {
+  try {
+    const shards = listLogShardFiles(vault).filter((f) => f.ext === "jsonl");
+    for (const shard of shards.toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
+      // A finished day of one device: a small file, read once.
+      const line = readFileSync(shard.path, "utf8").split("\n", 1)[0]!.trim();
+      if (line !== "") return { name: shard.name, line };
+    }
+  } catch {
+    // no log to agree on
+  }
+  return null;
+}
+
+/**
+ * What a vault with no identity marker mints its vault id from
+ * (`vault-identity.ts`), and the store a vault's migration creates its own
+ * id (`install/init-store.ts`): the name and the line of
+ * {@link oldestLegacyLogLine}. Two machines that create the store, or mint
+ * the marker, before they see each other's agree on both.
+ */
+export function legacyLogSeed(vault: string): string | null {
+  const oldest = oldestLegacyLogLine(vault);
+  return oldest === null ? null : `${oldest.name}\n${oldest.line}`;
+}

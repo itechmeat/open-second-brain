@@ -13,7 +13,7 @@ import {
   test,
   type Mock,
 } from "bun:test";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { DEFAULT_BRAIN_CONFIG_YAML } from "../../../src/core/brain/config-template.ts";
@@ -195,6 +195,8 @@ test("the page index of a machine that keeps its brain in the store names no rec
     const args = ["--topic", "naming", "--signal", "positive", "--principle", "Rulemark first."];
     expect((await runCli(["brain", "feedback", ...args], at)).returncode).toBe(0);
     writeMd(env.vault, "notes/locked.md", "---\nvisibility: private\n---\nbody\n");
+    // Without the folder the command writes no page at all.
+    mkdirSync(join(env.vault, "Brain"), { recursive: true });
     expect((await runCli(["index"], at)).returncode).toBe(0);
     const page = readFileSync(join(env.vault, "Brain", "_INDEX.md"), "utf8");
     expect(page).toContain("notes/locked.md");

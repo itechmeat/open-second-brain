@@ -195,12 +195,10 @@ export class Store {
     const loadVec = opts.loadVec !== false;
 
     // Crash recovery: if the main index is missing but `.bak` is present
-    // from a failed `reindex` rename window, restore it. Lock-guarded so a
-    // read opening during a live reindex's swap window cannot clobber the
-    // freshly built index with the stale `.bak`. Stderr notice (not a thrown
-    // error) so existing tooling keeps working.
-    lifecycle.restoreFromBakIfMissing(config.dbPath);
-
+    // from a failed `reindex` rename window, both opens restore it, under the
+    // writer lock, so neither can clobber the index a live reindex is about
+    // to swap in. Stderr notice (not a thrown error) so existing tooling
+    // keeps working.
     if (opts.mode === "read") {
       const opened = lifecycle.openReadDatabase(config, loadVec);
       try {

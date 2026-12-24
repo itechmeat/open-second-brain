@@ -10,6 +10,7 @@ import { ENTITY_QUOTE_VARIANT_COLLISION_COMMAND } from "../../../text/index.ts";
 import {
   ENTITY_QUOTE_VARIANT_COLLISION_CODE,
   GIT_TRACKED_DERIVED_STATE_CODE,
+  STORE_SET_ASIDE_CODE,
   STORE_SHARD_CORRUPT_LINE_CODE,
   LINT_CONSOLIDATE_KIND,
 } from "../../../paths/index.ts";
@@ -24,6 +25,22 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     code: "brain-root-absent",
     issueClass: "resolved root carries no Brain layer",
     nextCommand: "o2b brain init",
+    autoRepairable: false,
+  },
+  {
+    // No Brain layer either, but a store beside it. With records or another
+    // machine's switch in it `o2b brain init` would hide them, and refuses.
+    code: "store-not-connected",
+    issueClass: "this machine is not connected to the vault's brain store",
+    nextCommand: "o2b init --vault <path>",
+    autoRepairable: false,
+  },
+  {
+    // The vault has a `Brain/` folder with no memory of its own beside a
+    // store that has some: the migration makes this machine read the store.
+    code: STORE_SET_ASIDE_CODE,
+    issueClass: "this machine does not read the records in the vault's brain store",
+    nextCommand: "o2b brain migrate-store",
     autoRepairable: false,
   },
   {

@@ -232,7 +232,7 @@ export function renderStatusMarkdown(s: BrainStatusSnapshot): string {
   lines.push("# Brain status");
   lines.push("");
   if (!s.present) {
-    lines.push("_Brain layer not present in this vault. Run `o2b brain init` first._");
+    lines.push("_Brain layer not present in this vault. Run `o2b init --vault <path>` first._");
     return lines.join("\n") + "\n";
   }
   lines.push("## Counts");

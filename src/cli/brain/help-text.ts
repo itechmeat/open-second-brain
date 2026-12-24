@@ -288,6 +288,9 @@ export const VERB_HELP: Record<string, string> = {
   init:
     "usage: o2b brain init [--vault <path>] [--force] [--primary-agent <name>] [--json]\n" +
     "Bootstrap <vault>/Brain/. Requires `o2b init` to have run first.\n" +
+    "Refuses where the vault has no Brain/ and its brain store holds records or is used\n" +
+    "by another machine: there `o2b init --vault <path>` connects this machine to it.\n" +
+    "A missing vault-id.json is written again with the id the store in the vault records.\n" +
     "--primary-agent <name> writes the value into _brain.yaml on first init;\n" +
     "on re-run against an existing _brain.yaml use `o2b brain set-primary` instead.\n",
   feedback:

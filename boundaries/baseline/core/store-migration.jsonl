@@ -151,7 +151,6 @@
 {"rule":"D1","file":"tests/core/store-migration/late-changes.test.ts","target":"src/core/store-migration/lane-id-repair.ts"}
 {"rule":"D1","file":"tests/core/store-migration/late-changes.test.ts","target":"src/core/store-migration/quiesce.ts"}
 {"rule":"D1","file":"tests/core/store-migration/later.test.ts","target":"src/core/store-migration/journal.ts"}
-{"rule":"D1","file":"tests/core/store-migration/later.test.ts","target":"src/core/store-migration/later.ts"}
 {"rule":"D1","file":"tests/core/store-migration/later.test.ts","target":"src/core/store-migration/migration-records.ts"}
 {"rule":"D1","file":"tests/core/store-migration/later.test.ts","target":"src/core/store-migration/transition.ts"}
 {"rule":"D1","file":"tests/core/store-migration/legacy-claims-locks.test.ts","target":"src/core/store-migration/catalogue.ts"}
