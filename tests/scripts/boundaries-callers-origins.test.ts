@@ -147,6 +147,45 @@ describe("a declaration records only what a caller took before", () => {
     passes(declaring(files, [LOOSE], base), base);
   });
 
+  test("a caller that follows a moved file with a star over a declared module is accepted", () => {
+    const relay = "src/core/loose/relay.ts";
+    const moved = "src/core/loose/moved-relay.ts";
+    const base = recorded({
+      [relay]: `export * from "../fs/index.ts";\n`,
+      [OWN]: `import * as relay from "../core/loose/relay.ts";\nexport const taken = relay;\n`,
+    });
+    const root = copyOf(base);
+    remove(root, relay);
+    write(root, {
+      [moved]: `export * from "../fs/index.ts";\n`,
+      [OWN]: `import * as relay from "../core/loose/moved-relay.ts";\nexport const taken = relay;\n`,
+    });
+    expect(update(root, base).code).toBe(0);
+    expect(read(root, LIST)).toContain(`${moved}\n`);
+    expect(check(root, base).findings).toEqual([]);
+  });
+
+  test("a moved file whose star crosses a module the base did not declare is refused", () => {
+    const relay = "src/core/loose/relay.ts";
+    const moved = "src/core/loose/moved-relay.ts";
+    const base = undeclared({
+      [relay]: `export * from "../notes/store.ts";\n`,
+      [OWN]: `import * as relay from "../core/loose/relay.ts";\nexport const taken = relay;\n`,
+    });
+    const root = declaring(
+      {
+        [moved]: `export * from "../notes/store.ts";\n`,
+        [OWN]: `import * as relay from "../core/loose/moved-relay.ts";\nexport const taken = relay;\n`,
+      },
+      [relay],
+      base,
+    );
+    expect(update(root, base).code).toBe(0);
+    const findings = check(root, base).findings;
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+  });
+
   test("a caller that turns from a shim to the inner file is accepted", () => {
     const old = "src/core/loose/old.ts";
     const base = undeclared({

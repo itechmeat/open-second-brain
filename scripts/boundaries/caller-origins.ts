@@ -205,9 +205,7 @@ export class CallerOrigins {
       const from = new Set<string>();
       const lost: string[] = [];
       for (const name of names) {
-        const origins = listed.filter(
-          (file) => this.baseFinder.holds(file, name) && !this.tree.holds(file, name),
-        );
+        const origins = listed.filter((file) => this.lostName(file, name));
         if (origins.length === 0) lost.push(name);
         for (const file of origins) from.add(file);
       }
@@ -338,6 +336,14 @@ export class CallerOrigins {
         const held = finder.held(entry.file);
         return held.length === 0 ? [entry] : held.map((name) => ({ file: entry.file, name }));
       });
+  }
+
+  /** Whether `file` held `name` in the base and holds it no longer. */
+  private lostName(file: string, name: string): boolean {
+    return name === WHOLE_FILE
+      ? this.baseFinder.held(file).includes(WHOLE_FILE) &&
+          !this.tree.held(file).includes(WHOLE_FILE)
+      : this.baseFinder.holds(file, name) && !this.tree.holds(file, name);
   }
 
   /** The files on the base list of `caller` that are gone or changed. */
