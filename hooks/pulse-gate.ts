@@ -172,9 +172,10 @@ const SUBAGENT_WRITE_REASON =
 
 /** The owner's commands in words, from the one table: `o2b brain rules classify, o2b view accept`. */
 const ownerCommands = (): string =>
-  OWNER_VERBS.map(({ words, operand }) => {
+  OWNER_VERBS.map(({ words, operand, writesWith }) => {
     const lead = words.map((place) => place.join("|")).join(" ");
-    return `o2b ${lead}${operand === undefined ? "" : " (of what is the owner's)"}`;
+    const flag = writesWith === undefined ? "" : ` ${writesWith}`;
+    return `o2b ${lead}${flag}${operand === undefined ? "" : " (of what is the owner's)"}`;
   }).join(", ");
 
 const shellWriteReason = (): string =>

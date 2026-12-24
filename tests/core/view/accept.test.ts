@@ -85,7 +85,7 @@ describe("a large edit of About me", () => {
     const about =
       report.status === "rendered" ? report.pages.find((p) => p.page === "about-me.md") : undefined;
     expect(about!.detail).toContain("it deletes most of the page's lines");
-    expect(about!.detail).toContain("o2b view accept about-me.md --as-owner");
+    expect(about!.detail).toContain("o2b view accept about-me.md");
     expect(status("pref-r3")).toBe("confirmed");
 
     const found = keptLargeEdit(a, "about-me.md", now);

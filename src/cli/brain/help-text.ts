@@ -20,7 +20,7 @@ import { PULSE_TEXT_FILE_MAX_BYTES } from "../../core/pulse/constants.ts";
 import { BRAIN_MANIFEST_SIDECAR_SINCE_VERSION } from "../../core/brain/manifest.ts";
 import { HYGIENE_DETECTOR_IDS } from "../../core/paths/index.ts";
 import { RECALL_CHANNELS } from "../../core/audit/gate-telemetry.ts";
-import { OWNER_SETTINGS } from "../../core/store/constants.ts";
+import { OPERATOR_ONLY_SETTINGS } from "../../core/store/constants.ts";
 import { OWNER_CALL_HELP } from "../helpers.ts";
 import {
   RECALL_TELEMETRY_MODES,
@@ -991,7 +991,9 @@ export const VERB_HELP: Record<string, string> = {
     "is refused with the machine-config key to set instead. Once this machine is\n" +
     "switched to the brain store a change is a shared settings record with human\n" +
     "authority, which an agent cannot override; before that it edits the settings file.\n" +
-    `Of set and unset of ${[...OWNER_SETTINGS].join(", ")}:\n` +
+    "Some settings are the owner's alone, each a safety or privacy boundary:\n" +
+    `${[...OPERATOR_ONLY_SETTINGS].map((name) => `  ${name}\n`).join("")}` +
+    "Of set and unset of these:\n" +
     OWNER_CALL_HELP,
   "migrate-store":
     "usage: o2b brain migrate-store [--wait <seconds>] [--vault <path>] [--json]\n" +

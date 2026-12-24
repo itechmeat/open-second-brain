@@ -677,7 +677,7 @@ const KEPT_RULES: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   [
     "handing the owner the exact command",
     [
-      "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in, ending in --as-owner (the owner's word, never yours).",
+      "When the board needs a change that is the owner's alone (ending a notice, moving an item to its project, adopting a group, naming or ordering projects), do not stop at saying you cannot: give the owner the exact command to type, with the token and the project filled in, with --as-owner before any -- (never yours to type).",
     ],
   ],
 ];

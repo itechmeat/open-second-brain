@@ -10,17 +10,31 @@
  * there and nowhere else, and each test asserts that nothing did.
  */
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, parse } from "node:path";
 
 import { VERB_HELP } from "../../src/cli/brain/help-text.ts";
 import {
-  OWNER_SETTINGS,
+  OPERATOR_ONLY_SETTINGS,
   OWNER_STATEMENT_FLAG,
   OWNER_VERBS,
   ownerVerbIn,
 } from "../../src/core/store/constants.ts";
+import { REPAIR_RULES } from "../../src/core/repairs/registry.ts";
+import { runRepairs } from "../../src/core/repairs/runner.ts";
+import { openStore } from "../../src/core/store/store-open.ts";
+import { fixture } from "../core/repairs/fixtures/leaked-test-samples.ts";
+import { repairsOn } from "../core/repairs/helpers.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
 import { runCli } from "../helpers/run-cli.ts";
 
@@ -32,7 +46,7 @@ const ROOT = join(import.meta.dir, "..", "..");
 const FAR_VAULT = join(parse(ROOT).root, "no-such-open-second-brain-vault");
 
 /** The words an operand test of the table may ask for; a new one is added here. */
-const OPERANDS: ReadonlyArray<string> = [...OWNER_SETTINGS];
+const OPERANDS: ReadonlyArray<string> = [...OPERATOR_ONLY_SETTINGS];
 
 /** Every command of the table as its words, with an operand where one decides. */
 const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb) => {
@@ -40,7 +54,8 @@ const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb
     (rows, place) => rows.flatMap((row) => place.map((word) => [...row, word])),
     [[]],
   );
-  const { operand } = verb;
+  const { operand, writesWith } = verb;
+  if (writesWith !== undefined) return heads.map((head) => [...head, "x", writesWith, "x"]);
   const operands = operand === undefined ? ["x"] : OPERANDS.filter(operand);
   if (operands.length === 0) throw new Error(`no operand in OPERANDS for ${verb.words.join(" ")}`);
   return heads.flatMap((head) => operands.map((word) => [...head, word]));
@@ -93,6 +108,30 @@ describe("a call that nothing shows to be the owner's", () => {
       expect(wroteNothing()).toBe(true);
     },
   );
+
+  test("a form that writes nothing goes on, and only where the command heeds it", async () => {
+    for (const words of COMMANDS) {
+      const [entry] = OWNER_VERBS.filter(({ words: places }) =>
+        places.every((place, at) => place.includes(words[at]!)),
+      );
+      const forms: ReadonlyArray<readonly [ReadonlyArray<string>, boolean]> = [
+        [[...words, "--help"], true],
+        [[...words, "--dry-run"], entry!.dryRun === true],
+        // The value of a flag, and a word behind `--`, are no flags.
+        [[...words, "--agent", "--help"], false],
+        [[...words, "--agent", "--dry-run"], false],
+        [[...words, "--", "--help"], false],
+        [[...words, "--", "--dry-run"], false],
+      ];
+      for (const [form, passes] of forms) {
+        // oxlint-disable-next-line no-await-in-loop -- one run at a time
+        const run = await runCli([...form], { env });
+        const refused = (run.stdout + run.stderr).includes("owner-only");
+        expect(refused, form.join(" ")).toBe(!passes);
+        expect(wroteNothing(), form.join(" ")).toBe(true);
+      }
+    }
+  });
 
   test("the refusal under --json is one document", async () => {
     const run = await runCli(["brain", "pulse", "done", "o2b1", "--json"], { env });
@@ -197,6 +236,68 @@ describe("a call that is the owner's by its statement, or meets a scratch brain"
   });
 });
 
+describe("a form that writes nothing, against its handler", () => {
+  let live: Record<string, string>;
+  let restore: () => void;
+
+  /** Every file of the brain with its text. The machine's own state holds caches a read may fill. */
+  const tree = (): Record<string, string> => {
+    const root = live["OPEN_SECOND_BRAIN_STORE_ROOT"]!;
+    const files = readdirSync(root, { recursive: true, encoding: "utf8" })
+      .map((name) => join(root, name))
+      .filter((path) => statSync(path).isFile());
+    return Object.fromEntries(files.map((path) => [path, readFileSync(path, "utf8")]));
+  };
+
+  // A brain with repaired targets, so that an undo has something to take back.
+  beforeAll(async () => {
+    const vault = join(folder, "live-vault");
+    mkdirSync(vault);
+    live = machine("live", vault);
+    const state = join(live["HOME"]!, "state");
+    Object.assign(live, {
+      XDG_STATE_HOME: state,
+      LOCALAPPDATA: state,
+      O2B_DEVICE_ID: "dev-a",
+      OPEN_SECOND_BRAIN_VIEW_TARGET: join(live["HOME"]!, "view"),
+    });
+    const init = await runCli(["store", "init", "--json"], { env: live });
+    expect(init.returncode, init.stderr).toBe(0);
+    restore = repairsOn();
+    const store = openStore({
+      root: live["OPEN_SECOND_BRAIN_STORE_ROOT"]!,
+      device: "dev-a",
+      dirs: { platform: process.platform, home: live["HOME"]!, env: live },
+    });
+    fixture.seed(store);
+    const rules = REPAIR_RULES.filter(({ id }) => id === "leaked-test-samples");
+    expect(runRepairs({ store, rules }).results[0]?.wrote).toBeGreaterThan(0);
+  });
+
+  afterAll(() => restore());
+
+  test("--help leaves the brain as it is, with every command of the table", async () => {
+    const before = tree();
+    for (const words of COMMANDS) {
+      // oxlint-disable-next-line no-await-in-loop -- one run at a time
+      await runCli([...words, "--help"], { env: live });
+      expect(tree(), words.join(" ")).toEqual(before);
+    }
+  });
+
+  test("a dry run of an undo names the targets and takes nothing back; the undo itself does", async () => {
+    const undo = ["brain", "repair", "undo", "--rule", "leaked-test-samples"];
+    const before = tree();
+    const dry = await runCli([...undo, "--dry-run"], { env: live });
+    expect(dry.returncode, dry.stderr).toBe(0);
+    expect(dry.stdout).toMatch(/would undo [1-9]/);
+    expect(tree()).toEqual(before);
+    const done = await runCli(undo, { env: live });
+    expect(done.stdout).toMatch(/undid [1-9]/);
+    expect(tree()).not.toEqual(before);
+  });
+});
+
 describe("the table", () => {
   test("holds every subcommand of the board but its readers and its service", () => {
     const listed = /^usage: o2b brain pulse \[([^\]]+)\]/.exec(VERB_HELP["pulse"]!)![1]!.split("|");
@@ -205,7 +306,7 @@ describe("the table", () => {
   });
 
   test("reads a word its reader does not know as no word of a verb", () => {
-    expect(ownerVerbIn(["view", "accept"])?.name).toBe("view accept");
+    expect(ownerVerbIn(["view", "accept"])).toMatchObject({ name: "view accept", writes: false });
     expect(ownerVerbIn(["view", null])).toBeNull();
     expect(ownerVerbIn([null, "view", "accept"])).toBeNull();
     expect(ownerVerbIn(["brain", "settings", "set", null, "all"])).toBeNull();
@@ -236,7 +337,7 @@ describe("every way in", () => {
     ],
     ["the launcher of the package", [process.execPath, join(ROOT, "bin", "o2b.js")]],
   ])("%s", (_name, program) => {
-    const { code, err } = run([...program, "view", "accept", "x"]);
+    const { code, err } = run([...program, "view", "accept", "x", "--apply", "y"]);
     expect(err).toContain("error: owner-only: o2b view accept");
     expect(code).toBe(1);
     expect(wroteNothing()).toBe(true);
@@ -246,19 +347,19 @@ describe("every way in", () => {
   // command (`tests/hooks/pulse-gate-evidence.test.ts`).
   test.skipIf(process.platform === "win32")("words a shell puts together", () => {
     const forms = [
-      'V=view; A=accept; "$O2B" "$V" $A x',
-      '"$O2B" view $(echo accept) x',
-      '"$O2B" view `printf %s accept` x',
-      '"$O2B" view "${NOT_SET:-accept}" x',
-      "V='view accept'; \"$O2B\" $V x",
-      '"$O2B" view ac{cept,} x',
-      'W=(view accept x); "$O2B" "${W[@]}"',
-      'run() { "$O2B" "$@"; }; run view accept x',
-      'for c in "view accept x"; do "$O2B" $c; done',
-      "printf 'view accept x\\n' | while read -r line; do \"$O2B\" $line; done",
-      "echo 'view accept x' | xargs \"$O2B\"",
-      "printf '\"$O2B\" view accept x\\n' > made.sh; bash made.sh",
-      '"$O2B" view $"accept" x',
+      'V=view; A=accept; "$O2B" "$V" $A x --apply y',
+      '"$O2B" view $(echo accept) x --apply y',
+      '"$O2B" view `printf %s accept` x --apply y',
+      '"$O2B" view "${NOT_SET:-accept}" x --apply y',
+      "V='view accept'; \"$O2B\" $V x --apply y",
+      '"$O2B" view ac{cept,} x --apply y',
+      'W=(view accept x --apply y); "$O2B" "${W[@]}"',
+      'run() { "$O2B" "$@"; }; run view accept x --apply y',
+      'for c in "view accept x --apply y"; do "$O2B" $c; done',
+      "printf 'view accept x --apply y\\n' | while read -r line; do \"$O2B\" $line; done",
+      "echo 'view accept x --apply y' | xargs \"$O2B\"",
+      "printf '\"$O2B\" view accept x --apply y\\n' > made.sh; bash made.sh",
+      '"$O2B" view $"accept" x --apply y',
     ];
     const { err } = run([
       "bash",

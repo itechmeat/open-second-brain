@@ -215,9 +215,10 @@ export function summarizeTurn(
 //      package runner the package name `open-second-brain` counts too. The
 //      words of the verb, and the operand some verbs are decided by, are
 //      compared exactly, by the reader the program itself uses
-//      (`ownerVerbIn`). A word whose value the shell computes when it runs
-//      or reads by the locale (a parameter or arithmetic expansion, a
-//      command substitution, a glob, an extended glob, a brace expansion,
+//      (`ownerVerbIn`), which also knows the forms that write nothing: a
+//      preview, a `--dry-run` the command heeds, a `--help`. A word whose
+//      value the shell computes when it runs or reads by the locale (a
+//      parameter or arithmetic expansion, a command substitution, a glob, an extended glob, a brace expansion,
 //      locale quoting, an ANSI-C escape past ASCII) is none of them. Only
 //      the program may be computed: `$O2B brain pulse done 5` has its verb
 //      written out, so a computed word in front of the verb is taken for the
@@ -400,8 +401,10 @@ export function summarizeTurn(
 //      wrapper nor a script made and run in one command carries it past the
 //      gate. The bodies of here-documents that item 8 holds to be data are
 //      left out, and a command that runs only the harmless commands of
-//      item 8, `grep`, `rg`, a use of `git` or `gh` that reads, records or
-//      sends a text, or the shell bridge passes, since it runs no verb.
+//      item 8, `grep`, `rg`, `jq`, a printing `sed -n` or `awk`, a use of
+//      `git` or `gh` that reads, records or sends a text, or the shell
+//      bridge passes, since it runs no verb. Beside any other command the
+//      flag is refused, wherever it stands: what reads it is not known.
 //
 // What passes here and is the program's to refuse: a verb with a word the
 // shell computes (`bun src/cli/main.ts "$@"`, a verb held in a variable), a
@@ -1407,7 +1410,7 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     spend(after.length);
     const words = after.split(WINDOWS_SEPARATORS_RE);
     const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
-    if (found !== null) return { words: `o2b ${found.name}`, computed: false, at: null };
+    if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
   }
   return null;
 }
@@ -1612,7 +1615,7 @@ function verbAt(words: ReadonlyArray<ShellWord>, at: number, binary: BinaryAlso)
   if (!OWNER_VERB_STARTS.has(first.value) || !mayBeBinary(program, binary)) return null;
   spend(words.length - at);
   const found = ownerVerbIn(words.slice(at + 1).map((word) => (word.computed ? null : word.value)));
-  return found === null
+  return !found?.writes
     ? null
     : {
         words: `${shownProgram(program)} ${found.name}`,
@@ -2210,6 +2213,7 @@ const GIT_TEXT_COMMANDS: ReadonlySet<string> = new Set([
   "diff",
   "grep",
   "log",
+  "push",
   "show",
   "status",
   "tag",
@@ -2218,14 +2222,29 @@ const GIT_TEXT_COMMANDS: ReadonlySet<string> = new Set([
 /** The uses of `gh` that send a text; others start a command (an alias, an extension). */
 const GH_TEXT_COMMANDS: ReadonlySet<string> = new Set(["issue", "pr", "release"]);
 
+/** A script of `sed -n` that prints lines and does nothing else: `10p`, `/a/p`, `/a/,/b/p`. */
+const SED_PRINT_RE = /^(?:\d+|\/[^/]*\/)(?:,(?:\d+|\$|\/[^/]*\/))?p$/;
+
+/** A word with which `awk` starts a program, writes a file, or reads its own program from one. */
+const AWK_RUNS_RE = /system|getline|[|>]|^-[a-z]*[fil]|^--/i;
+
 /**
  * Whether a command only searches, records or sends a text, besides
  * {@link HARMLESS_COMMANDS}. The shell bridge is one: what it writes holds
  * an agent's authority, whatever its text says.
  */
-const handlesText: CommandTest = ([program, first, , third]) =>
+const handlesText: CommandTest = ([program, first, second, third, ...rest]) =>
   program === "grep" ||
   program === "rg" ||
+  program === "jq" ||
+  (program === "sed" &&
+    first === "-n" &&
+    SED_PRINT_RE.test(second ?? "") &&
+    ![third, ...rest].some((word) => word === null || word?.startsWith("-"))) ||
+  (program === "awk" &&
+    ![first, second, third, ...rest].some(
+      (word) => word === null || AWK_RUNS_RE.test(word ?? ""),
+    )) ||
   (program === "o2b" && first === "tool-call") ||
   (program === "gh" && GH_TEXT_COMMANDS.has(first ?? "")) ||
   (program === "git" && GIT_TEXT_COMMANDS.has((first === "-C" ? third : first) ?? ""));

@@ -32,8 +32,8 @@ const SUBAGENT_REASON =
 const SHELL_REASON =
   "These commands record the owner's own authority: " +
   "o2b brain pulse answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move, " +
-  "o2b brain settings set|unset (of what is the owner's), o2b view accept, " +
-  "o2b brain rules classify, o2b brain repair undo|withdraw. An agent writes the board with " +
+  "o2b brain settings set|unset (of what is the owner's), o2b view accept --apply, " +
+  "o2b brain rules classify, o2b brain repair undo, o2b brain repair withdraw. An agent writes the board with " +
   "brain_pulse, classifies rules with brain_rules, and gives the owner any other of them to type.";
 const STATEMENT_REASON =
   "The flag that tells o2b the owner makes a call is the owner's own statement, and in an agent's " +
@@ -460,7 +460,7 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
   });
 
   test("the reason names the words that were read as the verb, their line and nothing else", async () => {
-    const command = "cd repo\nTOKEN=s3cr3tvalue $RUN view accept s3cr3tvalue";
+    const command = "cd repo\nTOKEN=s3cr3tvalue $RUN view accept --apply s3cr3tvalue";
     const reason = denyReason(await runHook(toolPayload("Bash", { command })));
     expect(reason).toStartWith(
       `${SHELL_REASON} The part that was read as a command of the owner: \`$RUN view accept\` on line 2. `,

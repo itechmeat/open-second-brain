@@ -31,6 +31,7 @@
 import { resolvePermission } from "../../paths/index.ts";
 import { join } from "node:path";
 
+import { OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { isStoreOnly } from "../../store/store-only.ts";
 import { StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { storeOpenFailureDetail, withholdsPrivate } from "./store-check.ts";
@@ -185,7 +186,7 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
         `read the ${ctx.policy.PERMISSIONS_SETTING_LABEL}, which ` +
         `${stored === null ? "is not set" : "holds a different document"}. The file leaves ` +
         "with the legacy tree. To keep the rules in force, set them: o2b brain settings set " +
-        `permissions.document "$(cat ${ctx.policy.PERMISSIONS_DOCUMENT_REL})"`,
+        `permissions.document "$(cat ${ctx.policy.PERMISSIONS_DOCUMENT_REL})" ${OWNER_STATEMENT_FLAG}`,
     } satisfies DoctorIssue);
   },
 };

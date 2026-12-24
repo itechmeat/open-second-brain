@@ -960,13 +960,6 @@ describe("runsPulseWrite and the words the shell computes", () => {
   });
 
   test.each([
-    // A word that expands to nothing, at every place of the verb's words.
-    // A word that expands to several words after the binary.
-  ])("denies an expansion to nothing or to several words (%p)", (command) => {
-    expect(runsPulseWrite(command)).toBe(true);
-  });
-
-  test.each([
     // A computed program read as each launcher with its flags and operands.
     ['L=command; "$L" -- o2b brain pulse adopt zz q'],
     ['L=env; "$L" -i PATH="$PATH" o2b brain pulse adopt zz q'],

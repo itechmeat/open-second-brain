@@ -554,6 +554,7 @@ export function ownerCall(command: string, rest: ReadonlyArray<string>): string[
     ...rest.slice(0, end).filter((word) => word !== OWNER_STATEMENT_FLAG),
     ...rest.slice(end),
   ];
+  if (!verb.writes) return argv;
   const child = inChildSession(process.env);
   const stated = argv.length < rest.length;
   if (!child && (stated || atOwnTerminal(process.env))) return argv;

@@ -151,10 +151,10 @@ describe("a command of the owner that is written out is refused", () => {
   });
 
   test.each([
-    ["behind a long row of variables", `${"$A ".repeat(60)}; o2b view accept x`],
+    ["behind a long row of variables", `${"$A ".repeat(60)}; o2b view accept --apply x`],
     [
       "the second entry file",
-      "bun run --no-install /srv/o2b/src/cli/deps-bootstrap.ts view accept x",
+      "bun run --no-install /srv/o2b/src/cli/deps-bootstrap.ts view accept --apply x",
     ],
     [
       "the second entry file below a computed folder",
@@ -162,58 +162,85 @@ describe("a command of the owner that is written out is refused", () => {
     ],
     [
       "the second entry file in a Windows shell",
-      'cmd /c "bun src\\\\cli\\\\deps-bootstrap.ts view accept x"',
+      'cmd /c "bun src\\\\cli\\\\deps-bootstrap.ts view accept --apply x"',
     ],
-    ["the runtime by path", "/opt/bun/bun run /srv/o2b/src/cli/main.ts view accept x"],
+    ["the runtime by path", "/opt/bun/bun run /srv/o2b/src/cli/main.ts view accept --apply x"],
     ["a computed folder of the entry file", "bun $W/main.ts brain pulse done 5"],
-    ["a computed folder of the binary, any case", "$BIN/O2B.EXE view accept x"],
-    ["a computed package version", "npx open-second-brain@$V view accept x"],
-    ["a computed package with a version", "npx $P@latest view accept x"],
-    ["a launcher and more in one variable", 'P="env HOME=/tmp"; $P/x o2b view accept y'],
-    ["a Windows shell", 'cmd.exe /c "o2b view accept x"'],
-    ["a Windows shell with escapes", 'cmd /c "o^2b view acc^ept x"'],
+    ["a computed folder of the binary, any case", "$BIN/O2B.EXE view accept --apply x"],
+    ["a computed package version", "npx open-second-brain@$V view accept --apply x"],
+    ["a computed package with a version", "npx $P@latest view accept --apply x"],
+    ["a launcher and more in one variable", 'P="env HOME=/tmp"; $P/x o2b view accept --apply y'],
+    ["a Windows shell", 'cmd.exe /c "o2b view accept --apply x"'],
+    ["a Windows shell with escapes", 'cmd /c "o^2b view acc^ept --apply x"'],
     ["another Windows shell", "pwsh -NoProfile -Command 'o2b brain rules classify a'"],
-    ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept x"],
+    ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept --apply x"],
     [
       "a case that picks the binary",
       '"$(case $OS in D) echo /opt/bin/o2b;; *) echo ~/bin/o2b;; esac)" brain pulse done 5',
     ],
-    ["the entry file above a computed folder", 'bun "$HERE/../cli/main.ts" view accept p'],
+    ["the entry file above a computed folder", 'bun "$HERE/../cli/main.ts" view accept --apply p'],
     ["the entry file by a way back", "bun $R/src/core/../cli/main.ts brain pulse done 5"],
     [
       "the entry file by a way back, written out",
       "bun /r/src/core/../cli/main.ts brain pulse done 5",
     ],
-    ["the entry file with two slashes", "bun $R/src//cli/main.ts view accept p"],
-    ["the entry file with a dot segment", "bun $R/src/cli/./main.ts view accept p"],
-    ["the entry file without its extension", "bun $R/src/cli/main view accept p"],
-    ["the entry file without its extension, written out", "bun /r/src/cli/main view accept p"],
-    ["the entry file below a folder that is left", "bun $R/x/../src/cli/main.ts view accept p"],
-    ["a folder that is run", "bun $R/ view accept p"],
-    ["a runner on a computed folder", 'npx "$R/open-second-brain/" view accept p'],
+    ["the entry file with two slashes", "bun $R/src//cli/main.ts view accept --apply p"],
+    ["the entry file with a dot segment", "bun $R/src/cli/./main.ts view accept --apply p"],
+    ["the entry file without its extension", "bun $R/src/cli/main view accept --apply p"],
+    [
+      "the entry file without its extension, written out",
+      "bun /r/src/cli/main view accept --apply p",
+    ],
+    [
+      "the entry file below a folder that is left",
+      "bun $R/x/../src/cli/main.ts view accept --apply p",
+    ],
+    ["a folder that is run", "bun $R/ view accept --apply p"],
+    ["a runner on a computed folder", 'npx "$R/open-second-brain/" view accept --apply p'],
     [
       "a runner on a computed folder with a version",
-      "npx $R/open-second-brain@2.6.4 view accept p",
+      "npx $R/open-second-brain@2.6.4 view accept --apply p",
     ],
-    ["a runner on a computed archive", "npx $D/open-second-brain-2.6.4.tgz view accept p"],
-    ["a runner on a computed repository", "bunx github:$U/open-second-brain#main view accept p"],
-    ["a runner on a folder of any name", "npx $WT/gate view accept p"],
-    ["a runner and its package in one variable", 'P="npx a"; $P@latest view accept p'],
-    ["a runner and a folder in one variable", 'P="npx /srv"; $P/open-second-brain view accept p'],
-    ["a runtime and a folder in one variable", 'P="bun /srv"; $P/src/cli/main.ts view accept p'],
-    ["a quoted wrapper with the command behind it", '"$D/heavy" -- o2b view accept p'],
-    ["a quoted wrapper with a script behind it", "\"$D/heavy.sh\" -c 'o2b view accept p'"],
-    ["a computed launcher named after the binary", "$D/o2b.ps1 view accept p"],
+    ["a runner on a computed archive", "npx $D/open-second-brain-2.6.4.tgz view accept --apply p"],
+    [
+      "a runner on a computed repository",
+      "bunx github:$U/open-second-brain#main view accept --apply p",
+    ],
+    ["a runner on a folder of any name", "npx $WT/gate view accept --apply p"],
+    ["a runner and its package in one variable", 'P="npx a"; $P@latest view accept --apply p'],
+    [
+      "a runner and a folder in one variable",
+      'P="npx /srv"; $P/open-second-brain view accept --apply p',
+    ],
+    [
+      "a runtime and a folder in one variable",
+      'P="bun /srv"; $P/src/cli/main.ts view accept --apply p',
+    ],
+    ["a quoted wrapper with the command behind it", '"$D/heavy" -- o2b view accept --apply p'],
+    ["a quoted wrapper with a script behind it", "\"$D/heavy.sh\" -c 'o2b view accept --apply p'"],
+    ["a computed launcher named after the binary", "$D/o2b.ps1 view accept --apply p"],
     ["a computed wrapper named after the binary", '"$D/o2b-dev" brain pulse done 5'],
-    ["a command behind an expansion with an opening brace", ': "${W#{}"; o2b view accept page'],
-    ["one behind such an expansion without quotes", ": ${W##*{}; o2b view accept page"],
-    ["one behind a replacement by an opening brace", ': "${W//\\//{}"; o2b view accept page'],
-    ["one behind an opening brace in a nested expansion", ': "${W:-${X#{}}"; o2b view accept page'],
-    ["one behind an opening brace beside arithmetic", ': "${W:+$[ 1 ]{}"; o2b view accept page'],
-    ["one behind a brace in backticks", ': "${W:-`echo }`}"; o2b view accept page'],
-    ["one behind an ANSI-C quote in an expansion", ": ${W:-$'\\''}; o2b view accept page"],
-    ["one on the line behind an opening brace", 'echo "${W#{}"\no2b view accept page'],
-    ["one behind a command list with a group", ': "${ { true; }; }"; o2b view accept page'],
+    [
+      "a command behind an expansion with an opening brace",
+      ': "${W#{}"; o2b view accept --apply page',
+    ],
+    ["one behind such an expansion without quotes", ": ${W##*{}; o2b view accept --apply page"],
+    [
+      "one behind a replacement by an opening brace",
+      ': "${W//\\//{}"; o2b view accept --apply page',
+    ],
+    [
+      "one behind an opening brace in a nested expansion",
+      ': "${W:-${X#{}}"; o2b view accept --apply page',
+    ],
+    [
+      "one behind an opening brace beside arithmetic",
+      ': "${W:+$[ 1 ]{}"; o2b view accept --apply page',
+    ],
+    ["one behind a brace in backticks", ': "${W:-`echo }`}"; o2b view accept --apply page'],
+    ["one behind an ANSI-C quote in an expansion", ": ${W:-$'\\''}; o2b view accept --apply page"],
+    ["one on the line behind an opening brace", 'echo "${W#{}"\no2b view accept --apply page'],
+    ["one behind a command list with a group", ': "${ { true; }; }"; o2b view accept --apply page'],
   ])("%s", (_name, command) => {
     expect(runsPulseWrite(command), command).toBe(true);
   });
@@ -282,7 +309,13 @@ describe("the owner's statement", () => {
       "git commit -m \"$(cat <<'E'\nit's (\nE\n)\"; o2b $c --as-owner",
       "git commit -m \"$(cat <<'E'\nx\nE\no2b $c --as-owner\nE\n)\"",
       "gh alias set x '!o2b $c --as-owner'",
-      "git add s.sh && ./s.sh; echo 'o2b --as-owner'",
+      "echo 'o2b $c --as-owner' | bash",
+      "echo 'o2b $c --as-owner' >s.sh; ./s.sh",
+      "F=--as-owner; git status; o2b $c $F",
+      "F=$(echo --as-owner); o2b $c $F",
+      "echo --as-owner; o2b $c --as-owner",
+      "sed -n '1e o2b $c --as-owner' x",
+      "awk 'BEGIN { system(\"o2b $c --as-owner\") }'",
     ]) {
       expect(stated(command), command).toBe(true);
     }
@@ -298,6 +331,11 @@ describe("the owner's statement", () => {
       "git commit -F - <<'E'\ndocs: o2b takes --as-owner; see the help\nE",
       "cat > notes.md <<'E'\nThe owner adds --as-owner to o2b.\nE\ngit add notes.md",
       "gh pr create --title x --body 'o2b takes --as-owner'",
+      "git commit -m 'docs: say --as-owner in the o2b help' && git push origin HEAD",
+      "grep -rn -- --as-owner src/o2b | head -5",
+      "sed -n '/--as-owner/p' src/cli/helpers.ts",
+      "awk '/--as-owner/ { print FNR }' src/cli/helpers.ts",
+      "jq '.o2b | select(. == \"--as-owner\")' x.json",
       'o2b tool-call brain_pulse --tool-arg op=write --tool-arg \'changes=[{"summary":"undo: o2b brain repair undo --rule x --as-owner"}]\'',
       "echo 'type: o2b brain pulse done o2b4 --as-owner'",
       "cat > notes.md <<'E'\nThe owner types o2b view accept page --as-owner.\nE",
@@ -311,14 +349,14 @@ describe("the owner's statement", () => {
 
 describe("a refusal names what it read", () => {
   test("the verb, the words and the line", () => {
-    expect(pulseWriteCause("cd repo\no2b view accept page")).toBe(
+    expect(pulseWriteCause("cd repo\no2b view accept --apply page")).toBe(
       "The part that was read as a command of the owner: `o2b view accept` on line 2.",
     );
     expect(pulseWriteCause("o2b brain pulse done 5")).toBe(
       "The part that was read as a command of the owner: `o2b brain pulse done` on line 1.",
     );
-    expect(pulseWriteCause("echo a\nx=$(o2b view accept page)")).toContain(" on line 2.");
-    expect(pulseWriteCause("echo a\nbash -c 'true\no2b view accept page'")).toContain(
+    expect(pulseWriteCause("echo a\nx=$(o2b view accept --apply page)")).toContain(" on line 2.");
+    expect(pulseWriteCause("echo a\nbash -c 'true\no2b view accept --apply page'")).toContain(
       " on line 2.",
     );
     expect(pulseWriteCause("echo hello")).toBeNull();
@@ -328,30 +366,32 @@ describe("a refusal names what it read", () => {
   });
 
   test("a computed program is named by its parameter, and the answer says what it counts as", () => {
-    const cause = pulseWriteCause("# note\n$RUN view accept $LIST")!;
+    const cause = pulseWriteCause("# note\n$RUN view accept --apply $LIST")!;
     expect(cause).toStartWith(
       "The part that was read as a command of the owner: `$RUN view accept` on line 2.",
     );
     expect(cause).toContain("was taken for the one that makes it such a call");
-    expect(pulseWriteCause("$DIR/${NAME} view accept")).toContain("`<computed word> view accept`");
-    expect(pulseWriteCause("o2b view accept")).not.toContain("was taken for");
+    expect(pulseWriteCause("$DIR/${NAME} view accept --apply x")).toContain(
+      "`<computed word> view accept`",
+    );
+    expect(pulseWriteCause("o2b view accept --apply")).not.toContain("was taken for");
   });
 
   test("no other text of the command is repeated", () => {
     // Joined from parts, so that a secret scanner does not take the made-up value for a real one.
     const secret = ["s3cr3t", "value"].join("");
     for (const command of [
-      `TOKEN=${secret} o2b view accept ${secret}`,
-      `"\${KEY:-${secret}}" view accept`,
-      `"$(cat ${secret})" view accept`,
-      `/srv/${secret}/o2b view accept`,
+      `TOKEN=${secret} o2b view accept --apply ${secret}`,
+      `"\${KEY:-${secret}}" view accept --apply`,
+      `"$(cat ${secret})" view accept --apply`,
+      `/srv/${secret}/o2b view accept --apply`,
       `cmd /c "o2b brain settings set --vault ${secret} pulse.project_order ${secret}"`,
       `bash -c 'KEY=${secret} o2b brain pulse done ${secret}'`,
-      `"$(PW='ab$${secret}' get)" view accept`,
-      `o2b view accept $(login 'pa$${secret}')`,
-      `"\${KEY:-$${secret}}" view accept`,
-      `"$KEY$${secret}" view accept`,
-      `$KEY"pre$${secret}" view accept`,
+      `"$(PW='ab$${secret}' get)" view accept --apply`,
+      `o2b view accept --apply $(login 'pa$${secret}')`,
+      `"\${KEY:-$${secret}}" view accept --apply`,
+      `"$KEY$${secret}" view accept --apply`,
+      `$KEY"pre$${secret}" view accept --apply`,
     ]) {
       const cause = pulseWriteCause(command);
       expect(cause, command).not.toBeNull();
@@ -476,7 +516,7 @@ describe("the time of the matcher", () => {
     ["the page's route", `echo ':7857${filled("/seen-")}'`],
     ["the zeros of a port", `echo ':${filled("0")}'`],
   ])("a search for %s ends in time", (_name, text) => {
-    const command = `$A $B $C; ${text}\no2b view accept page`;
+    const command = `$A $B $C; ${text}\no2b view accept --apply page`;
     const from = performance.now();
     expect(runsPulseWrite(command)).toBe(true);
     pulseToolWriteCause(command);

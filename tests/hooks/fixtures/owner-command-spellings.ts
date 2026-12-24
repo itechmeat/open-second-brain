@@ -8,7 +8,7 @@
 
 /** The owner's commands, as words. */
 export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
-  ["o2b", "view", "accept"],
+  ["o2b", "view", "accept", "--apply"],
   ["o2b", "brain", "rules", "classify"],
   ["o2b", "brain", "repair", "undo"],
   ["o2b", "brain", "repair", "withdraw"],
@@ -26,6 +26,8 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "settings", "unset", "brain.pulse.project_names"],
   ["o2b", "brain", "settings", "set", "repairs.off"],
   ["o2b", "brain", "settings", "set", "rules.strike_limit"],
+  ["o2b", "brain", "settings", "set", "notes.read_paths"],
+  ["o2b", "brain", "settings", "unset", "integrity.owner_scope_writes"],
 ];
 
 /** One word written another way: what stands before the command, and the word. */

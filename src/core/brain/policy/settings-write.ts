@@ -20,7 +20,7 @@
  * under its own key on every machine, switched or not, checked by its own
  * validator.
  *
- * An operator-only key (`OPERATOR_ONLY_SETTINGS` in `./settings-keys.ts`:
+ * An operator-only key (`OPERATOR_ONLY_SETTINGS` in `../../store/constants.ts`:
  * the integrity gates, the read, index, capture and write boundaries, the
  * promotion guardrails) is refused to an agent in both modes.
  *
@@ -35,7 +35,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 import { canonicalJson } from "../../integrity/index.ts";
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
-import { isOwnerSettingName, OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
+import { isOperatorOnlySetting, OWNER_STATEMENT_FLAG } from "../../store/constants.ts";
 import { foldSettings, settingSeeded, type SettingsFold } from "../../store/fold-settings.ts";
 import { protectionStore, StoreUnavailableError } from "../../store/read/protection-store.ts";
 import { readStreamRecords } from "../../store/read/stream-read.ts";
@@ -58,7 +58,7 @@ import {
   type SettingAuthority,
   type SettingTarget,
 } from "./settings-names.ts";
-import { BRAIN_YAML_KEYS, isOperatorOnlySetting } from "./settings-keys.ts";
+import { BRAIN_YAML_KEYS } from "./settings-keys.ts";
 import {
   editBrainYamlKey,
   REMOVE_KEY,
@@ -368,18 +368,12 @@ function validateCandidate(
 }
 
 /**
- * Refuse an agent's write to an operator-only setting (`settings-keys.ts`
- * `OPERATOR_ONLY_SETTINGS`), in both modes and whether or not the
+ * Refuse an agent's write to an operator-only setting
+ * (`OPERATOR_ONLY_SETTINGS`), in both modes and whether or not the
  * operator ever set it: such a key holds a safety or privacy boundary.
  */
 function refuseOperatorOnly(target: SettingTarget, authority: SettingAuthority): void {
-  if (authority === "human") return;
-  if (
-    target.native !== undefined
-      ? target.native.operatorOnly !== true
-      : !isOperatorOnlySetting(target.block, target.field)
-  )
-    return;
+  if (authority === "human" || !isOperatorOnlySetting(target.name)) return;
   throw new BrainSettingError(
     "operator_only_setting",
     `${target.name} holds a safety or privacy boundary; only the operator sets it. ` +
@@ -394,7 +388,7 @@ function refuseOperatorOnly(target: SettingTarget, authority: SettingAuthority):
  * takes that flag for no other setting.
  */
 function operatorCommands(name: string): string {
-  const statement = isOwnerSettingName(name) ? ` ${OWNER_STATEMENT_FLAG}` : "";
+  const statement = isOperatorOnlySetting(name) ? ` ${OWNER_STATEMENT_FLAG}` : "";
   return (
     `Ask the operator to run \`o2b brain settings set ${name} <value>${statement}\` or ` +
     `\`o2b brain settings unset ${name}${statement}\``

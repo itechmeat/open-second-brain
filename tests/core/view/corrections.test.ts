@@ -85,7 +85,7 @@ describe("reviewedEdits", () => {
       records: [],
       refusal: "mass-deletion",
       detail:
-        "an edit was not applied and is kept for o2b view recover: it deletes most of the page's lines; if you meant it, o2b view accept about-me.md --as-owner shows what it changes and applies it",
+        "an edit was not applied and is kept for o2b view recover: it deletes most of the page's lines; if you meant it, o2b view accept about-me.md shows what it changes and applies it",
     });
   });
 

@@ -31,7 +31,7 @@
 
 import { shellWord } from "../shell-quote.ts";
 import { AUTHORITY_FIELD } from "../store-engine/index.ts";
-import { OWNER_STATEMENT_FLAG, PREFERENCE_SET_KIND } from "../store/constants.ts";
+import { PREFERENCE_SET_KIND } from "../store/constants.ts";
 import { compareRecords, type StoreRecord } from "../store-engine/index.ts";
 import {
   authorityRank,
@@ -656,7 +656,7 @@ const REFUSAL_DETAIL: Readonly<
 
 /** The owner's command that applies a refused large edit of `page` (`accept.ts`). */
 export function viewAcceptCommand(page: string): string {
-  return `o2b view accept ${shellWord(page)} ${OWNER_STATEMENT_FLAG}`;
+  return `o2b view accept ${shellWord(page)}`;
 }
 
 /** Whether a kept version's refusal was for deleting most of the page's lines. */

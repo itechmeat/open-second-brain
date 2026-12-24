@@ -248,8 +248,9 @@ describe("view accept", () => {
     };
     const about = report.pages.find((p) => p.page === "about-me.md")!;
     expect(about.status).toBe("written");
-    expect(about.detail).toContain("o2b view accept about-me.md --as-owner");
+    expect(about.detail).toContain("o2b view accept about-me.md shows");
 
+    const untouched = records();
     const shown = await cli(["view", "accept", "about-me.md", "--json"]);
     expect(shown.returncode).toBe(0);
     const found = JSON.parse(shown.stdout) as {
@@ -265,6 +266,8 @@ describe("view accept", () => {
     expect(plain.returncode).toBe(0);
     expect(plain.stdout).toContain("retires 8 rule(s)");
     expect(plain.stdout).toContain(found.command);
+    // The preview writes nothing, so it asks for no proof of the owner.
+    expect(records()).toEqual(untouched);
 
     const beforeIds = new Set(records().map((r) => r.id));
     const applied = await cli(["view", "accept", "about-me.md", "--apply", found.id, "--json"]);

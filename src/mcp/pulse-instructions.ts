@@ -90,7 +90,7 @@ export const PULSE_TAIL_TEXT =
   "When the board needs a change that is the owner's alone (ending a notice, moving an item to " +
   "its project, adopting a group, naming or ordering projects), do not stop at saying you " +
   "cannot: give the owner the exact command to type, with the token and the project filled in, " +
-  `ending in ${OWNER_STATEMENT_FLAG} (the owner's word, never yours). ` +
+  `with ${OWNER_STATEMENT_FLAG} before any -- (never yours to type). ` +
   `${PULSE_ASK_RULE.boundary} ` +
   "=o2b4 ? or a bare =o2b4 asks to see the item: show it and record nothing. A token that " +
   "names several items selects none: its answer lists them; ask the owner which one is meant " +

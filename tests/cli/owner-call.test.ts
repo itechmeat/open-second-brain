@@ -52,7 +52,7 @@ async function goesOn(lines: string, env: Record<string, string> = {}): Promise<
   const home = mkdtempSync(join(folder, "home-"));
   const config = join(home, "config.yaml");
   writeFileSync(config, `${lines}\nagent_name: tester\n`);
-  const run = await runCli(["view", "accept", "x"], {
+  const run = await runCli(["view", "accept", "x", "--apply", "y"], {
     env: {
       HOME: home,
       OPEN_SECOND_BRAIN_CONFIG: config,
