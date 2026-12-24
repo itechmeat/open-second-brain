@@ -113,6 +113,7 @@ import {
 } from "./pack-stamp.ts";
 import {
   PREFERENCE_RESTORE_MEMBERS,
+  preferenceSlugOfId,
   restorePreferences,
   type PreferenceRestoreFailureRecord,
   type PreferenceRestorePolicy,
@@ -913,16 +914,14 @@ function rowText(row: unknown): {
   text: string;
 } {
   const r = asRecord(row) ?? {};
-  const id = typeof r["id"] === "string" ? r["id"] : "(no id)";
+  const rawId = typeof r["id"] === "string" ? r["id"] : "(no id)";
+  const slug = preferenceSlugOfId(rawId);
+  const id = slug === null ? rawId : `pref-${slug}`;
   const topic = typeof r["topic"] === "string" ? r["topic"] : null;
   const status = typeof r["status"] === "string" ? r["status"] : null;
   const principle = typeof r["principle"] === "string" ? r["principle"] : "";
   const body = typeof r["body"] === "string" ? r["body"] : "";
   return { id, topic, status, text: body === "" ? principle : `${principle}\n${body}` };
-}
-
-function slugOf(id: string): string | null {
-  return id.startsWith("pref-") && id.length > 5 ? id.slice(5) : null;
 }
 
 function safePreferencePath(vault: string, slug: string): string | null {
@@ -946,7 +945,7 @@ function preferenceConflicts(
   id: string,
   policy: PackReadPort,
 ): KnowledgePackConflict[] {
-  const slug = slugOf(id);
+  const slug = preferenceSlugOfId(id);
   if (slug === null) return [];
   const live = safePreferencePath(vault, slug);
   if (live !== null && policy.memoryPageNamed(vault, "preferences", `${id}.md`) !== null) {

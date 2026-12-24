@@ -1,0 +1,11 @@
+--- a/src/core/store/fold-preferences.ts
++++ b/src/core/store/fold-preferences.ts
+@@ -341,7 +341,7 @@
+     const retirement = offers[decided]!;
+     const ends = offers.findIndex(
+       (offer, at) =>
+-        at > decided && offer.rank >= retirement.rank && endsRetirement(offer, retirement),
++        at > decided && offer.rank > retirement.rank && endsRetirement(offer, retirement),
+     );
+     const next = ends < 0 ? undefined : holderOf(offers.slice(ends), "status");
+     // With no status after it the write is not whole yet: still retired.
