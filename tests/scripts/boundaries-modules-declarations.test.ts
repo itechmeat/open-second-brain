@@ -43,7 +43,7 @@ describe("the starting tree", () => {
   test("case 1: F passes after the update and records both modules", () => {
     expect(check(RECORDED_F).code).toBe(0);
     expect(boundariesOf(RECORDED_F)["boundaries/recorded.txt"]).toBe(
-      "callers flat-roots\ncuts\nmodule core/fs\nmodule core/sessions\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
+      "callers flat-roots\ncallers units\ncuts\nmodule core/fs\nmodule core/sessions\nrule C2\nrule C3\nrule D2\nrule L1\nrule L4\nrule L5\nrule Y2\n",
     );
   });
 

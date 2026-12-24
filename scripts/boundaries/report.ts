@@ -358,8 +358,7 @@ export function buildReport(
     modules: extras.modules,
     cuts: extras.cuts,
     callers: extras.callers === null ? {} : callerReports(extras.callers),
-    // No rule judges the units yet, so no list of theirs can be recorded.
-    recorded: { flatRoots: extras.callers?.tree.recorded ?? false, units: false },
+    recorded: extras.callers?.tree.recorded ?? { flatRoots: false, units: false },
   };
 }
 

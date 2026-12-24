@@ -23,6 +23,7 @@ import {
   updatedCallers,
   type CallersInputs,
 } from "./caller-lists.ts";
+import { CallerOrigins } from "./caller-origins.ts";
 import { analyseCallers, CallerFactsCollector, outsideErrors } from "./callers.ts";
 import { CATALOGUE_PATH, readCatalogue, type Catalogue } from "./catalogue.ts";
 import { cutsFindings, readCuts, updatedCuts, type CutsInputs } from "./cuts.ts";
@@ -41,7 +42,9 @@ import { buildGraph, type BuildGraphOptions } from "./graph.ts";
 import { plannedModules, proposals } from "./planned.ts";
 import {
   CALLERS_FLAT_LINE,
+  CALLERS_UNITS_LINE,
   CUTS_LINE,
+  isCallersLine,
   isPermanentLine,
   lineOfEntry,
   moduleOfLine,
@@ -189,6 +192,7 @@ export function gateInputs(
       ...ENFORCED_RULES.map(ruleLine),
       CUTS_LINE,
       CALLERS_FLAT_LINE,
+      CALLERS_UNITS_LINE,
       ...(declared?.lines ?? []),
     ]),
     cuts: null,
@@ -197,6 +201,19 @@ export function gateInputs(
     plan,
   };
   if (planned === null || declared === null) return partial;
+  const analysis = analyseCallers(root, graph, callerFacts, {
+    declared: new Set(declared.modules.map((module) => module.name)),
+    shims: declared.shims,
+    records: declared.records,
+    moduleOf: planned.moduleOf,
+  });
+  let successors: ReadonlyMap<string, Breach> | null = null;
+  /** Whether an edge follows an entry of the base; the pairs are made only when one is asked for. */
+  const inherits = (edge: Breach): boolean => {
+    successors ??= successorsOf(partial);
+    return successors.has(identityOf(edge));
+  };
+  const callersBase = baseStore === null ? null : readCallerLists(baseStore);
   return {
     ...partial,
     cuts: {
@@ -210,18 +227,24 @@ export function gateInputs(
       succession: successionOf(partial),
     },
     callers: {
-      analysis: analyseCallers(root, graph, callerFacts, {
-        declared: new Set(declared.modules.map((module) => module.name)),
-        shims: declared.shims,
-        records: declared.records,
-        moduleOf: planned.moduleOf,
-      }),
+      analysis,
       tree: readCallerLists(store),
       inventory: partial.inventory,
       base:
-        base === null || baseStore === null
+        base === null || baseStore === null || callersBase === null
           ? null
-          : { ...readCallerLists(baseStore), inventory: base.inventory },
+          : {
+              ...callersBase,
+              inventory: base.inventory,
+              origins: new CallerOrigins({
+                root,
+                analysis,
+                snapshot: base,
+                lists: callersBase.targets,
+                store: baseStore,
+                inherits,
+              }),
+            },
     },
   };
 }
@@ -265,9 +288,9 @@ function errorFindings(inputs: GateInputs): Finding[] {
   return findings;
 }
 
-/** The next step a finding on the recording line of rule D7 names. */
+/** The next step a finding on a recording line of rule D7 names. */
 function lineRemedy(line: string): string {
-  return line === CALLERS_FLAT_LINE ? `; ${UPDATE}` : "";
+  return isCallersLine(line) ? `; ${UPDATE}` : "";
 }
 
 function malformedFindings(store: BoundariesStore): Finding[] {

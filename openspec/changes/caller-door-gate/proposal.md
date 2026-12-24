@@ -2,7 +2,7 @@
 
 ## Why
 
-After `caller-report-and-flat-gate` a new command of Open Second Brain can no longer reach one more file of the flat roots. It can still reach any file of a unit that is not declared as a module. That is the larger part: 282 of the 380 files the callers would reach after the open door changes.
+After `caller-report-and-flat-gate` a new command of Open Second Brain can no longer reach one more file of the flat roots. It can still reach any file of a unit that is not declared as a module. That is the larger part: 249 of the 307 undeclared files the callers take names of. And the change that declares a module records every import of its inner files, also one a command gained in that same change.
 
 ## What Changes
 
@@ -32,7 +32,6 @@ None.
 
 ## Impact
 
-- About 14 files, an estimate: the file of the callers, the gate, the reading of the base, the selection of tests, the conventions page, `CLAUDE.md`, four lists and tests.
-- Needs `caller-report-and-flat-gate`. The code can be written after it. The change merges after the open pull requests that declare modules or cut files, since they add targets in units.
-- It does not wait for the removal of the forwarding files: a name counts for the file that declares it, before and after.
+- The files of the callers, the gate, the reading of the base, the report and the selection of tests under `scripts/`, the conventions page, the graduation page, `CLAUDE.md`, four lists and tests.
+- Needs `caller-report-and-flat-gate`. The declarations, the cuts, the removal of the forwarding files and the rewrite of the imports are in the tree the lists are recorded on.
 - It can be reverted by itself. The first scope of the lists stays in force.
