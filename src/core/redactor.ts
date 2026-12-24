@@ -826,6 +826,59 @@ export function isSecretKeyName(name: unknown): boolean {
   return typeof name === "string" && SECRET_KEY_NAME_RE.test(name);
 }
 
+/**
+ * The words of a key, split at separators and at camel-case humps
+ * (`githubToken`, `APIKey`, `x-api-key`), lower-cased.
+ */
+export function keyWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/gu, "$1_$2")
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter((word) => word !== "");
+}
+
+/** Whether `words` end with `tail`. */
+function endsWithWords(words: readonly string[], tail: readonly string[]): boolean {
+  return (
+    tail.length <= words.length &&
+    tail.every((word, k) => words[words.length - tail.length + k] === word)
+  );
+}
+
+/**
+ * Whether a key's words end with a credential word ({@link SECRET_KEYS}),
+ * in any case and spelling (`api_key`, `apiKey`, `APIKEY`), with any words
+ * in front (`githubToken`, `db.password`) and optionally the secret half
+ * of a key pair after it (`secretKey`, `secret_access_key`).
+ */
+function credentialKeyWords(key: string): boolean {
+  const words = keyWords(key);
+  for (const tail of [[], ["key"], ["access", "key"]]) {
+    if (!endsWithWords(words, tail)) continue;
+    const head = words.slice(0, words.length - tail.length);
+    for (const secret of SECRET_KEYS) {
+      const parts = secret.split("_");
+      if (endsWithWords(head, parts) || head.at(-1) === parts.join("")) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a JSON entry under `key` holds a credential: the raw redactor
+ * hides its value in a serialised row (`"token": …`, `"db_password": …`),
+ * or the key's words end with a credential word ({@link credentialKeyWords}).
+ */
+export function keyHidesValue(key: string): boolean {
+  const entry = JSON.stringify({ [key]: 0 });
+  return (
+    redactRawOutput(entry, { maxInput: Number.POSITIVE_INFINITY }) !== entry ||
+    credentialKeyWords(key)
+  );
+}
+
 // `key=value` (env-style): value runs to whitespace or end of line.
 //
 // The key may be the SUFFIX of a longer identifier, and the boundary here
@@ -878,19 +931,12 @@ const ENV_SUFFIXED_RE = readingRegExp(
 );
 
 /**
- * The same assignment under a whole label that the bare-token pass takes
- * for a token (`tenant-12345678-password_KEY= value`). That pass runs
- * before {@link ENV_SUFFIXED_RE} and replaces such a label, and then
- * nothing names the value; so with the token pass on, this rule reads the
- * value first and leaves the label to that pass. Under any other label the
- * value is left to {@link ENV_SUFFIXED_RE}, as before: a base64 run of the
- * token pass may hold the label's last word and the `=`.
+ * The value behind a mark {@link markSuffixedValues} set after its sign: the
+ * mark keeps the value's place when the token pass has replaced its label.
  */
-const ENV_SUFFIXED_TOKEN_LABEL_RE = readingRegExp(
-  `(?<![A-Za-z0-9_])((?:[A-Za-z0-9]+[-_]){1,8}(?:${KEY_PATTERN})${LABEL_SUFFIX})` +
-    `(\\s*=>?\\s*)(${wordValue("none", true)})`,
-  "gi",
-);
+function markedValueRe(mark: string): Reading {
+  return readingRegExp(`(${mark})()(${wordValue("none", true)})`, "gi");
+}
 
 /**
  * A `Bearer <placeholder>` header value the Bearer pass already redacted:
@@ -997,12 +1043,20 @@ const FLAG_VALUE_RE = readingRegExp(
 );
 
 /**
+ * A terminal colour or style code: the escape byte, or one of the ways it is
+ * written out, `[`, its numbers and a letter; or the one-character form.
+ */
+const COLOUR_CODE = "(?:(?:\\u001b|\\\\(?:x1b|u001b|u\\{1b\\}|0?33|e))\\[|\\u009b)[0-9;:]*[A-Za-z]";
+
+/**
  * A secret key whose value CONTINUES on more-indented lines: a block
  * scalar (`token: |`), a block list, or a nested mapping. The whole
  * continuation is replaced as one unit, because replacing the first line
  * alone orphans the rest - `token: |` became `token: ***REDACTED***`
  * followed by its still-readable indented block, and
  * `token:\n  - a\n  - b` became `token:\n  ***REDACTED***\n  - b`.
+ *
+ * Colour codes may stand in front of the indent.
  *
  * The backreference pins the continuation to a deeper indent than the
  * key, so a following key at the same level is never swallowed. Blank
@@ -1018,8 +1072,8 @@ const FLAG_VALUE_RE = readingRegExp(
 const BLOCK_HEAD_TAIL = `[ \\t]*:[ \\t]*(?:[|>](?:[+-]?\\d{0,2}|\\d{1,2}[+-])[ \\t]*)?(?:#[^\\r\\n]*)?\\r?\\n`;
 
 const YAML_SECRET_BLOCK_RE = new RegExp(
-  `^([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
-    "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]+[^\\r\\n]*\\r?\\n?)+",
+  `^((?:${COLOUR_CODE})*)([ \\t]*)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
+    "(?:(?:[ \\t]*\\r?\\n)*\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+",
   "gim",
 );
 
@@ -1032,8 +1086,8 @@ const YAML_SECRET_BLOCK_RE = new RegExp(
  * (`  other: x`) sits exactly at that column and is never swallowed.
  */
 const YAML_SECRET_LIST_BLOCK_RE = new RegExp(
-  `^([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
-    "(?:(?:[ \\t]*\\r?\\n)*\\1[ \\t]\\2[ \\t]+[^\\r\\n]*\\r?\\n?)+",
+  `^((?:${COLOUR_CODE})*)([ \\t]*)-([ \\t]+)(${LABEL_PATTERN})${BLOCK_HEAD_TAIL}` +
+    "(?:(?:[ \\t]*\\r?\\n)*\\2[ \\t]\\3[ \\t]+[^\\r\\n]*\\r?\\n?)+",
   "gim",
 );
 
@@ -1505,13 +1559,29 @@ const BASE64_SECRET_RE = new RegExp(
   "g",
 );
 
-/** {@link HIGH_ENTROPY_TOKEN_RE} as a test of one whole run. */
-const HIGH_ENTROPY_RUN_RE =
-  /^(?=[A-Za-z0-9_-]{24,200}$)(?=[A-Za-z0-9_-]{0,199}[A-Za-z])(?=[A-Za-z0-9_-]{0,199}\d)/;
+/** The end of a label a base64 run may hold, and the start of what follows its sign. */
+const BASE64_RUN_END_RE = /[A-Za-z0-9+/=]{0,64}$/;
+const BASE64_RUN_START_RE = /^[A-Za-z0-9+/=]{0,64}/;
 
-/** Whether the bare-token pass replaces `run`, a whole run of letters, digits, `_` and `-`. */
-function bareTokenPassTakes(run: string): boolean {
-  return HIGH_ENTROPY_RUN_RE.test(run) && !isPreservedIdentifier(run);
+/**
+ * Set `mark` before every value {@link ENV_SUFFIXED_RE} reads, so that the
+ * value is still found when the token pass takes its label for a token,
+ * whatever token shape that is. A base64 run of the token pass may hold the
+ * label's last word, the sign and the start of the value; there the run and
+ * the whole value are replaced at once.
+ */
+function markSuffixedValues(text: string, mark: string): string {
+  return replaceReadings(
+    text,
+    ENV_SUFFIXED_RE,
+    (match: string, key: string, sep: string, value: string) => {
+      const label = BASE64_RUN_END_RE.exec(key)![0];
+      const run = `${label}${sep}${BASE64_RUN_START_RE.exec(value)![0]}`;
+      return run.search(BASE64_SECRET_RE) === 0
+        ? `${key.slice(0, key.length - label.length)}${PLACEHOLDER}`
+        : `${key}${sep}${mark}${value}`;
+    },
+  );
 }
 
 function redactBareTokens(text: string): string {
@@ -2249,14 +2319,192 @@ function redactCookieFlags(text: string): string {
 /** Every reading of a login cookie, over what the rules for labelled values left. */
 function redactCookies(text: string): string {
   if (!/cookie|\bcurl\b/i.test(text)) return text;
-  return redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+  const plain = redactCookieHeaders(redactCookieValuesFirst(redactCookieFlags(text)));
+  return redactCookieLayouts(redactCookieNames(plain));
+}
+
+// Two more readings over what those left: names that contain the word, and
+// headers laid out by a document or a browser.
+
+/** The word itself, wherever it stands in a name. */
+const COOKIE_PART_RE = /cookie/gi;
+/** Characters of a name read on each side of the word. */
+const COOKIE_NAME_REACH = 64;
+/** What may follow the word in a name that still holds the cookie itself. */
+const COOKIE_HOLDER_WORDS: ReadonlySet<string> = new Set([
+  "header",
+  "headers",
+  "string",
+  "value",
+  "jar",
+]);
+const COOKIE_WORD = "cookie";
+const COOKIE_JAR = "jar";
+/** The bare or quoted word after a cookie name's sign. */
+const COOKIE_OPAQUE_VALUE_RE = /(["']?)([A-Za-z0-9._~%+/=-]{16,4096})(?=\1(?:[\s,;)}]|$))/y;
+/** curl's `-H` with the header glued to it. */
+const GLUED_HEADER_FLAG_RE = new RegExp(`(?:^|\\s|["'])-${CURL_SWITCHES}H$`);
+
+/** Where the run of name characters around `at` ends, in the direction of `step`. */
+function nameEnd(text: string, at: number, step: 1 | -1): number {
+  let end = at;
+  for (let n = 0; n < COOKIE_NAME_REACH; n += 1) {
+    const next = step === 1 ? end : end - 1;
+    if (next < 0 || next >= text.length || !/[\w-]/.test(text[next]!)) break;
+    end += step;
+  }
+  return end;
+}
+
+/** Hide the header glued to curl's `-H`, whose name ends at `from`; returns where reading goes on. */
+function hideGluedHeader(text: string, out: Rewriter, from: number): number {
+  const sign = matchAt(COOKIE_SIGN_RE, text, from);
+  if (sign === null) return from;
+  const start = from + sign[0].length;
+  if (!cookieStartsAt(text, start, text.length)) return from;
+  const end = bareCookieEnd(text, start, true);
+  out.hide(start, end, PLACEHOLDER);
+  return end;
+}
+
+/** Hide a random value under a cookie name that ends at `from`; returns where reading goes on. */
+function hideOpaqueCookie(text: string, out: Rewriter, from: number): number {
+  const closing = quoteAt(text, from);
+  const sign =
+    closing === null
+      ? matchAt(COOKIE_SIGN_RE, text, from)
+      : matchAt(COOKIE_KEY_SIGN_RE, text, closing.start);
+  if (sign === null || sign[1] === ",") return from;
+  const value = matchAt(COOKIE_OPAQUE_VALUE_RE, text, sign.index + sign[0].length);
+  if (value === null || !isOpaque(value[2]!)) return from;
+  const start = value.index + value[1]!.length;
+  out.hide(start, start + value[2]!.length, PLACEHOLDER);
+  return start + value[2]!.length;
+}
+
+/**
+ * The cookie under a name that contains the word (`requestCookie`,
+ * `cookie_header`, `SESSION_COOKIE`, `cookieJar`): one with a pair, a random
+ * value, or the values of a list. A name that goes on with another word
+ * (`cookie_name`, `cookieConsent`) says something about a cookie.
+ */
+function redactCookieNames(text: string): string {
+  const out = new Rewriter(text);
+  COOKIE_PART_RE.lastIndex = 0;
+  for (;;) {
+    const part = COOKIE_PART_RE.exec(text);
+    if (part === null) return out.done();
+    const start = nameEnd(text, part.index, -1);
+    const end = nameEnd(text, part.index + part[0].length, 1);
+    COOKIE_PART_RE.lastIndex = end;
+    const glued = GLUED_HEADER_FLAG_RE.test(text.slice(Math.max(0, start - 1), part.index));
+    const words = keyWords(text.slice(glued ? part.index : start, end));
+    const word = words.lastIndexOf(COOKIE_WORD);
+    if (word === -1 || !words.slice(word + 1).every((w) => COOKIE_HOLDER_WORDS.has(w))) continue;
+    if (glued) {
+      COOKIE_PART_RE.lastIndex = hideGluedHeader(text, out, end);
+      continue;
+    }
+    const list = words.at(-1) === COOKIE_JAR ? matchAt(COOKIE_LIST_HEAD_RE, text, end) : null;
+    if (list !== null) {
+      COOKIE_PART_RE.lastIndex = hideCookieList(text, out, end + list[0].length);
+      continue;
+    }
+    const after = hideCookieHeader(text, out, part.index, end);
+    COOKIE_PART_RE.lastIndex = after === end ? hideOpaqueCookie(text, out, end) : after;
+  }
+}
+
+/**
+ * A cookie header as a document or a browser lays it out, up to its first
+ * pair: the name in bold or code marks, in the cell of a table before the
+ * value's cell, or on a line of its own before the value's line (a copied
+ * header list, a YAML block).
+ */
+const COOKIE_LAYOUT_RE = new RegExp(
+  "(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?(?:" +
+    "[*_`]{0,3}[ \\t]{0,8}(?:[:=][ \\t]{0,8}[*_`]{1,3}|(\\|))[ \\t]{0,16}[*_`]{0,3}|" +
+    "[*_`]{1,3}[ \\t]{0,8}[:=][ \\t]{0,16}[*_`]{0,3}|" +
+    "([*_`]{0,3}[ \\t]{0,8}:?[*_`]{0,3}[ \\t]{0,8}(?:[|>][+-]?\\d?)?[ \\t]{0,8}\\r?\\n[ \\t>]{0,64}))" +
+    `(?=${COOKIE_PAIR})`,
+  "gi",
+);
+/** What may stand before the name on a line of its own. */
+const COOKIE_LINE_LEAD_RE = /(?:^|[\r\n])[ \t>*_`-]{0,64}$/;
+/** A line that goes on with a header or a block: a pair first. */
+const COOKIE_NEXT_LINE_RE = new RegExp(`\\r?\\n([ \\t]{1,64})(?=${COOKIE_PAIR})`, "y");
+/** The name of a header a rule has hidden the first line of. */
+const HIDDEN_COOKIE_LINE_RE = new RegExp(
+  "(?<![A-Za-z0-9_-])(?:Set[-_]?)?Cookie2?[\"']?[ \\t]{0,8}:[ \\t]{0,8}[\"']?" +
+    `${PLACEHOLDER_PATTERN}["']?(?=\\r?\\n[ \\t])`,
+  "gi",
+);
+
+/** How many spaces stand before the name at `at`; at most {@link COOKIE_NAME_REACH}. */
+function indentBefore(text: string, at: number): number {
+  let start = at;
+  while (start > 0 && at - start < COOKIE_NAME_REACH && /[ \t]/.test(text[start - 1]!)) start -= 1;
+  return at - start;
+}
+
+/**
+ * Hide the lines after `from` that go on with the cookie of the name at
+ * `word`: indented deeper than the name, a pair first. Returns where
+ * reading goes on.
+ */
+function hideCookieLines(text: string, out: Rewriter, word: number, from: number): number {
+  const indent = indentBefore(text, word);
+  let at = from;
+  for (;;) {
+    const next = matchAt(COOKIE_NEXT_LINE_RE, text, at);
+    if (next === null || next[1]!.length <= indent) return at;
+    const start = at + next[0].length;
+    at = lineEnd(text, start);
+    out.hide(start, at, PLACEHOLDER);
+  }
+}
+
+/** The laid-out headers of {@link COOKIE_LAYOUT_RE}. */
+function redactLaidOutCookies(text: string): string {
+  const out = new Rewriter(text);
+  COOKIE_LAYOUT_RE.lastIndex = 0;
+  for (;;) {
+    const head = COOKIE_LAYOUT_RE.exec(text);
+    if (head === null) return out.done();
+    const [whole, tableBar, ownLine] = head;
+    const lead = text.slice(Math.max(0, head.index - COOKIE_NAME_REACH - 1), head.index);
+    if (ownLine !== undefined && !COOKIE_LINE_LEAD_RE.test(lead)) continue;
+    const start = head.index + whole.length;
+    const line = bareCookieEnd(text, start, false);
+    const cell = tableBar === undefined ? -1 : text.slice(start, line).indexOf("|");
+    const end = cell === -1 ? line : start + text.slice(start, start + cell).trimEnd().length;
+    out.hide(start, end, PLACEHOLDER);
+    COOKIE_LAYOUT_RE.lastIndex =
+      ownLine === undefined ? end : hideCookieLines(text, out, head.index, end);
+  }
+}
+
+/** The later lines of a header whose first line is hidden. */
+function redactFoldedCookies(text: string): string {
+  const out = new Rewriter(text);
+  HIDDEN_COOKIE_LINE_RE.lastIndex = 0;
+  for (;;) {
+    const head = HIDDEN_COOKIE_LINE_RE.exec(text);
+    if (head === null) return out.done();
+    const end = head.index + head[0].length;
+    HIDDEN_COOKIE_LINE_RE.lastIndex = hideCookieLines(text, out, head.index, end);
+  }
+}
+
+function redactCookieLayouts(text: string): string {
+  return redactFoldedCookies(redactLaidOutCookies(text));
 }
 
 /** A key or header name that carries a cookie. */
 const COOKIE_NAME_RE = /^(?:[A-Za-z0-9]+[-_.])*(?:Set[-_]?)?Cookie2?$/i;
 
 /** Whether `value` under the name `name` is a cookie: one string with a pair in it. */
-function isCookieValue(name: unknown, value: unknown): boolean {
+export function isCookieValue(name: unknown, value: unknown): boolean {
   return (
     typeof name === "string" &&
     COOKIE_NAME_RE.test(name) &&
@@ -2266,6 +2514,12 @@ function isCookieValue(name: unknown, value: unknown): boolean {
 }
 
 export interface RedactRawOutputOptions {
+  /**
+   * When `true`, replace bare tokens with a vendor's prefix, and only those:
+   * the part of {@link redactTokens} that never takes an id or a file name
+   * for a token.
+   */
+  readonly redactVendorTokens?: boolean;
   /**
    * Maximum input length before the truncation guard fires. Defaults to
    * {@link MAX_REDACTOR_INPUT} (1 MiB) - the right cap for receipts,
@@ -2469,6 +2723,242 @@ function wordValueReplacement(
     : `${label}${sep}${PLACEHOLDER}${lineBreaksOf(value)}`;
 }
 
+const COLOUR_CODE_RE = new RegExp(COLOUR_CODE, "i");
+const COLOUR_CODES_RE = new RegExp(COLOUR_CODE, "gi");
+
+/** The private-use code points a mark is taken from. */
+const MARK_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [0xe000, 0xf8ff],
+  [0xf0000, 0xffffd],
+  [0x100000, 0x10fffd],
+];
+
+/**
+ * A character `text` does not hold, to mark a place while the passes run and
+ * take out again. It is neither a word character nor white space, so every
+ * rule may start right after it. A text that holds every private-use
+ * character there is cannot be read safely and is refused.
+ */
+function absentMark(text: string): string {
+  const usual = String.fromCodePoint(MARK_RANGES[0]![0]);
+  if (!text.includes(usual)) return usual;
+  const held = new Set(text);
+  for (const [first, last] of MARK_RANGES) {
+    for (let code = first; code <= last; code++) {
+      const mark = String.fromCodePoint(code);
+      if (!held.has(mark)) return mark;
+    }
+  }
+  throw new Error("the text holds every private-use character: no mark is left for the redactor");
+}
+
+/** A slash of a link, as it is, escaped in JSON or percent-encoded. */
+const LINK_SLASH = "(?:\\\\?/|%2F)";
+/** One part of a share link's fragment: an id, a key, or what a pass left of it. */
+const LINK_PART = "[A-Za-z0-9_*%=+.~-]{4,256}";
+/** Up to the fragment: an optional slash and query. */
+const LINK_QUERY = `${LINK_SLASH}?(?:\\?[^\\s#"'<>]{0,512})?`;
+/** What a link in running text may hold after its `#`. */
+const LINK_REST_CHARS = "[^\\s\"'<>`)\\]}]";
+
+/**
+ * The links of password-sharing services that carry the secret in the
+ * fragment: host and path, then the form of a fragment that holds a key.
+ *   - 1Password item links (agilebits.github.io/security-design/share.html).
+ *   - Bitwarden Send (libs/common/src/tools/send in github.com/bitwarden/clients).
+ *   - Proton Pass secure links (proton.me/support/pass-secure-link-security).
+ *   - Keeper One-Time Share (docs.keeper.io, One-Time Share).
+ *   - Yopass (github.com/jhaals/yopass, website/src).
+ */
+const SHARE_LINKS: ReadonlyArray<readonly [address: string, fragment: string]> = [
+  [`share\\.1password\\.(?:com|eu|ca)${LINK_SLASH}s${LINK_QUERY}`, ""],
+  [`send\\.bitwarden\\.com${LINK_QUERY}`, `${LINK_SLASH}?${LINK_PART}${LINK_SLASH}${LINK_PART}`],
+  [
+    `vault\\.(?:bitwarden\\.(?:com|eu)|bitwarden-gov\\.com)${LINK_QUERY}`,
+    `${LINK_SLASH}send${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}`,
+  ],
+  [`pass\\.proton\\.me${LINK_SLASH}(?:s|secure-link)${LINK_SLASH}${LINK_PART}${LINK_QUERY}`, ""],
+  [
+    `(?:keepersecurity\\.(?:com|eu|com\\.au|ca|jp)|govcloud\\.keepersecurity\\.us)` +
+      `${LINK_SLASH}vault${LINK_SLASH}share${LINK_QUERY}`,
+    "",
+  ],
+  [
+    `(?:share\\.)?yopass\\.se${LINK_QUERY}`,
+    `${LINK_SLASH}(?:[sf]${LINK_SLASH}${LINK_PART}${LINK_SLASH}${LINK_PART}|r${LINK_SLASH}${LINK_PART})`,
+  ],
+];
+const SHARE_LINK_RE = new RegExp(
+  `(?<![A-Za-z0-9.-])((?:${SHARE_LINKS.map(
+    ([address, fragment]) => `${address}(?=(?:#|%23)${fragment}${LINK_REST_CHARS})`,
+  ).join("|")})(?:#|%23))${LINK_REST_CHARS}+`,
+  "gi",
+);
+
+/** Replace the fragment of a password share link; its address stays. */
+function redactShareLinks(text: string): string {
+  return text.replace(SHARE_LINK_RE, (_match, address: string) => `${address}${PLACEHOLDER}`);
+}
+
+/** Tags and marks that may stand around a code or its label in a message. */
+const CODE_DECOR = "(?:<[^<>\\r\\n]{0,200}>|[\"'*_`(\\[]){0,8}";
+/** What a sign-in code looks like: digits, two groups of digits, or capitals and digits. */
+const SIGN_IN_CODE =
+  "(?:[A-Z]-)?(?:\\d{3,4}[ -]\\d{3,4}|\\d{4,8}|" +
+  "(?=[A-Z0-9]{0,9}\\d)(?=[A-Z0-9]{0,9}[A-Z])[A-Z0-9]{6,10})(?![A-Za-z0-9]|[-.]\\d)";
+/** The words that name such a code. */
+const SIGN_IN_PHRASE =
+  "(?:(?:verification|confirmation|sign[- ]?in|log[- ]?in|security|authentication|two-factor|2fa|mfa|" +
+  "one[- ]time|single[- ]use)[ -](?:pass)?code|one[- ]time[ -](?:password|passcode|pin)|otp|passcode|your code)";
+/** Words right after the phrase that say where the code is for. */
+const PHRASE_TAIL = "(?:[ \\t]+(?:for|to|from)(?:[ \\t]+[^\\s.,:;]{1,40}){1,5}?)?";
+/** Kinds of code that sign nobody in. */
+const ORDINARY_CODE_KINDS =
+  "(?:discount|promo|promotion|promotional|coupon|voucher|gift|referral|order|booking|tracking|error|exit|" +
+  "status|country|area|postal|zip|product|project|source|qr|bar)";
+/** The verbs that ask for a code, and what it is entered for. */
+const SIGN_IN_PURPOSE = "(?:sign[- ]?in|log[- ]?in|verify|authenticate|confirm)";
+
+/**
+ * The sentences that bind a code to a sign-in. The first group is what
+ * stays, the second the code; what follows the code is only looked at.
+ *   1. the phrase, a sign or `is`, the code
+ *   2. the phrase, then the code alone on the next line that is not empty
+ *   3. the phrase with the code right behind it, six characters or more
+ *   4. the code, then "is your ... code"
+ *   5. "enter" or "use", the code, then what it is for
+ */
+const SIGN_IN_CODE_RES: ReadonlyArray<RegExp> = [
+  `(\\b${SIGN_IN_PHRASE}${PHRASE_TAIL}${CODE_DECOR}[ \\t]{0,8}(?:is|[:=-])${CODE_DECOR}\\s{0,8}${CODE_DECOR})(${SIGN_IN_CODE})`,
+  `(\\b${SIGN_IN_PHRASE}\\b[^\\r\\n]{0,120}(?:\\r?\\n[ \\t>|]{0,16}){1,4}${CODE_DECOR}[ \\t]{0,8})(${SIGN_IN_CODE})` +
+    `(?=${CODE_DECOR}[ \\t|.]{0,16}(?:[\\r\\n]|$))`,
+  `(\\b${SIGN_IN_PHRASE}[ \\t]{1,8}${CODE_DECOR})(?=[A-Z0-9 -]{6})(${SIGN_IN_CODE})`,
+  `(?<![A-Za-z0-9.,#/-])()(${SIGN_IN_CODE})(?=${CODE_DECOR}[ \\t]{1,8}(?:is|as)[ \\t]{1,8}your[ \\t]{1,8}` +
+    `(?:(?!${ORDINARY_CODE_KINDS}\\b)[^\\s.,:;]{1,40}[ \\t]{1,8}){0,3}?(?:code|otp|passcode|pin)\\b)`,
+  `(\\b(?:enter|use|type)[ \\t]{1,8}(?:the[ \\t]{1,8})?(?:code[ \\t]{1,8})?${CODE_DECOR})(${SIGN_IN_CODE})` +
+    `(?=${CODE_DECOR}[ \\t]{1,8}(?:to|for)[ \\t]{1,8}${SIGN_IN_PURPOSE})`,
+].map((source) => new RegExp(source, "gi"));
+
+/** The last line of a message that binds a code to a site; its form is fixed, so it needs no words. */
+const SITE_BOUND_CODE_RE =
+  /(^|\n)(@[A-Za-z0-9.-]{1,253}[ \t]+#)[A-Za-z0-9-]{4,12}(?=(?:[ \t]+[@%][^\s]{1,253})?\s*$)/;
+
+/** A year, or a name with a number in it (`SHA256`, `RFC6238`): no code. */
+const NO_CODE_RE =
+  /^(?:(?:19|20)\d\d|(?:RFC|SHA|AES|ISO|IEC|HS|RS|ES|PS|MD|UTF|HTTP|TLS|BASE|FIPS)\d+)$/i;
+
+/** A link in running text: scheme and host, then the rest. */
+const LINK_RE = /(\bhttps?:\/\/[^\s"'<>`)\]/?#]+)([/?#][^\s"'<>`)\]]*)/gi;
+/** Path segments that name what a sign-in link does. */
+const LOGIN_SEGMENTS: ReadonlySet<string> = new Set([
+  "magic-link",
+  "magiclink",
+  "magic",
+  "login",
+  "log-in",
+  "signin",
+  "sign-in",
+  "reset",
+  "reset-password",
+  "password-reset",
+  "verify",
+  "verify-email",
+  "email-verification",
+  "confirm",
+  "confirm-email",
+  "confirmation",
+  "invite",
+  "invitation",
+  "activate",
+]);
+/** Query fields that hold the value of such a link, whatever it looks like. */
+const LOGIN_FIELDS: ReadonlySet<string> = new Set(["token", "code", "otp", "ticket", "key"]);
+const LOGIN_FIELD_MIN = 4;
+/** Path segments of a source repository, whose hashes open nothing. */
+const REPOSITORY_SEGMENTS: ReadonlySet<string> = new Set([
+  "blob",
+  "commit",
+  "compare",
+  "pull",
+  "raw",
+  "tree",
+]);
+const OPAQUE_VALUE_RE = /^[A-Za-z0-9._~%=-]{16,}$/;
+const OPAQUE_PIECE_MIN = 12;
+
+/** Whether a part of a link is a random value, not words: a long piece that mixes letters and digits. */
+function isOpaque(value: string): boolean {
+  return (
+    OPAQUE_VALUE_RE.test(value) &&
+    value
+      .split(/[-._~]/u)
+      .some(
+        (piece) => piece.length >= OPAQUE_PIECE_MIN && /[A-Za-z]/u.test(piece) && /\d/u.test(piece),
+      )
+  );
+}
+
+/** Whether what follows a link's host signs somebody in: an action, then its value. */
+function signsIn(rest: string): boolean {
+  let action = false;
+  for (const part of rest.split(/[/?#&;]/u)) {
+    const eq = part.indexOf("=");
+    const name = (eq === -1 ? part : part.slice(0, eq)).toLowerCase();
+    if (action) {
+      if (REPOSITORY_SEGMENTS.has(name)) return false;
+      if (eq === -1 ? isOpaque(part) : isOpaque(part.slice(eq + 1))) return true;
+      if (LOGIN_FIELDS.has(name) && part.length - eq > LOGIN_FIELD_MIN && eq !== -1) return true;
+    }
+    action ||= eq === -1 && LOGIN_SEGMENTS.has(name);
+  }
+  return false;
+}
+
+/**
+ * Take one-time codes and login links out of a text the product received
+ * from outside. A code goes only where the sentence binds it to a sign-in,
+ * a link only when a part of its path names the action and a random value
+ * follows; its scheme and host stay. Not part of {@link redactRawOutput}: a
+ * number beside such a word is ordinary in a tool's output. Private regions
+ * keep their tags.
+ */
+export function stripSignInSecrets(text: string): string {
+  let out = text;
+  for (const re of SIGN_IN_CODE_RES) {
+    out = out.replace(re, (match: string, lead: string, code: string) =>
+      // The words are read in any case, a code in capitals only.
+      /[a-z]/u.test(code) || NO_CODE_RE.test(code) ? match : `${lead}${PLACEHOLDER}`,
+    );
+  }
+  out = out.replace(SITE_BOUND_CODE_RE, (_match, start: string, site: string) => {
+    return `${start}${site}${PLACEHOLDER}`;
+  });
+  return out.replace(LINK_RE, (match: string, origin: string, rest: string) =>
+    signsIn(rest) ? `${origin}/${PLACEHOLDER}` : match,
+  );
+}
+
+/** {@link stripSignInSecrets} over every string of a JSON-shaped value; a value without any is returned as it is. */
+export function stripSignInSecretsIn<T>(value: T): T {
+  if (typeof value === "string") return stripSignInSecrets(value) as T;
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !(Array.isArray(value) || isPlainContainer(value))
+  ) {
+    return value;
+  }
+  const entries = Object.entries(value).map(([key, child]) => [key, stripSignInSecretsIn(child)]);
+  if (
+    entries.every(([key, child]) => (value as Record<string, unknown>)[key as string] === child)
+  ) {
+    return value;
+  }
+  return (
+    Array.isArray(value) ? entries.map(([, child]) => child) : Object.fromEntries(entries)
+  ) as T;
+}
+
 /**
  * The scanning form of {@link redactRawOutput}, returning the redacted
  * text together with whether the scan window was exceeded. Every caller
@@ -2494,7 +2984,22 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   const truncated = out.length > maxInput;
   if (truncated) out = out.slice(0, maxInput) + SCAN_TRUNCATED_MARKER;
 
-  out = stripPrivateRegions(out);
+  out = redactPasses(stripPrivateRegions(out), opts);
+
+  // A colour code ends in a letter, so a credential right after it is glued
+  // to a word. Read once more with a mark after each code, over what the
+  // passes left: nothing hidden so far can show again.
+  if (COLOUR_CODE_RE.test(out)) {
+    const mark = absentMark(out);
+    const marked = out.replace(COLOUR_CODES_RE, (code) => `${code}${mark}`);
+    out = redactPasses(marked, opts).replaceAll(mark, "");
+  }
+  return { text: out, truncated };
+}
+
+/** Every pass over a text whose private regions are gone, in order. */
+function redactPasses(text: string, opts: RedactRawOutputOptions): string {
+  let out = text;
 
   // Order matters: handle JSON entries first so the COLON_VALUE_RE
   // doesn't also match inside JSON pairs (the negative-lookbehind
@@ -2540,12 +3045,13 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // same-line value the colon rule would consume, leaving its block behind.
   out = out.replace(
     YAML_SECRET_BLOCK_RE,
-    (_match, indent: string, key: string) => `${indent}${key}: "${PLACEHOLDER}"\n`,
+    (_match, codes: string, indent: string, key: string) =>
+      `${codes}${indent}${key}: "${PLACEHOLDER}"\n`,
   );
   out = out.replace(
     YAML_SECRET_LIST_BLOCK_RE,
-    (_match, indent: string, gap: string, key: string) =>
-      `${indent}-${gap}${key}: "${PLACEHOLDER}"\n`,
+    (_match, codes: string, indent: string, gap: string, key: string) =>
+      `${codes}${indent}-${gap}${key}: "${PLACEHOLDER}"\n`,
   );
 
   out = out.replace(COLON_QUOTED_LINES_RE, quotedLinesReplacement);
@@ -2556,14 +3062,13 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // The bare-token pass AFTER every labelled rule: a label can itself be
   // token-shaped (`tenant-12345678-password`), and replaced first it would
   // no longer name its value for the rule that reads it.
+  let valueMark: string | null = null;
   if (opts.redactTokens) {
-    out = replaceReadings(
-      out,
-      ENV_SUFFIXED_TOKEN_LABEL_RE,
-      (match: string, key: string, sep: string, value: string, ...where: unknown[]) =>
-        bareTokenPassTakes(key) ? wordValueReplacement(match, key, sep, value, ...where) : match,
-    );
-    out = redactBareTokens(out);
+    valueMark = absentMark(out);
+    out = redactBareTokens(markSuffixedValues(out, valueMark));
+  } else if (opts.redactVendorTokens) {
+    valueMark = absentMark(out);
+    out = markSuffixedValues(out, valueMark).replace(VENDOR_TOKEN_RE, PLACEHOLDER);
   }
 
   // Infra-topology pass last: it runs on values the key/value passes
@@ -2576,6 +3081,14 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // value starts after `=`, which a base64 run of the token pass may hold,
   // so replaced any earlier it would stop that run from hiding the label's
   // own last word.
+  if (valueMark !== null && out.includes(valueMark)) {
+    out = replaceReadings(
+      out,
+      markedValueRe(valueMark),
+      (match: string, _mark: string, sep: string, value: string, ...where: unknown[]) =>
+        wordValueReplacement(match, "", sep, value, ...where),
+    );
+  }
   out = replaceReadings(out, ENV_SUFFIXED_RE, wordValueReplacement);
   out = replaceReadings(out, JSON_WIDE_LAST_RE, jsonWideReplacement);
 
@@ -2584,11 +3097,10 @@ export function scanRawOutput(text: string, opts: RedactRawOutputOptions = {}): 
   // end of the cookie.
   out = redactCookies(out);
 
-  // Last: a placeholder any pass above put into frontmatter value position
-  // has to be quoted or the block stops parsing.
-  out = quoteRedactedFrontmatter(out);
-
-  return { text: out, truncated };
+  // Share links, over what the other rules left. Then last: a placeholder
+  // any pass put into frontmatter value position has to be quoted or the
+  // block stops parsing.
+  return quoteRedactedFrontmatter(redactShareLinks(out));
 }
 
 export function redactRawOutput(text: string, opts: RedactRawOutputOptions = {}): string {
@@ -2916,17 +3428,20 @@ function argvValueOfSecretFlag(flag: unknown, item: unknown): boolean {
  * The matcher is the same {@link isSecretKeyName} the object branch
  * applies to a key; no new secret-name vocabulary. An entry without a
  * literal `value` member - the ECS `valueFrom` reference shape - is not a
- * literal secret and stays with the normal walk.
+ * literal secret and stays with the normal walk. A caller whose field names
+ * are its own judges the name by `declares` instead.
  */
-function siblingPairDeclaresSecret(item: unknown): boolean {
+export function siblingPairDeclaresSecret(
+  item: unknown,
+  declares: (name: unknown) => boolean = isSecretKeyName,
+): boolean {
   if (typeof item !== "object" || item === null) return false;
   if (!isPlainContainer(item)) return false;
   const record = item as Record<string, unknown>;
   if (!("value" in record)) return false;
   // An HTTP archive keeps a header as such a pair, some tools under `key`.
   return (
-    isSecretKeyName(record["name"]) ||
-    isCookieValue(record["name"] ?? record["key"], record["value"])
+    declares(record["name"]) || isCookieValue(record["name"] ?? record["key"], record["value"])
   );
 }
 
@@ -2940,13 +3455,53 @@ function argvValueOfCookieFlag(flag: unknown, item: unknown): boolean {
   return match !== null && match[0] === flag && match[1] === undefined && item.includes("=");
 }
 
+/** The program name of curl in an argv array. */
+const CURL_PROGRAM_RE = /(?:^|[\\/])curl(?:\.exe)?$/i;
+
+/**
+ * True when the item at `index` is a value by the item before it: the
+ * argument of a credential or cookie flag, or the cookie after its header's
+ * name, as pairs and flat lists of raw headers hold it. An item that is such
+ * a value names nothing itself, so a caller passes `taken` for the one
+ * before.
+ */
+export function itemHoldsCredential(
+  items: ReadonlyArray<unknown>,
+  index: number,
+  taken: boolean,
+): boolean {
+  if (index === 0 || taken) return false;
+  const before = items[index - 1];
+  const item = items[index];
+  return (
+    argvValueOfSecretFlag(before, item) ||
+    argvValueOfCookieFlag(before, item) ||
+    isCookieValue(before, item)
+  );
+}
+
+/** The items of an argv array, a cookie glued to curl's `-b` hidden; any other item stays. */
+export function gluedCookiesHidden(items: ReadonlyArray<unknown>): ReadonlyArray<unknown> {
+  let curl = false;
+  return items.map((item) => {
+    if (typeof item !== "string") return item;
+    curl ||= CURL_PROGRAM_RE.test(item);
+    const pair = curl ? COOKIE_FLAG_ITEM_RE.exec(item)?.[1] : undefined;
+    if (pair === undefined) return item;
+    return `${item.slice(0, item.indexOf(pair))}${PLACEHOLDER}`;
+  });
+}
+
+/** The name of a list of cookies: `cookies`, `cookieJar`. */
+export const COOKIE_LIST_NAME_RE = /^(?:[A-Za-z0-9]{1,64}[-_.]?){0,4}cookie(?:s|[-_]?jar)$/i;
+
 /** An entry of a `cookies` list: `value` is the cookie, whatever its name. */
-function isCookieEntry(item: unknown): item is Record<string, unknown> {
+export function isCookieEntry(item: unknown): item is Record<string, unknown> {
   return (
     typeof item === "object" &&
     item !== null &&
     isPlainContainer(item) &&
-    "name" in item &&
+    ("name" in item || "key" in item) &&
     "value" in item &&
     item.value !== "" &&
     item.value !== PLACEHOLDER
@@ -2988,7 +3543,7 @@ export function redactStructured(
    */
   const cookiesHidden = (key: string, child: unknown): unknown => {
     if (!Array.isArray(child)) return child;
-    const entries = key.toLowerCase() === "cookies";
+    const entries = COOKIE_LIST_NAME_RE.test(key);
     if (!entries && !COOKIE_NAME_RE.test(key)) return child;
     return child.map((item: unknown) => {
       const hide = entries ? isCookieEntry(item) : isCookieValue(key, item);
@@ -3080,13 +3635,11 @@ export function redactStructured(
       // An item taken as a flag's value is no flag of its own: the item
       // after it is no value.
       let valueTaken = false;
-      return value.map((item, index) => {
+      const items = gluedCookiesHidden(value);
+      return items.map((item, index) => {
+        if (item !== value[index]) redacted = true;
         const itemLocation = `${location}[${index}]`;
-        const isValue =
-          index > 0 &&
-          !valueTaken &&
-          (argvValueOfSecretFlag(value[index - 1], item) ||
-            argvValueOfCookieFlag(value[index - 1], item));
+        const isValue = itemHoldsCredential(value, index, valueTaken);
         valueTaken = isValue;
         if (isValue) return walk(item, itemLocation, true, false);
         if (!siblingPairDeclaresSecret(item)) {
