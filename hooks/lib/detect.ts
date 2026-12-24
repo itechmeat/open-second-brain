@@ -2237,13 +2237,57 @@ const HYPHENED_NAMES: ReadonlyArray<readonly [string, string]> = [
   [TRUSTED_RESTORE_FLAG, TRUSTED_RESTORE_FLAG.slice(2)],
 ];
 
-/** An assignment of a value in quotes, which may hold white space: the name and that value. */
-const QUOTED_VALUE_RE =
-  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=(\$?"(?:[^"\\]|\\[^])*"|\$'(?:[^'\\]|\\[^])*'|'[^']*')/g;
+/**
+ * An assignment word: the name and its value as a run of adjacent quoted,
+ * ANSI-C quoted and unquoted segments the shell joins into one word.
+ */
+const ASSIGNED_WORD_RE =
+  /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=((?:\$?'(?:[^'\\]|\\[^])*'|\$?"(?:[^"\\]|\\[^])*"|'[^']*'|\\[^]|[^\s;&|()<>`'"\\])+)/gi;
 
-/** The value an assignment writes, with ANSI-C escapes decoded where the shell decodes them. */
-const assignedQuotedValue = (value: string): string =>
-  quotesRemoved(value.startsWith("$'") ? escapesDecoded(value) : value);
+/** The value an assignment word writes out, with each segment's quoting decoded. */
+function assignedValueText(value: string): string {
+  let out = "";
+  for (let i = 0; i < value.length;) {
+    const ch = value[i]!;
+    if (ch === "$" && value[i + 1] === "'") {
+      const ansi = ansiCQuoted(value, i + 2);
+      out += ansi.value;
+      i = ansi.end + 1;
+    } else if (ch === "$" && value[i + 1] === '"') {
+      i += 1;
+    } else if (ch === '"') {
+      i += 1;
+      while (i < value.length && value[i] !== '"') {
+        const inner = value[i]!;
+        if (inner === "\\" && i + 1 < value.length) {
+          const next = value[i + 1]!;
+          if ('$`"\\\n'.includes(next)) {
+            if (next !== "\n") out += next;
+          } else {
+            out += inner + next;
+          }
+          i += 2;
+        } else {
+          out += inner;
+          i += 1;
+        }
+      }
+      i += 1;
+    } else if (ch === "'") {
+      const end = value.indexOf("'", i + 1);
+      const stop = end === -1 ? value.length : end;
+      out += value.slice(i + 1, stop);
+      i = stop + 1;
+    } else if (ch === "\\") {
+      if (i + 1 < value.length && value[i + 1] !== "\n") out += value[i + 1];
+      i += 2;
+    } else {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out.toLowerCase();
+}
 
 /** The elements of a list a command writes out: at every character no word holds, and with the hyphen kept. */
 const listPieces = (list: string): string[] => [
@@ -2332,9 +2376,9 @@ function readEvidence(text: string): CommandReading {
       for (const one of words!.match(/[a-z_][a-z0-9_]*/g) ?? []) filled.add(one);
   }
   // The flag of a value of several words (`ARGS="b.json --trusted-restore"`).
-  for (const [, to, value] of text.toLowerCase().matchAll(QUOTED_VALUE_RE))
-    if (assignedQuotedValue(value!).includes(TRUSTED_RESTORE_FLAG))
-      valuesOf(to!).inside.add(TRUSTED_RESTORE_FLAG);
+  for (const [, to, value] of text.matchAll(ASSIGNED_WORD_RE))
+    if (assignedValueText(value!).includes(TRUSTED_RESTORE_FLAG))
+      valuesOf(to!.toLowerCase()).inside.add(TRUSTED_RESTORE_FLAG);
   return {
     namesProduct: readings.some(
       (reading) =>
