@@ -106,7 +106,8 @@ The owner's statement, `--as-owner`, is a rule of its own, judged as text:
 a command that holds it and names the product is refused, however its
 words are made, so that a wrapper or a script made and run in the same
 command does not carry it past the gate. A command that only prints,
-searches or records text passes (`grep -rn -- --as-owner docs`).
+searches, records or sends text passes: `grep -rn -- --as-owner docs`, a
+commit message, `gh pr create`, the shell bridge.
 
 What neither check stops is an agent that means to pass for the owner: the
 statement brought in from a file, a terminal the agent types into, an

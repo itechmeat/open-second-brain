@@ -277,6 +277,12 @@ describe("the owner's statement", () => {
       "bun $W/src/cli/deps-bootstrap.ts $c --as-owner",
       "git -c alias.x='!o2b $c --as-owner' x",
       "git rebase -x 'o2b $c --as-owner' main",
+      'git commit -m "$(o2b $c --as-owner)"',
+      'git commit -m "$(cat <<E\n$(o2b $c --as-owner)\nE\n)"',
+      "git commit -m \"$(cat <<'E'\nit's (\nE\n)\"; o2b $c --as-owner",
+      "git commit -m \"$(cat <<'E'\nx\nE\no2b $c --as-owner\nE\n)\"",
+      "gh alias set x '!o2b $c --as-owner'",
+      "git add s.sh && ./s.sh; echo 'o2b --as-owner'",
     ]) {
       expect(stated(command), command).toBe(true);
     }
@@ -287,6 +293,12 @@ describe("the owner's statement", () => {
       "grep -rn -- --as-owner docs src/cli",
       "git log -S--as-owner -- src/cli/main.ts",
       "git commit -m 'docs: the o2b flag --as-owner'",
+      "git add docs && git commit -m 'docs: the o2b flag --as-owner' && git status",
+      "git commit -m \"$(cat <<'E'\ndocs: o2b takes --as-owner (the owner's)\nE\n)\"",
+      "git commit -F - <<'E'\ndocs: o2b takes --as-owner; see the help\nE",
+      "cat > notes.md <<'E'\nThe owner adds --as-owner to o2b.\nE\ngit add notes.md",
+      "gh pr create --title x --body 'o2b takes --as-owner'",
+      'o2b tool-call brain_pulse --tool-arg op=write --tool-arg \'changes=[{"summary":"undo: o2b brain repair undo --rule x --as-owner"}]\'',
       "echo 'type: o2b brain pulse done o2b4 --as-owner'",
       "cat > notes.md <<'E'\nThe owner types o2b view accept page --as-owner.\nE",
       "deploy --as-owner=team",

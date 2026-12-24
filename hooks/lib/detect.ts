@@ -400,8 +400,8 @@ export function summarizeTurn(
 //      wrapper nor a script made and run in one command carries it past the
 //      gate. The bodies of here-documents that item 8 holds to be data are
 //      left out, and a command that runs only the harmless commands of
-//      item 8, `grep`, `rg` or a use of `git` that reads or records a text
-//      passes, since it runs no verb.
+//      item 8, `grep`, `rg`, a use of `git` or `gh` that reads, records or
+//      sends a text, or the shell bridge passes, since it runs no verb.
 //
 // What passes here and is the program's to refuse: a verb with a word the
 // shell computes (`bun src/cli/main.ts "$@"`, a verb held in a variable), a
@@ -1942,7 +1942,7 @@ function afterKeywords(segment: ReadonlyArray<ShellWord>): ShellWord[] {
 /** Whether the words of a segment, written out, are a command of some kind. */
 type CommandTest = (words: ReadonlyArray<string | null>) => boolean;
 
-/** Whether a segment runs nothing but the commands of {@link HARMLESS_COMMANDS} and `also` (or no command at all). */
+/** Whether a segment runs nothing but the commands of {@link HARMLESS_COMMANDS} and `also`, or none at all. */
 function isHarmlessSegment(segment: ReadonlyArray<ShellWord>, also?: CommandTest): boolean {
   const words = afterKeywords(segment);
   const command = words[0];
@@ -1952,17 +1952,14 @@ function isHarmlessSegment(segment: ReadonlyArray<ShellWord>, also?: CommandTest
   return also?.(words.map((word) => (word.computed ? null : word.value))) ?? false;
 }
 
-/**
- * Whether the text runs nothing but harmless commands and the ones of
- * `also`, command substitutions included.
- */
-function runsOnlyHarmless(text: string, depth: number, also?: CommandTest): boolean {
+/** Whether the text runs nothing but harmless commands, command substitutions included. */
+function runsOnlyHarmless(text: string, depth: number): boolean {
   if (depth > PULSE_MATCH_DEPTH) return false;
   const substitutions: string[] = [];
   const segments = shellSegments(text, substitutions);
   return (
-    segments.every((segment) => isHarmlessSegment(segment, also)) &&
-    substitutions.every((body) => runsOnlyHarmless(body, depth + 1, also))
+    segments.every((segment) => isHarmlessSegment(segment)) &&
+    substitutions.every((body) => runsOnlyHarmless(body, depth + 1))
   );
 }
 
@@ -2208,18 +2205,29 @@ export function pulseWriteCause(command: string): string | null {
 
 /** The uses of `git` that read or record a text; others start a command (`rebase -x`, an alias of `-c`). */
 const GIT_TEXT_COMMANDS: ReadonlySet<string> = new Set([
+  "add",
   "commit",
   "diff",
   "grep",
   "log",
   "show",
+  "status",
   "tag",
 ]);
 
-/** Whether a command only searches or records a text, besides {@link HARMLESS_COMMANDS}. */
+/** The uses of `gh` that send a text; others start a command (an alias, an extension). */
+const GH_TEXT_COMMANDS: ReadonlySet<string> = new Set(["issue", "pr", "release"]);
+
+/**
+ * Whether a command only searches, records or sends a text, besides
+ * {@link HARMLESS_COMMANDS}. The shell bridge is one: what it writes holds
+ * an agent's authority, whatever its text says.
+ */
 const handlesText: CommandTest = ([program, first, , third]) =>
   program === "grep" ||
   program === "rg" ||
+  (program === "o2b" && first === "tool-call") ||
+  (program === "gh" && GH_TEXT_COMMANDS.has(first ?? "")) ||
   (program === "git" && GIT_TEXT_COMMANDS.has((first === "-C" ? third : first) ?? ""));
 
 /** A name of the product, or the first word of an owner's verb, in a text without quotes. */
@@ -2228,9 +2236,48 @@ const PRODUCT_NAMED_RE = new RegExp(
   "i",
 );
 
-/** Whether a text runs nothing but commands that run no verb, however it names one. */
-const runsOnlyText = (text: string): boolean =>
-  judged(() => runsOnlyHarmless(text, 0, handlesText), false);
+/** Where the text of a message that is written as `"$(cat <<'EOF'` and a here-document begins. */
+const MESSAGE_BODY_RE =
+  /(?<=\s(?:-m|--message|-b|--body|-n|--notes)[ =])"\$\(cat <<(['"])(\w+)\1(?=\n)/;
+
+/**
+ * `text` with every such message left empty: the shell takes it up to the
+ * terminator line, while an apostrophe or a bracket in the prose would
+ * misplace the end of the substitution for the reader of quotes.
+ */
+function withoutMessageBodies(text: string): string {
+  let kept = "";
+  let rest = text;
+  for (;;) {
+    spend(rest.length);
+    const start = MESSAGE_BODY_RE.exec(rest);
+    if (start === null) return kept + rest;
+    const terminator = `\n${start[2]!}\n)"`;
+    const end = rest.indexOf(terminator, start.index + start[0].length);
+    // The first line that is the delimiter ends the body, whatever follows it.
+    if (end === -1 || rest.indexOf(`\n${start[2]!}\n`, start.index) !== end) return kept + rest;
+    kept += `${rest.slice(0, start.index)}""`;
+    rest = rest.slice(end + terminator.length);
+  }
+}
+
+/**
+ * Whether a text runs nothing but commands that run no verb, however it
+ * names one. None of them runs what it reads, so the body of a here-document
+ * whose end is certain is no command, in a substitution either.
+ */
+function runsOnlyText(text: string, depth = 0): boolean {
+  if (depth > PULSE_MATCH_DEPTH) return false;
+  const scan: HereDocScan = { docs: [], separators: [], doubt: false };
+  const substitutions: string[] = [];
+  const segments = shellSegments(text, substitutions, scan);
+  if (scan.doubt || scan.docs.some((doc) => !doc.terminated)) return false;
+  for (const doc of scan.docs) if (!doc.quoted) substitutions.push(...bodySubstitutions(doc.body));
+  return (
+    segments.every((segment) => isHarmlessSegment(segment, handlesText)) &&
+    substitutions.every((body) => runsOnlyText(body, depth + 1))
+  );
+}
 
 /**
  * The sentence for a command that states the owner makes the call (item 11
@@ -2243,7 +2290,10 @@ export function ownerStatementCause(command: string, beside = ""): string | null
     const kept = `${withoutDataBodies(text)}\n${beside}`;
     const plain = joinedAcrossQuotesAndContinuations(kept).replaceAll("\\", "");
     if (!plain.includes(OWNER_STATEMENT_FLAG)) continue;
-    if (PRODUCT_NAMED_RE.test(kept) && !(beside === "" && runsOnlyText(text)))
+    if (
+      PRODUCT_NAMED_RE.test(kept) &&
+      !(beside === "" && judged(() => runsOnlyText(withoutMessageBodies(text)), false))
+    )
       return `The part that was read as that statement: \`${OWNER_STATEMENT_FLAG}\`.`;
   }
   return null;
