@@ -503,7 +503,12 @@ describe("the texts of the base", () => {
   test("a git base gives the same answer as a directory", () => {
     const root = copyOf(BASE);
     const git = (...args: string[]): void => {
-      const settings = ["user.name=t", "user.email=t@example.invalid", "core.hooksPath="];
+      const settings = [
+        "user.name=t",
+        "user.email=t@example.invalid",
+        "core.hooksPath=",
+        "commit.gpgsign=false",
+      ];
       const all = [...settings.flatMap((setting) => ["-c", setting]), ...args];
       expect(spawnSync("git", all, { cwd: root }).status).toBe(0);
     };
