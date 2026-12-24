@@ -1000,6 +1000,7 @@ describe("enumerateSessionLogs (12.1)", () => {
       symlinkSync(join(srv, "a"), link);
       retargeted = false;
       const reads = await readBoardDreamLogs(e.vault, {
+        leftMs: null,
         ...BOARD_FOLD,
         host,
         store,

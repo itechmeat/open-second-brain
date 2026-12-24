@@ -119,7 +119,7 @@ export function claudeSession(
 
 /** The step's reads of this machine's logs, as a caller makes them before the pass. */
 export async function readsOf(d: DreamEnv) {
-  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, ...TEST_BOARD });
+  const reads = await readBoardDreamLogs(d.e.vault, { host: d.host, ...TEST_BOARD, leftMs: null });
   if (reads === null) throw new Error("no reads");
   return reads;
 }

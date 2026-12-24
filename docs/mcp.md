@@ -1808,7 +1808,11 @@ answer work of the dream queue (see [dream.md](dream.md)). It is exact:
    text, model, confidence? }` (the queue's answer rules; the agent
    recorded is the worker's name for the command it started, the model is
    what the session states) and `dream_work_finish {}` (releases every
-   lease the session still holds).
+   lease the session still holds). With `dream_agent_batch` above 1 a take
+   answers `{ items, reason }` and an answer call carries a list. The answer
+   of a take is at most 38,000 bytes as it is sent; an item larger than that
+   comes in parts (`part`, `parts`), one per take, and is answered after the
+   last (see [dream.md](dream.md#how-much-one-take-hands-out)).
 2. `resources/list`, `resources/templates/list` and `prompts/list` answer
    empty lists, `resources/read` is refused, and `initialize` advertises
    tools only, with the session's fixed task as its instructions.

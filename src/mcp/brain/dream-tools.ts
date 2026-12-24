@@ -541,8 +541,12 @@ export async function toolBrainDream(
         ? undefined
         : await topics.prepareClosedQuestions(vault, decideOptions);
     // The board's reads of this machine's session logs: none below local
-    // reach, bounded, never throws (change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
+    // reach, bounded by what is left of the call's safeguard, never throws (change task-board).
+    const leftMs =
+      safeguard.timeoutMs === null ? null : safeguard.timeoutMs - (Date.now() - startedAt);
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { ...board, leftMs })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {

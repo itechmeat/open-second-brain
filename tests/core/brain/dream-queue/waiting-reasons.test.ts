@@ -25,7 +25,11 @@ import {
 } from "../../../../src/core/dream/queue/status-view.ts";
 import { dayCompletion, readQueueFacts } from "../../../../src/core/dream/trigger/outcome.ts";
 import { resolveDreamAgentConfig } from "../../../../src/core/dream/queue/agent-config.ts";
-import { recordDreamAgentVerification } from "../../../../src/core/dream/queue/agent-verified.ts";
+import {
+  recordDreamAgentLastRun,
+  recordDreamAgentVerification,
+  type DreamAgentLastRun,
+} from "../../../../src/core/dream/queue/agent-verified.ts";
 import { FakeDecisionProvider } from "../../../helpers/fake-decision-provider.ts";
 import { closedFixture, type ClosedFixture } from "../../topics/fixtures/closed-fixture.ts";
 import { ask } from "../../topics/fixtures/closed-run.ts";
@@ -117,6 +121,87 @@ describe("the reasons a closed question waits", () => {
   test("ready and answerable, not taken: not-reached", async () => {
     await ask(f, "topic_route:off", route());
     expect(groups("topic_route:enforce")[0]!.reasons).toEqual({ "not-reached": 1 });
+  });
+});
+
+/** The text of the queue status where a verified dream agent answers, after its last run `last`. */
+function agentText(uses: string, last: Partial<DreamAgentLastRun> | null): string {
+  const agent: Record<string, string> = {
+    XDG_STATE_HOME: join(f.vault, "..", "agent-state"),
+    LOCALAPPDATA: join(f.vault, "..", "agent-state"),
+    OPEN_SECOND_BRAIN_DREAM_AGENT_COMMAND: JSON.stringify(["fake-agent"]),
+  };
+  const saved = Object.keys(agent).map((k) => [k, process.env[k]] as const);
+  Object.assign(process.env, agent);
+  try {
+    const { command } = resolveDreamAgentConfig({ config: {}, env: agent });
+    recordDreamAgentVerification(
+      command!,
+      { agent: "custom", model: "m", programVersion: null },
+      testAgentStateDir(),
+    );
+    if (last !== null) {
+      recordDreamAgentLastRun(
+        {
+          at: new Date(f.still()).toISOString(),
+          status: "ran",
+          agent: "custom",
+          model: "m",
+          answered: 3,
+          ended: "exited 0",
+          failed: false,
+          ...last,
+        },
+        testAgentStateDir(),
+      );
+    }
+    const status = queueStatusAt(f.m.root("dev-a"), { now: f.still() });
+    const waiting = waitingByOperation(status, {
+      decisions: testDreamStatus.decisions,
+      platformDirsEnv: processDirsEnv(),
+      protectToOwner: restrictToOwner,
+      place: testPlace(f.configPath),
+      env: { ...f.env(uses), ...agent },
+      now: f.still(),
+    });
+    expect(waiting[0]!.reasons).toEqual({ "not-reached": 1 });
+    return describeQueueStatus(status, waiting).join("\n");
+  } finally {
+    for (const [k, value] of saved) {
+      if (value === undefined) delete process.env[k];
+      else process.env[k] = value;
+    }
+  }
+}
+
+describe("why an item was not reached names what held it", () => {
+  test.each([
+    ["no time was left for the agent", { status: "no-time" }, "`safeguard_timeout_dream_seconds`"],
+    [
+      "the agent's session used its time",
+      { ended: "timed-out", failed: true },
+      "`dream_agent_budget_ms`",
+    ],
+    [
+      "the agent's session ended early",
+      { ended: "exited 1", failed: true },
+      "`o2b dream agent check`",
+    ],
+    ["the agent's session ended before it", {}, "a later pass answers it"],
+    ["the agent has not run yet", null, "has not been started for it yet"],
+  ] as const)("%s", async (_title, last, named) => {
+    await ask(f, "topic_route:off", route());
+    const text = agentText("topic_route:off", last);
+    expect(text).toContain(named);
+    // The time of the decision model, which was never asked, changes nothing here.
+    expect(text).not.toContain("dream.model_budget_ms");
+  });
+
+  test("a decision model answers the use: its own time is named", async () => {
+    await ask(f, "topic_route:off", route());
+    expect(agentText("topic_route:enforce", { status: "no-time" })).toContain(
+      "dream.model_budget_ms",
+    );
   });
 });
 

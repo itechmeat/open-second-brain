@@ -91,6 +91,14 @@ export interface BoardDreamReads {
   readonly logs?: ReadonlyArray<DreamBoardOfferLog>;
   readonly applied?: ReadonlyMap<string, DreamBoardPointedLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
+  /**
+   * How far the scan of the logs came in its time: `none` (only what
+   * accepted answers point to was read), or `part` (the next pass goes
+   * on). Absent: the whole of it.
+   */
+  readonly scan?: "none" | "part";
+  /** Where a scan cut by its time ended; `null` after one that judged every log. */
+  readonly scanAfter?: { readonly mtimeMs: number; readonly path: string } | null;
 }
 
 /** The functions of the queue an operation compares its input with. */

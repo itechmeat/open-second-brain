@@ -144,10 +144,14 @@ export interface SessionTurnsRead {
  * adapter that recognises its head, with that adapter's id; `null` when no
  * adapter does, or the file cannot be read or parsed. A host that lacks
  * the detection is refused by its name: it is no unreadable transcript.
+ * With `part.until` nothing after that turn is read; with `part.stop` the
+ * read ends as `null` at the first turn it answers `true` at (a read of a
+ * file already in memory lets no timer run, so a bound on it is asked here).
  */
 export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
+  part: { readonly until?: number; readonly stop?: () => boolean } = {},
 ): Promise<SessionTurnsRead | null> {
   const host = requireSessionHost(sessions, "readSessionTurns", ["detectAdapterFromHead"]);
   try {
@@ -155,6 +159,7 @@ export async function readSessionTurns(
     if (adapter === null) return null;
     const turns: SourceTurn[] = [];
     for await (const turn of adapter.iterate(path)) {
+      if (part.stop?.() === true) return null;
       turns.push({
         index: turns.length,
         role: turn.role,
@@ -163,6 +168,7 @@ export async function readSessionTurns(
         ...(turn.sidechain === true ? { sidechain: true as const } : {}),
         ...(turn.agentId !== undefined ? { agentId: turn.agentId } : {}),
       });
+      if (part.until !== undefined && turns.length > part.until) break;
     }
     return { adapter: adapter.id, turns };
   } catch (err) {

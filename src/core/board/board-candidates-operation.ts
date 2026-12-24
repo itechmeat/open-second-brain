@@ -112,8 +112,10 @@ import {
   reconcileOffers,
   writeScanLedger,
   type OfferQueueFold,
+  type ScanLedger,
   type ScanOutstanding,
   type ScanEntry,
+  type ScanPlace,
 } from "./scan-ledger.ts";
 
 /** The most candidates one answer holds (the most logs one pass offers, design D8). */
@@ -154,13 +156,15 @@ export type BoardPointedLog =
 
 /**
  * Read the log at `path` an item's `payload` points to: the byte count and
- * the hash first, then the turns, which must reach the offer's last turn;
- * `null` while it cannot be read whole now.
+ * the hash first, then the turns up to the offer's last turn, which they
+ * must reach, those of its range kept (a log grown since costs no more);
+ * `null` while it cannot be read whole now, or once `stop` answers `true`.
  */
 export async function readPointedLog(
   path: string,
   payload: Readonly<Record<string, unknown>>,
   sessions: SessionHost,
+  stop?: () => boolean,
 ): Promise<BoardPointedLog | null> {
   const host = requireSessionHost(sessions, "readPointedLog", ["detectAdapterFromHead"]);
   const changed = { changed: true as const };
@@ -173,12 +177,16 @@ export async function readPointedLog(
   const prefix = hashRegularPrefix(path, size);
   if (prefix === null) return null;
   if ("short" in prefix || prefix.hash !== payload["hash"]) return changed;
-  const read = await readSessionTurns(path, host);
+  const from = Number(payload["from"]);
+  const to = Number(payload["to"]);
+  const read = await readSessionTurns(path, host, {
+    until: to,
+    ...(stop !== undefined ? { stop } : {}),
+  });
   if (read === null) return null;
-  if (!read.turns.some((t) => t.index === Number(payload["to"]))) {
-    return { changed: true, unreached: true };
-  }
-  return { size, hash: prefix.hash, adapter: read.adapter, turns: read.turns };
+  if (!read.turns.some((t) => t.index === to)) return { changed: true, unreached: true };
+  const turns = read.turns.filter((t) => t.index >= from);
+  return { size, hash: prefix.hash, adapter: read.adapter, turns };
 }
 
 /** The most item ids {@link unreachedItems} keeps for one store; its oldest are dropped first. */
@@ -302,8 +310,10 @@ export const OFFER_DREAM = Object.freeze([...PRODUCE_DREAM, "recheckAccepted"] a
  * Offer the next range of each of `logs` (see the module docblock); how
  * many items were produced, and the warnings. `pointed` is what the reads
  * before the pass found of each open offer's log, by item id: read (`true`)
- * or not readable now (`false`). Never throws past a read or a write that
- * fails: the caller guards it.
+ * or not readable now (`false`). `scanAfter` is where a scan of the logs cut
+ * by its time ended, kept in the ledger for the next pass; `null` for a scan
+ * that ended whole. Never throws past a read or a write that fails: the
+ * caller guards it.
  */
 export function offerSessionLogs(input: {
   readonly vault: string | null;
@@ -311,6 +321,7 @@ export function offerSessionLogs(input: {
   readonly store: StoreHandle;
   readonly logs: ReadonlyArray<BoardOfferLog>;
   readonly pointed?: ReadonlyMap<string, boolean>;
+  readonly scanAfter?: ScanPlace | null;
   readonly dream: Pick<BoardDreamFunctions, (typeof OFFER_DREAM)[number]>;
   readonly topics: BoardTopicReads;
 }): {
@@ -413,13 +424,16 @@ export function offerSessionLogs(input: {
     const { offered: _offered, ...rest } = ledger;
     ledger = { ...rest, entries, ...(Object.keys(offered).length > 0 ? { offered } : {}) };
   }
-  if (
-    JSON.stringify([before.entries, before.offered ?? {}]) !==
-    JSON.stringify([ledger.entries, ledger.offered ?? {}])
-  ) {
-    const written = writeScanLedger(store.storeId, ledger);
-    if (!written.written)
-      warnings.push({ code: BOARD_SCAN_LEDGER_UNWRITTEN, message: written.warning });
+  if (input.scanAfter !== undefined) {
+    const { scanAfter: _scanAfter, ...rest } = ledger;
+    ledger = input.scanAfter === null ? rest : { ...rest, scanAfter: input.scanAfter };
+  }
+  const written = (l: ScanLedger): string =>
+    JSON.stringify([l.entries, l.offered ?? {}, l.scanAfter ?? null]);
+  if (written(before) !== written(ledger)) {
+    const answer = writeScanLedger(store.storeId, ledger);
+    if (!answer.written)
+      warnings.push({ code: BOARD_SCAN_LEDGER_UNWRITTEN, message: answer.warning });
   }
   // An accepted offer at the bound is rechecked now (its recheck reads the ledger just
   // written and answers null); a waiting one is closed by its next take (ruling 4).

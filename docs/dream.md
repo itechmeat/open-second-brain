@@ -237,9 +237,14 @@ decides it in its place:
 items wait, the age of the oldest and why: `no-model` (no decision model
 for the question), `shadow` (the decision model is asked and recorded,
 but its use is in shadow mode), `needs-local-executor`, `retry-at`,
-`not-reached` (the pass ran out of time) or `no-executor`, each with the
-action that changes it. Doctor adds `dream-questions-waiting`,
-`dream-queue-no-executor` and `dream-work-unanswerable`.
+`not-reached` (the pass ended before it) or `no-executor`, each with the
+action that changes it. For work of the dream agent `not-reached` says what
+the agent's last run on this machine met: no time left in the pass
+(`safeguard_timeout_dream_seconds`), a session that used all its time
+(`dream_agent_budget_ms`), or a session that ended early for another reason.
+Only work of the decision model names `dream.model_budget_ms`. Doctor adds
+`dream-questions-waiting`, `dream-queue-no-executor` and
+`dream-work-unanswerable`.
 
 ### The order of fallbacks
 
@@ -321,7 +326,9 @@ The command is a machine setting, never shared between machines:
    still taken, rechecked, leased, validated and recorded on its own. `1`
    is the one-item protocol (one take and one answer per item, the task
    text and tools of earlier releases); set it when you want the session to
-   see one item at a time.
+   see one item at a time. The number is a ceiling: a take ends earlier when
+   its answer is full, see
+   [How much one take hands out](#how-much-one-take-hands-out).
 6. `dream_agent_private` (default on): off keeps items built from private
    records away from the session.
 
@@ -370,6 +377,32 @@ created: a device-local run record holding the hash of a token handed to
 the session's server. The agent recorded on every answer is the worker's
 name for the command it started; the model is what the session says it
 is, and cannot be checked.
+
+### How much one take hands out
+
+An agent host does not show its model a tool answer of any length: Claude
+Code moves one above 50,000 characters into a file, which a dream session
+cannot open, and other hosts cut it. So the answer of a take is at most
+38,000 bytes, measured as it is sent, with every escaped character counted:
+
+1. A batch ends where the next item no longer fits. That item is not leased
+   and comes with a later take.
+2. An item larger than one answer is handed out in parts, one per take. Each
+   part says which part it is and of how many, and that a cut text goes on in
+   the next; the pieces in order are the whole text. The session answers the
+   item once, after its last part; an answer before that is refused and
+   nothing is recorded. The parts count as one item of `dream_agent_items`.
+3. An item that would need more than eight parts has its longest texts
+   shortened in the middle, with the number of characters left out written at
+   that place.
+4. A large item that came back from an earlier session without an answer is
+   handed out after everything else that is ready, so it holds up nothing.
+
+The three tools also declare `anthropic/maxResultSizeChars`, which Claude Code
+reads. Nothing depends on it: a host that does not know it gets the same
+answers.
+
+### What ends a session
 
 The worker ends the session when its time or item budget is spent, and
 releases what it still holds; whether the pass is complete is the
@@ -456,6 +489,14 @@ rest of the pass still run.
    summary's board part says how many logs of this machine were admitted
    for this machine's board and how many were withheld, and never names a
    path.
+
+   The logs are read before the pass, in at most half of the time the pass
+   has left (`safeguard_timeout_dream_seconds`; ten minutes when that limit is
+   off). What the agent's accepted answers point to is read first, so an
+   answer is applied however long the history is. The rest of that time goes
+   to finding new logs. When it ends early, what was read is used, the board
+   part says that only a part of the logs was read, and the next pass goes on
+   from there.
 
    Which logs of Claude Code are looked at: a log's format is decided
    from its head, the first twenty complete lines of the file within one

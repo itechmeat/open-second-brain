@@ -18,6 +18,14 @@
  * (the run id and token in its environment, `run-record.ts`). Every call
  * checks the run again; a refused call writes nothing. A call under a
  * live run appends one line to the run's call log.
+ *
+ * **The size of an answer.** The hosts a session runs in cut or put away a
+ * tool answer that is too long, and a session has no tool to open a file
+ * with. So a take's answer never passes {@link TAKE_ANSWER_MAX_BYTES}: a
+ * batch ends before the item that does not fit, which is not leased, and an
+ * item that is larger alone is handed out in parts by consecutive takes.
+ * The tools also declare {@link MAX_RESULT_META} for the host that knows
+ * it; nothing relies on that.
  */
 
 import { machinePlace } from "../core/config.ts";
@@ -52,14 +60,35 @@ import { PROTOCOL_VERSION, SERVER_VERSION } from "./protocol.ts";
 
 export const DREAM_EXECUTOR_PROFILE = "dream-executor";
 
+/**
+ * The most bytes of one take's answer, counted as the text of a JSON string
+ * (quotes, line breaks and backslashes with their escapes), so that no way a
+ * host counts gives more: Claude Code puts a text answer above 50,000
+ * characters into a file, Gemini CLI cuts one above 40,000 characters, and
+ * Codex keeps about 10,000 tokens of one, at four bytes each.
+ */
+export const TAKE_ANSWER_MAX_BYTES = 38_000;
+
+/**
+ * The most parts the text of one item fills. Beyond it the longest texts of
+ * the item are shortened at a marked place: an item no session could read
+ * whole would end every session it is handed to.
+ */
+export const TAKE_PARTS_MAX = 8;
+
+/** What Claude Code reads as the size up to which it leaves a tool's text answer in the conversation. */
+const MAX_RESULT_META = { _meta: { "anthropic/maxResultSizeChars": 200_000 } } as const;
+
 const TOOLS = [
   {
     name: DREAM_WORK_TAKE,
+    ...MAX_RESULT_META,
     description: "Take the next ready work item, or learn that none is left.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: DREAM_WORK_ANSWER,
+    ...MAX_RESULT_META,
     description: "Answer a taken item in its answer shape: `value` or `text`, with your model.",
     inputSchema: {
       type: "object",
@@ -77,6 +106,7 @@ const TOOLS = [
   },
   {
     name: DREAM_WORK_FINISH,
+    ...MAX_RESULT_META,
     description: "Release whatever this session still holds and end the work.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
@@ -92,6 +122,7 @@ function toolsFor(batch: number): ReadonlyArray<(typeof TOOLS)[number] | Record<
   return [
     {
       name: DREAM_WORK_TAKE,
+      ...MAX_RESULT_META,
       description: `Take up to ${batch} ready work items at once, or learn that none is left.`,
       inputSchema: {
         type: "object",
@@ -108,6 +139,7 @@ function toolsFor(batch: number): ReadonlyArray<(typeof TOOLS)[number] | Record<
     },
     {
       name: DREAM_WORK_ANSWER,
+      ...MAX_RESULT_META,
       description:
         "Answer taken items, each in its answer shape (`value` or `text`), in one call, with your model.",
       inputSchema: {
@@ -172,6 +204,178 @@ function answerShape(
     };
   }
   return { ...schema, answer_with: "value", value: "p, the probability of yes, 0 to 1" };
+}
+
+// ----- The size of a take ----------------------------------------------------
+
+/** The bytes of `value` in an answer: its JSON, as the text of a JSON string. */
+export function answerBytes(value: unknown): number {
+  return Buffer.byteLength(JSON.stringify(JSON.stringify(value) ?? "null"), "utf8") - 2;
+}
+
+/** What an answer holds around its items: braces, the field name, commas. */
+const TAKE_FRAME_BYTES = 200;
+/** What a part holds beside its piece of the item: the item's id, the counts and the note. */
+const PART_FRAME_BYTES = 1_000;
+/** What the mark of a cut entry takes. */
+const CUT_MARK_BYTES = 50;
+/** A field no longer than this is repeated in every piece of a listed entry, so each names its entry. */
+const REPEATED_FIELD_BYTES = 200;
+/** The least room worth cutting an entry for: with less left, the entry begins the next piece. */
+const PIECE_LEAST_BYTES = 2_000;
+
+/** `text` in slices of at most `room` bytes (the first of `first`), none ending inside a character of two units. */
+function textPieces(text: string, room: number, first: number): string[] {
+  const out: string[] = [];
+  for (let at = 0; at < text.length;) {
+    const most = out.length === 0 ? first : room;
+    let low = 1;
+    let high = Math.max(1, Math.min(most, text.length - at));
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (answerBytes(text.slice(at, at + middle)) <= most) low = middle;
+      else high = middle - 1;
+    }
+    const last = text.charCodeAt(at + low - 1);
+    if (at + low < text.length && last >= 0xd800 && last <= 0xdbff) low += low > 1 ? -1 : 1;
+    out.push(text.slice(at, at + low));
+    at += low;
+  }
+  return out;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Fill groups of at most `room` bytes with `entries` in their order: whole
+ * where one fits a group, else in pieces ({@link valuePieces}). `base` is
+ * what an empty group takes, `begun` what the first one holds already.
+ */
+function fillGroups<K>(
+  entries: Iterable<readonly [K, unknown]>,
+  room: number,
+  base: number,
+  begun: number,
+  cost: (key: K) => number,
+  listed: boolean,
+): Array<Array<readonly [K, unknown]>> {
+  const groups: Array<Array<readonly [K, unknown]>> = [[]];
+  let used = base + begun;
+  const next = (): void => {
+    groups.push([]);
+    used = base;
+  };
+  for (const [key, value] of entries) {
+    const frame = cost(key);
+    const size = frame + answerBytes(value);
+    if (used + size > room) {
+      const whole = base + size <= room;
+      if (whole || (used > base && room - used - frame < PIECE_LEAST_BYTES)) next();
+      if (!whole) {
+        for (const [at, piece] of valuePieces(value, room - frame, used, listed).entries()) {
+          if (at > 0) next();
+          groups.at(-1)!.push([key, piece]);
+          used += frame + answerBytes(piece);
+        }
+        continue;
+      }
+    }
+    groups.at(-1)!.push([key, value]);
+    used += size;
+  }
+  return groups;
+}
+
+/**
+ * `value` in pieces of the same shape, each of at most `room` bytes and the
+ * first with `begun` of them taken already, that hold together everything
+ * it holds, in its order: a list by its entries, an object by its fields, a
+ * text by slices. The pieces of one entry of a list (`listed`) repeat its
+ * short fields and say with `cut` which piece they are.
+ */
+function valuePieces(value: unknown, room: number, begun: number, listed: boolean): unknown[] {
+  if (typeof value === "string") return textPieces(value, room - 4, room - begun - 4);
+  if (Array.isArray(value)) {
+    const groups = fillGroups([...value.entries()], room, 2, begun, () => 1, true);
+    return groups.map((group) => group.map(([, entry]) => entry));
+  }
+  if (!isRecord(value)) return [value];
+  const fields = Object.entries(value);
+  const short = listed ? fields.filter(([, v]) => answerBytes(v) <= REPEATED_FIELD_BYTES) : [];
+  const size = answerBytes(Object.fromEntries(short));
+  const repeated = short.length > 0 && size <= PIECE_LEAST_BYTES / 2 ? short : [];
+  const again = new Set(repeated.map(([key]) => key));
+  const groups = fillGroups(
+    fields.filter(([key]) => !again.has(key)),
+    room,
+    // Beside the repeated fields, the mark of the piece.
+    repeated.length > 0 ? size + CUT_MARK_BYTES : 2,
+    begun,
+    (key) => answerBytes(key) + 2,
+    false,
+  );
+  return groups.map((group, at) => ({
+    ...Object.fromEntries([...repeated, ...group]),
+    ...(listed ? { cut: `piece ${at + 1} of ${groups.length}` } : {}),
+  }));
+}
+
+/** `value` with every text longer than `keep` cut to its beginning and its end, the place marked. */
+function shortened(value: unknown, keep: number): unknown {
+  if (typeof value === "string") {
+    if (value.length <= keep) return value;
+    const half = Math.floor(keep / 2);
+    // Neither end keeps half of a character of two units.
+    const head = value.slice(0, half).replace(/[\ud800-\udbff]$/, "");
+    const tail = value.slice(value.length - half).replace(/^[\udc00-\udfff]/, "");
+    return (
+      `${head}\n[${value.length - head.length - tail.length} characters are left out here: ` +
+      `the text is too long for one session]\n${tail}`
+    );
+  }
+  if (Array.isArray(value)) return value.map((entry) => shortened(entry, keep));
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shortened(v, keep)]));
+}
+
+/**
+ * What a session is handed for an item larger than one answer: its parts in
+ * order, each with the item's id and generation, which part it is and what
+ * to do next. The first names the operation.
+ */
+export function takeParts(
+  entry: Readonly<Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const { id, generation, operation, ...rest } = entry;
+  const payload = rest["payload"];
+  // A prompt that is the question already is handed once.
+  const body =
+    isRecord(payload) && payload["prompt"] === rest["question"]
+      ? { ...rest, question: "The `prompt` of the payload is the question." }
+      : rest;
+  const room = TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES - PART_FRAME_BYTES;
+  const cut = (value: unknown) =>
+    valuePieces(value, room, 0, false) as Array<Record<string, unknown>>;
+  let pieces = cut(body);
+  // Halved until the item fits its parts; short texts by the thousand stay as they are.
+  for (let keep = room * TAKE_PARTS_MAX; pieces.length > TAKE_PARTS_MAX && keep > 1_000;) {
+    pieces = cut(shortened(body, keep));
+    keep = Math.floor(keep / 2);
+  }
+  return pieces.map((piece, at) => ({
+    id,
+    generation,
+    ...(at === 0 ? { operation } : {}),
+    part: at + 1,
+    parts: pieces.length,
+    note:
+      at + 1 < pieces.length
+        ? `This item is too long for one answer. Call ${DREAM_WORK_TAKE} for its next part, and ` +
+          "answer it once, after its last part. A text that is cut goes on in the next part."
+        : "This is the last part of the item: answer it now, once, from all its parts.",
+    ...piece,
+  }));
 }
 
 export interface DreamExecutorOptions {
@@ -249,6 +453,14 @@ export class DreamExecutorServer {
   readonly #reads: DreamWorkReads;
   /** What the serve of the take being handled built, by item id (`handleAsync`, `serve.ts`). */
   #served: ReadonlyMap<string, Readonly<Record<string, unknown>>> | null = null;
+  /** The parts of the item being handed out that no take answered yet. */
+  #parts: { readonly id: string; readonly left: Array<Record<string, unknown>> } | null = null;
+  /**
+   * Items larger than one answer that were handed out before and came back
+   * unanswered, met in this session: they wait until nothing else is ready,
+   * so one that ends every session it is handed to holds up no other.
+   */
+  readonly #later = new Set<string>();
 
   constructor(store: StoreHandle, run: string, token: string, options: DreamExecutorOptions) {
     this.#store = store;
@@ -335,14 +547,22 @@ export class DreamExecutorServer {
   /** {@link handle} for the stdio server: a take first serves what it may hand (`serve.ts`). */
   async handleAsync(message: unknown): Promise<Record<string, unknown> | null> {
     const check = this.#dream.isTakeCall(message) ? this.check() : null;
-    if (check?.ok === true) {
-      this.#served = await this.#dream.serveTake(this.#queue(check.record), {
-        admits: this.#dream.runAdmits(check.record, this.#store.device),
-        want: check.record.batch,
-        now: this.#now(),
-        failed: () => this.#logIfLive(DREAM_WORK_TAKE, this.#dream.DREAM_WORK_SERVE_FAILED),
-        share: { run: this.#run, ...runShare(check.record) },
-      });
+    // The next part of an item under way needs no walk of the queue.
+    if (check?.ok === true && this.#parts === null) {
+      const admits = this.#dream.runAdmits(check.record, this.#store.device);
+      const walk = async (last: boolean): Promise<boolean> => {
+        const room = this.#room(last);
+        this.#served = await this.#dream.serveTake(this.#queue(check.record), {
+          admits: (item) => admits(item) && this.#later.has(item.id) === last,
+          want: check.record.batch,
+          now: this.#now(),
+          failed: () => this.#logIfLive(DREAM_WORK_TAKE, this.#dream.DREAM_WORK_SERVE_FAILED),
+          share: { run: this.#run, ...runShare(check.record) },
+          room: room.of,
+        });
+        return room.taken() > 0;
+      };
+      if (!(await walk(false)) && this.#later.size > 0) await walk(true);
     }
     try {
       return this.handle(message);
@@ -442,17 +662,90 @@ export class DreamExecutorServer {
     }
   }
 
+  /** What a take hands out for `item` with `payload`. */
+  #entry(
+    item: Pick<TakenItem, "id" | "generation" | "operation" | "evidence" | "answer_schema">,
+    payload: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> {
+    return {
+      id: item.id,
+      generation: item.generation,
+      operation: item.operation,
+      question: questionOf(this.#dream, { operation: item.operation, payload }),
+      payload,
+      evidence: item.evidence,
+      answer_shape: answerShape(this.#dream, item.operation, item.answer_schema),
+    };
+  }
+
+  /**
+   * The room of one take's answer: items in the take's order while they fit
+   * together; one larger than a whole answer alone, in its turn, or among
+   * the last (`last`) when an earlier session gave it back.
+   */
+  #room(last: boolean): {
+    readonly of: (
+      item: DreamWorkItem,
+      payload: Readonly<Record<string, unknown>>,
+    ) => "take" | "later" | "stop";
+    readonly taken: () => number;
+  } {
+    const most = TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES;
+    let used = 0;
+    let taken = 0;
+    return {
+      taken: () => taken,
+      of: (item, payload) => {
+        const { operation, evidence, answer_schema } = item.body;
+        const generation = item.generation + 1;
+        const size =
+          answerBytes(
+            this.#entry({ id: item.id, generation, operation, evidence, answer_schema }, payload),
+          ) + 1;
+        if (size > most && item.generation > 0 && !last) {
+          this.#later.add(item.id);
+          return "later";
+        }
+        if (taken > 0 && used + size > most) return "stop";
+        used += size;
+        taken += 1;
+        return "take";
+      },
+    };
+  }
+
+  /** The next part of the item under way, or `null` when none is (or its lease is gone). */
+  #nextPart(record: DreamRunRecord, leases: Map<string, DreamRunLease>): ToolResult | null {
+    const under = this.#parts;
+    if (under === null) return null;
+    const lease = leases.get(under.id);
+    const held = this.#workOnce()().items.get(under.id)?.lease;
+    if (lease === undefined || held?.lease_token !== lease.lease_token || held.run !== this.#run) {
+      this.#parts = null;
+      return null;
+    }
+    const part = under.left.shift()!;
+    const { parts_left: _left, ...rest } = lease;
+    leases.set(under.id, under.left.length > 0 ? { ...rest, parts_left: under.left.length } : rest);
+    if (under.left.length === 0) this.#parts = null;
+    this.#log(DREAM_WORK_TAKE, "part");
+    return result(record.batch <= 1 ? { item: part } : { items: [part] });
+  }
+
   /**
    * Take one item (batch 1), or up to the run's batch (or `max`, when
    * smaller) under one queue entry (`takeWorkBatch`): each item rechecked
    * and leased as one take of the one-item protocol, with its own call log
-   * line.
+   * line. The items end where the answer is full ({@link TAKE_ANSWER_MAX_BYTES});
+   * an item under way is handed its next part instead.
    */
   #take(
     record: DreamRunRecord,
     leases: Map<string, DreamRunLease>,
     args: Record<string, unknown>,
   ): ToolResult {
+    const next = this.#nextPart(record, leases);
+    if (next !== null) return next;
     let taken = this.#dream
       .readDreamRunCalls(this.#store.deviceStateDir, this.#run)
       .filter((c) => c.tool === DREAM_WORK_TAKE && c.outcome === "item").length;
@@ -465,45 +758,61 @@ export class DreamExecutorServer {
           : record.batch;
     // An item of an operation that serves is handed only with what its serve built now.
     const admits = this.#dream.runAdmits(record, this.#store.device);
+    let last = false;
     const filter = (item: DreamWorkItem): boolean =>
       admits(item) &&
+      this.#later.has(item.id) === last &&
       (this.#dream.dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
     const items: Array<Record<string, unknown>> = [];
     let reason: string | null = null;
     const keep = (item: TakenItem): void => {
-      leases.set(item.id, { generation: item.generation, lease_token: item.lease_token });
       this.#log(DREAM_WORK_TAKE, "item");
       taken += 1;
-      items.push({
-        id: item.id,
-        generation: item.generation,
-        operation: item.operation,
-        question: questionOf(this.#dream, item),
-        payload: this.#served?.get(item.id) ?? item.payload,
-        evidence: item.evidence,
-        answer_shape: answerShape(this.#dream, item.operation, item.answer_schema),
-      });
+      const lease = { generation: item.generation, lease_token: item.lease_token };
+      const entry = this.#entry(item, this.#served?.get(item.id) ?? item.payload);
+      // Larger than an answer: it was taken alone, and the next takes hand out its other parts.
+      const [first, ...left] =
+        answerBytes(entry) + 1 > TAKE_ANSWER_MAX_BYTES - TAKE_FRAME_BYTES
+          ? takeParts(entry)
+          : [entry];
+      if (left.length > 0) this.#parts = { id: item.id, left };
+      leases.set(item.id, left.length > 0 ? { ...lease, parts_left: left.length } : lease);
+      items.push(first!);
     };
-    if (taken >= record.item_budget) {
-      reason = "item-budget";
-    } else if (record.batch <= 1) {
-      const got = this.#dream.takeWork(this.#queue(record), {
-        run: this.#run,
-        filter,
-        share: runShare(record),
-      });
-      if (got.item === null) reason = got.reason;
-      else keep(got.item);
-    } else {
+    const takeNow = (): void => {
+      const sized = this.#room(last);
+      const room = (item: DreamWorkItem): ReturnType<typeof sized.of> =>
+        sized.of(item, this.#served?.get(item.id) ?? item.body.payload);
+      if (record.batch <= 1) {
+        const got = this.#dream.takeWork(this.#queue(record), {
+          run: this.#run,
+          filter,
+          share: runShare(record),
+          room,
+        });
+        if (got.item === null) reason = got.reason;
+        else keep(got.item);
+        return;
+      }
       // The batch under one queue entry: each item taken as one take takes it.
       const got = this.#dream.takeWorkBatch(this.#queue(record), {
         run: this.#run,
         max: Math.min(want, record.item_budget - taken),
         filter,
         share: runShare(record),
+        room,
       });
       for (const item of got.items) keep(item);
       reason = got.reason;
+    };
+    if (taken >= record.item_budget) {
+      reason = "item-budget";
+    } else {
+      takeNow();
+      if (items.length === 0 && this.#later.size > 0) {
+        last = true;
+        takeNow();
+      }
     }
     if (items.length === 0) this.#log(DREAM_WORK_TAKE, reason ?? "empty");
     if (record.batch <= 1) {
@@ -604,6 +913,17 @@ export class DreamExecutorServer {
         refusal: { status: "refused", reason: "this session holds no lease on that item" },
       };
     }
+    if (lease.parts_left !== undefined) {
+      this.#log(DREAM_WORK_ANSWER, "parts-left");
+      return {
+        refusal: {
+          status: "refused",
+          reason:
+            `${lease.parts_left} part(s) of this item were not handed out yet: call ` +
+            `${DREAM_WORK_TAKE} for the next part and answer after the last one`,
+        },
+      };
+    }
     const item = work().items.get(id);
     if (
       item === undefined ||
@@ -653,6 +973,7 @@ export class DreamExecutorServer {
       released = this.#dream.releaseRunWork(this.#queue(record), this.#run);
     } finally {
       leases.clear();
+      this.#parts = null;
     }
     this.#log(DREAM_WORK_FINISH, `released ${released}`);
     return result({ released });
