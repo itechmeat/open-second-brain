@@ -32,6 +32,7 @@ const ROWS = [
   "chainTip",
   "stateOnly",
   "strikeGate",
+  "stateAsOne",
 ] as const;
 
 describe("rule lifecycle conformance replay", () => {

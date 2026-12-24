@@ -202,6 +202,28 @@ describe("the deadline of an unconfirmed rule", () => {
     expect(fields["unconfirmed_until"]).toBe(at(40));
   });
 
+  test("stays the owner's when a machine that has not read it refreshes the rule", () => {
+    const refreshed = [
+      ...confirmedByOwner(0),
+      set(3, "agent", { status: "unconfirmed", unconfirmed_until: at(17) }),
+      set(4, "human", { unconfirmed_until: at(40) }),
+      set(5, "agent", { status: "unconfirmed", unconfirmed_until: at(17) }),
+    ];
+    expect(read(refreshed).fields["unconfirmed_until"]).toBe(at(40));
+    // A trial of its own, after a retirement or a confirmation, has its own deadline.
+    for (const between of [
+      retired(6, "agent", "stale-no-evidence"),
+      set(6, "agent", { status: "confirmed", confirmed_at: at(6) }),
+    ]) {
+      const { fields } = read([
+        ...refreshed,
+        between,
+        set(50, "agent", { status: "unconfirmed", unconfirmed_until: at(64), ...CLEARED }),
+      ]);
+      expect(fields["unconfirmed_until"]).toBe(at(64));
+    }
+  });
+
   test("a weaker writer's deadline does not replace the one the status came with", () => {
     const { fields } = read([
       set(0, "agent", { status: "unconfirmed", unconfirmed_until: at(14) }),

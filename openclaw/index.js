@@ -12731,6 +12731,12 @@ function holderOf(offers, name) {
   }
   return held;
 }
+function beganTrial(offers, rank) {
+  const says = (offer) => offer.rank >= rank && "status" in offer.fields;
+  const other = offers.findLastIndex((o) => says(o) && o.fields["status"] !== UNCONFIRMED);
+  const copy = offers.findLastIndex((o) => says(o) && typeof o.fields["unconfirmed_until"] === "string" && copiedFrom(o.record) !== null);
+  return copy > other ? copy : offers.findIndex((offer, at) => at > other && says(offer));
+}
 function readState(registers, sets) {
   const ranks = sets.map((record) => authorityRank(preferenceRecordAuthority(record)));
   if (ranks.every((rank) => rank === ranks[0]))
@@ -12765,8 +12771,9 @@ function readState(registers, sets) {
   if (state !== undefined && fields["status"] === UNCONFIRMED) {
     const trial = offers.findLastIndex((offer) => offer.rank >= state.rank && offer.fields["status"] === UNCONFIRMED && typeof offer.fields["unconfirmed_until"] === "string");
     const held = offers.findIndex((offer) => offer.record.id === winners["unconfirmed_until"]);
-    if (trial > held)
+    if (trial > held && held < beganTrial(offers, state.rank)) {
       take("unconfirmed_until", offers[trial]);
+    }
   }
   const changed = Object.keys(winners).some((name) => winners[name] !== registers.fieldWinners[name]);
   return changed ? { fields: inOrder(fields), fieldWinners: inOrder(winners) } : registers;

@@ -353,6 +353,67 @@ describe("a state read as one thing across the partitions", () => {
     expect(pass().wrote).toBe(0);
   });
 
+  test("a trial begun in private after an older deadline of the owner's reaches the page's reading in one pass", () => {
+    const until = "2026-12-30T09:00:00.000Z";
+    appendRecords(store, [
+      set("shared", "pref-back", live(WORDS_BACK, "unconfirmed")),
+      set("private", "pref-back", live(WORDS_BACK)),
+      set("shared", "pref-back", { unconfirmed_until: created }, "human", "owner"),
+      set("private", "pref-back", {
+        ...live(WORDS_BACK, "unconfirmed"),
+        unconfirmed_until: until,
+        confirmed_at: null,
+      }),
+    ]);
+    const deadline = (from: ReturnType<typeof records>): unknown =>
+      foldPreferences(from).preferences.get("pref-back")!.fields["unconfirmed_until"];
+    expect(deadline(records(store, "shared"))).toBe(created);
+    expect(pass().wrote).toBe(1);
+    expect(deadline(records(store, "shared"))).toBe(until);
+    expect(deadline([...records(store, "shared"), ...records(store, "private")])).toBe(until);
+    expect(pass().wrote).toBe(0);
+  });
+
+  test("a rule the owner retired and brought back in private, retired again by a pass there, is the owner's to repeat, on every pass", () => {
+    const again = "2026-12-20T09:00:00.000Z";
+    appendRecords(store, [set("shared", "pref-back", live(WORDS_BACK))]);
+    appendRecords(store, [
+      set("shared", "pref-back", { status: "retired", retired_at: created }, "human", "owner"),
+      ...confirmedAgain("private"),
+      set("private", "pref-back", { status: "retired", retired_at: again, retired_by: "[[log]]" }),
+    ]);
+    // The confirmation time alone can be copied; the retirement cannot.
+    expect(pass().wrote).toBe(1);
+    for (let i = 0; i < 2; i++) {
+      const result = pass();
+      expect(result.wrote).toBe(0);
+      expect(result.work).toEqual([
+        expect.objectContaining({ target: "pref:pref-back", who: "owner" }),
+      ]);
+    }
+  });
+
+  test("a copy a stronger record in shared outranks is written once and then left to the owner", () => {
+    appendRecords(store, [set("shared", "pref-back", live(WORDS_BACK))]);
+    appendRecords(store, [
+      set("shared", "pref-back", { status: "retired", retired_at: created }),
+      set("private", "pref-back", { retired_at: null }, "human", "owner"),
+      set("private", "pref-back", { status: "confirmed", confirmed_at: created }, "model"),
+    ]);
+    expect(pass().wrote).toBe(1);
+    for (let i = 0; i < 2; i++) {
+      const result = pass();
+      expect(result.wrote).toBe(0);
+      expect(result.work).toEqual([
+        expect.objectContaining({
+          target: "pref:pref-back",
+          who: "owner",
+          why: expect.stringContaining("a stronger record"),
+        }),
+      ]);
+    }
+  });
+
   test("a deadline in private reaches the page's reading in one pass, with the status it belongs to", () => {
     const until = "2026-12-20T09:00:00.000Z";
     const { status, ...own } = live(WORDS_BACK, "unconfirmed");

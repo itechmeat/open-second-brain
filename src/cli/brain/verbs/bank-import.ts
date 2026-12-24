@@ -27,11 +27,12 @@ const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
  * argument is not a vouching for its contents: a row lands `unconfirmed`,
  * unpinned, at low confidence, on a fresh trial window dated from the
  * restore (one already `unconfirmed` too). A rule the brain holds as
- * `confirmed` or `quarantine` stays as it is: named as kept when the words
- * are the same, as failed when they are not; so does a rule the owner
- * rejected, named as failed. Pass `--trusted-restore` to restore the
- * carried state verbatim over all of them - the round-trip of a backup the
- * operator vouches for.
+ * `confirmed` or `quarantine`, or pinned, stays as it is: named as kept
+ * when the words are the same, as failed when they are not; so does a rule
+ * the owner retired, named as failed. Pass `--trusted-restore` to restore
+ * the carried state verbatim over all of them - the round-trip of a backup
+ * the operator vouches for. A rule the owner forgot stays forgotten either
+ * way.
  */
 export async function cmdBrainBankImport(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {

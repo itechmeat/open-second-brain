@@ -17,7 +17,15 @@
  */
 
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -249,12 +257,79 @@ describe("o2b brain bank-export / bank-import", () => {
     expect(readFileSync(page, "utf8")).toBe(before);
   });
 
+  test("each way back from a lost confirmation that the upgrade notes name works", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const id = "pref-carried-rule";
+    const words = String(preferenceRow()["principle"]);
+    const run = (...args: string[]) => runCli(["brain", ...args], { env });
+    const file = join(tmp, "own.json");
+    writeFileSync(
+      file,
+      JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences: [preferenceRow()] }),
+    );
+    const trusted = () => run("bank-import", file, "--trusted-restore", "--json");
+    const again = () =>
+      run(
+        ...["feedback", "--topic", "carried-rule", "--signal", "positive"],
+        ...["--principle", words, "--force-confirmed"],
+      );
+    const reject = () => run("reject", "--id", id, "--reason", "recorded again");
+    const page = () =>
+      readFileSync(join(vault, "Brain", "preferences", `${id}.md`), "utf8").match(
+        /^_status: (.*)$/m,
+      )?.[1];
+
+    // On trial again: the bundle brings it back as it is; by hand, reject first.
+    expect((await run("bank-import", file)).returncode).toBe(0);
+    expect(page()).toBe("unconfirmed");
+    const live = await again();
+    expect(live.returncode).not.toBe(0);
+    expect(`${live.stdout}${live.stderr}`).toContain("exists");
+    expect((await trusted()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+    expect((await reject()).returncode).toBe(0);
+
+    // Retired: its words can still be read, and it is recorded again.
+    expect((await run("query", "--preference", id)).stdout).toContain(words);
+    expect((await again()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+    expect((await run("pin", "--id", id)).returncode).toBe(0);
+
+    // An older bundle brings back what was rejected since, and lists it.
+    // Retired before, so the page of that time is moved away first.
+    const refused = await run("reject", "--id", id, "--reason", "no longer", "--yes");
+    expect(refused.stderr).toContain("retired already exists");
+    const setAside = (n: number) =>
+      renameSync(
+        join(vault, "Brain", "retired", "ret-carried-rule.md"),
+        join(tmp, `retired-${n}.md`),
+      );
+    setAside(1);
+    expect((await run("reject", "--id", id, "--reason", "no longer", "--yes")).returncode).toBe(0);
+    const old = await trusted();
+    expect(old.returncode).toBe(0);
+    expect(JSON.parse(old.stdout).preferences.restored).toEqual([id]);
+    expect(page()).toBe("confirmed");
+
+    // A higher revision in the brain: the bundle is refused, by hand it works.
+    const path = join(vault, "Brain", "preferences", `${id}.md`);
+    writeFileSync(path, readFileSync(path, "utf8").replace(/^_revision: .*$/m, "_revision: 9"));
+    const behind = await trusted();
+    expect(behind.returncode).toBe(1);
+    expect(JSON.parse(behind.stdout).preferences.failed[0].reason).toBe("revision_conflict");
+    setAside(2);
+    expect((await reject()).returncode).toBe(0);
+    expect((await again()).returncode).toBe(0);
+    expect(page()).toBe("confirmed");
+  });
+
   test("bank-import --help states what stays and what --trusted-restore does", async () => {
     const help = await runCli(["brain", "bank-import", "--help"], {
       env: { OPEN_SECOND_BRAIN_CONFIG: config },
     });
     const text = `${help.stdout}${help.stderr}`;
-    for (const word of ["--trusted-restore", "listed as kept", "A rule you rejected stays"]) {
+    for (const word of ["--trusted-restore", "listed as kept", "A rule you retired"]) {
       expect(text).toContain(word);
     }
   });

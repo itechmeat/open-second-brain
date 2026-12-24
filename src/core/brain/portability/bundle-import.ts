@@ -83,7 +83,7 @@ interface BankBundleInput {
  * `mode` governs the PAGE graph only. Preferences are governed by their
  * revision: a bundle behind the vault, or divergent at the same
  * revision, is refused per-row, and without `trustedRestore` a rule the
- * vault holds past its trial, or whose owner rejected it, stays as it is.
+ * vault holds past its trial or pinned, or whose owner retired it, stays as it is.
  * Wiring the graph's conflict mode into
  * the preference restore would add a way to discard carried rules while
  * still reporting a successful import, which is the failure this unit

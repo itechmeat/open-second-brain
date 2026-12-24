@@ -416,6 +416,17 @@ export function summarizeTurn(
 //      or nested deeper than the stack holds, is refused with that reason by
 //      the rules of items 1 to 8; item 9 then judges its whole text, with no
 //      body left out.
+//  11. The import of a bundle (`o2b brain bank-import`) is the owner's only
+//      with `--trusted-restore`, by which it may replace words, a pin or a
+//      rejection the owner recorded. The words after it are read as its own
+//      parser reads them (`importIsTrusted`): the flag as the value of
+//      another flag, behind `--` or beside `--help` is none. A computed word
+//      there is the flag when it writes a part of it (`--trusted-$X`) or the
+//      command gives it the flag (`F=--trusted-restore`, a value or an array
+//      that holds it); a word nothing speaks of (`"$FILE"`) is an operand,
+//      so an import of a file held in a variable passes. Accepted miss: the
+//      flag in a variable set outside the command. Inside a Windows shell
+//      the rule is coarse, as item 5: the verb, then the flag anywhere.
 //
 // Accepted misses, carried by the instructions instead: a script file that
 // runs the verb, an alias or a shell function, a wrapper script of any
@@ -478,6 +489,10 @@ const SETTINGS_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set(["set", "unset"]
 
 /** The owner's subcommands of the content repairs' verb. */
 const REPAIR_OWNER_SUBCOMMANDS: ReadonlySet<string> = new Set(["undo", "withdraw"]);
+
+/** The import of a bundle, and the flag that makes it the owner's command. */
+const IMPORT_SUBCOMMAND = "bank-import";
+const TRUSTED_RESTORE_FLAG = "--trusted-restore";
 
 /** The prefix the settings command accepts before every setting name. */
 const SETTING_NAME_PREFIX = "brain.";
@@ -673,6 +688,12 @@ const WINDOWS_OWNER_SETTING_RE = new RegExp(
   `(?:^|\\s)(?:brain\\.)?(?:${[...OWNER_SETTINGS].map((key) => key.replaceAll(".", "\\.")).join("|")})\\b`,
   "i",
 );
+/** The import in such a text, up to its operands, and its flag of trust anywhere among them. */
+const WINDOWS_IMPORT_RE = new RegExp(
+  `${WINDOWS_BINARY_PATTERN}\\s+brain\\s+${IMPORT_SUBCOMMAND}(?=\\s)`,
+  "i",
+);
+const WINDOWS_TRUST_RE = new RegExp(`\\s${TRUSTED_RESTORE_FLAG}(?![\\w-])`, "i");
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
 const WINDOWS_QUOTE_CHARS_RE = /["'`^]/g;
 /** PowerShell's escape of a code point inside a double-quoted string (`` `u{77} ``), read as that character first. */
@@ -1634,6 +1655,11 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     const operands = settings === null ? "" : plain.slice(settings.index + settings[0].length);
     if (WINDOWS_OWNER_SETTING_RE.test(operands)) matched = settings;
   }
+  if (matched === null) {
+    const restore = WINDOWS_IMPORT_RE.exec(plain);
+    const operands = restore === null ? "" : plain.slice(restore.index + restore[0].length);
+    if (WINDOWS_TRUST_RE.test(operands)) matched = restore;
+  }
   return matched === null ? null : windowsMatch(matched[0], "an owner's verb in a Windows shell");
 }
 
@@ -1903,7 +1929,11 @@ function patternWrites(word: ShellWord, spellings: ReadonlyArray<string>): boole
     .replace(PATTERN_CHARS_RE, "")
     .toLowerCase()
     .split(/[^a-z0-9.]+/);
-  return runs.some((run) => run.length > 1 && spellings.some((spelling) => spelling.includes(run)));
+  // The hyphen is a pattern's character, so it is dropped from both sides.
+  return runs.some(
+    (run) =>
+      run.length > 1 && spellings.some((spelling) => spelling.replaceAll("-", "").includes(run)),
+  );
 }
 
 /** One place of the verb's words: the word it takes, and the spellings a computed word may take there. */
@@ -2197,6 +2227,23 @@ const GIVEN_SPELLINGS: ReadonlyArray<string> = [
   ...PULSE_WRITE_SUBCOMMANDS,
   ...SETTINGS_WRITE_SUBCOMMANDS,
   ...OWNER_SETTING_NAMES,
+  IMPORT_SUBCOMMAND,
+  TRUSTED_RESTORE_FLAG,
+];
+
+/** The words of a verb that hold a hyphen, each with the text that names it in a command. */
+const HYPHENED_NAMES: ReadonlyArray<readonly [string, string]> = [
+  [IMPORT_SUBCOMMAND, IMPORT_SUBCOMMAND],
+  [TRUSTED_RESTORE_FLAG, TRUSTED_RESTORE_FLAG.slice(2)],
+];
+
+/** An assignment of a value in quotes, which may hold white space: the name and that value. */
+const QUOTED_VALUE_RE = /(?<![a-z0-9_-])([a-z_][a-z0-9_]*)\+?=("(?:[^"\\]|\\[^])*"|'[^']*')/g;
+
+/** The elements of a list a command writes out: at every character no word holds, and with the hyphen kept. */
+const listPieces = (list: string): string[] => [
+  ...list.split(/[^a-z0-9.]+/),
+  ...list.split(/[^a-z0-9.-]+/),
 ];
 
 /** What a command gives a variable, as far as it can make a word of a verb. */
@@ -2233,16 +2280,20 @@ function readEvidence(text: string): CommandReading {
   // The `done` that ends a loop is no name: one counts past those of the loops.
   if ((joined.match(/\bdone\b/g) ?? []).length <= (joined.match(/\bdo\b/g) ?? []).length)
     names.delete("done");
+  for (const [word, named] of HYPHENED_NAMES)
+    if (readings.some((reading) => reading.includes(named))) names.add(word);
   const given = new Map<string, GivenValues>();
+  const valuesOf = (to: string): GivenValues => {
+    let values = given.get(to);
+    if (values === undefined) {
+      values = { parts: new Set(), inside: new Set(), appended: false, open: false };
+      given.set(to, values);
+    }
+    return values;
+  };
   const give = (to: string, asWritten: string, appended: boolean): void => {
     const value = quotesRemoved(asWritten);
-    const values = given.get(to) ?? {
-      parts: new Set<string>(),
-      inside: new Set<string>(),
-      appended: false,
-      open: false,
-    };
-    given.set(to, values);
+    const values = valuesOf(to);
     spend(GIVEN_SPELLINGS.length + value.length);
     const pieces = writtenPieces(asWritten);
     if (pieces.length > 1) values.open = true;
@@ -2261,7 +2312,7 @@ function readEvidence(text: string): CommandReading {
       const from = index + whole.length;
       const values =
         value === "("
-          ? reading.slice(from, closingParen(reading, from)).split(/[^a-z0-9.]+/)
+          ? listPieces(reading.slice(from, closingParen(reading, from)))
           : [assignedValue(reading, from - value!.length, ends)];
       for (const one of values) give(to!, one, plus !== "");
     }
@@ -2271,10 +2322,14 @@ function readEvidence(text: string): CommandReading {
       give(to!, reading.slice(from, end === -1 ? undefined : end), false);
     }
     for (const [, to, list] of reading.matchAll(LOOP_LIST_RE))
-      for (const one of list!.split(/[^a-z0-9.]+/)) give(to!, one, false);
+      for (const one of listPieces(list!)) give(to!, one, false);
     for (const [, words] of reading.matchAll(FILLING_RE))
       for (const one of words!.match(/[a-z_][a-z0-9_]*/g) ?? []) filled.add(one);
   }
+  // The flag of a value of several words (`ARGS="b.json --trusted-restore"`).
+  for (const [, to, value] of text.toLowerCase().matchAll(QUOTED_VALUE_RE))
+    if (quotesRemoved(value!).includes(TRUSTED_RESTORE_FLAG))
+      valuesOf(to!).inside.add(TRUSTED_RESTORE_FLAG);
   return {
     namesProduct: readings.some(
       (reading) =>
@@ -2360,6 +2415,9 @@ const givesPlace = (word: ShellWord, slot: Slot, reading: CommandReading): boole
   (word.raw.replace(PARAMETER_NAMES_RE, "$").match(/[A-Za-z]+/g) ?? []).some((name) =>
     slot.spellings.includes(name),
   ) ||
+  HYPHENED_NAMES.some(
+    ([spelling]) => slot.spellings.includes(spelling) && quotesRemoved(word.raw).includes(spelling),
+  ) ||
   slot.spellings.some((spelling) => givenAs(word, spelling, slot, reading));
 
 /**
@@ -2393,6 +2451,7 @@ function commandEvidence(text: string): Evidence {
 /** The words of the verbs, which a refusal may repeat. */
 const VERB_WORDS: ReadonlySet<string> = new Set([
   ..."view accept brain rules classify repair pulse settings tool-call brain_pulse".split(" "),
+  IMPORT_SUBCOMMAND,
   ...REPAIR_OWNER_SUBCOMMANDS,
   ...PULSE_WRITE_SUBCOMMANDS,
   ...SETTINGS_WRITE_SUBCOMMANDS,
@@ -2510,8 +2569,78 @@ const lastOwnerSetting = lastWhere((word) => isOwnerSettingName(word.value));
 interface OwnerVerb {
   readonly verb: string;
   readonly slots: ReadonlyArray<Slot>;
-  readonly rest?: (words: ReadonlyArray<ShellWord>, next: number) => boolean;
+  readonly rest?: (words: ReadonlyArray<ShellWord>, next: number, evidence: Evidence) => boolean;
+  /** Whether those operands name the verb where all its own words are computed. */
+  readonly restNames?: OwnerVerb["rest"];
 }
+
+/** The flag of trust as a place of its own, for what the command gives a computed word there. */
+const TRUSTED_RESTORE_SLOT = wordSlot(TRUSTED_RESTORE_FLAG);
+
+/** The import's flags that take their value as the next word. */
+const IMPORT_VALUE_FLAGS: ReadonlySet<string> = new Set(["--vault", "--mode", "--agent"]);
+
+/**
+ * Whether a computed word is the flag of trust: it writes a part of it
+ * (`--trusted-$X`), or the command gives it the flag. A word it says nothing
+ * of (`"$FILE"`) is an operand, or every import of a file held in a variable
+ * would be refused (an accepted miss, see the header).
+ */
+const holdsTrust = (word: ShellWord, evidence: Evidence): boolean =>
+  TRUSTED_RESTORE_SLOT.part(word) || evidence.gives(word, TRUSTED_RESTORE_SLOT);
+
+/**
+ * Whether the words after `bank-import`, from `next` on, carry the flag of
+ * trust as the command's own parser reads them: not as the value of another
+ * flag written out, not behind `--`, and not beside a `--help`, which that
+ * parser refuses with the whole call. Behind a computed word, which may be
+ * a flag that takes the next word, none of these is certain and each
+ * written flag counts.
+ */
+function importIsTrusted(
+  words: ReadonlyArray<ShellWord>,
+  next: number,
+  evidence: Evidence,
+): boolean {
+  // The verb's own word may hold more words (`bank-$X`, `X` holding both).
+  const verb = words[next - 1]!;
+  if (verb.computed && verb.spreads && evidence.gives(verb, TRUSTED_RESTORE_SLOT)) return true;
+  let trusted = false;
+  let help = false;
+  let certain = true;
+  for (let i = next; i < words.length; i += 1) {
+    spend(1);
+    const word = words[i]!;
+    if (word.computed) {
+      // `--vault="$V"` is that flag; without the quotes more words may follow it.
+      if (isLiteralFlag(word) && literalStart(word).includes("=") && !word.spreads) continue;
+      if (holdsTrust(word, evidence)) return true;
+      certain = false;
+    } else if (certain && word.value === "--") break;
+    else if (certain && IMPORT_VALUE_FLAGS.has(word.value)) {
+      i += 1;
+      const value = words[i];
+      if (value?.computed && value.spreads && holdsTrust(value, evidence)) return true;
+    } else if (word.value === TRUSTED_RESTORE_FLAG) trusted = true;
+    else if (word.value === "--help") help = true;
+  }
+  return trusted && !(help && certain);
+}
+
+/**
+ * Whether the flag in a row of computed words names the verb by itself: it
+ * is written out or given, and not only begun (`--$X`) in a command that
+ * speaks of it nowhere.
+ */
+const trustIsNamed = (words: ReadonlyArray<ShellWord>, next: number, evidence: Evidence): boolean =>
+  words
+    .slice(next)
+    .some((word) =>
+      word.computed
+        ? evidence.gives(word, TRUSTED_RESTORE_SLOT) &&
+          (!/^--?$/.test(literalStart(word)) || evidence.names([TRUSTED_RESTORE_SLOT]))
+        : word.value === TRUSTED_RESTORE_FLAG,
+    );
 
 const OWNER_VERB_PLACES: ReadonlyArray<OwnerVerb> = [
   // The owner's verbs of the rule pages (change about-me): applying a
@@ -2535,6 +2664,17 @@ const OWNER_VERB_PLACES: ReadonlyArray<OwnerVerb> = [
     verb: "o2b brain settings set or unset of a setting of the owner",
     slots: [wordSlot("brain"), wordSlot("settings"), oneOfSlot(SETTINGS_WRITE_SUBCOMMANDS)],
     rest: (words, next) => lastOwnerSetting(words) >= next || settingNameComputed(words, next),
+    restNames: (words, next, evidence) => evidence.lastSetting(words) >= next,
+  },
+  // The import that replaces what the owner recorded
+  // (`src/cli/brain/verbs/bank-import.ts`). A word that may hold more than
+  // the verb's own is judged with the operands, so that an import without
+  // the flag passes.
+  {
+    verb: `o2b brain ${IMPORT_SUBCOMMAND} ${TRUSTED_RESTORE_FLAG}`,
+    slots: [wordSlot("brain"), { ...wordSlot(IMPORT_SUBCOMMAND), spreads: false }],
+    rest: importIsTrusted,
+    restNames: trustIsNamed,
   },
 ];
 
@@ -2556,15 +2696,14 @@ function verbAt(
   const program = BINARY_SLOTS[binary];
   const first = words[at];
   if (first === undefined || (!first.computed && !program.is(first))) return null;
-  for (const [index, { verb, slots, rest }] of OWNER_VERB_PLACES.entries()) {
+  for (const [index, { verb, slots, rest, restNames }] of OWNER_VERB_PLACES.entries()) {
     const places = [program, ...slots];
     const end = slotsFrom({
       words,
       at,
       slots: places,
-      rest: (next) => rest === undefined || rest(words, next),
-      named: (next) =>
-        evidence.names(places) || (rest !== undefined && evidence.lastSetting(words) >= next),
+      rest: (next) => rest === undefined || rest(words, next, evidence),
+      named: (next) => evidence.names(places) || restNames?.(words, next, evidence) === true,
       gives: evidence.gives,
       failed,
       verb: index,

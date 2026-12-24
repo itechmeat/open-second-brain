@@ -3,7 +3,9 @@
  * away (`noUntrustedReplace` in `rules/preference-txn.ts`): the owner's
  * status, pin, words and rejection stay, in the files of a vault and in a
  * store. The way back is `--trusted-restore`, which holds over what the
- * owner recorded before. Beside it, on the store: the deadline a reset rule
+ * owner recorded before and makes nothing else the owner's: a rule an
+ * agent wrote stays an agent's rule. A rule the owner forgot stays
+ * forgotten either way. Beside it, on the store: the deadline a reset rule
  * is given is the one a dream pass reads, a pass with nothing to do writes
  * nothing, and the rules earlier releases left unreadable read again.
  */
@@ -31,13 +33,14 @@ import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
 
 const {
   appendApplyEvidence,
+  heldBackFromAboutMe,
   loadPreference,
   moveToRetired,
   parseRetired,
   parseRetiredMeta,
   storePreferenceMeta,
   writePreference,
-} = await openRules().groups("evidence", "preferences");
+} = await openRules().groups("evidence", "preferences", "subjects");
 const { exportBankBundleDetailed, importBankBundle } = await openPortability().groups(
   "bank",
   "bankImport",
@@ -75,7 +78,12 @@ function append(...records: AppendInput[]): void {
 type RuleInput = Parameters<typeof writePreference>[1];
 
 /** Record a confirmed rule the way a command (`human`) or a tool server (`agent`) does. */
-function confirm(authority: Authority, over: Partial<RuleInput> = {}, now = Date.now()): void {
+function confirm(
+  authority: Authority,
+  over: Partial<RuleInput> = {},
+  now = Date.now(),
+  overwrite = false,
+): void {
   writePreference(
     env.vault,
     {
@@ -91,7 +99,7 @@ function confirm(authority: Authority, over: Partial<RuleInput> = {}, now = Date
       revision: 1,
       ...over,
     },
-    { policy: testRulePolicy, ...place(), authority },
+    { policy: testRulePolicy, ...place(), authority, overwrite },
   );
 }
 
@@ -229,6 +237,26 @@ describe.each(["files", "store"] as const)("an import into a brain of %s", (kind
     expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
   });
 
+  test.each(["unconfirmed", "confirmed"] as const)(
+    "keeps a pinned rule held as %s, its words and its pin",
+    (status) => {
+      brain(kind);
+      confirm("human", { status, pinned: true });
+      const before = rule();
+      const [row] = rowsOf();
+
+      expect(restore([{ ...row!, pinned: false }]).kept).toEqual(["pref-tea"]);
+      const other = { ...row!, principle: "Prefer coffee", pinned: false, revision: 5 };
+      const refused = restore([other]);
+      expect(refused.failed.map((f) => [f.id, f.reason])).toEqual([["pref-tea", "rule_held"]]);
+      expect(refused.failed[0]!.detail).toContain("pinned");
+      expect(rule()).toEqual(before);
+
+      expect(restore([other], true).restored).toEqual(["pref-tea"]);
+      expect(rule()).toMatchObject({ status, principle: "Prefer coffee", pinned: false });
+    },
+  );
+
   test("leaves a rule the owner rejected retired, and a trusted restore brings it back", () => {
     brain(kind);
     confirm("human", { pinned: true });
@@ -236,7 +264,9 @@ describe.each(["files", "store"] as const)("an import into a brain of %s", (kind
     retire("human", "user-rejected");
 
     const refused = restore(rows);
-    expect(refused.failed.map((f) => [f.id, f.reason])).toEqual([["pref-tea", "rule_rejected"]]);
+    expect(refused.failed.map((f) => [f.id, f.reason])).toEqual([
+      ["pref-tea", "rule_retired_by_owner"],
+    ]);
     expect(refused.failed[0]!.detail).toContain("--trusted-restore");
     expect(refused.restored).toEqual([]);
     expect(rule()).toBeNull();
@@ -254,6 +284,35 @@ describe.each(["files", "store"] as const)("an import into a brain of %s", (kind
 
     retire("agent", "expired-unconfirmed");
     expect(restore(rows).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "unconfirmed" });
+  });
+
+  test("a lost confirmation comes back from trial and from retirement, and not past a higher revision", () => {
+    brain(kind);
+    confirm("human", { pinned: true });
+    const rows = rowsOf();
+    const lost = { status: "unconfirmed", confirmed_at: null, pinned: false } as const;
+
+    confirm("agent", lost, Date.now(), true);
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed", pinned: true });
+
+    confirm("agent", lost, Date.now(), true);
+    // By hand: rejected first, then recorded again.
+    retire("human", "user-rejected");
+    confirm("human");
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+
+    moveToRetired(env.vault, preferencePath(env.vault, "tea"), "expired-unconfirmed", {
+      now: new Date(),
+      retired_by: "[[log]]",
+      keepRetired: true,
+    });
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed", pinned: true });
+
+    confirm("agent", { ...lost, revision: 4 }, Date.now(), true);
+    expect(restore(rows, true).failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
     expect(rule()).toMatchObject({ status: "unconfirmed" });
   });
 
@@ -288,13 +347,130 @@ test("in files, the last of several retirements decides whether the owner reject
   expect(restore(rows).restored).toEqual(["pref-tea"]);
 });
 
+describe("in the store, a trusted restore of a rule an agent recorded", () => {
+  /** The rule `authority` recorded, exported, and then as `after` leaves it. */
+  function restored(authority: Authority, after: () => void = () => {}) {
+    brain("store");
+    confirm(authority, { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    after();
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+    return rows;
+  }
+  const authoritiesOf = (records: ReturnType<typeof recordsOfRule>) =>
+    new Set(records.map((r) => r.body["authority"]));
+
+  test("leaves every field an agent's, and the rule held back from About me", () => {
+    restored("agent");
+    expect(authoritiesOf(recordsOfRule())).toEqual(new Set(["agent"]));
+    const subject = { quarantine: { reason: "names a project" } } as unknown as Parameters<
+      typeof heldBackFromAboutMe
+    >[0];
+    const history = recordsOfRule();
+    expect(heldBackFromAboutMe(subject, { history })).toBe(true);
+  });
+
+  test("leaves it to learn new words after a pass retired it twice", () => {
+    restored("agent", () => retire("agent", "expired-unconfirmed"));
+    retire("agent", "stale-no-evidence");
+    confirm("agent", { principle: "Prefer coffee", status: "unconfirmed", confirmed_at: null });
+    expect(rule()).toMatchObject({ status: "unconfirmed", principle: "Prefer coffee" });
+    expect(authoritiesOf(recordsOfRule())).toEqual(new Set(["agent"]));
+  });
+
+  test("replaces the owner's rewording and pin at the owner's authority, and those alone", () => {
+    restored("agent", () => append(ruleSet("human", { principle: "Prefer water", pinned: true })));
+    expect(rule()).toMatchObject({ principle: WORDS, pinned: false, scope: "drinks" });
+    const own = recordsOfRule().filter((r) => r.body["authority"] === "human");
+    expect(own.map((r) => r.body["fields"])).toEqual([
+      { principle: "Prefer water", pinned: true },
+      { principle: WORDS, pinned: false },
+    ]);
+  });
+
+  test("writes nothing at the owner's authority where the owner's words are the same", () => {
+    brain("store");
+    confirm("human");
+    const before = recordsOfRule();
+    expect(restore(rowsOf(), true).restored).toEqual(["pref-tea"]);
+    const added = recordsOfRule().slice(before.length);
+    expect(authoritiesOf(added)).toEqual(new Set(["agent"]));
+  });
+
+  test("ends the owner's rejection and nothing more: a later pass still decides", () => {
+    restored("agent", () => retire("human", "user-rejected"));
+    const own = recordsOfRule().filter((r) => r.body["authority"] === "human");
+    expect(Object.keys(own.at(-1)!.body["fields"] as object)).not.toContain("status");
+    retire("agent", "stale-no-evidence");
+    expect(rule()).toBeNull();
+    expect(retiredRule()).toMatchObject({ retired_reason: "stale-no-evidence" });
+  });
+});
+
+describe("in the store, a rule the owner forgot", () => {
+  const forget = (authority: Authority): void =>
+    append({
+      partition: "shared",
+      stream: "events",
+      kind: "preference-remove",
+      agent: "claude",
+      body: { authority, preference: "pref-tea" },
+    });
+
+  test("stays forgotten, trusted or not, is named with the reason, and the owner can record it again", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf();
+    forget("human");
+    const records = recordsOfRule().length;
+
+    for (const trusted of [false, true]) {
+      const result = restore(rows, trusted);
+      expect(result).toMatchObject({ carried: 1, restored: [], kept: [] });
+      expect(result.failed.map((f) => [f.id, f.reason])).toEqual([["pref-tea", "rule_forgotten"]]);
+      expect(result.failed[0]!.detail).toContain("stays forgotten, with --trusted-restore too");
+      expect(result.failed[0]!.detail).toContain("--force-confirmed");
+      expect(rule()).toBeNull();
+    }
+    expect(recordsOfRule().length).toBe(records);
+
+    confirm("human");
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+  });
+
+  test("is told from one an agent's clean-up removed, which an import brings back as before", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf();
+    forget("agent");
+    expect(rule()).toBeNull();
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed" });
+  });
+});
+
+describe("in the store, a rule the owner merged into another", () => {
+  test("is refused in words that are true of it, and a trusted restore brings it back", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf();
+    retire("human", "merged-into");
+    const { failed } = restore(rows);
+    expect(failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+    expect(failed[0]!.detail).toContain("you retired this rule here");
+    expect(failed[0]!.detail).not.toContain("reject");
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+  });
+});
+
 describe("in the store, a line the owner deleted from a rules page", () => {
   test("is a rejection too, and the owner's new confirmation ends it", () => {
     brain("store");
     confirm("human");
     const rows = rowsOf();
     append(ruleSet("human", { status: "retired" }));
-    expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_rejected"]);
+    expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
     confirm("human");
     expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
   });

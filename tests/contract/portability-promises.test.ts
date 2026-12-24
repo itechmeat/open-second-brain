@@ -387,7 +387,7 @@ describe("promise 3: round trips preserve content", () => {
     expect(preferences.restored).toEqual(["pref-gone"]);
     expect(preferences.failed.map(({ id, reason }) => [id, reason]).toSorted()).toEqual([
       ["pref-other", "rule_held"],
-      ["pref-rejected", "rule_rejected"],
+      ["pref-rejected", "rule_retired_by_owner"],
     ]);
     expect(preferences.carried).toBe(4);
     for (const [rel, text] of before) expect(read(p, rel)).toBe(text);

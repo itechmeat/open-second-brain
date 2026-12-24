@@ -40,6 +40,7 @@ import { appendPrefAudit, type PrefAuditSink } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
 import { preferencePathOf, retiredPathOf, validateSlug } from "../brain/paths.ts";
 import { preferenceRecordAuthority } from "../store/fold-preferences.ts";
+import { readStoreEntities } from "../store/read/store-entities.ts";
 import { parseFrontmatter } from "../vault.ts";
 import {
   isRetiredEntry,
@@ -66,7 +67,7 @@ import {
 /**
  * Machine-friendly discriminants for the collision modes covered by the
  * brain integrity suite (the first four) and for the answers of
- * {@link noUntrustedReplace}. No human-language strings: the names
+ * {@link noUntrustedReplace} and {@link noForgottenReturn}. No human-language strings: the names
  * surface as `.kind` on {@link BrainCollisionError} and as event codes
  * in `Brain/log/`. Languages-of-output stay out of the rule itself.
  */
@@ -75,12 +76,14 @@ export const BRAIN_COLLISION_KIND = Object.freeze({
   unsafeShrink: "UnsafeShrink",
   sourceLock: "SourceLock",
   duplicateWrite: "DuplicateWrite",
-  /** The rule is held past its trial with the same words: nothing to write. */
+  /** The rule is held past its trial, or pinned, with the same words: nothing to write. */
   ruleKept: "RuleKept",
-  /** The rule is held past its trial with other words. */
+  /** The rule is held past its trial, or pinned, with other words. */
   ruleHeld: "RuleHeld",
-  /** The owner rejected the rule. */
-  ruleRejected: "RuleRejected",
+  /** The owner retired the rule (rejected it, merged it away or deleted its line). */
+  ruleRetiredByOwner: "RuleRetiredByOwner",
+  /** The owner forgot the rule. */
+  ruleForgotten: "RuleForgotten",
 } as const);
 
 export type BrainCollisionKind = (typeof BRAIN_COLLISION_KIND)[keyof typeof BRAIN_COLLISION_KIND];
@@ -442,63 +445,91 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
  * `--trusted-restore`), at revision `incoming`. What this brain's owner
  * decided about a rule stays:
  *
- *   - a rule held past its trial (`confirmed`, `quarantine`) keeps its
- *     status, its pin and its words. The same words are `RuleKept`: the
+ *   - a rule held past its trial (`confirmed`, `quarantine`) or pinned keeps
+ *     its status, its pin and its words. The same words are `RuleKept`: the
  *     brain has the rule already, and nothing is written. Other words are
  *     refused, as a `StaleUpdate` where {@link noRevisionRewind} refuses
  *     them from anyone, else as `RuleHeld`;
- *   - a rule the owner rejected stays retired (`RuleRejected`), whatever
- *     the words.
+ *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
+ *     whatever the words;
+ *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
  *
- * A rule the brain does not hold, holds unconfirmed, or retired for
- * another reason meets {@link noRevisionRewind} alone.
+ * A rule the brain does not hold, holds unconfirmed and not pinned, or
+ * retired for another reason meets {@link noRevisionRewind} alone.
  */
 export function noUntrustedReplace(
   incoming: number,
   configPath: string,
 ): WritePreferenceExpectation {
   const noRewind = noRevisionRewind(incoming);
+  const notForgotten = noForgottenReturn(configPath);
   return (ctx) => {
+    notForgotten(ctx);
     const { existing, input } = ctx;
     const id = `pref-${input.slug}`;
     if (existing === null) {
-      if (rejectedByOwner(ctx.vault, input.slug, configPath)) {
+      if (retiredByOwner(ctx.vault, input.slug, configPath)) {
         throw new BrainCollisionError(
-          BRAIN_COLLISION_KIND.ruleRejected,
-          `the owner rejected ${id} (path=${ctx.path})`,
+          BRAIN_COLLISION_KIND.ruleRetiredByOwner,
+          `the owner retired ${id} (path=${ctx.path})`,
         );
       }
       return;
     }
-    const pastTrial =
+    const stands =
+      existing.pinned ||
       existing.status === BRAIN_PREFERENCE_STATUS.confirmed ||
       existing.status === BRAIN_PREFERENCE_STATUS.quarantine;
+    const heldAs = `${existing.pinned ? "pinned and " : ""}${existing.status}`;
     if (
-      pastTrial &&
+      stands &&
       computeContentHash(existing.principle, existing.scope) ===
         computeContentHash(input.principle, input.scope)
     ) {
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleKept,
-        `${id} is held as ${existing.status} with the same words (path=${ctx.path})`,
+        `${id} is held as ${heldAs} with the same words (path=${ctx.path})`,
       );
     }
     noRewind(ctx);
-    if (pastTrial) {
+    if (stands) {
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleHeld,
-        `${id} is held as ${existing.status} with other words (path=${ctx.path})`,
+        `${id} is held as ${heldAs} with other words (path=${ctx.path})`,
       );
     }
   };
 }
 
 /**
+ * Gate of a replayed record, vouched for or not: a rule the owner forgot
+ * stays forgotten (`RuleForgotten`). The store's fold keeps the owner's
+ * removal over a write of an import, which would be reported and change
+ * nothing; only the owner's own new record brings the rule back. A brain in
+ * files keeps no trace of a forgotten rule, so there is nothing to ask.
+ */
+export function noForgottenReturn(configPath: string): WritePreferenceExpectation {
+  return (ctx) => {
+    if (ctx.existing !== null) return;
+    if (ctx.vault !== null && !preferencesStoreOnly(ctx.vault, configPath)) return;
+    const id = `pref-${ctx.input.slug}`;
+    const state = readStoreEntities(configPath)?.preferences.get(id)?.state;
+    if (state === undefined || !state.removed) return;
+    const removal = state.history.find((record) => record.id === state.existenceWinner);
+    if (removal === undefined || preferenceRecordAuthority(removal) !== "human") return;
+    throw new BrainCollisionError(
+      BRAIN_COLLISION_KIND.ruleForgotten,
+      `the owner forgot ${id} (path=${ctx.path})`,
+    );
+  };
+}
+
+/**
  * Whether the owner's own decision retired the rule `slug`, which is not
  * live: its last retirement was a rejection, or, in a store, a record of
- * the owner's authority made it (a line deleted from a rules page).
+ * the owner's authority made it (a merge, a line deleted from a rules page).
  */
-function rejectedByOwner(vault: string | null, slug: string, configPath: string): boolean {
+function retiredByOwner(vault: string | null, slug: string, configPath: string): boolean {
   if (vault === null || preferencesStoreOnly(vault, configPath)) {
     const entry = storePreferenceEntry(slug, configPath);
     if (entry === undefined || !isRetiredEntry(entry)) return false;

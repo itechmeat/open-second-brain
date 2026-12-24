@@ -84,7 +84,7 @@ import {
   typedPreferenceFields,
 } from "./preference-store.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
-import { RETIRE_ONLY_FIELDS } from "../store/fold-preferences.ts";
+import { preferenceRecordAuthority, RETIRE_ONLY_FIELDS } from "../store/fold-preferences.ts";
 import {
   appendRetiredSection,
   preferencePageProse,
@@ -439,6 +439,15 @@ export interface WritePreferenceOptions {
    * not change the legacy file.
    */
   readonly authority?: Authority;
+  /**
+   * The owner vouched for this write (a trusted restore): where a record of
+   * the owner in the store holds a field with another value, or retired the
+   * rule, that field alone is also written with the owner's authority
+   * ({@link ownersFields}), since the write would not take effect there
+   * otherwise. Every other field keeps the authority of the write, so who
+   * a rule comes from does not change.
+   */
+  readonly overOwner?: boolean;
 }
 
 export interface ParsePreferenceOptions {
@@ -704,6 +713,8 @@ function writeJudgedPreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        options.overOwner === true ? ownersFieldsInStore(slug, written, options.configPath) : null,
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
@@ -786,6 +797,8 @@ function writeStorePreference(
         privacy(),
         [],
         options.configPath,
+        undefined,
+        options.overOwner === true ? ownersFields(found, fields) : null,
       ),
     { vault, ...(options.configPath !== undefined ? { configPath: options.configPath } : {}) },
   );
@@ -825,6 +838,45 @@ function clearedFields(
   }
   if (revive) out["retired_at"] = null;
   return out;
+}
+
+/**
+ * The part of a write of `fields` that only the owner's authority carries
+ * through: each field a record of the owner holds with another value, and,
+ * for a rule the owner retired, the cleared `retired_at` that ends the
+ * retirement (the status itself stays with the writer, or no later pass
+ * could change it). `null` when no record of the owner stands in the way.
+ */
+function ownersFields(
+  found: StorePreference | undefined,
+  fields: Readonly<Record<string, unknown>>,
+): Record<string, unknown> | null {
+  if (found === undefined) return null;
+  const { fields: held, fieldWinners, history } = found.state;
+  const owners = new Set(
+    history.filter((r) => preferenceRecordAuthority(r) === "human").map((r) => r.id),
+  );
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(fields)) {
+    if (!owners.has(fieldWinners[name] ?? "")) continue;
+    if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
+  }
+  if (isRetiredEntry(found) && "status" in out) {
+    delete out["status"];
+    out["retired_at"] = null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** {@link ownersFields} of a page's write, for the store beside the pages. */
+function ownersFieldsInStore(
+  slug: string,
+  written: Readonly<Record<string, unknown>>,
+  configPath: string,
+): Record<string, unknown> | null {
+  const found = storePreferenceEntry(slug, configPath);
+  const revive = found !== undefined && isRetiredEntry(found);
+  return ownersFields(found, { ...written, ...clearedFields(found, written, revive) });
 }
 
 export {
@@ -1526,7 +1578,9 @@ export function preferencePrivacy(
  * `shared` when the write lands in `private` (`rule-state-place.ts`);
  * `configPath` names the store that decides whether `shared` shows it,
  * the store the write goes to, and `checked` is the rule's entry a caller
- * already holds from a current read of it (`sharedRuleState`).
+ * already holds from a current read of it (`sharedRuleState`). `owners` are
+ * the fields a write below the owner's authority also carries at it
+ * ({@link ownersFields}), in a record of their own before the whole one.
  */
 export function preferenceStoreRecords(
   id: string,
@@ -1536,12 +1590,21 @@ export function preferenceStoreRecords(
   decided: ReadonlyArray<string> = [],
   configPath?: string,
   checked?: CheckedRuleEntry,
+  owners: Readonly<Record<string, unknown>> | null = null,
 ): DualWriteRecord[] | null {
   const whole = preferenceSetRecord({ id, frontmatter: fields, authority, private: isPrivate });
   if (whole === null) return null;
   // A rule the pages show gets its state where they read it, whatever
   // partition the write's words go to (`rule-state-place.ts`).
-  if (authority !== "human") return withRuleState(id, [whole], configPath, checked);
+  const placement = { scope: whole.scope ?? null };
+  if (authority !== "human") {
+    const own =
+      owners === null
+        ? null
+        : preferenceSetRecord({ id, frontmatter: owners, authority: "human", private: isPrivate });
+    const records = own === null ? [whole] : [{ ...own, ...placement }, whole];
+    return withRuleState(id, records, configPath, checked);
+  }
   const keep = new Set(decided);
   const own: Record<string, unknown> = {};
   const derived: Record<string, unknown> = {};
@@ -1549,7 +1612,6 @@ export function preferenceStoreRecords(
     if (DERIVED_FIELD_SET.has(name) && !keep.has(name)) derived[name] = value;
     else own[name] = value;
   }
-  const placement = { scope: whole.scope ?? null };
   const out: DualWriteRecord[] = [];
   for (const record of [
     preferenceSetRecord({ id, frontmatter: own, authority, private: isPrivate }),

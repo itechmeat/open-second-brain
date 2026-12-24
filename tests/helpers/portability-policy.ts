@@ -31,6 +31,7 @@ export const testPortabilityPolicy: typeof testRulePolicy &
   parseSignalPage: rules.parseSignalPage,
   BrainCollisionError: rules.BrainCollisionError,
   noRevisionRewind: rules.noRevisionRewind,
+  noForgottenReturn: rules.noForgottenReturn,
   noUntrustedReplace: rules.noUntrustedReplace,
   writePreferenceTxn: rules.writePreferenceTxn,
   loadVaultMap: rules.loadVaultMap,

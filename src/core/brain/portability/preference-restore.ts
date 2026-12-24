@@ -21,15 +21,16 @@
  *      revision is refused. Reversing the row order cannot change any
  *      outcome. A row nobody vouches for never replaces what the owner of
  *      this vault decided either (`noUntrustedReplace`): a rule held past
- *      its trial keeps its status, pin and words, and a rejected rule
- *      stays retired.
+ *      its trial or pinned keeps its status, pin and words, and a rule the
+ *      owner retired stays retired. A rule the owner forgot stays
+ *      forgotten for every row (`noForgottenReturn`).
  *   2. **A row that does not restore is REPORTED, never dropped.** Every
  *      carried row lands in exactly one of `restored`, `kept` (the vault
  *      holds the rule already, nothing was written) or `failed`, with a
  *      machine-readable reason; `restored.length + kept.length +
- *      failed.length` always equals `carried`. A count of carried rows that silently exceeds
- *      what landed on disk is the misleading success this unit exists to
- *      remove.
+ *      failed.length` always equals `carried`. A count of carried rows
+ *      that silently exceeds what landed on disk is the misleading success
+ *      this unit exists to remove.
  *   3. **What cannot be reconstructed is NAMED.** The rendered markdown
  *      body is a projection of the frontmatter plus the vault's own
  *      evidence log; the writer re-renders it from the fields that do
@@ -100,7 +101,11 @@ import {
 /** The transaction members of the rules preferences group a restore reads. */
 type RestoreTransaction = Pick<
   RulesPreferencesGroup,
-  "BrainCollisionError" | "noRevisionRewind" | "noUntrustedReplace" | "writePreferenceTxn"
+  | "BrainCollisionError"
+  | "noForgottenReturn"
+  | "noRevisionRewind"
+  | "noUntrustedReplace"
+  | "writePreferenceTxn"
 >;
 
 /** What the preference transaction itself reads from its caller. */
@@ -118,6 +123,7 @@ const RESTORE_KEYS: Readonly<
 > = {
   BrainCollisionError: true,
   noRevisionRewind: true,
+  noForgottenReturn: true,
   noUntrustedReplace: true,
   writePreferenceTxn: true,
   loadIntegrityConfigForWrite: true,
@@ -143,7 +149,8 @@ const SOURCE_LOCK = "SourceLock" satisfies CollisionKind;
 const STALE_UPDATE = "StaleUpdate" satisfies CollisionKind;
 const RULE_KEPT = "RuleKept" satisfies CollisionKind;
 const RULE_HELD = "RuleHeld" satisfies CollisionKind;
-const RULE_REJECTED = "RuleRejected" satisfies CollisionKind;
+const RULE_RETIRED = "RuleRetiredByOwner" satisfies CollisionKind;
+const RULE_FORGOTTEN = "RuleForgotten" satisfies CollisionKind;
 
 /** Identity prefix every preference id and file basename carries. */
 const PREFERENCE_ID_PREFIX = "pref-";
@@ -177,16 +184,22 @@ export const PREFERENCE_RESTORE_FAILURE = Object.freeze({
   /** The vault is ahead of the bundle, or diverges at the same revision. */
   revisionConflict: "revision_conflict",
   /**
-   * The restore is untrusted and the vault holds the rule confirmed (or in
-   * quarantine) with other words: the vault's rule stays. A trusted
-   * restore replaces it.
+   * The restore is untrusted and the vault holds the rule confirmed, in
+   * quarantine or pinned, with other words: the vault's rule stays. A
+   * trusted restore replaces it.
    */
   ruleHeld: "rule_held",
   /**
-   * The restore is untrusted and the owner of the vault rejected the rule:
-   * it stays retired. A trusted restore brings it back.
+   * The restore is untrusted and the owner of the vault retired the rule
+   * (rejected it, merged it into another or deleted its line): it stays
+   * retired. A trusted restore brings it back.
    */
-  ruleRejected: "rule_rejected",
+  ruleRetiredByOwner: "rule_retired_by_owner",
+  /**
+   * The owner of the vault forgot the rule. No restore brings it back,
+   * trusted or not; the owner records it again.
+   */
+  ruleForgotten: "rule_forgotten",
   /** Another writer holds the preference's sync lock. */
   preferenceLocked: "preference_locked",
   /** The write itself was refused (validation, vault identity, I/O). */
@@ -372,10 +385,11 @@ export interface RestorePreferencesOptions {
    * rules on landing, bypassing the trial window every first-party write
    * path observes. Untrusted restores demote such rows to `unconfirmed`
    * and list them in {@link PreferenceRestoreResult.demotedToUnconfirmed},
-   * and leave a rule the vault holds past its trial, or whose owner
-   * rejected it, as it is. A trusted restore is the owner's own decision
-   * and is recorded with the owner's authority, so the carried words, pin
-   * and return from a rejection hold over what the owner recorded before.
+   * and leave a rule the vault holds past its trial or pinned, or whose
+   * owner retired it, as it is. A trusted restore is the owner's own
+   * decision: where a record of the owner holds the words, the pin or the
+   * retirement, the carried ones replace it with the owner's authority
+   * (`overOwner`); nothing else of a rule becomes the owner's.
    */
   readonly trustedRestore?: boolean;
   /**
@@ -655,17 +669,21 @@ function reasonForCollision(kind: CollisionKind): PreferenceRestoreFailure {
   if (kind === SOURCE_LOCK) return PREFERENCE_RESTORE_FAILURE.preferenceLocked;
   if (kind === STALE_UPDATE) return PREFERENCE_RESTORE_FAILURE.revisionConflict;
   if (kind === RULE_HELD) return PREFERENCE_RESTORE_FAILURE.ruleHeld;
-  if (kind === RULE_REJECTED) return PREFERENCE_RESTORE_FAILURE.ruleRejected;
+  if (kind === RULE_RETIRED) return PREFERENCE_RESTORE_FAILURE.ruleRetiredByOwner;
+  if (kind === RULE_FORGOTTEN) return PREFERENCE_RESTORE_FAILURE.ruleForgotten;
   return PREFERENCE_RESTORE_FAILURE.writeRejected;
 }
 
-/** The way out of the refusals only an untrusted restore meets. */
+/** The way out of the refusals that keep what the owner of this vault decided. */
 const WAY_OUT: Readonly<Partial<Record<PreferenceRestoreFailure, string>>> = Object.freeze({
   [PREFERENCE_RESTORE_FAILURE.ruleHeld]:
-    "this brain holds the rule past its trial with other words and keeps it; " +
-    "pass --trusted-restore to replace it with the bundle's",
-  [PREFERENCE_RESTORE_FAILURE.ruleRejected]:
-    "you rejected this rule and it stays retired; pass --trusted-restore to bring it back",
+    "this brain holds the rule as confirmed, in quarantine or pinned, with other words, and " +
+    "keeps it; pass --trusted-restore to replace it with the bundle's",
+  [PREFERENCE_RESTORE_FAILURE.ruleRetiredByOwner]:
+    "you retired this rule here and it stays retired; pass --trusted-restore to bring it back",
+  [PREFERENCE_RESTORE_FAILURE.ruleForgotten]:
+    "you forgot this rule here and it stays forgotten, with --trusted-restore too; to have it " +
+    "again, record it yourself with `o2b brain feedback ... --force-confirmed`",
 });
 
 /**
@@ -741,13 +759,14 @@ export function restorePreferences(
         vault,
         effective,
         [
+          ...(trusted ? [opts.policy.noForgottenReturn(opts.configPath)] : []),
           trusted || packStamp !== null
             ? opts.policy.noRevisionRewind(revision)
             : opts.policy.noUntrustedReplace(revision, opts.configPath),
         ],
         {
           overwrite: true,
-          ...(trusted ? { authority: "human" as const } : {}),
+          ...(trusted ? { overOwner: true } : {}),
           policy: opts.policy,
           platformDirsEnv: opts.platformDirsEnv,
           configPath: opts.configPath,

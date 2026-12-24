@@ -924,11 +924,15 @@ export const VERB_HELP: Record<string, string> = {
     "behind the vault is refused per-row and named.\n" +
     "Without --trusted-restore a rule lands unconfirmed, unpinned, at low\n" +
     "confidence, with a new trial period. A rule this brain holds as\n" +
-    "confirmed or in quarantine is not changed: with the same words it is\n" +
-    "listed as kept, with other words as failed. A rule you rejected stays\n" +
-    "retired and is listed as failed.\n" +
+    "confirmed, in quarantine or pinned is not changed: with the same words\n" +
+    "it is listed as kept, with other words as failed. A rule you retired\n" +
+    "stays retired and is listed as failed.\n" +
     "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
-    "own decision, for a backup you vouch for.\n" +
+    "own decision, for a backup you vouch for; an agent hands this command\n" +
+    "to the owner. A rule you forgot in a brain on the store stays forgotten\n" +
+    "and is listed as failed.\n" +
+    "Let the sync finish first: an import does not know of a decision this\n" +
+    "machine has not received.\n" +
     "Exits 1 when a carried preference failed; a kept one does not count.\n" +
     "Page contracts and the sources dashboard are reported as\n" +
     "carried-not-restored; an unsupported bundle schema fails loudly.\n",

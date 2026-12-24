@@ -108,6 +108,7 @@ export interface RulesPreferencesGroup
       typeof import("./preference-txn.ts"),
       | "BRAIN_COLLISION_KIND"
       | "BrainCollisionError"
+      | "noForgottenReturn"
       | "noRevisionRewind"
       | "noUntrustedReplace"
       | "writePreferenceTxn"
@@ -835,6 +836,7 @@ export function openRules(): RulesHandle {
         BRAIN_COLLISION_KIND: preferenceTxn.BRAIN_COLLISION_KIND,
         BrainCollisionError: preferenceTxn.BrainCollisionError,
         noRevisionRewind: preferenceTxn.noRevisionRewind,
+        noForgottenReturn: preferenceTxn.noForgottenReturn,
         noUntrustedReplace: preferenceTxn.noUntrustedReplace,
         writePreferenceTxn: preferenceTxn.writePreferenceTxn,
         PREFERENCE_ID_PREFIX: preferencesCollect.PREFERENCE_ID_PREFIX,

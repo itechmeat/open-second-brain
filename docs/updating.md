@@ -148,28 +148,57 @@ day, which had passed. A rule recorded again after that could not be read
 (`must be a finite number`, `preference missing field: retired_at`). Now:
 
 1. An import without `--trusted-restore` leaves a rule this brain holds as
-   confirmed or in quarantine as it is. With the same words the rule is
-   listed as kept and the exit code stays 0. With other words the row is
-   listed as failed and the exit code is 1.
-2. A rule you rejected stays retired, listed as failed.
+   confirmed, in quarantine or pinned as it is. With the same words the
+   rule is listed as kept and the exit code stays 0. With other words the
+   row is listed as failed and the exit code is 1.
+2. A rule you retired stays retired, listed as failed: one you rejected,
+   and in a brain on the store also one you merged into another or whose
+   line you deleted from a rules page.
 3. `--trusted-restore` takes the status, the pin and the words of the
    bundle, and brings back a retired or rejected rule. It counts as your
-   own decision. Before, a brain on the store reported such a rule as
-   restored and kept the words, the pin or the rejection you had recorded.
-4. An unconfirmed rule has the deadline it was given when it became
+   own decision, so an agent hands the command to you instead of running
+   it, and the hook that guards your other commands refuses it in an
+   agent's shell. In your own terminal it runs as before.
+   Before, a brain on the store reported such a rule as restored and kept
+   the words, the pin or the rejection you had recorded. Whose rule it is
+   does not change: a rule an agent recorded stays an agent's rule.
+4. A rule you forgot stays forgotten in a brain on the store, with
+   `--trusted-restore` too, and is listed as failed. To have it again,
+   record it yourself, as below. A brain in files keeps no trace of a
+   forgotten rule, so there an import brings it back.
+5. An unconfirmed rule has the deadline it was given when it became
    unconfirmed. This holds for the rules a brain already has: one that was
    reset and is not retired yet gets the rest of its trial period.
-5. A rule you recorded again after its retirement can be read, without a
+6. A rule you recorded again after its retirement can be read, without a
    command.
 
 **Fix** for confirmed rules lost this way: update every machine of the
-store first, since an older release still retires them. If you have the
-bundle, or another one from before the loss, run `o2b brain bank-import
-<file> --trusted-restore`; it restores every rule of the bundle as the
-bundle has it. Without a bundle, record each rule again: `o2b brain
-feedback --topic <topic> --signal positive --principle "<words>"
---force-confirmed`. The words of a retired rule are still in the brain:
-`o2b brain query --preference <id>` shows them.
+store first, since an older release still retires them. Then, with the
+bundle or another one from before the loss, run `o2b brain bank-import
+<file> --trusted-restore`. It brings a rule back whether it is on trial
+again or retired already. Read before you run it:
+
+- The bundle also brings back every rule it holds that was rejected or
+  retired since it was made. With `--json` the command lists the restored
+  rules under `preferences.restored`; reject the ones you do not want.
+- A rule whose revision in this brain is higher than in the bundle is not
+  restored: the row fails as `revision_conflict` and the exit code is 1.
+  Record it again by hand, as below.
+
+Without a bundle, record each rule again: `o2b brain feedback --topic
+<topic> --signal positive --principle "<words>" --force-confirmed`. A rule
+that is still on trial has to be rejected first, with `o2b brain reject
+--id <id> --reason "recorded again"`, or the command answers that the rule
+exists already. The words and the scope of a retired rule are still in the
+brain: `o2b brain query --preference <id>` shows them. Give the scope again
+with `--scope`, and the pin with `o2b brain pin`. In a brain in files
+`o2b brain reject` refuses a rule that was retired before (`retired
+already exists`): move the page it names out of `Brain/retired/` first.
+
+**Let the sync finish before an import.** On a machine that has not
+received your confirmation or your rejection yet, an import does not know
+of it and writes the rule as new. When the machines have met, a rule you
+confirmed can then be on trial again.
 
 **What needs you.** Update every machine of the store, the machine that
 writes the human view first: an older release does not read the copies
@@ -1617,8 +1646,8 @@ default: each row lands `unconfirmed`, unpinned, at low confidence, on a
 fresh trial window dated from the restore, including a row the bundle
 already marked unconfirmed, and the run names every row it reset. **Fix:**
 for a backup you vouch for, pass `--trusted-restore`. (Releases after 2.6.4
-leave a rule this brain holds as confirmed or in quarantine, and a rule you
-rejected, as they are; see "Upgrading from 2.6.4".)
+leave a rule this brain holds as confirmed, in quarantine or pinned, and a
+rule you retired, as they are; see "Upgrading from 2.6.4".)
 
 **OKF import strips machinery frontmatter unless `--trusted`.** The bundle's
 `producer` field no longer decides it. Without `--trusted`, `_status`,

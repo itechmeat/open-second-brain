@@ -313,13 +313,14 @@ describe("noDuplicateWriteWithin", () => {
 describe("BRAIN_COLLISION_KIND completeness", () => {
   test("every discriminant is covered by either lock acquire or an expectation factory", () => {
     // Sanity assertion - guards against silent renames of the kind table.
-    // The three `Rule*` kinds are the answers of `noUntrustedReplace`,
-    // exercised in `portability/own-rules-survive-import.test.ts`.
+    // The four `Rule*` kinds are the answers of `noUntrustedReplace` and
+    // `noForgottenReturn`, exercised in `portability/own-rules-survive-import.test.ts`.
     const expected = [
       "DuplicateWrite",
+      "RuleForgotten",
       "RuleHeld",
       "RuleKept",
-      "RuleRejected",
+      "RuleRetiredByOwner",
       "SourceLock",
       "StaleUpdate",
       "UnsafeShrink",

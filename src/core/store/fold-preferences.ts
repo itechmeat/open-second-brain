@@ -60,7 +60,8 @@
  *  - a retired rule takes the retire fields a later life cleared from the
  *    record that retired it;
  *  - an unconfirmed rule has the deadline of the record that made it
- *    unconfirmed, not an older one a stronger record left.
+ *    unconfirmed, not an older one a stronger record left. A deadline a
+ *    stronger record gave the rule during that trial stays.
  *
  * What is stored, and the {@link preferencesFingerprint} machines compare,
  * stay the plain registers.
@@ -301,6 +302,24 @@ function holderOf(offers: ReadonlyArray<Offer>, name: string): Offer | undefined
 }
 
 /**
+ * Where the trial the rule is in began: the first record that made it
+ * unconfirmed after the last one that said something else, among those of
+ * `rank` or above, which decide its status. Later writes of the same status
+ * only repeat it. A state copy begins one of its own: it stands where the
+ * pages read, whose records may not show what ended the trial before, and
+ * its deadline was the rule's when it was copied.
+ */
+function beganTrial(offers: ReadonlyArray<Offer>, rank: number): number {
+  const says = (offer: Offer): boolean => offer.rank >= rank && "status" in offer.fields;
+  const other = offers.findLastIndex((o) => says(o) && o.fields["status"] !== UNCONFIRMED);
+  const copy = offers.findLastIndex(
+    (o) =>
+      says(o) && typeof o.fields["unconfirmed_until"] === "string" && copiedFrom(o.record) !== null,
+  );
+  return copy > other ? copy : offers.findIndex((offer, at) => at > other && says(offer));
+}
+
+/**
  * A rule's registers with its state read as one (see the module docblock),
  * from the `sets` that offered them, in fold order. Records of one
  * authority resolve by clock alone, which already reads as one.
@@ -347,7 +366,9 @@ function readState(registers: FieldRegisters, sets: ReadonlyArray<StoreRecord>):
         typeof offer.fields["unconfirmed_until"] === "string",
     );
     const held = offers.findIndex((offer) => offer.record.id === winners["unconfirmed_until"]);
-    if (trial > held) take("unconfirmed_until", offers[trial]!);
+    if (trial > held && held < beganTrial(offers, state.rank)) {
+      take("unconfirmed_until", offers[trial]!);
+    }
   }
   const changed = Object.keys(winners).some(
     (name) => winners[name] !== registers.fieldWinners[name],

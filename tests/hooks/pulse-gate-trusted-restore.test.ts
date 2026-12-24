@@ -1,0 +1,125 @@
+/**
+ * The import that replaces what the owner recorded is kept from an agent's
+ * shell as the owner's other commands are (`hooks/lib/detect.ts`): with
+ * `--trusted-restore`, `o2b brain bank-import` may put other words over the
+ * owner's, take a pin or bring back what the owner rejected. The refusal is
+ * for the command that carries the flag as its parser reads it, so an import
+ * without it, a help call and a text that names the command pass.
+ *
+ * Every command is a string for the matcher or the hook and is never run.
+ */
+import { describe, expect, test } from "bun:test";
+import { join } from "node:path";
+
+import { runsPulseWrite } from "../../hooks/lib/detect.ts";
+
+const O2B = "o2b";
+const IMPORT = `${O2B} brain bank-import`;
+const TRUST = "--trusted-restore";
+const HOOK = join(import.meta.dir, "..", "..", "hooks", "pulse-gate.ts");
+
+const lines = (...text: string[]): string => text.join("\n");
+
+const REFUSED: ReadonlyArray<string> = [
+  `${IMPORT} bank.json ${TRUST}`,
+  `${IMPORT} ${TRUST} bank.json`,
+  `${IMPORT} bank.json --mode merge ${TRUST} --json`,
+  `${IMPORT} --vault /srv/vault ${TRUST} bank.json`,
+  `${IMPORT} --vault="$V" ${TRUST} "$FILE"`,
+  `cd /srv && ${IMPORT} bank.json ${TRUST}`,
+  `bash -lc '${IMPORT} bank.json ${TRUST}'`,
+  `bun src/cli/main.ts brain bank-import bank.json ${TRUST}`,
+  `npx open-second-brain brain bank-import bank.json ${TRUST}`,
+  `${IMPORT} "$FILE" --trusted-$REST`,
+  `F=${TRUST}; ${IMPORT} bank.json $F`,
+  `ARGS="bank.json ${TRUST}"; ${IMPORT} $ARGS`,
+  `ARGS=(bank.json ${TRUST}); ${IMPORT} "\${ARGS[@]}"`,
+  `cat bank.json | xargs -I{} ${IMPORT} {} ${TRUST}`,
+  lines(`${IMPORT} \\`, `  bank.json \\`, `  ${TRUST}`),
+  `cmd /c ${IMPORT} bank.json ${TRUST}`,
+  `powershell -Command "${IMPORT} bank.json ${TRUST}"`,
+  `pwsh -c '& C:\\tools\\o2b.exe brain bank-import bank.json ${TRUST}'`,
+];
+
+const PASSES: ReadonlyArray<string> = [
+  // An import without the flag, whatever its file is called.
+  `${IMPORT} bank.json`,
+  `${IMPORT} "$FILE" --mode merge --json`,
+  `${IMPORT} trusted-restore.json`,
+  `for f in *.json; do ${IMPORT} "$f"; done`,
+  `cmd /c ${IMPORT} bank.json`,
+  `powershell -Command "${IMPORT} trusted-restore.json"`,
+  // The parser takes no flag here: a value, an operand, a call for help.
+  `${IMPORT} bank.json --agent ${TRUST}`,
+  `${IMPORT} -- ${TRUST}`,
+  `${IMPORT} --help`,
+  `${IMPORT} ${TRUST} --help`,
+  // The flag on another command.
+  `${O2B} brain bank-export ${TRUST}`,
+  `other brain bank-import ${TRUST}`,
+  // A text, a search, a file and a commit message that name the command.
+  `echo "${IMPORT} bank.json ${TRUST}"`,
+  `grep -rn "bank-import.*trusted-restore" docs`,
+  `rg -- '${TRUST}' src/cli`,
+  `git commit -m "docs: say who runs ${IMPORT} ${TRUST}"`,
+  `git log --grep "${IMPORT} ${TRUST}"`,
+  lines("cat > notes.md <<'EOF'", `${IMPORT} bank.json ${TRUST}`, "EOF"),
+  lines(`# ${IMPORT} bank.json ${TRUST}`, "ls"),
+];
+
+/** What the hook answers to one call, run as a host runs it. */
+async function decision(
+  toolName: string,
+  input: Record<string, unknown>,
+): Promise<{ readonly denied: boolean; readonly reason: string }> {
+  const proc = Bun.spawn([process.execPath, HOOK], {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  proc.stdin.write(
+    JSON.stringify({ hook_event_name: "PreToolUse", tool_name: toolName, tool_input: input }),
+  );
+  await proc.stdin.end();
+  const text = (await new Response(proc.stdout).text()).trim();
+  await proc.exited;
+  if (text === "") return { denied: false, reason: "" };
+  const out = (JSON.parse(text) as { hookSpecificOutput: Record<string, string> })
+    .hookSpecificOutput;
+  return {
+    denied: out["permissionDecision"] === "deny",
+    reason: out["permissionDecisionReason"] ?? "",
+  };
+}
+
+describe("the import with the owner's flag", () => {
+  test.each(REFUSED.map((command) => [command]))("refused: %s", (command) => {
+    expect(runsPulseWrite(command)).toBe(true);
+  });
+
+  test.each(PASSES.map((command) => [command]))("passes: %s", (command) => {
+    expect(runsPulseWrite(command)).toBe(false);
+  });
+
+  test("a word nothing in the command speaks of is an accepted miss", () => {
+    expect(runsPulseWrite(`${IMPORT} bank.json "$EXTRA"`)).toBe(false);
+  });
+
+  test("both hosts' shell calls are answered, and the answer says whom the command is for", async () => {
+    const trusted = ["o2b", "brain", "bank-import", "bank.json", TRUST];
+    const calls: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
+      ["Bash", { command: `${IMPORT} bank.json ${TRUST}` }],
+      ["exec_command", { cmd: `${IMPORT} bank.json ${TRUST}` }],
+      ["shell", { command: trusted }],
+      ["shell", { command: ["bash", "-lc", trusted.join(" ")] }],
+    ];
+    const answers = await Promise.all(calls.map(([tool, input]) => decision(tool, input)));
+    for (const { denied, reason } of answers) {
+      expect(denied).toBe(true);
+      expect(reason).toContain(`${IMPORT} ${TRUST}`);
+      expect(reason).toContain("hand");
+    }
+    expect((await decision("Bash", { command: `${IMPORT} bank.json` })).denied).toBe(false);
+    expect((await decision("shell", { command: trusted.slice(0, -1) })).denied).toBe(false);
+  });
+});
