@@ -329,9 +329,12 @@ async function tokenLimit(argv: string[]): Promise<number> {
   } catch (e) {
     return storeFailure(e);
   }
+  const restart = carriesTokenLimit(record)
+    ? "; one started before mcp_tokens_required was on has to be restarted first"
+    : "";
   process.stdout.write(
     `token: ${record.name} of agent ${JSON.stringify(record.agent)}: ${describeLimits(record)}; ` +
-      "a running server holds it to that from the next request\n",
+      `a running server holds it to that from the next request${restart}\n`,
   );
   return TOKEN_EXIT.ok;
 }
@@ -364,11 +367,15 @@ function tokenRotate(argv: string[]): number {
   } catch (e) {
     return storeFailure(e);
   }
+  const ended = limitsOf(record).endsAtMs <= Date.now();
   process.stdout.write(
-    `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - the previous ` +
-      `material keeps authenticating for ${ROTATION_GRACE_MS / 60_000} minutes while you place ` +
-      "the new one, then stops on its own; the new material is shown exactly once, stored only " +
-      "as a hash\n" +
+    `token: ${record.name} rotated for agent ${JSON.stringify(record.agent)} - ` +
+      (ended
+        ? "it has ended, so neither the previous nor the new material works until it gets a new " +
+          `end: o2b mcp token limit --name ${record.name} --expires <value>; `
+        : `the previous material keeps authenticating for ${ROTATION_GRACE_MS / 60_000} minutes ` +
+          "while you place the new one, then stops on its own; ") +
+      "the new material is shown exactly once, stored only as a hash\n" +
       `  ${tokenMaterial}\n` +
       limitLine(record) +
       `  ${SHOWN_ONCE_NOTICE}\n` +

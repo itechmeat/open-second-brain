@@ -206,6 +206,27 @@ describe("o2b mcp token limit", () => {
 });
 
 describe("the limits in the other verbs", () => {
+  test("rotate of an ended token says that neither material works and how to give it a new end", async () => {
+    requireTokens(true);
+    planted({ expiresAt: "2020-01-01T00:00:00Z" });
+    const r = await token("rotate", "--name", NAME);
+    expect(r.returncode).toBe(0);
+    expect(r.stdout).not.toContain("keeps authenticating");
+    expect(r.stdout).toContain("ended 2020-01-01T00:00:00Z");
+    expect(r.stdout).toContain(`o2b mcp token limit --name ${NAME} --expires`);
+  });
+
+  test("a new limit says that a server started before the setting was on needs a restart", async () => {
+    requireTokens(true);
+    planted();
+    const limited = await token("limit", "--name", NAME, "--access", "read");
+    expect(limited.stdout).toContain("from the next request");
+    expect(limited.stdout).toContain("started before mcp_tokens_required was on");
+    expect(limited.stdout).toContain("restart");
+    const freed = await token("limit", "--name", NAME, "--access", "write");
+    expect(freed.stdout).not.toContain("restart");
+  });
+
   test("rotate keeps both and says so", async () => {
     requireTokens(true);
     planted({ access: "read", expiresAt: END });

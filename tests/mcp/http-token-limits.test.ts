@@ -94,13 +94,13 @@ class Lines extends Writable {
   }
 }
 
-async function start(tokensRequired = true): Promise<Lines> {
+async function start(tokensRequired = true, apiKey?: string): Promise<Lines> {
   const stderr = new Lines();
   const { startHttp } = await loadHttpTransport();
   handle = await startHttp(
     MCP_ASSEMBLY,
     { vault: h.vault, configPath: h.configPath },
-    { host: "127.0.0.1", port: 0, tokensRequired, stderr },
+    { host: "127.0.0.1", port: 0, tokensRequired, stderr, ...(apiKey ? { apiKey } : {}) },
   );
   return stderr;
 }
@@ -449,6 +449,13 @@ describe("the start of a server without the credential requirement", () => {
     await handle!.close();
     revoke("reader");
     expect((await start(false)).text).toBe("");
+  });
+
+  test("nothing is said when every request needs a credential anyway, by the shared key", async () => {
+    mint("reader", { access: "read" });
+    const { text } = await start(false, fakeCredential("sk-", "shared-operator-key"));
+    expect(text).toBe("");
+    expect(await verdict(rpc("ping"))).toBe(401);
   });
 
   test("a token map that cannot be read does not stop the start", async () => {

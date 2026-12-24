@@ -254,10 +254,13 @@ describe("o2b mcp token list", () => {
 describe("o2b mcp token dispatch", () => {
   test("a missing or unknown verb is a usage refusal naming the five verbs", async () => {
     const bare = await runCli(tokenArgs([]));
-    expect(bare.returncode).toBe(2);
-    expect(bare.stderr).toContain("mint");
     const unknown = await runCli(tokenArgs(["frobnicate"]));
-    expect(unknown.returncode).toBe(2);
+    for (const refused of [bare, unknown]) {
+      expect(refused.returncode).toBe(2);
+      for (const verb of ["mint", "limit", "rotate", "revoke", "list"]) {
+        expect(refused.stderr).toContain(verb);
+      }
+    }
     expect(unknown.stderr).toContain("frobnicate");
   });
 

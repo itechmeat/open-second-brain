@@ -145,7 +145,11 @@ export async function startHttp<R extends TransportRuntime>(
   // first token tightens a running server without a restart.
   const tokensRequired =
     opts.tokensRequired ?? resolveMcpTokensRequired(ctx.configPath ?? undefined);
-  if (!tokensRequired) warnUnboundTokenLimit(ctx, opts.stderr ?? process.stderr);
+  // With a shared key, or beyond loopback, every request needs a credential
+  // whatever the setting says, so a limit cannot be left out with the token.
+  if (!tokensRequired && isLoopbackHost(host) && (apiKey ?? "") === "") {
+    warnUnboundTokenLimit(ctx, opts.stderr ?? process.stderr);
+  }
   const port = opts.port ?? 0;
   // A transport fact, set after the caller's runtime options for the same
   // reason `sendNotification` is on stdio: a runtime option must not be
