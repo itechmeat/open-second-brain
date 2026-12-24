@@ -8,16 +8,17 @@ import { join } from "node:path";
 
 import { oldestLegacyLogLine } from "../brain/log-jsonl.ts";
 import { readVaultIdentity } from "../brain/vault-identity.ts";
-import { BRAIN_ROOT_REL, isPathInsideResolved } from "../fs/index.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { canonicalJson, sha256Hex } from "../integrity/index.ts";
 import { partitionDir } from "../store-engine/index.ts";
 import { deviceStateDirFor } from "../store/store-paths.ts";
 import { inspectStore } from "../store/store-inspect.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import { forEachPartitionRecord } from "../store/state-digest.ts";
-import { migratedVaultIds, sharedSettings } from "../store/switch-facts.ts";
+import { storeLiesIn } from "../store/switch-facts.ts";
+import { sameVaultPath } from "../state/layout.ts";
 import { migratedMark } from "../store/lane-records.ts";
-import { knownVaultId, migratedElsewhere, readMigrationBackup } from "./backup.ts";
+import { knownVaultId, migratedElsewhere, readMigrationBackup, storeVaultIds } from "./backup.ts";
 import { migrationDir } from "./journal.ts";
 import { describeWait, firstMachineWait, mustWait } from "./migration-records.ts";
 import type { RunPlace } from "./place.ts";
@@ -41,14 +42,13 @@ function oldestLogItem(vault: string): { readonly key: string; readonly sum: str
   }
 }
 
-/** The ids the marks of imported records name: all of them, and those of the records made from `item`. */
-function markedIds(
+/** The vault ids under which the store holds records made from `item`. */
+function idsHolding(
   store: StoreHandle,
   at: RunPlace,
-  item: { readonly key: string; readonly sum: string } | null,
-): { readonly all: ReadonlySet<string>; readonly ofItem: ReadonlySet<string> } {
-  const all = new Set<string>();
-  const ofItem = new Set<string>();
+  item: { readonly key: string; readonly sum: string },
+): Set<string> {
+  const out = new Set<string>();
   for (const partition of store.partitions) {
     forEachPartitionRecord(
       partitionDir(store.root, partition),
@@ -57,27 +57,34 @@ function markedIds(
         record: (_shard, record) => {
           const mark = migratedMark(record);
           const id = mark?.vault?.vault_id;
-          if (mark === null || typeof id !== "string") return;
-          all.add(id);
-          if (item !== null && mark.key === item.key && mark.sum === item.sum) ofItem.add(id);
+          if (typeof id !== "string") return;
+          if (mark!.key === item.key && mark!.sum === item.sum) out.add(id);
         },
       },
     );
   }
-  return { all, ofItem };
+  return out;
+}
+
+/** The id a missing marker takes, and where it comes from. */
+export interface MissingMarkerId {
+  readonly id: string;
+  /** Where the id is recorded, as a report names it. */
+  readonly from: string;
 }
 
 /**
  * The id the missing marker of `vault` must carry, or null when a new one is
- * right: no store, or a store that holds nothing of this vault. Throws, with
- * what to do, when the store holds this vault's records but not its id, or
- * when it cannot be told yet.
+ * right: no store, or a store that holds nothing of this vault. The id is
+ * the one {@link knownVaultId} tells. Throws, with what to do, when the
+ * store holds this vault's records and the id is not known, or when that
+ * cannot be told yet.
  *
  * A store lying in the vault holds that vault. A store outside it may serve
  * another one, so there the vault's oldest log line tells: imported under
  * some id, it says that this vault has one.
  */
-export function idForMissingMarker(vault: string, at: RunPlace): string | null {
+export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId | null {
   if (readVaultIdentity(vault) !== null) return null;
   const { root } = at.storeLocation();
   const refuse = (why: string, cause?: unknown): never => {
@@ -97,27 +104,29 @@ export function idForMissingMarker(vault: string, at: RunPlace): string | null {
       device: at.recordedDevice() ?? "",
       deviceStateDir: deviceStateDirFor(inspection.storeId, at.dirs),
     };
+    const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
     const known = knownVaultId(vault, store);
-    if (known !== null) return known;
-    const inside = isPathInsideResolved(root, vault, process.platform);
-    const item = oldestLogItem(vault);
-    const named = migratedVaultIds(sharedSettings(store));
-    // Nothing of the vault's own to import twice, and no word of this vault.
-    if (!inside && item === null) return null;
-    const marked = markedIds(store, at, item);
-    const elsewhere = migratedElsewhere(
-      readMigrationBackup(migrationDir(store))?.vault ?? null,
-      vault,
-    );
-    if (inside) {
-      const ids = named.size > 0 ? named : marked.all;
-      if (ids.size < 2) return [...ids][0] ?? null;
-      return refuse(
-        `the brain store in it records migrations of ${ids.size} vaults, so it does not tell ` +
-          `which one this is: ${copy}`,
-      );
+    if (known !== null) {
+      const from =
+        own?.vault_id === known && sameVaultPath(own.path, vault)
+          ? "the backup of this machine's migration"
+          : `the brain store at ${root}`;
+      return { id: known, from };
     }
-    const holding = [...marked.ofItem].filter((id) => id !== elsewhere);
+    if (storeLiesIn(store, vault)) {
+      const { size } = storeVaultIds(store).ids;
+      if (size > 0) {
+        return refuse(
+          `the brain store in it records migrations of ${size} vaults, so it does not tell ` +
+            `which one this is: ${copy}`,
+        );
+      }
+    }
+    const item = oldestLogItem(vault);
+    // Nothing of the vault's own to import twice.
+    if (item === null) return null;
+    const elsewhere = migratedElsewhere(own, vault);
+    const holding = [...idsHolding(store, at, item)].filter((id) => id !== elsewhere);
     if (holding.length > 0) {
       return refuse(
         `the brain store at ${root} already holds this vault's log under the marker it had ` +

@@ -24,6 +24,11 @@ import { dirname, join } from "node:path";
 import { defaultConfigPath } from "../../../../src/core/config.ts";
 import { openInstall } from "../../../../src/core/install/index.ts";
 import { STORE_ROOT_ENV } from "../../../../src/core/store/constants.ts";
+import { appendRecord } from "../../../../src/core/store/appender.ts";
+import {
+  MIGRATION_COHORT_KIND,
+  MIGRATION_STREAM,
+} from "../../../../src/core/store/switch-facts.ts";
 import { recordFreshInstallSwitch } from "../../../../src/core/store/fresh-switch.ts";
 import { openStore } from "../../../../src/core/store/store-open.ts";
 import type { StoreRecord } from "../../../../src/core/store-engine/index.ts";
@@ -36,8 +41,19 @@ import { makeVaultFleet, type VaultMachine } from "./vault-fleet.ts";
 
 const FAST = { settleMs: 0 } as const;
 
-/** The first machine's migration, as its settings tell it: its end, the removal of its tree, its rollback. */
-const HISTORIES = ["unfinished", "done", "tree removed", "rolled back"] as const;
+/**
+ * The first machine's migration, as its settings tell it: its end, the
+ * removal of its tree, its rollback, nothing yet, or a second vault that
+ * another device migrated into the same store.
+ */
+const HISTORIES = [
+  "unfinished",
+  "settings missing",
+  "done",
+  "two vaults",
+  "tree removed",
+  "rolled back",
+] as const;
 const IMPORTS = ["imports here", "imports missing"] as const;
 const PLACES = ["store inside", "store outside"] as const;
 const TREES = ["no tree", "empty tree", "tree with marker", "tree without marker"] as const;
@@ -51,18 +67,30 @@ export interface State {
   readonly machine: (typeof MACHINES)[number];
 }
 
-export const STATES: ReadonlyArray<State> = HISTORIES.flatMap((history) =>
-  IMPORTS.flatMap((imports) =>
-    PLACES.flatMap((place) =>
-      TREES.flatMap((tree) =>
-        MACHINES.map((machine) => ({ history, imports, place, tree, machine })),
+export const STATES: ReadonlyArray<State> = HISTORIES.flatMap(
+  (history) =>
+    IMPORTS.flatMap((imports) =>
+      PLACES.flatMap((place) =>
+        TREES.flatMap((tree) =>
+          MACHINES.map((machine) => ({ history, imports, place, tree, machine })),
+        ),
       ),
     ),
-  ),
-);
+  // With neither its settings nor its imports nothing here tells of the first machine.
+).filter((s) => s.history !== "settings missing" || s.imports === "imports here");
 
 const { bootstrapBrain } = await openInstall().brain();
 const { runAutoTransition } = await openStoreMigration().transition();
+
+/** This machine migrated the vault, moved its tree out, and has the vault at a new path now. */
+export interface MovedState {
+  readonly oldPath: "old path here" | "old path gone";
+  readonly tree: State["tree"];
+}
+
+export const MOVED_STATES: ReadonlyArray<MovedState> = (
+  ["old path here", "old path gone"] as const
+).flatMap((oldPath) => TREES.map((tree) => ({ oldPath, tree })));
 
 export const nameOf = (s: State): string =>
   [s.history, s.imports, s.place, s.tree, s.machine].join(", ");
@@ -145,9 +173,15 @@ export function itemsTwice(machine: VaultMachine): string[] {
   return [...seen].filter(([, n]) => n > 1).map(([item]) => item);
 }
 
+/** `history` once everything the first machine wrote is here. */
+export const completed = (history: State["history"]): State["history"] =>
+  history === "unfinished" || history === "settings missing" ? "done" : history;
+
 export interface OneImport {
   /** Make `state` on a second machine nothing has run on, and use that machine. */
   lay(state: State): VaultMachine;
+  /** Make `state` on a machine of its own, which migrates its vault first, and use that machine. */
+  layMoved(state: MovedState): Promise<VaultMachine>;
   /** Deliver what of the first machine's store had not come to `machine` yet. */
   deliver(state: State, machine: VaultMachine): void;
   /** Bring the old tree back to `machine`, without its marker: a copy tool overwrites no file. */
@@ -163,6 +197,12 @@ function filesBelow(dir: string): string[] {
   );
 }
 
+/** Migrate the vault of `machine`, which makes its store in it. */
+async function migrateFirst({ vault }: VaultMachine): Promise<void> {
+  const run = await runAutoStoreMigration(vault, { ...FAST, configPath: defaultConfigPath() });
+  if (run.outcome !== AUTO_MIGRATION_OUTCOME.applied) throw new Error(`not migrated: ${run.error}`);
+}
+
 /** The world of `count` calls of {@link OneImport.lay}. */
 export async function makeOneImport(count: number): Promise<OneImport> {
   const names = Array.from({ length: count }, (_, i) => `dev-${i}`);
@@ -170,8 +210,7 @@ export async function makeOneImport(count: number): Promise<OneImport> {
   const a = fleet.machine("dev-a");
   const kept = (name: string): string => join(fleet.parent, "kept", name);
   a.use();
-  const run = await runAutoStoreMigration(a.vault, { ...FAST, configPath: defaultConfigPath() });
-  if (run.outcome !== AUTO_MIGRATION_OUTCOME.applied) throw new Error(`not migrated: ${run.error}`);
+  await migrateFirst(a);
   const keep = (history: State["history"]): void =>
     cpSync(a.vaultStore, kept(history), { recursive: true, preserveTimestamps: true });
   keep("done");
@@ -189,6 +228,16 @@ export async function makeOneImport(count: number): Promise<OneImport> {
           .join(""),
       );
   }
+  cpSync(kept("done"), kept("settings missing"), { recursive: true, preserveTimestamps: true });
+  rmSync(join(kept("settings missing"), "shared", "settings"), { recursive: true });
+  cpSync(kept("done"), kept("two vaults"), { recursive: true, preserveTimestamps: true });
+  appendRecord(openStore({ root: kept("two vaults"), device: "dev-other" }), {
+    partition: "shared",
+    stream: MIGRATION_STREAM,
+    kind: MIGRATION_COHORT_KIND,
+    agent: "t",
+    body: { authority: "human", vault_id: "other-vault", devices: ["dev-other"] },
+  });
   cpSync(join(a.vault, "Brain"), kept("tree"), { recursive: true, preserveTimestamps: true });
   cpSync(a.home, kept("first"), { recursive: true, preserveTimestamps: true });
   const removed = removeLegacy(a.vault, { force: true });
@@ -216,8 +265,33 @@ export async function makeOneImport(count: number): Promise<OneImport> {
       cpSync(file, to, { preserveTimestamps: true });
     }
   };
+  /** Put `tree` into the vault, as far as `state` has it. */
+  const layTree = (vault: string, tree: State["tree"]): void => {
+    if (tree === "no tree") return;
+    mkdirSync(join(vault, "Brain"), { recursive: true });
+    if (tree === "empty tree") return;
+    cpSync(kept("tree"), join(vault, "Brain"), { recursive: true, preserveTimestamps: true });
+    const marker = join(vault, "Brain", "vault-id.json");
+    if (!existsSync(marker)) throw new Error("the kept tree has no marker");
+    if (tree === "tree without marker") rmSync(marker);
+  };
   let next = 0;
   return {
+    async layMoved(state) {
+      const b = fleet.machine(names[next++]!);
+      b.use();
+      await migrateFirst(b);
+      const gone = removeLegacy(b.vault, { force: true });
+      if (!gone.removed) throw new Error(`not removed: ${gone.reason}`);
+      const vault = join(b.home, "moved", "vault");
+      cpSync(b.vault, vault, { recursive: true, preserveTimestamps: true });
+      rmSync(b.vault, { recursive: true });
+      if (state.oldPath === "old path here") mkdirSync(b.vault);
+      writeFileSync(defaultConfigPath(), `vault: ${vault}\ndevice_id: ${b.name}\n`);
+      b.use();
+      layTree(vault, state.tree);
+      return { ...b, vault };
+    },
     lay(state) {
       const b = fleet.machine(names[next++]!);
       // The device-local folder never travels, and this machine ran no old release.
@@ -235,17 +309,10 @@ export async function makeOneImport(count: number): Promise<OneImport> {
         });
         if (recorded !== "recorded") throw new Error(`not connected: ${recorded}`);
       }
-      if (state.tree === "no tree") return b;
-      mkdirSync(join(b.vault, "Brain"), { recursive: true });
-      if (state.tree === "empty tree") return b;
-      cpSync(kept("tree"), join(b.vault, "Brain"), { recursive: true, preserveTimestamps: true });
-      const marker = join(b.vault, "Brain", "vault-id.json");
-      if (!existsSync(marker)) throw new Error("the kept tree has no marker");
-      if (state.tree === "tree without marker") rmSync(marker);
+      layTree(b.vault, state.tree);
       return b;
     },
-    deliver: (state, b) =>
-      copyStore(state, b, state.history === "unfinished" ? "done" : state.history, true),
+    deliver: (state, b) => copyStore(state, b, completed(state.history), true),
     bringTreeBack(b) {
       const marker = join("Brain", "vault-id.json");
       const had = existsSync(join(b.vault, marker));

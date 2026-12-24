@@ -367,7 +367,7 @@ export interface BootstrapBrainOptions {
    * beside it (`idForMissingMarker` of the store migration). An init of such
    * a vault is refused by name without it.
    */
-  readonly idForMissingMarker?: (vault: string) => string | null;
+  readonly idForMissingMarker?: (vault: string) => MarkerIdFound | null;
   /** Overwrite `_brain.yaml` and `_BRAIN.md` if they already exist. */
   readonly force?: boolean;
   /**
@@ -413,6 +413,12 @@ export interface BootstrapBrainOptions {
  */
 export type BrainInitGuardStatus = GitignoreGuardStatus | "failed";
 
+/** The id a missing identity marker takes, and where it is recorded. */
+export interface MarkerIdFound {
+  readonly id: string;
+  readonly from: string;
+}
+
 export interface BootstrapBrainResult {
   /** Vault-relative paths newly written. */
   readonly created: ReadonlyArray<string>;
@@ -443,6 +449,8 @@ export interface BootstrapBrainResult {
    * vault, and on a machine that holds its own switch record.
    */
   readonly legacyTree: boolean;
+  /** The id a missing `Brain/vault-id.json` was written with, when the store or this machine knew it. */
+  readonly markerId?: MarkerIdFound;
   /** The store step, run when there is no vault; absent otherwise. */
   readonly store?: EnsureBrainStoreResult;
   /**
@@ -492,7 +500,7 @@ function idOfUnmarked(
   vault: string,
   configPath: string,
   opts: Pick<BootstrapBrainOptions, "idForMissingMarker">,
-): string | null {
+): MarkerIdFound | null {
   if (readVaultIdentity(vault) !== null) return null;
   if (!existsSync(resolveConfiguredStoreRoot(configPath, vault).root)) return null;
   requirePolicyOperations(
@@ -501,6 +509,12 @@ function idOfUnmarked(
     "an init of a vault without an identity marker beside a brain store",
   );
   return opts.idForMissingMarker!(vault);
+}
+
+/** Write the identity marker a vault lacks, with the id `found` for it, and return its path in the vault. */
+function writeMarker(vault: string, found: MarkerIdFound | null): string {
+  writeVaultIdentity(vault, { id: found?.id ?? null, seed: legacyLogSeed(vault) });
+  return vaultRelative(vaultIdentityPath(vault), vault);
 }
 
 /**
@@ -588,15 +602,27 @@ export function bootstrapBrain(
       );
     }
     refusePrimaryAgentWithoutTree(opts.primaryAgent);
+    // A folder that is there without its marker holds up its import, and
+    // the wait names this command for the marker (`store-migration`).
+    const unmarked = existsSync(join(vault, BRAIN_ROOT_REL)) && readVaultIdentity(vault) === null;
+    const found = unmarked ? idOfUnmarked(vault, configPath, opts) : null;
+    if (unmarked) created.push(writeMarker(vault, found));
     const guard = seedGitignoreGuard(vault, created, overwritten, skipped);
     const bases = stampBaseTemplates(vault, { force, storeOnly: true });
     created.push(...bases.created);
     overwritten.push(...bases.overwritten);
     skipped.push(...bases.skipped);
-    return { created, overwritten, skipped, guard, legacyTree: false };
+    return {
+      created,
+      overwritten,
+      skipped,
+      guard,
+      legacyTree: false,
+      ...(found !== null ? { markerId: found } : {}),
+    };
   }
   refuseTreeBesideStore(vault, configPath);
-  const knownId = idOfUnmarked(vault, configPath, opts);
+  const found = idOfUnmarked(vault, configPath, opts);
 
   // 1. Directories. mkdirSync({ recursive: true }) is idempotent and
   //    does not throw on existing paths, so we do not track create
@@ -618,15 +644,14 @@ export function bootstrapBrain(
   //     stamps the marker rather than being gated on it. Idempotent: a
   //     vault that already has an identity keeps it, since rotating the
   //     id would make every synced peer look like a different store.
-  const identityPath = vaultIdentityPath(vault);
-  const identityExisted = existsSync(identityPath);
   // A store created in the vault's reserved folder minted this marker
   // before itself and took its id from it (`init-store.ts`), so the marker
   // is kept as it is and the two never disagree. A vault with no marker
   // yet mints the id every machine of it derives alike from its legacy
   // log (`log-jsonl.ts`).
-  writeVaultIdentity(vault, { id: knownId, seed: legacyLogSeed(vault) });
-  if (!identityExisted) created.push(vaultRelative(identityPath, vault));
+  const identityExisted = existsSync(vaultIdentityPath(vault));
+  const marker = writeMarker(vault, found);
+  if (!identityExisted) created.push(marker);
 
   // 1c. `<vault>/.gitignore` — the derived-state guard (t_206562ae).
   //     Every derived runtime state lives under `.open-second-brain/`, so
@@ -696,7 +721,14 @@ export function bootstrapBrain(
     created.push(...starterResult.copied);
   }
 
-  return { created, overwritten, skipped, guard, legacyTree: true };
+  return {
+    created,
+    overwritten,
+    skipped,
+    guard,
+    legacyTree: true,
+    ...(found !== null ? { markerId: found } : {}),
+  };
 }
 
 /**

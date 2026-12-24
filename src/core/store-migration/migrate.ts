@@ -539,7 +539,10 @@ export function switchWithoutRun(
   if (mustWait(firstMachine(vault, store, options))) return false;
   const later = standingDoneRecords(store).length > 0;
   const marker = markerWait(vault, store);
-  if (marker === null ? later : marker.markerLeft !== true) return false;
+  // With nothing to import, an id only the marks name holds up nothing.
+  const settled =
+    marker === null ? !later : marker.markerLeft === true || marker.fromMarks === true;
+  if (!settled) return false;
   requireDreamOwnerClaim(store, agent, host);
   // One of two starts at once records the switch; the other finds it here.
   const release = acquireTransitionImportLock(migrationDir(store), options.at);

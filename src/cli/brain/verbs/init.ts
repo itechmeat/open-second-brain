@@ -109,11 +109,15 @@ export async function cmdBrainInit(argv: string[]): Promise<number> {
       // parsing stderr: without it a conflict or a failed seed rendered
       // in JSON as a plain skipped, indistinguishable from a clean one.
       guard: result.guard,
+      ...(result.markerId !== undefined ? { vault_id: result.markerId } : {}),
       ...(empty ? nextCommandField("brain-empty") : {}),
     });
   } else {
     ok(`brain initialized: ${vault}`);
     for (const p of result.created) info(`  created: ${p}`);
+    if (result.markerId !== undefined) {
+      info(`  vault id: ${result.markerId.id}, taken from ${result.markerId.from}`);
+    }
     for (const p of result.overwritten) info(`  overwritten: ${p}`);
     for (const p of result.skipped) info(`  exists: ${p}`);
     // Named like the lists above. Clean statuses say so in one word; a

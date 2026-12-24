@@ -239,6 +239,8 @@ function transitionFindings(ctx: DoctorCheckContext, out: DoctorFindings): void 
     vaultId !== null &&
     ctx.policy.legacyTreeRemovedRecords(store).some((r) => r.body["vault_id"] === vaultId);
   if (removedHere || removedAnywhere) {
+    // Until this machine migrates, these files are its memory.
+    if (!deviceSwitchedHere(store, store.device)) return;
     const returning = retiredBySilenceWriting(ctx.vault, store, vaultId, ctx.policy);
     if (returning !== null) {
       out.issues.push({

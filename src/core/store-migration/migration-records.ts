@@ -31,7 +31,7 @@
 import { statSync } from "node:fs";
 
 import { AUTHORITY_FIELD, STORE_PARTITIONS, type StorePartition } from "../store-engine/index.ts";
-import { BRAIN_ROOT_REL } from "../fs/index.ts";
+import { BRAIN_ROOT_REL, STORE_VAULT_DIR } from "../fs/index.ts";
 import { SETTING_SILENT_DEVICE_DAYS } from "../store/constants.ts";
 import { latestRetirements } from "../store-engine/index.ts";
 import { foldSettings, settingValue } from "../store/fold-settings.ts";
@@ -396,6 +396,17 @@ export interface CutWait {
    * ({@link unfinishedMigrations}).
    */
   readonly unfinished?: boolean;
+  /**
+   * Set with `unfinished` when the store holds no record of `firstMachines`
+   * at all: only the vault's synced log names their migration, which may
+   * have gone into a store this machine never receives.
+   */
+  readonly onlyLogged?: boolean;
+  /**
+   * Set with `marker` when only the marks of imported records name the
+   * vault, and no migration is on record.
+   */
+  readonly fromMarks?: boolean;
   /** Set with `marker` when the vault's id is known all the same: `o2b brain init` writes the marker again. */
   readonly markerKnown?: boolean;
   /** Set with `marker` when the vault has no `Brain/`: `o2b init --vault` connects this machine. */
@@ -701,7 +712,15 @@ export function firstMachineWait(
   const cut = cutWait(store, cache);
   if (cut.missing.length > 0) return cut;
   const unfinished = unfinishedMigrations(store, marks);
-  return unfinished.length === 0 ? cut : { ...cut, firstMachines: unfinished, unfinished: true };
+  if (unfinished.length === 0) return cut;
+  const { newest, uncertain } = newestRecordOfEachDevice(store);
+  const onlyLogged = !unfinished.some((device) => newest.has(device) || uncertain.has(device));
+  return {
+    ...cut,
+    firstMachines: unfinished,
+    unfinished: true,
+    ...(onlyLogged ? { onlyLogged } : {}),
+  };
 }
 
 /** Whether `wait` still names something to wait for. */
@@ -716,6 +735,12 @@ const markerCopyOf = (storeId: string): string =>
 /** What `wait` waits for, as one sentence. */
 export function describeWait(wait: CutWait): string {
   const from = wait.firstMachines.join(", ") || "another device";
+  if (wait.onlyLogged === true) {
+    return (
+      `waiting for the records of ${from}: the log of this vault says that it began to migrate ` +
+      "the vault into a brain store, and the store here holds no record of it."
+    );
+  }
   if (wait.unfinished === true) {
     return (
       `waiting for the end of the migration ${from} began: what it imported is on record, and ` +
@@ -739,14 +764,31 @@ export function describeWait(wait: CutWait): string {
  */
 export function waitAdvice(wait: CutWait, storeId: string): string {
   const from = wait.firstMachines.join(", ") || "the other device";
+  if (wait.onlyLogged === true) {
+    return (
+      "If sync is still bringing the store's files, run the migration again once they are here. " +
+      `If ${from} keeps its store outside the vault, sync never brings it: move it into the vault ` +
+      "there with `o2b store move-into-vault`, let sync bring it, and set `store_root` on this " +
+      `machine to the folder ${STORE_VAULT_DIR} of the vault. If this machine is to keep a store ` +
+      `of its own, without the records of ${from}, run \`o2b store device retire <device-id> ` +
+      "--force`. Then run the migration again."
+    );
+  }
   if (wait.unfinished === true) {
     return (
       "If sync is still bringing the store's files, run the migration again once they are here. " +
-      `If the migration stopped half way on ${from}, finish it there first. If that device is ` +
-      "gone for good, run `o2b store device retire <device-id>`, then run the migration again."
+      `If the migration stopped half way on ${from}, finish it there first. If that device ` +
+      "will never sync again, run `o2b store device retire <device-id>`, then run the migration " +
+      "again. Retire no other: what it imported and has not arrived is imported again here, and " +
+      "is in the store twice if it arrives after all."
     );
   }
-  if (wait.marker !== true) return "Run the migration again once they arrive.";
+  if (wait.marker !== true) {
+    return (
+      "Run the migration again once they arrive. Nothing is lost while it waits: a machine that " +
+      "has not migrated yet keeps working on its files."
+    );
+  }
   if (wait.noTree === true) {
     return (
       `This vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, connect ` +

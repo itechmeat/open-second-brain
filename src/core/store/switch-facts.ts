@@ -173,6 +173,11 @@ export function migratedVaultIds(settings: Iterable<StoreRecord>): Set<string> {
   return out;
 }
 
+/** Whether `store` lies in `vault`, and so serves that vault alone. */
+export function storeLiesIn(store: Pick<ReadableStore, "root">, vault: string): boolean {
+  return isPathInsideResolved(store.root, vault, process.platform);
+}
+
 /**
  * The id `store` tells of `vault`, which has no identity marker here, or
  * null when it tells none. A store that lies in the vault serves that vault
@@ -188,7 +193,7 @@ export function recordedVaultId(
   vault: string,
   settings?: Iterable<StoreRecord>,
 ): string | null {
-  if (!isPathInsideResolved(store.root, vault, process.platform)) return null;
+  if (!storeLiesIn(store, vault)) return null;
   const ids = migratedVaultIds(settings ?? sharedSettings(store));
   const [only] = ids;
   return ids.size === 1 ? only! : null;

@@ -59,7 +59,11 @@ import {
 } from "../state/layout.ts";
 import { migrationDir, rawLines, RUN_RECORD_MODE, UNPARSEABLE_FILE } from "./journal.ts";
 import { legacyTreeRemovedRecords, type CutWait } from "./migration-records.ts";
-import { migratedVaultIds, recordedVaultId, sharedSettings } from "../store/switch-facts.ts";
+import { migratedVaultIds, sharedSettings, storeLiesIn } from "../store/switch-facts.ts";
+import { migratedMark } from "../store/lane-records.ts";
+import { forEachPartitionRecord } from "../store/state-digest.ts";
+import { stateDirsOf } from "../store/store-paths.ts";
+import { partitionDir, type StoreRecord } from "../store-engine/index.ts";
 import { sameVaultPath } from "../state/layout.ts";
 import type { StoreHandle } from "../store/store-open.ts";
 import type { SyncCopyKept } from "./sync-leftovers.ts";
@@ -118,28 +122,62 @@ function realPathOf(path: string): string {
 }
 
 /**
+ * The ids of the vaults the migrations into `store` were of, each with the
+ * devices that name it: what a cohort or a completion says, and only where
+ * the settings say nothing (they have not arrived), what the marks of the
+ * imported records say. `fromMarks` tells the two apart.
+ */
+export function storeVaultIds(
+  store: StoreHandle,
+  settings: ReadonlyArray<StoreRecord> = sharedSettings(store),
+): { readonly ids: ReadonlyMap<string, ReadonlySet<string>>; readonly fromMarks: boolean } {
+  const ids = new Map<string, Set<string>>();
+  const add = (id: string, device: string): void => {
+    const devices = ids.get(id) ?? new Set<string>();
+    ids.set(id, devices.add(device));
+  };
+  for (const r of settings) for (const id of migratedVaultIds([r])) add(id, r.device);
+  if (ids.size > 0) return { ids, fromMarks: false };
+  for (const partition of store.partitions) {
+    forEachPartitionRecord(
+      partitionDir(store.root, partition),
+      { dirs: stateDirsOf(store), onUnreadable: () => {} },
+      {
+        record: (_shard, record) => {
+          const id = migratedMark(record)?.vault?.vault_id;
+          if (typeof id === "string") add(id, record.device);
+        },
+      },
+    );
+  }
+  return { ids, fromMarks: ids.size > 0 };
+}
+
+/**
  * The id of `vault`, by the one rule every import, record and check of the
- * migration asks: its identity marker; without one, the id this machine's
- * migration backup recorded of the vault at this path; without that, the
- * id a store lying in the vault tells (`recordedVaultId`), or the id the
- * vault's own legacy log leads to (`log-jsonl.ts`), when a migration on
- * record names it. Null when none of them knows. The marker leaves with the
- * legacy tree, and a tree that comes back without it is still the same
- * vault.
+ * migration and `o2b brain init` ask: its identity marker; without one, the
+ * id this machine's migration backup recorded of the vault at this path;
+ * without that, the one id a store lying in the vault names
+ * ({@link storeVaultIds}), wherever the vault lay before; or the id the
+ * vault's own legacy log leads to (`log-jsonl.ts`), when the store names it.
+ * Null when none of them knows, and when two ids leave it open. The marker
+ * leaves with the legacy tree, and a tree that comes back without it is
+ * still the same vault.
  */
 export function knownVaultId(vault: string, store: StoreHandle): string | null {
   const marked = readVaultIdentity(vault)?.vault_id;
   if (marked !== undefined) return marked;
   const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
   if (own !== null && own.vault_id !== null && sameVaultPath(own.path, vault)) return own.vault_id;
-  const elsewhere = migratedElsewhere(own, vault);
-  const settings = sharedSettings(store);
-  const recorded = recordedVaultId(store, vault, settings);
-  if (recorded !== null && recorded !== elsewhere) return recorded;
-  const named = migratedVaultIds(settings);
-  const seed = named.size === 0 ? null : legacyLogSeed(vault);
+  const { ids } = storeVaultIds(store);
+  if (ids.size === 0) return null;
+  const [only] = ids.keys();
+  if (ids.size === 1 && storeLiesIn(store, vault)) return only!;
+  const seed = legacyLogSeed(vault);
   const seeded = seed === null ? null : vaultIdFromSeed(seed);
-  return seeded !== null && seeded !== elsewhere && named.has(seeded) ? seeded : null;
+  return seeded !== null && seeded !== migratedElsewhere(own, vault) && ids.has(seeded)
+    ? seeded
+    : null;
 }
 
 /**
@@ -169,24 +207,18 @@ export function markerWait(vault: string, store: StoreHandle): CutWait | null {
   const own = readMigrationBackup(migrationDir(store))?.vault ?? null;
   if (own !== null && own.vault_id !== null && sameVaultPath(own.path, vault)) return null;
   const elsewhere = migratedElsewhere(own, vault);
-  const settings = sharedSettings(store);
-  const ids = new Set<string>();
-  const devices = new Set<string>();
-  for (const r of settings) {
-    for (const id of migratedVaultIds([r])) {
-      if (id === elsewhere) continue;
-      ids.add(id);
-      devices.add(r.device);
-    }
-  }
-  if (ids.size === 0) return null;
+  const named = storeVaultIds(store);
+  const ids = [...named.ids.keys()].filter((id) => id !== elsewhere);
+  if (ids.length === 0) return null;
+  const devices = new Set(ids.flatMap((id) => [...named.ids.get(id)!]));
   const removed = new Set(legacyTreeRemovedRecords(store).map((r) => r.body["vault_id"]));
   return {
     missing: [],
     skipped: [],
     firstMachines: [...devices].toSorted(),
     marker: true,
-    ...([...ids].every((id) => removed.has(id)) ? { markerLeft: true } : {}),
+    ...(named.fromMarks ? { fromMarks: true } : {}),
+    ...(ids.every((id) => removed.has(id)) ? { markerLeft: true } : {}),
     ...(knownVaultId(vault, store) !== null ? { markerKnown: true } : {}),
   };
 }

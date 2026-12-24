@@ -11083,8 +11083,11 @@ function migratedVaultIds(settings) {
   }
   return out;
 }
+function storeLiesIn(store, vault) {
+  return isPathInsideResolved(store.root, vault, process.platform);
+}
 function recordedVaultId(store, vault, settings) {
-  if (!isPathInsideResolved(store.root, vault, process.platform))
+  if (!storeLiesIn(store, vault))
     return null;
   const ids = migratedVaultIds(settings ?? sharedSettings(store));
   const [only] = ids;

@@ -18,12 +18,14 @@ import {
 import { join } from "node:path";
 
 import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
+import { STORE_VAULT_DIR } from "../../../src/core/fs/index.ts";
 import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
 import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
 import { recordFreshInstallSwitch } from "../../../src/core/store/fresh-switch.ts";
 import { acquireProcessLock } from "../../../src/core/store/process-lock.ts";
 import { readPartition } from "../../../src/core/store/state-digest.ts";
+import { initStore } from "../../../src/core/store/store-init.ts";
 import { openStore } from "../../../src/core/store/store-open.ts";
 import { storesStateDir } from "../../../src/core/store/store-paths.ts";
 import { MCPServer } from "../../../src/mcp/index.ts";
@@ -238,7 +240,12 @@ describe("a vault whose marker is gone, and the commands that name the way", () 
     expect(waiting.returncode).toBe(1);
     expect(waiting.stdout).toContain("run `o2b brain init`");
 
-    expect((await o2b("brain", "init")).returncode).toBe(0);
+    const init = await o2b("brain", "init");
+    expect(init.returncode).toBe(0);
+    // It says which id it took, and from where: the store may be another vault's.
+    expect(init.stdout).toContain(
+      `vault id: ${vaultId}, taken from the brain store at ${b.root()}`,
+    );
 
     expect(readVaultIdentity(b.vault)!.vault_id).toBe(vaultId);
     expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
@@ -291,6 +298,77 @@ describe("a vault whose marker is gone, and the commands that name the way", () 
       "If it does not end by itself, run `o2b brain migrate-store`.",
     );
   });
+});
+
+describe("a wait that sync does not end", () => {
+  test("another vault on a switched machine: brain init gives it the marker it waits for", async () => {
+    treeLeaves();
+    const outside = join(fleet.parent, "outside-store");
+    cpSync(a.vaultStore, outside, { recursive: true });
+    b.use();
+    process.env[STORE_ROOT_ENV] = outside;
+    const configPath = defaultConfigPath();
+    expect(recordFreshInstallSwitch({ vault: b.vault, configPath })).toBe("recorded");
+    mkdirSync(join(b.vault, "Brain", "log"), { recursive: true });
+    writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+    const before = importedItems(b);
+
+    const waiting = await o2b("brain", "migrate-store");
+    expect(waiting.returncode).toBe(1);
+    expect(waiting.stdout).toContain("give it its own marker with `o2b brain init`");
+    const init = await o2b("brain", "init");
+    expect(init.returncode).toBe(0);
+    expect(init.stdout).toContain("created: Brain/vault-id.json");
+    expect(init.stdout).not.toContain("taken from");
+
+    expect(readVaultIdentity(b.vault)!.vault_id).not.toBe(vaultId);
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(importedItems(b)).toEqual([...before, `${OWN_LOG}#1`].toSorted());
+  });
+
+  test("two stores that never sync: the wait says what is here, and both ways out", async () => {
+    // Only the vault travels: its log names the migration of dev-a.
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith(STORE_VAULT_DIR) });
+    b.use();
+    process.env[STORE_ROOT_ENV] = join(fleet.parent, "own-store");
+    initStore({ root: b.root() });
+
+    const waiting = await o2b("brain", "migrate-store");
+    expect(waiting.returncode).toBe(1);
+    expect(waiting.stdout).toContain("the store here holds no record of it");
+    expect(waiting.stdout).not.toContain("is on record");
+    expect(waiting.stdout).toContain("o2b store move-into-vault");
+    expect(waiting.stdout).toContain("o2b store device retire <device-id> --force");
+
+    const retired = await runCli(["store", "device", "retire", "dev-a", "--force"], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: defaultConfigPath() },
+    });
+    expect(retired.returncode).toBe(0);
+    expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+    expect(new Set(importedItems(b)).size).toBeGreaterThan(0);
+  });
+
+  test("files of the first machine that never come: nothing is lost meanwhile", async () => {
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => /\/(log|events)\/.*\.jsonl$/u.test(rel) && !rel.startsWith("Brain/"),
+    });
+    b.use();
+    const waiting = await o2b("brain", "migrate-store");
+    expect(waiting.returncode).toBe(1);
+    expect(waiting.stdout).toContain("Nothing is lost while it waits");
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+  });
+});
+
+test("the files a machine still works on are not called a tree nothing reads", async () => {
+  treeLeaves();
+  arrive((brain) => cpSync(oldTree, brain, { recursive: true }));
+  const doctor = (await o2b("brain", "doctor")).stdout;
+  expect(doctor).toContain("migration-available");
+  expect(doctor).not.toContain("legacy-tree-reappeared");
+
+  expect((await o2b("brain", "migrate-store")).returncode).toBe(0);
+  expect((await o2b("brain", "doctor")).stdout).toContain("legacy-tree-reappeared");
 });
 
 test("two runs that connect the machine at once leave one switch record", async () => {

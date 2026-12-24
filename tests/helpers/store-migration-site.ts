@@ -16,7 +16,7 @@ const { idForMissingMarker } = await openStoreMigration().marker();
 /** What `o2b brain init` hands the bootstrap for a vault without its identity marker. */
 export const markerOperation = (
   configPath?: string,
-): { idForMissingMarker: (vault: string) => string | null } => ({
+): { idForMissingMarker: (vault: string) => ReturnType<typeof idForMissingMarker> } => ({
   idForMissingMarker: (vault) => idForMissingMarker(vault, migrationSite(configPath)),
 });
 

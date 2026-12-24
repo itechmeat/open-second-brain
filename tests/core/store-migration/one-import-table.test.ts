@@ -21,10 +21,14 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { writeVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
+import { retireDevice } from "../../../src/core/store/device-roster.ts";
+import { openStore } from "../../../src/core/store/store-open.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
 import {
+  completed,
   itemsTwice,
   makeOneImport,
+  MOVED_STATES,
   nameOf,
   ROUTES,
   STATES,
@@ -39,16 +43,30 @@ const RUNS = STATES.flatMap((state) =>
   Object.keys(ROUTES[state.machine]).map((route) => ({ state, route })),
 );
 
+const MOVED_RUNS = MOVED_STATES.flatMap((state) =>
+  Object.keys(ROUTES["store machine"]).map((route) => ({ state, route })),
+);
+
+/** A first machine that is gone before its completion came, and a tree to migrate here. */
+const RETIRED = STATES.filter(
+  (s) =>
+    completed(s.history) !== s.history &&
+    s.imports === "imports here" &&
+    s.machine === "file machine" &&
+    s.tree.startsWith("tree"),
+);
+
 let world: OneImport;
 beforeAll(async () => {
-  world = await makeOneImport(RUNS.length + 1);
+  world = await makeOneImport(RUNS.length + MOVED_RUNS.length + RETIRED.length + 1);
 });
 afterEach(() => world.rest());
 afterAll(() => world.cleanup());
 
 const hasFiles = (s: State): boolean => s.tree.startsWith("tree");
-/** Whether the vault's id is known: by its marker, or by the store that lies in it. */
-const isKnown = (s: State): boolean => s.tree === "tree with marker" || s.place === "store inside";
+/** Whether the vault's id is known: by its marker, or by the store that lies in it and names one. */
+const isKnown = (s: State): boolean =>
+  s.tree === "tree with marker" || (s.place === "store inside" && s.history !== "two vaults");
 
 /** What `route` answers in `s`; `whole` when all of the first machine's store is here. */
 function expected(s: State, route: string, whole: boolean): Answer {
@@ -65,9 +83,9 @@ function expected(s: State, route: string, whole: boolean): Answer {
   }
   if (route === "brain init, then command") {
     const showsRecords =
-      s.imports === "imports here" || s.history === "done" || s.history === "tree removed";
+      s.imports === "imports here" || !["unfinished", "rolled back"].includes(s.history);
     if (s.tree === "no tree" && showsRecords) return "refuses";
-    if (hasFiles(s) && !isKnown(s)) return "refuses";
+    if ((hasFiles(s) || s.place === "store inside") && !isKnown(s)) return "refuses";
     return whenWhole;
   }
   if (s.tree === "tree with marker") return whenWhole;
@@ -85,7 +103,7 @@ function expected(s: State, route: string, whole: boolean): Answer {
 /** `s` once the rest of the first machine's store is here, and `brain init` made its folder. */
 const afterwards = (s: State): State => ({
   ...s,
-  history: s.history === "unfinished" ? "done" : s.history,
+  history: completed(s.history),
   tree: s.tree === "no tree" && s.machine === "file machine" ? "empty tree" : s.tree,
 });
 
@@ -116,7 +134,7 @@ describe("every state of a second machine", () => {
       }
 
       got[nameOf(state)] = { first, second, twice: [afterFirst, afterSecond, afterReturn] };
-      const whole = state.imports === "imports here" && state.history !== "unfinished";
+      const whole = state.imports === "imports here" && completed(state.history) === state.history;
       const answer = expected(state, route, whole);
       want[nameOf(state)] = {
         first: answer,
@@ -128,6 +146,41 @@ describe("every state of a second machine", () => {
               : expected(afterwards(state), route, true),
         twice: [0, 0, 0],
       };
+    }
+    expect(got).toEqual(want);
+  });
+
+  test("a vault this machine migrated and moved to a new path", async () => {
+    const got: Record<string, unknown> = {};
+    const want: Record<string, unknown> = {};
+    for (const { state, route } of MOVED_RUNS) {
+      const machine = await world.layMoved(state);
+      const go = () => ROUTES["store machine"][route]!(machine);
+      const first = [await go(), itemsTwice(machine).length];
+      if (!state.tree.startsWith("tree")) world.bringTreeBack(machine);
+      const second = [await go(), itemsTwice(machine).length];
+      const name = [state.oldPath, state.tree, route].join(", ");
+      got[name] = { first, second };
+      want[name] = { first: ["imports", 0], second: ["imports", 0] };
+    }
+    expect(got).toEqual(want);
+  });
+
+  test("a first machine that is retired before its completion came", async () => {
+    const got: Record<string, unknown> = {};
+    const want: Record<string, unknown> = {};
+    for (const state of RETIRED) {
+      const machine = world.lay(state);
+      const go = () => ROUTES["file machine"]["command"]!(machine);
+      const before = await go();
+      retireDevice(openStore({ root: machine.root(), device: machine.name }), {
+        device: "dev-a",
+        agent: "t",
+        vault: machine.vault,
+      });
+      const after = await go();
+      got[nameOf(state)] = [before, after, itemsTwice(machine).length];
+      want[nameOf(state)] = ["waits", isKnown(state) ? "imports" : "waits", 0];
     }
     expect(got).toEqual(want);
   });

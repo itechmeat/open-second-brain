@@ -2335,11 +2335,26 @@ and doctor say which one it is and what to run:
 
 - **The first migration did not finish.** Its records are here and its
   `migration-done` is not. Finish it on the machine that began it. If that
-  machine is gone for good, run `o2b store device retire <device-id>`, then
+  machine will never sync again, run `o2b store device retire <device-id>`,
+  then run the migration again. Retire no other machine: what it imported
+  and has not arrived is imported again here, and is in the store twice if
+  it arrives after all.
+- **The first migration finished, and some of its files never come.** The
+  command names them. Nothing is lost while it waits: a machine that has not
+  migrated keeps working on its files.
+- **The other machine has a store of its own.** The log of the vault names
+  its migration, and the store here holds no record of it. If that store
+  lies outside the vault, sync never brings it. Move it into the vault there
+  with `o2b store move-into-vault` (with `store_root` set there, remove the
+  setting and move the folder to `.open-second-brain-store` in the vault
+  yourself), let sync bring it, and set `store_root` on this machine to that
+  folder of the vault. To keep a store of its own here, without the records
+  of that machine, run `o2b store device retire <device-id> --force`. Then
   run the migration again.
 - **The vault has no identity marker** (`Brain/vault-id.json`). The marker
   tells which imported records belong to this vault, so nothing is imported
-  without it. When the store lies in the vault, the store tells the id. If
+  without it. When the store lies in the vault, the store tells the id, by
+  its migration records or, before those arrive, by the imported records. If
   the first machine moved its `Brain/` folder out, `o2b brain
   migrate-store` goes on with that id; if somebody deleted the folder, run
   `o2b brain init` first, which writes the marker again with the same id.
@@ -2349,7 +2364,13 @@ and doctor say which one it is and what to run:
   the vault. The first machine also keeps a copy in its state folder, at
   `stores/<store-id>/migration/backup/files/Brain/vault-id.json`. `o2b
   brain init` refuses there while the store holds the log of this vault, or
-  while the store has not arrived in full.
+  while the store has not arrived in full. If it is another vault, `o2b
+  brain init` gives it a marker of its own, also on a machine that already
+  works in the store.
+
+`o2b brain init` prints the id it took and where it found it. When that is
+not the vault you mean, a store of another vault lies in this one: move that
+store out of the vault and remove the marker before you migrate.
 
 The same rule holds on a machine that already works in the store: when an
 old `Brain/` folder comes back without its marker, its lines are imported
@@ -2549,8 +2570,8 @@ o2b brain settings set migration.silent_device_days 30
 A change of the threshold takes effect on a machine once the setting has
 synced to it, and the removal report prints the threshold it used.
 
-Retire a machine that is gone for good before its silence counts, from any
-other machine (never from the machine itself, which is refused). Retiring
+Retire a machine that will never sync again before its silence counts, from
+any other machine (never from the machine itself, which is refused). Retiring
 writes one record in the shared settings that takes the machine off the
 digest roster (`store-digest-silent` stops naming it) and out of the
 devices the removal waits for:

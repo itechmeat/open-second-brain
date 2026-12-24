@@ -259,7 +259,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     if (wait.skipped.length > 0) {
       lines.push(`partitions this machine does not hold, skipped: ${wait.skipped.join(", ")}`);
     }
-    lines.push("Run the migration again once sync delivers them, or pass --wait <seconds>.");
+    lines.push(outcome.advice, "`--wait <seconds>` keeps looking for them.");
     return lines.join("\n") + "\n";
   }
   const lines = [
