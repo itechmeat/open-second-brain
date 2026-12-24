@@ -29,6 +29,7 @@ import {
 import { SHARED_SESSION_ONLY_ENV } from "../../src/core/runtime/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
 import {
@@ -41,6 +42,7 @@ import {
 
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
+const PLANTED_KEY = fakeCredential("planted", "-key");
 const temp = tempDirs();
 const version = OPEN_SECOND_BRAIN_VERSION;
 
@@ -685,13 +687,13 @@ for (const platform of PLATFORMS) {
     test("a shared key in the environment is refused by name, not carried", async () => {
       machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
         version,
-        env: { OPEN_SECOND_BRAIN_MCP_API_KEY: "planted-key" },
+        env: { OPEN_SECOND_BRAIN_MCP_API_KEY: PLANTED_KEY },
       });
       const text = await refusal("start");
       expect(text).toContain("OPEN_SECOND_BRAIN_MCP_API_KEY");
       expect(text).toContain("o2b mcp token mint");
-      expect(text).not.toContain("planted-key");
-      expect(machine.handedOut()).not.toContain("planted-key");
+      expect(text).not.toContain(PLANTED_KEY);
+      expect(machine.handedOut()).not.toContain(PLANTED_KEY);
       expect(machine.manager.starts).toEqual([]);
     });
 

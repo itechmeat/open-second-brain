@@ -643,6 +643,11 @@ export function readDeviceId(configPath?: string | null): string | null {
   return deviceIdFrom(data, undefined, process.platform);
 }
 
+/** Whether the caller switched the device id off: its env override is the empty string. */
+export function deviceIdOptedOut(): boolean {
+  return callerEnv()[DEVICE_ID_ENV] === "";
+}
+
 export function resolveDeviceId(configPath?: string): string {
   // Env override: a valid id wins outright; the empty string opts out
   // of sharding (legacy single-file log pair). The test preload pins

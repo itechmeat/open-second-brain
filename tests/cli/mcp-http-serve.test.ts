@@ -26,6 +26,7 @@ import { cmdMcpHttp, type McpHttpHost } from "../../src/cli/mcp-http.ts";
 import type { NetworkServerRecord } from "../../src/core/serving/index.ts";
 import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { fakeCredential } from "../helpers/fake-credentials.ts";
 import { IS_WINDOWS } from "../helpers/platform.ts";
 import { traceCliRoute } from "../helpers/route-load-trace.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -240,8 +241,8 @@ describe.skipIf(IS_WINDOWS)("a real background server", () => {
   test("what the manager's own environment holds makes it no shared process and no session's", async () => {
     const planted = {
       OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
-      OPEN_SECOND_BRAIN_MCP_API_KEY: "planted-key",
-      OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: "planted-phrase",
+      OPEN_SECOND_BRAIN_MCP_API_KEY: fakeCredential("planted", "-key"),
+      OPEN_SECOND_BRAIN_SECRETS_PASSPHRASE: fakeCredential("planted", "-phrase"),
       CLAUDE_CODE_SESSION_ID: "planted-session",
     };
     const { machine, host } = realMachine(planted);
@@ -278,7 +279,7 @@ describe.skipIf(IS_WINDOWS)("the launcher the service runs", () => {
     const other = temp("o2b-mcp-serve-other-");
     const ran = trapFolder(folder, {
       OPEN_SECOND_BRAIN_MCP_TOOL_PROFILE: "no-such-profile",
-      OPEN_SECOND_BRAIN_MCP_API_KEY: "from-the-folder",
+      OPEN_SECOND_BRAIN_MCP_API_KEY: fakeCredential("from-the", "-folder"),
       OPEN_SECOND_BRAIN_CONFIG: join(other, "config.yaml"),
     });
     const { machine, host, child } = realMachine({}, ["bash", join(ROOT, "scripts/o2b")]);
