@@ -18,7 +18,7 @@
 import type { PackStampReads, SearchConfigOperations } from "../search/index.ts";
 import { isDreamSessionTranscript } from "./sessions/dream-transcript.ts";
 import { existsSync } from "node:fs";
-import { recordOriginOf } from "./record-origin.ts";
+import { eventOriginFields, recordOriginOf, writerOrigin } from "./record-origin.ts";
 import { basename, isAbsolute, join } from "node:path";
 
 import { delegatedAgentName } from "../paths/index.ts";
@@ -764,7 +764,7 @@ async function captureEvent(
 
   let logPath: string | undefined;
   if (mayWrite && !opts.dryRun) {
-    logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters);
+    logPath = appendLifecycleLog(vault, normalized, capturingAgent, now, counters, opts.env);
     // Dedup observability (Unit F): persist the exact-hash drop counts
     // this event produced, keyed by the session being re-ingested.
     // Signals and facts are one count - both are items this event tried
@@ -1205,6 +1205,7 @@ function appendLifecycleLog(
   agent: string,
   now: Date,
   counters: MutableCounters,
+  env: CaptureSessionLifecycleOptions["env"],
 ): string {
   return appendLogEvent(
     vault,
@@ -1215,6 +1216,9 @@ function appendLifecycleLog(
         agent,
         event: payload.event,
         ...(payload.sessionId ? { session_id: payload.sessionId } : {}),
+        // Where the launcher names the session, its notes carry that stamp
+        // and not one of the host's id: the event carries it as well.
+        ...eventOriginFields(writerOrigin({ env })),
         signals_created: String(counters.signals_created),
         signals_deduped: String(counters.signals_deduped),
         tool_replays: String(counters.tool_replays),

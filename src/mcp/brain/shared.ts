@@ -4,7 +4,7 @@
  * view dispatcher used by brain_brief / brain_analytics.
  */
 
-import { recordOriginOf, type RecordOrigin } from "../../core/brain/record-origin.ts";
+import { recordOriginOf, writerOrigin, type RecordOrigin } from "../../core/brain/record-origin.ts";
 import { isAbsolute, relative, resolve } from "node:path";
 import { toPosix } from "../../core/path-safety.ts";
 import { resolveTimezone, defaultConfigPath, readDeviceId } from "../../core/config.ts";
@@ -378,7 +378,15 @@ export function vaultRelativeSafe(vault: string, target: string): string {
 export function contextRecordOrigin(ctx: ServerContext, session?: string | null): RecordOrigin {
   const workspaceDir =
     contextReach(ctx) === TRANSPORT_REACH.local ? (ctx.ruleScope?.workspaceDir ?? null) : null;
-  return recordOriginOf(workspaceDir, contextVault(ctx), session);
+  // A call that came over a transport or under a token is not the session's
+  // the host started this server for.
+  const ownSession = ctx.reach === TRANSPORT_REACH.local && ctx.requestIdentity === undefined;
+  return {
+    ...recordOriginOf(workspaceDir, contextVault(ctx), session),
+    ...(ownSession
+      ? writerOrigin({ env: callerEnv(), harness: ctx.ruleScope?.harness ?? null })
+      : {}),
+  };
 }
 
 /**

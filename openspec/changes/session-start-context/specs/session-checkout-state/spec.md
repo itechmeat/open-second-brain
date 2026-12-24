@@ -56,7 +56,7 @@ Where the block of a session start shows a digest or a handoff that records its 
 
 ### Requirement: A handoff names its session and its project
 
-`o2b brain handoff` SHALL store the session id the transcript names, not the name of its file. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one.
+`o2b brain handoff` SHALL store the session id the transcript names, not the name of its file. A handoff, and a digest written by a command or a tool that is given no project, SHALL carry the project of the folder it is written in, where there is one; a handoff made from a transcript that names the folder of its session SHALL carry the project of that folder.
 
 #### Scenario: A handoff written from a transcript file
 - **WHEN** a handoff is written from a transcript that names session `s-1`

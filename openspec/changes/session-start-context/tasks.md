@@ -34,8 +34,8 @@ For every behaviour the check comes first, is run and seen failing, and the code
 
 ## 6. The stamp of the writing session (design D5)
 
-- [ ] 6.1 Tests: a note, a decision and a lifecycle event with and without a named session, and from a child session.
-- [ ] 6.2 `writer_session` on the three events; the store golden and the tool schemas stay or are rebuilt.
+- [x] 6.1 Tests: a note, a decision and a lifecycle event with and without a named session, and from a child session.
+- [x] 6.2 `writer_session` on the three events; the store golden and the tool schemas stay or are rebuilt.
 
 ## 7. Bounded tails (design D5)
 

@@ -26,12 +26,19 @@
  * to the device, agent and day that wrote them, as every record without a
  * session does (`topics/candidates.ts`).
  *
- * Both fields are optional additions to bodies and frontmatter readers
+ * An event of the log also carries the stamp of its writing session
+ * (`writer_session`), from the variables a session stamp is resolved by
+ * (`session-stamp.ts`). It joins the events of one session for a session
+ * start that says what an interrupted one did, and is a field of its own
+ * because planning counts sessions by `session`.
+ *
+ * The fields are optional additions to bodies and frontmatter readers
  * already tolerate: a log event's `project` and `session` sit in its body,
  * a signal's in its frontmatter (FORMAT.md, `log-event` and `signal`).
  */
 
 import { projectKeyOf } from "./project-identity.ts";
+import { writerSessionKey } from "../text/index.ts";
 import { scopedRuleKey } from "../store/setting-grammar.ts";
 
 /** The project and session a candidate record was written in. */
@@ -40,6 +47,13 @@ export interface RecordOrigin {
   readonly project?: string;
   /** The host's session id, absent when the host gave none. */
   readonly session?: string;
+  /**
+   * The stamp of the session that wrote the record ({@link writerOrigin}),
+   * absent when the writer names none. Only an event of the log keeps it
+   * ({@link eventOriginFields}); planning, which counts `session`, does not
+   * read it.
+   */
+  readonly writerSession?: string;
 }
 
 /** The longest session id stamped; a longer one is not a host session id. */
@@ -95,4 +109,26 @@ export function originFields(origin: RecordOrigin | undefined): Record<string, s
     ...(origin.project !== undefined ? { project: origin.project } : {}),
     ...(origin.session !== undefined ? { session: origin.session } : {}),
   };
+}
+
+/** {@link originFields} for an event of the log, with the writing session's stamp. */
+export function eventOriginFields(origin: RecordOrigin | undefined): Record<string, string> {
+  return {
+    ...originFields(origin),
+    ...(origin?.writerSession !== undefined ? { writer_session: origin.writerSession } : {}),
+  };
+}
+
+/**
+ * The writing session of a {@link RecordOrigin}, from the writer's
+ * environment and host. None in a child session
+ * (`OPEN_SECOND_BRAIN_SESSION_ROLE=child`): its lines are its parent's work
+ * and no session somebody left.
+ */
+export function writerOrigin(
+  input: Parameters<typeof writerSessionKey>[0],
+): Pick<RecordOrigin, "writerSession"> {
+  if (input.env["OPEN_SECOND_BRAIN_SESSION_ROLE"] === "child") return {};
+  const stamp = writerSessionKey(input);
+  return stamp === null ? {} : { writerSession: stamp };
 }
