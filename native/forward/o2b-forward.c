@@ -926,7 +926,7 @@ static int reconnect(int losses) {
     if (s >= 0 && rc == 0) return s;
     g_replaying = 0;
     g_down.len = 0;
-    if (s < 0) return go_own("the shared server cannot be reached");
+    if (s < 0) return go_own(why);
     close(s);
     if (rc == HOST_GONE) return rc;
     if (rc != PEER_CLOSED) return go_own("the shared server does not answer the handshake");
@@ -1042,7 +1042,8 @@ static int copy_loop(int s) {
         g_down.len = 0;
         g_replaying = 0;
         if (g_own || !stdin_open) note_rest();
-        if (answer_pending(g_own ? LOST_OWN : LOST_SHARED) != 0) return 0;
+        /* With the input closed this loss is the end, whoever served the session. */
+        if (answer_pending(g_own || !stdin_open ? LOST_OWN : LOST_SHARED) != 0) return 0;
         if (!stdin_open) return 0; /* the session's end */
         if (g_own) {
           note("the server of this session's own ended; ending this session");

@@ -40,6 +40,9 @@ const { mkTemp, runDir, startSession } = forwarderHarness();
 /** What the forwarder says when a session goes over to a server of its own. */
 const OWN_SERVER_NOTE = "continuing with a server of this session's own";
 
+/** What a stand-in says when it refuses a session. */
+const REFUSAL = "this stand-in serves another installation";
+
 type Frame = Record<string, unknown>;
 
 /** One connection a stand-in took: its socket and the lines it read. */
@@ -51,10 +54,12 @@ interface Taken {
 /**
  * A stand-in for the shared process on `socket`: it welcomes every hello
  * and hands each later line to `onLine`; without one it answers requests.
+ * The connection number `refusedFrom` and those after it are refused.
  */
 async function standIn(
   socket: string,
   onLine: (taken: Taken, frame: Frame, nth: number) => void = reply,
+  refusedFrom = Number.POSITIVE_INFINITY,
 ): Promise<{ readonly taken: Taken[]; close(): Promise<void> }> {
   mkdirSync(dirname(socket), { recursive: true, mode: 0o700 });
   chmodSync(dirname(socket), 0o700);
@@ -71,7 +76,9 @@ async function standIn(
       for (const line of whole) {
         entry.lines.push(line);
         const frame = JSON.parse(line) as Frame;
-        if (frame["o2b_hello"] === 1) conn.write('{"o2b_welcome":1}\n');
+        if (frame["o2b_hello"] === 1 && nth >= refusedFrom) {
+          conn.end(`${JSON.stringify({ o2b_refused: "launch", message: REFUSAL })}\n`);
+        } else if (frame["o2b_hello"] === 1) conn.write('{"o2b_welcome":1}\n');
         else onLine(entry, frame, nth);
       }
     });
@@ -284,6 +291,57 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
     { timeout: 60_000 },
   );
 
+  test(
+    "a shared process that refuses the session after a loss: the move to a server of its own names the refusal",
+    async () => {
+      const { env } = runDir();
+      const fake = await standIn(socketOf(env), reply, 2);
+      try {
+        const session = startSession(env);
+        session.send(INIT);
+        await session.answer(1);
+        session.send(INITED);
+        fake.taken[0]!.conn.destroy();
+        expect(await toolCount(session, 3)).toBeGreaterThan(0);
+        expect(await session.end()).toBe(0);
+        const said = await session.stderr();
+        expect(told(said)).toBe(1);
+        expect(said).toContain(REFUSAL);
+      } finally {
+        await fake.close();
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "a call in flight when the host closes its input gets an error that says the session ends",
+    async () => {
+      const { env } = runDir();
+      const fake = await standIn(socketOf(env), (taken, frame) => {
+        if (frame["id"] !== "held") reply(taken, frame);
+      });
+      try {
+        const session = startSession(env);
+        session.send(INIT);
+        await session.answer(1);
+        session.send(INITED);
+        session.send(call("held"));
+        const holds = () => fake.taken[0]!.lines.at(-1)?.includes("held") === true;
+        expect(await waitFor(holds, 10_000)).toBe(true);
+        const ended = session.end();
+        fake.taken[0]!.conn.destroy();
+        const error = (await session.answer("held"))["error"] as Frame;
+        expect(String(error["message"])).toContain("the session ends");
+        expect(String(error["message"])).not.toContain("the session continues");
+        expect(await ended).toBe(0);
+      } finally {
+        await fake.close();
+      }
+    },
+    { timeout: 60_000 },
+  );
+
   // The forwarder waits 30 seconds for the answer to the replayed handshake.
   test(
     "a shared process that welcomes the session and stays silent: a server of its own answers the next call",
@@ -346,8 +404,12 @@ describe.skipIf(!canRun)("a session outlives a failing shared process", () => {
       try {
         const session = startSession(env);
         await loseFourTimes(session, fake.taken);
+        // The server of its own is there before the input closes, and gone after.
+        let own: number[] = [];
+        const started = () => (own = childrenOf(session.pid)).length === 1;
+        expect(await waitFor(started, 10_000)).toBe(true);
         expect(await session.end()).toBe(0);
-        expect(childrenOf(session.pid)).toEqual([]);
+        expect(await waitFor(() => !alive(own[0]!), 5000)).toBe(true);
         expectCleanFrames(session);
       } finally {
         await fake.close();
