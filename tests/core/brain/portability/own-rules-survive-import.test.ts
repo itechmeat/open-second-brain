@@ -1,0 +1,477 @@
+/**
+ * An import nobody vouches for never takes a confirmed rule of this brain
+ * away (`noUntrustedReplace` in `rules/preference-txn.ts`): the owner's
+ * status, pin, words and rejection stay, in the files of a vault and in a
+ * store. The way back is `--trusted-restore`, which holds over what the
+ * owner recorded before. Beside it, on the store: the deadline a reset rule
+ * is given is the one a dream pass reads, a pass with nothing to do writes
+ * nothing, and the rules earlier releases left unreadable read again.
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+
+import { defaultConfigPath } from "../../../../src/core/config.ts";
+import { openPortability } from "../../../../src/core/brain/portability/index.ts";
+import { preferencePath, retiredPath } from "../../../../src/core/brain/paths.ts";
+import type { BrainRetiredReason } from "../../../../src/core/brain/types.ts";
+import { openRules } from "../../../../src/core/rules/index.ts";
+import { processDirsEnv, restrictToOwner } from "../../../../src/core/runtime/index.ts";
+import { appendRecords, type AppendInput } from "../../../../src/core/store/appender.ts";
+import type { Authority } from "../../../../src/core/store/constants.ts";
+import { foldPreferences } from "../../../../src/core/store/fold-preferences.ts";
+import { DEVICE_SWITCHED_KIND } from "../../../../src/core/store/store-only.ts";
+import { readPartition } from "../../../../src/core/store/state-digest.ts";
+import { partitionDir } from "../../../../src/core/store-engine/index.ts";
+import { openStore } from "../../../../src/core/store/store-open.ts";
+import { FEEDBACK_TOOLS } from "../../../../src/mcp/brain/feedback-tools.ts";
+import { dream } from "../../../helpers/dream.ts";
+import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
+import { testRulePolicy } from "../../../helpers/rule-policy.ts";
+import { makeStoreEnv, type StoreEnv } from "../../store/fixtures/store-env.ts";
+
+const {
+  appendApplyEvidence,
+  loadPreference,
+  moveToRetired,
+  parseRetired,
+  parseRetiredMeta,
+  storePreferenceMeta,
+  writePreference,
+} = await openRules().groups("evidence", "preferences");
+const { exportBankBundleDetailed, importBankBundle } = await openPortability().groups(
+  "bank",
+  "bankImport",
+);
+
+const DAY = 86_400_000;
+const WORDS = "Prefer tea in the morning";
+
+let env: StoreEnv;
+afterEach(() => env.cleanup());
+
+const place = () => ({ configPath: defaultConfigPath(), platformDirsEnv: processDirsEnv() });
+const iso = (ms: number): string => `${new Date(ms).toISOString().slice(0, 19)}Z`;
+
+/** A brain of its own: the files of a vault, or a machine switched to the store. */
+function brain(kind: "files" | "store"): void {
+  env = makeStoreEnv("o2b-own-rules-", {
+    dualWrite: false,
+    ...(kind === "files" ? { partitions: [] } : {}),
+  });
+  if (kind === "files") return;
+  append({
+    partition: "shared",
+    stream: "settings",
+    kind: DEVICE_SWITCHED_KIND,
+    agent: "o2b",
+    body: { authority: "human", vault_id: null, device: "dev-a" },
+  });
+}
+
+function append(...records: AppendInput[]): void {
+  appendRecords(openStore({ root: env.storeRoot, device: "dev-a" }), records);
+}
+
+type RuleInput = Parameters<typeof writePreference>[1];
+
+/** Record a confirmed rule the way a command (`human`) or a tool server (`agent`) does. */
+function confirm(authority: Authority, over: Partial<RuleInput> = {}, now = Date.now()): void {
+  writePreference(
+    env.vault,
+    {
+      slug: "tea",
+      topic: "tea",
+      principle: WORDS,
+      created_at: iso(now),
+      unconfirmed_until: iso(now),
+      confirmed_at: iso(now),
+      status: "confirmed",
+      evidenced_by: ["[[sig-2026-05-01-tea]]"],
+      confidence_value: 0,
+      revision: 1,
+      ...over,
+    },
+    { policy: testRulePolicy, ...place(), authority },
+  );
+}
+
+function retire(authority: Authority, reason: BrainRetiredReason, now = new Date()): void {
+  moveToRetired(env.vault, preferencePath(env.vault, "tea"), reason, {
+    now,
+    retired_by: "[[log]]",
+    authority,
+  });
+}
+
+const bundleOf = () =>
+  exportBankBundleDetailed(env.vault, { policy: testPortabilityPolicy, includeReserved: true })
+    .bundle;
+const rowsOf = () => bundleOf().preferences;
+
+/** Import a bundle that carries `rows` and no pages. */
+function restore(rows: ReadonlyArray<unknown>, trustedRestore = false) {
+  const { configPath, platformDirsEnv } = place();
+  return importBankBundle(
+    env.vault,
+    { schema: bundleOf().schema, preferences: rows },
+    { policy: testPortabilityPolicy, platformDirsEnv, trustedRestore },
+    configPath,
+  ).preferences;
+}
+
+const rule = () => loadPreference(env.vault, "tea", { configPath: defaultConfigPath() });
+
+/** Every stored record that is about the rule. */
+const recordsOfRule = () =>
+  (["shared", "private"] as const).flatMap((partition) =>
+    readPartition(partitionDir(env.storeRoot, partition)).flatMap((shard) =>
+      shard.records.filter((r) => r.body["preference"] === "pref-tea"),
+    ),
+  );
+
+const retiredRule = () => {
+  const page = storePreferenceMeta("tea");
+  return page === null || !page.retired
+    ? null
+    : parseRetiredMeta(page.meta, retiredPath(env.vault, "tea"));
+};
+
+describe.each(["files", "store"] as const)("an import into a brain of %s", (kind) => {
+  test.each(["human", "agent"] as const)(
+    "keeps a rule recorded at %s authority as it is when the words are the same",
+    (authority) => {
+      brain(kind);
+      confirm(authority, { pinned: true, applied_count: 3, last_evidence_at: iso(Date.now()) });
+      const rows = rowsOf();
+      const before = rule();
+      const records = kind === "store" ? recordsOfRule().length : 0;
+
+      const result = restore(rows);
+
+      expect(result.kept).toEqual(["pref-tea"]);
+      expect(result.restored).toEqual([]);
+      expect(result.failed).toEqual([]);
+      expect(result.demotedToUnconfirmed).toEqual([]);
+      expect(rule()).toEqual(before);
+      expect(rule()).toMatchObject({ status: "confirmed", pinned: true });
+      if (kind === "store") expect(recordsOfRule().length).toBe(records);
+    },
+  );
+
+  test("keeps a rule the tool server recorded, with the evidence it has here", async () => {
+    brain(kind);
+    const feedback = FEEDBACK_TOOLS.find((t) => t.name === "brain_feedback")!.handler;
+    await feedback(
+      {
+        protectToOwner: restrictToOwner,
+        vault: env.vault,
+        configPath: env.configPath,
+        repoRoot: null,
+      },
+      { topic: "tea", signal: "positive", principle: WORDS, force_confirmed: true },
+    );
+    const rows = rowsOf();
+    appendApplyEvidence(
+      env.vault,
+      { pref_id: "tea", artifact: "Daily/one.md", result: "applied", agent: "claude" },
+      { platformDirsEnv: processDirsEnv(), now: new Date(Date.now() + 2000) },
+    );
+    const before = rule();
+
+    expect(restore(rows).kept).toEqual(["pref-tea"]);
+    expect(rule()).toEqual(before);
+    dream(env.vault, { now: new Date(Date.now() + DAY) });
+    expect(rule()).toMatchObject({ status: "confirmed", applied_count: 1 });
+  });
+
+  test("keeps it also from a bundle whose revision is older", () => {
+    brain(kind);
+    confirm("human", { revision: 4 });
+    const result = restore(rowsOf().map((row) => ({ ...row, revision: 2 })));
+    expect(result.kept).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed", revision: 4 });
+  });
+
+  test.each(["confirmed", "quarantine"] as const)(
+    "refuses other words for a rule held as %s, and names the way out, which works",
+    (status) => {
+      brain(kind);
+      confirm("human", { status });
+      const before = rule();
+      const rows = rowsOf().map((row) => ({
+        ...row,
+        principle: "Prefer coffee",
+        pinned: true,
+        revision: 5,
+      }));
+
+      const refused = restore(rows);
+      expect(refused.failed.map((f) => [f.id, f.reason])).toEqual([["pref-tea", "rule_held"]]);
+      expect(refused.failed[0]!.detail).toContain("--trusted-restore");
+      expect(refused.kept).toEqual([]);
+      expect(rule()).toEqual(before);
+
+      const vouched = restore(rows, true);
+      expect(vouched.restored).toEqual(["pref-tea"]);
+      expect(rule()).toMatchObject({ status, principle: "Prefer coffee", pinned: true });
+    },
+  );
+
+  test("promises no way out where a trusted restore is refused too", () => {
+    brain(kind);
+    confirm("human");
+    const rows = rowsOf().map((row) => ({ ...row, principle: "Prefer coffee" }));
+    for (const trusted of [false, true]) {
+      const { failed } = restore(rows, trusted);
+      expect(failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
+      expect(failed[0]!.detail).not.toContain("--trusted-restore");
+    }
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+  });
+
+  test("leaves a rule the owner rejected retired, and a trusted restore brings it back", () => {
+    brain(kind);
+    confirm("human", { pinned: true });
+    const rows = rowsOf();
+    retire("human", "user-rejected");
+
+    const refused = restore(rows);
+    expect(refused.failed.map((f) => [f.id, f.reason])).toEqual([["pref-tea", "rule_rejected"]]);
+    expect(refused.failed[0]!.detail).toContain("--trusted-restore");
+    expect(refused.restored).toEqual([]);
+    expect(rule()).toBeNull();
+
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "confirmed", pinned: true, principle: WORDS });
+  });
+
+  test("treats a rule it holds on trial, or that a pass retired, as before", () => {
+    brain(kind);
+    confirm("agent", { status: "unconfirmed", confirmed_at: null });
+    const rows = rowsOf();
+    expect(restore(rows).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "unconfirmed" });
+
+    retire("agent", "expired-unconfirmed");
+    expect(restore(rows).restored).toEqual(["pref-tea"]);
+    expect(rule()).toMatchObject({ status: "unconfirmed" });
+  });
+
+  test("names every carried row once", () => {
+    brain(kind);
+    confirm("human");
+    const [row] = rowsOf();
+    const result = restore([
+      row,
+      { ...row!, id: "pref-new" },
+      { ...row!, id: "pref-broken", principle: "" },
+    ]);
+    expect(result.kept).toEqual(["pref-tea"]);
+    expect(result.restored).toEqual(["pref-new"]);
+    expect(result.failed.map((f) => f.id)).toEqual(["pref-broken"]);
+    expect(result.carried).toBe(3);
+  });
+});
+
+test("in files, the last of several retirements decides whether the owner rejected the rule", () => {
+  brain("files");
+  confirm("human");
+  const rows = rowsOf();
+  retire("human", "user-rejected", new Date(Date.now() - 3 * DAY));
+  confirm("human");
+  moveToRetired(env.vault, preferencePath(env.vault, "tea"), "stale-no-evidence", {
+    now: new Date(),
+    retired_by: "[[log]]",
+    keepRetired: true,
+  });
+  expect(parseRetired(retiredPath(env.vault, "tea")).retired_reason).toBe("user-rejected");
+  expect(restore(rows).restored).toEqual(["pref-tea"]);
+});
+
+describe("in the store, a line the owner deleted from a rules page", () => {
+  test("is a rejection too, and the owner's new confirmation ends it", () => {
+    brain("store");
+    confirm("human");
+    const rows = rowsOf();
+    append(ruleSet("human", { status: "retired" }));
+    expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_rejected"]);
+    confirm("human");
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+  });
+
+  test.each(["shared", "private"] as const)(
+    "ends with a trusted restore of the old rule, on the pages too, with its history in %s",
+    (partition) => {
+      brain("store");
+      // Older than the deletion, and with a deadline the pages know already:
+      // only the cleared retirement says that it is over.
+      const then = Date.now() - 90 * DAY;
+      confirm("human", {}, then);
+      const rows = rowsOf();
+      append({ ...ruleSet("human", { unconfirmed_until: iso(then) }), partition });
+      append(ruleSet("human", { status: "retired" }));
+
+      expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+      expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+      const shared = readPartition(partitionDir(env.storeRoot, "shared")).flatMap((s) => s.records);
+      expect(foldPreferences(shared).preferences.get("pref-tea")!.fields["status"]).toBe(
+        "confirmed",
+      );
+    },
+  );
+});
+
+// ----- the store's own reading ----------------------------------------------
+
+function ruleSet(authority: Authority, fields: Record<string, unknown>): AppendInput {
+  return {
+    partition: "shared",
+    stream: "events",
+    kind: "preference-set",
+    agent: "claude",
+    body: { authority, preference: "pref-tea", fields },
+  };
+}
+
+/** What 2.6.4 wrote for `o2b brain feedback --force-confirmed`: two records. */
+function confirmedBy264(at: string, cleared: ReadonlyArray<string> = []): AppendInput[] {
+  const derived = new Set(["revision", "content_hash"]);
+  const nulls = (own: boolean) =>
+    Object.fromEntries(cleared.filter((n) => derived.has(n) !== own).map((n) => [n, null]));
+  return [
+    ruleSet("human", {
+      created_at: at,
+      unconfirmed_until: at,
+      tags: ["brain", "brain/preference", "brain/topic/tea"],
+      topic: "tea",
+      principle: WORDS,
+      pinned: false,
+      ...nulls(true),
+    }),
+    ruleSet("agent", {
+      confirmed_at: at,
+      status: "confirmed",
+      evidenced_by: ["[[sig-2026-05-01-tea]]"],
+      last_evidence_at: null,
+      confidence: "low",
+      confidence_value: 0,
+      ...nulls(false),
+    }),
+  ];
+}
+
+/** What 2.6.4 wrote for an import without `--trusted-restore`: the whole row, reset. */
+const resetBy264 = (created: string, until: string): AppendInput =>
+  ruleSet("agent", {
+    created_at: created,
+    unconfirmed_until: until,
+    confirmed_at: null,
+    tags: ["brain", "brain/preference", "brain/topic/tea"],
+    topic: "tea",
+    principle: WORDS,
+    status: "unconfirmed",
+    evidenced_by: ["[[sig-2026-05-01-tea]]"],
+    last_evidence_at: null,
+    confidence: "low",
+    confidence_value: 0,
+    pinned: false,
+    revision: 0,
+  });
+
+const retiredBy264 = (authority: Authority, at: string, reason: string): AppendInput =>
+  ruleSet(authority, {
+    topic: "tea",
+    principle: WORDS,
+    tags: ["brain", "brain/retired", "brain/topic/tea"],
+    pinned: false,
+    status: "retired",
+    retired_at: at,
+    retired_reason: reason,
+    retired_by: "[[log]]",
+  });
+
+const RETIRE_FIELDS = ["retired_at", "retired_reason", "retired_by"];
+
+describe("a store 2.6.4 wrote", () => {
+  test("a confirmed rule its import reset gets the trial it was given, and a pass with nothing to do writes nothing", () => {
+    brain("store");
+    const now = Date.now();
+    const until = iso(now + 13 * DAY);
+    append(...confirmedBy264(iso(now - 90 * DAY)), resetBy264(iso(now - 90 * DAY), until));
+    expect(rule()).toMatchObject({ status: "unconfirmed", unconfirmed_until: until });
+
+    dream(env.vault, { now: new Date(now) });
+    expect(rule()).toMatchObject({ status: "unconfirmed", unconfirmed_until: until });
+    const written = recordsOfRule().length;
+    dream(env.vault, { now: new Date(now + 60_000) });
+    expect(recordsOfRule().length).toBe(written);
+
+    dream(env.vault, { now: new Date(now + 14 * DAY) });
+    expect(retiredRule()).toMatchObject({ retired_reason: "expired-unconfirmed" });
+  });
+
+  test("a confirmed rule its import reset is promoted by evidence inside that trial", () => {
+    brain("store");
+    const now = Date.now();
+    append(
+      ...confirmedBy264(iso(now - 90 * DAY)),
+      resetBy264(iso(now - 90 * DAY), iso(now + 13 * DAY)),
+    );
+    appendApplyEvidence(
+      env.vault,
+      { pref_id: "tea", artifact: "Daily/one.md", result: "applied", agent: "claude" },
+      { platformDirsEnv: processDirsEnv(), now: new Date(now) },
+    );
+    dream(env.vault, { now: new Date(now + 60_000) });
+    expect(retiredRule()).toBeNull();
+    expect(rule()).toMatchObject({ status: "confirmed", applied_count: 1 });
+  });
+
+  test("a rule a pass retired and the owner recorded again reads, and a pass over it writes nothing twice", () => {
+    brain("store");
+    const now = Date.now();
+    const again = iso(now - DAY);
+    append(
+      ...confirmedBy264(iso(now - 90 * DAY)),
+      resetBy264(iso(now - 90 * DAY), iso(now - 2 * DAY)),
+      retiredBy264("agent", iso(now - 2 * DAY), "expired-unconfirmed"),
+      ...confirmedBy264(again, [...RETIRE_FIELDS, "revision"]),
+    );
+    expect(rule()).toMatchObject({ status: "confirmed", confirmed_at: again, revision: 0 });
+
+    dream(env.vault, { now: new Date(now) });
+    expect(rule()).toMatchObject({ status: "confirmed" });
+    const written = recordsOfRule().length;
+    dream(env.vault, { now: new Date(now + 60_000) });
+    expect(recordsOfRule().length).toBe(written);
+  });
+
+  test("a rule the owner rejected and confirmed again reads, exports and can be retired again", () => {
+    brain("store");
+    const now = Date.now();
+    append(
+      ...confirmedBy264(iso(now - 90 * DAY)),
+      retiredBy264("human", iso(now - 5 * DAY), "user-rejected"),
+      ...confirmedBy264(iso(now), [...RETIRE_FIELDS, "revision"]),
+    );
+    expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
+    expect(rowsOf().map((row) => row.status)).toEqual(["confirmed"]);
+
+    retire("agent", "stale-no-evidence");
+    expect(rule()).toBeNull();
+    expect(retiredRule()).toMatchObject({ retired_reason: "stale-no-evidence" });
+  });
+});
+
+test("a rule that went stale and is learned again is not held to its first deadline", () => {
+  brain("store");
+  const now = Date.now();
+  confirm("human", {}, now - 90 * DAY);
+  retire("agent", "stale-no-evidence");
+  const until = iso(now + 14 * DAY);
+  // What a pass writes for a topic its signals carry again.
+  confirm("agent", { status: "unconfirmed", confirmed_at: null, unconfirmed_until: until });
+  expect(rule()).toMatchObject({ status: "unconfirmed", unconfirmed_until: until });
+  dream(env.vault, { now: new Date(now + DAY) });
+  expect(rule()).toMatchObject({ status: "unconfirmed", unconfirmed_until: until });
+});

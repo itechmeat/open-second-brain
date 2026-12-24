@@ -166,6 +166,7 @@ async function productOperations(): Promise<BrainSdkOperations> {
     parsePreferenceMeta: rules.parsePreferenceMeta,
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
+    noUntrustedReplace: rules.noUntrustedReplace,
     writePreferenceTxn: rules.writePreferenceTxn,
     parseSignalPage: rules.parseSignalPage,
     loadVaultMap: rules.loadVaultMap,

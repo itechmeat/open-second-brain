@@ -27,7 +27,8 @@
  *      regardless of whether the write or an expectation threw.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { requirePlatformDirsEnv } from "../paths/index.ts";
 
@@ -37,8 +38,11 @@ import { computeContentHash } from "../integrity/index.ts";
 import { appendEditHistory, type EditHistoryEntry } from "./lifecycle/edit-history.ts";
 import { appendPrefAudit, type PrefAuditSink } from "./pref-audit.ts";
 import { PREF_AUDIT_OP } from "../brain/types.ts";
-import { preferencePathOf, validateSlug } from "../brain/paths.ts";
+import { preferencePathOf, retiredPathOf, validateSlug } from "../brain/paths.ts";
+import { preferenceRecordAuthority } from "../store/fold-preferences.ts";
+import { parseFrontmatter } from "../vault.ts";
 import {
+  isRetiredEntry,
   preferenceLockTarget,
   preferencesStoreOnly,
   storePreferenceEntry,
@@ -53,11 +57,16 @@ import {
   type WritePreferenceResult,
 } from "./preference.ts";
 import { acquireLockSync } from "../brain/sync-lockfile.ts";
-import { BRAIN_PREFERENCE_STATUS, type BrainPreference } from "../brain/types.ts";
+import {
+  BRAIN_PREFERENCE_STATUS,
+  BRAIN_RETIRED_REASON,
+  type BrainPreference,
+} from "../brain/types.ts";
 
 /**
- * Machine-friendly discriminants for the four collision modes covered
- * by the brain integrity suite. No human-language strings: the names
+ * Machine-friendly discriminants for the collision modes covered by the
+ * brain integrity suite (the first four) and for the answers of
+ * {@link noUntrustedReplace}. No human-language strings: the names
  * surface as `.kind` on {@link BrainCollisionError} and as event codes
  * in `Brain/log/`. Languages-of-output stay out of the rule itself.
  */
@@ -66,6 +75,12 @@ export const BRAIN_COLLISION_KIND = Object.freeze({
   unsafeShrink: "UnsafeShrink",
   sourceLock: "SourceLock",
   duplicateWrite: "DuplicateWrite",
+  /** The rule is held past its trial with the same words: nothing to write. */
+  ruleKept: "RuleKept",
+  /** The rule is held past its trial with other words. */
+  ruleHeld: "RuleHeld",
+  /** The owner rejected the rule. */
+  ruleRejected: "RuleRejected",
 } as const);
 
 export type BrainCollisionKind = (typeof BRAIN_COLLISION_KIND)[keyof typeof BRAIN_COLLISION_KIND];
@@ -420,6 +435,103 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
       );
     }
   };
+}
+
+/**
+ * Gate of a replayed record nobody vouches for (an import without
+ * `--trusted-restore`), at revision `incoming`. What this brain's owner
+ * decided about a rule stays:
+ *
+ *   - a rule held past its trial (`confirmed`, `quarantine`) keeps its
+ *     status, its pin and its words. The same words are `RuleKept`: the
+ *     brain has the rule already, and nothing is written. Other words are
+ *     refused, as a `StaleUpdate` where {@link noRevisionRewind} refuses
+ *     them from anyone, else as `RuleHeld`;
+ *   - a rule the owner rejected stays retired (`RuleRejected`), whatever
+ *     the words.
+ *
+ * A rule the brain does not hold, holds unconfirmed, or retired for
+ * another reason meets {@link noRevisionRewind} alone.
+ */
+export function noUntrustedReplace(
+  incoming: number,
+  configPath: string,
+): WritePreferenceExpectation {
+  const noRewind = noRevisionRewind(incoming);
+  return (ctx) => {
+    const { existing, input } = ctx;
+    const id = `pref-${input.slug}`;
+    if (existing === null) {
+      if (rejectedByOwner(ctx.vault, input.slug, configPath)) {
+        throw new BrainCollisionError(
+          BRAIN_COLLISION_KIND.ruleRejected,
+          `the owner rejected ${id} (path=${ctx.path})`,
+        );
+      }
+      return;
+    }
+    const pastTrial =
+      existing.status === BRAIN_PREFERENCE_STATUS.confirmed ||
+      existing.status === BRAIN_PREFERENCE_STATUS.quarantine;
+    if (
+      pastTrial &&
+      computeContentHash(existing.principle, existing.scope) ===
+        computeContentHash(input.principle, input.scope)
+    ) {
+      throw new BrainCollisionError(
+        BRAIN_COLLISION_KIND.ruleKept,
+        `${id} is held as ${existing.status} with the same words (path=${ctx.path})`,
+      );
+    }
+    noRewind(ctx);
+    if (pastTrial) {
+      throw new BrainCollisionError(
+        BRAIN_COLLISION_KIND.ruleHeld,
+        `${id} is held as ${existing.status} with other words (path=${ctx.path})`,
+      );
+    }
+  };
+}
+
+/**
+ * Whether the owner's own decision retired the rule `slug`, which is not
+ * live: its last retirement was a rejection, or, in a store, a record of
+ * the owner's authority made it (a line deleted from a rules page).
+ */
+function rejectedByOwner(vault: string | null, slug: string, configPath: string): boolean {
+  if (vault === null || preferencesStoreOnly(vault, configPath)) {
+    const entry = storePreferenceEntry(slug, configPath);
+    if (entry === undefined || !isRetiredEntry(entry)) return false;
+    const { fields, fieldWinners, history } = entry.state;
+    if (fields["retired_reason"] === BRAIN_RETIRED_REASON.userRejected) return true;
+    const retirement = history.find((record) => record.id === fieldWinners["status"]);
+    return retirement !== undefined && preferenceRecordAuthority(retirement) === "human";
+  }
+  // A slug retired more than once has a page per retirement
+  // (`ret-<slug>.md`, `ret-<slug>-2.md`, ...), each naming the rule's id
+  // as an alias; the first may be older than the alias.
+  const first = retiredPathOf(vault, slug);
+  const folder = dirname(first);
+  if (!existsSync(folder)) return false;
+  let last = { at: Number.NEGATIVE_INFINITY, reason: null as unknown };
+  for (const name of readdirSync(folder)) {
+    const path = join(folder, name);
+    if (path !== first && !isLaterRetirement(name, slug)) continue;
+    const [meta] = parseFrontmatter(path);
+    const aliases = meta["aliases"];
+    if (path !== first && !(Array.isArray(aliases) && aliases.includes(`pref-${slug}`))) continue;
+    const at = Date.parse(String(meta["retired_at"]));
+    if (Number.isFinite(at) ? at >= last.at : last.reason === null) {
+      last = { at: Number.isFinite(at) ? at : last.at, reason: meta["retired_reason"] };
+    }
+  }
+  return last.reason === BRAIN_RETIRED_REASON.userRejected;
+}
+
+/** Whether `name` is a numbered retired page of `slug`: `ret-<slug>-<number>.md`. */
+function isLaterRetirement(name: string, slug: string): boolean {
+  const prefix = `ret-${slug}-`;
+  return name.startsWith(prefix) && /^\d+\.md$/u.test(name.slice(prefix.length));
 }
 
 /**

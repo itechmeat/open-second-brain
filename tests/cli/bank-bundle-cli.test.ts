@@ -217,6 +217,48 @@ describe("o2b brain bank-export / bank-import", () => {
     expect(landed).toContain("_confirmed_at: null");
   });
 
+  test("bank-import names the confirmed rules it keeps, and fails only on other words", async () => {
+    await bootstrap();
+    const env = { OPEN_SECOND_BRAIN_CONFIG: config };
+    const bundle = async (over: Record<string, unknown>): Promise<string> => {
+      const file = join(tmp, "own.json");
+      const preferences = [{ ...preferenceRow(), ...over }];
+      writeFileSync(file, JSON.stringify({ schema: "1", graph: { nodes: [] }, preferences }));
+      return file;
+    };
+    const first = await runCli(["brain", "bank-import", await bundle({}), "--trusted-restore"], {
+      env,
+    });
+    expect(first.returncode).toBe(0);
+    const page = join(vault, "Brain", "preferences", "pref-carried-rule.md");
+    const before = readFileSync(page, "utf8");
+
+    const same = await runCli(["brain", "bank-import", await bundle({})], { env });
+    expect(same.returncode).toBe(0);
+    expect(same.stdout).toContain("preferences: restored 0 of 1, kept 1, failed 0");
+    expect(same.stdout).toContain("pref-carried-rule: kept as this brain holds it");
+    expect(readFileSync(page, "utf8")).toBe(before);
+
+    const other = await runCli(
+      ["brain", "bank-import", await bundle({ principle: "other words", revision: 3 })],
+      { env },
+    );
+    expect(other.returncode).toBe(1);
+    expect(other.stdout).toContain("pref-carried-rule: rule_held");
+    expect(other.stdout).toContain("--trusted-restore");
+    expect(readFileSync(page, "utf8")).toBe(before);
+  });
+
+  test("bank-import --help states what stays and what --trusted-restore does", async () => {
+    const help = await runCli(["brain", "bank-import", "--help"], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: config },
+    });
+    const text = `${help.stdout}${help.stderr}`;
+    for (const word of ["--trusted-restore", "listed as kept", "A rule you rejected stays"]) {
+      expect(text).toContain(word);
+    }
+  });
+
   test("bank-import exits non-zero when a carried preference cannot be restored", async () => {
     // The one row whose deadline is live: an `unconfirmed` rule. Its
     // `unconfirmed_until` is not a function of anything the row carries, so

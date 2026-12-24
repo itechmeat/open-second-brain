@@ -12705,6 +12705,75 @@ function offeredFields(record) {
   const all = Object.entries(record.body["fields"]);
   return isStateOnlyRecord(record) ? all.filter(([name]) => STATE_FIELDS.has(name)) : all;
 }
+function secondOf(value) {
+  const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
+}
+function endsRetirement(offer, retirement) {
+  const { fields } = offer;
+  if (fields["status"] === RETIRED)
+    return false;
+  if (fields["retired_at"] === null)
+    return true;
+  if (typeof fields["unconfirmed_until"] !== "string")
+    return false;
+  const created = secondOf(fields["created_at"]);
+  const retired = Math.floor(orderKey(retirement.record).hlc.physical / 1000);
+  return created !== null && created >= retired;
+}
+function holderOf(offers, name) {
+  let held;
+  for (const offer of offers) {
+    if (!(name in offer.fields))
+      continue;
+    if (held === undefined || offer.rank >= held.rank)
+      held = offer;
+  }
+  return held;
+}
+function readState(registers, sets) {
+  const ranks = sets.map((record) => authorityRank(preferenceRecordAuthority(record)));
+  if (ranks.every((rank) => rank === ranks[0]))
+    return registers;
+  const offers = sets.map((record, at) => {
+    return { record, fields: Object.fromEntries(offeredFields(record)), rank: ranks[at] };
+  });
+  const fields = { ...registers.fields };
+  const winners = { ...registers.fieldWinners };
+  const take = (name, from) => {
+    fields[name] = from.fields[name];
+    winners[name] = from.record.id;
+  };
+  let decided = offers.findIndex((offer) => offer.record.id === winners["status"]);
+  if (decided >= 0 && fields["status"] === RETIRED) {
+    const retirement = offers[decided];
+    const ends = offers.findIndex((offer, at) => at > decided && offer.rank >= retirement.rank && endsRetirement(offer, retirement));
+    const next = ends < 0 ? undefined : holderOf(offers.slice(ends), "status");
+    if (next !== undefined) {
+      decided = offers.indexOf(next);
+      take("status", next);
+    }
+  }
+  const state = offers[decided];
+  if (state !== undefined && fields["status"] === RETIRED) {
+    for (const name of RETIRE_ONLY_FIELDS) {
+      if ((fields[name] ?? null) === null && (state.fields[name] ?? null) !== null) {
+        take(name, state);
+      }
+    }
+  }
+  if (state !== undefined && fields["status"] === UNCONFIRMED) {
+    const trial = offers.findLastIndex((offer) => offer.rank >= state.rank && offer.fields["status"] === UNCONFIRMED && typeof offer.fields["unconfirmed_until"] === "string");
+    const held = offers.findIndex((offer) => offer.record.id === winners["unconfirmed_until"]);
+    if (trial > held)
+      take("unconfirmed_until", offers[trial]);
+  }
+  const changed = Object.keys(winners).some((name) => winners[name] !== registers.fieldWinners[name]);
+  return changed ? { fields: inOrder(fields), fieldWinners: inOrder(winners) } : registers;
+}
+function inOrder(values) {
+  return Object.fromEntries(Object.entries(values).toSorted(([a], [b]) => a < b ? -1 : 1));
+}
 function preferenceId(record) {
   const id = record.body["preference"];
   if (typeof id !== "string" || id.trim() === "" || id.length > MAX_ID_LENGTH)
@@ -12821,12 +12890,16 @@ function foldPreferences(input) {
       values[name] = state.value;
       winners[name] = state.winner.record.id;
     }
+    const registers = { fields: values, fieldWinners: winners };
+    const sets = history.get(id).filter((r) => r.kind === PREFERENCE_SET_KIND && (!recreated || position.get(r.id) > cut));
+    const read = winners["status"] === undefined ? registers : readState(registers, sets);
     preferences.set(id, {
       id,
       exists: exist !== undefined && !exist.removed,
       removed: exist?.removed ?? false,
-      fields: values,
-      fieldWinners: winners,
+      fields: read.fields,
+      fieldWinners: read.fieldWinners,
+      ...read === registers ? {} : { registers },
       existenceWinner: exist?.winner.record.id ?? null,
       counters: counters.get(id) ?? zeroCounters(),
       history: history.get(id)
@@ -12834,7 +12907,7 @@ function foldPreferences(input) {
   }
   return { preferences, rejected };
 }
-var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", STATE_ONLY_FIELD = "state_only", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
+var PREFERENCE_FIELD_RE, MAX_ID_LENGTH = 200, COUNTER_OF, COUNTERS, PREFERENCE_STATE_FIELDS, STATE_FIELDS, PRODUCT = "product", STATE_ONLY_FIELD = "state_only", RETIRE_ONLY_FIELDS, RETIRED = "retired", UNCONFIRMED = "unconfirmed", KINDS, fieldKey = (id, field) => `${id}\x00${field}`;
 var init_fold_preferences = __esm(() => {
   init_store_engine();
   init_constants();
@@ -12858,6 +12931,13 @@ var init_fold_preferences = __esm(() => {
     "expiration_date"
   ]);
   STATE_FIELDS = new Set(PREFERENCE_STATE_FIELDS);
+  RETIRE_ONLY_FIELDS = Object.freeze([
+    "retired_at",
+    "retired_reason",
+    "retired_by",
+    "superseded_by",
+    "user_rejected_reason"
+  ]);
   KINDS = new Set([
     PREFERENCE_SET_KIND,
     PREFERENCE_REMOVE_KIND,

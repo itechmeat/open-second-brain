@@ -117,6 +117,13 @@ function forgottenInPrivate(state: PreferenceState, privateIds: ReadonlySet<stri
   return after.some((r) => privateIds.has(r.id)) && !after.some((r) => !privateIds.has(r.id));
 }
 
+/** Whether the owner's own record retired the rule `state` folds. */
+function ownerRetired(state: PreferenceState): boolean {
+  if (state.fields["status"] !== "retired") return false;
+  const winner = state.history.find((r) => r.id === state.fieldWinners["status"]);
+  return winner !== undefined && preferenceRecordAuthority(winner) === "human";
+}
+
 /** Violations in target order. */
 function byTarget(a: Violation, b: Violation): number {
   return a.target < b.target ? -1 : a.target > b.target ? 1 : 0;
@@ -195,9 +202,25 @@ export const ruleStatesFollowRulesRule: RepairRule = {
           typeof fields === "object" && fields !== null
             ? ruleStateFields(fields as Record<string, unknown>)
             : null;
+        // The owner's own retirement in `shared` ends only with a record of
+        // the owner's, which no copy can be: it would be written and change
+        // nothing, on every pass again.
+        if (names.includes("status") && ownerRetired(page)) {
+          ownerWhy ??= OWNER_CHANGED;
+          continue;
+        }
         const copied: Record<string, unknown> = {};
         for (const name of names)
           if (carried !== null && name in carried) copied[name] = carried[name];
+        // A deadline or a retirement time is read from the record that
+        // decided the status (`fold-preferences.ts`), so it goes with it.
+        if (
+          carried !== null &&
+          Object.keys(copied).length > 0 &&
+          carried["status"] === all.fields["status"]
+        ) {
+          copied["status"] = carried["status"];
+        }
         const body =
           winner === undefined || authority === null || Object.keys(copied).length === 0
             ? null

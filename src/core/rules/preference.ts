@@ -84,6 +84,7 @@ import {
   typedPreferenceFields,
 } from "./preference-store.ts";
 import { PREFERENCE_TEXT_FIELD } from "../store/preference-fields.ts";
+import { RETIRE_ONLY_FIELDS } from "../store/fold-preferences.ts";
 import {
   appendRetiredSection,
   preferencePageProse,
@@ -800,22 +801,15 @@ function retiredEvidence(meta: FrontmatterMap, prefPath: string): string[] {
     : [...optionalStringArray(meta, "evidenced_by", prefPath)];
 }
 
-/** Fields only a retire writes: never part of a live preference. */
-const RETIRE_ONLY_FIELDS: ReadonlyArray<string> = Object.freeze([
-  "retired_at",
-  "retired_reason",
-  "retired_by",
-  "superseded_by",
-  "user_rejected_reason",
-]);
-
 /**
  * The fields of `found` a write of `written` must clear: the retire-only
  * ones it holds, and, when the write brings a retired slug back
  * (`revive`), every field of the old life the write does not name (its
  * prose, scope, aliases, merge pointer, rejection and guidance fields),
  * so the result is the fresh page an unswitched machine writes beside the
- * retired one. The counters are derived, never fields.
+ * retired one. A revive always clears `retired_at`: that is what says the
+ * retirement is over (`store/fold-preferences.ts`), also when the retirement
+ * wrote none. The counters are derived, never fields.
  */
 function clearedFields(
   found: StorePreference | undefined,
@@ -829,6 +823,7 @@ function clearedFields(
     const held = found.state.fields[name];
     if (!(name in written) && held !== undefined && held !== null) out[name] = null;
   }
+  if (revive) out["retired_at"] = null;
   return out;
 }
 

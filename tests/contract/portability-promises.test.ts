@@ -45,7 +45,7 @@ const portability = await openPortability().groups(
   "profiles",
   "recallSources",
 );
-const { writePreference } = await openRules().preferences();
+const { moveToRetired, writePreference } = await openRules().preferences();
 
 const mkTemp = tempDirs();
 const SEED = 20261222;
@@ -353,8 +353,45 @@ describe("promise 3: round trips preserve content", () => {
       ]);
       expect(read(to, ruleFile("alpha"))).toBe(before);
       expect(preferences.restored).toEqual(["pref-beta"]);
-      expect(preferences.carried).toBe(preferences.restored.length + preferences.failed.length);
+      expect(preferences.carried).toBe(
+        preferences.restored.length + preferences.kept.length + preferences.failed.length,
+      );
     }
+  });
+
+  test("a default import leaves a confirmed and a rejected rule as they are and names each", () => {
+    const p = place();
+    for (const slug of ["same", "other", "rejected", "gone"]) rule(p, slug);
+    const { preferences: rows, ...rest } = exportBank(p);
+    const bundle = {
+      ...rest,
+      preferences: rows.map((row) =>
+        row.id === "pref-other" ? { ...row, principle: "other words", revision: 9 } : row,
+      ),
+    };
+    for (const [slug, reason] of [
+      ["rejected", "user-rejected"],
+      ["gone", "stale-no-evidence"],
+    ] as const) {
+      moveToRetired(p.vault, join(p.vault, ruleFile(slug)), reason, {
+        now: NOW,
+        retired_by: "[[log]]",
+      });
+    }
+    const before = [ruleFile("same"), ruleFile("other"), "Brain/retired/ret-rejected.md"].map(
+      (rel) => [rel, read(p, rel)] as const,
+    );
+
+    const { preferences } = importBank(p, bundle);
+    expect(preferences.kept).toEqual(["pref-same"]);
+    expect(preferences.restored).toEqual(["pref-gone"]);
+    expect(preferences.failed.map(({ id, reason }) => [id, reason]).toSorted()).toEqual([
+      ["pref-other", "rule_held"],
+      ["pref-rejected", "rule_rejected"],
+    ]);
+    expect(preferences.carried).toBe(4);
+    for (const [rel, text] of before) expect(read(p, rel)).toBe(text);
+    expect(has(p, ruleFile("rejected"))).toBe(false);
   });
 });
 

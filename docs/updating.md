@@ -94,7 +94,7 @@ the new store rule `rule-states-follow-rules`, after
 or times in the whole store differ from what the pages read, because
 the change sits in private (and you did not mark it private), it writes
 a copy of that state to `shared`: the fields that differ, taken from the
-record that decides each of them, ranked as that record's writer (an
+record that decides each of them, with its status word, ranked as that record's writer (an
 agent's), at that record's place in the store, so a change made later,
 also one that reaches this machine only after the copy, still wins. A
 copy never makes a rule exist. The original stays where it is and wins
@@ -139,6 +139,38 @@ also names the device of the subject it copies, so a classification
 another machine wrote at the same moment, which beat that subject, beats
 the copy too; a copy 2.6.4 wrote is read as before.
 
+**Confirmed rules and `o2b brain bank-import`.** Up to 2.6.4 an import of
+a bank bundle without `--trusted-restore` set every rule of the bundle
+back to unconfirmed, also the ones this brain held as confirmed. In a
+brain on the store the next dream pass could then retire such a rule at
+once: a rule recorded on the command line kept the deadline of its first
+day, which had passed. A rule recorded again after that could not be read
+(`must be a finite number`, `preference missing field: retired_at`). Now:
+
+1. An import without `--trusted-restore` leaves a rule this brain holds as
+   confirmed or in quarantine as it is. With the same words the rule is
+   listed as kept and the exit code stays 0. With other words the row is
+   listed as failed and the exit code is 1.
+2. A rule you rejected stays retired, listed as failed.
+3. `--trusted-restore` takes the status, the pin and the words of the
+   bundle, and brings back a retired or rejected rule. It counts as your
+   own decision. Before, a brain on the store reported such a rule as
+   restored and kept the words, the pin or the rejection you had recorded.
+4. An unconfirmed rule has the deadline it was given when it became
+   unconfirmed. This holds for the rules a brain already has: one that was
+   reset and is not retired yet gets the rest of its trial period.
+5. A rule you recorded again after its retirement can be read, without a
+   command.
+
+**Fix** for confirmed rules lost this way: update every machine of the
+store first, since an older release still retires them. If you have the
+bundle, or another one from before the loss, run `o2b brain bank-import
+<file> --trusted-restore`; it restores every rule of the bundle as the
+bundle has it. Without a bundle, record each rule again: `o2b brain
+feedback --topic <topic> --signal positive --principle "<words>"
+--force-confirmed`. The words of a retired rule are still in the brain:
+`o2b brain query --preference <id>` shows them.
+
 **What needs you.** Update every machine of the store, the machine that
 writes the human view first: an older release does not read the copies
 (it rejects their product authority and applies nothing), so its pages
@@ -164,7 +196,8 @@ of this release in [`CHANGELOG.md`](../CHANGELOG.md):
    install could open them to other accounts, and the update does not
    close them.
 4. Adjust scripts that read the exit codes of the `state`, `topic`,
-   `payload gc` and freeze commands, or the answer of `brain_pulse`.
+   `payload gc`, `bank-import` and freeze commands, or the answer of
+   `brain_pulse`.
 
 ## Upgrading to 2.6.4
 
@@ -1583,7 +1616,9 @@ used to serve the full tool surface. **Fix:** correct the profile name.
 default: each row lands `unconfirmed`, unpinned, at low confidence, on a
 fresh trial window dated from the restore, including a row the bundle
 already marked unconfirmed, and the run names every row it reset. **Fix:**
-for a backup you vouch for, pass `--trusted-restore`.
+for a backup you vouch for, pass `--trusted-restore`. (Releases after 2.6.4
+leave a rule this brain holds as confirmed or in quarantine, and a rule you
+rejected, as they are; see "Upgrading from 2.6.4".)
 
 **OKF import strips machinery frontmatter unless `--trusted`.** The bundle's
 `producer` field no longer decides it. Without `--trusted`, `_status`,

@@ -13,17 +13,21 @@
  * change, appends edit history and appends the audit line. Restoring
  * THROUGH it maintains the lifecycle instead of overwriting it.
  *
- * Three decisions shape this module:
+ * These decisions shape this module:
  *
  *   1. **Conflicts are decided by revision, never by import order.**
  *      Each row is written under {@link noRevisionRewind}, so a bundle
  *      that is behind the vault is refused and a divergence at an equal
  *      revision is refused. Reversing the row order cannot change any
- *      outcome.
+ *      outcome. A row nobody vouches for never replaces what the owner of
+ *      this vault decided either (`noUntrustedReplace`): a rule held past
+ *      its trial keeps its status, pin and words, and a rejected rule
+ *      stays retired.
  *   2. **A row that does not restore is REPORTED, never dropped.** Every
- *      carried row lands in exactly one of `restored` or `failed`, with a
- *      machine-readable reason; `restored.length + failed.length` always
- *      equals `carried`. A count of carried rows that silently exceeds
+ *      carried row lands in exactly one of `restored`, `kept` (the vault
+ *      holds the rule already, nothing was written) or `failed`, with a
+ *      machine-readable reason; `restored.length + kept.length +
+ *      failed.length` always equals `carried`. A count of carried rows that silently exceeds
  *      what landed on disk is the misleading success this unit exists to
  *      remove.
  *   3. **What cannot be reconstructed is NAMED.** The rendered markdown
@@ -96,7 +100,7 @@ import {
 /** The transaction members of the rules preferences group a restore reads. */
 type RestoreTransaction = Pick<
   RulesPreferencesGroup,
-  "BrainCollisionError" | "noRevisionRewind" | "writePreferenceTxn"
+  "BrainCollisionError" | "noRevisionRewind" | "noUntrustedReplace" | "writePreferenceTxn"
 >;
 
 /** What the preference transaction itself reads from its caller. */
@@ -114,6 +118,7 @@ const RESTORE_KEYS: Readonly<
 > = {
   BrainCollisionError: true,
   noRevisionRewind: true,
+  noUntrustedReplace: true,
   writePreferenceTxn: true,
   loadIntegrityConfigForWrite: true,
   loadIntegrityConfigSafe: true,
@@ -136,6 +141,9 @@ export const PREFERENCE_RESTORE_MEMBERS: ReadonlyArray<keyof PreferenceRestorePo
 type CollisionKind = InstanceType<RestoreTransaction["BrainCollisionError"]>["kind"];
 const SOURCE_LOCK = "SourceLock" satisfies CollisionKind;
 const STALE_UPDATE = "StaleUpdate" satisfies CollisionKind;
+const RULE_KEPT = "RuleKept" satisfies CollisionKind;
+const RULE_HELD = "RuleHeld" satisfies CollisionKind;
+const RULE_REJECTED = "RuleRejected" satisfies CollisionKind;
 
 /** Identity prefix every preference id and file basename carries. */
 const PREFERENCE_ID_PREFIX = "pref-";
@@ -168,6 +176,17 @@ export const PREFERENCE_RESTORE_FAILURE = Object.freeze({
   missingTrialWindow: "missing_trial_window",
   /** The vault is ahead of the bundle, or diverges at the same revision. */
   revisionConflict: "revision_conflict",
+  /**
+   * The restore is untrusted and the vault holds the rule confirmed (or in
+   * quarantine) with other words: the vault's rule stays. A trusted
+   * restore replaces it.
+   */
+  ruleHeld: "rule_held",
+  /**
+   * The restore is untrusted and the owner of the vault rejected the rule:
+   * it stays retired. A trusted restore brings it back.
+   */
+  ruleRejected: "rule_rejected",
   /** Another writer holds the preference's sync lock. */
   preferenceLocked: "preference_locked",
   /** The write itself was refused (validation, vault identity, I/O). */
@@ -266,15 +285,24 @@ export interface PreferenceRestoreFailureRecord {
   /** Position in the carried section, so a null id is still locatable. */
   readonly index: number;
   readonly reason: PreferenceRestoreFailure;
-  /** `field=<name>` for a structural refusal, else the writer's message. */
+  /**
+   * `field=<name>` for a structural refusal, the way out for a rule an
+   * untrusted restore leaves as it is, else the writer's message.
+   */
   readonly detail: string;
 }
 
 export interface PreferenceRestoreResult {
-  /** Rows the bundle carried. Always `restored.length + failed.length`. */
+  /** Rows the bundle carried. Always `restored.length + kept.length + failed.length`. */
   readonly carried: number;
   /** Preference ids written through the audited transaction. */
   readonly restored: ReadonlyArray<string>;
+  /**
+   * Ids of the rules the vault holds past their trial with the words the
+   * bundle carries, in an untrusted restore: nothing was written, so each
+   * keeps its status, its pin and everything else it has here.
+   */
+  readonly kept: ReadonlyArray<string>;
   readonly failed: ReadonlyArray<PreferenceRestoreFailureRecord>;
   /** Exported fields a restore cannot reconstruct; see the constant. */
   readonly fieldsNotRestored: ReadonlyArray<keyof ExportedPreferenceRow>;
@@ -343,7 +371,11 @@ export interface RestorePreferencesOptions {
    * `confirmed` / `high` / `pinned` would otherwise dictate live agent
    * rules on landing, bypassing the trial window every first-party write
    * path observes. Untrusted restores demote such rows to `unconfirmed`
-   * and list them in {@link PreferenceRestoreResult.demotedToUnconfirmed}.
+   * and list them in {@link PreferenceRestoreResult.demotedToUnconfirmed},
+   * and leave a rule the vault holds past its trial, or whose owner
+   * rejected it, as it is. A trusted restore is the owner's own decision
+   * and is recorded with the owner's authority, so the carried words, pin
+   * and return from a rejection hold over what the owner recorded before.
    */
   readonly trustedRestore?: boolean;
   /**
@@ -622,8 +654,19 @@ export function toRestoreRow(row: unknown): RestoreRowMapping {
 function reasonForCollision(kind: CollisionKind): PreferenceRestoreFailure {
   if (kind === SOURCE_LOCK) return PREFERENCE_RESTORE_FAILURE.preferenceLocked;
   if (kind === STALE_UPDATE) return PREFERENCE_RESTORE_FAILURE.revisionConflict;
+  if (kind === RULE_HELD) return PREFERENCE_RESTORE_FAILURE.ruleHeld;
+  if (kind === RULE_REJECTED) return PREFERENCE_RESTORE_FAILURE.ruleRejected;
   return PREFERENCE_RESTORE_FAILURE.writeRejected;
 }
+
+/** The way out of the refusals only an untrusted restore meets. */
+const WAY_OUT: Readonly<Partial<Record<PreferenceRestoreFailure, string>>> = Object.freeze({
+  [PREFERENCE_RESTORE_FAILURE.ruleHeld]:
+    "this brain holds the rule past its trial with other words and keeps it; " +
+    "pass --trusted-restore to replace it with the bundle's",
+  [PREFERENCE_RESTORE_FAILURE.ruleRejected]:
+    "you rejected this rule and it stays retired; pass --trusted-restore to bring it back",
+});
 
 /**
  * Restore every carried preference row through the audited transaction.
@@ -646,6 +689,7 @@ export function restorePreferences(
   // line for a single row must carry the same instant.
   const clock = opts.now !== undefined ? { now: opts.now } : {};
   const restored: string[] = [];
+  const kept: string[] = [];
   const failed: PreferenceRestoreFailureRecord[] = [];
   const derived: PreferenceRestoreDerivation[] = [];
   // The destination's topics BEFORE this run, so a row that overwrites a
@@ -691,13 +735,19 @@ export function restorePreferences(
         : trusted
           ? input
           : demoteToUnconfirmed(input, restoreInstant, demotionWindowDays);
+    const revision = effective.revision ?? 0;
     try {
       const result = opts.policy.writePreferenceTxn(
         vault,
         effective,
-        [opts.policy.noRevisionRewind(effective.revision ?? 0)],
+        [
+          trusted || packStamp !== null
+            ? opts.policy.noRevisionRewind(revision)
+            : opts.policy.noUntrustedReplace(revision, opts.configPath),
+        ],
         {
           overwrite: true,
+          ...(trusted ? { authority: "human" as const } : {}),
           policy: opts.policy,
           platformDirsEnv: opts.platformDirsEnv,
           configPath: opts.configPath,
@@ -723,13 +773,18 @@ export function restorePreferences(
         for (const d of mapping.derived) derived.push({ id: result.id, index, ...d });
       }
     } catch (exc) {
-      failed.push(failure(id, index, exc, opts.policy));
+      if (exc instanceof opts.policy.BrainCollisionError && exc.kind === RULE_KEPT) {
+        kept.push(`${PREFERENCE_ID_PREFIX}${input.slug}`);
+      } else {
+        failed.push(failure(id, index, exc, opts.policy));
+      }
     }
   }
 
   return Object.freeze({
     carried: rows.length,
     restored: Object.freeze(restored),
+    kept: Object.freeze(kept),
     failed: Object.freeze(failed),
     fieldsNotRestored: PREFERENCE_FIELDS_NOT_RESTORED,
     derived: Object.freeze(derived),
@@ -905,7 +960,8 @@ function failure(
     return { id, index, reason: exc.reason, detail: exc.message };
   }
   if (exc instanceof policy.BrainCollisionError) {
-    return { id, index, reason: reasonForCollision(exc.kind), detail: exc.message };
+    const reason = reasonForCollision(exc.kind);
+    return { id, index, reason, detail: WAY_OUT[reason] ?? exc.message };
   }
   return {
     id,

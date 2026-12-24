@@ -303,6 +303,71 @@ describe("(d) undo and the owner's own retirement", () => {
   });
 });
 
+describe("a state read as one thing across the partitions", () => {
+  const WORDS_BACK = "Prefer tea in the morning.";
+  const created = "2026-12-05T09:00:00.000Z";
+  /** The owner's confirmation as the command line writes it: own fields, then derived ones. */
+  const confirmedAgain = (partition: Partition): AppendInput[] => [
+    set(
+      partition,
+      "pref-back",
+      {
+        topic: "tea",
+        principle: WORDS_BACK,
+        created_at: created,
+        unconfirmed_until: created,
+        retired_at: null,
+      },
+      "human",
+      "owner",
+    ),
+    set(partition, "pref-back", { status: "confirmed", confirmed_at: created }),
+  ];
+
+  test("a rule the owner retired in shared and confirmed again in private is the owner's to repeat, on every pass", () => {
+    appendRecords(store, [set("shared", "pref-back", live(WORDS_BACK))]);
+    appendRecords(store, [
+      set("shared", "pref-back", { status: "retired" }, "human", "owner"),
+      ...confirmedAgain("private"),
+    ]);
+    for (let i = 0; i < 2; i++) {
+      const result = pass();
+      expect(result.wrote).toBe(0);
+      expect(result.work).toEqual([
+        expect.objectContaining({ target: "pref:pref-back", who: "owner" }),
+      ]);
+    }
+    render(store, env.parent, now);
+    expect(pageRules()).not.toContain(WORDS_BACK);
+  });
+
+  test("a rule the owner confirmed again where the pages read is on the page", () => {
+    appendRecords(store, [set("shared", "pref-back", live(WORDS_BACK))]);
+    appendRecords(store, [
+      set("shared", "pref-back", { status: "retired" }, "human", "owner"),
+      ...confirmedAgain("shared"),
+    ]);
+    render(store, env.parent, now);
+    expect(pageRules()).toContain(WORDS_BACK);
+    expect(confirmedCount()).toBe(1);
+    expect(pass().wrote).toBe(0);
+  });
+
+  test("a deadline in private reaches the page's reading in one pass, with the status it belongs to", () => {
+    const until = "2026-12-20T09:00:00.000Z";
+    const { status, ...own } = live(WORDS_BACK, "unconfirmed");
+    appendRecords(store, [
+      set("shared", "pref-back", own, "human", "owner"),
+      set("shared", "pref-back", { status }),
+      set("private", "pref-back", { ...own, status, unconfirmed_until: until }),
+    ]);
+    expect(pass().wrote).toBe(1);
+    const shown = foldPreferences(records(store, "shared")).preferences.get("pref-back")!;
+    expect(shown.fields["unconfirmed_until"]).toBe(until);
+    expect(pass().wrote).toBe(0);
+  });
+});
+
 test("a rule marked private is left as it is: nothing of it is copied to shared", () => {
   seed264();
   appendRecords(store, [set("private", "pref-tone", { visibility: "private" }, "human", "owner")]);

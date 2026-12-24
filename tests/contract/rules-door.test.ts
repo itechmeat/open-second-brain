@@ -257,6 +257,7 @@ const INVENTORY: Readonly<Record<string, Forwarded>> = {
       "BRAIN_COLLISION_KIND",
       "BrainCollisionError",
       "noRevisionRewind",
+      "noUntrustedReplace",
       "writePreferenceTxn",
     ],
     types: [],
@@ -864,7 +865,7 @@ function innerRuleImports(
 }
 
 /** The members of the first twenty groups, each in exactly one of them. */
-const MEMBER_COUNT = 282;
+const MEMBER_COUNT = 283;
 
 describe("the door of core/rules", () => {
   test("the inventory holds the measured members", () => {
