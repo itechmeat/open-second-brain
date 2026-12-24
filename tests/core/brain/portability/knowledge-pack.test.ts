@@ -43,6 +43,7 @@ import {
   type OkfManifest,
 } from "../../../../src/core/brain/portability/okf.ts";
 import {
+  moveToRetired,
   parsePreference,
   writePreference,
   type WritePreferenceInput,
@@ -401,6 +402,51 @@ describe("install", () => {
     expect(result.preferences.installed).toEqual([]);
     expect(result.preferences.conflicts.map((c) => c.reason)).toEqual(["id_exists"]);
     expect(readFileSync(preferencePath(dest, "writing-rule"), "utf8")).toBe(before);
+  });
+
+  test("a padded preference id meets the destination's retired rule and writes nothing", () => {
+    seedSource();
+    pref(dest, { slug: "writing-rule", topic: "writing" });
+    moveToRetired(dest, preferencePath(dest, "writing-rule"), "user-rejected", {
+      now: new Date("2026-07-01T00:00:00Z"),
+      retired_by: "[[log]]",
+      authority: "human",
+    });
+    const selected = selectKnowledgePack(src, ["pref-writing-rule"], {
+      policy: testPortabilityPolicy,
+    });
+    const sealed = sealKnowledgePack({
+      name: "team-rules",
+      version: "1.0.0",
+      selection: selected.selection,
+      okfManifest: selected.okfManifest,
+      pageFiles: selected.pageFiles,
+      preferences: selected.preferences.map((row) => ({ ...row, id: ` ${row.id}` })),
+      now: new Date("2026-06-01T00:00:00Z"),
+    });
+    writeOkfBundle(packDir, { manifest: selected.okfManifest, files: sealed.files });
+    const pack = readKnowledgePack(packDir);
+
+    expect(previewKnowledgePack(dest, pack, testPortabilityPolicy).conflicts).toContainEqual({
+      kind: "preference",
+      id: "pref-writing-rule",
+      reason: "previously_retired",
+      detail: "Brain/retired/ret-writing-rule.md",
+    });
+    const result = installKnowledgePack(
+      dest,
+      pack,
+      { policy: testPortabilityPolicy, platformDirsEnv: processDirsEnv() },
+      defaultConfigPath(),
+    );
+    expect(result.preferences.installed).toEqual([]);
+    expect(result.preferences.conflicts).toContainEqual({
+      kind: "preference",
+      id: "pref-writing-rule",
+      reason: "previously_retired",
+      detail: "Brain/retired/ret-writing-rule.md",
+    });
+    expect(existsSync(preferencePath(dest, "writing-rule"))).toBe(false);
   });
 
   test("forged provenance and machinery in a validly sealed pack do not elevate", () => {

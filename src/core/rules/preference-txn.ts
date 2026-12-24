@@ -243,11 +243,17 @@ export function writePreferenceTxn(
       : existsSync(path)
         ? parsePreference(path)
         : null;
+    // A write over the owner's keeps a standing scope its input names none
+    // of; the gates compare the content the write actually lands.
+    const retained =
+      storeOnly && options.overOwner === true
+        ? withStandingScope(input, storePreferenceEntry(slug, options.configPath))
+        : input;
     const ctx: WritePreferenceContext = Object.freeze({
       vault,
       path,
       existing,
-      input,
+      input: retained,
     });
     for (const expectation of expectations) {
       expectation(ctx);

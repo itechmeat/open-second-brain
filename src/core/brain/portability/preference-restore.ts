@@ -537,14 +537,27 @@ function readConfidenceValue(row: Record<string, unknown>): number | null {
   return value;
 }
 
+/**
+ * The slug of a carried preference id, read as the preference writer reads
+ * it: spaces around the id and around the slug do not make another rule.
+ * `null` when it is no preference id.
+ */
+export function preferenceSlugOfId(id: string): string | null {
+  const trimmed = id.trim();
+  if (!trimmed.startsWith(PREFERENCE_ID_PREFIX) || trimmed.length <= PREFERENCE_ID_PREFIX.length)
+    return null;
+  return trimmed.slice(PREFERENCE_ID_PREFIX.length).trim();
+}
+
 function readSlug(row: Record<string, unknown>): string {
   // Trimmed as the write trims it, so that every check asks about the same rule.
   const id = requireText(row, "id").trim();
-  if (!id.startsWith(PREFERENCE_ID_PREFIX) || id.length <= PREFERENCE_ID_PREFIX.length) {
+  const slug = preferenceSlugOfId(id);
+  if (slug === null) {
     throw new RowShapeError(PREFERENCE_RESTORE_FAILURE.malformedRow, "id");
   }
   refuseRedactedIdentity(id, "id");
-  return id.slice(PREFERENCE_ID_PREFIX.length).trim();
+  return slug;
 }
 
 /** The trial window a row will be written with, and where it came from. */

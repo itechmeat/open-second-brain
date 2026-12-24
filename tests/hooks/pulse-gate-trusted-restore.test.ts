@@ -7,7 +7,9 @@
  * program refuses the call that comes of it. An import without the flag, a
  * help call and a text that names the command pass.
  *
- * Every command is a string for the matcher or the hook and is never run.
+ * Every command is a string for the matcher or the hook. Where a shell reads
+ * one, to show what words come of it, `o2b` is a function of the test and no
+ * product is within reach.
  */
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
@@ -50,14 +52,30 @@ const REFUSED_WITH_THE_FLAG_ELSEWHERE: ReadonlyArray<string> = [
   `${IMPORT} bank.json --agent $X --help ${TRUST}`,
 ];
 
-/** The flag comes of the shell: the hook cannot read it, the program can. */
+/**
+ * The flag comes of the shell, from a variable of the command or of its
+ * environment ({@link SHELL_VALUES}): the hook does not read it, the program
+ * gets it written out and refuses.
+ */
 const COMPUTED: ReadonlyArray<string> = [
   `${IMPORT} "$FILE" --trusted-$REST`,
   `F=${TRUST}; ${IMPORT} bank.json $F`,
   `ARGS="bank.json ${TRUST}"; ${IMPORT} $ARGS`,
+  `ARGS=$'bank.json ${TRUST}'; ${IMPORT} $ARGS`,
+  `ARGS=$'bank.json --trusted\\x2drestore'; ${IMPORT} $ARGS`,
+  `ARGS=$'bank.json --trusted\\U0000002drestore'; ${IMPORT} $ARGS`,
+  `ARGS='bank.json '$'--trusted-restore'; ${IMPORT} $ARGS`,
+  `ARGS="bank.json "--trusted-restore; ${IMPORT} $ARGS`,
+  `ARGS=bank.json' --trusted-restore'; ${IMPORT} $ARGS`,
+  `A='\\'; ARGS='bank.json ${TRUST}'; ${IMPORT} $ARGS`,
+  `ARGS="bank.json --trusted'-'restore"; eval "${IMPORT} $ARGS"`,
+  `bash -c 'export V=x'; ARGS="bank.json ${TRUST}"; ${IMPORT} $ARGS; echo 'ok'`,
   `ARGS=(bank.json ${TRUST}); ${IMPORT} "\${ARGS[@]}"`,
   `${IMPORT} bank.json "$EXTRA"`,
 ];
+
+/** What the environment gives the commands of {@link COMPUTED} that take a word from it. */
+const SHELL_VALUES = { FILE: "bank.json", REST: "restore", EXTRA: TRUST };
 
 const PASSES: ReadonlyArray<string> = [
   // An import without the flag, whatever its file is called.
@@ -127,6 +145,29 @@ describe("the import with the owner's flag", () => {
   test.each(COMPUTED.map((command) => [command]))("left to the program: %s", (command) => {
     expect(runsPulseWrite(command)).toBe(false);
   });
+
+  // Not on macOS, whose bash is too old for `$'\\U...'`, nor on Windows.
+  test.skipIf(process.platform !== "linux").each(COMPUTED.map((command) => [command]))(
+    "refused by the program with the words a shell makes of: %s",
+    async (command) => {
+      const stub = 'o2b() { for word in "$@"; do printf "word:%s\\n" "$word"; done; }';
+      const proc = Bun.spawn(["bash", "--noprofile", "--norc", "-c", lines(stub, command)], {
+        env: { PATH: "/usr/bin:/bin", ...SHELL_VALUES },
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "ignore",
+      });
+      const words = (await new Response(proc.stdout).text())
+        .split("\n")
+        .filter((line) => line.startsWith("word:"))
+        .map((line) => line.slice("word:".length));
+      expect(words).toEqual(["brain", "bank-import", "bank.json", TRUST]);
+      expect(ownerVerbIn(words)).toMatchObject({
+        name: `brain bank-import ${TRUST}`,
+        writes: true,
+      });
+    },
+  );
 
   // What the shell makes of the commands above, as the program gets it.
   test.each([

@@ -528,6 +528,30 @@ describe("what the owner set since the backup and the bundle does not name", () 
     expect(restore(rows)).toMatchObject({ restored: ["pref-tea"], fieldsStanding: [] });
   });
 
+  test("keeps a standing scope at an equal revision where the bundle names none", () => {
+    brain("store");
+    confirm("agent", { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, scope: null }));
+    expect(restore(rows, true)).toMatchObject({
+      restored: ["pref-tea"],
+      fieldsStanding: [{ id: "pref-tea", fields: ["scope"] }],
+    });
+    expect(rule()).toMatchObject({
+      scope: "drinks",
+      content_hash: computeContentHash(WORDS, "drinks"),
+    });
+  });
+
+  test("refuses a different scope the bundle names at an equal revision", () => {
+    brain("store");
+    confirm("agent", { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, scope: "food" }));
+    const result = restore(rows, true);
+    expect(result.restored).toEqual([]);
+    expect(result.failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
+    expect(rule()).toMatchObject({ scope: "drinks" });
+  });
+
   test.each(["rejected", "live"] as const)(
     "leaves a %s rule whose scope stays with the hash and the tags of that scope",
     (state) => {

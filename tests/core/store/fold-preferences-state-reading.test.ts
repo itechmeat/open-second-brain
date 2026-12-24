@@ -58,6 +58,27 @@ function confirmedByOwner(days: number, cleared: Record<string, null> = {}): Sto
 }
 
 const CLEARED = { retired_at: null, retired_reason: null, retired_by: null } as const;
+const COPY_REPAIR = { rule: "rule-states-follow-rules", version: "2.6.4", run: "r1", key: "k1" };
+
+/** A state copy of `original` in `shared`, written later at `physical`. */
+function stateCopy(
+  physical: number,
+  original: StoreRecord,
+  fields: Record<string, unknown>,
+): StoreRecord {
+  return rec({
+    device: "dev-a",
+    physical: T + physical * DAY,
+    kind: "preference-set",
+    body: {
+      authority: "product",
+      preference: "pref-tea",
+      fields,
+      moved: { authority: "agent", agent: "dream", at: original.hlc, device: "dev-a" },
+      repair: { ...COPY_REPAIR, target: "pref:tea" },
+    },
+  });
+}
 
 const retired = (days: number, authority: Who, reason: string): StoreRecord =>
   set(days, authority, {
@@ -229,6 +250,60 @@ describe("the deadline of an unconfirmed rule", () => {
       set(0, "agent", { status: "unconfirmed", unconfirmed_until: at(14) }),
       set(1, "model", { status: "unconfirmed", unconfirmed_until: at(90) }),
     ]);
+    expect(fields["unconfirmed_until"]).toBe(at(14));
+  });
+
+  test("a state copy that only adds a trial's deadline leaves the owner's deadline when it arrived later", () => {
+    const shown = set(1, "agent", { status: "unconfirmed" });
+    const ownerDeadline = set(2, "human", { unconfirmed_until: at(40) });
+    const original = set(3, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const copy = stateCopy(4, original, {
+      status: "unconfirmed",
+      unconfirmed_until: at(50),
+    });
+    const { fields } = read([shown, ownerDeadline, copy]);
+    expect(fields["unconfirmed_until"]).toBe(at(40));
+  });
+
+  test("a state copy that gives a trial already under way a new deadline begins a trial of its own", () => {
+    const shown = set(1, "agent", { status: "unconfirmed", unconfirmed_until: at(14) });
+    const ownerDeadline = set(2, "human", { unconfirmed_until: at(40) });
+    const original = set(3, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const copy = stateCopy(4, original, {
+      status: "unconfirmed",
+      unconfirmed_until: at(50),
+    });
+    const { fields } = read([shown, ownerDeadline, copy]);
+    expect(fields["unconfirmed_until"]).toBe(at(50));
+  });
+
+  test("a state copy that repeats a deadline of several earlier trials leaves the owner's deadline", () => {
+    const shown = set(1, "agent", { status: "unconfirmed", unconfirmed_until: at(14) });
+    const later = set(2, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const ownerDeadline = set(3, "human", { unconfirmed_until: at(40) });
+    const original = set(4, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const copy = stateCopy(5, original, {
+      status: "unconfirmed",
+      unconfirmed_until: at(50),
+    });
+    const { fields } = read([shown, later, ownerDeadline, copy]);
+    expect(fields["unconfirmed_until"]).toBe(at(40));
+  });
+
+  test("a second state copy with another deadline begins the next trial", () => {
+    const shown = set(1, "agent", { status: "unconfirmed", unconfirmed_until: at(14) });
+    const firstOriginal = set(2, "agent", { status: "unconfirmed", unconfirmed_until: at(50) });
+    const firstCopy = stateCopy(3, firstOriginal, {
+      status: "unconfirmed",
+      unconfirmed_until: at(50),
+    });
+    const ownerDeadline = set(4, "human", { unconfirmed_until: at(40) });
+    const secondOriginal = set(5, "agent", { status: "unconfirmed", unconfirmed_until: at(14) });
+    const secondCopy = stateCopy(6, secondOriginal, {
+      status: "unconfirmed",
+      unconfirmed_until: at(14),
+    });
+    const { fields } = read([shown, ownerDeadline, firstCopy, secondCopy]);
     expect(fields["unconfirmed_until"]).toBe(at(14));
   });
 });
