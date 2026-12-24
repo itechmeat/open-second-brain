@@ -481,6 +481,14 @@ export function noUntrustedReplace(
 ): WritePreferenceExpectation {
   const noRewind = noRevisionRewind(incoming);
   const notForgotten = noForgottenReturn(configPath);
+  /** The write a trusted restore would make: the store keeps a scope the row names none of. */
+  const asTrusted = (ctx: WritePreferenceContext): WritePreferenceContext =>
+    ctx.vault === null || preferencesStoreOnly(ctx.vault, configPath)
+      ? {
+          ...ctx,
+          input: withStandingScope(ctx.input, storePreferenceEntry(ctx.input.slug, configPath)),
+        }
+      : ctx;
   return (ctx) => {
     notForgotten(ctx);
     const { existing, input } = ctx;
@@ -488,13 +496,8 @@ export function noUntrustedReplace(
     // The loader also returns a tombstoned rule, whose status is no trial status.
     const status: string | null = existing?.status ?? null;
     if (status === BRAIN_TOMBSTONE_STATUS) {
-      // First what a trusted restore is refused for too: it is no way out then. That one
-      // compares a row that names no scope with the scope the store keeps beside it.
-      const inStore = ctx.vault === null || preferencesStoreOnly(ctx.vault, configPath);
-      const restored = inStore
-        ? withStandingScope(input, storePreferenceEntry(input.slug, configPath))
-        : input;
-      noRewind({ ...ctx, input: restored });
+      // First what a trusted restore is refused for too: it is no way out then.
+      noRewind(asTrusted(ctx));
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleRetiredByOwner,
         `${id} is tombstoned (path=${ctx.path})`,
@@ -524,7 +527,7 @@ export function noUntrustedReplace(
         `${id} is held as ${heldAs} with the same words (path=${ctx.path})`,
       );
     }
-    noRewind(ctx);
+    noRewind(stands ? asTrusted(ctx) : ctx);
     if (stands) {
       throw new BrainCollisionError(
         BRAIN_COLLISION_KIND.ruleHeld,
