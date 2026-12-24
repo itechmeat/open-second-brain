@@ -36,10 +36,10 @@ const VALUES: Names = {
     "loadStdioTransport",
     "mcpTokenMinted",
   ],
-  "./network-server-place.ts": ["NETWORK_SERVER_RECORD"],
   "./scopes.ts": ["TOOL_SCOPE", "TOOL_SCOPES", "isToolScope"],
   "./shared-socket.ts": [
     "HANDED_OVER_SOCKET_NAME",
+    "NETWORK_SERVER_RECORD",
     "SHARED_GC_TIMER_ENV",
     "SHARED_SERVER_SWITCH_ENV",
     "SHARED_STAND_IN_ENV",

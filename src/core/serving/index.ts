@@ -34,6 +34,7 @@ export {
   fnv1a64Hex,
   HANDED_OVER_SOCKET_NAME,
   handedOverSocketPath,
+  NETWORK_SERVER_RECORD,
   pathsBeside,
   privateFolder,
   SHARED_GC_TIMER_ENV,
@@ -82,7 +83,6 @@ export {
   loadStdioTransport,
   mcpTokenMinted,
 } from "./load-transports.ts";
-export { NETWORK_SERVER_RECORD } from "./network-server-place.ts";
 export type { HttpTransport } from "./load-transports.ts";
 export type { HttpServerHandle } from "./http.ts";
 export type {

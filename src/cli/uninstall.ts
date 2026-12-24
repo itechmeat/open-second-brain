@@ -9,8 +9,7 @@ import { discoverConfig } from "../core/config.ts";
 import { removeTreeSync } from "../core/fs-atomic.ts";
 import { findLegacyDisciplineJobs } from "../core/discipline/legacy-jobs.ts";
 import { installedIntegrations } from "../core/install/integrations.ts";
-import { stateRootDir } from "../core/paths/index.ts";
-import { processDirsEnv } from "../core/runtime/index.ts";
+import { stateRootDir, type PlatformDirsEnv } from "../core/paths/index.ts";
 import { NETWORK_SERVER_RECORD } from "../core/serving/index.ts";
 import type { UninstallPlan } from "../core/types.ts";
 import type { NetworkServerRemoval } from "./mcp-http.ts";
@@ -121,8 +120,11 @@ export function planUninstall(opts: PlanUninstallOptions): UninstallPlan {
  * its files, a run without it only says so. Where the folder of those files
  * is not there, nothing about that server is loaded.
  */
-export async function networkServerUninstall(applyLocal: boolean): Promise<NetworkServerRemoval> {
-  const record = join(stateRootDir(processDirsEnv()), ...NETWORK_SERVER_RECORD);
+export async function networkServerUninstall(
+  applyLocal: boolean,
+  dirs: PlatformDirsEnv,
+): Promise<NetworkServerRemoval> {
+  const record = join(stateRootDir(dirs), ...NETWORK_SERVER_RECORD);
   if (!existsSync(dirname(record))) return { lines: [], stillRuns: false };
   const { networkServerRemovalPreview, removeNetworkServer } = await import("./mcp-http.ts");
   return applyLocal

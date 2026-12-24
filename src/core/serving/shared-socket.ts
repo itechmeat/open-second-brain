@@ -10,10 +10,17 @@
  * two versions never share a process: an update leaves the old process to
  * its sessions and the new sessions start a new one. Constants, strings,
  * paths and one file status read; nothing here opens a socket.
+ *
+ * It also names where the network server in the background keeps its record,
+ * so the doctor and the uninstall can look for it before they load that
+ * server's module, and no command loads a file for the name alone.
  */
 
 import { lstatSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+/** The record of the network server in the background, below the state folder of the product. */
+export const NETWORK_SERVER_RECORD = Object.freeze(["mcp-http", "server.json"] as const);
 
 /** The launcher switch: `on` makes `scripts/o2b mcp` use the forwarder. */
 export const SHARED_SERVER_SWITCH_ENV = "OPEN_SECOND_BRAIN_SHARED_SERVER";

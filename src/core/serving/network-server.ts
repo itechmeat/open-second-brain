@@ -15,7 +15,7 @@ import { constants } from "node:os";
 import { join } from "node:path";
 
 import { stateRootDir, type PlatformDirsEnv } from "../paths/index.ts";
-import { NETWORK_SERVER_RECORD } from "./network-server-place.ts";
+import { NETWORK_SERVER_RECORD } from "./shared-socket.ts";
 
 export { resolveDrainDeadlineMs } from "./drain.ts";
 

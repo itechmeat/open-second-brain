@@ -698,7 +698,7 @@ async function cmdDoctor(argv: string[]): Promise<number> {
         },
       ),
     );
-    results.push(...(await networkMcpResults()));
+    results.push(...(await networkMcpResults(processDirsEnv())));
   } catch (exc) {
     process.stderr.write(`error: doctor failed: ${(exc as Error).message ?? exc}\n`);
     return DOCTOR_EXIT.failed;
@@ -1807,7 +1807,7 @@ async function cmdUninstall(argv: string[]): Promise<number> {
   const config = (flags["config"] as string | undefined) ?? defaultConfigPath();
   // Loaded before the first removal, so a run that removed a service can report it.
   const { networkServerUninstall, planUninstall, renderPlan } = await import("./uninstall.ts");
-  const network = await networkServerUninstall(Boolean(flags["apply-local"]));
+  const network = await networkServerUninstall(Boolean(flags["apply-local"]), processDirsEnv());
   // The shared MCP processes of this install go first, with their sockets,
   // locks and logs (`./shared-update.ts`): drained, their watch module with
   // them, so the watch step below finds no service of theirs.
