@@ -284,7 +284,9 @@ function systemdManager(host: McpHttpHost): Manager {
         const left = parseUnitProcesses(runner.run(unitProcessesCommand(name)).stdout);
         if (left.length === 0) return null;
         const refusal = refusalOf(runner.run(scopeCommand(`${name}-work-${left[0]}`, left)));
-        if (refusal !== null) held = `work of the last server still runs (pid ${left.join(", ")})`;
+        // Each look decides anew: a process of the last one may have ended meanwhile.
+        held =
+          refusal === null ? null : `work of the last server still runs (pid ${left.join(", ")})`;
       }
       return held;
     },
@@ -1085,10 +1087,12 @@ export async function removeNetworkServer(
       );
       return { lines, stillRuns: true };
     }
-    if (pid === undefined && existsSync(networkServerFiles(host.dirs, host.names).start)) {
+    const { start: definition } = networkServerFiles(host.dirs, host.names);
+    if (pid === undefined && existsSync(definition)) {
       say(
         "a background network server was started and may still run, and the service manager does " +
-          "not answer: run this again once it does; its files and the machine-local config " +
+          "not answer: run this again once it does, or, when you know that no such server runs, " +
+          `remove ${definition} and run this again; its files and the machine-local config ` +
           "folder are kept",
       );
       return { lines, stillRuns: true };

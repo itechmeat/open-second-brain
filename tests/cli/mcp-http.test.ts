@@ -740,6 +740,8 @@ for (const platform of PLATFORMS) {
       const removal = await removeNetworkServer(machine.host);
       expect(removal.stillRuns).toBe(true);
       expect(removal.lines.join("\n")).toContain("may still run");
+      // A failed restart leaves the same file with nothing running: the way out is named.
+      expect(removal.lines.join("\n")).toContain(`remove ${join(machine.state, "start.json")}`);
       expect(existsSync(join(machine.state, "start.json"))).toBe(true);
     });
 
@@ -774,6 +776,26 @@ describe.skipIf(IS_WINDOWS)("what only one manager does", () => {
     expect(await http("restart")).toBe(1);
     expect(said()).toContain("already loaded");
     expect(said()).toContain("work of the last server still runs (pid 4001, 4002)");
+  });
+
+  test("systemd: work that was moved at the last look is not blamed for a refused start", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+    machine.manager.onStart = listens(() => machine);
+    expect(await http("start")).toBe(0);
+    machine.manager.workers = [4001];
+    machine.manager.keepsWorkers = true;
+    const run = machine.manager.run.bind(machine.manager);
+    let moves = 0;
+    machine.manager.run = (argv) => {
+      if (argv.includes("StartTransientUnit")) machine.manager.keepsWorkers = ++moves < 3;
+      return run(argv);
+    };
+    machine.manager.end({ signal: 9 });
+    machine.manager.refusesStart = "no more units";
+    expect(await http("restart")).toBe(1);
+    expect(machine.manager.scopes).toHaveLength(1);
+    expect(said()).toContain("no more units");
+    expect(said()).not.toContain("work of the last server");
   });
 
   test("systemd: work the server started detached goes on, and its unit is free again", async () => {
