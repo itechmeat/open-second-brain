@@ -19,8 +19,10 @@ What holds today:
 | OpenCode | `OPENCODE_SESSION_ID`, `OPENCODE`, `AGENT` | Not established | Not established |
 | Cursor | `CURSOR_AGENT` | The editor's own terminal is a plain terminal | By the environment |
 | Hermes | A session of its own with no terminal | The person's terminal is inherited | By the terminal |
+| Copilot CLI | `COPILOT_AGENT_SESSION_ID`, `COPILOT_CLI` | Not established | Not established |
+| Gemini CLI | `GEMINI_CLI` | The same name | No |
 
-Claude Code was measured in an isolated configuration, with the names of the environment only. Codex and Hermes were read in their sources, Grok Build and OpenCode in the installed program, Cursor in its documentation.
+Claude Code was measured in an isolated configuration, with the names of the environment only. Codex and Hermes were read in their sources, Grok Build and OpenCode in the installed program, Cursor, Copilot CLI and Gemini CLI in their documentation.
 
 Two facts decide the design. In Claude Code nothing distinguishes the person's typed command from the agent's call. And where the terminal of an agent's call could be established, there is none unless the call asks for one, and such a call carries a name of its host.
 
@@ -32,11 +34,11 @@ Two facts decide the design. In Claude Code nothing distinguishes the person's t
 
 An owner's verb runs when one of these holds:
 
-1. **Terminal.** One of standard input, output and error is a terminal, and none of the names of an agent's shell call is set: `CLAUDE_CODE_CHILD_SESSION`, `CODEX_TOOL_CALL_ID`, `CODEX_CI`, `GROK_AGENT=1`, `OPENCODE_SESSION_ID`, `CURSOR_AGENT`.
+1. **Terminal.** One of standard input, output and error is a terminal, and none of the names of an agent's shell call is set: `CLAUDE_CODE_CHILD_SESSION`, `CODEX_TOOL_CALL_ID`, `CODEX_CI`, `GROK_AGENT=1`, `OPENCODE_SESSION_ID`, `CURSOR_AGENT`, `COPILOT_AGENT_SESSION_ID`, `COPILOT_CLI`, `GEMINI_CLI`, and the role of a child session, `OPEN_SECOND_BRAIN_SESSION_ROLE`.
 2. **Statement.** The line holds `--as-owner` before any `--`.
 3. **Scratch.** The brain of the call is a scratch brain (D4).
 
-Everything else is refused. An unknown host, a stripped environment (`env -i`) and a child process therefore need no entry in any list: they have no terminal. The names are needed for one case only, an agent's call that asked its host for a terminal.
+Everything else is refused. An unknown host, a stripped environment (`env -i`) and a child process therefore need no entry in any list: they have no terminal. The names are needed for one case only, an agent's call that has a terminal. A host that types into the person's own terminal and sets no name of its own stays open, as it is today.
 
 A child session stays refused as today, `--as-owner` or not.
 
@@ -60,14 +62,27 @@ It is a statement, not a secret. An agent can write it, and that is then a false
 
 One function answers which entry a list of words runs. The program calls it with the arguments it was started with, the hook with the words of a segment. `brain bank-import` with the operand `--trusted-restore` is one more line. The text of the refusal and of the hook's reason is made from the table.
 
-The router asks after its help arms and before it loads the handler. A contract test runs every entry through the router with no terminal and no statement, and expects `owner-only` and an unchanged store. A second test holds the table against the handlers that write with human authority.
+The router asks after its help arms and before it loads the handler. Every way into the program ends there: `src/cli/main.ts`, `src/cli/deps-bootstrap.ts`, the launcher of the package and the script that starts the checkout. A contract test makes a command of every entry of the table, runs it with no terminal and no statement, and expects `owner-only` and an unchanged store; it starts one command through each way in. A second test reads the subcommands of the board from its help and expects each in the table, except the readers and the service.
+
+**How a later change adds an entry.** One object in `OWNER_VERBS`, and nothing else in code:
+
+- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate", "revoke"]]` is the commands that change who may use the network server, `[["mcp"], ["http"], ["start", "stop", "restart"]]` the ones that open and close it.
+- `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
+- `operand`: a test for a word behind the command, when the words alone do not decide. `brain bank-import` is the owner's only with the operand `--trusted-restore`, and a command that takes a right by a flag is written the same way.
+- `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
+
+The check, the hook, the reason it gives, the statement and the contract tests then hold for it. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
 
 ### D4. Scratch brains
 
 A brain is scratch when either holds:
 
 1. Its store and its vault, when it has one, both lie in a temporary folder of the machine (the system's temporary folder, `/tmp`, `/var/tmp`), with links resolved. A temporary folder that holds the account's home folder does not count.
-2. The configuration file of the call says `scratch_brain: true`, and that file is not the account's own default one. The account's folder is taken from the system's user record and not from `HOME`.
+2. The configuration file of the call says `scratch_brain: true`.
+
+Neither holds when a folder of the brain is, holds or lies in a folder of the brain that the account's own default configuration names. The account's home is taken from the system's user record and not from `HOME`, and that configuration is read without the environment. So a temporary configuration, a temporary folder set by a variable, or a mark in a file of an agent's own makes nothing scratch when it points at the real vault, and the mark in the default file counts for nothing.
+
+The folder the pages are written to counts as a folder of the brain, because an owner's verb may write there.
 
 The store and the vault are the ones this call would act on: `--config`, `--vault`, the environment and the pointer files are followed as the verb follows them. So a temporary configuration that names the real vault is not scratch.
 
@@ -77,11 +92,11 @@ This is asked only when rules 1 and 2 of D1 did not answer.
 
 ### D5. The hook refuses what is written out
 
-- A segment that runs an entry of the table with every one of its words written out. The binary may be computed (`$O2B brain pulse done 5`), and so may the runtime in front of the entry file. Quotes, escapes, launchers, runners, `bash -c`, `eval`, here-strings, substitutions and the rule for data in here-documents are read as before.
+- A segment that runs an entry of the table with every one of its words written out. The binary may be computed (`$O2B brain pulse done 5`), and so may the runtime in front of an entry file. Both entry files count, `src/cli/main.ts` and `src/cli/deps-bootstrap.ts`. Quotes, escapes, launchers, runners, `bash -c`, `eval`, here-strings, substitutions and the rule for data in here-documents are read as before.
 - A computed word is no word of the verb. The readings of what a word may become, and the evidence gathered for them, go away.
 - The bridge's write in a subagent: `tool-call` and `brain_pulse` written out. A computed `op` beside them is still refused.
 - An address of the page's write routes, unchanged.
-- New: a text that names the program (`o2b` or its entry file) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. The words are rare enough that a false refusal needs a text about this very flag.
+- New: a text that names the product (`o2b`, its package, an entry file, or the first word of an owner's verb) and `--as-owner`. It is judged as text, like the address, with the bodies left out that are certain to be data. A wrapper or a script made and run in the same command cannot carry the statement past the hook. A command that only prints, searches or records text (`echo`, `grep`, `git commit`) passes. The words are rare enough that a false refusal needs a text about this very flag.
 
 A command past the work bound is still refused.
 
@@ -89,13 +104,17 @@ A command past the work bound is still refused.
 
 One refusal for both, on standard error, or as JSON with `status`, `reason` and `message`:
 
-> `o2b brain pulse done` records the owner's own authority, and this call has no terminal of the owner. An agent does not run it: write the board with brain_pulse, or give the owner this command to type. Owner: run it in a terminal, or add --as-owner where there is none (a script, a timer, the shell prefix of an agent host).
+> o2b brain pulse done records the owner's own authority, and nothing shows that the owner makes this call: it comes from no terminal of theirs. Nothing was written. An agent does not run this command: it writes the board with brain_pulse, or gives the owner the command to type. If this is the owner's own script, o2b brain pulse --help says how the owner runs it without a terminal.
 
-The middle sentence follows the entry: `brain_pulse` for the board, `brain_rules` for the rules, the command to hand over for the others. The instructions of the server gain half a sentence: a command handed to the owner for the host's shell prefix ends in `--as-owner`.
+The refusal does not name the flag. An agent reads it at the moment it wants the command to run, and a text that ends in the missing word would teach the way round. The flag stands where the owner looks: in the help of each command, in `docs/cli-reference.md`, in the changelog, and at the end of every command that is handed to the owner to type.
+
+**Why an agent that reads the help is still held.** It learns what the flag says: "the owner makes this call". Three things stand against its use. The hook refuses every command that holds the flag beside the product, whatever wraps it, and that rule reads text, so computed words do not help. The help, the skill and the server's instructions say in the same sentence that only the owner types it. And what remains is no mistake any more: an agent that builds the flag from pieces, or takes it from a file, writes a false statement knowingly. This change is made for the first kind of failure and names the second as open.
+
+**A command handed to the owner must work.** Refusals of the board, the doctor, the render report and the session's summary print a command for the owner. Each now ends in `--as-owner`, or holds it before `--`, since the owner may type it at a terminal or behind the prefix of a session, and the program cannot know which. The tables of the skill and of `docs/mcp.md` do the same.
 
 ### D7. Nothing slower
 
-The table goes into a file that the router and the hook load today. The check goes into `src/cli/argparse.ts`, which every command loads, and uses the resolvers the router already holds. No command and no hook gains a file. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
+The table goes into a file that the router and the hook load today. The check goes into `src/cli/helpers.ts`, which the router loads already, together with every module the check asks. It does not go into `src/cli/argparse.ts`, which the light arms of the entry load without the router. No command and no hook gains a file. The terminal is asked with `isatty`, which opens no stream. The matcher of the hook loses its costliest part.
 
 ## Routes, before and after
 
@@ -115,11 +134,12 @@ The table goes into a file that the router and the hook load today. The check go
 | Code that imports the product's modules or writes the store's files | Runs | Runs |
 | An older copy of the product, called with computed words | Refused by the hook | Runs: the older program does not check |
 | Shell bridge, MCP | No owner's authority | No owner's authority |
+| Shell bridge of a child session | Refused by the hook, and by the handler (`child-session`) | The same |
 | Shell bridge of a subagent with its words computed | Refused by the hook | Writes as an agent, as the main session does |
 | Page, plain request | Refused by the page, and by the hook | The same |
 | Page, request with a forged `Origin`, or a browser the agent drives | Runs unless the hook reads the address | The same |
 
-Two rows get easier. An older copy called with computed words loses the hook's guess; a script file already reached it. A subagent's bridge call with computed words writes with agent authority, which was never the owner's. Every other row is equal or stricter.
+Two rows get easier. An older copy called with computed words loses the hook's guess; a script file already reached it. A subagent's bridge call with computed words writes with agent authority, which was never the owner's. The bridge cannot refuse it by itself: a subagent runs in its session's process environment, and nothing in the call says which of the two made it. A child session is told by its role, and there the handler refuses with no hook at all. Every other row is equal or stricter.
 
 ## What the owner sees
 
@@ -146,6 +166,6 @@ Two rows get easier. An older copy called with computed words loses the hook's g
 
 ## Risks
 
-- A script of the owner stops at its first run after the update. It is refused, not half done, and the message names the flag. The changelog leads with it.
-- An agent learns the flag from the refusal. Hiding it would only hide it from the owner. The statement is false when an agent makes it, and the sentence before it says so.
+- A script of the owner stops at its first run after the update. It is refused, not half done, and the message names the help that says what to add. The changelog names the flag itself, in the list of what to do after the update.
+- An agent learns the flag from the help or from a command it was told to hand over. D6 says what holds it then and what does not.
 - The hook and the program update apart. The row on older copies names what is open until both are new.

@@ -6,6 +6,12 @@ git marketplace snapshot). **An update must never break an existing install or
 the agent.** This document is the contract that guarantees it, for both
 operators and any agent that edits the plugin.
 
+Some commands named here are the owner's alone, `o2b brain repair undo` and
+`withdraw`, `o2b brain rules classify` and `o2b brain settings set
+repairs.off` among them. They run at your terminal as they stand. In a
+script, or behind the shell prefix of an agent's session, add `--as-owner`
+([the owner's commands](cli-reference.md#the-owners-commands)).
+
 ## The shared MCP process across an update
 
 With `OPEN_SECOND_BRAIN_SHARED_SERVER=on` (off by default; `docs/mcp.md`
@@ -2003,7 +2009,7 @@ To stop: `o2b brain settings set repairs.off all` (or the ids of rules,
 separated by commas) stops them on every machine of the store;
 `O2B_REPAIRS_OFF=all` stops them in one environment. `repairs.off` is
 yours: an agent's record of it counts for nothing, `brain_settings`
-refuses it to an agent, and the write gate denies it to an agent's shell.
+refuses it to an agent, and the command refuses a call that is not yours.
 An undo of a run also takes back the same repair another machine made of
 the same target before the two synced.
 
@@ -2021,8 +2027,8 @@ The rules a requirement is held to:
 
 - Only a release writes one (its repair worker, product authority), and
   only you withdraw one: `o2b brain repair withdraw <rule>` ends it on
-  every machine, and no release publishes it again. The write gate denies
-  that command to an agent's shell; no agent tool writes the record.
+  every machine, and no release publishes it again. The command refuses a
+  call that is not yours; no agent tool writes the record.
 - A requirement that no release could have written (another authority or
   writer, a version that does not parse, a minimum version above the
   release that wrote it, a name that is not a record kind) is ignored and

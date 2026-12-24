@@ -2257,7 +2257,7 @@ same board from a terminal with `o2b brain pulse` (see
    [ <id>, ... ] } ] }`. `id` is the item's immutable id. When an agent in
    a project reads a live (non-archived) item that belongs to another
    project, `owner_command` carries the exact owner command to move it to
-   the caller's project (`o2b brain pulse move <token> <caller letters>`);
+   the caller's project (`o2b brain pulse move <token> <caller letters> --as-owner`);
    items of the caller's own project and archived items omit the field. The items come in the page's
    order (the groups in board order, and in a group the open questions,
    approvals and actions, then the answered items, then the open notices,
@@ -2719,10 +2719,10 @@ index) and `field` names the property; `board` carries the caller's compact
 listing when the board was readable so the agent can retry on the current
 board. A refusal whose way out is an owner's command names the exact
 command to hand over in `owner_command` and repeats the same command at
-the end of `message` (`owner-ends-notice`: `o2b brain pulse done <token>`,
+the end of `message` (`owner-ends-notice`: `o2b brain pulse done <token> --as-owner`,
 also naming the web page's seen control; `other-project`:
-`o2b brain pulse move <token> <caller letters>`, beside the `!` reply rule;
-`adoption`: `o2b brain pulse adopt <key> <project>`; quote or clear
+`o2b brain pulse move <token> <caller letters> --as-owner`, beside the `!` reply rule;
+`adoption`: `o2b brain pulse adopt <key> <project> --as-owner`; quote or clear
 refusals on `name` or `rename`: `o2b brain pulse name ...` or
 `o2b brain pulse rename ...`). A refusal with no owner's way out has no
 `owner_command` field. A refusal for a spelling that names several items
@@ -2839,7 +2839,7 @@ projects it names first, in its order, then the others in their order of
 first appearance, then "Outside projects" unless named. The setting is
 operator-only: `brain_settings` refuses it to an agent
 (`operator_only_setting`), every reader ignores a record of it that
-another authority wrote, and the write gate denies an agent's shell run
+another authority wrote, and the program and the write gate refuse an agent's shell run
 of `o2b brain pulse order` and of `o2b brain settings set` or `unset` of
 `pulse.project_order`.
 
@@ -3028,14 +3028,14 @@ rules, all of them rules of the writer:
    the stored date, and no listing shows a deadline for it.
 2. Only the owner ends it. An agent's `close` of a notice whose state is
    not `answered` is refused `owner-ends-notice`: `owner_command` holds
-   `o2b brain pulse done <token>` (and the message ends with it and also
+   `o2b brain pulse done <token> --as-owner` (and the message ends with it and also
    names the seen control on the pulse page). The message tells the agent
    to correct a wrong notice with `edit`, to replace it by raising or
    editing its successor with `replaces`, and notes that an
    answer is recorded only with the owner's own words.
 3. No agent withdraws it. An agent's `withdraw` of a notice that is open
    or answered is refused `owner-ends-notice` with the same `owner_command`
-   (`o2b brain pulse done <token>`) and seen-control guidance: a correction
+   (`o2b brain pulse done <token> --as-owner`) and seen-control guidance: a correction
    by `edit` stays visible until the owner has read it, a replacement uses
    `replaces` on its successor, and a plain withdrawal would remove
    what the owner has not read.
@@ -3107,10 +3107,12 @@ writes by its own rules until it is updated.
 with the owner's: every `o2b` run other than the MCP server and the import
 verbs is an operator's run, and a shared setting written through the CLI is
 the owner's, so the verb keeps that rule, may change any item, and has no
-group rule. Nothing tells the owner's terminal from a command an agent runs
-through its shell tool, and the board adds no guess: an agent writes the
-board with the tool, and the instructions of every scope say that no agent
-runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
+group rule. The program runs a writing subcommand only when something shows
+that the owner makes the call: a terminal of the owner's, or the owner's
+statement `--as-owner`
+([The owner's commands](cli-reference.md#the-owners-commands)). An agent
+writes the board with the tool, and the instructions of every scope say
+that no agent runs `o2b brain pulse answer`, `done`, `withdraw`, `reopen`,
 `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`, or `o2b brain
 settings set` or `unset` of `pulse.project_names` or `pulse.project_order`,
 from a shell, nor posts to the pulse page, whose two writes (the order of
@@ -3119,20 +3121,23 @@ the projects and a notice marked seen) carry the owner's authority too.
 When the board needs a change that is the owner's alone (ending a notice,
 moving an item to its project, adopting a group, naming or ordering
 projects), do not stop at saying you cannot: give the owner the exact
-command to type, with the token and the project filled in.
+command to type, with the token and the project filled in. Each works at
+the owner's terminal and behind a session's own shell prefix (in Claude
+Code `! o2b ...`), where a command has no terminal; `--as-owner` is the
+owner's word, never an agent's.
 
 | Owner-only change | Command or control |
 | --- | --- |
-| Answer an item from a terminal | `o2b brain pulse answer <token> <text>` |
-| Close an item or end an unanswered notice | `o2b brain pulse done <token>` (or the seen control on the pulse page) |
-| Withdraw an item | `o2b brain pulse withdraw <token>` |
-| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text>` |
-| Declare a project checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key>` |
-| Change the token letters of a project other than the agent's own | `o2b brain pulse rename <old> <new>` |
-| Set or clear a project's display name | `o2b brain pulse name <project> <name>` / `o2b brain pulse name <project> --clear` |
-| Set or clear project display order | `o2b brain pulse order <project>...` / `o2b brain pulse order --clear` |
-| Adopt an earlier-version group into a project | `o2b brain pulse adopt <key> <project\|q>` |
-| Move one item to another project (or Outside projects) | `o2b brain pulse move <token> <project\|q>` |
+| Answer an item from a terminal | `o2b brain pulse answer <token> <text> --as-owner` |
+| Close an item or end an unanswered notice | `o2b brain pulse done <token> --as-owner` (or the seen control on the pulse page) |
+| Withdraw an item | `o2b brain pulse withdraw <token> --as-owner` |
+| Reopen a closed item | `o2b brain pulse reopen <token> --reason <text> --as-owner` |
+| Declare a project checkpoint | `o2b brain pulse checkpoint <label> --project <letters\|key> --as-owner` |
+| Change the token letters of a project other than the agent's own | `o2b brain pulse rename <old> <new> --as-owner` |
+| Set or clear a project's display name | `o2b brain pulse name <project> --as-owner -- <name>` / `o2b brain pulse name <project> --clear --as-owner` |
+| Set or clear project display order | `o2b brain pulse order <project>... --as-owner` / `o2b brain pulse order --clear --as-owner` |
+| Adopt an earlier-version group into a project | `o2b brain pulse adopt <key> <project\|q> --as-owner` |
+| Move one item to another project (or Outside projects) | `o2b brain pulse move <token> <project\|q> --as-owner` |
 
 A child session or a subagent reads the board and puts its questions for the
 owner into its report. A process whose environment sets
@@ -3158,36 +3163,39 @@ checks the tool name itself, then denies a `brain_pulse` write when
 the payload marks a subagent (`agent_id`) or the hook's environment sets
 the child role, and a shell command any segment of which runs a writing
 subcommand of the verb, from any agent, the main thread included.
-Segments split on unquoted `;`, `&`, `|` and line ends; subshells,
-groups, command substitutions, keywords such as `then`, launchers such as
-`env`, `nohup` and `sudo`, variable assignments (an empty one included),
-package runners such as `npx`, quoted words and a `bash -c` or `eval`
-inside the command are seen, and an argument array that starts a shell
-with an option cluster holding `c` is read as its script. Reads, the verb
+The gate refuses what is certain: a command of the owner written out in
+the text of the call. Segments split on unquoted `;`, `&`, `|` and line
+ends; subshells, groups, command substitutions, keywords such as `then`,
+launchers such as `env`, `nohup` and `sudo`, variable assignments (an
+empty one included), package runners such as `npx`, quoted words and a
+`bash -c` or `eval` inside the command are seen, and an argument array
+that starts a shell with an option cluster holding `c` is read as its
+script. The program may be computed (`"$O2B" brain pulse done 5`); the
+words of the command itself may not: a call whose words the shell
+computes (`o2b $c`, `"$@"`, a loop over a list) passes the gate, and so
+do a script file, an alias and a shell function, because the program
+reads the exact words and refuses the call by itself. Reads, the verb
 named only as data in an argument (`echo "o2b brain pulse done 5"`)
-and every other command pass with no output. Not seen, and held by the
-instructions: a script file that runs the verb, an alias or a shell
-function, the binary held together with more words of the command in
-one variable or produced with them by one expansion, a computed program
-that ends in the name of another file (`$D/run.sh view accept`), a computed
-program that is a Windows shell, a runtime or launcher the
-matcher does not list, and a verb whose every word is
-computed while the command speaks of it in none of the ways below
-(`"$O" "$V" "$S" page` with values from the environment, a file, an earlier
-command, another variable or a program that makes them, as in `V=$W` and
-`V=$(echo view)`, or a word cut into pieces that each stand in a default
-of their own inside one value, and so a loop that
-reads the words from a list, `while read -r v s; do "$RUN" $v $s page; done
-< list`). Such a row is refused when the command names `o2b`, its entry file, its package, a
-setting of the owner or a word for each place after the binary; when it
-gives the variable in one of those places its word, whole or in pieces
-(`V=view`, a default that is assigned as in `${V:=view}`); when the
-program's variable has `o2b` in its name (`$O2B_BIN`, not `$BIN`); or when a word of it cannot be read with certainty. Denied
-though they may be harmless: a line of a here-document that starts with the
-verb, even as data, and a command too long or nested too deeply to be
-judged in time, with that reason. The answer of a refusal names the words
-that were read as the verb and their line: words of the verb and names of
-variables that are whole words, and no other text of the command.
+and every other command pass with no output. The gate also refuses a
+command that holds the owner's statement `--as-owner` together with the
+name of the product, wherever it stands, so that no agent makes that
+statement in a command; a search for it with `git` or `grep`, a text
+that is only printed, and the body of a here-document that is data
+pass. Denied though they may be harmless: a line of a here-document that
+starts with a written-out command of the owner, even as data, and a
+command too long or nested too deeply to be judged in time, with that
+reason. The answer of a refusal names the words that were read as the
+command and their line, and no other text of the command.
+
+What the two checks hold together, and what they do not: they stop an
+agent's mistake and overreach, not a process of the same user that sets
+out to pass as the owner. Open are an agent that takes `--as-owner` from
+a file or builds it from pieces, one that types into a terminal of its
+own (a host whose agent works in the person's own terminal and gives its
+commands no name of its own included), an older copy of the product,
+which does not check, and a program that writes the files of the store by
+itself. Each such record carries the machine it came from, and the owner
+can answer over it.
 A subagent's start context carries one line telling it not to write the board. Per
 host: Claude Code runs the gate for both cases; the generated Codex hook
 file carries it for `exec_command` and `shell`, though whether Codex
@@ -3336,8 +3344,8 @@ a JSON string with escapes, the flags before or after the tool's name,
 the last `op` kept; inside a Windows shell coarsely, any `op=` value that
 can reach the bridge as `write`, in either order), is `write`, through the
 same command matcher as the owner's verbs (launchers, `env`, shells to a
-depth of three, and the product's own entry file `src/cli/main.ts` run by
-`bun` or `node`); a read through the bridge passes, and a main session's
+depth of three, and an entry file of the product, `src/cli/main.ts` or
+`src/cli/deps-bootstrap.ts`, run by `bun` or `node`); a read through the bridge passes, and a main session's
 call passes. That is the reach of a pre-tool gate, not a guarantee: it
 sees the command an agent types, not what a script file, a wrapper or a
 variable expansion runs. The hard stop for a child session is the

@@ -37,7 +37,7 @@ o2b store shard quarantine|list|release
 o2b store clock restore       Set this machine's saved clock again when its file is damaged (doctor `store-clock-damaged`): until then every write to the brain store is refused, because a new record could order before an earlier one. The new clock is never behind the wall time or any record of this device that the command counts (a quarantined line is not counted, nor, with `--force`, what the answer lists as `uncounted`), the damaged file is kept beside it as `<file>.damaged-<ms>`, and the answer says what the records here cannot tell. A clock that reads is left as it is (exit 0). A shard that cannot be read whole, or that holds a record of this device stamped for another month, refuses the command and is named; `--force` counts what can be read. Records of other devices stamped more than a day ahead are left out and named, and a clock set more than a day ahead of the wall time is said. `--config`, `--json` (`status` `restored` or `valid`, `path`, `clock`, `kept`, `uncounted`, `left_out`, `unreadable_lines`, `ahead_ms`, `warning`, `limits`). Exit 0 for an answer, 1 for a refusal (`no-store`, `partition-lost`, `store-open-error`, `store-unreadable`, `store-root-in-vault`, `config`, `no-device`, `incomplete-store`, `clock-unreadable`, `clock-busy`, `clock-out-of-range`), 2 for a usage error (`usage`). See "A damaged clock" in brain-store.md
 o2b store move-into-vault     (CLI-only, patch 2.0.1) Move a brain store that 2.0.0 left at the per-user default folder, outside the vault, into the vault's hidden `.open-second-brain-store/` folder, where the vault's sync carries it to the other machines. Run it on that machine with every agent session closed; nothing runs it by itself, and until it runs the session start says so once a day and `o2b status` and doctor (`store-outside-vault`) every time. It refuses (exit 1, nothing changed) when no vault is configured, when the store root is set (`store_root` or `OPEN_SECOND_BRAIN_STORE_ROOT`: never moved), when the old folder's `relocated.json` cannot be read or names a move whose vault folder does not hold the store now, when another run holds the relocation lock, and, without waiting, while anything writes the store (a held shard lock, a dream pass, the automatic migration or removal), naming each and asking to close the sessions. Otherwise it copies every partition, compares every byte, binds the machine to the new folder, compares again and writes `relocated.json` into the old folder, which stays as an inactive recovery copy; the store id, record ids and device id are kept. It prints the time it took and the recovery copy's path. A store with another id already in the vault folder is never merged. On a machine whose store moved already it carries what a process of an older release wrote to the old folder after the move (doctor: `store-late-writes`), once; `--carry` runs only that. `--dry-run` prints the plan (from, to, store id, partitions, files and bytes, what the vault folder holds, what writes the store now) and writes nothing. --config, --json. Exit 0 when it moved, carried or had nothing to do, 1 for a refusal or a failure (the old folder stays the store; run it again), 2 for a usage error
 o2b view writer|render|recover|accept
-                              The human view (pages written to the `view_target` folder, or OPEN_SECOND_BRAIN_VIEW_TARGET): `writer` shows the one device that renders it, `writer --here` asks the current writer to hand the role to this machine at its next catch-up, `--force` takes it at once when the old writer is unreachable (it may render once more before the change reaches it); `render` runs one render pass (only the view writer writes pages, and edits made to a page become human records first); `recover <page>` lists the replaced versions of a page from the last 30 days, `--print <id>` prints one; `accept <page>` shows what the newest edit of the page the render refused for deleting most of its lines changes (rules retired, lines hidden, reworded, added) and the command that applies it, `accept <page> --apply <id>` stores exactly that edit as the owner's records (a file cut short stays refused; the pulse gate denies it to an agent's shell); --config, --json. The machine that runs `o2b store init` first becomes the view writer; it renders from its second catch-up after the claim. When two machines create a store at the same moment the lower clock wins once both claims sync, and a loser whose sync is slower than one catch-up may render once before it stops. The view writer also renders at the end of every dream pass and, at most once an hour, from the session-start hook
+                              The human view (pages written to the `view_target` folder, or OPEN_SECOND_BRAIN_VIEW_TARGET): `writer` shows the one device that renders it, `writer --here` asks the current writer to hand the role to this machine at its next catch-up, `--force` takes it at once when the old writer is unreachable (it may render once more before the change reaches it); `render` runs one render pass (only the view writer writes pages, and edits made to a page become human records first); `recover <page>` lists the replaced versions of a page from the last 30 days, `--print <id>` prints one; `accept <page>` shows what the newest edit of the page the render refused for deleting most of its lines changes (rules retired, lines hidden, reworded, added) and the command that applies it, `accept <page> --apply <id>` stores exactly that edit as the owner's records (a file cut short stays refused; it is [the owner's command](#the-owners-commands), refused to an agent); --config, --json. The machine that runs `o2b store init` first becomes the view writer; it renders from its second catch-up after the claim. When two machines create a store at the same moment the lower clock wins once both claims sync, and a loser whose sync is slower than one catch-up may render once before it stops. The view writer also renders at the end of every dream pass and, at most once an hour, from the session-start hook
 o2b dream owner [--here [--agent <name>] [--force] | --release]
                               The dream owner: the one device (and agent on it) that runs live dream passes on this brain. The bare form shows the owner's device and agent, whether this device is the owner, the revision and a pending transfer, and on the owner's device hands a pending request over; `--here` takes the role on this device: on a brain with no owner it adopts it, on the owner's device `--agent <name>` changes the agent at once, and on another device it records a request the owner's device releases the next time it looks (a dream pass, this status, a session start), while this device keeps refusing live passes; `--force` (with `--here`) takes the role at once without a release, for an owner device that is lost, and warns that the old owner may keep running until its first catch-up after the forced claim reaches it; `--release` gives the role up with no successor. A device that took the role by its own claim runs its first live pass from the look after the one that first saw it. On a device that is not the owner every live dream path (`o2b brain dream`, its staged `stage`/`apply`/`discard`/`retriage`, `--step heal-enrich`, `brain_dream` and the maintenance lane's dream task, which is skipped with the reason) refuses with `dream_not_owner` before it asks a model or writes anything; dry runs answer everywhere. A brain with no owner, and one whose records still live in the legacy tree, runs live passes from any device as before. The status also has a replay section (`replay` in JSON) on a brain served from the brain store: the sources the last admission read and any of them it could not read completely, the last covered window and how many windows are behind, a window admitted and not finished, the windows whose model work is still waiting in the queue (those windows are not complete), whether this device waits for the previous owner's records to sync, and whether the role was taken by force (then windows the previous owner covered may not have arrived). A release names the last window the releasing device covered; the device it goes to runs no window until that window and what it read have synced. --vault, --config, --json. Exit 0 for an answer, 1 for a refusal, 2 for a usage error
 o2b dream queue [--state <state>]
@@ -657,8 +657,8 @@ because it is a report and generates nothing.
 ````text
 o2b brain init                Bootstrap Brain/{inbox,preferences,retired,log,.snapshots}/ + _brain.yaml + _BRAIN.md; --starter drops the bundled example set
 o2b brain feedback            Record one taste signal (--topic, --signal, --principle, --scope, ...); --scope is optional and falls back to feedback.default_scope from _brain.yaml when set; --about person|project|environment (with --facet identity|tone|working-style|personal-project for a person, --project <name> for a project) says whom the rule is about, without it the rule is unclassified; a person rule that names a project the store knows or holds a path, link, branch, command line, version or file name is refused (exit 1) and counted as a strike against the agent
-o2b brain rules               unclassified [--limit <n>] [--after <id>] | classify <pref-id>... --about <subject> [--facet <f>] [--project <name>] | check [--dry-run] [--json] - whom the confirmed rules are about: `unclassified` lists the rules with no subject, `classify` sets the subject of up to 100 rules as the owner (human authority, wins over an agent's, never checked; the pulse gate denies it to an agent's shell), `check` holds back from about-me.md the person rules an agent classified that name a project the store knows or hold machine text and counts a strike for each (the nightly pass runs it too). Nothing is deleted or retired. MCP: `brain_rules`
-o2b brain repair              status [--json] | run [--dry-run] [--rule <id>] [--json] | undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json] | withdraw <rule> [--json] - the content repairs: `status` lists the repair rules with what each declares, the kill switch (`repairs.off`, `O2B_REPAIRS_OFF`), the back-offs and the last runs; `run` runs them now in the foreground (a session start runs them by itself in a detached worker, `run --worker`), and `--dry-run` writes no byte and names every target a run would change; `undo` is the owner's: what the named repairs wrote no longer counts and their targets are exempt from the rule from then on, also for the same repair another machine made (the pulse gate denies it to an agent's shell); `withdraw` is the owner's too: it ends the store requirement of a rule, which no release publishes again (the pulse gate denies it to an agent's shell), and `status` lists the requirements in force, the withdrawn ones and any requirement record ignored. A repair never deletes.
+o2b brain rules               unclassified [--limit <n>] [--after <id>] | classify <pref-id>... --about <subject> [--facet <f>] [--project <name>] | check [--dry-run] [--json] - whom the confirmed rules are about: `unclassified` lists the rules with no subject, `classify` sets the subject of up to 100 rules as the owner (human authority, wins over an agent's, never checked; [the owner's command](#the-owners-commands), refused to an agent), `check` holds back from about-me.md the person rules an agent classified that name a project the store knows or hold machine text and counts a strike for each (the nightly pass runs it too). Nothing is deleted or retired. MCP: `brain_rules`
+o2b brain repair              status [--json] | run [--dry-run] [--rule <id>] [--json] | undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json] | withdraw <rule> [--json] - the content repairs: `status` lists the repair rules with what each declares, the kill switch (`repairs.off`, `O2B_REPAIRS_OFF`), the back-offs and the last runs; `run` runs them now in the foreground (a session start runs them by itself in a detached worker, `run --worker`), and `--dry-run` writes no byte and names every target a run would change; `undo` is the owner's: what the named repairs wrote no longer counts and their targets are exempt from the rule from then on, also for the same repair another machine made; `withdraw` is the owner's too: it ends the store requirement of a rule, which no release publishes again (both are [the owner's commands](#the-owners-commands), refused to an agent), and `status` lists the requirements in force, the withdrawn ones and any requirement record ignored. A repair never deletes.
 o2b brain dream               Run the deterministic consolidation pass (idempotent; usually cron'd - `o2b brain maintenance run --cron-template` prints a schedule that runs it inside the maintenance lane)
 o2b brain apply-evidence      Record applied / violated against a preference for a durable artifact
 o2b brain note <text>         Append a one-line narrative milestone to Brain/log/<today>.md (cron / shell mirror of brain_note); --topic <name> joins it to an open topic of the project the command runs in
@@ -782,6 +782,50 @@ works on vault files (`doctor --repair`, `doctor --remediate`,
 `search query --global`, the search provider registries) says it needs a
 vault and exits 1 inside `o2b brain`.
 
+### The owner's commands
+
+Some commands record the owner's own authority, which wins over an agent's
+and which no agent may write:
+
+- `o2b brain pulse` with `answer`, `done`, `withdraw`, `reopen`,
+  `checkpoint`, `rename`, `name`, `order`, `adopt` or `move`,
+- `o2b brain settings set` and `unset` of `pulse.project_names`,
+  `pulse.project_order`, `repairs.off` and `rules.strike_limit`,
+- `o2b view accept`,
+- `o2b brain rules classify`,
+- `o2b brain repair undo` and `withdraw`.
+
+Each runs only when something shows that the owner makes the call:
+
+1. **At the owner's terminal**, over ssh too, it runs as it is written.
+   One of its three streams is a terminal there. A command that an agent
+   host marks as an agent's in its environment does not count as the
+   owner's, even at a terminal.
+2. **Without a terminal the owner adds `--as-owner`**, before a `--` when
+   the command has one. That is a script or a timer of the owner's, and a
+   command the owner types behind the shell prefix of an agent's session
+   (in Claude Code `! o2b brain pulse done o2b4 --as-owner`), because such
+   a command gets no terminal and looks like the agent's own. The flag is
+   the owner's statement "I make this call". An agent never writes it:
+   the pre-tool hook refuses a command of an agent that holds it.
+3. **On a scratch brain** it runs with no more ado: every folder of the
+   brain (the store, the vault, the folder of the pages) lies in a
+   temporary folder of the machine, or its machine config says
+   `scratch_brain: true`. Neither counts for the brain that the account's
+   own config file names, so a temporary config that points at a real
+   vault makes nothing scratch.
+
+Any other call exits 1 with `owner-only` and writes nothing; under
+`--json` the answer is `{ "ok": false, "status": "refused", "reason":
+"owner-only", "message" }`. An agent that meets it writes the board with
+`brain_pulse`, classifies with `brain_rules`, or gives the owner the
+command to type. `--as-owner` is known to these commands alone; every
+other one refuses it as an unknown flag.
+
+This holds an agent's mistake and overreach. It is no wall against a
+process of the same user that sets out to pass as the owner: such a
+process can also write the files of the store.
+
 ### The pulse board
 
 `o2b brain pulse` is the owner's side of the pulse board, where the
@@ -893,17 +937,13 @@ The two pulse settings, `pulse.project_order` and `pulse.project_names`,
 are the owner's. `brain_settings` refuses either to an agent
 (`operator_only_setting`), the settings fold rejects every record of
 either whose authority is not `human` (a set, a seed, an unset, an
-entry), a relayed name needs the owner's own words, and the write gate
-denies an agent's shell run of `name`, `order`, `adopt`, `move`, and of
+entry), a relayed name needs the owner's own words, and the program
+refuses a run of `name`, `order`, `adopt`, `move`, and of
 `o2b brain settings set` or `unset` of either key under every spelling the
-settings command takes. The gate sees only the forms its grammar reads on
-a host whose pre-tool hook runs: not a script file, an alias or a shell
-function, the binary held together with more words of the command in one variable or
-expansion, a computed program that is a Windows shell, a
-launcher it does not list, a script read from a pipe or a redirected file,
-nor any call on a host whose pre-tool hook does not run. On those paths an
-agent can run the owner's command and its record carries human authority;
-nothing is claimed for them.
+settings command takes, that nothing shows to be the owner's
+([The owner's commands](#the-owners-commands)); the write gate refuses an
+agent's shell call that writes one of them out before it starts. What both
+leave open is listed in [mcp.md](mcp.md#who-writes).
 
 In an agent's session the owner answers without the verb, by a prompt
 line: `=<token> <text>` replies to an item of the session's project,

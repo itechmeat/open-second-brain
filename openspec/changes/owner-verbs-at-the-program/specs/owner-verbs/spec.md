@@ -4,7 +4,7 @@
 
 ### Requirement: The program checks who runs an owner's verb
 
-An owner's verb SHALL run only when one of standard input, output and error is a terminal and the environment holds no name of an agent's shell call, or when the call states `--as-owner`, or when the brain of the call is a scratch brain. Every other call SHALL exit 1 with reason `owner-only`, write nothing, and name what an agent does instead and how the owner states the call. This SHALL hold on every host, with or without its hooks.
+An owner's verb SHALL run only when one of standard input, output and error is a terminal and the environment holds no name of an agent's shell call, or when the call states `--as-owner`, or when the brain of the call is a scratch brain. This SHALL hold on every host, with or without its hooks.
 
 #### Scenario: A wrapper with computed words
 
@@ -36,6 +36,29 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 - **WHEN** an agent runs `o2b brain pulse list` or `o2b brain settings set` of a setting that is not the owner's
 - **THEN** it runs as before
 
+### Requirement: A refused call says what to do instead
+
+Every other call SHALL exit 1 with reason `owner-only` and write nothing. The refusal SHALL name what an agent does instead and the help that says how the owner runs the command without a terminal, and SHALL NOT name the flag itself.
+
+#### Scenario: An agent's call
+
+- **WHEN** an agent's call of `o2b brain pulse done 5` is refused
+- **THEN** the text says to write the board with `brain_pulse` or to give the owner the command, points to `o2b brain pulse --help`, and does not hold `--as-owner`
+
+### Requirement: A command handed to the owner runs where the owner types it
+
+Every command of the owner that the product prints for a person to type, in a refusal, a report, an instruction or the documentation of a table an agent reads, SHALL hold `--as-owner` before any `--`.
+
+#### Scenario: A notice only the owner ends
+
+- **WHEN** an agent's `close` of a notice is refused `owner-ends-notice`
+- **THEN** `owner_command` is `o2b brain pulse done <token> --as-owner`, and the message ends in it
+
+#### Scenario: A display name
+
+- **WHEN** a refusal hands over the command that names a project
+- **THEN** `--as-owner` stands before the `--` that begins the name
+
 ### Requirement: The owner states a call that has no terminal
 
 `--as-owner` before any `--` SHALL let an owner's verb run without a terminal. It SHALL be a flag of the call only; no variable and no setting SHALL stand for it. A command that is no owner's verb SHALL refuse it as an unknown flag. A child session SHALL stay refused with it.
@@ -57,7 +80,7 @@ An owner's verb SHALL run only when one of standard input, output and error is a
 
 ### Requirement: A scratch brain needs no statement
 
-A brain SHALL count as scratch when its store and its vault, when it has one, both lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true` and is not the account's default file. A temporary folder that contains the account's home folder SHALL NOT count.
+A brain SHALL count as scratch when its store and its vault, when it has one, both lie in a temporary folder of the machine after links are resolved, or when the configuration file of the call holds `scratch_brain: true`. A temporary folder that contains the account's home folder SHALL NOT count. A brain with a folder that is, holds or lies in a folder of the brain the account's default configuration names SHALL NOT be scratch, whatever the rest says.
 
 #### Scenario: A test
 
@@ -67,6 +90,11 @@ A brain SHALL count as scratch when its store and its vault, when it has one, bo
 #### Scenario: A temporary configuration for the real vault
 
 - **WHEN** a configuration file in a temporary folder names a vault outside it
+- **THEN** the brain is not scratch, and the verb is refused
+
+#### Scenario: A mark beside the real vault
+
+- **WHEN** a configuration file of an agent's own holds `scratch_brain: true` and names the vault of the account's default configuration
 - **THEN** the brain is not scratch, and the verb is refused
 
 #### Scenario: A second real brain
@@ -87,3 +115,8 @@ The program and the pre-tool hook SHALL take the owner's verbs from one table an
 
 - **WHEN** each entry of the table is run through the program with no terminal and no statement, and given to the hook written out
 - **THEN** both refuse it, and the store is unchanged
+
+#### Scenario: Every way into the program
+
+- **WHEN** an owner's verb is started through `src/cli/main.ts`, `src/cli/deps-bootstrap.ts` or the launcher of the package with no terminal
+- **THEN** each run is refused `owner-only`

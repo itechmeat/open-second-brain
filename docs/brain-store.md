@@ -1483,7 +1483,8 @@ recorded without it is not yet classified and never stands on About me.
 Existing rules start unclassified. An agent classifies them in batches
 with `brain_rules` (`unclassified` lists them, `classify` sets `about` on up
 to 100 at once); you classify with `o2b brain rules classify <pref-id>...
---about <subject>`, which always wins over an agent's classification.
+--about <subject>` (behind an agent session's shell prefix with
+`--as-owner` at its end), which always wins over an agent's classification.
 Nothing is deleted or retired. The session start tells an agent how many
 rules await classification and names the action; the hygiene report
 (`o2b brain hygiene scan`) counts them too.
@@ -1608,9 +1609,12 @@ An edit that deletes most of a page's rule lines is refused as a possible
 truncation, and the render report names the command for a deliberate one:
 `o2b view accept <page>` shows what the kept edit changes (rules retired,
 lines hidden, reworded, added) and the exact command that applies it,
-`o2b view accept <page> --apply <id>`. A file cut short (the page's first
+`o2b view accept <page> --apply <id> --as-owner`. A file cut short (the page's first
 lines and nothing after, or a page that lost its id line or title) stays
-refused. Only you run it: the pulse gate keeps it from an agent's shell.
+refused. Only you run it: at your terminal as it stands, or with
+`--as-owner` where there is no terminal, such as behind the shell prefix of
+an agent's session; a call that nothing shows to be yours is refused
+([the owner's commands](cli-reference.md#the-owners-commands)).
 
 To see or restore an older version of a page:
 
