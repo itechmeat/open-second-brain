@@ -30,7 +30,7 @@ A project without open or answered items and without work lines of other session
 
 The pulse block of the session start context SHALL have English fixed words and SHALL name no language. The line under its header SHALL be the one instruction on the language of the board's texts that `pulse-board` "The board has no language" states.
 
-#### Scenario: A board in the user's language (A9)
+#### Scenario: Items in the user's language (A9)
 - **WHEN** a session starts in a project whose items are written in the user's language
 - **THEN** the pulse block's fixed words are English, its items' summaries are in the user's language, and the line under its header is that instruction
 
@@ -44,11 +44,11 @@ The block SHALL be delivered on every session start the hook serves, the start a
 
 ### Requirement: The session block stays within its budget
 
-The pulse block's text SHALL be at most 470 characters in the host's own measure, not counting the untrusted-source framing every vault-derived block carries. Items that do not fit SHALL be counted in one closing `+<n> more` part. The block SHALL be placed after the scoped operator rules and before the topic heads.
+The pulse block's text SHALL be at most 562 characters in the host's own measure, not counting the untrusted-source framing every vault-derived block carries. Items that do not fit SHALL be counted in one closing `+<n> more` part. The block SHALL be placed after the scoped operator rules and before the topic heads.
 
 #### Scenario: Many long items
 - **WHEN** the group holds 25 open items, each with a 400-character summary
-- **THEN** the block's text is at most 470 characters and ends with the count of the items it does not show
+- **THEN** the block's text is within its budget and ends with the count of the items it does not show
 
 #### Scenario: Order in the context
 - **WHEN** the session start context holds scoped operator rules, topic heads and a pulse block
@@ -368,7 +368,7 @@ The product SHALL take a session identity only from a host that gives a reliable
 
 ### Requirement: The session block names a project by its display name
 
-The header of a session's pulse block SHALL name the project by its display name when one is set, rendered defensively, and as before otherwise, within the block's budget of 400 characters. The block of a session in a folder with no project, before its first write, SHALL be as before this change and SHALL carry no line about an adoption.
+The header of a session's pulse block SHALL name the project by its display name when one is set, rendered defensively, and as before otherwise, within the block's budget. The block of a session in a folder with no project, before its first write, SHALL be as before this change and SHALL carry no line about an adoption.
 
 #### Scenario: A named project
 - **WHEN** the display name `My App` is set for the project of key `my-app` and a session of that project starts
@@ -376,7 +376,7 @@ The header of a session's pulse block SHALL name the project by its display name
 
 #### Scenario: A name of 64 code points
 - **WHEN** the project's display name is 64 code points long and the project holds open items
-- **THEN** the block stays within its budget of 400 characters
+- **THEN** the block stays within its budget
 
 #### Scenario: Before the first write from a folder with no project
 - **WHEN** a session starts in a folder with no project whose 2.2.0 group nobody adopted holds open items
@@ -388,11 +388,11 @@ The budget of the session block SHALL count the block as it is printed, after it
 
 #### Scenario: A name and summaries that grow when neutralised
 - **WHEN** the display name is 21 `<b>` tags and an `x`, and the summaries of the project's items hold tags
-- **THEN** the block as printed, every `<` of a tag as `&lt;`, stays within its budget of 400 characters
+- **THEN** the block as printed, every `<` of a tag as `&lt;`, stays within its budget
 
 #### Scenario: A name too long for the block
 - **WHEN** the display name is 64 emoji and the host measures the block in UTF-8 bytes
-- **THEN** the header names the longest prefix of the name that fits followed by `...`, and the block stays within 400 bytes
+- **THEN** the header names the longest prefix of the name that fits followed by `...`, and the block stays within its budget, counted in those bytes
 
 ### Requirement: An injected line names a project by its display name
 
@@ -456,13 +456,13 @@ The documentation of the hook SHALL state that its denial holds only for the for
 
 ### Requirement: The session block counts notices apart
 
-The header of the session block SHALL count the open items that are not notices, the answered items, the open notices and the stale items, which no notice is among, in English words. The block SHALL list the open notices after the asks and the answered items, ordered by newest change first, each marked by its kind, within the block's budget of 400 characters.
+The header of the session block SHALL count the open items that are not notices, the answered items, the open notices and the stale items, which no notice is among, in English words. The block SHALL list the open notices after the asks and the answered items, ordered by newest change first, each marked by its kind, within the block's budget.
 
 #### Scenario: Asks, an answered item and notices
 - **WHEN** a session starts in project `alpha`, which holds two open questions, one answered approval and three open notices
 - **THEN** the block's header reads "2 open, 1 answered, 3 notices, 0 stale", and the block lists the two questions, then the notices from the newest to the oldest, each line naming its kind
 
-#### Scenario: A board in the user's language
+#### Scenario: A notice in the user's language
 - **WHEN** the project holds an open notice written in the user's language
 - **THEN** the header counts it under the English word for notices, and its line shows the summary as written
 
@@ -476,11 +476,11 @@ The header of the session block SHALL count the open items that are not notices,
 
 ### Requirement: The session block's footer carries the notice rule
 
-The closing line of the session block SHALL carry the notice rule's duty, in English and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL end with the same sentence. The block SHALL be injected also on an empty board, carrying the footer and nothing else of the board, and SHALL stay within its budget of 400 characters.
+The closing line of the session block SHALL carry the notice rule's duty, in English and in the wording the rule's one definition gives, with the list of the outcome kinds and `brain_pulse` named. The replies line SHALL carry the same sentence, and the ask rule's clause SHALL follow it in both. The block SHALL be injected also on an empty board, carrying the footer and nothing else of the board, and SHALL stay within its budget.
 
 #### Scenario: The footer in English
 - **WHEN** a session starts in a project with one open item and no answered item
-- **THEN** the block ends with "Each turn: merge, release, verdict, failure, published task, changed decision, on the board with brain_pulse."
+- **THEN** the block holds the sentence "Each turn: merge, release, verdict, failure, published task, changed decision, on the board with brain_pulse.", followed by the ask rule's clause
 
 #### Scenario: The footer beside texts in the user's language
 - **WHEN** the same session starts and the item is written in the user's language
@@ -488,11 +488,11 @@ The closing line of the session block SHALL carry the notice rule's duty, in Eng
 
 #### Scenario: Replies that wait
 - **WHEN** the project holds an answered item
-- **THEN** the line that names its token ends with the same sentence
+- **THEN** the line that names its token holds the same sentence, followed by the ask rule's clause
 
 #### Scenario: A long project name
 - **WHEN** the project's display name is 64 code points long and the project holds open items
-- **THEN** the block, its footer included, stays within 400 characters
+- **THEN** the block, its footer included, stays within its budget
 
 #### Scenario: A project with nothing live
 - **WHEN** a session starts in a project that holds only closed items

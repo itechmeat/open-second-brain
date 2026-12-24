@@ -106,7 +106,7 @@ An item SHALL have one kind of `question`, `approval`, `action` or `notice`, a s
 
 ### Requirement: Item texts are bounded
 
-Characters SHALL be counted as Unicode code points, and a line break is `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, one rule for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed. An item text outside its limit SHALL be refused with reason `invalid` naming the field: `summary` 1 to 400, no line break; `details` 1 to 1500, plain text (`null` in an edit clears it); `meanwhile` 1 to 200, no line break; `deadline` a calendar date `YYYY-MM-DD`; `change_text` 1 to 140; `key` 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit; `owner_language` a language tag.
+Characters SHALL be counted as Unicode code points, and a line break is `\n`, `\r`, U+2028, U+2029, U+0085, a vertical tab or a form feed, one rule for every one-line field: such a field SHALL be refused when it holds one at a write, and a record that holds one SHALL be shown with the break collapsed. An item text outside its limit SHALL be refused with reason `invalid` naming the field: `summary` 1 to 400, no line break; `details` 1 to 1500, plain text (`null` in an edit clears it); `meanwhile` 1 to 200, no line break; `deadline` a calendar date `YYYY-MM-DD`; `change_text` 1 to 140; `key` 1 to 64 lower-case letters, digits and hyphens, starting with a letter or digit.
 
 #### Scenario: A date that does not exist
 - **WHEN** an agent raises an item with `deadline` `2026-02-30`
@@ -1314,7 +1314,7 @@ An agent's write of any shape (changes, work lines only, a close only) for which
 
 #### Scenario: Live items and a write of any shape
 - **WHEN** the 2.2.0 group `zz` holds two open items and one answered, and an agent in a folder with no project whose key is `zz` writes a raise, a line and a close in one call, then work lines only, then a close only
-- **THEN** each call is refused `invalid` naming `adoption`, no record of any stream is appended (no `pulse-adopt`, no language seed), and the group `zz` is still shown after the projects
+- **THEN** each call is refused `invalid` naming `adoption`, no record of any stream is appended (no `pulse-adopt`), and the group `zz` is still shown after the projects
 
 #### Scenario: Live items under a project of the same key
 - **WHEN** the 2.2.0 items of key `my-app`, one of them open, show under project `my-app`, and an agent in an outside folder whose key is `my-app` writes

@@ -63,7 +63,7 @@ The command SHALL run through the platform shell with one JSON document on stand
 Each entry of `changes` SHALL carry `op`, `token`, `previous_token`, `item`, `kind`, `project`, `project_name`, `project_spoken_name`, `actor`, `summary`, `waiting`, `state`, `origin`, `at`, `id`, `text`, `sentence_key`, `sentence_values`, `spoken_text`, `spoken`, `spoken_summary`, `language`, `details`, `changed`, `answer` and `reason`. A token SHALL be the item's spelling as the page shows it (`osb4`, `q1`, or a 2.2.0 number for an item raised under 2.2.0).
 
 #### Scenario: Every field is present
-- **WHEN** an agent raises an item with a summary and a change text only
+- **WHEN** an agent raises an item with a summary, a change text and a spoken text only
 - **THEN** its change carries every field of the list, and those with no value are `null`
 
 ### Requirement: A line change has fixed fields
@@ -600,11 +600,11 @@ Every item change and every project change SHALL carry `sentence_key`, the stabl
 
 ### Requirement: A spoken fixed sentence names its summary
 
-Every item change SHALL carry `spoken_summary`. With a key, `spoken_summary` SHALL be the first sentence of the item's summary as the product cuts it for the ear, and `spoken` SHALL never hold the fixed sentence (change pulse-writing-language); with none, `spoken` is `spoken_text`, else `text`, and `spoken_summary` `null`.
+Every item change SHALL carry `spoken_summary`. With a key, `spoken_summary` SHALL be the first sentence of the item's summary as the product cuts it for the ear, except on a `renumbered` change and on the mark of a notice seen, where it is `null`, and `spoken` SHALL never hold the fixed sentence (change pulse-writing-language); with none, `spoken` is `spoken_text`, else `text`, and `spoken_summary` `null`.
 
 #### Scenario: A summary of two sentences
 - **WHEN** the owner closes from a terminal an item whose summary is "Which database? Both were measured."
-- **THEN** `spoken_summary` is "Which database?" and `spoken` is `null"
+- **THEN** `spoken_summary` is "Which database?" and `spoken` is `null`
 
 ### Requirement: One table holds every fixed sentence
 

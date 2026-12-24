@@ -407,7 +407,7 @@ Every answer SHALL carry a `Content-Type` per route (`text/html; charset=utf-8`,
 
 The fixed words of the web page SHALL be English whatever language the texts are in; record text SHALL be shown exactly as stored. Times SHALL be shown in the browser's zone with the exact instant available; deadlines SHALL stay calendar dates as stored.
 
-#### Scenario: A board in the user's language on the web page (A16)
+#### Scenario: Items in the user's language on the web page (A16)
 - **WHEN** the items' texts are written in the user's language and the web page is built
 - **THEN** its title, counts, state and kind words, the group name "Outside projects" and its marks are English, and every summary is exactly as stored
 

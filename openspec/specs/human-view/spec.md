@@ -76,7 +76,7 @@ On `rules.md` a rule an agent recorded and no use was recorded for SHALL carry t
 
 ### Requirement: Whom a rule is about is enforced
 
-A rule recorded as about the person SHALL be refused at write time when it names a project the store knows or holds the shape of a repository, a path, a link, a branch, a command line, a version or a file name, with the reason and the right way to record it, and the refusal SHALL be counted as a strike against the identity the server answers for, never a name the call states. A personal project the store knows SHALL stand only with the owner's own sentence naming it.
+A rule recorded as about the person SHALL be refused at write time when it names a project the store knows or holds the shape of a repository, an absolute or home path, a link, a branch, a command line, a version or a bare file name, with the reason and the right way to record it, and the refusal SHALL be counted as a strike against the identity the server answers for, never a name the call states. A personal project the store knows SHALL stand only with the owner's own sentence naming it.
 
 #### Scenario: A person rule naming a project
 - **WHEN** an agent records a rule about the person that names a project the store knows

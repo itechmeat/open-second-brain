@@ -20,7 +20,7 @@ Every machine on the brain store SHALL keep one JSON snapshot of the folded boar
 
 ### Requirement: The snapshot carries what a reader of the board needs
 
-The snapshot of the board SHALL carry a schema version (2), the store id, the device, the time it was built, the board language and whether it is seeded, the time of the newest change it reflects, every project with its work lines by session block and its items on the board, each item with its recent changes as `pulse-board` states; the index of every spelling is the file beside it.
+The snapshot of the board SHALL carry a schema version (2), the store id, the device, the time it was built, `language` `en` and `language_seeded` `false`, kept for a reader of an earlier release, the time of the newest change it reflects, every project with its work lines by session block and its items on the board, each item with its recent changes as `pulse-board` states; the index of every spelling is the file beside it.
 
 #### Scenario: A snapshot of schema 1
 - **WHEN** a snapshot written by 2.2.0 is found at the next rebuild
@@ -46,9 +46,9 @@ Every board entry point (each `brain_pulse` call, each `o2b brain pulse` run, th
 - **WHEN** a shard of another device's `pulse` stream arrives and the watch loop's next tick runs with no session on the machine
 - **THEN** the snapshot is rebuilt, the page lists the other device's items, and no record is appended
 
-#### Scenario: A language-only change (A9, A11)
-- **WHEN** only a `settings` shard changes the board language and the watch loop's next tick runs
-- **THEN** the snapshot and the page are rebuilt in the new language, and no board record was written
+#### Scenario: An order-only change (A11)
+- **WHEN** only a `settings` shard changes the order of the projects and the watch loop's next tick runs
+- **THEN** the snapshot and the page are rebuilt in the new order, and no board record was written
 
 #### Scenario: Nothing changed
 - **WHEN** a board entry point runs, no `pulse` or `settings` shard changed since the snapshot was built, each was settled at the build, the page exists, and no retention, stale or session-block time has passed
@@ -113,7 +113,7 @@ The view writer SHALL render the page after every written snapshot rebuild that 
 
 ### Requirement: The page names the address of the web page
 
-On the machine that serves the web page of `pulse-web` and writes the page of the board, the page SHALL name the address the web page is served at, read from the service's device-local state at render time, in one line of the header, in the board language; the line SHALL never carry the access token, and a wildcard bind SHALL be named as the loopback address of its family; when no service runs or the listener failed, the line SHALL be left out.
+On the machine that serves the web page of `pulse-web` and writes the page of the board, the page SHALL name the address the web page is served at, read from the service's device-local state at render time, in one line of the header, in English; the line SHALL never carry the access token, and a wildcard bind SHALL be named as the loopback address of its family; when no service runs or the listener failed, the line SHALL be left out.
 
 #### Scenario: The web address on the page
 - **WHEN** the view writer machine also serves the web page at a bound address
@@ -137,7 +137,7 @@ Each page write SHALL render the snapshot on disk at that moment, under the devi
 
 ### Requirement: The page shows every group
 
-The page SHALL list every project, adopted or new, each with its work lines by session block and its items in the order of "The page is written in the board language with the layout of the owner", with token, kind, state, waiting, deadline, stale mark, summary and details, and SHALL name the board language and the time of the board's last change. The page SHALL never show an item's recent changes.
+The page SHALL list every project, adopted or new, each with its work lines by session block and its items in the order of "The page has English fixed words and the layout of the owner", with token, kind, state, waiting, deadline, stale mark, summary and details, and SHALL name the time of the board's last change. The page SHALL never show an item's recent changes.
 
 #### Scenario: A group of an unlinked repository
 - **WHEN** the board holds a project of a linked folder and a project of a repository linked to no vault
@@ -227,13 +227,13 @@ An index of every spelling that can name an item (every former spelling, 2.2.0 f
 - **WHEN** the snapshot of the previous build, written with no index file, is found at the next entry point and the prompt holds no reply line
 - **THEN** the snapshot is kept as valid until a change rebuilds it, the hook reads the missing file as the empty index, and the next rebuild writes the index file
 
-### Requirement: The page is written in the board language with the layout of the owner
+### Requirement: The page has English fixed words and the layout of the owner
 
-The page SHALL be written in the board language: its title, its counts, every state and kind word, the label of the notices, the group name "Outside projects", the marks ("number is changing", "was", stale, waiting) and the notice line SHALL come from the language tables of `pulse-board`.
+The fixed words of the page SHALL be English and record text SHALL be shown as stored: its title, its counts, every state and kind word, the label of the notices, the group name "Outside projects", the marks ("number is changing", "was", stale, waiting) and the notice line SHALL come from the one table of fixed words of `pulse-board`.
 
-#### Scenario: A page in the user's language
-- **WHEN** the board language is the user's language and a project holds three open notices
-- **THEN** the header counts them as 3 news in the user's language, the label line reads the label of the notices with 3 in the user's language, and the page holds no English fixed word
+#### Scenario: Items in the user's language
+- **WHEN** a project holds three open notices written in the user's language
+- **THEN** the header counts them as "3 news", the label line reads "News: 3", and their summaries are shown as stored
 
 ### Requirement: The page has a header and groups
 
@@ -248,7 +248,7 @@ The page SHALL have this layout: one header line of counts (waiting for the owne
 - **THEN** the page shows one line "Outside projects" last
 
 #### Scenario: The header counts news apart
-- **WHEN** the board holds two open questions, three open notices, one blocked item among the questions and four closed items, with board language `en`
+- **WHEN** the board holds two open questions, three open notices, one blocked item among the questions and four closed items
 - **THEN** the header line reads "2 waiting for the owner, 3 news, 1 blocking work, 4 closed recently."
 
 ### Requirement: The lines inside a group have one order
@@ -265,7 +265,7 @@ Inside a group the page SHALL show the open items that are not notices in number
 The page SHALL show in each group one label line with the count of the open notices and every open notice under it, ordered by newest change first. An open notice's line SHALL show token, kind, agent and since when, with its details folded under it, and no state word, no waiting word, no deadline and no stale mark. A group with no open notice SHALL have no label line. Nothing on the page SHALL be ordered by name or by activity.
 
 #### Scenario: The notices of a project under their label
-- **WHEN** a project holds a question `osb3`, an answered approval `osb6` and the notices `osb1`, `osb2` and `osb5`, with board language `en`
+- **WHEN** a project holds a question `osb3`, an answered approval `osb6` and the notices `osb1`, `osb2` and `osb5`
 - **THEN** the page lists `osb3`, then `osb6`, then one line "News: 3", then `osb5`, `osb2` and `osb1`, each notice line with its token, the word `notice`, its agent and since when, and no state word
 
 #### Scenario: Every open notice is listed
@@ -293,16 +293,16 @@ An open item line SHALL show token, state, kind, blocked or continuing, the name
 A closed item SHALL be one line: token, done or withdrawn with the date, kind, summary, the answer; no waiting state, deadline or stale mark; a notice that ended as done SHALL read as seen with the date.
 
 #### Scenario: A closed item on the page (A9)
-- **WHEN** the board language is the user's language and the page holds a closed item
-- **THEN** the closed item is one line in the user's language that does not say it is waiting and shows no deadline or stale mark
+- **WHEN** the page holds a closed item
+- **THEN** the closed item is one line that does not say it is waiting and shows no deadline or stale mark
 
 #### Scenario: A notice the owner ended
-- **WHEN** the owner marked a notice seen on 2026-12-02, with board language `en` and then the user's language
-- **THEN** its closed line starts with its token and reads "seen 2026-12-02", and in the user's language the same word with the date
+- **WHEN** the owner marked a notice seen on 2026-12-02
+- **THEN** its closed line starts with its token and reads "seen 2026-12-02"
 
 ### Requirement: A 2.2.0 writer is noticed on the page
 
-While some device's newest board record is of a 2.2.0 kind, later than the first record of a current kind on the board and not older than seven days, the page of an updated machine SHALL carry one notice line, in the board language, saying that a machine still on 2.2.0 writes the board and should be updated.
+While some device's newest board record is of a 2.2.0 kind, later than the first record of a current kind on the board and not older than seven days, the page of an updated machine SHALL carry one notice line, in English, saying that a machine still on 2.2.0 writes the board and should be updated.
 
 #### Scenario: The notice line (A14)
 - **WHEN** a 2.2.0 machine writes a record after the newest record of an updated machine
@@ -322,7 +322,7 @@ The Markdown page SHALL head a project that has a display name by that name, ren
 
 ### Requirement: The snapshot carries each group's display name
 
-Each snapshot group SHALL carry `display_name`: the project's display name when the setting holds a valid entry for its key, else `null` for a project without a name, an old 2.2.0 group and "Outside projects". The snapshot SHALL read the setting beside the board language and the order, so a change of the `settings` shards alone rebuilds the snapshot and the page. A build that cannot read the `settings` stream whole SHALL keep the names of the snapshot on disk. The schema SHALL stay 2.
+Each snapshot group SHALL carry `display_name`: the project's display name when the setting holds a valid entry for its key, else `null` for a project without a name, an old 2.2.0 group and "Outside projects". The snapshot SHALL read the setting beside the order, so a change of the `settings` shards alone rebuilds the snapshot and the page. A build that cannot read the `settings` stream whole SHALL keep the names of the snapshot on disk. The schema SHALL stay 2.
 
 #### Scenario: A settings-only change
 - **WHEN** only a `settings` shard that sets a display name changes and a board entry point or a watch tick runs
@@ -334,7 +334,7 @@ Each snapshot group SHALL carry `display_name`: the project's display name when 
 
 ### Requirement: A snapshot built without a setting this release applies is rebuilt once
 
-The snapshot SHALL carry `settings_applied`, the shared setting keys whose values the build applied (`pulse.language`, `pulse.project_order` and `pulse.project_names` in this release). The cheap check SHALL take a snapshot whose `settings_applied` is absent or lacks a key the running release applies as changed, whatever its stamps. A build that cannot read the `settings` stream whole SHALL write the list of the snapshot on disk, or none.
+The snapshot SHALL carry `settings_applied`, the shared setting keys whose values the build applied (`pulse.project_order` and `pulse.project_names` in this release, with `pulse.language` listed for an earlier release only). The cheap check SHALL take a snapshot whose `settings_applied` is absent or lacks a key the running release applies as changed, whatever its stamps. A build that cannot read the `settings` stream whole SHALL write the list of the snapshot on disk, or none.
 
 #### Scenario: The first entry point after the update
 - **WHEN** a machine updated from 2.3.0 finds the 2.3.0 snapshot on disk, the stamps of every shard unchanged since it was built, and the settings hold a display name and an order
@@ -366,11 +366,11 @@ The snapshot SHALL list `pulse.project_order` in `settings_applied`, the shared 
 
 ### Requirement: Replaced notices are linked on the Markdown page
 
-When an item on the Markdown page replaced open notices, its line SHALL be followed by a line naming their tokens (`Replaces: fx26, fx29` in the board language). In the closed tail, a notice ended by replacement SHALL read `replaced by <token>` with the date in the board language, never `seen`.
+When an item on the Markdown page replaced open notices, its line SHALL be followed by a line naming their tokens (`Replaces: fx26, fx29`). In the closed tail, a notice ended by replacement SHALL read `replaced by <token>` with the date, never `seen`.
 
-#### Scenario: Successor and replaced notice in English and in the user's language
+#### Scenario: Successor and replaced notice
 - **WHEN** the Markdown page renders a successor `al3` that replaced `al1` and `al2`
-- **THEN** `al3` is followed by the replaces line naming `al1, al2`, and `al1` in the closed tail names `al3` as its replacement with the date in both English and the user's language
+- **THEN** `al3` is followed by the replaces line naming `al1, al2`, and `al1` in the closed tail names `al3` as its replacement with the date
 
 ### Requirement: The details of an item are drawn as blocks inside their quote
 
