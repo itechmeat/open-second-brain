@@ -384,7 +384,8 @@ export async function waitForDependencyTree(
     process.stderr.write(`o2b-hook: ${notWritable(root)}\n`);
     return false;
   }
-  if (ageOf(join(root, INSTALL_FAILED)) < FAILED_PAUSE_MS) return false;
+  // A mark dated further ahead than that, after the clock was set back, counts as old too.
+  if (Math.abs(ageOf(join(root, INSTALL_FAILED))) < FAILED_PAUSE_MS) return false;
   const wait = SESSION_END_HOOKS.has(hook) ? SESSION_END_WAIT_MS : HOOK_WAIT_MS;
   const deadline = Date.now() + wait;
   const argv = ["run", ...bunStartFlags(root, process.platform), entry, INSTALL_ONLY];

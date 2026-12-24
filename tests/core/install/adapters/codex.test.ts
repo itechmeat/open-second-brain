@@ -42,7 +42,7 @@ import {
   setHostProbeRunner,
 } from "../../../../src/core/install/host-probe.ts";
 import { O2B_KEY_FULL, O2B_KEY_WRITER } from "../../../../src/core/install/json-merge.ts";
-import { readManifest } from "../../../../src/core/install/manifest.ts";
+import { readManifest, recordEntry } from "../../../../src/core/install/manifest.ts";
 import { buildPayload, launcherCommand } from "../../../../src/core/install/payload.ts";
 import type { InstallEnv, McpPayload } from "../../../../src/core/install/types.ts";
 import { loadInstallBlockSafe } from "../../../helpers/install-settings.ts";
@@ -355,6 +355,43 @@ describe("codex adapter — the CLI is absent", () => {
     codexAdapter.apply(codexAdapter.plan(p, env()), p, env(), { ...applyOpts(), force: true });
     expect(readFileSync(configPath(), "utf8")).toBe(written);
   });
+
+  describe.each(["v1.98.0", "v2.0.0", "v2.6.4"])(
+    "tables %s wrote, with no hash kept",
+    (version) => {
+      const fixtures = join(import.meta.dir, "../../../fixtures/install/released");
+      const old = readFileSync(join(fixtures, `${version}.codex.toml`), "utf8");
+
+      /** The tables of that version, and what Codex wrote to its file long after the install. */
+      function registered(tables: string): string {
+        setCodexRunner(absentCodex());
+        install();
+        const { written: _, ...entry } = readManifest(vault).installs["codex"]!;
+        recordEntry(env(), { ...entry, applied_at: "2026-01-01T00:00:00.000Z" });
+        const text = `${tables}\n[projects."/srv/a"]\ntrust_level = "trusted"\n`;
+        writeFileSync(configPath(), text);
+        return text;
+      }
+
+      test("are written again", () => {
+        registered(old);
+        install();
+        const text = readFileSync(configPath(), "utf8");
+        expect(text).toContain('[projects."/srv/a"]\ntrust_level = "trusted"');
+        expect(text).not.toContain("/srv/brain");
+        expect(readManifest(vault).installs["codex"]!.written).toBeDefined();
+      });
+
+      test.each([
+        ["a variable the user added", "env = { ", 'env = { HTTPS_PROXY = "http://proxy", '],
+        ["a path of the user to the command", '"o2b"', '"/home/u/bin/o2b"'],
+      ])("%s stays", (_name, from, to) => {
+        const edited = registered(old.replace(from, to));
+        expect(() => install()).toThrow("changed by hand");
+        expect(readFileSync(configPath(), "utf8")).toBe(edited);
+      });
+    },
+  );
 
   test("a second apply leaves the file byte-identical", () => {
     mkdirSync(join(home, ".codex"), { recursive: true });

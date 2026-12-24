@@ -246,6 +246,17 @@ describe("the wait of a hook", () => {
     expect(ran()).toBe(true);
   });
 
+  test("is made when the mark is dated ahead, after the clock was set back", async () => {
+    const dir = checkout(false);
+    const { path, ran } = entry(dir);
+    const mark = join(dir, INSTALL_FAILED);
+    writeFileSync(mark, "");
+    const ahead = new Date(Date.now() + 24 * 3_600_000);
+    utimesSync(mark, ahead, ahead);
+    expect(await waitForDependencyTree(dir, path, "recall-inject", {})).toBe(false);
+    expect(ran()).toBe(true);
+  });
+
   test("that was in vain leaves the mark", async () => {
     const dir = checkout(false);
     writeFileSync(join(dir, INSTALL_CLAIM), `${process.ppid}\n`);

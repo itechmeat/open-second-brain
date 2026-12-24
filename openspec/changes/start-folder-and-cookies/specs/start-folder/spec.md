@@ -124,7 +124,7 @@ A person at a terminal, in Claude Code or in Codex SHALL be told once per link t
 
 ### Requirement: A registration that is not up to date is named
 
-`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. Where a host's file is compared as text, a hash of what was written SHALL tell the two apart. `o2b doctor` SHALL name a host whose registration differs, SHALL count one changed by hand as no fault, and SHALL load the adapters of the registered hosts alone.
+`o2b update` SHALL compare what a host has registered with what this version writes, also when the recorded payload is unchanged, and SHALL write it again unless the user changed it by hand. `o2b doctor` SHALL name a host whose registration differs, SHALL count one changed by hand as a fault only while its commands lack the flags, and SHALL load the adapters of the registered hosts alone.
 
 #### Scenario: A command of an earlier release
 
@@ -136,6 +136,26 @@ A person at a terminal, in Claude Code or in Codex SHALL be told once per link t
 
 - **WHEN** the user has changed the registered command, taken it out, or added a hook of their own to our file
 - **THEN** the file is kept and named, the update exits 4, and `--force` replaces it
+
+#### Scenario: A kept command without the flags
+
+- **WHEN** a kept file still starts a command of ours without the flags
+- **THEN** `o2b doctor` reports a fault and names the command that writes the host again
+
+### Requirement: An edit is told from an older text by its content
+
+Where a host's file is compared as text, a hash of what was written SHALL tell an edit from our own text. A server table of a release that kept no hash SHALL count as ours when its command, its flags and its variable names are ones we write, whatever the time of the file and the values are. Each file of a host SHALL be judged and written by itself.
+
+#### Scenario: The host saved settings of its own
+
+- **GIVEN** a registration of an earlier release in a file the host has written to since
+- **WHEN** `o2b update` runs
+- **THEN** our commands are written again, and the settings of the host stay
+
+#### Scenario: One of two files was changed
+
+- **WHEN** the user has changed one of the two files of Grok Build
+- **THEN** that file stays, and the other one is brought up to date
 
 ### Requirement: Reading a repository starts no program of its configuration
 

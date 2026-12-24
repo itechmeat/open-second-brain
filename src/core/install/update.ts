@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Writable } from "node:stream";
 
-import { MissingOperationError } from "../paths/index.ts";
+import { bunStartFlags, MissingOperationError } from "../paths/index.ts";
 import type { Registry } from "./registry.ts";
 import { buildPayload } from "./payload.ts";
 import { payloadAsWritten } from "./payload-host.ts";
@@ -111,7 +112,34 @@ export interface DriftedRegistration {
   readonly reason: string;
   /** Changed by hand, so an update keeps it. */
   readonly byHand: boolean;
+  /** Kept, and a command in it starts Bun without the flags of `bunStartFlags`. */
+  readonly unprotected: boolean;
 }
+
+/** From `run` to the file of ours it starts, in a hook command and in a list of arguments. */
+const START_RE =
+  /["\s]run(?=["\s])((?:(?!["\s]run["\s])[\s\S]){0,4000}?)[\\/](?:src[\\/]+cli[\\/]+(?:main|deps-bootstrap)\.ts|bin[\\/]+o2b\.js|hooks[\\/]+[a-z-]+\.ts)["\s]/g;
+
+/** Whether a file of the registration starts Bun on a file of ours without the start flags. */
+function startsWithoutFlags(entry: ManifestEntry | undefined): boolean {
+  const flags = bunStartFlags("", process.platform).map((flag) => flag.split("=")[0]!);
+  const files = [entry?.config_path, entry?.fallback_file, ...(entry?.owned_paths ?? [])];
+  return files.some((file) => {
+    let text: string;
+    try {
+      text = readFileSync(file ?? "", "utf8").replace(/^\s*#.*$/gm, "");
+    } catch {
+      return false; // no such file, or a folder: it starts nothing
+    }
+    return [...text.matchAll(START_RE)].some(([, words]) =>
+      flags.some((flag) => !words!.includes(flag)),
+    );
+  });
+}
+
+/** What the update says of a kept registration that {@link startsWithoutFlags}. */
+const UNPROTECTED_NOTE =
+  "What stays there still starts commands that read the settings files of the project you are in.";
 
 /**
  * Every host registered from `env.vault` whose registration drifted
@@ -127,7 +155,9 @@ export function driftedRegistrations(
     if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
     const reason = registrationDrift(adapter, installs[adapter.target], env);
     if (reason === null) return [];
-    return [{ target: adapter.target, reason, byHand: keptByHand(adapter, env) }];
+    const byHand = keptByHand(adapter, env);
+    const unprotected = byHand && startsWithoutFlags(installs[adapter.target]);
+    return [{ target: adapter.target, reason, byHand, unprotected }];
   });
 }
 
@@ -240,10 +270,11 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       recordEntry(env, { ...applyResult.manifest, payload_hash: currentHash });
     } catch (exc) {
       if (exc instanceof InstallError) {
+        const open = exc.kind === "user-modified-block" && startsWithoutFlags(previous);
         results.push({
           target: adapter.target,
           status: "error",
-          error: exc.message,
+          error: open ? `${exc.message} ${UNPROTECTED_NOTE}` : exc.message,
           hint: exc.hint,
           kind: exc.kind === "user-modified-block" ? "user-modified-block" : undefined,
         });

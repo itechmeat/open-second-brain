@@ -231,8 +231,11 @@ Two gaps remain, and each has a step that closes it:
   stands before the one of npm or Bun on `PATH`.
 
 Host registrations written by `o2b install` carry the flags from the start.
-One that a registry install of an earlier release wrote gets them with
-`o2b update`, and `o2b doctor` names it until then (`host_registrations`).
+One of an earlier release, written for Grok Build or by an install from
+the npm registry, gets them with `o2b update`, and `o2b doctor` names it
+until then (`host_registrations`). A file the user changed by hand is kept;
+while its commands lack the flags, `o2b doctor` counts it as a fault and
+names the `--force` command that writes it again.
 
 On Linux and macOS, Bun 1.2.19 to 1.4.2 prints one line on standard error
 at every start with these flags, `Internal error: directory mismatch for

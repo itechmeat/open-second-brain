@@ -9,11 +9,11 @@
 
 - [x] 1.5 Follow a project's link only where this machine made it, in the product and in the memory provider for Hermes, and tell a person once (fifth and sixth requirement: `tests/core/brain/pointer.test.ts`, `tests/python/test_resolver_parity.py`, `tests/cli/start-folder-notices.test.ts`).
 - [x] 1.6 Name a registration that is not the one this version writes, in the update and in the doctor (seventh requirement: `tests/core/install/update.test.ts`, `tests/cli/start-folder-notices.test.ts`).
-- [x] 1.7 Ask git about a folder through one call that starts no program of the folder (eighth requirement: `tests/core/brain/git/folder-programs.test.ts`).
+- [x] 1.7 Ask git about a folder through one call that starts no program of the folder (ninth requirement: `tests/core/brain/git/folder-programs.test.ts`).
 - [x] 1.8 Link `o2b-mcp` with the other commands, and keep the linked commands of a registry install from the folder's files (first requirement: `tests/cli/install-cli.test.ts`, `tests/scripts/registry-install.test.ts`).
 - [x] 1.9 Install missing packages once, from every launcher, hook and registered command (`checkout-packages`: `tests/scripts/cold-checkout-start.test.ts`, `tests/core/maintenance/dependency-tree.test.ts`, `tests/python/test_memory_provider.py`).
 
-- [x] 1.10 Keep what the user changed by hand in a registration, by a hash of what was written (seventh requirement: `tests/cli/update-hand-edits.test.ts`, `tests/core/install/adapters/grok.test.ts`, `tests/core/install/adapters/codex.test.ts`).
+- [x] 1.10 Keep what the user changed by hand in a registration, by a hash of what was written, and tell it from the text of a release that kept none (seventh and eighth requirement: `tests/cli/update-hand-edits.test.ts`, `tests/core/install/released-registrations.test.ts`, `tests/core/install/adapters/grok.test.ts`, `tests/core/install/adapters/codex.test.ts`).
 - [x] 1.11 Name a project by its link only where this machine made the link (fifth requirement: `tests/core/brain/project-identity.test.ts`, `tests/core/brain/scope-identity.test.ts`).
 
 ## 2. The redactor

@@ -239,8 +239,9 @@ describe("a registration an earlier version wrote", () => {
       const text = readFileSync(file, "utf8");
       expect(text).toMatch(FLAGS);
       const old = text
+        .replaceAll("deps-bootstrap.ts", "main.ts")
         .replace(/"--(?:no-install|(?:config|env-file|tsconfig-override)=[^"]+)",?\s*/g, "")
-        .replace(/--(?:no-install|(?:config|env-file|tsconfig-override)=[^\s"]+) /g, "");
+        .replace(/--(?:no-install|(?:config|env-file|tsconfig-override|preload)=[^\s"]+) /g, "");
       expect(old).not.toMatch(FLAGS);
       writeFileSync(file, old);
     }

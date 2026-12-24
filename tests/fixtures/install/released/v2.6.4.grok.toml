@@ -1,0 +1,9 @@
+[mcp_servers.open-second-brain]
+command = "/opt/bun/bin/bun"
+args = ["run", "/opt/open-second-brain/src/cli/main.ts", "mcp", "--vault", "/srv/brain", "--host-target", "grok"]
+env = { VAULT_AGENT_NAME = "grok-tester", OPEN_SECOND_BRAIN_CONFIG = "/srv/config/open-second-brain/config.yaml" }
+
+[mcp_servers.open-second-brain-writer]
+command = "/opt/bun/bin/bun"
+args = ["run", "/opt/open-second-brain/src/cli/main.ts", "mcp", "--writer-only", "--vault", "/srv/brain", "--host-target", "grok"]
+env = { VAULT_AGENT_NAME = "grok-tester", OPEN_SECOND_BRAIN_CONFIG = "/srv/config/open-second-brain/config.yaml" }

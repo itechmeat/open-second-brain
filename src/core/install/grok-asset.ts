@@ -256,8 +256,8 @@ export function grokHooksJson(payload: McpPayload, hookTimeoutSeconds: number): 
 const HOOK_COMMAND_RE = /^(?:.*[\\/])?bun[\w-]*(?:\.exe)? run (?:--\S+ )*(.+)$/;
 const HOOK_FILE_RE = /[\\/]hooks[\\/]([a-z-]+)\.ts$/;
 
-/** `WrittenPart.plain` (`manifest.ts`) of a hooks file as `grokHooksJson` writes it. */
-export function plainHooks(text: string): string | null {
+/** The hooks without the way their commands start, null when one of them is none of ours. */
+function plainHooks(text: string): string | null {
   let foreign = false;
   let parsed: unknown;
   try {
@@ -272,4 +272,16 @@ export function plainHooks(text: string): string | null {
     return null;
   }
   return foreign ? null : JSON.stringify(parsed);
+}
+
+/**
+ * Whether a version that kept no hash wrote the hooks file `text`. The
+ * releases differ in the hooks they list, so one the user took out does not
+ * show in the text; `changedLater` says whether the file, which nobody but
+ * us and the user writes, was changed after the install.
+ */
+export function ownHooks(text: string, next: string, changedLater: () => boolean): boolean {
+  const plain = plainHooks(text);
+  if (plain === null || / run --/.test(text)) return false;
+  return plain === plainHooks(next) || !changedLater();
 }

@@ -49,6 +49,14 @@ async function install(target: string): Promise<void> {
   expect({ returncode, stderr }).toMatchObject({ returncode: 0 });
 }
 
+/** What the doctor says of the registrations, undefined when they are as this version writes them. */
+async function registrations(): Promise<object | undefined> {
+  const { checks } = JSON.parse((await cli("doctor", "--json")).stdout) as {
+    checks: Array<{ name: string }>;
+  };
+  return checks.find((check) => check.name === "host_registrations");
+}
+
 const grokConfig = () => join(home, ".grok", "config.toml");
 const grokHooks = () => join(home, ".grok", "hooks", "open-second-brain.json");
 
@@ -99,9 +107,7 @@ describe("Grok Build", () => {
     expect(kept.stdout).toContain("--force");
     expect([read(grokConfig()), read(grokHooks())]).toEqual([toml, hooks]);
 
-    const doctor = (await cli("doctor", "--json")).stdout;
-    const { checks } = JSON.parse(doctor) as { checks: Array<{ name: string; ok: boolean }> };
-    expect(checks.find((check) => check.name === "host_registrations")).toMatchObject({
+    expect(await registrations()).toMatchObject({
       ok: true,
       message: expect.stringContaining("changed by hand"),
     });
@@ -122,13 +128,24 @@ describe("Grok Build", () => {
 
     asEarlierVersion();
     const hooks = addHook();
-    const toml = read(grokConfig());
     const kept = await update("grok");
     expect({ code: kept.returncode, named: kept.stdout.includes(grokHooks()) }).toEqual({
       code: 4,
       named: true,
     });
-    expect([read(grokConfig()), read(grokHooks())]).toEqual([toml, hooks]);
+    // Each file is judged by itself: the one the user left alone is written.
+    expect(read(grokHooks())).toBe(hooks);
+    expect(read(grokConfig())).toContain("--no-install");
+
+    // What stayed has no start flags, so the doctor does not call it fine.
+    const command = "o2b update --target grok --force";
+    expect(await registrations()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("still starts commands"),
+      fix: command,
+    });
+    expect((await update("grok", "--force")).returncode).toBe(0);
+    expect(await registrations()).toBeUndefined();
   });
 
   test("a server the user turned off by a comment stays off", async () => {

@@ -24,7 +24,10 @@
 
 import { basename } from "node:path";
 
-import { runScriptIndex } from "./payload.ts";
+import { HOST_TARGET_FLAG, TOOL_PROFILE_FLAG } from "./payload-host.ts";
+
+/** Names the brain a registered server works with. */
+const VAULT_FLAG = "--vault";
 
 export interface GrokMcpEntry {
   readonly command: string;
@@ -134,45 +137,67 @@ export function hasMcpServers(
   );
 }
 
-const ENTRY_FILE_RE = /[\\/](?:src[\\/]cli[\\/](?:main|deps-bootstrap)\.ts|bin[\\/]o2b\.js)$/;
+/** One table exactly as {@link serializeMcpServerTable} lays it out. */
+const OWN_TABLE_RE =
+  /^\[mcp_servers\.([\w-]+)\]\ncommand = (".*")\nargs = (\[.*\])(?:\nenv = \{ (.+) \})?$/;
 
-/** The arguments of ours in a server command, or null when it is none a version of ours wrote. */
-function ownArguments(command: string, args: ReadonlyArray<string>): ReadonlyArray<string> | null {
-  const program = basename(command.replaceAll("\\", "/"));
+/** The variables a version of ours writes into a table, and no other. */
+const OWN_ENV_RE =
+  /^(?:(?:VAULT_AGENT_NAME|VAULT_TIMEZONE|OPEN_SECOND_BRAIN_CONFIG|NoDefaultCurrentDirectoryInExePath) = "(?:[^"\\]|\\.)*"(?:, |$))+$/;
+
+const ENTRY_FILE_RE = /^[^-].*[\\/](?:src[\\/]cli[\\/]main\.ts|bin[\\/]o2b\.js)$/;
+
+/** The flags of `o2b mcp` a registration holds: one alone, the others with a value. */
+const WRITER_FLAG = "--writer-only";
+const VALUE_FLAGS: ReadonlySet<string> = new Set([VAULT_FLAG, TOOL_PROFILE_FLAG, HOST_TARGET_FLAG]);
+
+/** Whether a version that wrote no start flags wrote this command. */
+function ownCommand(command: string, args: ReadonlyArray<string>): boolean {
+  const bun = /^bun[\w-]*(?:\.exe)?$/.test(basename(command.replaceAll("\\", "/")));
   let own = args;
-  if (program === "cmd" && args[2] === "o2b") own = args.slice(3);
-  else if (/^bun\b/.test(program) && args[0] === "run") {
-    const at = runScriptIndex(args);
-    if (!ENTRY_FILE_RE.test(args[at] ?? "")) return null;
-    own = args.slice(at + 1);
-  } else if (program !== "o2b") return null;
-  return own[0] === "mcp" ? own : null;
+  if (bun && args[0] === "run" && ENTRY_FILE_RE.test(args[1] ?? "")) own = args.slice(2);
+  else if (command === "cmd" && args.slice(0, 3).join(" ") === "/d /c o2b") own = args.slice(3);
+  else if (command !== "o2b") return false;
+  if (own[0] !== "mcp") return false;
+  for (let at = 1; at < own.length; at += 1) {
+    if (own[at] === WRITER_FLAG) continue;
+    if (!VALUE_FLAGS.has(own[at]!) || own[at + 1] === undefined) return false;
+    at += 1;
+  }
+  return true;
 }
 
-/** `WrittenPart.plain` (`manifest.ts`) of `[mcp_servers.*]` tables as `serializeMcpServerTable` writes them. */
-export function plainServerTables(text: string): string | null {
-  const out: string[] = [];
-  let command: string | null = null;
-  for (const line of text.split("\n")) {
-    const value = /^(command|args) = (.+)$/.exec(line);
-    if (value === null) {
-      if (line !== "" && !/^(?:\[mcp_servers\.[\w-]+\]|env = \{ .+ \})$/.test(line)) return null;
-      out.push(line);
-      continue;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(value[2]!);
-    } catch {
-      return null;
-    }
-    if (value[1] === "command" && typeof parsed === "string") command = parsed;
-    else if (command !== null && Array.isArray(parsed)) {
-      const own = ownArguments(command, parsed.map(String));
-      if (own === null) return null;
-      out.push(JSON.stringify(own));
-      command = null;
-    } else return null;
+function parsedJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
   }
-  return out.join("\n");
+}
+
+/**
+ * Whether the tables {@link mcpServerTables} found are ones a version that
+ * kept no hash wrote, for each of `names`: our command, our flags and our
+ * variables, whatever their values are.
+ */
+export function ownServerTables(text: string, names: ReadonlyArray<string>): boolean {
+  const tables = text.split("\n\n").map((table) => OWN_TABLE_RE.exec(table));
+  return (
+    tables.length === names.length &&
+    tables.every((table, i) => {
+      if (table === null || table[1] !== names[i]) return false;
+      const [command, args] = [parsedJson(table[2]!), parsedJson(table[3]!)];
+      if (typeof command !== "string" || !Array.isArray(args)) return false;
+      if (table[4] !== undefined && !OWN_ENV_RE.test(table[4])) return false;
+      return ownCommand(command, args.map(String));
+    })
+  );
+}
+
+/** The brain the commands of the tables name, if they name one. */
+export function serverTablesVault(text: string): string | undefined {
+  const args = parsedJson(/^args = (\[.*\])$/m.exec(text)?.[1] ?? "");
+  if (!Array.isArray(args) || !args.includes(VAULT_FLAG)) return undefined;
+  const vault: unknown = args[args.indexOf(VAULT_FLAG) + 1];
+  return typeof vault === "string" ? vault : undefined;
 }

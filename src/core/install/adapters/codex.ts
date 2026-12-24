@@ -60,8 +60,9 @@ import { INSTALL_TARGET_ID } from "../../paths/index.ts";
 import {
   hasMcpServers,
   mcpServerTables,
-  plainServerTables,
+  ownServerTables,
   removeMcpServers,
+  serverTablesVault,
   upsertMcpServers,
 } from "../grok-config.ts";
 import type { GrokMcpEntry } from "../grok-config.ts";
@@ -79,6 +80,7 @@ import {
   readManifest,
   recordEntry,
   removeEntry,
+  writingEntries,
   writtenHash,
 } from "../manifest.ts";
 import {
@@ -297,14 +299,9 @@ function tablesEdited(env: InstallEnv, payload: McpPayload): boolean {
   if (recorded === undefined || recorded.operation === "subprocess") return false;
   const present = mcpServerTables(readFileOrEmpty(configPath(env)), SERVER_NAMES);
   if (present === "") return false;
-  const part = {
-    file: configPath(env),
-    present,
-    next: tablesFor(payload),
-    recorded: recorded.written?.[TABLES],
-    plain: plainServerTables,
-  };
-  return editedByHand(part, recorded.applied_at);
+  const ours = () => ownServerTables(present, SERVER_NAMES);
+  const part = { name: TABLES, present, next: tablesFor(payload), ours };
+  return editedByHand(part, writingEntries(env.vault, TARGET, serverTablesVault(present)));
 }
 
 /** `codex mcp add <name> [--env K=V ...] -- <command> <args...>`. */

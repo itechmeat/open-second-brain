@@ -14,9 +14,10 @@ integration in one pass, writing to grok's own primary config locations:
   (grok's native, always-trusted hooks dir), again with absolute `bun` commands.
 
 A command you change by hand in either file, or a hook you add to ours, is
-kept: `o2b install` and `o2b update` then name the file, write nothing and
-exit 4, and `--force` writes our form again. A hook of your own is safest in
-a file of its own beside ours.
+kept: `o2b install` and `o2b update` then name the file, leave it as it is and
+exit 4, and `--force` writes our form again. The other file is still brought
+up to date. While kept commands lack the flags above, `o2b doctor` reports it.
+A hook of your own is safest in a file of its own beside ours.
 
 Why an absolute command rather than a bare `o2b`: verified against live grok
 0.2.45 (the session debug log), grok spawns MCP servers and hook scripts with a

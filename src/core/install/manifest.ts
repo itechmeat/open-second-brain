@@ -21,7 +21,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../fs-atomic.ts";
@@ -29,7 +29,11 @@ import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
-import { machineStatePath } from "../state/machine-state.ts";
+import {
+  machineStatePath,
+  machineStatePathIn,
+  pendingStateSources,
+} from "../state/machine-state.ts";
 import { DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE } from "../brain/path-constants.ts";
 
 const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1]);
@@ -45,7 +49,10 @@ export function manifestPath(vault: string): string {
 }
 
 export function readManifest(vault: string): Manifest {
-  const path = manifestPath(vault);
+  return readManifestAt(manifestPath(vault));
+}
+
+function readManifestAt(path: string): Manifest {
   if (!existsSync(path)) {
     return { schema_version: 1, installs: {} };
   }
@@ -138,42 +145,51 @@ function ensureDir(dir: string): void {
  * `[mcp_servers.*]` tables of Grok Build and of Codex, and Grok's hooks.
  *
  * The entry keeps a hash of what was written (`written`), so any later
- * change shows, whoever else writes to the same file. An entry of a
- * version that kept no hash is judged by the text: a command no version of
- * ours writes is an edit, and so is any other difference in a file changed
- * after the install. The way a command starts us is no such difference:
- * that is what a newer version writes again.
+ * change shows. An entry of a version that kept no hash is judged by the
+ * content. The time of a file the host writes to as well proves nothing.
  */
-
-/** How much later than the install the write itself may have happened. */
-const WRITE_ALLOWANCE_MS = 60_000;
 
 /** The hash the manifest keeps of a text as it was written. */
 export function writtenHash(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
+/**
+ * The entries of `target` that can have written the text there now: the
+ * one of `vault`, and the one of the brain the text names, where another
+ * brain was registered after it.
+ */
+export function writingEntries(
+  vault: string,
+  target: string,
+  named: string | undefined,
+): ReadonlyArray<ManifestEntry> {
+  const manifests = [readManifest(vault)];
+  if (named !== undefined && named !== vault) {
+    // Only looked at: finding the state of another brain must not settle it.
+    const { root } = pendingStateSources(named).location;
+    const path = machineStatePathIn(root, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
+    manifests.push(readManifestAt(path));
+  }
+  return manifests.flatMap(({ installs }) => installs[target] ?? []);
+}
+
 export interface WrittenPart {
-  /** The file the text stands in. */
-  readonly file: string;
-  /** Our text in it now, empty when there is none. */
+  /** The name its hash is kept under. */
+  readonly name: string;
+  /** Our text in the file now, empty when there is none. */
   readonly present: string;
   /** The text this version writes. */
   readonly next: string;
-  /** The hash of the text as it was written, when the install kept one. */
-  readonly recorded: string | undefined;
-  /** The text without the way its commands start us, null when no version of ours wrote it. */
-  readonly plain: (text: string) => string | null;
+  /** Whether a version that kept no hash can have written `present`. */
+  readonly ours: () => boolean;
 }
 
-/** Whether `part` was changed by hand since the install at `appliedAt`. */
-export function editedByHand(part: WrittenPart, appliedAt: string): boolean {
+/** Whether `part` was changed by hand since one of `entries` wrote it. */
+export function editedByHand(part: WrittenPart, entries: ReadonlyArray<ManifestEntry>): boolean {
   if (part.present === part.next) return false;
   // Taken out, the plain way to turn it off.
   if (part.present === "") return true;
-  if (part.recorded !== undefined) return writtenHash(part.present) !== part.recorded;
-  const plain = part.plain(part.present);
-  if (plain === null) return true;
-  if (plain === part.plain(part.next)) return false;
-  return statSync(part.file).mtimeMs > Date.parse(appliedAt) + WRITE_ALLOWANCE_MS;
+  const hashes = entries.flatMap(({ written }) => written?.[part.name] ?? []);
+  return hashes.length > 0 ? !hashes.includes(writtenHash(part.present)) : !part.ours();
 }

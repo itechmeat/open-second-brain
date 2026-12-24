@@ -669,16 +669,22 @@ async function checkHostRegistrations(
     const found = driftedRegistrations(await registerRecordedAdapters(vault), env);
     if (found.length === 0) return null;
     const message = found
-      .map(({ target, reason, byHand }) =>
-        byHand
-          ? `${target}: changed by hand, so \`o2b update\` keeps it (--force writes it again)`
-          : `${target}: ${reason}`,
-      )
+      .map(({ target, reason, byHand, unprotected }) => {
+        if (!byHand) return `${target}: ${reason}`;
+        const again = `\`o2b update --target ${target} --force\` writes it again`;
+        return unprotected
+          ? `${target}: changed by hand and kept, but it still starts commands that read the ` +
+              `settings files of the project you are in; ${again}`
+          : `${target}: changed by hand, so \`o2b update\` keeps it; ${again}`;
+      })
       .join("; ");
     const name = "host_registrations";
-    // What the user changed and keeps is no fault.
-    if (found.every(({ byHand }) => byHand)) return { name, ok: true, message };
-    return { name, ok: false, message, fix: "o2b update" };
+    // What the user changed and keeps is no fault while its commands carry the start flags.
+    const faults = found.filter(({ byHand, unprotected }) => !byHand || unprotected);
+    if (faults.length === 0) return { name, ok: true, message };
+    const kept = faults.every(({ byHand }) => byHand);
+    const fix = kept ? `o2b update --target ${faults[0]!.target} --force` : "o2b update";
+    return { name, ok: false, message, fix };
   } catch (exc) {
     if (exc instanceof MissingOperationError) throw exc;
     return null;
