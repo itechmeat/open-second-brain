@@ -31,8 +31,11 @@ const VARIABLES = [SESSION_ENV, "CLAUDE_CODE_SESSION_ID", ROLE];
 let root: string;
 let vault: string;
 let configPath: string;
+let outer: Readonly<Record<string, string | undefined>>;
 
 beforeEach(() => {
+  outer = Object.fromEntries(VARIABLES.map((name) => [name, process.env[name]]));
+  for (const name of VARIABLES) delete process.env[name];
   root = mkdtempSync(join(tmpdir(), "o2b-writer-session-"));
   vault = join(root, "vault");
   mkdirSync(join(vault, "Brain"), { recursive: true });
@@ -40,7 +43,10 @@ beforeEach(() => {
   writeFileSync(configPath, `vault: ${vault}\n`);
 });
 afterEach(() => {
-  for (const name of VARIABLES) delete process.env[name];
+  for (const name of VARIABLES) {
+    if (outer[name] === undefined) delete process.env[name];
+    else process.env[name] = outer[name];
+  }
   rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 

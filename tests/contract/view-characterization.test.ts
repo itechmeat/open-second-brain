@@ -172,7 +172,6 @@ describe("the automatic pass of each trigger", () => {
     let dreamPages: Record<string, string> | undefined;
     let dreamHashes: Record<string, string> | undefined;
     let dreamState: Record<string, unknown> | undefined;
-    const states: Record<string, string[]> = {};
     for (const trigger of TRIGGERS) {
       const { env, store } = templateFixture(`o2b-view-char-${trigger}-`);
       try {
@@ -244,7 +243,6 @@ describe("the automatic pass of each trigger", () => {
           expect(r.body["bytes"]).toBe(Buffer.byteLength(pages[r.body["page"] as string]!, "utf8"));
         }
         const stateFiles = files(store.deviceStateDir);
-        states[trigger] = stateFiles;
         const state = snapshotTree(store.deviceStateDir);
         const normalized: Record<string, unknown> = {};
         for (const [rel, text] of Object.entries(state)) {
@@ -288,7 +286,6 @@ describe("the automatic pass of each trigger", () => {
       }
     }
     expect(dreamState).toBeDefined();
-    expect(Object.keys(states)).toEqual([...TRIGGERS]);
   });
 
   test("autoViewAudit names a rendered pass and an unfinished one", () => {

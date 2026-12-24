@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 
 import { openView } from "../../src/core/view/index.ts";
 import { STORE_LOCK_STALE_MS } from "../../src/core/store/local-lock.ts";
@@ -80,6 +80,13 @@ function pagesOf(dir: string): Record<string, string> {
 const beside = (event: ProcessLine["event"]): ProcessLine[] =>
   processes().filter((line) => line.event === event && line.args.length > 0);
 
+/** The record of the hour's pass, which the hook writes before it starts a process; `null` without one. */
+function hourTaken(): string | null {
+  const state = pagesOf(join(env.parent, "state"));
+  const path = Object.keys(state).find((name) => basename(name) === "last-auto-pass.json");
+  return path === undefined ? null : state[path]!;
+}
+
 async function start(worker = "on"): Promise<void> {
   const proc = Bun.spawn([process.execPath, "run", HOOK], {
     stdin: Buffer.from(JSON.stringify({ hook_event_name: "SessionStart", source: "startup" })),
@@ -120,7 +127,10 @@ describe("the view pass of a session start", () => {
       const pages = pagesOf(env.view);
       expect(Object.keys(pages)).toContain("about-me.md");
 
+      const taken = hourTaken();
+      expect(taken).not.toBeNull();
       await start();
+      expect(hourTaken()).toBe(taken);
       expect(beside("start")).toHaveLength(1);
 
       // The same store, rendered in place by the pass itself.
@@ -140,6 +150,8 @@ describe("the view pass of a session start", () => {
 
   test("two sessions that start together start one pass", async () => {
     await Promise.all([start(), start()]);
+    // A second pass would have begun by now: it writes its line before it waits.
+    await Bun.sleep(500);
     await finishPass();
     expect(
       processes().filter((line) => line.event === "start" && line.args.length === 0),
@@ -149,6 +161,7 @@ describe("the view pass of a session start", () => {
 
   test("OPEN_SECOND_BRAIN_VIEW_WORKER=off starts nothing and leaves the hour's pass to the next start", async () => {
     await start("off");
+    expect(hourTaken()).toBeNull();
     expect(beside("start")).toHaveLength(0);
     expect(existsSync(env.view)).toBe(false);
     await start();

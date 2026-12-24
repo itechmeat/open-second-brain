@@ -149,7 +149,7 @@ for (const [hook, ...args] of [["active-inject"], ["view-render"], ["view-render
         stdin: Buffer.from(
           JSON.stringify({ session_id: "s-1", hook_event_name: "SessionStart", cwd: a.vault }),
         ),
-        env: { ...process.env, VAULT_DIR: a.vault },
+        env: { ...process.env, VAULT_DIR: a.vault, OPEN_SECOND_BRAIN_VIEW_WORKER: "on" },
       },
     );
     await waitForSelfHealChildren(a.vault);

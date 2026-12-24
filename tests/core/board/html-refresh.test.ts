@@ -264,7 +264,7 @@ describe("the session start and the dream pass", () => {
         trigger: "session-start",
         configPath: e.configPath,
       })?.status,
-    ).not.toBe("error");
+    ).toBe("no-writer");
     runAutoViewPass({
       ...VIEW_PORTS,
       trigger: "dream",
@@ -319,7 +319,7 @@ describe("the session start and the dream pass", () => {
     }
   });
 
-  test("the pass's budget: with the lock held by another process for longer than the budget of a dream pass's view pass, its rewrite gives up within what is left of the budget, not after the default lock wait, and the pass returns within it (the hook's half-ceiling budget is checked in the hook's source text; a free lock with a slow projection is html-publish-review.test.ts)", () => {
+  test("the pass's budget: with the lock held by another process for longer than the budget of a dream pass's view pass, its rewrite gives up within what is left of the budget, not after the default lock wait, and the pass returns within it (that the hook's pass has a budget is checked in the hook's source text; a free lock with a slow projection is html-publish-review.test.ts)", () => {
     const { e, store, paths } = withPage("o2b-html-refresh-budget-");
     const before = pageState(paths);
     process.env["OPEN_SECOND_BRAIN_LOCK_WAIT_MS"] = "20000";

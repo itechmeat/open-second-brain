@@ -22,9 +22,11 @@ import { RECALL_CHANNEL } from "../../src/core/audit/gate-telemetry.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { STORE_DUAL_WRITE_ENV, STORE_ROOT_ENV } from "../../src/core/store/constants.ts";
 import { readPartition } from "../../src/core/store/state-digest.ts";
+import { openView } from "../../src/core/view/index.ts";
 import { makeStoreEnv, type StoreEnv } from "../core/store/fixtures/store-env.ts";
 import { treeEntries } from "../helpers/vault-digest.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { VIEW_PORTS } from "../helpers/view-ports.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -252,6 +254,8 @@ describe("hooks with no vault", () => {
     "session-resume": {
       payload: () => ({ hook_event_name: "SessionStart", source: "startup" }),
       flags: {
+        // The hook is silent in an automated run, which a CI runner is.
+        CI: "",
         OPEN_SECOND_BRAIN_PROJECT_RESUME_ENABLED: "true",
         OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "true",
       },
@@ -375,6 +379,24 @@ describe("hooks with no vault", () => {
       expectNothingOutside(env, untouched);
     }, 30_000);
   }
+
+  test("view-render asks for the hour's pass, with no vault named, and writes nothing outside", async () => {
+    env = noVaultEnv("o2b-hook-novault-view-start-");
+    const cwd = join(env.parent, "work");
+    mkdirSync(cwd, { recursive: true });
+    const untouched = outsideSandbox(env);
+    // The hour is taken first, so the hook starts no process of its own.
+    const { claimStartPass } = await openView().start();
+    expect(claimStartPass({ host: VIEW_PORTS.host })).toBe(true);
+    const res = await runHookEnv(
+      "view-render",
+      { session_id: "nv-view", cwd, hook_event_name: "SessionStart", source: "startup" },
+      cwd,
+      { OPEN_SECOND_BRAIN_VIEW_WORKER: "on" },
+    );
+    expect(res).toEqual({ stdout: "", stderr: "", exit: 0 });
+    expectNothingOutside(env, untouched);
+  }, 30_000);
 
   test("pretool-host-backup backs a settings file up beside it and writes nothing else", async () => {
     env = noVaultEnv("o2b-hook-novault-hostbackup-");

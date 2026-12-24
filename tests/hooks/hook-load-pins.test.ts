@@ -246,17 +246,17 @@ const HOOKS: ReadonlyArray<HookPin> = [
     reaches: "src/core/brain/sessions/mining-census.ts",
   },
   { name: "log-catchup", event: "SessionStart", pin: 207, base: 223 },
-  { name: "view-render", event: "SessionStart", pin: 221, base: 487 },
+  // The route taken by default asks for the hour's pass.
   {
     name: "view-render",
     event: "SessionStart",
     pin: 225,
     base: 487,
-    route: "asks for the hour's pass",
     env: { OPEN_SECOND_BRAIN_VIEW_WORKER: "on" },
     hourTaken: true,
     reaches: "src/core/view/start-pass.ts",
   },
+  { name: "view-render", event: "SessionStart", pin: 221, base: 487, route: "turned off" },
   {
     name: "view-render",
     event: "SessionStart",
@@ -266,7 +266,7 @@ const HOOKS: ReadonlyArray<HookPin> = [
     args: ["--pass"],
     reaches: "src/core/view/render.ts",
   },
-  // Three routes: no project, the switch turned off, and a project.
+  // Four routes: no project, the switch turned off, a project, and the report of settled writes.
   { name: "session-resume", event: "SessionStart", pin: 146, base: 146 },
   {
     name: "session-resume",
@@ -284,6 +284,15 @@ const HOOKS: ReadonlyArray<HookPin> = [
     route: "in a project",
     inProject: true,
     reaches: "src/core/project-history/resume/block.ts",
+  },
+  {
+    name: "session-resume",
+    event: "SessionStart",
+    pin: 152,
+    base: 152,
+    route: "reports settled writes",
+    env: { OPEN_SECOND_BRAIN_WRITE_APPROVAL_REPORT_SETTLED: "true" },
+    reaches: "src/core/brain/notes/pending/settlement.ts",
   },
   { name: "stop-log-guardrail", event: "Stop", pin: 224, base: 511 },
   { name: "answer-quote-check", event: "Stop", pin: 255, base: 265 },

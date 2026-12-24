@@ -297,6 +297,6 @@ for (const over of ["store", "vault"] as const) {
   });
 }
 
-test("the review lanes the report has words for are the two that hold pages", () => {
+test("the report names a note and a source page, so a new review lane that stages for an agent needs a word there", () => {
   expect(Object.values(REVIEW_LANE).toSorted()).toEqual(["ingest", "notes", "signals"]);
 });
