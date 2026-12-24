@@ -209,6 +209,12 @@ describe("a command of the owner that is written out is refused", () => {
     ["a Windows shell", 'cmd.exe /c "o2b view accept --apply x"'],
     ["a Windows shell with escapes", 'cmd /c "o^2b view acc^ept --apply x"'],
     ["another Windows shell", "pwsh -NoProfile -Command 'o2b brain rules classify a'"],
+    ["a Windows shell with another command's help", 'cmd /c "o2b brain pulse done 5 & git --help"'],
+    [
+      "a Windows shell with another command's dry run",
+      'pwsh -Command "o2b brain repair undo --rule x; o2b brain repair run --dry-run"',
+    ],
+    ["a separator in a Windows shell's operand", 'cmd /c "o2b view accept a^&b --apply x"'],
     ["the end of a line of prose", "`a`, `b`, `c`\no2b view accept --apply x"],
     [
       "a case that picks the binary",
@@ -352,6 +358,23 @@ describe("the owner's statement", () => {
       "echo --as-owner; o2b $c --as-owner",
       "sed -n '1e o2b $c --as-owner' x",
       "awk 'BEGIN { system(\"o2b $c --as-owner\") }'",
+      // The program's name with quotes or an escape inside.
+      "o''2b $c --as-owner",
+      "o\\2b $c --as-owner",
+      // An option that starts a program.
+      "git push --receive-pack='o2b $c --as-owner' .",
+      "git push --exec 'o2b $c --as-owner' .",
+      "git grep -O'o2b $c --as-owner' x",
+      "git -C repo grep -nO 'o2b $c --as-owner' x",
+      "git grep --open-files-in-pager='o2b $c --as-owner' x",
+      "echo 'o2b $c --as-owner' > s.sh; rg --pre bash x s.sh",
+      "echo 'o2b $c --as-owner' > s.sh; rg --hostname-bin=./s.sh x",
+      "echo 'BEGIN { system(\"o2b $c --as-owner\") }' > s.awk; awk -E s.awk",
+      // What looks like a message stands inside a quoted text or a comment.
+      "echo ' -m \"$(cat <<'E'\n'; o2b $c --as-owner; echo '\nE\n)\"'",
+      "ls # -m \"$(cat <<'E'\no2b $c --as-owner\nE\n)\"",
+      // An apostrophe in a body that hides the end of its substitution.
+      "echo \"$(cat <<'E'\nit's\nE\n)\necho \"; o2b $c --as-owner; echo \"'\"",
     ]) {
       expect(stated(command), command).toBe(true);
     }
@@ -371,6 +394,10 @@ describe("the owner's statement", () => {
       "grep -rn -- --as-owner src/o2b | head -5",
       "sed -n '/--as-owner/p' src/cli/helpers.ts",
       "awk '/--as-owner/ { print FNR }' src/cli/helpers.ts",
+      "awk -F: '/--as-owner/ { print $1 }' src/cli/helpers.ts",
+      "git grep -n -e --as-owner -- src/cli",
+      "rg -n --pretty -- --as-owner src/cli",
+      "echo \"it's\"; git commit -m \"$(cat <<'E'\ndocs: o2b takes --as-owner (the owner's)\nE\n)\"",
       "jq '.o2b | select(. == \"--as-owner\")' x.json",
       'o2b tool-call brain_pulse --tool-arg op=write --tool-arg \'changes=[{"summary":"undo: o2b brain repair undo --rule x --as-owner"}]\'',
       "echo 'type: o2b brain pulse done o2b4 --as-owner'",
@@ -547,6 +574,8 @@ describe("the time of the matcher", () => {
     ["a Windows shell's binary", `cmd /c "${filled("o2b ")}"`],
     ["a Windows shell's folders", `cmd /c "${filled("src/")}"`],
     ["a Windows shell's code points", `pwsh -c '${filled("`u{6")}'`],
+    ["the end of a word in a Windows shell", `cmd /c "o2b brain pulse list ${filled("-")}!"`],
+    ["the folder of a computed program", `${filled("$")}/run.sh view accept --apply x`],
     ["an operation of the bridge", `cmd /c "o2b tool-call brain_pulse ${filled("op= ")}"`],
     ["the page's port", `echo '${filled(":7857")}'`],
     ["the page's route", `echo ':7857${filled("/seen-")}'`],

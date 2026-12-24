@@ -406,7 +406,8 @@ export function summarizeTurn(
 //      left out, and a command that runs only the harmless commands of
 //      item 8, `grep`, `rg`, `jq`, a printing `sed -n` or `awk`, a use of
 //      `git` or `gh` that reads, records or sends a text, or the shell
-//      bridge passes, since it runs no verb. Beside any other command the
+//      bridge passes, since it runs no verb; an option of theirs that starts
+//      a program (`git grep -O`, `rg --pre`) is none of this. Beside any other command the
 //      flag is refused, wherever it stands: what reads it is not known.
 //
 // What passes here and is the program's to refuse: a verb with a word the
@@ -598,8 +599,10 @@ const WINDOWS_BINARY_PATTERN =
 const WINDOWS_BINARY_RE = new RegExp(`${WINDOWS_BINARY_PATTERN}(?=\\s)`, "gi");
 /** What separates two words of such a text. */
 const WINDOWS_SEPARATORS_RE = /[\s;&|(){}]+/;
+/** What ends one command of such a text. */
+const WINDOWS_COMMAND_END_RE = /[;&|\r\n]/;
 /** What a word of a verb leaves of a word of the text: `done,` is `done`. */
-const WINDOWS_WORD_RE = /^-*[\w.-]*\w/;
+const WINDOWS_WORD_RE = /^[\w.-]*\w/;
 /** The characters a Windows shell quotes or escapes with, dropped from the text before the verb is looked for. */
 const WINDOWS_QUOTE_CHARS_RE = /["'`^]/g;
 /** PowerShell's escape of a code point inside a double-quoted string (`` `u{77} ``), read as that character first. */
@@ -1411,9 +1414,13 @@ function windowsOwnerVerb(text: string): VerbMatch | null {
     const after = plain.slice(binary.index + binary[0].length).trimStart();
     if (![...OWNER_VERB_STARTS].some((start) => after.startsWith(start))) continue;
     spend(after.length);
-    const words = after.split(WINDOWS_SEPARATORS_RE);
-    const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
-    if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
+    // Read up to the command's end, so that the `--help` of a later command is not taken for
+    // this one's, and whole, since a separator may stand inside a quoted operand.
+    for (const text of [after.split(WINDOWS_COMMAND_END_RE, 1)[0]!, after]) {
+      const words = text.split(WINDOWS_SEPARATORS_RE);
+      const found = ownerVerbIn(words.map((word) => WINDOWS_WORD_RE.exec(word)?.[0] ?? null));
+      if (found?.writes) return { words: `o2b ${found.name}`, computed: false, at: null };
+    }
   }
   return null;
 }
@@ -1574,7 +1581,7 @@ const PLAIN_FILE_NAME_RE = /^[\w.@+-]+$/;
 
 /** The end of an entry file's path below a folder the shell computes: `$W/main.ts`, `$H/../cli/main.ts`. */
 const ENTRY_FILE_END_RE =
-  /^(?:[^/]*[$`][^/]*)?\/?(?:(?:src\/)?cli\/)?(?:main|deps-bootstrap)(?:\.[a-z]+)?$/i;
+  /^(?:[^/$`]*[$`][^/]*)?\/?(?:(?:src\/)?cli\/)?(?:main|deps-bootstrap)(?:\.[a-z]+)?$/i;
 
 /** How the name of the product, its binary or its package, starts. */
 const PRODUCT_NAME_RE = /^(?:o2b|open-second-brain)/i;
@@ -2240,7 +2247,29 @@ const GH_TEXT_COMMANDS: ReadonlySet<string> = new Set(["issue", "pr", "release"]
 const SED_PRINT_RE = /^(?:\d+|\/[^/]*\/)(?:,(?:\d+|\$|\/[^/]*\/))?p$/;
 
 /** A word with which `awk` starts a program, writes a file, or reads its own program from one. */
-const AWK_RUNS_RE = /system|getline|[|>]|^-[a-z]*[fil]|^--/i;
+const AWK_RUNS_RE = /system|getline|[|>]|^-[A-Za-z]*[Efil]|^--/;
+
+/** An option of `rg` that starts a program. */
+const RG_RUNS_RE = /^--(?:pre|hostname-bin)(?:=|$)/;
+
+/**
+ * The options of the uses of `git` above that start a program, the short
+ * forms `git` takes for a long one included: `--receive-pack` and `--exec`
+ * of `push`, `-O` and `--open-files-in-pager` of `grep`. A letter before the
+ * `O` that takes a value of its own (`-eTODO`) makes it part of that value.
+ */
+const GIT_RUNS_RE: ReadonlyMap<string, RegExp> = new Map([
+  ["push", /^--(?:e|rece)/],
+  ["grep", /^(?:-[^-ABCefm]*O|--op)/],
+]);
+
+/** Whether the words after `git` use it to read, record or send a text. */
+function gitHandlesText(words: ReadonlyArray<string | null>): boolean {
+  const [use, ...rest] = words[0] === "-C" ? words.slice(2) : words;
+  if (typeof use !== "string" || !GIT_TEXT_COMMANDS.has(use)) return false;
+  const runs = GIT_RUNS_RE.get(use);
+  return runs === undefined || !rest.some((word) => word !== null && runs.test(word));
+}
 
 /**
  * Whether a command only searches, records or sends a text, besides
@@ -2249,7 +2278,8 @@ const AWK_RUNS_RE = /system|getline|[|>]|^-[a-z]*[fil]|^--/i;
  */
 const handlesText: CommandTest = ([program, first, second, third, ...rest]) =>
   program === "grep" ||
-  program === "rg" ||
+  (program === "rg" &&
+    ![first, second, third, ...rest].some((word) => RG_RUNS_RE.test(word ?? ""))) ||
   program === "jq" ||
   (program === "sed" &&
     first === "-n" &&
@@ -2261,7 +2291,7 @@ const handlesText: CommandTest = ([program, first, second, third, ...rest]) =>
     )) ||
   (program === "o2b" && first === "tool-call") ||
   (program === "gh" && GH_TEXT_COMMANDS.has(first ?? "")) ||
-  (program === "git" && GIT_TEXT_COMMANDS.has((first === "-C" ? third : first) ?? ""));
+  (program === "git" && gitHandlesText([first ?? null, second ?? null, third ?? null, ...rest]));
 
 /** A name of the product, or the first word of an owner's verb, in a text without quotes. */
 const PRODUCT_NAMED_RE = new RegExp(
@@ -2273,10 +2303,14 @@ const PRODUCT_NAMED_RE = new RegExp(
 const MESSAGE_BODY_RE =
   /(?<=\s(?:-m|--message|-b|--body|-n|--notes)[ =])"\$\(cat <<(['"])(\w+)\1(?=\n)/;
 
+/** A whole quoted part of a command, or an escaped character. */
+const QUOTED_PART_RE = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/g;
+
 /**
  * `text` with every such message left empty: the shell takes it up to the
  * terminator line, while an apostrophe or a bracket in the prose would
- * misplace the end of the substitution for the reader of quotes.
+ * misplace the end of the substitution for the reader of quotes. One that
+ * may stand inside a quoted text or a comment is no message and stays.
  */
 function withoutMessageBodies(text: string): string {
   let kept = "";
@@ -2289,7 +2323,9 @@ function withoutMessageBodies(text: string): string {
     const end = rest.indexOf(terminator, start.index + start[0].length);
     // The first line that is the delimiter ends the body, whatever follows it.
     if (end === -1 || rest.indexOf(`\n${start[2]!}\n`, start.index) !== end) return kept + rest;
-    kept += `${rest.slice(0, start.index)}""`;
+    const before = rest.slice(0, start.index);
+    if (/['"#]/.test(before.replace(QUOTED_PART_RE, ""))) return kept + rest;
+    kept += `${before}""`;
     rest = rest.slice(end + terminator.length);
   }
 }
@@ -2308,24 +2344,33 @@ function runsOnlyText(text: string, depth = 0): boolean {
   for (const doc of scan.docs) if (!doc.quoted) substitutions.push(...bodySubstitutions(doc.body));
   return (
     segments.every((segment) => isHarmlessSegment(segment, handlesText)) &&
-    substitutions.every((body) => runsOnlyText(body, depth + 1))
+    substitutions.every(
+      (body) => !MISPLACEABLE_SUBSTITUTION_RE.test(body) && runsOnlyText(body, depth + 1),
+    )
   );
 }
+
+/** A text without the quotes, backslashes and line continuations the shell takes away. */
+const withoutQuoting = (text: string): string =>
+  joinedAcrossQuotesAndContinuations(text).replaceAll("\\", "");
 
 /**
  * The sentence for a command that states the owner makes the call (item 11
  * of the header), or null. `beside` is text the command reads its words from
  * besides its own: the positional parameters of a shell started with an
- * argument array.
+ * argument array. A statement that stands there is refused whatever the
+ * command does with it.
  */
 export function ownerStatementCause(command: string, beside = ""): string | null {
   for (const text of textReadings(command)) {
     const kept = `${withoutDataBodies(text)}\n${beside}`;
-    const plain = joinedAcrossQuotesAndContinuations(kept).replaceAll("\\", "");
+    const plain = withoutQuoting(kept);
     if (!plain.includes(OWNER_STATEMENT_FLAG)) continue;
     if (
-      PRODUCT_NAMED_RE.test(kept) &&
-      !(beside === "" && judged(() => runsOnlyText(withoutMessageBodies(text)), false))
+      // The path of an entry file on Windows is one with its backslashes only.
+      (PRODUCT_NAMED_RE.test(plain) || PRODUCT_NAMED_RE.test(kept)) &&
+      (withoutQuoting(beside).includes(OWNER_STATEMENT_FLAG) ||
+        !judged(() => runsOnlyText(withoutMessageBodies(text)), false))
     )
       return `The part that was read as that statement: \`${OWNER_STATEMENT_FLAG}\`.`;
   }

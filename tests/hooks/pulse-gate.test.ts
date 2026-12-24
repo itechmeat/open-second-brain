@@ -491,6 +491,8 @@ describe("pulse-gate: shell runs of the verb's writes", () => {
       expect(shellDenyReason(await runHook(payload))).toBe(STATEMENT_REASON);
     }
     expectSilent(await runHook(toolPayload("Bash", { command: "grep -rn -- --as-owner docs" })));
+    const search = ["bash", "-lc", "grep -rn -- --as-owner src/o2b"];
+    expectSilent(await runHook(toolPayload("shell", { command: search })));
   });
 
   test("exec_command and shell are read as the transcript reads them", async () => {
