@@ -22,6 +22,7 @@ import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
 import { readableAtContextReach, readableAtContextReachOrUndefined } from "./reach-readable.ts";
 import { requiredStringArg } from "./shared.ts";
+import { withNoteLock } from "../../core/store/local-lock.ts";
 import { FrontmatterEditError, editPageFrontmatter, parseFrontmatter } from "../../core/vault.ts";
 import { resolveNotePath } from "../../core/paths/index.ts";
 import type { FrontmatterMap } from "../../core/text/index.ts";
@@ -277,7 +278,7 @@ export async function toolBrainTiers(
         next[r.field] = frontmatterValueFromSnapshot(r.expected, r.field);
       }
       try {
-        editPageFrontmatter(absolute, next);
+        editPageFrontmatter(absolute, next, undefined, withNoteLock);
       } catch (err) {
         if (!(err instanceof FrontmatterEditError)) throw err;
         throw new MCPError(

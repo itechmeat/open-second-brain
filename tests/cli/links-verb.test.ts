@@ -10,6 +10,7 @@ import { join } from "node:path";
 
 import { runCli } from "../helpers/run-cli.ts";
 import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { holdNote } from "../helpers/held-note.ts";
 
 // Tests here spawn processes; see tests/helpers/cli-timeout.ts.
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
@@ -64,6 +65,33 @@ test("--write applies the full-path rewrite", async () => {
   const after = readFileSync(join(vault, "Brain", "notes", "index.md"), "utf8");
   expect(after).toContain("[[Brain/notes/alpha]]");
   expect(after).toContain("[[beta]]"); // ambiguous, untouched
+});
+
+test("--write names a note another writer holds, leaves it and exits 1", async () => {
+  const index = join(vault, "Brain", "notes", "index.md");
+  const before = readFileSync(index, "utf8");
+  const release = holdNote(index);
+  try {
+    const args = ["brain", "links", "normalize", "--mode", "full", "--write"];
+    const waits = { ...env(), OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "40" };
+    const r = await runCli([...args, "--json"], { env: waits });
+    expect(r.returncode).toBe(1);
+    const parsed = JSON.parse(r.stdout) as {
+      ok: boolean;
+      total_changed: number;
+      left_as_is: Array<{ path: string; reason: string }>;
+    };
+    expect(parsed.ok).toBe(false);
+    expect(parsed.total_changed).toBe(0);
+    expect(parsed.left_as_is.map((note) => note.path)).toEqual(["Brain/notes/index.md"]);
+    expect(parsed.left_as_is[0]!.reason).toContain("another writer");
+    const text = await runCli(args, { env: waits });
+    expect(text.returncode).toBe(1);
+    expect(text.stdout).toContain("Brain/notes/index.md: left as it is");
+    expect(readFileSync(index, "utf8")).toBe(before);
+  } finally {
+    release();
+  }
 });
 
 test("config key supplies the default mode; unknown --mode fails", async () => {

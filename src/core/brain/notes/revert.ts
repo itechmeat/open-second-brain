@@ -66,6 +66,7 @@ import { writeImagePath } from "../../state/machine-state-paths.ts";
 import type { DestructiveSnapshotGate } from "../types.ts";
 import type { NoteViewGuardPolicy } from "./note-walk.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import { listNoteWrites, type NoteWriteRecord } from "./write-log.ts";
 import {
@@ -321,6 +322,11 @@ function readCurrent(abs: string): CurrentBytes {
       : { kind: "unreadable" };
   }
 }
+
+/** What the apply did to one target: the bytes before and after it, or why it left it. */
+type RevertOutcome =
+  | { readonly before: string | null; readonly after: string | null }
+  | { readonly refusal: NoteRevertRefusal };
 
 /** The digest of what is on disk now, in the entry's vocabulary. */
 function hashOf(current: CurrentBytes): string {
@@ -706,42 +712,41 @@ export function applyNoteRevert(
         // which is what the destructive-site census reads.
         try {
           const abs = ensureInsideVault(join(vault, entry.target), vault);
-          const current = readCurrent(abs);
-          if (entry.action === NOTE_REVERT_ACTION.delete) {
-            // The plan proved the bytes are the ones the newest selected
-            // write left, so `current` is those bytes; keeping an image
-            // of them is what makes this delete itself revertible.
-            if (current.kind !== "bytes") {
-              refused.push({
-                ...entry,
-                action: NOTE_REVERT_ACTION.refuse,
-                reason: NOTE_REVERT_REFUSAL.unrecorded,
-              });
-              continue;
+          // Read, judge and write under the note's lock: a write that lands
+          // after the plan read the note is drift, never overwritten.
+          const outcome = withNoteLock(abs, (): RevertOutcome => {
+            const current = readCurrent(abs);
+            if (entry.action === NOTE_REVERT_ACTION.delete && current.kind !== "bytes") {
+              return { refusal: NOTE_REVERT_REFUSAL.unrecorded };
             }
-            storeBeforeImage(vault, current.bytes);
-            unlinkSync(abs);
-            record(entry, current.bytes, null);
-            continue;
+            if (hashOf(current) !== entry.hash_now) return { refusal: NOTE_REVERT_REFUSAL.drift };
+            const before = current.kind === "bytes" ? current.bytes : null;
+            if (entry.action === NOTE_REVERT_ACTION.delete) {
+              // The plan proved the bytes are the ones the newest selected
+              // write left, so `current` is those bytes; keeping an image
+              // of them is what makes this delete itself revertible.
+              if (before !== null) storeBeforeImage(vault, before);
+              unlinkSync(abs);
+              return { before, after: null };
+            }
+            // A restore verifies the image against the digest the plan
+            // sealed BEFORE it writes: restoring bytes that are not the
+            // ones recorded is the one failure a revert must never have,
+            // and a corrupt or vanished image is the same answer the plan
+            // gives.
+            const bytes = readImage(vault, entry.hash_to);
+            if (bytes === null) return { refusal: NOTE_REVERT_REFUSAL.imageMissing };
+            if (before !== null) storeBeforeImage(vault, before);
+            mkdirSync(dirname(abs), { recursive: true });
+            atomicWriteFileSync(abs, bytes, { expectBefore: before });
+            return { before, after: bytes };
+          });
+          if ("refusal" in outcome) {
+            const { refusal: reason } = outcome;
+            refused.push({ ...entry, action: NOTE_REVERT_ACTION.refuse, reason });
+          } else {
+            record(entry, outcome.before, outcome.after);
           }
-          // A restore verifies the image against the digest the plan
-          // sealed BEFORE it writes: restoring bytes that are not the
-          // ones recorded is the one failure a revert must never have,
-          // and a corrupt or vanished image is the same answer the plan
-          // gives.
-          const bytes = readImage(vault, entry.hash_to);
-          if (bytes === null) {
-            refused.push({
-              ...entry,
-              action: NOTE_REVERT_ACTION.refuse,
-              reason: NOTE_REVERT_REFUSAL.imageMissing,
-            });
-            continue;
-          }
-          if (current.kind === "bytes") storeBeforeImage(vault, current.bytes);
-          mkdirSync(dirname(abs), { recursive: true });
-          atomicWriteFileSync(abs, bytes);
-          record(entry, current.kind === "bytes" ? current.bytes : null, bytes);
         } catch (err) {
           failed.push({
             target: entry.target,

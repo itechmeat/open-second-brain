@@ -18,7 +18,9 @@
  *
  * Concurrency: a `proper-lockfile` lock on the parent directory
  * serialises rewrites. Per-file locks would race against the temp
- * file `atomicWriteFileSync` itself creates next to the target.
+ * file `atomicWriteFileSync` itself creates next to the target. The read
+ * and the write also run under the note's own lock on this device
+ * (`withNoteLock`), so a note tool of another process loses nothing to them.
  *
  * Atomicity: writes go through {@link atomicWriteFileSync}, which
  * uses the tmp-file-and-rename pattern. A crash mid-rewrite leaves
@@ -31,6 +33,7 @@ import { dirname } from "node:path";
 
 import { atomicWriteFileSync } from "../../fs-atomic.ts";
 import { lockDir } from "../../fs-lock.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import {
   CHECKED_FENCE_INFO,
   isMarkerFenceInfo,
@@ -77,48 +80,53 @@ export async function rewriteMarkers(path: string, ops: ReadonlyArray<RewriteOp>
     retryOnError: () => true,
   });
   try {
-    const original = readFileSync(path, "utf8");
-    const lines = original.split("\n");
-
-    // Sort ops descending by originLine so that inserts in block-form
-    // ops don't shift the line indices of earlier ops.
-    const sorted = [...ops].toSorted((a, b) => b.marker.originLine - a.marker.originLine);
-
-    for (const op of sorted) {
-      const idx = op.marker.originLine - 1;
-      if (idx < 0 || idx >= lines.length) {
-        // Off-the-end: file changed since the marker was discovered.
-        // Skip silently rather than corrupt; the caller's next
-        // `discoverMarkers` will re-find the live state.
-        continue;
-      }
-      if (op.marker.shape === "inline") {
-        const line = lines[idx]!;
-        // Replace the leading sigil with the current one and `✓ [[id]]` —
-        // preserve any leading whitespace.
-        const replaced = line.replace(SIGIL_RE, `${MARKER_SIGIL}✓ [[${op.signalId}]]`);
-        lines[idx] = replaced;
-      } else {
-        // Block form: idx points at the opening marker fence line. Use an
-        // exact-match check so an already-rewritten checked fence
-        // fence (from a stale op replay) cannot be re-annotated.
-        const fenceLine = lines[idx]!;
-        if (!isMarkerFenceInfo(FENCE_OPEN_RE.exec(fenceLine)?.[1] ?? "")) {
-          continue;
-        }
-        // Preserve any leading whitespace before the fence (CommonMark
-        // allows up to 3 spaces of indentation on a fence).
-        const indent = fenceLine.match(/^\s*/)?.[0] ?? "";
-        lines[idx] = `${indent}\`\`\`${CHECKED_FENCE_INFO}`;
-        // Insert the HTML-comment sentinel as the first body line.
-        lines.splice(idx + 1, 0, `<!-- ${MARKER_SIGIL}✓ [[${op.signalId}]] -->`);
-      }
-    }
-
-    const updated = lines.join("\n");
-    if (updated === original) return; // nothing to do (defensive)
-    atomicWriteFileSync(path, updated);
+    withNoteLock(path, () => annotate(path, ops));
   } finally {
     await release();
   }
+}
+
+/** Read the note, annotate each marker of `ops` that still stands, write it. */
+function annotate(path: string, ops: ReadonlyArray<RewriteOp>): void {
+  const original = readFileSync(path, "utf8");
+  const lines = original.split("\n");
+
+  // Sort ops descending by originLine so that inserts in block-form
+  // ops don't shift the line indices of earlier ops.
+  const sorted = [...ops].toSorted((a, b) => b.marker.originLine - a.marker.originLine);
+
+  for (const op of sorted) {
+    const idx = op.marker.originLine - 1;
+    if (idx < 0 || idx >= lines.length) {
+      // Off-the-end: file changed since the marker was discovered.
+      // Skip silently rather than corrupt; the caller's next
+      // `discoverMarkers` will re-find the live state.
+      continue;
+    }
+    if (op.marker.shape === "inline") {
+      const line = lines[idx]!;
+      // Replace the leading sigil with the current one and `✓ [[id]]` —
+      // preserve any leading whitespace.
+      const replaced = line.replace(SIGIL_RE, `${MARKER_SIGIL}✓ [[${op.signalId}]]`);
+      lines[idx] = replaced;
+    } else {
+      // Block form: idx points at the opening marker fence line. Use an
+      // exact-match check so an already-rewritten checked fence
+      // fence (from a stale op replay) cannot be re-annotated.
+      const fenceLine = lines[idx]!;
+      if (!isMarkerFenceInfo(FENCE_OPEN_RE.exec(fenceLine)?.[1] ?? "")) {
+        continue;
+      }
+      // Preserve any leading whitespace before the fence (CommonMark
+      // allows up to 3 spaces of indentation on a fence).
+      const indent = fenceLine.match(/^\s*/)?.[0] ?? "";
+      lines[idx] = `${indent}\`\`\`${CHECKED_FENCE_INFO}`;
+      // Insert the HTML-comment sentinel as the first body line.
+      lines.splice(idx + 1, 0, `<!-- ${MARKER_SIGIL}✓ [[${op.signalId}]] -->`);
+    }
+  }
+
+  const updated = lines.join("\n");
+  if (updated === original) return; // nothing to do (defensive)
+  atomicWriteFileSync(path, updated, { expectBefore: original });
 }

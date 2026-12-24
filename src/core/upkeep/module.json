@@ -285,6 +285,10 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
+      "imports": "core/store/local-lock.ts",
+      "until": "core/store-engine claims this file and the import uses its door"
+    },
+    {
       "imports": "core/store/read/ledger-rows.ts",
       "until": "core/store-engine claims this file and the import uses its door"
     },

@@ -52,7 +52,7 @@ const WRITERS: Readonly<Record<string, ReadonlyArray<Way>>> = {
   "src/core/brain/notes/write-session/store.ts": ["data", "data"],
   "src/core/brain/portability/graph.ts": ["create"],
   "src/core/brain/portability/okf.ts": ["whole"],
-  "src/core/repairs/privacy-marker-restamp.ts": ["edit", "edit"],
+  "src/core/repairs/privacy-marker-restamp.ts": ["edit"],
   "src/core/brain/temporal/report-snapshot.ts": ["data"],
   "src/core/claims/dead-ends.ts": ["create"],
   "src/core/claims/design-note.ts": ["create"],

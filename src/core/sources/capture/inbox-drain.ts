@@ -48,6 +48,7 @@ import { atomicWriteText } from "../../fs-atomic.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { privateRegionSpans } from "../../redactor.ts";
 import { laneEntryInPrivate, readLanePageToReplace } from "../../store/lane-pages.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
   editFrontmatterText,
@@ -436,8 +437,13 @@ function writeIdeaNote(
       updated_at: stamp,
       tags: ["brain/captured-idea"],
     };
-    atomicWriteText(abs, formatFrontmatter(meta, body));
-    return;
+    // Another drain may have made the note since the plan: its idea stays,
+    // and this one is added to it below.
+    const made = withNoteLock(
+      abs,
+      () => !existsSync(abs) && atomicWriteText(abs, formatFrontmatter(meta, body)),
+    );
+    if (made) return;
   }
   const raw = readPageForEdit(abs);
   const [, existing] = parseFrontmatterText(raw);
@@ -449,7 +455,8 @@ function writeIdeaNote(
   // handling), so the idea note is never duplicated.
   if (bodyContainsBlock(existingTrimmed, incoming)) return;
   const mergedBody = `${existingTrimmed}\n\n${incoming}`;
-  writeEditedPage(abs, raw, editFrontmatterText(raw, { updated_at: stamp }, mergedBody));
+  const next = editFrontmatterText(raw, { updated_at: stamp }, mergedBody);
+  writeEditedPage(abs, raw, next, withNoteLock);
 }
 
 /**

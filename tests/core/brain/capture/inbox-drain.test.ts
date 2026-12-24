@@ -45,6 +45,7 @@ import { resolveMarkdownNeutralizeModeForProcess } from "../../../../src/core/ru
 import { openLinkGraph } from "../../../../src/core/brain/link-graph/index.ts";
 import { CAPTURE_DRAIN_OBLIGATIONS } from "../../../../src/core/commitments/obligations.ts";
 import { admitIngest } from "../../../helpers/upkeep-ports.ts";
+import { withStepBeforeLock } from "../../../helpers/held-note.ts";
 import { linkGraphSettings } from "../../../helpers/policy-capabilities.ts";
 
 const { createIdeaHubStager } = await openLinkGraph().hubs();
@@ -223,6 +224,35 @@ test("an idea whose slug already exists merges instead of forking", () => {
     ? readdirSync(join(vault, CAPTURED_NOTES_DIR_REL))
     : [];
   expect(notes).toHaveLength(1);
+});
+
+test("an idea whose note another drain makes right before is added to it", async () => {
+  writeCaptureNote(vault, {
+    ...testMarkerGrammar,
+    readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+    body: "twin idea",
+    provenance: prov(1),
+  });
+  const note = join(vault, CAPTURED_NOTES_DIR_REL, "twin-idea.md");
+  const report = await withStepBeforeLock(
+    note,
+    () => writeFileSync(note, "---\nkind: brain-captured-idea\n---\n\nThe other idea.\n"),
+    () =>
+      drainInbox(vault, SNAPSHOT_GATE, {
+        policy: testRulePolicy,
+        stageIdeaHub: createIdeaHubStager(defaultConfigPath(), linkGraphSettings),
+        obligations: CAPTURE_DRAIN_OBLIGATIONS,
+        admitIngest,
+        readMarkdownNeutralizeMode: resolveMarkdownNeutralizeModeForProcess,
+        apply: true,
+        agent: "tester",
+        now: NOW,
+        platformDirsEnv: processDirsEnv(),
+        configPath: defaultConfigPath(),
+      }),
+  );
+  expect(report.routed).toBe(1);
+  expect(readFileSync(note, "utf8")).toContain("The other idea.\n\ntwin idea");
 });
 
 test("an obligation marker without a title is unroutable and left in place", () => {

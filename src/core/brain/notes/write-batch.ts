@@ -79,6 +79,7 @@ import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { VaultUnexaminableError } from "../../fs/index.ts";
 import { writeBatchPrivacy } from "./write-batch-privacy.ts";
 import type { NoteBatchPolicy, NoteTargetPolicy } from "./note-walk.ts";
+import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import type { OperationPrivacy } from "../../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../../store/operation-scope.ts";
 import { KEEP_PRIVATE_PART, privatePartsRefusal } from "../../store/lane-reach-guard.ts";
@@ -441,7 +442,8 @@ export function applyWriteBatch(
       projectOperation(vault, operation, index, noteTargets, opts, privacy, memo),
     );
 
-    for (const operation of planned) operation.check?.();
+    // The commit of a lone operation makes the same check.
+    if (planned.length > 1) for (const operation of planned) operation.check?.();
     const results = planned.map((p) => p.commit());
     const result: WriteBatchResult = { applied: operations.length, results, done: true };
     if (idempotency !== undefined && requestId !== undefined) {
@@ -1192,7 +1194,39 @@ function noteChanged(relPath: string, index: number, written: number): WriteBatc
   );
 }
 
-/** The {@link PlannedOperation.check} of a rewrite of the note that held `before`. */
+/**
+ * Run `step` on the note while its other writers on this device wait
+ * (`withNoteLock`). A note that stays held is refused, and `step` never
+ * ran; `written` operations before it stand. A batch holds one note at a
+ * time, so two batches over the same notes never wait for each other.
+ */
+function holdingNote<T>(
+  target: { readonly relPath: string; readonly abs: string },
+  index: number,
+  written: number,
+  step: () => T,
+): T {
+  try {
+    return withNoteLock(target.abs, step);
+  } catch (err) {
+    if (!refusedByBusyLock(err)) throw err;
+    const reason = "another writer holds the note";
+    throw new WriteBatchError(
+      "note_busy",
+      index,
+      `operation ${index}: note ${target.relPath} was left as it is: ${reason}; try again ` +
+        "shortly (one that was killed holds it for a minute at most)" +
+        (written > 0 ? "; the operations before it are written" : ""),
+      { path: target.relPath, reason, operations_written: written },
+    );
+  }
+}
+
+/**
+ * The {@link PlannedOperation.check} of a rewrite of the note that held
+ * `before`. It takes the note's lock, so a batch with a note another
+ * writer holds is refused before its first write.
+ */
 function unchangedSince(
   target: { readonly relPath: string; readonly abs: string },
   index: number,
@@ -1200,8 +1234,11 @@ function unchangedSince(
   contents: string,
 ): () => void {
   return () => {
-    if (before === contents || fileMatchesExpected(target.abs, before)) return;
-    if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index, 0);
+    if (before === contents) return;
+    holdingNote(target, index, 0, () => {
+      if (fileMatchesExpected(target.abs, before)) return;
+      if (!fileMatchesExpected(target.abs, contents)) throw noteChanged(target.relPath, index, 0);
+    });
   };
 }
 
@@ -1237,16 +1274,19 @@ function commitNoteRewrite(
   privacy: OperationPrivacy,
 ): CommittedNoteRewrite {
   if (before === contents) return { wrote: false };
-  storeBeforeImage(vault, before);
-  mkdirSync(dirname(target.abs), { recursive: true });
-  try {
-    atomicWriteFileSync(target.abs, contents, { expectBefore: before });
-  } catch (err) {
-    if (!(err instanceof FileDriftError)) throw err;
-    // Another writer brought the very same bytes: nothing is left to do.
-    if (fileMatchesExpected(target.abs, contents)) return { wrote: false };
-    throw noteChanged(target.relPath, index, index);
-  }
+  const wrote = holdingNote(target, index, index, () => {
+    storeBeforeImage(vault, before);
+    mkdirSync(dirname(target.abs), { recursive: true });
+    try {
+      return atomicWriteFileSync(target.abs, contents, { expectBefore: before });
+    } catch (err) {
+      if (!(err instanceof FileDriftError)) throw err;
+      // Another writer brought the very same bytes: nothing is left to do.
+      if (fileMatchesExpected(target.abs, contents)) return false;
+      throw noteChanged(target.relPath, index, index);
+    }
+  });
+  if (!wrote) return { wrote: false };
   const audit = timeStageSync(ROUTE_STAGE.writeReceipt, () =>
     recordNoteWrite(vault, {
       op,

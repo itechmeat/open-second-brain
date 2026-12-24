@@ -11066,15 +11066,18 @@ function releaseReporting(lockTarget, release) {
     } catch {}
   }
 }
-var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, releaseReported, RELEASE_REPORTED_MAX = 256;
+var STORE_LOCK_STALE_MS = 60000, ABANDONED_WRITE_TEMP_MS, RETRY_SLEEP_MAX_MS = 20, FAIR_WAIT_MS = 1000, FAIR_SLEEP_MAX_MS = 8, BACKGROUND_LOCK_WAIT_MS = 120000, background = null, cap = null, LOCK_HOLDER_SUFFIX = ".lock-holder", sweptTemps, heldNotes, releaseReported, RELEASE_REPORTED_MAX = 256;
 var init_local_lock = __esm(() => {
   init_sync_lockfile();
   init_fs_atomic();
   init_fs_lock();
+  init_fs();
   init_lock_wait_allowance();
   init_store_engine();
+  init_store_paths();
   ABANDONED_WRITE_TEMP_MS = 10 * STORE_LOCK_STALE_MS;
   sweptTemps = new Set;
+  heldNotes = new Set;
   releaseReported = new Set;
 });
 

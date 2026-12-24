@@ -30,6 +30,7 @@ import {
   importVaultGraph,
 } from "../../../../src/core/brain/portability/graph.ts";
 import { CHMOD_CANNOT_DENY, IS_WINDOWS } from "../../../helpers/platform.ts";
+import { withStepBeforeLock } from "../../../helpers/held-note.ts";
 import { testPortabilityPolicy } from "../../../helpers/portability-policy.ts";
 
 let vault: string;
@@ -95,6 +96,25 @@ describe("importVaultGraph", () => {
     expect(res.skipped).toContain("Notes/Alpha.md");
     expect(res.created).toHaveLength(0);
     expect(readFileSync(join(vault, "Notes", "Alpha.md"), "utf8")).toBe(before);
+  });
+
+  test("a page another writer makes right before the import is left as it is and named", async () => {
+    const alpha = join(vault, "Notes", "Alpha.md");
+    const result = await withStepBeforeLock(
+      alpha,
+      () => writeFileSync(alpha, "made meanwhile\n"),
+      () =>
+        importVaultGraph(vault, GRAPH, {
+          policy: testPortabilityPolicy,
+          platformDirsEnv: processDirsEnv(),
+          mode: "overwrite",
+          configPath: defaultConfigPath(),
+        }),
+    );
+    expect(readFileSync(alpha, "utf8")).toBe("made meanwhile\n");
+    expect(result.rejected).toEqual(["Notes/Alpha.md"]);
+    expect(result.unreadablePages.map((page) => page.path)).toEqual(["Notes/Alpha.md"]);
+    expect(result.created).toEqual(["Notes/Beta.md"]);
   });
 
   test("overwrite mode replaces an existing page", () => {

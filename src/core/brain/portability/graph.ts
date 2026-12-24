@@ -45,6 +45,7 @@ import { BRAIN_ROOT_REL } from "../../fs/index.ts";
 import { ensureInsideVault } from "../../path-safety.ts";
 import { isUnderBrainRoot } from "../paths.ts";
 import { isViewPageFile } from "../../fs-atomic.ts";
+import { refusedByBusyLock, withNoteLock } from "../../store/local-lock.ts";
 import { realVaultRelative, toPosix } from "../../path-safety.ts";
 import { assertVaultIdentityForWrite } from "../vault-identity.ts";
 import { MAINTENANCE_LANE_REACH } from "../../paths/index.ts";
@@ -272,7 +273,7 @@ function mergeIntoPage(
     throw new FrontmatterEditError("its text ends inside an open code fence");
   }
   const next = lines.length === 0 ? body : [body, appended].filter(Boolean).join("\n\n");
-  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next));
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, next), withNoteLock);
 }
 
 const LIVE_WIKILINK_ENDS = ["]]", "|", "#"] as const;
@@ -341,7 +342,7 @@ function overwritePage(path: string, stub: FrontmatterMap, body: string): void {
     (key) => isRelation(key) || !Object.hasOwn(held, key),
   );
   const changes = { ...Object.fromEntries(gone.map((key) => [key, null])), ...given };
-  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true));
+  writeEditedPage(path, raw, editFrontmatterText(raw, changes, text, true), withNoteLock);
 }
 
 /**
@@ -539,11 +540,30 @@ export function importVaultGraph(
       continue;
     }
     mkdirSync(dirname(path), { recursive: true });
-    writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
-      overwrite: true,
-      vaultForRelativePath: vault,
-    });
-    result.created.push(node.path);
+    // A note another writer made since the look above is not the import's to
+    // replace; it is named, and the import goes on.
+    let reason = "another writer made the page meanwhile, so it was left as it is";
+    let made = false;
+    try {
+      made = withNoteLock(
+        path,
+        () =>
+          !existsSync(path) &&
+          writeFrontmatterAtomic(path, ...relationsAsLinks(stub, body, () => true), {
+            overwrite: true,
+            vaultForRelativePath: vault,
+          }),
+      );
+    } catch (err) {
+      if (!refusedByBusyLock(err)) throw err;
+      reason = (err as Error).message;
+    }
+    if (made) {
+      result.created.push(node.path);
+    } else {
+      result.rejected.push(node.path);
+      result.unreadablePages.push({ path: node.path, reason });
+    }
   }
 
   return result;

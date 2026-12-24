@@ -26,7 +26,8 @@ import { defaultConfigPath } from "../../../../src/core/config.ts";
  */
 
 import { noteRefreshOperations } from "../../../../src/core/search/post-write-refresh.ts";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import * as fs from "node:fs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -54,7 +55,10 @@ import { FRESHEN_PENDING_FILE } from "../../../../src/core/brain/path-constants.
 import { readFreshenPending, settleFreshenPending } from "../../../../src/core/search/freshen.ts";
 import { restrictToOwner } from "../../../../src/core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
 import { NOTE_LIFECYCLE_EFFECTS } from "../../../helpers/destructive-effects.ts";
+import { holdNote, withStepBeforeLock } from "../../../helpers/held-note.ts";
+import type { NoteAppendAnswer, NoteAppendTask } from "../../../helpers/note-append-child.ts";
 import { testRulePolicy } from "../../../helpers/rule-policy.ts";
 import { searchOperations } from "../../../helpers/search-ports.ts";
 
@@ -481,6 +485,81 @@ describe("rename", () => {
     ]);
     expect(existsSync(join(vault, "Projects/Old.md"))).toBe(true);
     expect(read("Projects/Ref.md")).toContain("[[Projects/Old]]");
+  });
+});
+
+describe("a rename beside another writer", () => {
+  const rename = async (): ReturnType<typeof noteLifecycle> =>
+    await noteLifecycle(
+      vault,
+      {
+        ...renameInput(true),
+        refreshSpawn: async () => {},
+        refresh: noteRefreshOperations(searchOperations),
+        policy: testRulePolicy,
+        platformDirsEnv: processDirsEnv(),
+        protectToOwner: restrictToOwner,
+        configPath,
+      },
+      NOTE_LIFECYCLE_EFFECTS,
+    );
+
+  test("a note another writer holds stays where it is", async () => {
+    note("Projects/Old.md", "body\n");
+    const letGo = holdNote(join(vault, "Projects/Old.md"));
+    try {
+      expect(await rename().then(() => null, String)).toContain(
+        "another writer on this machine holds it",
+      );
+    } finally {
+      letGo();
+    }
+    expect(read("Projects/Old.md")).toBe("body\n");
+    expect(existsSync(join(vault, "Projects/New.md"))).toBe(false);
+  });
+
+  test(
+    "an append of another process while the note moves is refused, not dropped",
+    async () => {
+      note("Projects/Old.md", "body\n");
+      const from = join(vault, "Projects/Old.md");
+      const helper = join(import.meta.dir, "../../../helpers/note-append-child.ts");
+      const task = { vault, configPath, path: "Projects/Old.md", who: "other", count: 1, tries: 1 };
+      const unlink = fs.unlinkSync;
+      let between: unknown;
+      const spy = spyOn(fs, "unlinkSync").mockImplementation((path) => {
+        if (path === from && between === undefined) {
+          // The note has both names now, and the old one is about to go.
+          const child = Bun.spawnSync(
+            [process.execPath, helper, JSON.stringify(task satisfies NoteAppendTask)],
+            { env: { ...process.env, OPEN_SECOND_BRAIN_LOCK_WAIT_MS: "50" } },
+          );
+          expect(child.exitCode).toBe(0);
+          between = JSON.parse(child.stdout.toString());
+        }
+        unlink(path);
+      });
+      try {
+        expect((await rename()).applied).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(between).toEqual({ applied: 0, refused: ["note_busy"] } satisfies NoteAppendAnswer);
+      expect(read("Projects/New.md")).toBe("body\n");
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test("text that reached a linking note after it was read stays", async () => {
+    note("Projects/Old.md", "body\n");
+    note("Projects/Ref.md", "see [[Projects/Old]]\n");
+    const result = await withStepBeforeLock(
+      join(vault, "Projects/Ref.md"),
+      () => note("Projects/Ref.md", "new, see [[Projects/Old]]\n"),
+      rename,
+    );
+    expect(result.applied).toBe(true);
+    expect(read("Projects/Ref.md")).toBe("new, see [[New]]\n");
   });
 });
 

@@ -191,6 +191,7 @@ import {
 } from "./wikilink-retarget.ts";
 import { minimalSpellingFor } from "./minimal-spelling.ts";
 import { BRAIN_SNAPSHOT_REASON } from "../types.ts";
+import { withNoteLock } from "../../store/local-lock.ts";
 import { assertNoteVaultForWrite } from "../../vault-adapter/index.ts";
 import {
   NOTE_TARGET_POLICY_MEMBERS,
@@ -798,6 +799,10 @@ function relocateBytes(
  * {@link resolveNoteTarget} (a folder path has no `.md` rung to pass).
  * One implementation, so the byte-preservation and refuse-to-overwrite
  * guarantees cannot come to mean two things on the two surfaces.
+ *
+ * It holds the note's lock: text another writer of this device put into
+ * the source between the new name and the drop of the old one would go
+ * with the old one.
  */
 export function relocateFileBytes(
   fromAbs: string,
@@ -806,6 +811,11 @@ export function relocateFileBytes(
   sameEntry: boolean,
 ): void {
   mkdirSync(dirname(toAbs), { recursive: true });
+  withNoteLock(fromAbs, () => moveName(fromAbs, toAbs, label, sameEntry));
+}
+
+/** The steps of {@link relocateFileBytes} under the note's lock. */
+function moveName(fromAbs: string, toAbs: string, label: string, sameEntry: boolean): void {
   if (sameEntry) {
     const staged = `${toAbs}.${randomBytes(8).toString("hex")}.relocating`;
     linkOneName(fromAbs, staged, label);

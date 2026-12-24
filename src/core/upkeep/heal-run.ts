@@ -31,6 +31,7 @@ import {
 import { BRAIN_ROOT_REL } from "../brain/paths.ts";
 import { planHealEnrichmentPrepared, prepareHealPhrases } from "./heal-enrich.ts";
 import { isPrivateFrontmatter } from "../store/dual-write-records.ts";
+import { withNoteLock } from "../store/local-lock.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { OPERATION } from "../brain/policy/index.ts";
 import {
@@ -212,7 +213,7 @@ function healEnrichmentRun(
         plan.title !== undefined ? { title: plan.title } : {},
         plan.body,
       );
-      if (writeEditedPage(p.path, raw, next)) changed.push(p.path);
+      if (writeEditedPage(p.path, raw, next, withNoteLock)) changed.push(p.path);
     } catch (err) {
       // Best-effort: one page that cannot be changed must not fail the run.
       // Anything but a refused edit or a failed write is a fault of this code.

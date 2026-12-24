@@ -348,6 +348,9 @@ export type WriteBatchErrorCode =
   // The note holds other bytes than when this batch read it. A retry reads
   // it again. `operations_written` says how many operations stand.
   | "target_changed"
+  // Another writer on this machine held the note longer than a write waits
+  // for it. `operations_written` as above.
+  | "note_busy"
   // nothing-writes-silently, unit B. The target was read and the
   // frontmatter scanner reported a line it could not express as a
   // key/value pair or a list item, so that line is absent from the parsed

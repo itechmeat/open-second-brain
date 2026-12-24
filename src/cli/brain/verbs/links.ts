@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { searchConfigOperations } from "../../helpers.ts";
 import { join } from "node:path";
 
-import { atomicWriteFileSync, isViewPageText } from "../../../core/fs-atomic.ts";
+import { atomicWriteFileSync, isFileDrift, isViewPageText } from "../../../core/fs-atomic.ts";
 import { defaultConfigPath, resolveWikiLinkFormat } from "../../../core/config.ts";
 import {
   isWikiLinkFormat,
@@ -20,6 +20,7 @@ import {
   remoteDenyVisibilityTokens,
 } from "../../../core/paths/index.ts";
 import { parseFrontmatter } from "../../../core/vault.ts";
+import { refusedByBusyLock, withNoteLock } from "../../../core/store/local-lock.ts";
 import { assertVaultIdentityForWrite } from "../../../core/brain/vault-identity.ts";
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
@@ -114,17 +115,20 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
 
     const changes: FileChange[] = [];
     const viewPages: string[] = [];
+    const left: Array<{ readonly path: string; readonly reason: string }> = [];
     let totalChanged = 0;
     for (const file of files) {
       if (!file.relPath.startsWith(pathPrefix)) continue;
       const before = readFileSync(file.absPath, "utf8");
       // The folder of a private note is not written onto an open page.
-      const result = normalizeWikilinks(
-        before,
-        mode,
-        knownIndex,
-        (resolved) => !isPrivate(resolved) || isPrivate(pageOf(file.relPath)),
-      );
+      const normalized = (text: string): ReturnType<typeof normalizeWikilinks> =>
+        normalizeWikilinks(
+          text,
+          mode,
+          knownIndex,
+          (resolved) => !isPrivate(resolved) || isPrivate(pageOf(file.relPath)),
+        );
+      const result = normalized(before);
       if (result.changed === 0 && result.ambiguous.length === 0) continue;
       // The human view renders its own pages: a link rewritten there would
       // be read back as the owner's edit.
@@ -132,12 +136,6 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         if (result.changed > 0) viewPages.push(file.relPath);
         continue;
       }
-      changes.push({
-        path: file.relPath,
-        changed: result.changed,
-        ambiguous: result.ambiguous,
-      });
-      totalChanged += result.changed;
       if (write && result.changed > 0) {
         // Through the shared atomic writer, not a raw `writeFileSync`.
         // This verb rewrites notes the operator is also editing in
@@ -145,14 +143,33 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
         // truncates first, so an interrupted run leaves the note it was
         // in the middle of empty or half-rewritten, with the original
         // gone. Temp file plus `rename(2)` makes each note either the
-        // old bytes or the new ones, never neither.
-        atomicWriteFileSync(join(vault, file.relPath), result.content);
+        // old bytes or the new ones, never neither. The note is read again
+        // under its lock, so text another writer added meanwhile stays; one
+        // that is held or changes right then is named, and the run goes on.
+        const abs = join(vault, file.relPath);
+        try {
+          withNoteLock(abs, () => {
+            const held = readFileSync(abs, "utf8");
+            const content = held === before ? result.content : normalized(held).content;
+            atomicWriteFileSync(abs, content, { expectBefore: held });
+          });
+        } catch (err) {
+          if (!refusedByBusyLock(err) && !isFileDrift(err)) throw err;
+          left.push({ path: file.relPath, reason: (err as Error).message });
+          continue;
+        }
       }
+      changes.push({
+        path: file.relPath,
+        changed: result.changed,
+        ambiguous: result.ambiguous,
+      });
+      totalChanged += result.changed;
     }
 
     if (json) {
       okJson({
-        ok: true,
+        ok: left.length === 0,
         mode,
         applied: write,
         total_changed: totalChanged,
@@ -162,14 +179,16 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
           ambiguous: c.ambiguous,
         })),
         view_pages: viewPages,
+        ...(left.length > 0 ? { left_as_is: left } : {}),
       });
-      return 0;
+      return left.length === 0 ? 0 : 1;
     }
     ok(`mode: ${mode} (${write ? "applied" : "dry-run"})`);
     for (const page of viewPages) {
       ok(`${page}: left as it is, a page of the human view is written by the view writer only`);
     }
-    if (changes.length === 0) {
+    for (const note of left) ok(`${note.path}: left as it is: ${note.reason}`);
+    if (changes.length === 0 && left.length === 0) {
       ok("no links to rewrite");
       return 0;
     }
@@ -178,7 +197,7 @@ export async function cmdBrainLinks(argv: string[]): Promise<number> {
       for (const a of c.ambiguous) ok(`  ambiguous: ${a}`);
     }
     ok(`total: ${totalChanged} link(s)${write ? "" : " (re-run with --write to apply)"}`);
-    return 0;
+    return left.length === 0 ? 0 : 1;
   } catch (err) {
     return fail((err as Error).message ?? String(err));
   }

@@ -463,6 +463,30 @@ describe("applyNoteRevert", () => {
     expect(noteBytes()).toBe("v2");
   });
 
+  test("a note that changes after the plan was made again is left as it is", () => {
+    seedTwoUpdatesByA();
+    const plan = planNoteRevert(vault, { agent: A });
+    const editBeforeTheWrite: typeof SNAPSHOT_GATE = (root, reason, write, options) =>
+      SNAPSHOT_GATE(
+        root,
+        reason,
+        (snapshot) => {
+          writeFileSync(join(vault, TARGET), "written meanwhile");
+          return write(snapshot);
+        },
+        options,
+      );
+    const result = applyNoteRevert(vault, { agent: A }, plan.digest, editBeforeTheWrite, {
+      policy: testRulePolicy,
+      platformDirsEnv: processDirsEnv(),
+      now: new Date(at(9)),
+      configPath,
+    });
+    expect(result.applied).toHaveLength(0);
+    expect(result.refused.map((entry) => entry.reason)).toEqual([NOTE_REVERT_REFUSAL.drift]);
+    expect(noteBytes()).toBe("written meanwhile");
+  });
+
   test("a frozen vault refuses the revert by name, before the snapshot", () => {
     seedTwoUpdatesByA();
     const plan = planNoteRevert(vault, { agent: A });
