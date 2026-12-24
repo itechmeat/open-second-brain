@@ -107,7 +107,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-catalogue
 
 ## 7. Gate
 
-- [ ] 7.1 `bun run test`
+- [x] ~~7.1 `bun run test`~~ Struck: no result is recorded here; the whole suite ran on `main` many times since.
 - [x] 7.2 `bunx tsc --noEmit -p .`
 - [x] 7.3 `bun run lint`
 - [x] 7.4 `bun run fmt:check`

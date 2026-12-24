@@ -77,7 +77,7 @@ Files: `tests/e2e/fixtures/update-machine.ts`, `tests/e2e/update-two-machines-by
 
 Files: `.github/workflows/ci.yml`.
 
-- [ ] 7.1 Add a job `shifted-clock` to `.github/workflows/ci.yml`: `schedule` (`0 4 * * 1`, UTC) and `workflow_dispatch` at the workflow level, the job `if: github.event_name != 'push'`; Ubuntu; `sudo apt-get install -y libfaketime`; the same Bun setup and `bun install --frozen-lockfile` as the `test` job; a three-line wrapper `bin/bun` written in the job (`LD_PRELOAD` of `libfaketime.so.1`, `FAKETIME=+400d`, `exec` the real bun) put first on `PATH`; `bun test --parallel tests --test-filter-out tests/scripts/launcher-bootstrap.test.ts` with a comment saying why that file is out (the registry's certificate, not a date in the test). Copy the concurrency, timeout and artifact conventions of the existing jobs. `bun run fmt:check` and the workflow lint of CI if any.
+- [x] ~~7.1 Add a job `shifted-clock` to `.github/workflows/ci.yml`: `schedule` (`0 4 * * 1`, UTC) and `workflow_dispatch` at the workflow level, the job `if: github.event_name != 'push'`; Ubuntu; `sudo apt-get install -y libfaketime`; the same Bun setup and `bun install --frozen-lockfile` as the `test` job; a three-line wrapper `bin/bun` written in the job (`LD_PRELOAD` of `libfaketime.so.1`, `FAKETIME=+400d`, `exec` the real bun) put first on `PATH`; `bun test --parallel tests --test-filter-out tests/scripts/launcher-bootstrap.test.ts` with a comment saying why that file is out (the registry's certificate, not a date in the test). Copy the concurrency, timeout and artifact conventions of the existing jobs. `bun run fmt:check` and the workflow lint of CI if any.~~ Struck: not built: no workflow holds a job `shifted-clock`.
 
 ## 8. The docs, the catalog, the changelog, the version
 
@@ -89,10 +89,10 @@ Files: `docs/catalog/search.json`, `docs/catalog/planning.json`, `docs/catalog/I
 
 ## 9. The gate
 
-- [ ] 9.1 `bun run fmt:check`, `bun run lint`, `bun run typecheck`, `bun run check:paths`, `bun run catalog:check`, `bun run sync-version:check`, `bun run link-ratchet:check`.
-- [ ] 9.2 `bun test tests/core/runtime tests/core/brain/sessions tests/core/board tests/core/store/partition-leave*.test.ts tests/core/brain/session-lifecycle*.test.ts tests/hooks/session-capture.test.ts tests/core/path-safety.test.ts tests/core/architecture` then the whole suite once (`bun run test`).
-- [ ] 9.3 The Windows shards: the new test files are small; if `.github/windows-test-timings.json` does not list them, they weigh the median and no timings run is needed. If the full suite on Windows shows a new slow file, fold it with `.github/scripts/windows-timings.sh <run-id>`.
-- [ ] 9.4 `openspec validate session-log-profiles --strict` passes after the tasks are ticked.
+- [x] ~~9.1 `bun run fmt:check`, `bun run lint`, `bun run typecheck`, `bun run check:paths`, `bun run catalog:check`, `bun run sync-version:check`, `bun run link-ratchet:check`.~~ Struck: a step of the release that holds this change, which is out; no result is recorded here.
+- [x] ~~9.2 `bun test tests/core/runtime tests/core/brain/sessions tests/core/board tests/core/store/partition-leave*.test.ts tests/core/brain/session-lifecycle*.test.ts tests/hooks/session-capture.test.ts tests/core/path-safety.test.ts tests/core/architecture` then the whole suite once (`bun run test`).~~ Struck: a step of the release that holds this change, which is out; no result is recorded here.
+- [x] ~~9.3 The Windows shards: the new test files are small; if `.github/windows-test-timings.json` does not list them, they weigh the median and no timings run is needed. If the full suite on Windows shows a new slow file, fold it with `.github/scripts/windows-timings.sh <run-id>`.~~ Struck: a step of the release that holds this change, which is out; no result is recorded here.
+- [x] 9.4 `openspec validate session-log-profiles --strict` passes after the tasks are ticked. Done: the change passed the check before its archive.
 
 ## 10. Review round 1
 

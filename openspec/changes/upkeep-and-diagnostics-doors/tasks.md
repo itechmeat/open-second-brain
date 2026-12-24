@@ -141,7 +141,7 @@ The tests extend files that exist where one fits, so that one isolated test edit
 - [x] 8.1 Write the door test, then `open.ts` and `index.ts`. The group `semantic` does not load `run.ts`.
 - [x] 8.2.1 Remove the ISO delegate `src/core/brain/doctor/health/iso-time.ts`; its five importers take the parser from the `core/text` door.
 - [x] 8.2.2 Move the state digest check to its new file and end its row. Write `module.json`, the catalogue row and the outcome of Hypothesis 15.
-- [ ] 8.2.3 Remove the forwarding file of the edit history with its register row, once the open pull request the row names no longer imports it.
+- [x] 8.2.3 Remove the forwarding file of the edit history with its register row, once the open pull request the row names no longer imports it. Done: the forwarding file and its row are gone.
 - [x] 8.3 Run the four commands of 5.3.
 - [x] 8.4 Move the commands and tools of design Decision 7. `brain trigger` opens the doctor only for a scan. Trace each.
 - [x] 8.5 Write `docs/modules/core/brain/doctor.md` and the promise test.
@@ -156,4 +156,4 @@ Steps 9.1 to 9.6 are run for each of the two pull requests.
 - [x] 9.4 Regenerate with `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build` and `bun run sync-plugin-mirrors`. The surface snapshots and the golden store do not change.
 - [x] 9.5 Run type check, lint, `fmt:check`, `check:paths:strict`, the contract and architecture tests, then the whole suite once in four shards.
 - [x] 9.6 State the measured level and unmet conditions. Correct this folder and run `openspec validate upkeep-and-diagnostics-doors --strict`.
-- [ ] 9.7 Archive the change after the second pull request, and after the changes that create the capabilities `policy-module`, `claims-light-door`, `rules-light-door` and `search-module`.
+- [x] 9.7 Archive the change after the second pull request, and after the changes that create the capabilities `policy-module`, `claims-light-door`, `rules-light-door` and `search-module`. Done: archived with the other merged changes.

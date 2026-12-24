@@ -50,4 +50,4 @@ One pull request.
 
 - [x] 6.1 The snapshots of the tools, the commands and the stored data are unchanged, and no load set grows.
 - [x] 6.2 The changelog and the command line reference.
-- [ ] 6.3 The full gate, the version by its command, and this change archived in the same pull request.
+- [x] 6.3 The full gate, the version by its command, and this change archived in the same pull request. Done: merged, and archived with the other merged changes. The version is raised by the release that holds it.

@@ -118,7 +118,7 @@ C follows B in the files that import `page-path.ts`, and comes before D, E and F
 - [x] 9.3 Refuse each new member by name at every entry of a pass, with a row in `missing-operation.test.ts`. The doctor takes the names of the board family from its callers and checks them first.
 - [x] 9.4 A pass into a view folder inside a vault that a migration holds is refused before it writes; a pass into a folder elsewhere renders and changes no file of the vault (`frozen-vault.test.ts`).
 - [x] 9.5 Trace the routes again, compare with `origin/main` and lower the pins. Correct the lists of accepted loads.
-- [ ] 9.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door`, `topics-door`, `task-board-door` and `pulse-board-door`, which add and modify the capabilities this change modifies.
+- [x] 9.6 Archive the change after `rules-light-door`, `notes-module`, `portability-module`, `search-door`, `dream-door`, `topics-door`, `task-board-door` and `pulse-board-door`, which add and modify the capabilities this change modifies. Done: archived with the other merged changes.
 
 ## 10. After the review of the joined modules (Decision 12)
 

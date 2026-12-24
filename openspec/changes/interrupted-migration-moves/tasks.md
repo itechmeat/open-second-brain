@@ -5,4 +5,4 @@
 - [x] 3. Resumable move in `removal.ts`, used by the removal and by putting the tree back
 - [x] 4. Handling of the state an earlier release left, with a refusal that names both ways out
 - [x] 5. Report line for the kept copy, `docs/brain-store.md`, declared destructive sites and seeded faults
-- [ ] 6. Archive the change
+- [x] 6. Archive the change Done: archived with the other merged changes.

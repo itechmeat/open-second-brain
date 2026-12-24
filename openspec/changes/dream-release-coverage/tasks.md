@@ -9,4 +9,4 @@
 - [x] 7. Tests, then one check at the owner gate, under the pass lock, in the work queue and at each replay record; no failed day, no spent claim, no hand-over
 - [x] 8. The difference between the models and the refusals in `verification/dream-owner/mapping.md`
 - [x] 9. Tests, then the wait of a device that took a role released to nobody, and the forced claim of an owner that waits for a device that is gone
-- [ ] 10. Archive the change
+- [x] 10. Archive the change Done: archived with the other merged changes.

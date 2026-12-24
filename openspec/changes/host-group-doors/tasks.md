@@ -71,8 +71,8 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 
 ## 0. Base of the first pull request
 
-- [ ] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged. The search door and the corrections are on `main`, `init-store.ts` lies in `install/`, and the check is clean. The branch holds the upkeep door as well, which is not on `main` yet.
-- [ ] 0.2 `bun run boundaries:measure -- --save "$T/base1" --base origin/main`. Repeat every count of the design. Trace the routes of Decision 6 and those it calls not traced, each in a fresh process on scratch homes. Correct the design where a figure differs. Saved and traced on the base with the corrections; `evidence.md` has the figures. The shared server and its clients, the installed watch service and the migration workers are not traced.
+- [x] 0.1 Update the branch to the merged base; `bun run boundaries:check -- --base origin/main` is clean. Confirm that `search-door` is merged, and whether `init-store.ts` lies in `install/` and the correction is merged. The search door and the corrections are on `main`, `init-store.ts` lies in `install/`, and the check is clean. The branch holds the upkeep door as well, which is not on `main` yet. Done: both parts are on `main`, the upkeep door too.
+- [x] 0.2 `bun run boundaries:measure -- --save "$T/base1" --base origin/main`. Repeat every count of the design. Trace the routes of Decision 6 and those it calls not traced, each in a fresh process on scratch homes. Correct the design where a figure differs. Saved and traced on the base with the corrections; `evidence.md` has the figures. The shared server and its clients, the installed watch service and the migration workers are not traced. Done in part: the shared server and its clients, the installed watch service and the migration workers were not traced.
 - [x] 0.3 Read each catch block of install and serving, and each in their callers around an operation of Decision 4. Sort them by the three rules of Decision 5 and complete its table.
 - [x] 0.4 On scratch homes save what install, a second install, check, uninstall and update print and write for every adapter. They are the comparison of 6.2.
 
@@ -159,4 +159,4 @@ File names without a top folder are relative to `src/core/`. Every slice also ca
 - [x] 10.1 As 6.1 and 6.2 against `$T/base2`, with the number of modules declared here. No `inner`, `later` or `shim` line for any of them.
 - [x] 10.2 The load test green on every route of Decision 6, with limits equal to the figures of the head and none above those of 8.1 in `evidence.md`.
 - [x] 10.3 The violations of Decision 1 and one disabled-behaviour run for each promise, recorded in `evidence.md`.
-- [ ] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`. The checks are run, the whole suite included; the archive is open.
+- [x] 10.4 The checks of 6.4. Archive after the changes that create `policy-module`. The checks are run, the whole suite included; the archive is open. Done: archived with the other merged changes.

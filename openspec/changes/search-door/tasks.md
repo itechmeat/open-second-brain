@@ -104,4 +104,4 @@ These slices wait for the follow-up, because they edit files it edits: 4.1 (the 
 - [x] 10.1 The gate reports no finding and the level is declared. Repeat 6.2, 6.3 and 6.4.
 - [x] 10.2 Regenerate the module catalogue page, pack manifest, feature catalog and plugin mirrors by their commands.
 - [x] 10.3 Correct this folder and validate it.
-- [ ] 10.4 Archive the change once the changes that add the modified capabilities are archived.
+- [x] 10.4 Archive the change once the changes that add the modified capabilities are archived. Done: archived with the other merged changes.

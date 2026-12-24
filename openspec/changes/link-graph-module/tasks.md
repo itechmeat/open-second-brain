@@ -69,4 +69,4 @@ Use temporary roots from `tests/helpers/temp-dir.ts` and synthetic inputs. Run c
 
 - [x] B4.1 `bun run boundaries:update`, `bun run boundaries:catalogue`, `bun run scripts/pack-manifest.ts --write`, `bun run catalog:build`, `bun run sync-plugin-mirrors`, and the OpenClaw bundle with the CI pin in a clean copy.
 - [x] B4.2 The commands of design Acceptance, the surface checks, the censuses and the whole suite. The figures are in `evidence.md`.
-- [ ] B4.3 Archive with `openspec archive link-graph-module --yes` after the changes it builds on are archived, then `openspec validate link-graph-module --type spec --strict`.
+- [x] B4.3 Archive with `openspec archive link-graph-module --yes` after the changes it builds on are archived, then `openspec validate link-graph-module --type spec --strict`. Done: archived with the other merged changes.

@@ -37,4 +37,4 @@
 
 ## 7. Archive
 
-- [ ] 7.1 Archive the change after `decision-model-and-claims-doors`, `rule-writer-inputs` and `notes-module`, whose requirements its deltas modify.
+- [x] 7.1 Archive the change after `decision-model-and-claims-doors`, `rule-writer-inputs` and `notes-module`, whose requirements its deltas modify. Done: archived with the other merged changes.

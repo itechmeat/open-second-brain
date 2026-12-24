@@ -30,3 +30,27 @@ By default the listener SHALL bind a loopback address and SHALL serve only reque
 
 - **WHEN** a cross-site request to `/` has `Sec-Fetch-Mode: cors` or `no-cors`, or uses `HEAD` with navigation marks
 - **THEN** it is refused `403 forbidden origin`
+
+#### Scenario: A foreign host or origin (A20)
+- **WHEN** a request carries a `Host` that is neither the bound authority nor a loopback name nor listed, or an `Origin` of another site
+- **THEN** it is refused `403` on every route, before anything is served, and no permission header is sent
+
+#### Scenario: A listed host name (A20)
+- **WHEN** `pulse_web_hosts` holds `pulse.example.org` and a request carries that `Host`
+- **THEN** it is served like a loopback request
+
+#### Scenario: A wildcard bind (A20)
+- **WHEN** `pulse_web_bind` is `0.0.0.0` with a token set, and a request carries the `Host` `localhost` at the bound port
+- **THEN** the request is served, `status` and the Markdown page name `127.0.0.1` at that port, and neither line holds the token
+
+#### Scenario: A non-loopback bind without a token (A20)
+- **WHEN** `pulse_web_bind` names an address that is not loopback and `pulse_web_token` is unset
+- **THEN** the listener is refused, `status` prints `web` `listener-failed` naming `pulse_web_token`, and the Markdown page keeps working
+
+#### Scenario: Through a tunnel
+- **WHEN** a tunnel forwards a host name of the owner to the bound loopback address
+- **THEN** the page loads, fetches the board and the stream from the same origin, and follows the board with no change of the product
+
+#### Scenario: A token on loopback
+- **WHEN** `pulse_web_token` is set and the bind is loopback
+- **THEN** a request without the token is `401` and one with it is served

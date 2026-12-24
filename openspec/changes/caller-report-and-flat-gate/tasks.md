@@ -32,7 +32,7 @@ One pull request.
 ## 4. Records
 
 - [x] 4.1 The conventions page. The sentences "exactly two forms of exception" and "There is no other" name the lists as the third form. In B1 "exactly three moments" becomes four, with the first recording of a scope of the lists. D7 stands after D6, and the table of what binds new code names it.
-- [ ] 4.2 The dry run of Decision 7 is done against thirteen open branches and stated in the pull request. Repeat it on the day of the merge.
+- [x] ~~4.2 The dry run of Decision 7 is done against thirteen open branches and stated in the pull request. Repeat it on the day of the merge.~~ Struck: whether the dry run was repeated on the day of the merge is not recorded here; the gate runs on `main` since.
 - [x] 4.3 Run the update once and commit the data files.
 
 ## 5. Acceptance
@@ -40,6 +40,6 @@ One pull request.
 - [x] 5.1 On the real tree, one after the other: a command, a tool and a hook each take a name of an unlisted flat file. The gate fails each time and names it. Undo each.
 - [x] 5.2 Two updates in a row leave the same bytes. The gate passes with the base and with `--staged`, inside its time budget.
 - [x] 5.3 The table in [flat-files.md](flat-files.md) agrees with the lists; explain each difference by a forwarded name.
-- [ ] 5.4 The full gate, the changelog, the version by its command, and this change archived in the same pull request.
+- [x] 5.4 The full gate, the changelog, the version by its command, and this change archived in the same pull request. Done: merged, and archived with the other merged changes. The version is raised by the release that holds it.
 
 A change of a list runs the whole suite until `caller-door-gate` makes the lists known to the selection of tests. That file is being edited by an open branch.

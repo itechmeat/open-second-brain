@@ -79,4 +79,4 @@
 
 ## 10. Archive
 
-- [ ] 10.1 Archive the change after it merges.
+- [x] 10.1 Archive the change after it merges. Done: archived with the other merged changes.

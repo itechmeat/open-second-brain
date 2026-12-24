@@ -32,7 +32,7 @@ The claims door and the groups of its handle SHALL hold no name declared outside
 - **THEN** the groups hold 142 members and the door 37 inventory types, each declared by the claims file it is pinned to
 - **AND** none of them is `isPreferenceVisible`, `preferenceOwner`, `LIFECYCLE_STATUS_KEY`, `LIFECYCLE_STATUS_KEY_NORMALIZED`, `TOMBSTONED_AT_KEY`, `TOMBSTONE_REASON_KEY`, `isTombstoned`, `readLifecycleState`, `chainVerdict`, `couplingVerdict`, `provenanceLevelOf`, `sortByProvenanceTrust`, `LifecycleState`, `ChainResolution`, `CouplingInput` or `CouplingVerdict`, nor the topic key and its quote folds, the contamination marker predicate, the chain walk names, the provenance level and the validity window
 
-#### Scenario: The former forwards
+#### Scenario: The forwards that predate this change
 
 - **WHEN** the members of the groups are read
 - **THEN** none is `readLabels`, `normalizeSchemaToken`, `SCHEMA_VOCAB_CATEGORIES` or `isKnownSchemaToken`, and the door exports no type `BrainSchemaVocabulary`

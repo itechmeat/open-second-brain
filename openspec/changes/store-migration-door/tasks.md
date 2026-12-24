@@ -116,4 +116,4 @@ Each of 3.2 to 3.5 begins with the failing rows of G7 for its port, one for each
 
 - [x] 10.1 The gate reports no finding and the level is declared. Repeat 6.2, 6.3 and 6.5.
 - [x] 10.2 Regenerate the catalogue page, pack manifest, feature catalog and plugin mirrors by their commands.
-- [ ] 10.3 Correct this folder, validate it, and archive the change once the changes that add the modified capabilities are archived.
+- [x] 10.3 Correct this folder, validate it, and archive the change once the changes that add the modified capabilities are archived. Done: archived with the other merged changes.

@@ -5,4 +5,4 @@
 - [x] 3. Tests and repair of a retirement whose page exists, and of one that cannot be written
 - [x] 4. Tests and repair of a consumed signal whose name is taken
 - [x] 5. `docs/dream.md`
-- [ ] 6. Archive the change
+- [x] 6. Archive the change Done: archived with the other merged changes.

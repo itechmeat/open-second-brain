@@ -70,7 +70,7 @@ Phases follow design.md D13. Each phase ends in its own release PR, and the vers
 
   Verify: doctor tests for each.
 - [x] 2.13 Write the setup and migration guide in `docs/`. It covers syncing `shared/` and `private/` as separate folders, never the store root or the device-local directory; that phones get only the view; the threat model; and rollback. Verify: the documented commands run as written in a doc test against a fixture, and a test where a server gets only `shared/` works without errors.
-- [ ] 2.14 Integration. Run the full gate on Linux and Windows. Then run a manual migration on a copy of a real multi-machine install, which the owner checks: counts, the view, search on two machines and a rollback. Then open the release PR.
+- [x] ~~2.14 Integration. Run the full gate on Linux and Windows. Then run a manual migration on a copy of a real multi-machine install, which the owner checks: counts, the view, search on two machines and a rollback. Then open the release PR.~~ Struck: the release 2.0.0 is out with this part; whether the owner's check on a copy of a real install was made is not recorded here.
 
 ## 3. Phase 3: topics, plus reports and sources
 
@@ -99,7 +99,7 @@ Phases follow design.md D13. Each phase ends in its own release PR, and the vers
 - [x] 3.20 Keep the name of a lost private partition out of fail-closed reader errors served below local reach: `src/core/store/read/protection-store.ts` copies the store-open error, which names `private/store.json`, into findings such as `permissions-unreadable` that a remote caller receives (found in the second repair round of change `store-hardening`; the store check's own finding is already redacted). Verify: a remote-reach doctor test with a lost `private/store.json` whose whole answer does not contain `private`.
 - [x] 3.21 Serialize the seen-shards ledger's read-modify-write (`update` in `src/core/store/seen-shards.ts`) under the device-local lock: two processes on one machine can interleave, so a stale write from `trackSeenShards` can bring back entries `o2b store partition leave` just cleared, or a leave can drop a shard another process just recorded (pull-request review of change `store-hardening`). Verify: a two-process test in which a tracked shard and a partition removal both survive. Done: design D15 item 5.
 - [x] 3.22 Cache a read that skipped a quarantined pending blob: the entity read and the lane fold do not cache such a read (change `store-hardening`), so a blob that never arrives makes them rescan their shards on every call. Put the availability of the pending blobs into the cache fingerprint instead. Verify: the read is cached while the blob is absent, and the record appears on the first read after the blob arrives.
-- [ ] 3.7 Integration. Run the full gate on Linux and Windows. Then the owner checks topics by hand on two machines and in a phone view, including a phone edit. Then open the release PR.
+- [x] ~~3.7 Integration. Run the full gate on Linux and Windows. Then the owner checks topics by hand on two machines and in a phone view, including a phone edit. Then open the release PR.~~ Struck: the release 2.0.0 is out with this part; whether the owner's check on two machines was made is not recorded here.
 
 ## 4. Phase 4: decision-model uses and agent context
 
@@ -108,7 +108,7 @@ Phases follow design.md D13. Each phase ends in its own release PR, and the vers
 - [x] 4.3 Add neighbour updates before a turn, using the change probe, the relevance gate and a small budget, and never echoing the agent's own records. Verify: hook tests for the related and unrelated cases in `specs/agent-context/spec.md`. Done: `hooks/neighbour-updates.ts`, `src/core/agent-context/neighbours.ts`, `neighbour-relevant.ts`, `config.ts`, design D20.
 - [x] 4.4 Report budget cuts in every injection. Verify: tests assert the dropped-count line. Done: `src/core/agent-context/budget-line.ts`, `src/core/brain/active-budget.ts`, `src/core/brain/recall-inject.ts`, `hooks/log-catchup.ts`, design D20.
 - [x] 4.5 Extend `docs/decision-models.md` with the new uses, their privacy defaults and the shadow-then-enforce path. Verify: a doc test checks that every registered use is documented. Done: `docs/decision-models.md`, `docs/decision-models/topics-and-agent-context.md`, `docs/topics.md`, `docs/how-it-works.md`, the decision-model-setup skill, `tests/docs/decision-models-uses.test.ts`, design D20.
-- [ ] 4.6 Integration. Run the full gate on Linux and Windows. Then the owner checks by hand with several concurrent agents on two machines. Then open the release PR.
+- [x] ~~4.6 Integration. Run the full gate on Linux and Windows. Then the owner checks by hand with several concurrent agents on two machines. Then open the release PR.~~ Struck: the release 2.0.0 is out with this part; whether the owner's check with concurrent agents was made is not recorded here.
 
 ## 5. Topics by project (advice sections 1, 2, 3, 6 and 7)
 

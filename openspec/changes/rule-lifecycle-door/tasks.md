@@ -64,7 +64,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 5.4 Run the local gate of `openspec/project.md`, `bun test tests/contract --timeout 60000`, the Python plugin tests with this checkout's `scripts/` first on `PATH`, and `bun run catalog:check`.
 - [x] 5.5 Run `bun run verify:models --only rule-lifecycle --json` and the trace rederivation of this protocol. Record the warm time on this machine and on the run of the pull request in `evidence.md`: the warm time of this protocol's checks and trace rederivation (`bun run verify:models --only rule-lifecycle --json`) stays within half of the timeout of the leg that runs it, as `relocation-rules` defines the legs. An overrun fails acceptance, and no bound is lowered to fit.
 - [x] 5.6 Write the measured `level` and `unmet` lines of each module into the pull request description, with the change that is expected to meet each unmet condition.
-- [ ] 5.7 Run `openspec validate rule-lifecycle-door --strict`, then `openspec archive rule-lifecycle-door --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`.
+- [x] 5.7 Run `openspec validate rule-lifecycle-door --strict`, then `openspec archive rule-lifecycle-door --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`. Done: archived with the other merged changes.
 
 ## Workflow follow-up
 

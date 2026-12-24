@@ -45,5 +45,5 @@
 - [x] 7.1 Boundaries, catalogue, package, surfaces and the stated test set pass; evidence written.
 
 ## 8. Archive
-- [ ] 8.1 Archive the change after `rule-lifecycle-door` is archived, so that the capability
-  `rule-lifecycle-module` exists for the modified requirement.
+- [x] 8.1 Archive the change after `rule-lifecycle-door` is archived, so that the capability
+  `rule-lifecycle-module` exists for the modified requirement. Done: archived with the other merged changes.

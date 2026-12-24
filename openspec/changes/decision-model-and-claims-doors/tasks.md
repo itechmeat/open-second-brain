@@ -70,7 +70,7 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 5.3 Run every row of the acceptance table of the design. For each row make its known violation as the design says, see the named failure, restore, and record the row in `evidence.md`.
 - [x] 5.4 Run the local gate of `openspec/project.md`, `bun test tests/contract --timeout 60000`, the Python plugin tests with this checkout's `scripts/` first on `PATH`, and `bun run catalog:check`.
 - [x] 5.5 Write the measured `level` and `unmet` lines of each module into the pull request description, with the change that is expected to meet each unmet condition.
-- [ ] 5.6 Run `openspec validate decision-model-and-claims-doors --strict`, then `openspec archive decision-model-and-claims-doors --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`.
+- [x] 5.6 Run `openspec validate decision-model-and-claims-doors --strict`, then `openspec archive decision-model-and-claims-doors --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`. Done: archived with the other merged changes.
 
 ## Workflow follow-up
 

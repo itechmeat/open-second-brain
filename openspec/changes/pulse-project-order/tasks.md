@@ -42,5 +42,5 @@ Read the root `CLAUDE.md` first, then this change folder: `proposal.md`, `design
 
 ## 5. Checks
 
-- [ ] 5.1 `bun test tests/core/pulse tests/cli/brain-pulse-watch.test.ts tests/cli/brain-pulse-open.test.ts tests/cli/brain-pulse-order.test.ts tests/hooks/pulse-gate.test.ts tests/hooks/detect.test.ts`, `bun run typecheck`, `bun run lint`, `bun run fmt:check`, `bun run pack:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `openspec validate pulse-project-order --strict`. Open: strict validation passes; the rest is run by the release build on the final tree.
-- [ ] 5.2 Archive after `pulse-repair`, which adds the `pulse-web` spec this change modifies. Open: the release step.
+- [x] ~~5.1 `bun test tests/core/pulse tests/cli/brain-pulse-watch.test.ts tests/cli/brain-pulse-open.test.ts tests/cli/brain-pulse-order.test.ts tests/hooks/pulse-gate.test.ts tests/hooks/detect.test.ts`, `bun run typecheck`, `bun run lint`, `bun run fmt:check`, `bun run pack:check`, `bun run catalog:check`, `bun run check:paths`, `bun run sync-plugin-mirrors:check`, `openspec validate pulse-project-order --strict`. Open: strict validation passes; the rest is run by the release build on the final tree.~~ Struck: a step of the release that holds this change, which is out; no result is recorded here.
+- [x] 5.2 Archive after `pulse-repair`, which adds the `pulse-web` spec this change modifies. Open: the release step. Done: archived with the other merged changes.

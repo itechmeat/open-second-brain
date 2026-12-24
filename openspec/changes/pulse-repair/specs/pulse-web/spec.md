@@ -174,10 +174,6 @@ By default the listener SHALL bind a loopback address and SHALL serve only reque
 - **WHEN** `pulse_web_bind` is `0.0.0.0` with a token set, and a request carries the `Host` `localhost` at the bound port
 - **THEN** the request is served, `status` and the Markdown page name `127.0.0.1` at that port, and neither line holds the token
 
-#### Scenario: A listed host name (A20)
-- **WHEN** `pulse_web_hosts` holds `pulse.example.org` and a request carries that `Host`
-- **THEN** it is served like a loopback request
-
 #### Scenario: A non-loopback bind without a token (A20)
 - **WHEN** `pulse_web_bind` names an address that is not loopback and `pulse_web_token` is unset
 - **THEN** the listener is refused, `status` prints `web` `listener-failed` naming `pulse_web_token`, and the Markdown page keeps working

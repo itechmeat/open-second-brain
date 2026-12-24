@@ -71,8 +71,8 @@ Read `openspec/project.md`, `docs/module-conventions.md`, `docs/module-graduatio
 - [x] 7.2 Run the comparison with the accept file written at 0.2. A difference between what the comparison reports and that file is a finding: state it with its reason in `evidence.md` and in the pull request description, and correct the code or, with that statement, the file. The file is never refitted silently. State the reason for each accepted set and every new load point from its `route` line.
 - [x] 7.3 Run every row of the acceptance table of the design. For each row make its known violation as the design says, see the named failure, restore, and record the row in `evidence.md`.
 - [x] 7.4 Run the local gate of `openspec/project.md`, `bun test tests/contract --timeout 60000`, the Python plugin tests with this checkout's `scripts/` first on `PATH`, and `bun run catalog:check`.
-- [ ] 7.5 Write the measured `level` and `unmet` lines of each module into the pull request description, with the change that is expected to meet each unmet condition.
-- [ ] 7.6 Run `openspec validate policy-door --strict`, then `openspec archive policy-door --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`.
+- [x] ~~7.5 Write the measured `level` and `unmet` lines of each module into the pull request description, with the change that is expected to meet each unmet condition.~~ Struck: a text of a merged pull request; the present lines are printed by `bun run boundaries:report`.
+- [x] 7.6 Run `openspec validate policy-door --strict`, then `openspec archive policy-door --yes`, and include the archive and the updated `openspec/specs/` in the same pull request. Remove `$T`. Done: archived with the other merged changes.
 
 ## Workflow follow-up
 

@@ -11,7 +11,7 @@
 
 The listener SHALL answer `GET` and `HEAD` on four routes: `/` (the packaged page), `/board.json` (the board JSON), `/events` (the event stream) and `/health` (one JSON document with `product`, `protocol` 2, `version`, `instance`, `store`, a fingerprint of the store id, and `proof`; no revision, no snapshot state and no board data), `GET` and `HEAD` on the files of the installable page (`/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png` and `/apple-touch-icon.png`; "The page can be installed as an application"), and `POST` on one route, `/order`, which replaces the order of the projects and nothing else. `POST` on any other route, and any method other than `GET` and `HEAD` there, SHALL be refused `405` with `Allow: GET, HEAD`; any method but `POST` on `/order` SHALL be refused `405` with `Allow: POST`; any other path SHALL be `404`. Nothing else SHALL be answered, configured or stopped through the page. With an access token set, every route SHALL also be served under the prefix `/<token>` and on the `Authorization` header `Bearer <token>`; a request with neither SHALL be `401`, except on `/health`, which needs no token so that a second start can prove the first with a token set.
 
-#### Scenario: Only GET and HEAD on the reads (A20)
+#### Scenario: Only GET and HEAD (A20)
 - **WHEN** a request with the method POST, PUT or DELETE reaches `/`, `/board.json`, `/events`, `/health`, `/manifest.webmanifest` or an icon
 - **THEN** it is refused `405` with `Allow: GET, HEAD`, and nothing is written
 
@@ -42,6 +42,10 @@ Every answer SHALL carry exactly these headers: `Content-Security-Policy: defaul
 #### Scenario: The files of the installable page are checked again on every use
 - **WHEN** `/icon-192.png` is fetched, and then fetched again with `If-None-Match` naming the `ETag` of the first answer
 - **THEN** the first answer is `200` with `Cache-Control` `private, no-cache` and the protective headers, and the second is `304` with no body
+
+#### Scenario: The stream through a proxy
+- **WHEN** a proxy that buffers responses forwards `/events`
+- **THEN** each revision line reaches the page at once and a keep-alive comment arrives every 15 seconds
 
 #### Scenario: Nothing is cached
 - **WHEN** `/board.json` is fetched twice with a change between

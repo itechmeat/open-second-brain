@@ -20,6 +20,10 @@ The human view SHALL be written to a configurable folder: a folder inside the va
 ### Requirement: Fixed page set
 The view SHALL contain: a page about the owner as a person (`about-me.md`), a page of every confirmed rule (`rules.md`), a weekly history in plain language, decisions, reports and source summaries, and topics. Raw signals, log events, ledgers, metrics, caches and agent context digests SHALL NOT appear in the view.
 
+#### Scenario: Machine data excluded
+- **WHEN** the view is rendered on an install with thousands of signals and log events
+- **THEN** the view holds pages from the fixed set only, and none of them is a raw signal, log file or ledger
+
 ### Requirement: About me is about the person
 The owner's words set the page's purpose: "about-me must hold exclusively about-me, something like a SOUL.md: my preferences (not project ones), tone, information about me and so on. It is categorically forbidden to have information about projects there (the only exception may be naming personal projects as a part of life, as in a resume)." `about-me.md` SHALL show only the confirmed rules whose subject is the person (`rule-subject` record, `about: person`), never a rule about a project, about the environment (a tool, a model, an account, a machine) or not yet classified, and never one held back by the check. It SHALL show them in sections by facet with fixed English headings (who the owner is, how to talk to them, how they work, personal projects), the strongest first in each section (the owner's own words, then confidence, then applied count, then the newest confirmation), at most `view.about_me_limit` rules (default 40), and end with one line naming how many more rules about the person exist and where. Its introduction SHALL say in two fixed sentences what the page is and that deleting a line retires the rule.
 
@@ -34,16 +38,20 @@ The owner's words set the page's purpose: "about-me must hold exclusively about-
 ### Requirement: Every rule on one page
 `rules.md` SHALL show every confirmed rule once, grouped by whom it is about (the person, each project by name, the environment, not yet classified) and then by subject, the heading of a subject folded for display only (case, separators, a small table of synonyms). The rules about the person held back from `about-me.md` SHALL be listed under a fixed heading with the reason. A rule an agent recorded and no use was recorded for SHALL carry the mark "not yet seen in use". A reworded or deleted line SHALL change or retire the rule, as on `about-me.md`, and the marks the page adds SHALL not become part of the rule.
 
+#### Scenario: A rule about a project
+- **WHEN** a confirmed rule is about a project the store names
+- **THEN** `rules.md` shows it once, under the name of that project and there under its subject
+
+#### Scenario: A rule nobody has used
+- **WHEN** an agent recorded a rule and no use of it was recorded
+- **THEN** its line carries the mark "not yet seen in use", and an edit of the line does not make the mark part of the rule
+
 ### Requirement: Whom a rule is about is enforced
 A rule recorded as about the person SHALL be refused at write time when it names a project the store knows or holds the shape of a repository, a path, a link, a branch, a command line, a version or a file name, with the reason and the right way to record it, and the refusal SHALL be counted as a strike against the identity the server answers for, never a name the call states. The check SHALL read the rule's words with invisible characters dropped and a link or path broken by a line closed up, and SHALL find a project written with any separators between its words; it SHALL NOT refuse a date, plain words in backticks, an identity rule's one site or profile link, or a two-letter word that is not written as the project writes it. A personal project the store knows SHALL stand only with the owner's own sentence naming it. At a reach that withholds the private partition the checks SHALL read shared data only, and no answer or refusal SHALL name a private rule or project. A later check SHALL hold back a person rule that names a project learned since: it leaves `about-me.md` at the next render, is listed on `rules.md` with the reason, and counts a strike. From `rules.strike_limit` strikes within 30 days (default 3), an agent's rules about the person SHALL be accepted only with the owner's own sentence in `raw`: a few words restating the rule, not the rule copied, and words of an owner's turn of the session where its log can be read. The owner's own classification, the owner's words (a rule's wording, `raw`, a rewording of a held-back rule, which ends the hold) and a removed rule SHALL never be checked, held back or counted, and nothing SHALL be deleted or retired by these checks. `rules.strike_limit` SHALL be the owner's setting.
 
 #### Scenario: A person rule naming a project
 - **WHEN** an agent records a rule about the person that names a project the store knows
 - **THEN** the write is refused with the reason, no rule is written, and the agent's strike count grows by one
-
-#### Scenario: Machine data excluded
-- **WHEN** the view is rendered on an install with thousands of signals and log events
-- **THEN** the view holds pages from the fixed set only, and none of them is a raw signal, log file or ledger
 
 ### Requirement: Small and stable file count
 The number of files in the view SHALL grow with topics, reports and weeks, not with signals or events. Re-rendering with no new content SHALL change no file.
@@ -109,6 +117,10 @@ An edit the user makes to a view page SHALL be detected by the view writer befor
 
 ### Requirement: Decisions page
 `decisions.md` SHALL show one line per decision: the recorded decisions (a resolve's two events as one line), and the owner's answers to questions and approvals on the pulse board, "<day>: <item summary>: <answer>", grouped by project, texts as written. A withdrawn item and an item ended without the owner's words SHALL not be lines. A decision whose page was tombstoned or removed SHALL not show on `decisions.md`, on its year page or on its history week. The page SHALL hold the last 90 days by month, newest first, the older months on one page per year (`decisions/<YYYY>.md`). A deleted line SHALL hide it on the page, and a deleted or reworded line SHALL stay so when its decision moves to its year page; a deleted board answer changes nothing on the board.
+
+#### Scenario: An old decision and an ended item
+- **WHEN** one recorded decision is older than 90 days, and a question on the pulse board ended without the owner's words
+- **THEN** the decision is one line on the page of its year and not on `decisions.md`, and the ended question is a line on neither
 
 ### Requirement: One view writer
 Only the view writer device, named by a shared human settings record, SHALL write view pages. The first machine that migrates or initialises the store SHALL become the view writer, and only the user SHALL move the role. A move SHALL take effect only after the old writer records that it released the role, unless the user forces it because the old writer is unreachable. No other code or device SHALL write into the view folder.
