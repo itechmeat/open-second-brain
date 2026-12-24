@@ -2034,6 +2034,8 @@ function cookieStartsAt(text: string, at: number, limit: number): boolean {
 
 /** The longest object read as the value of a cookie; browsers keep no longer cookie. */
 const COOKIE_OBJECT_MAX = 4096;
+/** How many that do not close are read in one header, each as far as the longest. */
+const OPEN_OBJECTS_MAX = 8;
 
 /**
  * Behind the object or array that opens at `at`, whose own quotes close
@@ -2070,8 +2072,7 @@ function objectEnd(text: string, at: number): number {
  */
 function bareCookieEnd(text: string, from: number, word: boolean): number {
   let at = from;
-  // One that does not close ends the search: each further one would read as far.
-  let objects = true;
+  let tries = OPEN_OBJECTS_MAX;
   while (at < text.length) {
     const char = text[at]!;
     if (char === "\n" || char === "\r") return at;
@@ -2082,10 +2083,10 @@ function bareCookieEnd(text: string, from: number, word: boolean): number {
       at += pair[0].length;
       continue;
     }
-    if (objects && (char === "{" || char === "[") && at > from && text[at - 1] === "=") {
+    if (tries > 0 && (char === "{" || char === "[") && at > from && text[at - 1] === "=") {
       const end = objectEnd(text, at);
-      objects = end !== -1;
-      at = objects ? end : at + 1;
+      if (end === -1) tries -= 1;
+      at = end === -1 ? at + 1 : end;
       continue;
     }
     const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;

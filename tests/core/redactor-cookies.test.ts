@@ -65,6 +65,11 @@ describe("a login cookie is hidden", () => {
       `{"raw":"GET /\\r\\nCookie: ${HIDDEN}\\r\\nAccept: a","k":2}`,
     ],
     [
+      "a header line with an object behind a brace that never closes",
+      'Cookie: a={x; g={"b":0}; sid=v1',
+      `Cookie: "${HIDDEN}"`,
+    ],
+    [
       "a header in a JSON string with a brace that never closes",
       '{"raw":"GET / Cookie: sid={v1","k":"}","n":1}',
       `{"raw":"GET / Cookie: ${HIDDEN}","k":"}","n":1}`,
