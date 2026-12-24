@@ -66,12 +66,14 @@ The router asks after its help arms and before it loads the handler. Every way i
 
 **How a later change adds an entry.** One object in `OWNER_VERBS`, and nothing else in code:
 
-- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate", "revoke"]]` is the commands that change who may use the network server, `[["mcp"], ["http"], ["start", "stop", "restart"]]` the ones that open and close it.
+- `words`: the places of the command after the program, each with the words that may stand there. A family is one entry: `[["mcp"], ["token"], ["mint", "limit", "rotate"]]` is the commands that change who may use the network server.
 - `flagsBeforeLast`: set when the command takes flags in front of its last word, as `brain rules --json classify` does.
-- `operand`: a test for a word behind the command, when the words alone do not decide. `brain bank-import` is the owner's only with the operand `--trusted-restore`, and a command that takes a right by a flag is written the same way.
+- `operand`: a test for a word behind the command, when the words alone do not decide. `brain bank-import` is the owner's only with the operand `--trusted-restore`, and a command that takes a right by a flag is written the same way. The flag's word goes into the list of operands of the contract test, which fails without it.
 - `agent`: what an agent does instead, when a tool does the same with an agent's authority. Without it the refusal says to give the owner the command to type.
 
 The check, the hook, the reason it gives, the statement and the contract tests then hold for it. The help of the command must say how the owner runs it, with the shared text `OWNER_CALL_HELP`, and the refusal names that help: the contract test asks for both. The table of spellings of the hook's tests must name the command, or a test says so. A command that agents or a setup without a terminal run today breaks by its entry, so a change that adds one says who runs it now.
+
+**What belongs in the table.** A command that records the owner's authority, or that widens who may read or write the brain. `mcp token mint`, `limit` and `rotate` do the second: each can give its caller an access. `mcp token revoke`, and starting, stopping or removing a server, give nobody an access and stay out. An entry for the tokens is complete only with the other command that mints and rotates them, `bootstrap` with the operand `--token` or `--rotate`. Neither is added here.
 
 ### D4. Scratch brains
 

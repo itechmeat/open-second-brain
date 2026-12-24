@@ -31,6 +31,9 @@ const ROOT = join(import.meta.dir, "..", "..");
 /** A vault that is no scratch one and does not exist. */
 const FAR_VAULT = join(parse(ROOT).root, "no-such-open-second-brain-vault");
 
+/** The words an operand test of the table may ask for; a new one is added here. */
+const OPERANDS: ReadonlyArray<string> = [...OWNER_SETTINGS];
+
 /** Every command of the table as its words, with an operand where one decides. */
 const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb) => {
   const heads = verb.words.reduce<string[][]>(
@@ -38,7 +41,8 @@ const COMMANDS: ReadonlyArray<ReadonlyArray<string>> = OWNER_VERBS.flatMap((verb
     [[]],
   );
   const { operand } = verb;
-  const operands = operand === undefined ? ["x"] : [...OWNER_SETTINGS].filter(operand);
+  const operands = operand === undefined ? ["x"] : OPERANDS.filter(operand);
+  if (operands.length === 0) throw new Error(`no operand in OPERANDS for ${verb.words.join(" ")}`);
   return heads.flatMap((head) => operands.map((word) => [...head, word]));
 });
 

@@ -521,7 +521,10 @@ export const OWNER_CALL_HELP =
 
 /** What a refused call reads. How the owner runs it is told in the command's help, not here. */
 function ownerOnly({ entry, name }: OwnerVerbFound, child: boolean): string {
-  const help = `o2b ${name.split(" ").slice(0, -1).join(" ")} --help`;
+  // The help of `brain` stands per verb, any other command's at the word before the last.
+  const words = name.split(" ");
+  const own = words[0] === "brain" ? 2 : Math.max(1, words.length - 1);
+  const help = `o2b ${words.slice(0, own).join(" ")} --help`;
   const instead = entry.agent === undefined ? "" : `${entry.agent}, or `;
   if (child) {
     return (

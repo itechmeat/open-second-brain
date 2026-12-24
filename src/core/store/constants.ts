@@ -227,7 +227,7 @@ export function isOwnerSettingName(word: string): boolean {
 /** The flag with which the owner states that a call is their own, where no terminal shows it. */
 export const OWNER_STATEMENT_FLAG = "--as-owner";
 
-/** A command that records the owner's own authority. */
+/** A command that is the owner's alone. */
 export interface OwnerVerb {
   /** The words after the program: for each place, every word that may stand there. */
   readonly words: ReadonlyArray<ReadonlyArray<string>>;
@@ -240,8 +240,9 @@ export interface OwnerVerb {
 }
 
 /**
- * The guarded commands of the owner, which record their own authority. The one table for
- * the two that guard them: the program, which refuses such a call when
+ * The guarded commands of the owner: each records their own authority or
+ * widens who may read or write the brain. The one table for the two that
+ * guard them: the program, which refuses such a call when
  * nothing shows that the owner makes it (`ownerCall` in
  * `src/cli/helpers.ts`), and the pre-tool hook, which refuses it in an
  * agent's shell when it is written out (`hooks/lib/detect.ts`). A new one is
