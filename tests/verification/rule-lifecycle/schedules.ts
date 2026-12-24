@@ -13,6 +13,7 @@ export const RULE_ROWS = [
   "chainTip",
   "stateOnly",
   "strikeGate",
+  "stateAsOne",
 ] as const;
 
 export type RuleRow = (typeof RULE_ROWS)[number];
@@ -25,6 +26,7 @@ export const MAX_STEPS: Readonly<Record<RuleRow, number>> = {
   chainTip: 3,
   stateOnly: 3,
   strikeGate: 3,
+  stateAsOne: 3,
 };
 
 export type ScheduledAct = "deliver";
@@ -50,6 +52,7 @@ const DEFAULT_INITIAL: Readonly<Record<RuleRow, string>> = {
   chainTip: "d2",
   stateOnly: "base",
   strikeGate: "write-now",
+  stateAsOne: "base",
 };
 
 const deliverTo = (record: string, reader = 1): ScheduledStep => ({
@@ -170,4 +173,16 @@ export const SCHEDULES: ReadonlyArray<Schedule> = [
     ["strike-a-30", "strike-a-30t", "feedback-plain"],
     "write-later",
   ),
+  schedule("stateAsOne", "return", ["owner-reject", "owner-return", "pass-late"]),
+  schedule("stateAsOne", "return-first", ["owner-return", "owner-reject"]),
+  schedule("stateAsOne", "return-late-reject", ["owner-return", "pass-late", "owner-reject"]),
+  schedule("stateAsOne", "return-trial", ["owner-reject", "owner-return", "trial"]),
+  schedule(
+    "stateAsOne",
+    "return-deadline",
+    ["owner-return", "trial", "owner-deadline"],
+    "owner-rejected",
+  ),
+  schedule("stateAsOne", "deadline", ["trial", "owner-deadline", "trial-refresh"]),
+  schedule("stateAsOne", "expired", ["trial", "pass-late"]),
 ];

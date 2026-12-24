@@ -1,6 +1,6 @@
 --- a/src/core/rules/rule-state-place.ts
 +++ b/src/core/rules/rule-state-place.ts
-@@ -300,7 +300,7 @@
+@@ -303,7 +303,7 @@
            ? ruleStateFields(fields as Record<string, unknown>)
            : null;
        if (state === null || !differs(state, authority, shared)) continue;
