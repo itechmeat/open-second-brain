@@ -32,6 +32,7 @@ const ROWS: ReadonlyArray<readonly [string, (size: number) => string]> = [
   ["flags behind another program", (n) => `curl ${repeated("docker run a a a a a a -b ")(n)}`],
   ["one long run behind another program", (n) => `curl ${repeated("tar a a a a a ")(n)}-b`],
   ["flags behind separators", (n) => `curl ${repeated("| a -b ")(n)}`],
+  ["objects that never close", (n) => `Cookie: ${repeated('a={"b":')(n)}`],
   ["flags behind white space", (n) => `curl ${repeated(`a${" ".repeat(60)}-b `)(n)}`],
   ["sentences", repeated("cookie: a=b c ")],
   ["entries of plain words", (n) => `cookies:[${repeated('{"value":"a b c d e f g h i j"},')(n)}`],

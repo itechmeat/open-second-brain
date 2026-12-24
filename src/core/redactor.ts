@@ -2032,6 +2032,34 @@ function cookieStartsAt(text: string, at: number, limit: number): boolean {
   return COOKIE_PAIR_RE.test(line === -1 ? window : window.slice(0, line));
 }
 
+/** The longest object read as the value of a cookie; browsers keep no longer cookie. */
+const COOKIE_OBJECT_MAX = 4096;
+
+/**
+ * Behind the object or array that opens at `at`, whose own quotes close
+ * nothing around it, or -1 when it does not close on its line.
+ */
+function objectEnd(text: string, at: number): number {
+  const limit = Math.min(text.length, at + COOKIE_OBJECT_MAX);
+  let depth = 0;
+  while (at < limit) {
+    const char = text[at]!;
+    if (char === "\n" || char === "\r") return -1;
+    if (char === "\\" && (text[at + 1] === "n" || text[at + 1] === "r")) return -1;
+    const open = char === "\\" || char === '"' ? quoteAt(text, at) : null;
+    if (open?.quote === '"') {
+      const close = quoteClose(text, open, limit);
+      if (close === -1) return -1;
+      at = close + open.escapes + 1;
+      continue;
+    }
+    if (char === "{" || char === "[") depth += 1;
+    else if ((char === "}" || char === "]") && --depth === 0) return at + 1;
+    at += 1;
+  }
+  return -1;
+}
+
 /**
  * Where an unquoted cookie ends: with its line, at an escaped line break
  * (a header inside a JSON string), at a quote that closes the string around
@@ -2048,6 +2076,11 @@ function bareCookieEnd(text: string, from: number, word: boolean): number {
     const pair = char === ";" ? matchAt(NEXT_COOKIE_PAIR_RE, text, at) : null;
     if (pair !== null) {
       at += pair[0].length;
+      continue;
+    }
+    if ((char === "{" || char === "[") && at > from && text[at - 1] === "=") {
+      const end = objectEnd(text, at);
+      at = end === -1 ? at + 1 : end;
       continue;
     }
     const open = char === "\\" || char === '"' || char === "'" ? quoteAt(text, at) : null;

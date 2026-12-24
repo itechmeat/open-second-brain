@@ -54,6 +54,16 @@ describe("a login cookie is hidden", () => {
       `curl -H 'Cookie: ${HIDDEN}' ${URL_END}`,
     ],
     ["a header line", "Cookie: sid=v1; t=v2\nHost: x.test", `Cookie: "${HIDDEN}"\nHost: x.test`],
+    [
+      "a header line with an object as a value",
+      'Cookie: g={"a":[0,"}"],"b":{}}; sid=v1\nHost: x.test',
+      `Cookie: "${HIDDEN}"\nHost: x.test`,
+    ],
+    [
+      "a header line in a JSON string with an object as a value",
+      '{"raw":"GET /\\r\\nCookie: g={\\"a\\":0}; sid=v1\\r\\nAccept: a","k":2}',
+      `{"raw":"GET /\\r\\nCookie: ${HIDDEN}\\r\\nAccept: a","k":2}`,
+    ],
     ["a header of a trace", "< set-cookie: sid=v1; Path=/", `< set-cookie: "${HIDDEN}"`],
     [
       "a JSON member",
