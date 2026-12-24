@@ -79,9 +79,9 @@ Why not a lock and a record of our own: who holds the server, whether it lives a
 
 ### D6. The server records itself, the manager proves it
 
-`serve` writes `mcp-http/server.json` in the device-local state folder once it listens: process id, version, address, start instant, and the arguments, folder and variables it was started with. It removes an older one before it listens. `status` believes the record only when its process id is the one the manager names as the running main process; else it says that no server runs, and after a crash how the last one ended. The version in the record is the one the server itself runs, so it is as good as its handshake, which needs a credential the command does not hold. `/health` stays as it is, so the network learns no version.
+`serve` writes `mcp-http/server.json` in the device-local state folder once it listens: process id, version, address, start instant, and the arguments, folder and variables it was started with. It removes an older one before it listens. `status` believes the record only when its process id is the one the manager names as the running main process. Without such a record, but with the definition of a start (`mcp-http/start.json`) and a process the manager names, it says that this process runs and has not said that it listens, with no address and no version. Else it says that no server runs, and after a crash how the last one ended. The version in the record is the one the server itself runs, so it is as good as its handshake, which needs a credential the command does not hold. `/health` stays as it is, so the network learns no version.
 
-`status` prints the running and the installed version and `restart needed` exactly when they differ (`running_version`, `installed_version`, `restart_needed` with `--json`). `o2b doctor` adds the check `network_mcp` only when a record exists. A server started in a terminal is not listed, and the text says so.
+`status` prints the running and the installed version and `restart needed` exactly when they differ (`running_version`, `installed_version`, `restart_needed` with `--json`). `o2b doctor` adds the check `network_mcp` only when a record or the definition of a start exists. A server started in a terminal is not listed, and the text says so.
 
 ### D7. The forwarder falls back instead of ending
 

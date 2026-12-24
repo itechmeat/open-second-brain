@@ -64,11 +64,15 @@ The removal of Open Second Brain from the machine by the owner's command SHALL s
 
 ### Requirement: Running is what the service manager says
 
-`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process and the record of the server names the same one. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
+`o2b mcp http status` SHALL say that the server runs only when the service manager names a running process, and SHALL show an address and a version only when the record of the server names the same one. A started server that runs without such a record SHALL be shown with its process id, as one that has not said that it listens, together with the command that stops it. After the server ended on its own it SHALL say that none runs, and SHALL NOT show the recorded process id as alive. `logs` SHALL print the last lines the server wrote, and go on with `--follow`.
 
 #### Scenario: A crash
 - **WHEN** the server process is killed and `status` runs
 - **THEN** it says that no background server runs and how the last one ended
+
+#### Scenario: A server that never said it listens
+- **WHEN** the server was started, runs, wrote no record and could not be stopped, and `status` runs
+- **THEN** it names the process id and `o2b mcp http stop`, and with `--json` `running` is true while the address and the running version are null
 
 #### Scenario: A record of another process
 - **WHEN** the record names a process id that belongs to another living program and no unit runs

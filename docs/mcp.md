@@ -1282,8 +1282,10 @@ foreground command, `o2b mcp --transport http --port <port>`.
   example, leaves no server; the settings are kept, and the next `restart`
   uses them.
 - **`status`** shows the process id, the address, the running and the
-  installed version, and `restart needed` when the two differ. After a crash
-  it says how the server ended. `--json` prints the same as one object. It
+  installed version, and `restart needed` when the two differ. A server that
+  runs but has not said that it listens is shown with its process id alone,
+  and `stop` ends it. After a crash it says how the server ended. `--json`
+  prints the same as one object. It
   exits 0 whether or not a server runs, and does not list a server started in
   a terminal. `o2b doctor` shows the same as `network_mcp`.
 - **`logs`** prints the last 50 lines by default.
