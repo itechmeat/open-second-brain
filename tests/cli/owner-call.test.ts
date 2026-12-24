@@ -135,7 +135,8 @@ describe("a scratch brain", () => {
     const own = { VAULT_DIR: vaultIn("session-vault"), OPEN_SECOND_BRAIN_STORE_ROOT: "" };
     expect(await goesOn("timezone: UTC", own)).toBe(true);
     // With no vault at all the store is the one of the user, which is no scratch one.
-    expect(await goesOn("timezone: UTC", { ...own, VAULT_DIR: "", HOME: FAR })).toBe(false);
+    const user = { VAULT_DIR: "", HOME: FAR, XDG_DATA_HOME: "", LOCALAPPDATA: join(FAR, "local") };
+    expect(await goesOn("timezone: UTC", { ...own, ...user })).toBe(false);
   });
 
   test("is not made by a temporary config that names a vault elsewhere", async () => {
