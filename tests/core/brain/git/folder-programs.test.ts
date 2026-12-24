@@ -217,7 +217,9 @@ test("every start of git in the product goes through the common call", () => {
   const starts: string[] = [];
   for (const file of new Bun.Glob("{src,hooks}/**/*.ts").scanSync(root)) {
     const text = readFileSync(join(root, file), "utf8");
-    for (const match of text.matchAll(/\b(?:exec|spawn)\w*\(\s*\[?\s*"git",\s*([\w.]+)/g)) {
+    for (const match of text.matchAll(
+      /\b(?:exec|spawn)\w*\(\s*(?:\{\s*cmd:\s*)?\[?\s*"git"\s*,\s*([^\s,)]+)/g,
+    )) {
       starts.push(`${file.replaceAll("\\", "/")} ${match[1]}`);
     }
   }

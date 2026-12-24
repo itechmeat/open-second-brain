@@ -255,18 +255,22 @@ describe("redactStructured hides a cookie by its place", () => {
 
 /** Built from parts, so no scanner takes a test value for a real one. */
 const body = (length: number) => "aB3dE5fG7h".repeat(Math.ceil(length / 10)).slice(0, length);
+/** Lower case letters alone, which no rule for a run without a known prefix takes for a token. */
+const letters = (length: number) => "abcdefghij".repeat(Math.ceil(length / 10)).slice(0, length);
 const GITLAB = "pat oas dt rt rtr cbt jsrt ptt ft imt agent wt soat ffct hcat".split(" ");
 const DOPPLER = "ct pt st sa said scim audit".split(" ");
 const VENDOR: ReadonlyArray<readonly [string, string]> = [
-  ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${body(20)}`] as const),
+  ...GITLAB.map((kind) => [`GitLab ${kind}`, `gl${kind}-${letters(20)}`] as const),
   ["GitLab pat, short as before", `gl${"pat"}-${body(6)}`],
   ["GitLab, routable", `gl${"pat"}-${body(27)}.01.${"0k1c2d3e4"}`],
   ...DOPPLER.map((kind) => [`Doppler ${kind}`, `dp.${kind}.${body(43)}`] as const),
   ["Doppler, with a configuration", `dp.st.${"dev_eu"}.${body(40)}`],
-  ["Supabase secret key", `sb_${"secret"}_${body(31)}`],
-  ["Supabase access token", `sb${"p"}_${body(40)}`],
-  ...["cfk", "cfut", "cfat"].map((kind) => [`Cloudflare ${kind}`, `${kind}_${body(48)}`] as const),
-  ["Cloudflare OAuth", `cfoat_${body(43)}`],
+  ["Supabase secret key", `sb_${"secret"}_${letters(31)}`],
+  ["Supabase access token", `sb${"p"}_${letters(40)}`],
+  ...["cfk", "cfut", "cfat"].map(
+    (kind) => [`Cloudflare ${kind}`, `${kind}_${letters(48)}`] as const,
+  ),
+  ["Cloudflare OAuth", `cfoat_${letters(43)}`],
   ["Telegram bot", `${"110201543"}:${body(35)}`],
 ];
 

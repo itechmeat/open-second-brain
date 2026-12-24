@@ -232,6 +232,7 @@ describe("projectIdentityOf", () => {
       join(dir, VAULT_POINTER_FILE),
       JSON.stringify({ vault: other, linked_at: null, project: "Hijack" }),
     );
+    recordLink(dir, other);
     expect(projectIdentityOf(dir, vault, opts(root))).toMatchObject({ key: "tool", via: "remote" });
   });
 

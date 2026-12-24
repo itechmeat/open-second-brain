@@ -268,10 +268,11 @@ describe("a host that works with another brain", () => {
       (file: string) => writeFileSync(file, '{ "schema_version": 1, "installs": { "grok": {} } }'),
     ],
     ["a folder", (file: string) => mkdirSync(file)],
-    // Opening it would wait without end.
-    ["a named pipe", (file: string) => void Bun.spawnSync(["mkfifo", file])],
-  ])("a record there that is %s counts as none", (name, make) => {
-    if (name === "a named pipe" && process.platform === "win32") return;
+    // Opening it would wait without end. Windows has no such file.
+    ...(process.platform === "win32"
+      ? []
+      : [["a named pipe", (file: string) => void Bun.spawnSync(["mkfifo", file])] as const]),
+  ])("a record there that is %s counts as none", (_name, make) => {
     const old = released("v2.6.4.grok.toml").replaceAll('"/srv/brain"', JSON.stringify(second));
     oldGrok("v2.6.4");
     put(grokConfig(), old, NOW);

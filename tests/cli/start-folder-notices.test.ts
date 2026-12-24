@@ -78,10 +78,13 @@ async function sessionStart(session: string, payload: object = CLAUDE): Promise<
 }
 
 describe("a folder that came with a link to a brain", () => {
-  test("a session start tells the person once, and the agent nothing", async () => {
+  test.each([
+    ["Claude Code", () => CLAUDE],
+    ["Codex", () => ({ transcript_path: join(home, ".codex", "sessions", "s.jsonl") })],
+  ])("a session start of %s tells the person once, and the agent nothing", async (_, host) => {
     // A host that shows no such message to the person is handed none.
     expect(await sessionStart("none", {})).not.toContain("project link");
-    const answer = JSON.parse(await sessionStart("one")) as {
+    const answer = JSON.parse(await sessionStart("one", host())) as {
       systemMessage?: string;
       hookSpecificOutput?: { additionalContext?: string };
     };
@@ -90,7 +93,22 @@ describe("a folder that came with a link to a brain", () => {
     const context = answer.hookSpecificOutput?.additionalContext ?? "";
     expect(context).not.toContain("project link");
     expect(context).not.toContain("Their rule");
-    expect(await sessionStart("two")).not.toContain("systemMessage");
+    expect(await sessionStart("two", host())).not.toContain("systemMessage");
+  });
+
+  test("a command at a terminal says it once beside its answer", async () => {
+    const before = Object.getOwnPropertyDescriptor(process.stderr, "isTTY");
+    Object.defineProperty(process.stderr, "isTTY", { value: true, configurable: true });
+    try {
+      const status = () => runCli(["brain", "project", "status"], { env, cwd: project });
+      const first = await status();
+      expect(first.stderr).toStartWith("note: ");
+      expect(first.stderr).toContain(project);
+      expect((await status()).stderr).toBe("");
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(process.stderr, "isTTY");
+      else Object.defineProperty(process.stderr, "isTTY", before);
+    }
   });
 
   test("the status verb names the link and the command, and counts the configured brain", async () => {

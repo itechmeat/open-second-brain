@@ -124,6 +124,18 @@ const RAN = { code: 0, stderr: "" };
 const leftovers = (root: string) =>
   readdirSync(root).filter((name) => name.startsWith(".deps-install"));
 
+/** The file in the checkout that gets a line from each install that ran. */
+const INSTALLS = "installs.txt";
+
+/** Have every install in the checkout leave a line: it runs one folder below, on a copy of this file. */
+function countInstalls(root: string): () => number {
+  const file = join(root, "package.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8")) as { scripts?: Record<string, string> };
+  const scripts = { ...manifest.scripts, postinstall: `echo one >> ../${INSTALLS}` };
+  writeFileSync(file, JSON.stringify({ ...manifest, scripts }, null, 2));
+  return () => readFileSync(join(root, INSTALLS), "utf8").trim().split(/\s+/).length;
+}
+
 /** The tool server command the installer writes for Grok, which starts no launcher. */
 async function registeredCommand(): Promise<string[]> {
   const { buildPayload, grokMcpServers } = await openInstall().adapters();
@@ -180,8 +192,9 @@ describe("a checkout without its packages", () => {
     const { code, stderr, ms } = await hook(root, "gap-promote");
     expect(code).toBe(0);
     expect(stderr).toContain("not installed yet");
-    // The wait of a hook that also runs at a session's end, and no more by much.
+    // The wait of a hook that also runs at a session's end, not the longer one of the others.
     expect(ms).toBeGreaterThanOrEqual(2_000);
+    expect(ms).toBeLessThan(7_000);
     expect(existsSync(join(root, "node_modules"))).toBe(false);
     // The other's claim stays its own.
     expect(readFileSync(join(root, CLAIM), "utf8")).toBe(`${process.pid}\n`);
@@ -236,6 +249,7 @@ describe("a checkout without its packages", () => {
 describe("a checkout without its packages, started from every side at once", () => {
   test("loses no launcher, no tool server and no hook, and installs once", async () => {
     const root = coldCheckout();
+    const installs = countInstalls(root);
     const direct = (await registeredCommand()).map((word) => word.replace(REPO, root));
     const payload = '{"hook_event_name":"SessionStart","session_id":"cold"}\n';
     const hooks = ["active-inject", "session-capture"].map((name) => registeredHook(root, name));
@@ -253,6 +267,7 @@ describe("a checkout without its packages, started from every side at once", () 
       expect(stdout).toStartWith('{"jsonrpc":"2.0","id":1,"result"');
     expect(versions.map(({ code }) => code)).toEqual([0, 0]);
     for (const { code, stderr } of [...launched, ...grok]) expect({ code, stderr }).toEqual(RAN);
+    expect(installs()).toBe(1);
     expect(leftovers(root)).toEqual([]);
   });
 
