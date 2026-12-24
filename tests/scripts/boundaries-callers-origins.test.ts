@@ -165,6 +165,32 @@ describe("a declaration records only what a caller took before", () => {
     expect(check(root, base).findings).toEqual([]);
   });
 
+  test("a moved file that stars over another declared module is refused", () => {
+    const relay = "src/core/loose/relay.ts";
+    const moved = "src/core/loose/moved-relay.ts";
+    const base = recorded({
+      "docs/module-catalogue.json": catalogue(FS_ROW, { name: "core/sessions", layer: "domain" }),
+      "src/core/sessions/module.json": declaration("domain"),
+      "src/core/sessions/index.ts": `export { open } from "./open.ts";\n`,
+      "src/core/sessions/open.ts": `export const open = 1;\n`,
+      [relay]: `export * from "../fs/index.ts";\n`,
+      [OWN]: `import * as relay from "../core/loose/relay.ts";\nexport const taken = relay;\n`,
+    });
+    const root = copyOf(base);
+    remove(root, relay);
+    write(root, {
+      [moved]: `export * from "../sessions/index.ts";\n`,
+      [OWN]: `import * as relay from "../core/loose/moved-relay.ts";\nexport const taken = relay;\n`,
+    });
+    expect(update(root, base).code).toBe(0);
+    expect(read(root, LIST)).not.toContain(`${moved}\n`);
+    const findings = check(root, base).findings.filter((line) =>
+      line.startsWith(`new D7 ${OWN} -> ${moved}:`),
+    );
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("the name of the whole file has no origin in the base");
+  });
+
   test("a moved file whose star crosses a module the base did not declare is refused", () => {
     const relay = "src/core/loose/relay.ts";
     const moved = "src/core/loose/moved-relay.ts";

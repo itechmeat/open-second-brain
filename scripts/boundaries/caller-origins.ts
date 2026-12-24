@@ -205,7 +205,7 @@ export class CallerOrigins {
       const from = new Set<string>();
       const lost: string[] = [];
       for (const name of names) {
-        const origins = listed.filter((file) => this.lostName(file, name));
+        const origins = listed.filter((file) => this.lostName(file, name, target));
         if (origins.length === 0) lost.push(name);
         for (const file of origins) from.add(file);
       }
@@ -338,12 +338,19 @@ export class CallerOrigins {
       });
   }
 
-  /** Whether `file` held `name` in the base and holds it no longer. */
-  private lostName(file: string, name: string): boolean {
-    return name === WHOLE_FILE
-      ? this.baseFinder.held(file).includes(WHOLE_FILE) &&
-          !this.tree.held(file).includes(WHOLE_FILE)
-      : this.baseFinder.holds(file, name) && !this.tree.holds(file, name);
+  /**
+   * Whether `file` held `name` in the base and holds it no longer, with
+   * `target` the file the name is taken from in the tree.
+   */
+  private lostName(file: string, name: string, target: string): boolean {
+    if (name !== WHOLE_FILE) {
+      return this.baseFinder.holds(file, name) && !this.tree.holds(file, name);
+    }
+    const wanted = this.tree.declaredStarTargets(target);
+    if (wanted.length === 0) return false;
+    const before = new Set(this.baseFinder.declaredStarTargets(file));
+    const after = new Set(this.tree.declaredStarTargets(file));
+    return wanted.every((star) => before.has(star) && !after.has(star));
   }
 
   /** The files on the base list of `caller` that are gone or changed. */

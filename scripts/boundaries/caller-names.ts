@@ -119,6 +119,21 @@ export class TargetFinder {
   }
 
   /**
+   * The resolved files behind the stars of `file` that lie in declared modules,
+   * through shims. Their names are not listed, so a whole file stands for them.
+   */
+  declaredStarTargets(file: string): string[] {
+    const shape = this.tree.shapeOf(file);
+    if (shape === undefined) return [];
+    return shape.stars.flatMap((star) => {
+      const source = this.tree.sourceOf(file, star);
+      if (source === null) return [];
+      const target = this.tree.shimTargetOf(source) ?? source;
+      return this.isDeclared(target) ? [target] : [];
+    });
+  }
+
+  /**
    * Every name that counts for `file`. A star over a declared module gives
    * names this search does not list, so it stands as `WHOLE_FILE`.
    */
@@ -126,10 +141,6 @@ export class TargetFinder {
     const shape = this.tree.shapeOf(file);
     if (shape === undefined) return [];
     const names = [...shape.own, ...[...shape.forwards.keys()].filter((n) => this.holds(file, n))];
-    const overModule = shape.stars.some((star) => {
-      const source = this.tree.sourceOf(file, star);
-      return source !== null && this.isDeclared(this.tree.shimTargetOf(source) ?? source);
-    });
-    return overModule ? [...names, WHOLE_FILE] : names;
+    return this.declaredStarTargets(file).length > 0 ? [...names, WHOLE_FILE] : names;
   }
 }
