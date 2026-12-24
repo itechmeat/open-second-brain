@@ -479,6 +479,21 @@ describe("the texts of the base", () => {
     );
   });
 
+  test("a base source that cannot be read is left out and named", () => {
+    const base = copyOf(BASE);
+    const snapshot = baseFromDirectory(base);
+    remove(base, STORE);
+    expect(snapshot.sources.read([STORE]).has(STORE)).toBe(false);
+    expect(snapshot.sources.differs(STORE, new TextEncoder().encode(TEXT))).toBe(true);
+    const root = move(copyOf(BASE));
+    write(root, { [LIST]: read(root, LIST).replace(`${STORE}\n`, "") });
+    const findings = checkFindings(gateInputs(root, snapshot)).map(renderFinding);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain(
+      `the names load, save have no origin in the base; the base text of ${STORE} cannot be read or parsed`,
+    );
+  });
+
   test("a declaration accepts nothing that rests on a text that does not parse", () => {
     for (const broken of [STORE, OWN]) {
       const base = copyOf(BASE);

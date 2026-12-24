@@ -219,16 +219,22 @@ export function baseFromGit(root: string, ref: string): BaseSnapshot | { readonl
   };
 }
 
+/** The text of `path`, or `null` when the file cannot be read. */
+function readText(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
+}
+
 function walk(root: string, components: string[], into: Map<string, string | null>): void {
   for (const entry of readdirSync(join(root, ...components), { withFileTypes: true })) {
     if (entry.isDirectory()) {
       if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(root, [...components, entry.name], into);
     } else if (entry.isFile()) {
       const path = [...components, entry.name];
-      into.set(
-        path.join("/"),
-        path[0] === BOUNDARIES_DIR ? readFileSync(join(root, ...path), "utf8") : null,
-      );
+      into.set(path.join("/"), path[0] === BOUNDARIES_DIR ? readText(join(root, ...path)) : null);
     }
   }
 }
@@ -245,13 +251,23 @@ export function baseFromDirectory(dir: string): BaseSnapshot {
   for (const [path, text] of found) if (text !== null) files.set(path, text);
   const nativePath = (path: string): string => join(dir, ...path.split("/"));
   const sources: BaseSources = {
-    differs: (path, bytes) => !found.has(path) || !readFileSync(nativePath(path)).equals(bytes),
-    read: (paths) =>
-      new Map(
-        paths
-          .filter((path) => found.has(path))
-          .map((path) => [path, readFileSync(nativePath(path), "utf8")]),
-      ),
+    differs: (path, bytes) => {
+      if (!found.has(path)) return true;
+      try {
+        return !readFileSync(nativePath(path)).equals(bytes);
+      } catch {
+        return true;
+      }
+    },
+    read: (paths) => {
+      const texts = new Map<string, string>();
+      for (const path of paths) {
+        if (!found.has(path)) continue;
+        const text = readText(nativePath(path));
+        if (text !== null) texts.set(path, text);
+      }
+      return texts;
+    },
   };
   return { inventory: new Set(found.keys()), files, sources };
 }
