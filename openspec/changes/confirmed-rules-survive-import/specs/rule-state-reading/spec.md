@@ -18,7 +18,7 @@ A reader of the store SHALL take the status of a rule, the fields of its retirem
 
 ### Requirement: A retirement ends with a return of its rank
 
-A retired rule SHALL read as live again only from a later version of the rule at the authority of the retirement or above: one that clears the time of the retirement, or a whole live version created no earlier than the retirement. From then on the status SHALL be decided among the records from that version on. An edit made on a machine that had not read the retirement SHALL end nothing.
+A retired rule SHALL read as live again only from a later version of the rule at the authority of the retirement or above: one that clears the time of the retirement, or a whole live version created no earlier than the retirement. From then on the status SHALL be decided among the records from that version on. An edit made on a machine that had not read the retirement SHALL end nothing where its status has a lower authority.
 
 #### Scenario: The owner returns a rejected rule
 

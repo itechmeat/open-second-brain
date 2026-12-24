@@ -4,7 +4,7 @@
 
 ### Requirement: An import nobody vouched for leaves what the owner decided
 
-An import without `--trusted-restore` SHALL NOT change the status, the pin or the words of a rule the brain holds as `confirmed` or `quarantine`, or pinned, and SHALL NOT bring back a rule the owner retired. Every other row SHALL land `unconfirmed`, unpinned, at low confidence, with a trial that begins at the import. This holds in a brain in files and in a brain on the store.
+An import without `--trusted-restore` SHALL NOT change the status, the pin or the words of a rule the brain holds as `confirmed` or `quarantine`, or pinned, and SHALL NOT bring back a rule the owner rejected. Every other row SHALL land `unconfirmed`, unpinned, at low confidence, with a trial that begins at the import. This holds in a brain in files and in a brain on the store.
 
 #### Scenario: A confirmed rule with the same words
 
@@ -25,6 +25,12 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** the owner rejected a rule and a bundle from before the rejection is imported without `--trusted-restore`
 - **THEN** the rule stays rejected and the row is listed as failed with `rule_retired_by_owner`
+
+#### Scenario: A rule the owner retired in another way
+
+- **WHEN** the owner merged a rule into another one or deleted its line from a rules page, and a bundle that holds it is imported without `--trusted-restore`
+- **THEN** in a brain on the store it stays retired and the row is listed as failed with `rule_retired_by_owner`
+- **AND** in a brain in files a merged rule lands as a fresh trial, as before
 
 #### Scenario: A rule a dream pass retired
 
@@ -47,7 +53,7 @@ Each preference row of a bundle SHALL be listed exactly once, as restored, as ke
 
 ### Requirement: A restore the owner vouched for takes effect
 
-An import with `--trusted-restore` SHALL make the status, the pin and the words of the bundle hold for a rule it lists as restored, also where the owner recorded other words or another pin, or retired the rule. It SHALL NOT change whose rule it is: a rule whose words an agent recorded SHALL stay an agent's rule, open to what later passes learn. A row whose revision is lower than the one in the brain SHALL be refused with `revision_conflict`.
+An import with `--trusted-restore` SHALL make the status, the pin and the words of the bundle hold for a rule it lists as restored, also where the owner recorded other words or another pin, or retired the rule. It SHALL NOT change whose rule it is: a rule whose words an agent recorded SHALL stay an agent's rule, open to what later passes learn. A row whose revision is lower than that of a live rule in the brain SHALL be refused with `revision_conflict`.
 
 #### Scenario: The owner rejected the rule since
 
@@ -61,13 +67,23 @@ An import with `--trusted-restore` SHALL make the status, the pin and the words 
 
 #### Scenario: A later pass
 
-- **WHEN** a dream pass has reason to retire the restored rule
+- **WHEN** a dream pass has reason to retire the restored rule, and the owner had not tombstoned it
 - **THEN** it can
 
 #### Scenario: An older bundle
 
-- **WHEN** the rule in the brain has a higher revision than the row
+- **WHEN** the rule in the brain is not retired and has a higher revision than the row
 - **THEN** the row is listed as failed with `revision_conflict` and the rule stays as it is
+
+#### Scenario: The same revision with other content
+
+- **WHEN** a live rule has the revision of the row and other words or another scope
+- **THEN** the row is listed as failed with `revision_conflict` and the rule stays as it is
+
+#### Scenario: A retired rule of a higher revision
+
+- **WHEN** the owner reworded a rule and rejected it after the bundle was made
+- **THEN** the rule comes back with the words and the revision of the bundle
 
 ### Requirement: What the bundle gives no value for stays and is named
 
@@ -84,6 +100,16 @@ In a brain on the store, an import with `--trusted-restore` SHALL leave each fie
 - **WHEN** the owner gave a rule an expiry date after the bundle was made and restores the bundle
 - **THEN** the expiry date stays and is named
 
+#### Scenario: A scope set since
+
+- **WHEN** the owner gave a rule a scope and rejected it in a brain on the store, and restores the earlier bundle
+- **THEN** the scope stays and is named, and the content hash of the rule matches its words and that scope
+
+#### Scenario: A successor of a live rule
+
+- **WHEN** the owner closed a live rule with a successor and restores a bundle of a higher revision
+- **THEN** the link to the successor stays and is named
+
 #### Scenario: A retired rule in files
 
 - **WHEN** the rule is retired in a brain in files
@@ -91,7 +117,7 @@ In a brain on the store, an import with `--trusted-restore` SHALL leave each fie
 
 #### Scenario: Nothing beside the bundle
 
-- **WHEN** the restored rule holds no field beside the row
+- **WHEN** the restored rule holds no field beside the row, or only an owner the restore itself stamped on it
 - **THEN** no field is named for it
 
 ### Requirement: A forgotten rule stays forgotten

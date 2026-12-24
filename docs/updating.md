@@ -191,9 +191,11 @@ again or retired already. Read before you run it:
   notes are the field `text`). A brain
   in files keeps less: a rule loses its scope, its aliases and the text
   you added to its page, and one that was retired is written anew from the
-  bundle, without its privacy mark and its expiry date. Set them again,
-  the privacy mark first; the page in `Brain/retired/` still shows both.
-- A rule whose revision in this brain is higher than in the bundle is not
+  bundle, also without its privacy mark, its expiry date, its owner and its
+  commitment. Set them again, the privacy mark first; the page in
+  `Brain/retired/` still shows them.
+- A rule that is not retired and whose revision in this brain is higher
+  than in the bundle, or the same with other words or another scope, is not
   restored: the row fails as `revision_conflict` and the exit code is 1.
   Record it again by hand, as below.
 

@@ -12,7 +12,7 @@ A brain on the store folds the fields of a rule from records of several authorit
 
 3. **What the bundle gives no value for is not vouched for.** A field the owner set beside the row stays, since the owner's word covers the content of the bundle and nothing else. Clearing it would lift a privacy mark nobody asked to lift. The import names what stayed, so nobody takes the rule for an exact copy of the bundle's. The pages of a brain in files are written as before.
 
-4. **The status itself is not written with the owner's authority.** Only the cleared time of the retirement is. Otherwise no later pass could change the status of the rule again.
+4. **The status itself is not written with the owner's authority.** Only the cleared time of the retirement is. Otherwise no later pass could change the status of the rule again. One case is left out: a rule the owner tombstoned has no cleared time that ends the tombstone, so its restored status is written with the owner's authority, and only the owner changes it from then on.
 
 5. **The state is read as one, and stored as before.** Alternatives were a record that carries all state fields at once, which older releases would not write, and a repair that rewrites old records, which would have to run on every machine. A rule of reading holds for the records a brain already has.
 
