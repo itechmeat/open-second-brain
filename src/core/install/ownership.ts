@@ -586,6 +586,12 @@ export const OUT_OF_VAULT_SWEEP_EXCLUSIONS: ReadonlyMap<string, string> = new Ma
       "git config to learn its remote and writes nothing, inside the vault or outside it",
   ],
   [
+    "src/cli/helpers.ts",
+    "it names the home folder and the temp roots only to compare the brain's own places with " +
+      "them, so a command of the owner runs without ceremony on a scratch brain alone; it reads " +
+      "the configuration and creates, changes and removes nothing outside the vault",
+  ],
+  [
     "src/mcp/brain/owner-quote.ts",
     "it reads the home folder only to find the calling session's own log, where it looks for " +
       "the owner's sentence a rule about the person quotes in raw; it reads that log and writes " +
