@@ -433,7 +433,8 @@ failed attempt with backoff. `o2b dream queue`, `o2b dream owner` and doctor
 (`dream-questions-waiting`, `dream-queue-no-executor`) show per question
 how many items wait, the age of the oldest, and why: `no-model`,
 `shadow`, `needs-local-executor`, `retry-at` or `not-reached`, each with
-the action that changes it. With no decision model in force, the
+the action that changes it (`dream.model_budget_ms` for a question the
+decision model did not reach). With no decision model in force, the
 dream agent answers these questions when a verified command is set on the
 owner's machine; with neither, no record is routed and no topic is created
 until one of them answers. A brain with no dream owner bound decides no

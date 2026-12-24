@@ -31,6 +31,7 @@ import {
   releaseWork,
   takeWorkBatch,
   type DreamQueue,
+  type TakeRoom,
 } from "./queue.ts";
 
 /** The outcome of the one diagnostic line a serve that threw leaves (fixed words). */
@@ -41,6 +42,12 @@ const STALE_CHECK_RUN = "serve-stale-check";
 
 /** The release reason of an item the stale check found current again: handed to nobody. */
 const NOT_SERVED = "not served";
+
+/** {@link TakeRoom} for an item with the payload it would be handed. */
+export type ServeRoom = (
+  item: DreamWorkItem,
+  payload: Readonly<Record<string, unknown>>,
+) => ReturnType<TakeRoom>;
 
 /** What one walk served (see {@link serveReadyWork}). */
 export interface ServedWork {
@@ -71,6 +78,10 @@ export async function serveReadyWork(
     readonly now: number;
     /** The run the walk serves, for its fair share per kind (`fair-share.ts`); none: no use yet. */
     readonly share?: DreamWorkShare;
+    /** Whether the taker has room for an item with the payload it is handed (as {@link TakeRoom}). */
+    readonly room?: ServeRoom;
+    /** Offer the item whose last lease is oldest first, the fair order on a tie: each gets its turn. */
+    readonly inTurn?: boolean;
   },
 ): Promise<ServedWork> {
   const context = dreamWorkContext(queue, input.now);
@@ -90,12 +101,18 @@ export async function serveReadyWork(
       input.filter(item),
     input.share ?? { run: "" },
   );
+  if (input.inTurn === true) {
+    const leased = (id: string): number => state.items.get(id)!.leased_seq ?? -1;
+    order.sort((a, b) => leased(a) - leased(b));
+  }
   for (const id of order) {
     if (handed.length >= input.want) break;
     const item = state.items.get(id)!;
     const serve = dreamWorkServe(item.body.operation);
     if (serve === null || serve === undefined) {
-      handed.push(id);
+      const verdict = input.room?.(item, item.body.payload) ?? "take";
+      if (verdict === "stop") break;
+      if (verdict === "take") handed.push(id);
       continue;
     }
     let payload: Readonly<Record<string, unknown>> | null;
@@ -108,6 +125,10 @@ export async function serveReadyWork(
       failed += 1;
     }
     if (payload !== null) {
+      // What the taker has no room for is not handed now, and its log is read again when it has.
+      const verdict = input.room?.(item, payload) ?? "take";
+      if (verdict === "stop") break;
+      if (verdict === "later") continue;
       handed.push(id);
       served.set(id, payload);
       continue;
@@ -189,6 +210,10 @@ export async function serveTake(
     readonly failed: () => void;
     /** The run the take serves (`fair-share.ts`). */
     readonly share?: DreamWorkShare;
+    /** Whether the take's answer has room for an item, so no log is read for one it cannot hold. */
+    readonly room?: ServeRoom;
+    /** Offer the item whose last lease is oldest first (see {@link serveReadyWork}). */
+    readonly inTurn?: boolean;
   },
 ): Promise<ReadonlyMap<string, Readonly<Record<string, unknown>>>> {
   const work = await serveReadyWork(queue, {
@@ -196,6 +221,8 @@ export async function serveTake(
     want: input.want,
     now: input.now,
     ...(input.share !== undefined ? { share: input.share } : {}),
+    ...(input.room !== undefined ? { room: input.room } : {}),
+    ...(input.inTurn !== undefined ? { inTurn: input.inTurn } : {}),
   });
   for (let i = 0; i < work.failed; i += 1) input.failed();
   closeStaleWork(queue, work.stale);

@@ -252,6 +252,21 @@ class BridgeBusyError(BridgeTransportError):
     """
 
 
+class BridgeUnavailableError(BridgeBusyError):
+    """A shared server could not be reached or was shutting down; nothing was done.
+
+    A ``BridgeBusyError``, whose guarantee it shares: the request was not
+    carried out, so the capture flush may keep its turns for later, and a
+    session that starts while the server is away can use it once it is back.
+    Raised by the HTTP transport only, like the one below; they are defined here
+    so that the provider can name them without loading that transport.
+    """
+
+
+class BridgeRefusedError(BridgeTransportError):
+    """The request was turned away before any work; repeating it changes nothing."""
+
+
 @runtime_checkable
 class BrainBridge(Protocol):
     """Minimal contract the provider depends on (Dependency Inversion)."""
@@ -874,8 +889,10 @@ class FakeBrainBridge:
 __all__ = [
     "BridgeBusyError",
     "BridgeError",
+    "BridgeRefusedError",
     "BridgeTimeoutError",
     "BridgeTransportError",
+    "BridgeUnavailableError",
     "BrainBridge",
     "JsonRpcStdioClient",
     "McpBrainBridge",
