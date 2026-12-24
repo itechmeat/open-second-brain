@@ -2434,8 +2434,8 @@ flowchart LR
 `o2b brain init` creates the legacy `Brain/` tree only on a machine that
 has not switched to the store; on a switched machine it writes the store
 and refuses `--primary-agent`. Where the vault has no `Brain/` folder and its
-store holds records, it creates nothing and names `o2b init --vault`, which
-connects the machine to the store. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
+store holds records or is used by another machine, it creates nothing and names
+`o2b init --vault`, which connects the machine to the store. On such a legacy tree, `Brain/_brain.yaml` defaults are sensible for most uses; tune them in
 place when real usage reveals different timing. `Brain/_BRAIN.md` is
 the per-vault contract for agents — agents read it at the top of any
 session that interacts with this vault, and `o2b brain init --force`

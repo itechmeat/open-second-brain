@@ -46,6 +46,8 @@ import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
   MIGRATION_STREAM,
+  sharedSettings,
+  switchedDevices,
 } from "./switch-facts.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
 import { isPathInsideResolved, lookAtDirectory, VaultUnexaminableError } from "../fs/index.ts";
@@ -476,11 +478,16 @@ interface VaultOnMachine {
 }
 
 /**
- * The store of `vault` when it holds records of a brain, or `null`. A store
- * outside the vault is that vault's only when the vault is the
- * configured one. Throws when the store cannot be read.
+ * The store of `vault` when it holds records of a brain, or `null`; with
+ * `orSwitched`, also when it holds none yet and a device has recorded its
+ * switch there, so its next record goes to the store. A store outside the
+ * vault is that vault's only when the vault is the configured one. Throws
+ * when the store cannot be read.
  */
-function vaultStoreWithRecords({ vault, configPath }: VaultOnMachine): string | null {
+function vaultStoreInUse(
+  { vault, configPath }: VaultOnMachine,
+  orSwitched: boolean,
+): string | null {
   const { root, placement } = resolveConfiguredStoreRoot(configPath, vault);
   if (placement !== "vault") {
     const configured = resolveVault(configPath);
@@ -489,7 +496,11 @@ function vaultStoreWithRecords({ vault, configPath }: VaultOnMachine): string | 
     }
   }
   const store = inspectStore(root);
-  if (!holdsBrainRecords(root)) return null;
+  if (!holdsBrainRecords(root)) {
+    const switched =
+      orSwitched && store !== null && switchedDevices(sharedSettings(store)).size > 0;
+    return switched ? root : null;
+  }
   if (store === null) {
     throw new Error(`${root} holds records and no store.json yet; let sync finish`);
   }
@@ -503,7 +514,7 @@ function reasonOn({ vault, configPath }: VaultOnMachine): StoreOnlyReason {
 /**
  * The store that holds the brain of `vault` on a machine that has not
  * recorded its switch, or `null`: the vault is there and has no `Brain/`,
- * and its store holds records. A second machine that received the vault by
+ * and its store holds records or another machine's switch. A second machine that received the vault by
  * sync is in this state until `o2b init --vault` connects it. It reads the
  * store only because the folder is absent (`no-legacy-tree`), so whatever
  * creates `Brain/` there makes it lose sight of those records.
@@ -513,7 +524,7 @@ function reasonOn({ vault, configPath }: VaultOnMachine): StoreOnlyReason {
  */
 export function unconnectedStoreRoot(at: VaultOnMachine): string | null {
   if (lookAtDirectory(at.vault) === "absent") return null;
-  return reasonOn(at) === "no-legacy-tree" ? vaultStoreWithRecords(at) : null;
+  return reasonOn(at) === "no-legacy-tree" ? vaultStoreInUse(at, true) : null;
 }
 
 /**
@@ -525,11 +536,20 @@ export function unconnectedStoreRoot(at: VaultOnMachine): string | null {
  */
 export function storeSetAside(at: VaultOnMachine): string | null {
   try {
-    return reasonOn(at) === "legacy" ? vaultStoreWithRecords(at) : null;
+    return reasonOn(at) === "legacy" ? vaultStoreInUse(at, false) : null;
   } catch {
     return null;
   }
 }
+
+/**
+ * What stands before {@link describeStoreSetAside} where `_brain.yaml` is
+ * missing: a machine that keeps its memory in files on purpose may only
+ * have lost that file.
+ */
+export const RESTORE_SETTINGS_FIRST =
+  "if this machine keeps its memory in files and the file was lost, restore it from sync or a " +
+  "backup. Otherwise:";
 
 /** What a diagnostic says of a store {@link storeSetAside} names. */
 export function describeStoreSetAside(root: string): string {

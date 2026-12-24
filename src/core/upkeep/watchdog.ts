@@ -5,7 +5,11 @@ import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
-import { describeStoreSetAside, storeSetAside } from "../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../store/store-only.ts";
 import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import {
   BRAIN_CONFIG_FILE,
@@ -159,7 +163,7 @@ export function runBrainWatchdog(
         message:
           configKind === "missing"
             ? `${BRAIN_CONFIG_FILE} is missing` +
-              (aside === null ? "" : `, and ${describeStoreSetAside(aside)}`)
+              (aside === null ? "" : `; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`)
             : `${BRAIN_CONFIG_FILE} is not a file`,
         remediation: `run ${command}`,
       });

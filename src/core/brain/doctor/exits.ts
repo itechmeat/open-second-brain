@@ -145,6 +145,13 @@ const EXCLUSIONS: ReadonlyArray<DoctorExitExclusion> = [
       "writing a guessed one could join the records to the wrong store",
   },
   {
+    code: "store-unreadable",
+    reason:
+      "the vault has no Brain/ folder and its brain store has not arrived in full or cannot be " +
+      "read; the cause is named in the finding, and no command brings the missing files: sync or " +
+      "a backup does",
+  },
+  {
     code: "store-digest-divergent",
     reason:
       "two machines folded identical records into different state, which is a defect in the " +

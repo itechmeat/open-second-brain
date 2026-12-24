@@ -11253,7 +11253,7 @@ function storeOnlyMode(context = {}, options = {}) {
 function isStoreOnly(context = {}, options = {}) {
   return storeOnlyMode(context, options).storeOnly;
 }
-var SWITCH_MARKER_FILE = "store-only.json", readSwitchRecords = (store, deviceId) => isDeviceSwitched(store, deviceId), StoreOnlyUndeterminedError, ABSENT_STAMP = "\x00absent", markerRead = null, seenSwitched;
+var SWITCH_MARKER_FILE = "store-only.json", readSwitchRecords = (store, deviceId) => isDeviceSwitched(store, deviceId), StoreOnlyUndeterminedError, ABSENT_STAMP = "\x00absent", markerRead = null, seenSwitched, RESTORE_SETTINGS_FIRST;
 var init_store_only = __esm(() => {
   init_fs();
   init_config();
@@ -11275,6 +11275,7 @@ var init_store_only = __esm(() => {
     }
   };
   seenSwitched = new Map;
+  RESTORE_SETTINGS_FIRST = "if this machine keeps its memory in files and the file was lost, restore it from sync or a " + "backup. Otherwise:";
 });
 
 // src/core/state/layout.ts

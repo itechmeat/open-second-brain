@@ -1,6 +1,6 @@
 --- a/src/core/store-migration/migrate.ts
 +++ b/src/core/store-migration/migrate.ts
-@@ -1022,7 +1022,7 @@
+@@ -1143,7 +1143,7 @@
        ),
        sync_copies_archive: syncArchive?.dir ?? null,
      };

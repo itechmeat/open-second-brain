@@ -85,7 +85,7 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
       const init = await o2b("brain", "init", ...extra);
       expect(init.returncode).toBe(1);
       expect(init.stderr).toContain(`lives in the brain store at ${env.storeRoot}`);
-      expect(init.stderr).toContain(`\`${connectStoreCommand(env.vault)}\``);
+      expect(init.stderr).toContain("Run `o2b init --vault` with the path of this vault");
     }
     expect(treeSnapshot(env.parent)).toEqual(before);
     expect(await findsRule("tea")).toBe(true);
@@ -137,7 +137,43 @@ describe("o2b brain init on a vault without Brain/ whose store holds records", (
       "holds records and no store.json yet",
     );
     expect(hasTree()).toBe(false);
+    // Neither do the two that need a brain in the vault.
+    const guard = ["brain", "protect", "--target", "claudecode", "--apply", "--yes"];
+    const guarded = await o2b(...guard);
+    expect(guarded.returncode).not.toBe(0);
+    expect(guarded.stderr).toContain("run `o2b init --vault <path>` first");
+    const server = new MCPServer(
+      { vault: env.vault, configPath: env.configPath },
+      { reach: "local" },
+    );
+    const status = await server.handleRequest({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "resources/read",
+      params: { uri: "o2b://status" },
+    });
+    expect(JSON.stringify(status)).toContain("Run `o2b init --vault <path>` first");
+    // The doctor it names says the same, and does not send back to it.
+    const doctor = (await o2b("brain", "doctor")).stdout;
+    expect(doctor).toContain("store-unreadable");
+    expect(doctor).toContain("holds records and no store.json yet; let sync finish");
+    expect(doctor).not.toContain("o2b brain init");
   });
+});
+
+test("another machine's switch is enough: its next rule is found here", async () => {
+  switchDevice(env.storeRoot, "dev-b");
+  const doctor = (await o2b("brain", "doctor")).stdout;
+  expect(doctor).toContain("next: o2b init --vault <path>");
+  expect(doctor).not.toContain("o2b brain init");
+
+  const init = await o2b("brain", "init");
+
+  expect(init.returncode).toBe(1);
+  expect(init.stderr).toContain(`lives in the brain store at ${env.storeRoot}`);
+  expect(hasTree()).toBe(false);
+  await recordRule("tea");
+  expect(await findsRule("tea")).toBe(true);
 });
 
 describe("o2b brain init makes its tree as before", () => {
@@ -148,10 +184,12 @@ describe("o2b brain init makes its tree as before", () => {
     expect(mode()).toBe("legacy");
   });
 
-  test("beside a store with nothing but its set-up", () => {
-    process.env["O2B_DEVICE_ID"] = "dev-b";
-    switchDevice(env.storeRoot, "dev-b");
-    process.env["O2B_DEVICE_ID"] = "dev-a";
+  test("beside a store with nothing but its set-up, which the doctor names", async () => {
+    const doctor = (await o2b("brain", "doctor")).stdout;
+    expect(doctor).toContain(`not connected to the brain store at ${env.storeRoot}`);
+    expect(doctor).toContain("next: o2b init --vault <path>");
+    expect(doctor).not.toContain("o2b brain init");
+
     bootstrapBrain(env.vault, { configPath: env.configPath });
     expect(mode()).toBe("legacy");
   });
@@ -187,7 +225,7 @@ describe("what the diagnostics advise", () => {
       said.push(stdout + stderr);
     }
     expect(said[0]).toContain("store-not-connected");
-    expect(said[0]).toContain(`\`${connectStoreCommand(env.vault)}\``);
+    expect(said[0]).toContain(connectStoreCommand(env.vault));
     expect(said[0]).toContain("next: o2b init --vault <path>");
     expect(said[1]).toContain("run `o2b init --vault <path>`");
 
@@ -221,6 +259,36 @@ describe("what the diagnostics advise", () => {
     expect(upgrade).toContain("Brain/_brain.yaml is missing");
     expect(upgrade).not.toContain("runs the migration in the background");
   });
+});
+
+test("a lost settings file is restored first, and upgrade says a whole sentence", async () => {
+  await recordRule("tea");
+  mkdirSync(join(env.vault, "Brain"));
+  bootstrapBrain(env.vault, { configPath: env.configPath });
+  await recordRule("milk");
+  rmSync(join(env.vault, "Brain", "_brain.yaml"));
+
+  for (const verb of ["doctor", "watchdog", "status"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one command at a time
+    const { stdout } = await o2b("brain", verb);
+    const restore = stdout.indexOf("restore it from sync or a backup");
+    expect(restore).toBeGreaterThan(-1);
+    expect(stdout.indexOf("run `o2b brain migrate-store`")).toBeGreaterThan(restore);
+  }
+  expect((await o2b("brain", "upgrade", "--dry-run")).stdout).toContain(
+    "the next start does nothing: Brain/_brain.yaml is missing",
+  );
+});
+
+test("the connect command names the shell where the two Windows shells differ", () => {
+  expect(connectStoreCommand("C:\\My Vault", "win32")).toBe('`o2b init --vault "C:\\My Vault"`');
+  expect(connectStoreCommand("C:\\a$b", "win32")).toBe(
+    "`o2b init --vault 'C:\\a$b'` in PowerShell, `o2b init --vault \"C:\\a$b\"` in cmd.exe",
+  );
+  expect(connectStoreCommand("C:\\50%", "win32")).toBe(
+    "`o2b init --vault 'C:\\50%'` in PowerShell",
+  );
+  expect(connectStoreCommand("/a b", "linux")).toBe("`o2b init --vault '/a b'`");
 });
 
 describe("a machine that a Brain/ folder already turned away from its store", () => {
@@ -259,7 +327,9 @@ test("migrate-store on a vault without Brain/ leaves the next machine its record
   const migrated = await o2b("brain", "migrate-store");
 
   expect(migrated.returncode).toBe(0);
-  expect(migrated.stdout).toContain("now uses the brain store; the vault has no Brain/ folder");
+  expect(migrated.stdout).toContain(
+    "now uses the brain store; the vault had nothing in Brain/ to migrate",
+  );
   expect(mode()).toBe("device-switched");
   expect(hasTree()).toBe(false);
   expect(await findsRule("tea")).toBe(true);

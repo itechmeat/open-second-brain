@@ -28,8 +28,8 @@ export const EXIT_SIGNALS: ReadonlyArray<DiagnosticSignal> = [
     autoRepairable: false,
   },
   {
-    // No Brain layer either, but the store of the vault holds records:
-    // `o2b brain init` would hide them, and refuses.
+    // No Brain layer either, but a store beside it. With records or another
+    // machine's switch in it `o2b brain init` would hide them, and refuses.
     code: "store-not-connected",
     issueClass: "this machine is not connected to the vault's brain store",
     nextCommand: "o2b init --vault <path>",

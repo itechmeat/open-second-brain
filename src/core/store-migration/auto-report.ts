@@ -270,7 +270,7 @@ function withoutSettingsFile(r: AutoMigrationReport): AutoMigrationReport {
     ...(r.state === AUTO_MIGRATION_STATE.pending
       ? {}
       : { message: `${r.message}; no start does any of it while ${missing}` }),
-    nextStart: `nothing: ${missing}, and no start works on a vault without it; run the migration by hand`,
+    nextStart: `does nothing: ${missing}, and no start works on a vault without it; run the migration by hand`,
   });
 }
 

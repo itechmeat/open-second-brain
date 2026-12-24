@@ -91,10 +91,6 @@
       "until": "core/store-engine claims this file and the import uses its door"
     },
     {
-      "imports": "core/shell-quote.ts",
-      "until": "core/text claims this file and the import uses its door"
-    },
-    {
       "imports": "core/short-name.ts",
       "until": "core/paths claims this file and the import uses its door"
     },

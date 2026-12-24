@@ -655,7 +655,7 @@ because it is a report and generates nothing.
 ## Brain (observing memory)
 
 ````text
-o2b brain init                Bootstrap Brain/{inbox,preferences,retired,log,.snapshots}/ + _brain.yaml + _BRAIN.md; --starter drops the bundled example set; refuses (exit 1) where the vault has no Brain/ and its store holds records or cannot be read, and names `o2b init --vault`
+o2b brain init                Bootstrap Brain/{inbox,preferences,retired,log,.snapshots}/ + _brain.yaml + _BRAIN.md; --starter drops the bundled example set; refuses (exit 1) where the vault has no Brain/ and its store holds records, is used by another machine or cannot be read, and names `o2b init --vault` or the reason
 o2b brain feedback            Record one taste signal (--topic, --signal, --principle, --scope, ...); --scope is optional and falls back to feedback.default_scope from _brain.yaml when set; --about person|project|environment (with --facet identity|tone|working-style|personal-project for a person, --project <name> for a project) says whom the rule is about, without it the rule is unclassified; a person rule that names a project the store knows or holds a path, link, branch, command line, version or file name is refused (exit 1) and counted as a strike against the agent
 o2b brain rules               unclassified [--limit <n>] [--after <id>] | classify <pref-id>... --about <subject> [--facet <f>] [--project <name>] | check [--dry-run] [--json] - whom the confirmed rules are about: `unclassified` lists the rules with no subject, `classify` sets the subject of up to 100 rules as the owner (human authority, wins over an agent's, never checked; the pulse gate denies it to an agent's shell), `check` holds back from about-me.md the person rules an agent classified that name a project the store knows or hold machine text and counts a strike for each (the nightly pass runs it too). Nothing is deleted or retired. MCP: `brain_rules`
 o2b brain repair              status [--json] | run [--dry-run] [--rule <id>] [--json] | undo (--run <id> | --rule <id>) [--target <target>] [--dry-run] [--json] | withdraw <rule> [--json] - the content repairs: `status` lists the repair rules with what each declares, the kill switch (`repairs.off`, `O2B_REPAIRS_OFF`), the back-offs and the last runs; `run` runs them now in the foreground (a session start runs them by itself in a detached worker, `run --worker`), and `--dry-run` writes no byte and names every target a run would change; `undo` is the owner's: what the named repairs wrote no longer counts and their targets are exempt from the rule from then on, also for the same repair another machine made (the pulse gate denies it to an agent's shell); `withdraw` is the owner's too: it ends the store requirement of a rule, which no release publishes again (the pulse gate denies it to an agent's shell), and `status` lists the requirements in force, the withdrawn ones and any requirement record ignored. A repair never deletes.
@@ -1932,8 +1932,9 @@ vault identity marker. These render as `[UNSURE]` lines and appear in
 with no `Brain/` layer is now reported as a named `brain-root-absent`
 warning instead of `clean`, which means `o2b brain doctor --strict`
 exits 2 on an un-initialized vault where it previously exited 0. Where
-the brain store of such a vault holds records, the warning is
-`store-not-connected` and names `o2b init --vault`.
+there is a brain store beside such a vault, the warning is
+`store-not-connected` and names `o2b init --vault`; where that store has not
+arrived in full or cannot be read, it is `store-unreadable` with the reason.
 
 ### Write binding (since v1.43.0)
 

@@ -64,7 +64,6 @@ import {
 } from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
 import { storeOnlyMode, unconnectedStoreRoot } from "../store/store-only.ts";
-import { connectStoreCommand } from "../shell-quote.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
@@ -463,8 +462,8 @@ function refuseTreeBesideStore(vault: string, configPath: string): void {
   if (root === null) return;
   throw new Error(
     `the brain of ${vault} lives in the brain store at ${root}, and a ${BRAIN_ROOT_REL}/ folder ` +
-      "would hide its records from this machine; nothing was created. Run " +
-      `\`${connectStoreCommand(vault)}\` to connect this machine to the store`,
+      "would hide its records from this machine; nothing was created. Run `o2b init --vault` with " +
+      "the path of this vault to connect this machine to the store",
   );
 }
 

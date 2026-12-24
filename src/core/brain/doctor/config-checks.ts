@@ -20,7 +20,11 @@ import { join } from "node:path";
 
 import { brainConfigPath } from "../paths.ts";
 import type { DoctorCheck } from "./check.ts";
-import { describeStoreSetAside, storeSetAside } from "../../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  RESTORE_SETTINGS_FIRST,
+  storeSetAside,
+} from "../../store/store-only.ts";
 import { sweptFailureReason } from "../../integrity/index.ts";
 import type { DoctorIssue } from "../types.ts";
 
@@ -48,7 +52,7 @@ export const configCheck: DoctorCheck = {
         severity: "error",
         code: STORE_SET_ASIDE_CODE,
         path: aside,
-        message: `_brain.yaml is missing, and ${describeStoreSetAside(aside)}`,
+        message: `_brain.yaml is missing; ${RESTORE_SETTINGS_FIRST} ${describeStoreSetAside(aside)}`,
       });
       return;
     }

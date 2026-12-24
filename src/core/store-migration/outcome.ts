@@ -8,8 +8,8 @@
  *    switch also brings its operator settings, and is bound to the store
  *    once nothing of it was left behind. A rollback that began and did not
  *    clear the switch ends here, as the migration ends one.
- *    A vault with no `Brain/` folder has nothing to migrate: this machine
- *    is switched without a run and takes this way too (`connected`).
+ *    A vault with no `Brain/` folder, or nothing to migrate in it: this
+ *    machine is switched without a run and takes this way too (`connected`).
  *  - `first` / `later`: the migration (`migrate.ts`); a later machine
  *    first waits for the first machine's cut.
  *  - `waiting`: a later machine whose store does not hold that cut yet.
@@ -33,7 +33,7 @@ import {
   MigrationSwitchedError,
   MigrationWaitingError,
   runMigration,
-  switchWithoutTree,
+  switchWithoutRun,
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
@@ -93,7 +93,7 @@ export type MigrateStoreOutcome =
       readonly mode: "transition";
       readonly ok: boolean;
       readonly device: string;
-      /** This run switched the machine: the vault had no `Brain/` to migrate. */
+      /** This run switched the machine: the vault had nothing to migrate. */
       readonly connected?: true;
     } & TransitionResult &
       TransitionSettings)
@@ -110,12 +110,12 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
   requireMigrationSite(options.at, "the store migration");
   const store = openMigrationStore(vault, options.at);
   const agent = options.agent ?? options.at.agent();
-  // A vault with no `Brain/` has nothing to migrate: this machine is only
-  // connected to the store, and the transition below reports the rest.
+  // With nothing to migrate this machine is only connected to the store, and
+  // the transition below reports the rest.
   const connected =
     options.automatic !== true &&
     !deviceSwitchedHere(store, store.device) &&
-    switchWithoutTree(vault, options, store, agent, host);
+    switchWithoutRun(vault, options, store, agent, host);
   if (connected || deviceSwitchedHere(store, store.device)) {
     // The transition below is the operator's: the automatic worker that
     // finds the device switched under it (another vault's migration ran

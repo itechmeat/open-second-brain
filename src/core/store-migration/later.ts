@@ -40,6 +40,8 @@ export interface CutWait {
   readonly marker?: boolean;
   /** Set with `marker` when the vault has no `Brain/`: `o2b init --vault` connects this machine. */
   readonly noTree?: boolean;
+  /** Set with `marker` when the marker left its vault with the legacy tree: sync does not bring it. */
+  readonly markerLeft?: boolean;
   /** Per device whose record's cut is not held in full, how many of its entries are missing. */
   readonly missingByDevice?: ReadonlyMap<string, number>;
 }

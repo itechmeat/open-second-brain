@@ -172,6 +172,12 @@ export interface WriteVaultIdentityOptions {
    * marker leads to (`init-store.ts`). Absent: a random id.
    */
   readonly seed?: string | null;
+  /**
+   * The id this vault is known by, when its marker left with the tree
+   * another machine moved out (`store-migration/migrate.ts`). It comes
+   * before {@link seed}.
+   */
+  readonly id?: string | null;
 }
 
 /** The vault id a marker minted from `seed` carries (same form as a random one). */
@@ -206,9 +212,10 @@ export function writeVaultIdentity(
   const identity: VaultIdentity = Object.freeze({
     schema_version: VAULT_IDENTITY_SCHEMA_VERSION,
     vault_id:
-      opts.seed === undefined || opts.seed === null
+      opts.id ??
+      (opts.seed === undefined || opts.seed === null
         ? randomBytes(VAULT_ID_BYTES).toString("hex")
-        : vaultIdFromSeed(opts.seed),
+        : vaultIdFromSeed(opts.seed)),
     created_at: (opts.now ?? new Date()).toISOString(),
   });
   const path = vaultIdentityPath(vault);

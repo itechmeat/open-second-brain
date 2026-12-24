@@ -252,12 +252,14 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
         [
           `Device ${outcome.device} waits for the vault identity marker the first migration ` +
             `(${wait.firstMachines.join(", ")}) gave this vault; nothing was written.`,
-          "Run the migration again once sync delivers it. " +
+          (wait.markerLeft === true
+            ? "The marker left that vault with its legacy tree, so sync does not bring it. "
+            : "Run the migration again once sync delivers it. ") +
             (wait.noTree === true
               ? `This vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, connect ` +
                 "this machine with `o2b init --vault` instead."
               : "If this vault is not the one those devices migrated, give it its own marker " +
-                "with `o2b brain init` first."),
+                "with `o2b brain init` and run the migration again."),
         ].join("\n") + "\n"
       );
     }
@@ -275,8 +277,7 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
   }
   const lines = [
     outcome.connected === true
-      ? `Device ${outcome.device} now uses the brain store; the vault has no ${BRAIN_ROOT_REL}/ folder, so ` +
-        "there was nothing to migrate."
+      ? `Device ${outcome.device} now uses the brain store; the vault had nothing in ${BRAIN_ROOT_REL}/ to migrate.`
       : `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
     `imported: ${outcome.imported} item(s) in ${outcome.passes} pass(es)`,
     `devices still on the legacy layout: ${

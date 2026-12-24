@@ -1,0 +1,223 @@
+/**
+ * A later machine of a vault whose legacy tree has left it: the first
+ * machine migrated and moved `Brain/` out (`migration-done`, then
+ * `legacy-tree-removed`), so the identity marker the migration gave the
+ * vault never comes by sync. The operator's `migrate-store` connects such a
+ * machine; a tree that is still on its way keeps it waiting.
+ */
+import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+
+import { readVaultIdentity } from "../../../src/core/brain/vault-identity.ts";
+import { storeOnlyMode } from "../../../src/core/store/store-only.ts";
+import { STORE_ROOT_ENV } from "../../../src/core/store/constants.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../helpers/cli-timeout.ts";
+import { AUTO_MIGRATION_OUTCOME, runAutoStoreMigration } from "./fixtures/auto-worker.ts";
+import { defaultConfigPath } from "../../../src/core/config.ts";
+import { migrateStore, removeLegacy } from "./fixtures/outcome.ts";
+import { makeVaultFleet, type VaultFleet, type VaultMachine } from "./fixtures/vault-fleet.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const FAST = { settleMs: 0 } as const;
+/** A legacy log row only dev-b wrote. */
+const OWN_LOG = "Brain/log/2026-11-18.dev-b.jsonl";
+const OWN_ROW = JSON.stringify({
+  ts: "2026-11-18T09:00:00Z",
+  kind: "note",
+  payload: { text: "written on dev-b" },
+  prev: null,
+  h: "0".repeat(64),
+});
+
+let fleet: VaultFleet;
+let a: VaultMachine;
+let b: VaultMachine;
+/** The vault's id, and the tree as it was before it left. */
+let vaultId: string;
+let oldTree: string;
+
+beforeEach(async () => {
+  fleet = makeVaultFleet(["dev-a", "dev-b"]);
+  a = fleet.machine("dev-a");
+  b = fleet.machine("dev-b");
+  // dev-b received the vault after the tree had left it, and ran no old release.
+  for (const name of ["Brain", ".open-second-brain"]) {
+    rmSync(join(b.vault, name), { recursive: true, force: true });
+  }
+  a.use();
+  const migrated = await runAutoStoreMigration(a.vault, {
+    ...FAST,
+    configPath: defaultConfigPath(),
+  });
+  expect(migrated.outcome).toBe(AUTO_MIGRATION_OUTCOME.applied);
+  vaultId = readVaultIdentity(a.vault)!.vault_id;
+  oldTree = join(fleet.parent, "old-tree");
+  cpSync(join(a.vault, "Brain"), oldTree, { recursive: true });
+});
+afterEach(() => fleet.cleanup());
+
+function treeLeaves(): void {
+  a.use();
+  const removed = removeLegacy(a.vault, { force: true });
+  if (!removed.removed) throw new Error(`not removed: ${removed.reason}`);
+}
+
+/** dev-b with the store as sync delivers it, and `Brain/` as `fill` makes it. */
+function arrive(fill: (brain: string) => void): void {
+  fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+  b.use();
+  mkdirSync(join(b.vault, "Brain"), { recursive: true });
+  fill(join(b.vault, "Brain"));
+  expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+}
+
+/** The legacy items the store holds, each as often as it was imported. */
+const importedItems = (m: VaultMachine): string[] =>
+  m
+    .records()
+    .flatMap((r) => {
+      const mark = r.body["migrated"] as { readonly key: string } | undefined;
+      return mark === undefined || r.body["event_type"] === "snapshot" ? [] : [mark.key];
+    })
+    .toSorted();
+
+const index = (brain: string) =>
+  writeFileSync(join(brain, "_INDEX.md"), "---\ntitle: Index\ntype: index\n---\n\n# Vault Index\n");
+
+describe("a later machine after the tree left the vault", () => {
+  test.each([
+    ["an empty Brain/", () => {}],
+    ["a Brain/ with only the index page", index],
+  ] as const)("%s: migrate-store connects it and adds no file", (_label, fill) => {
+    treeLeaves();
+    arrive(fill);
+    const vaultsOf = (kind: string) =>
+      b
+        .records()
+        .filter((r) => r.kind === kind)
+        .map((r) => r.body["vault_id"]);
+    expect(vaultsOf("migration-done")).toEqual([vaultId]);
+    expect(vaultsOf("legacy-tree-removed")).toEqual([vaultId]);
+    const [files, known] = [readdirSync(join(b.vault, "Brain")), importedItems(b)];
+
+    const outcome = migrateStore(b.vault, FAST);
+
+    expect(outcome.ok).toBe(true);
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("device-switched");
+    expect(readdirSync(join(b.vault, "Brain"))).toEqual(files);
+    expect(importedItems(b)).toEqual(known);
+  });
+
+  test("what it wrote to files meanwhile is imported, under the id the vault had", () => {
+    treeLeaves();
+    arrive((brain) => {
+      mkdirSync(join(brain, "log"));
+      writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+    });
+
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+
+    expect(readVaultIdentity(b.vault)!.vault_id).toBe(vaultId);
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("device-switched");
+    expect(JSON.stringify(b.records())).toContain("written on dev-b");
+  });
+
+  test("an old copy of the tree, without its marker, is not imported a second time", () => {
+    treeLeaves();
+    arrive((brain) => {
+      cpSync(oldTree, brain, { recursive: true });
+      rmSync(join(brain, "vault-id.json"));
+    });
+    const before = importedItems(b);
+    expect(before.length).toBeGreaterThan(0);
+
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+
+    expect(importedItems(b)).toEqual(before);
+  });
+
+  test("a tree that has not left keeps it waiting for the marker", () => {
+    arrive(index);
+    const waiting = migrateStore(b.vault, FAST);
+    if (waiting.mode !== "waiting") throw new Error(`unexpected ${waiting.mode}`);
+    expect(waiting.wait.marker).toBe(true);
+    expect(waiting.wait.markerLeft).toBeUndefined();
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+  });
+
+  test("a store that has not arrived in full keeps it waiting for the rest", () => {
+    treeLeaves();
+    // The records dev-a imported are still on their way; its settings are here.
+    fleet.syncVault("dev-a", "dev-b", {
+      skip: (rel) => rel.startsWith("Brain/") || /\/(log|events)\/.*\.jsonl$/u.test(rel),
+    });
+    b.use();
+    mkdirSync(join(b.vault, "Brain"), { recursive: true });
+
+    const waiting = migrateStore(b.vault, FAST);
+
+    if (waiting.mode !== "waiting") throw new Error(`unexpected ${waiting.mode}`);
+    expect(waiting.wait.missing.length).toBeGreaterThan(0);
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+  });
+
+  test("a store outside the vault may serve another vault: its files keep waiting", () => {
+    treeLeaves();
+    const outside = join(fleet.parent, "outside-store");
+    cpSync(a.root(), outside, { recursive: true });
+    b.use();
+    process.env[STORE_ROOT_ENV] = outside;
+    mkdirSync(join(b.vault, "Brain", "log"), { recursive: true });
+    writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+
+    const waiting = migrateStore(b.vault, FAST);
+
+    if (waiting.mode !== "waiting") throw new Error(`unexpected ${waiting.mode}`);
+    expect(waiting.wait.markerLeft).toBe(true);
+    expect(existsSync(join(b.vault, "Brain", "vault-id.json"))).toBe(false);
+  });
+
+  test("the automatic migration still waits", async () => {
+    treeLeaves();
+    arrive((brain) => {
+      writeFileSync(join(brain, "_brain.yaml"), "schema_version: 1\n");
+      mkdirSync(join(brain, "log"));
+      writeFileSync(join(b.vault, ...OWN_LOG.split("/")), `${OWN_ROW}\n`);
+    });
+    const report = await runAutoStoreMigration(b.vault, {
+      ...FAST,
+      configPath: defaultConfigPath(),
+    });
+    expect(report.outcome).toBe(AUTO_MIGRATION_OUTCOME.waiting);
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("legacy");
+  });
+});
+
+test.skipIf(process.platform === "win32")(
+  "a Brain link whose target is not there is refused, and nothing is switched",
+  () => {
+    treeLeaves();
+    fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel.startsWith("Brain/") });
+    b.use();
+    symlinkSync(join(fleet.parent, "not-mounted"), join(b.vault, "Brain"));
+
+    expect(() => migrateStore(b.vault, FAST)).toThrow("is a link whose target is not there");
+
+    expect(storeOnlyMode({ vault: b.vault }, { persistSwitch: false }).reason).toBe(
+      "no-legacy-tree",
+    );
+    rmSync(join(b.vault, "Brain"));
+    expect(migrateStore(b.vault, FAST).ok).toBe(true);
+    expect(storeOnlyMode({ vault: b.vault }).reason).toBe("device-switched");
+  },
+);
