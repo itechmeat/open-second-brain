@@ -46,7 +46,6 @@ const OPENER_TYPES = [
 const RECORDED: Readonly<Record<string, Readonly<Record<string, ReadonlyArray<string>>>>> = {
   // recorded:start
   table: {
-    "hooks/lib/agent-context-blocks.ts": ["constants.ts"],
     "hooks/lib/messages.ts": ["notice-rule.ts"],
     "hooks/lib/pulse-ask-check.ts": [
       "ask-verdict.ts",

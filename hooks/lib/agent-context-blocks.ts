@@ -44,7 +44,6 @@ import {
 import { budgetCutLine } from "../../src/core/delivery/agent-context/budget-line.ts";
 import { buildPinnedBlock } from "../../src/core/delivery/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
-import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
 import {
   pulseViewOperations,
@@ -360,7 +359,10 @@ export async function buildPulseBlock(options: {
   readonly measure?: (text: string) => number;
 }): Promise<string> {
   try {
-    const { pulseSessionBlock } = await openPulse().block();
+    const { pulseSessionBlock, PULSE_HOOK_LOCK_BUDGET_MS } = await openPulse().groups(
+      "block",
+      "board",
+    );
     return pulseSessionBlock({
       ...options,
       view: await pulseViewOperations(),
