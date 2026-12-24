@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { readDeviceId } from "../../src/core/config.ts";
 import { openNotes } from "../../src/core/brain/notes/index.ts";
@@ -268,13 +268,13 @@ describe("promise 3: nothing that waits for approval reaches a note before it is
     expect(listed(p)).toEqual([]);
   });
 
-  test("a staged target path survives the queue", () => {
+  test("a staged target path survives the queue", async () => {
     const p = place();
     const segment = fc
       .string({ minLength: 1, maxLength: 12, unit: "grapheme" })
       .filter((s) => !/[/\\\u0000-\u001f]/.test(s) && s.trim() === s && !/^\.+$/.test(s))
       .filter((s) => encodeURIComponent(s).length <= 60);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.uniqueArray(segment, { minLength: 1, maxLength: 3 }), (parts) => {
         const target = `Notes/${parts.join("/")}.md`;
         if (listed(p).some((e) => e.publishTarget === target)) return;

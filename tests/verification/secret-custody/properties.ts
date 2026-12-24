@@ -10,7 +10,7 @@
  * as the model's definition reads its observation, and each counted
  * situation must be reached by at least ten histories.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import { ConformanceSession, VECTORS, type Obs } from "./conformance.ts";
 import { MAX_STEPS, type ScheduledStep } from "./schedules.ts";
@@ -263,7 +263,8 @@ export function counterProblems(
 export async function runProperty(invariant: Invariant): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const [index, template] of TEMPLATES[invariant].entries()) {
-    const histories = fc.sample(historyArb(template), {
+    // oxlint-disable-next-line no-await-in-loop -- samples are drawn one at a time.
+    const histories = await fc.sample(historyArb(template), {
       seed: PROPERTY_SEED + index,
       numRuns: HISTORIES_PER_TEMPLATE,
     });
