@@ -20,7 +20,7 @@ import {
   detectDecisionSignals,
   mineCommitDecisions,
 } from "../../../../src/core/project-history/git/decisions.ts";
-import { appendGitRecords } from "../../../../src/core/project-history/git/store.ts";
+import { appendGitRecords, gitDigestPath } from "../../../../src/core/project-history/git/store.ts";
 import type { GitCommitRecord } from "../../../../src/core/project-history/git/store.ts";
 import {
   capitalised,
@@ -127,6 +127,22 @@ test("re-runs never duplicate and never clobber operator-edited candidates", () 
   expect(second.skippedExisting).toBe(1);
   expect(readFileSync(note, "utf8")).toContain("Operator: accepted, see ADR-7.");
 });
+
+for (const [head, mark] of [
+  ["visibility: private", true],
+  ["access: confidential", true],
+  ['"visibility": private', true],
+  ["title: Digest", false],
+] as const) {
+  test(`the drafts of a repository whose digest has ${head} are ${mark ? "private" : "open"}`, () => {
+    appendGitRecords(vault, KEY, [commit("a".repeat(40), "feat!: drop legacy index format")]);
+    writeFileSync(gitDigestPath(vault, KEY), `---\n${head}\n---\ndigest\n`);
+    const { notes } = mineCommitDecisions(vault, KEY);
+    const draft = readFileSync(notes[0]!, "utf8");
+    expect(draft).toContain("drop legacy index format");
+    expect(draft.includes("\nvisibility: private\n")).toBe(mark);
+  });
+}
 
 test("empty history is a clean no-op", () => {
   const res = mineCommitDecisions(vault, KEY);

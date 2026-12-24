@@ -257,8 +257,9 @@ function headAfterPreamble(text: string): string[] {
 /**
  * A value the reader takes for plain words, and that may still reserve the
  * page: it is a structure of YAML, it is a visibility that names the reserved
- * token among other words, or it is a marker made of denying words alone. A
- * marker that merely contains such a word is a different claim, as it is for
+ * token among other words, or it is a marker that denies: a list of which one
+ * item does, or a value made of denying words alone. A marker that merely
+ * contains such a word is a different claim, as it is for
  * {@link hasPrivacyDenyMarker}.
  */
 function unclearValue(key: string, value: string): boolean {
@@ -267,9 +268,9 @@ function unclearValue(key: string, value: string): boolean {
     .split(BETWEEN_WORDS_RE)
     .filter((word) => word !== "")
     .map(normToken);
-  return key === "visibility"
-    ? words.includes(REMOTE_DENY_VISIBILITY_TOKEN)
-    : words.length > 0 && words.every((word) => PRIVACY_DENY_MARKER_VALUES.includes(word));
+  if (key === "visibility") return words.includes(REMOTE_DENY_VISIBILITY_TOKEN);
+  const denies = (word: string): boolean => PRIVACY_DENY_MARKER_VALUES.includes(word);
+  return value.startsWith("[") ? words.some(denies) : words.length > 0 && words.every(denies);
 }
 
 /**

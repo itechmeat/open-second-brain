@@ -1214,7 +1214,7 @@ export function acceptSkillProposal(
       throw new Error(`pending skill proposal not found: ${slug}`);
     }
 
-    const [fm, body] = parseLanePage(vault, pendingPath);
+    const [fm, body] = readLanePageToReplace(vault, pendingPath);
     if (fm["kind"] !== "brain-skill-proposal") {
       throw new Error(`invalid skill proposal file: ${pendingPath}`);
     }

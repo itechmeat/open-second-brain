@@ -1442,6 +1442,8 @@ o2b brain authored-at-backfill  [--apply] - stamp authored_at on pre-1.33.0 sess
 o2b brain session-grep        gains --since <time> and --before <time> bounds on turn time
 ```
 
+The successor you name is written as you name it: `--superseded-by` of `lifecycle tombstone` and `signal retire`, `--successor` of `lifecycle correct` and the pages of `lifecycle supersede` go into the other page without a question about their visibility. An open page that names a private successor shows its id to every reader of that page; leave the successor out, or mark the page `visibility: private`.
+
 Supersession is now consumer-aware: context packs inject only the tip of a supersedes chain under budget (an explicit historical flag keeps the whole chain), recall annotates superseded hits with their replacement, and the dream pass accelerates decay of low-recall superseded ancestors (`chain-decay` events). Decisions carry an optional commitment tier (`exploring | leaning | decided | locked`, also valid on preferences and theses) that renders in injected text in place of the raw confidence float when set. Every decision mutation and lifecycle transition appends an accountable `decision_change.v1` receipt (before, after, evidence, confidence delta, actor, reason code) with durable idempotency keys. Search results expose `authored_at` when the source turn carried an instant, and exact hybrid-score ties order newer-first.
 
 ### Source pipeline integrity and operator tooling (since v1.34.0)
@@ -3321,8 +3323,8 @@ stay here and are found by their words, not by their meaning:
   pledge, a distillation, the summary of an ingested source;
 - the logs, the compiled digests, the lists the product writes over the vault
   (the page index, the bridge and hallway proposals, the clusters, the
-  forecasts, the reports of the nightly pass) and the records of the brain
-  store;
+  forecasts, the triggers, the reports of the nightly pass) and the records of
+  the brain store;
 - the text inside `<private>...</private>` on a page that is otherwise sent.
 
 Other `visibility:` words, such as `team`, and an `owner:` do not make a
@@ -3339,6 +3341,9 @@ What this rule cannot do:
   no frontmatter has is plain text of the page. `o2b search status` counts
   the pages that stay out; write `visibility: private` in a frontmatter block
   at the top of the file to be sure of a page.
+- It decides what is sent. A remote reader is kept from a page by a mark that
+  can be read, so a page whose visibility cannot be told needs a plain
+  `visibility: private` to be closed to such a reader as well.
 - It does not know text that was copied by hand, or that an agent wrote in
   its own words into another page. Mark that page as well.
 - A distillation or a summary whose source is an address, a file outside the

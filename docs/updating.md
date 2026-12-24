@@ -61,7 +61,9 @@ of these, the logs, the page index and other lists of notes, and the records of
 the brain store are found by words from now on, not by meaning;
 vectors that exist are kept. `o2b search status` prints how many pages stay
 out. Text that earlier releases sent cannot be called back: ask the provider
-about deletion. A provider on this machine works as before. Details:
+about deletion. A provider on this machine works as before,
+unless a proxy is set for it: then name its host in `NO_PROXY`. The same holds
+for a decision model on this machine and private records. Details:
 [Private text and embeddings](cli-reference.md#private-text-and-embeddings).
 
 **Signals from private notes.** In a brain that still keeps its memory as files
@@ -70,6 +72,24 @@ Signals, rules and skill drafts that an earlier release made of such markers
 stay as they are. If you put markers into private notes, look through
 `Brain/inbox/`, `Brain/processed/` and `Brain/preferences/`, and add
 `visibility: private` where the text came from one.
+
+**Private names on open pages.** In the same kind of brain, earlier releases
+could write the name of a private page, or words of it, on an open one. What
+changes by itself and what is left to you:
+
+- `Brain/preferences/`: the lines under "Recent applications" and "Recent
+  violations" that name a private note go at the next nightly pass. A note that
+  was deleted since cannot be judged any more; look for such a line yourself.
+- `Brain/retired/`: a page that is there is not written again. Where an open
+  rule was merged into a private one, remove the `superseded_by` field and the
+  line that starts with "Superseded by", or add `visibility: private`.
+- `Brain/triggers/`: nothing to do. The folder is closed to remote readers and
+  is not sent anywhere; `brain_trigger` still answers.
+- `Brain/decisions/candidates/` and `Brain/projects/arch/`: drafts and lists of
+  decisions made while the digest of the repository was private stay open. Add
+  `visibility: private` to them. New drafts take the mark of the digest.
+- `Brain/entities/` and `Brain/handoffs/`: add the mark where an entity took
+  over the text of a private one, or a handoff lists a private note.
 
 This release takes retired rules off the Rules page. Up to 2.6.4 a rule
 with any record in the private partition (the private history a brain

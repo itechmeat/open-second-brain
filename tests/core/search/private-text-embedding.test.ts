@@ -263,6 +263,8 @@ describe.skipIf(!sqliteVecLoadable())("a visibility that cannot be told", () => 
     ["a character that is not seen in the key", "---\nvisi\u200bbility: team\n---\nunclearmark\n"],
     ["a marker as an item of a list", "---\n- access: private\n---\nunclearmark\n"],
     ["a list under an item", "---\n- access:\n  - private\n---\nunclearmark\n"],
+    ["a quoted marker with a list", '---\n"access": [private, team]\n---\nunclearmark\n'],
+    ["a list in an item", "---\n- access: [team, private]\n---\nunclearmark\n"],
     ["a head under a title", "# Title\n---\naccess: secret\n---\nunclearmark\n"],
     ["marker words in one value", "---\naccess: private, secret\n---\nunclearmark\n"],
     ["a head after an empty line", "\n---\nvisibility: private\n---\nunclearmark\n"],

@@ -51,10 +51,13 @@ import { BRAIN_SNAPSHOT_REASON } from "../../brain/types.ts";
 import {
   assertLaneWrite,
   parseLanePage,
+  readLanePageToReplace,
   readLaneText,
   removeLanePage,
   writeLanePage,
 } from "../../store/lane-pages.ts";
+import { lanePagesInStore } from "../../store/lane-entry-store.ts";
+import { isPrivateFrontmatter } from "../../store/private-page.ts";
 import {
   isoSecondAt,
   remoteDenyVisibilityTokens,
@@ -539,8 +542,8 @@ export function applyEntityMerge(
         //    relation edges unioned in, edges pointing at the dropped page
         //    removed (a self-relation the registry would refuse), folded
         //    body appended.
-        const [keepMeta, keepBody] = parseLanePage(vault, keep.path);
-        const [dropMeta] = parseLanePage(vault, drop.path);
+        const [keepMeta, keepBody] = readLanePageToReplace(vault, keep.path);
+        const [dropMeta] = readLanePageToReplace(vault, drop.path);
         const nextMeta: FrontmatterMap = { ...keepMeta };
         if (plan.aliases_merged.length > 0) {
           const existing = nextMeta["aliases"];
@@ -599,15 +602,20 @@ export function applyEntityMerge(
             ? `${keepBody.trimEnd()}\n\n${FOLDED_BODY_HEADING_PREFIX} ${drop.name}\n\n${drop.body.trim()}\n`
             : keepBody;
         writeLanePage(vault, keep.path, nextMeta, foldedBody, { overwrite: true });
+        const survivorPrivate = isPrivateFrontmatter(nextMeta);
 
         // 2. Inbound relation edges: retarget the dropped id to the survivor
         //    so no `broken-entity-relation` survives the merge and no edge
         //    information is lost. A field holding BOTH sides of the pair maps
         //    onto `[[keep]]` twice, so the map dedups by normalized target -
         //    first occurrence wins, order preserved (the same union rule the
-        //    survivor's own absorbed edges follow).
+        //    survivor's own absorbed edges follow). An open page does not
+        //    learn the name of a private survivor: its edge stays as the owner
+        //    wrote it and the doctor names it, as a store-only machine leaves
+        //    the shared version of such a page.
         for (const entity of inbound) {
-          const [meta, body] = parseLanePage(vault, entity.path);
+          const [meta, body] = readLanePageToReplace(vault, entity.path);
+          if (survivorPrivate && !lanePagesInStore(vault) && !isPrivateFrontmatter(meta)) continue;
           const metaNext: FrontmatterMap = { ...meta };
           for (const [key, value] of Object.entries(metaNext)) {
             if (!relationFromFrontmatterField(key)) continue;

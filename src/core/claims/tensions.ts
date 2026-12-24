@@ -37,7 +37,7 @@ import { createHash } from "node:crypto";
 
 import { PRIVATE_REGION_PLACEHOLDER, sanitiseTextField, stripPrivateRegions } from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { HeldPageUnreadableError, keepHeldFieldsInText, parseFrontmatter } from "../vault.ts";
+import { HeldPageUnreadableError, keepHeldFieldsInText, readPageToReplace } from "../vault.ts";
 import {
   detectNoteContradictions,
   type DetectNoteContradictionsOptions,
@@ -729,7 +729,7 @@ export function detectTensionsInVault(
     let meta: FrontmatterMap;
     let body: string;
     try {
-      [meta, body] = parseFrontmatter(file.absPath);
+      [meta, body] = readPageToReplace(file.absPath);
     } catch {
       continue; // unreadable or malformed frontmatter - skip, do not count
     }

@@ -324,6 +324,28 @@ describe("brain_bridges under integrity.owner_scope_delivery: fail", () => {
     expect(asA["exists"]).toBe(true);
   });
 
+  for (const [name, stamp, answered] of [
+    ["an open list is answered to both", "", [true, true]],
+    ["a list marked private is answered to none", "visibility: private\n", [false, false]],
+    ["a list with an owner is answered to that owner", `owner: ${OWNER_A}\n`, [true, false]],
+  ] as const) {
+    test(`at remote reach ${name}`, async () => {
+      setGateFail();
+      const bridges = bridgesTool();
+      await bridges.handler(ctxFor(TRANSPORT_REACH.local, OWNER_A), { operation: "discover" });
+      const artifact = join(vault, "Brain", "proposals", "bridges.md");
+      writeFileSync(artifact, readFileSync(artifact, "utf8").replace("---\n", `---\n${stamp}`));
+      const exists: unknown[] = [];
+      for (const agent of [OWNER_A, CALLER]) {
+        const list = await bridges.handler(ctxFor(TRANSPORT_REACH.remote, agent), {
+          operation: "list",
+        });
+        exists.push((list as Record<string, unknown>)["exists"]);
+      }
+      expect(exists).toEqual([...answered]);
+    });
+  }
+
   test("list counts only the rows the caller may see when the artifact is visible", async () => {
     // The artifact page itself carries no owner stamp, so the file-level
     // check passes for both callers - the count is what would leak.

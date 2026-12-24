@@ -11,6 +11,7 @@
  */
 import { processDirsEnv } from "../../../../src/core/runtime/platform-dirs.ts";
 import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -93,6 +94,21 @@ function merge(vault: string, keep: string, drop: string): void {
   const hash = entityMergePlanHash(planEntityMerge(vault, refs));
   applyEntityMerge(vault, refs, { withDestructiveSnapshot, expectHash: hash, now: NOW });
 }
+
+test("on file memory a page reserved in a form the reader cannot take makes the merge private", () => {
+  env = makeStoreEnv("o2b-entity-merge-dual-");
+  const { vault, storeRoot } = env;
+  __clearEntityIndexCache();
+  const keep = person(vault, "Ada Lovelace", "Analytical engines.");
+  const drop = person(vault, "Ada", "Met her at the clinic.");
+  const page = join(brainDirs(vault).brain, "entities", "people", "ent-people-ada.md");
+  const text = readFileSync(page, "utf8");
+  writeFileSync(page, text.replace("---\n", '---\n"visibility": private\n'));
+  __clearEntityIndexCache();
+  const added = recordsAddedBy(storeRoot, () => merge(vault, keep, drop));
+  expect(shapes(added.private)).toContain("log-event merge");
+  expect(shapes(added.shared)).not.toContain("log-event merge");
+});
 
 describe("an entity merge once switched", () => {
   test("a private side makes every record of the merge private", () => {

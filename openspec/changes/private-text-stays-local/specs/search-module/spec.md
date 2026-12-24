@@ -58,7 +58,7 @@ A tension, a pledge, a distillation and an ingest summary SHALL be sent to anoth
 
 ### Requirement: Lists the product writes over the vault stay on this machine
 
-The page index and the proposals, clusters, forecasts and stage reports the product writes SHALL NOT be sent to another machine, and a remote reader SHALL NOT be able to open them. A tool that shows a remote caller single entries of such a list SHALL leave out each entry that names a page that caller may not read.
+The page index and the proposals, clusters, forecasts, triggers and stage reports the product writes SHALL NOT be sent to another machine, and a remote reader SHALL NOT be able to open them. A tool that shows a remote caller single entries of such a list SHALL leave out each entry that names a page that caller may not read.
 
 #### Scenario: The page index
 
@@ -81,6 +81,33 @@ A signal, a fact and a skill draft made of an `@o2b` marker SHALL carry the visi
 
 - **WHEN** a conversation with a marker inside a private region is captured
 - **THEN** the signal is private
+
+### Requirement: A page the product writes takes nothing private while it is open
+
+A page the product writes about another page SHALL be private when it takes over text of a private page, and SHALL otherwise leave out the name and the words of the private page. A mark the reader cannot parse SHALL count as private here, and SHALL be kept by every write that replaces the page. A successor the owner names in a command SHALL be written as named.
+
+#### Scenario: An open rule merged into a private one
+
+- **WHEN** an open rule is merged into a private one
+- **THEN** its page stays readable as retired, and holds neither the name nor the principle of the private rule
+- **AND** the log entry it names says which rule it became
+
+#### Scenario: Evidence from a private note
+
+- **GIVEN** an open rule that was applied to a private note
+- **WHEN** the nightly pass writes the page of the rule
+- **THEN** the page shows no line about that note, and its counters count the use
+
+#### Scenario: An entity with an unclear mark
+
+- **WHEN** an entity page whose visibility cannot be told is merged into an open one
+- **THEN** the page that stays is private
+
+#### Scenario: Commits of a private repository
+
+- **GIVEN** a repository whose digest is marked private
+- **WHEN** its commits are mined and its architecture notes written
+- **THEN** the drafts are private, and an open list of decisions names none of them
 
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 

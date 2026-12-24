@@ -180,6 +180,18 @@ test("a rule the nightly pass makes of such signals stays private", async () => 
   expect(preferencePath(vault, "naming")).toBe(join(vault, "Brain/preferences/pref-naming.md"));
 });
 
+test("a signal the owner reserved in a form the reader cannot take makes a private rule", async () => {
+  for (const word of ["one", "two", "three"]) {
+    note(word, `@o2b feedback positive topic=naming principle="Rulemark ${word}."\n`);
+  }
+  await scan();
+  const signal = join(vault, pagesOf("inbox")[1]!);
+  const text = readFileSync(signal, "utf8");
+  writeFileSync(signal, text.replace("---\n", '---\n"visibility": private\n'));
+  dream(vault, { now: NOW, configPath: made.configPath });
+  expect(visibilityOf(`Brain/preferences/pref-naming.md`)).toEqual(["private"]);
+});
+
 test("one private value makes the whole marker private", async () => {
   const block = `\`\`\`o2b\nkind: feedback\nsignal: positive\ntopic: naming`;
   note(
@@ -199,6 +211,22 @@ test("a signal page that exists is not rewritten", async () => {
   expect(await scan()).toMatchObject({ created: 0, deduped: 1 });
   expect(pagesOf("inbox")).toEqual([signal!]);
   expect(readFileSync(join(vault, signal!), "utf8")).toBe(before);
+});
+
+test("a draft the owner reserved in a form the reader cannot take is accepted as private", async () => {
+  note("n", `@o2b skill name="release check" body="Rulemark steps"\n`);
+  await scan();
+  const draft = join(vault, pagesOf("skill-proposals/pending")[0]!);
+  const text = readFileSync(draft, "utf8");
+  writeFileSync(draft, text.replace("---\n", '---\n"visibility": private\n'));
+  const slug = parseFrontmatter(draft)[0]["slug"] as string;
+  acceptSkillProposal(vault, slug, SNAPSHOT_GATE, { now: NOW });
+  const accepted = readdirSync(vault, { recursive: true, encoding: "utf8" })
+    .map((rel) => rel.replaceAll("\\", "/"))
+    .filter((rel) => rel.endsWith(".md") && !rel.startsWith("Daily/"))
+    .filter((rel) => readFileSync(join(vault, rel), "utf8").includes("Rulemark steps"));
+  expect(accepted.length).toBeGreaterThan(1);
+  expect(accepted.filter(remote)).toEqual([]);
 });
 
 test("a skill drafted from a private page stays private", () => {

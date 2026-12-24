@@ -1919,7 +1919,10 @@ shape) surface draft ADR candidates under
 `Brain/decisions/candidates/` with matched-signal provenance. A
 candidate's identity is its commit sha: re-runs never duplicate, and
 an existing file is never touched, so operator curation owns the
-draft from the moment it exists.
+draft from the moment it exists. The digest note says how private a
+repository is: mark it `visibility: private`, and new drafts are private
+too. A list of decisions `o2b brain architect` writes for the first time
+takes the same mark; one that is open leaves the private drafts out.
 
 Architecture knowledge gets the same treatment via `o2b brain
 architect <project-path>`: a scanner that uses the built-in runtime

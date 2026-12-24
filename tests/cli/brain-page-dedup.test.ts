@@ -109,3 +109,23 @@ test("an applied merge is not proposed again, and a rerun writes no cycle", asyn
   expect(lint.returncode).toBe(0);
   expect(lint.stdout).not.toContain("merge cycle detected");
 });
+
+test("an open rule is not merged into a private one, whose name its links would show", async () => {
+  writePref("a", "the rule");
+  writePref("b", "duplicate of the rule above");
+  const page = (slug: string): string => join(vault, "Brain", "preferences", `pref-${slug}.md`);
+  // The older page is the one that stays.
+  const head = "---\ncreated_at: 2026-01-01T00:00:00Z\nvisibility: private\n";
+  writeFileSync(page("a"), prefText("a").replace("---\n", head));
+  const apply = () =>
+    runCli(["brain", "page-dedup", "--vault", vault, "--json", "--apply", "--yes"]);
+
+  const refused = await apply();
+  expect(refused.returncode).not.toBe(0);
+  expect(refused.stdout + refused.stderr).toContain("pref-a is private and pref-b is not");
+  expect(prefText("b")).not.toContain("pref-a");
+
+  writeFileSync(page("b"), prefText("b").replace("---\n", "---\nvisibility: private\n"));
+  expect((await apply()).returncode).toBe(0);
+  expect(prefText("b")).toContain("merged_into: pref-a");
+});

@@ -49,12 +49,14 @@ import { isPrivateFrontmatter } from "../store/private-page.ts";
 import { preferenceFields, preferenceSetRecord } from "../store/dual-write-records.ts";
 import {
   callerInput,
+  opaqueFields,
   operationPrivacy,
   PREFERENCE_OPAQUE_FIELDS,
   type JudgedContent,
   type OperationPrivacy,
 } from "../store/operation-privacy.ts";
 import { withOperationPrivacy } from "../store/operation-scope.ts";
+import { logRefsNamePrivatePage, rowPrivacyJudge } from "../store/reference-privacy.ts";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
@@ -111,6 +113,7 @@ import {
   validateSlug,
 } from "../brain/paths.ts";
 
+import { extractId } from "../brain/wikilink.ts";
 import { assertVaultIdentityForWrite } from "../brain/vault-identity.ts";
 import { OWNER_UNRESOLVED, normalizeAgentScope, ownerStampFor } from "../paths/index.ts";
 import { normalizeAgentArgument } from "../paths/index.ts";
@@ -636,9 +639,8 @@ function writeJudgedPreference(
   }
 
   let metadata = preferenceFrontmatter(owned, id);
-  const body = renderPreferenceBody(owned);
-
-  if (options.overwrite && existsSync(path)) {
+  const rendersOver = options.overwrite === true && existsSync(path);
+  if (rendersOver) {
     // Tier guard (write-time-integrity-governance): rewrites merge
     // through the tier model so a user-tier field a human added by
     // hand survives, framework-owned legacy keys the writer no longer
@@ -651,6 +653,10 @@ function writeJudgedPreference(
       if (exc instanceof options.policy.FrontmatterTierConflictError) throw exc;
       metadata = heldWithoutPack(path, metadata);
     }
+  }
+  const body = renderPreferenceBody(evidenceForPage(vault, metadata, owned));
+
+  if (rendersOver) {
     // Content-level idempotency: skip the rename when the file would
     // be byte-identical. Keeps the dream invariant "a no-op rerun
     // must not rewrite preference files" even after v0.10.1 expanded
@@ -1285,7 +1291,6 @@ export function wouldRewritePreference(
       warn,
     );
     const rendered = preferenceFrontmatter(owned, id);
-    const body = renderPreferenceBody(owned);
     // The same tier merge the overwrite write performs, or this
     // predicate reports "would change" on every pass forever against a
     // file carrying a user-tier field the render does not emit: the
@@ -1300,6 +1305,7 @@ export function wouldRewritePreference(
       if (exc instanceof policy.FrontmatterTierConflictError) throw exc;
       metadata = heldWithoutPack(path, rendered);
     }
+    const body = renderPreferenceBody(evidenceForPage(vault, metadata, owned));
     const next = formatFrontmatter(metadata, body);
     const prev = readFileSync(path, "utf8");
     return next !== prev;
@@ -1339,6 +1345,44 @@ function heldWithoutPack(path: string, rendered: FrontmatterMap): FrontmatterMap
     (key) => resolveFieldTier({ frontmatter_tiers: {} }, "brain-preference", key) !== "user",
   );
   return keepHeldFields(held, rendered, own);
+}
+
+/** Whether `link` names a page that is private. A rule that has no page tells nothing. */
+function linksPrivateRule(vault: string | null, link: string): boolean {
+  const id = extractId(link) ?? "";
+  if (id.startsWith("pref-") && !existsSync(join(brainDirsOf(vault).preferences, `${id}.md`))) {
+    return false;
+  }
+  return logRefsNamePrivatePage(vault, [link]);
+}
+
+/** What an evidence row says beside the page and the words it carries: neither names a page. */
+const EVIDENCE_ROW_OPAQUE_FIELDS = opaqueFields("timestamp", "agent", "result");
+
+/**
+ * The evidence the page of a rule shows. A row names the artifact the rule was
+ * applied to and repeats what the agent wrote about it, so the page of an open
+ * rule leaves out the rows that name a private page. The log keeps every row,
+ * and the counters count it.
+ */
+function evidenceForPage<T extends Pick<WritePreferenceInput, "recentApplied" | "recentViolated">>(
+  vault: string,
+  page: FrontmatterMap,
+  input: T,
+): T {
+  const rows = [...(input.recentApplied ?? []), ...(input.recentViolated ?? [])];
+  if (rows.length === 0 || isPrivateFrontmatter(page)) return input;
+  const judge = rowPrivacyJudge(vault);
+  const shown = new Set(rows.filter((row) => !judge(row, EVIDENCE_ROW_OPAQUE_FIELDS)));
+  return {
+    ...input,
+    ...(input.recentApplied !== undefined
+      ? { recentApplied: input.recentApplied.filter((row) => shown.has(row)) }
+      : {}),
+    ...(input.recentViolated !== undefined
+      ? { recentViolated: input.recentViolated.filter((row) => shown.has(row)) }
+      : {}),
+  };
 }
 
 function preferenceFrontmatter(input: WritePreferenceInput, id: string): FrontmatterMap {
@@ -2090,7 +2134,7 @@ export function moveToRetired(
     : undefined;
   const [meta, body] = storeOnly
     ? storeRetireSource(prefPath, storeEntry)
-    : parseFrontmatter(prefPath);
+    : readPageToReplace(prefPath);
   if (meta["kind"] !== "brain-preference") {
     throw new Error(
       `moveToRetired: expected a preference file; got kind ${JSON.stringify(meta["kind"])} (${prefPath})`,
@@ -2144,9 +2188,8 @@ export function moveToRetired(
   newMeta["retired_at"] = opts.now.toISOString();
   newMeta["retired_reason"] = reason;
   newMeta["retired_by"] = opts.retired_by;
-  if (opts.superseded_by?.trim()) {
-    newMeta["superseded_by"] = opts.superseded_by.trim();
-  }
+  const successor = opts.superseded_by?.trim();
+  if (successor) newMeta["superseded_by"] = successor;
   if (opts.user_rejected_reason?.trim()) {
     newMeta["user_rejected_reason"] = opts.user_rejected_reason.trim();
   }
@@ -2237,17 +2280,35 @@ export function moveToRetired(
           recentViolated: ev.violated,
         };
       }
-      const renderedBody = renderPreferenceBody(renderInputWithEvidence);
-      const newBody = appendRetiredSection(renderedBody, reason, opts);
+      // The link to the successor carries its principle. An open page that
+      // named a private one would publish it, so it leaves the link out: the
+      // page still says that the rule is retired, why, and in which log entry
+      // the successor stands.
+      const pageMeta: FrontmatterMap = { ...newMeta };
+      const namesPrivate =
+        successor !== undefined &&
+        !isPrivateFrontmatter(newMeta) &&
+        linksPrivateRule(vault, successor);
+      if (namesPrivate) delete pageMeta["superseded_by"];
+      const renderedBody = renderPreferenceBody(
+        vault === null
+          ? renderInputWithEvidence
+          : evidenceForPage(vault, newMeta, renderInputWithEvidence),
+      );
+      const newBody = appendRetiredSection(
+        renderedBody,
+        reason,
+        namesPrivate ? { ...opts, superseded_by: undefined } : opts,
+      );
       void body; // original source body is intentionally discarded — see above.
 
       for (let attempt = 1; ; attempt++) {
         const stem = collisionCandidateName(slug, attempt);
         newId = `ret-${stem}`;
         newPath = retiredPathOf(vault, stem);
-        newMeta["id"] = newId;
+        pageMeta["id"] = newId;
         try {
-          writeFrontmatterAtomic(newPath, newMeta, newBody, {
+          writeFrontmatterAtomic(newPath, pageMeta, newBody, {
             overwrite: false,
             existsErrorKind: "retired",
             vaultForRelativePath: legacyVaultOf(vault, "moveToRetired"),
@@ -2257,7 +2318,7 @@ export function moveToRetired(
           if (opts.keepRetired !== true || !isFileAlreadyExists(err)) throw err;
           // This very retire, written by a run that stopped before it
           // removed the active page: only that removal is left.
-          if (recordsSameRetire(newPath, newMeta)) break;
+          if (recordsSameRetire(newPath, pageMeta)) break;
           if (attempt >= RETIRED_NAME_ATTEMPTS) throw err;
         }
       }

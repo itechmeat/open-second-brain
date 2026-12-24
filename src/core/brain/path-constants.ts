@@ -335,7 +335,7 @@ export const BRAIN_COMPILED_DIGEST_RELS: ReadonlyArray<string> = Object.freeze([
 /**
  * The folders under `Brain/` whose pages the product generates over the whole
  * vault: proposed links and associations, clusters of linked notes, the
- * upcoming items, a staged dream. Each names notes or rules that may be
+ * upcoming items, a staged dream, the trigger queue. Each names notes or rules that may be
  * private and, like a compiled digest, carries no `visibility:` that could say
  * so. Their own readers filter them row by row for the caller.
  */
@@ -344,6 +344,7 @@ export const BRAIN_GENERATED_LISTS_REL: ReadonlyArray<string> = Object.freeze([
   posix.join(BRAIN_ROOT_REL, "clusters"),
   posix.join(BRAIN_ROOT_REL, "foresight"),
   posix.join(BRAIN_ROOT_REL, "dream"),
+  posix.join(BRAIN_ROOT_REL, "triggers"),
 ]);
 /**
  * Operator-authored standing rules injected at the head of every session

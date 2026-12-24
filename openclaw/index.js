@@ -868,7 +868,105 @@ function remoteDenyVisibilityTokens(meta) {
   }
   return Object.freeze(out);
 }
-var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, RESERVING_WORD_RE;
+function declaresVisibilityUnclearly(raw) {
+  const block = matchFrontmatterBlock(raw);
+  const written = block === null ? unreadHead(raw) : block.block.split(LINE_END_RE);
+  const lines = written.map((line) => line.replace(UNSEEN_RE, ""));
+  if (!lines.some((line) => RESERVING_WORD_RE.test(line)))
+    return false;
+  const listsPlainValues = plainListsOf(lines);
+  for (const [at, line] of lines.entries()) {
+    const text = line.trim();
+    if (MAPPED_KEY_RE.test(text) || INDIRECT_KEY_RE.test(text))
+      return true;
+    const declared = DECLARED_KEY_RE.exec(text);
+    if (declared === null)
+      continue;
+    const [, item, properties, quote, spelled, sign, rest] = declared;
+    if (sign === undefined && !item?.startsWith("?"))
+      continue;
+    const key = spelled.toLowerCase();
+    const value = rest?.trim() ?? "";
+    if (key !== "visibility" && value !== "" && !unclearValue(key, value))
+      continue;
+    if (block === null || item !== undefined || sign !== ":")
+      return true;
+    if (properties !== "" || quote !== "")
+      return true;
+    if (!DECLARED_KEY_RE.test(written[at].trim()))
+      return true;
+    if (unclearValue(key, value))
+      return true;
+    if (value === "" && !listsPlainValues(key, at + 1))
+      return true;
+  }
+  return false;
+}
+function unreadHead(raw) {
+  const text = raw.replace(LEADING_UNSEEN_RE, "");
+  if (!HEAD_OPENS_RE.test(text))
+    return headAfterPreamble(text);
+  const lines = text.split(LINE_END_RE);
+  const from = lines.findIndex((line) => line.trim() !== "" && !HEAD_OPENS_RE.test(line));
+  if (from === -1)
+    return [];
+  const rest = lines.slice(from);
+  const end = rest.findIndex((line) => HEAD_ENDS_RE.test(line));
+  return end === -1 ? rest : rest.slice(0, end);
+}
+function headAfterPreamble(text) {
+  const preamble = PREAMBLE_RE.exec(text);
+  if (preamble === null || !HEAD_OPENS_RE.test(text.slice(preamble[0].length)))
+    return [];
+  const lines = text.slice(preamble[0].length).split(LINE_END_RE).slice(1);
+  const end = lines.findIndex((line) => HEAD_ENDS_RE.test(line));
+  const head = lines.slice(0, Math.max(end, 0));
+  if (!head.every((line) => HEAD_LINE_RE.test(line)))
+    return [];
+  const listsPlainValues = plainListsOf(head);
+  return head.filter((line, at) => {
+    const declared = DECLARED_KEY_RE.exec(line.replace(UNSEEN_RE, "").trim());
+    if (declared === null || declared[5] === undefined)
+      return false;
+    const [key, value] = [declared[4].toLowerCase(), declared[6].trim()];
+    return value === "" ? !listsPlainValues(key, at + 1) : unclearValue(key, value);
+  });
+}
+function unclearValue(key, value) {
+  if (STRUCTURED_VALUE_RE.test(value))
+    return true;
+  const words = value.split(BETWEEN_WORDS_RE).filter((word) => word !== "").map(normToken);
+  if (key === "visibility")
+    return words.includes(REMOTE_DENY_VISIBILITY_TOKEN);
+  const denies = (word) => PRIVACY_DENY_MARKER_VALUES.includes(word);
+  return value.startsWith("[") ? words.some(denies) : words.length > 0 && words.every(denies);
+}
+function plainListsOf(lines) {
+  const settled = new Map;
+  const settle = (key, from) => {
+    for (let at = from;at < lines.length; at++) {
+      const line = lines[at];
+      const text = line.trim();
+      if (text === "" || text.startsWith("#"))
+        continue;
+      if (!text.startsWith("-"))
+        return { at, plain: !/^\s/.test(line) };
+      const item = text.slice(1).trim();
+      if (unclearValue(key, item) || /:\s/.test(item))
+        return { at, plain: false };
+    }
+    return { at: lines.length, plain: true };
+  };
+  return (key, from) => {
+    let known = settled.get(key);
+    if (known === undefined || known.at < from) {
+      known = settle(key, from);
+      settled.set(key, known);
+    }
+    return known.plain;
+  };
+}
+var PRIVACY_MARKER_KEYS, PRIVACY_DENY_MARKER_VALUES, PRIVACY_MARKER_KEY_TOKENS, RESERVING_KEYS, RESERVING_WORDS, DECLARED_KEY_RE, MAPPED_KEY_RE, INDIRECT_KEY_RE, RESERVING_WORD_RE, STRUCTURED_VALUE_RE, BETWEEN_WORDS_RE, HEAD_OPENS_RE, HEAD_ENDS_RE, PREAMBLE_RE, HEAD_LINE_RE, LINE_END_RE, UNSEEN_RE, LEADING_UNSEEN_RE;
 var init_privacy_markers = __esm(() => {
   init_frontmatter_block();
   init_visibility();
@@ -887,7 +985,17 @@ var init_privacy_markers = __esm(() => {
   RESERVING_WORDS = RESERVING_KEYS.join("|");
   DECLARED_KEY_RE = new RegExp(`^([-?]\\s+)?((?:[!&]\\S*\\s+)*)(["']?)(${RESERVING_WORDS})\\3(?:\\s*([:=])\\s*([^]*))?$`, "i");
   MAPPED_KEY_RE = new RegExp(`^\\{.*["']?\\b(?:${RESERVING_WORDS})\\b["']?\\s*:`, "i");
+  INDIRECT_KEY_RE = /^(?:[-?]\s+)?(?:\*\S+\s*:|(["']?)<<\1\s*:|"(?=[^"]*\\[xuU])[^"]*"\s*:)/;
   RESERVING_WORD_RE = new RegExp(`\\b(?:${RESERVING_WORDS})\\b|\\\\[xuU]`, "i");
+  STRUCTURED_VALUE_RE = /^[{|>&*!]|^\[[^\]]*$|\s#|\\/;
+  BETWEEN_WORDS_RE = /[^\p{L}\p{N}]+/u;
+  HEAD_OPENS_RE = /^(?:---|\+\+\+)/;
+  HEAD_ENDS_RE = /^(?:---|\+\+\+|\.\.\.)/;
+  PREAMBLE_RE = /^(?:\s+|[%#][^\r\n]*|<!--[^]*?-->)+/;
+  HEAD_LINE_RE = /^(?:\s*$|\s|#|-\s|[^\s:=]+\s*[:=](?:\s|$))/;
+  LINE_END_RE = /\r\n?|\n/;
+  UNSEEN_RE = /\p{Default_Ignorable_Code_Point}/gu;
+  LEADING_UNSEEN_RE = /^[\s\p{Default_Ignorable_Code_Point}]+/u;
 });
 
 // src/core/paths/scoped-rule-axis.ts
@@ -2553,7 +2661,8 @@ var init_path_constants = __esm(() => {
     posix5.join(BRAIN_ROOT_REL, "proposals"),
     posix5.join(BRAIN_ROOT_REL, "clusters"),
     posix5.join(BRAIN_ROOT_REL, "foresight"),
-    posix5.join(BRAIN_ROOT_REL, "dream")
+    posix5.join(BRAIN_ROOT_REL, "dream"),
+    posix5.join(BRAIN_ROOT_REL, "triggers")
   ]);
   BRAIN_INDEX_REL = posix5.join(BRAIN_ROOT_REL, BRAIN_INDEX_FILE);
   BRAIN_PAGE_LANES_REL = Object.freeze([
@@ -13004,6 +13113,10 @@ var init_fs_utils = () => {};
 // src/core/vault.ts
 import { mkdirSync as mkdirSync18, readFileSync as readFileSync24, readdirSync as readdirSync6, writeFileSync as writeFileSync5 } from "node:fs";
 import { dirname as dirname28, isAbsolute as isAbsolute11, join as join37, posix as posix11, relative as relative13 } from "node:path";
+function parseFrontmatterText(text) {
+  const [metadata, body] = parseFrontmatterTextWithNotices(text);
+  return [metadata, body];
+}
 function parseFrontmatterWithNotices(path, opts = {}) {
   const site = opts.site ?? FRONTMATTER_SITE;
   let text;
@@ -13325,19 +13438,22 @@ var init_vault = __esm(() => {
 });
 
 // src/core/store/private-page.ts
+import { readFileSync as readFileSync25 } from "node:fs";
 function isPrivateFrontmatter(frontmatter) {
   return remoteDenyVisibilityTokens(frontmatter).includes(REMOTE_DENY_VISIBILITY_TOKEN);
 }
 function isPrivatePageFile(path) {
-  const [frontmatter, , notices] = parseFrontmatterWithNotices(path);
-  if (notices.some((n) => n.code === DEGRADATION_CODE.frontmatterUnreadable))
+  let text;
+  try {
+    text = readFileSync25(path, "utf8");
+  } catch {
     return true;
-  return isPrivateFrontmatter(frontmatter);
+  }
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || declaresVisibilityUnclearly(text);
 }
 var init_private_page = __esm(() => {
   init_paths();
   init_paths();
-  init_integrity();
   init_vault();
 });
 
@@ -13725,7 +13841,7 @@ var init_viewed_read = __esm(() => {
 
 // src/core/store/shard-quarantine.ts
 import { createHash as createHash11 } from "node:crypto";
-import { closeSync as closeSync17, readFileSync as readFileSync25, readSync as readSync10, statSync as statSync23 } from "node:fs";
+import { closeSync as closeSync17, readFileSync as readFileSync26, readSync as readSync10, statSync as statSync23 } from "node:fs";
 import { join as join38, resolve as resolve24 } from "node:path";
 function ledgerPath2(root, dirs) {
   const key = createHash11("sha256").update(resolve24(root)).digest("hex").slice(0, 32);
@@ -14221,7 +14337,7 @@ var init_version = __esm(() => {
 });
 
 // src/core/store/device-state-files.ts
-import { readFileSync as readFileSync26 } from "node:fs";
+import { readFileSync as readFileSync27 } from "node:fs";
 import { join as join39 } from "node:path";
 function repairsDir(deviceStateDir) {
   return join39(deviceStateDir, REPAIRS_DIR);
@@ -14231,7 +14347,7 @@ function repairsPath(deviceStateDir, file) {
 }
 function readJsonObject(path) {
   try {
-    const parsed = JSON.parse(readFileSync26(path, "utf8"));
+    const parsed = JSON.parse(readFileSync27(path, "utf8"));
     return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
@@ -14341,7 +14457,7 @@ var init_requirement_gate = __esm(() => {
 });
 
 // src/core/store/process-lock.ts
-import { readFileSync as readFileSync27, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
+import { readFileSync as readFileSync28, statSync as statSync26, unlinkSync as unlinkSync11, writeSync as writeSync7 } from "node:fs";
 function parseHolder(text) {
   try {
     const v = JSON.parse(text);
@@ -14362,7 +14478,7 @@ function readHolder(path) {
   let mtimeMs;
   try {
     mtimeMs = statSync26(path).mtimeMs;
-    text = readFileSync27(path, "utf8");
+    text = readFileSync28(path, "utf8");
   } catch (err) {
     if (err.code === "ENOENT")
       return { kind: "absent" };
@@ -15479,7 +15595,7 @@ import {
   existsSync as existsSync11,
   mkdirSync as mkdirSync19,
   readdirSync as readdirSync7,
-  readFileSync as readFileSync28,
+  readFileSync as readFileSync29,
   realpathSync as realpathSync7,
   renameSync as renameSync3,
   statSync as statSync30
@@ -15527,7 +15643,7 @@ function readBindingEntries(path) {
     if (attempt > 0)
       sleepSync(READ_RETRY_MS2);
     try {
-      text = readFileSync28(path, "utf8");
+      text = readFileSync29(path, "utf8");
     } catch (err) {
       if (err.code === "ENOENT")
         return [];
@@ -15664,7 +15780,7 @@ var init_operation_scope = __esm(() => {
 });
 
 // src/core/store/dual-write.ts
-import { readFileSync as readFileSync29, realpathSync as realpathSync8 } from "node:fs";
+import { readFileSync as readFileSync30, realpathSync as realpathSync8 } from "node:fs";
 function isSameStore(handle, identity) {
   if (handle.storeId !== identity.storeId)
     return false;
@@ -15685,7 +15801,7 @@ function isDualWriteEnabled(configPath) {
 }
 function readDualWriteStatus(path = dualWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync29(path, "utf8"));
+    const parsed = JSON.parse(readFileSync30(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       skipped_no_device: typeof parsed.skipped_no_device === "number" ? parsed.skipped_no_device : 0,
@@ -15919,7 +16035,7 @@ var init_dual_write = __esm(() => {
 });
 
 // src/core/store/store-identity.ts
-import { mkdirSync as mkdirSync20, readFileSync as readFileSync30 } from "node:fs";
+import { mkdirSync as mkdirSync20, readFileSync as readFileSync31 } from "node:fs";
 import { dirname as dirname31, join as join43 } from "node:path";
 function storeIdentityPath(dirs = processDirsEnv()) {
   return join43(storesStateDir(dirs), STORE_IDENTITY_FILE2);
@@ -15933,7 +16049,7 @@ function isBinding2(value) {
 function readBindingsStrict(path) {
   let text;
   try {
-    text = readFileSync30(path, "utf8");
+    text = readFileSync31(path, "utf8");
   } catch (err) {
     return err.code === "ENOENT" ? [] : null;
   }
@@ -16023,7 +16139,7 @@ var init_store_identity = __esm(() => {
 });
 
 // src/core/store/store-write.ts
-import { mkdirSync as mkdirSync21, readFileSync as readFileSync31 } from "node:fs";
+import { mkdirSync as mkdirSync21, readFileSync as readFileSync32 } from "node:fs";
 import { dirname as dirname32, join as join44 } from "node:path";
 function tellable(reason, detail) {
   const hidden = reason === "store-error" && PRIVATE_PATH_RE.test(detail) && privateWithheld();
@@ -16112,7 +16228,7 @@ function storeWriteStatusPath(dirs = processDirsEnv()) {
 }
 function readStoreWriteStatus(path = storeWriteStatusPath()) {
   try {
-    const parsed = JSON.parse(readFileSync31(path, "utf8"));
+    const parsed = JSON.parse(readFileSync32(path, "utf8"));
     return {
       failures: typeof parsed.failures === "number" ? parsed.failures : 0,
       last_reason: typeof parsed.last_reason === "string" && Object.hasOwn(REMEDIES, parsed.last_reason) ? parsed.last_reason : null,
@@ -16613,7 +16729,7 @@ import {
   closeSync as closeSync19,
   fsyncSync as fsyncSync8,
   openSync as openSync15,
-  readFileSync as readFileSync32,
+  readFileSync as readFileSync33,
   unlinkSync as unlinkSync12,
   writeSync as writeSync8
 } from "node:fs";
@@ -16697,7 +16813,7 @@ function hasEnvelopeShape(parsed) {
 function isEnvelopeFile(keyPath) {
   let bytes;
   try {
-    bytes = readFileSync32(keyPath);
+    bytes = readFileSync33(keyPath);
   } catch {
     return false;
   }
@@ -16713,7 +16829,7 @@ function isEnvelopeBytes(bytes) {
 function readEnvelope(keyPath) {
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync32(keyPath, "utf8"));
+    parsed = JSON.parse(readFileSync33(keyPath, "utf8"));
   } catch (err) {
     throw new SecretEnvelopeError(ENVELOPE_REFUSAL_CODES.malformed, keyPath, `not parseable as an envelope: ${err instanceof Error ? err.message : String(err)}`);
   }
@@ -16909,7 +17025,7 @@ import {
   existsSync as existsSync12,
   mkdirSync as mkdirSync23,
   openSync as openSync16,
-  readFileSync as readFileSync33,
+  readFileSync as readFileSync34,
   writeFileSync as writeFileSync7,
   writeSync as writeSync9
 } from "node:fs";
@@ -16943,7 +17059,7 @@ function loadOrCreateKey(keyPath, protectToOwner) {
       }
     }
     ensureSyncExclusionMarker(keyDir, protectToOwner);
-    const key = readFileSync33(keyPath);
+    const key = readFileSync34(keyPath);
     if (isEnvelopeBytes(key))
       return heldKeyOrRefusal(keyPath);
     if (key.length !== KEY_BYTES) {
@@ -17045,7 +17161,7 @@ import {
   chmodSync as chmodSync6,
   existsSync as existsSync13,
   readdirSync as readdirSync8,
-  readFileSync as readFileSync34,
+  readFileSync as readFileSync35,
   renameSync as renameSync4,
   statSync as statSync31,
   writeFileSync as writeFileSync8
@@ -17319,7 +17435,7 @@ function readStore(vault, protectToOwner) {
 `);
     }
   }
-  const parsed = JSON.parse(readFileSync34(path, "utf8"));
+  const parsed = JSON.parse(readFileSync35(path, "utf8"));
   if (parsed === null || typeof parsed !== "object" || parsed.version !== SECRETS_SCHEMA_VERSION) {
     throw new Error(`secrets store is corrupt or from a newer version: ${path}`);
   }
@@ -17690,7 +17806,7 @@ function probeVaultDirectory(vault) {
 init_connection_context();
 
 // src/core/install/launcher-check.ts
-import { lstatSync as lstatSync17, readFileSync as readFileSync36 } from "node:fs";
+import { lstatSync as lstatSync17, readFileSync as readFileSync37 } from "node:fs";
 import { join as join52 } from "node:path";
 
 // src/core/install/installed-version.ts
@@ -17707,7 +17823,7 @@ import {
 import { basename as basename19, dirname as dirname37, isAbsolute as isAbsolute13, join as join49, relative as relative15, resolve as resolve30 } from "node:path";
 
 // src/core/install/origin.ts
-import { readFileSync as readFileSync35, realpathSync as realpathSync9 } from "node:fs";
+import { readFileSync as readFileSync36, realpathSync as realpathSync9 } from "node:fs";
 import { dirname as dirname36, join as join48, resolve as resolve29 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 var RUNNER_CACHE_PATHS = [["_npx"], ["install", "cache"]];
@@ -17734,7 +17850,7 @@ function packageRootFrom(start) {
   let current = resolve29(start);
   while (true) {
     try {
-      const manifest = JSON.parse(readFileSync35(join48(current, "package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync36(join48(current, "package.json"), "utf8"));
       if (manifest.name === "open-second-brain")
         return realpathSync9(current);
     } catch {}
@@ -17746,7 +17862,7 @@ function packageRootFrom(start) {
 }
 function installOrigin() {
   const root = packageRootFrom(dirname36(fileURLToPath2(import.meta.url)));
-  const manifest = JSON.parse(readFileSync35(join48(root, "package.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync36(join48(root, "package.json"), "utf8"));
   if (typeof manifest.version !== "string")
     throw new Error("Open Second Brain package version is missing");
   return { kind: classifyOrigin(root), root, version: manifest.version };
@@ -18384,7 +18500,7 @@ function statOf(path) {
 }
 function textOf(path) {
   try {
-    return readFileSync36(path, "utf8");
+    return readFileSync37(path, "utf8");
   } catch {
     return null;
   }
@@ -18488,7 +18604,7 @@ import {
   lstatSync as lstatSync18,
   mkdirSync as mkdirSync25,
   openSync as openSync18,
-  readFileSync as readFileSync37,
+  readFileSync as readFileSync38,
   rmSync as rmSync2,
   statSync as statSync32,
   writeSync as writeSync10,
@@ -19004,7 +19120,7 @@ function loadJsonManifest(path, name) {
   }
   let data;
   try {
-    data = JSON.parse(readFileSync37(path, "utf8"));
+    data = JSON.parse(readFileSync38(path, "utf8"));
   } catch (exc) {
     return {
       result: {
@@ -19130,7 +19246,7 @@ function checkHermesManifest(path) {
   }
   let text;
   try {
-    text = readFileSync37(path, "utf8");
+    text = readFileSync38(path, "utf8");
   } catch (exc) {
     return {
       name: "hermes_manifest",
@@ -19277,7 +19393,7 @@ function doctor(opts) {
 }
 
 // src/openclaw/identity-reminder.ts
-import { readFileSync as readFileSync38 } from "node:fs";
+import { readFileSync as readFileSync39 } from "node:fs";
 import { dirname as dirname41, resolve as resolve34 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 var COMMON_TEMPLATE = "identity-reminder.txt";
@@ -19304,7 +19420,7 @@ function loadReminderTemplate() {
   if (commonTemplateCache !== undefined)
     return commonTemplateCache;
   try {
-    commonTemplateCache = readFileSync38(TEMPLATE_PATH, "utf8").trimEnd();
+    commonTemplateCache = readFileSync39(TEMPLATE_PATH, "utf8").trimEnd();
     return commonTemplateCache;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -19321,7 +19437,7 @@ function tryReadTargetTemplate(target) {
     return cached;
   let body;
   try {
-    body = readFileSync38(PER_TARGET_PATHS[target], "utf8").trimEnd();
+    body = readFileSync39(PER_TARGET_PATHS[target], "utf8").trimEnd();
   } catch (err) {
     if (err.code !== "ENOENT")
       throw err;

@@ -1021,7 +1021,9 @@ export const VISIBILITY_SURFACE_REGISTRY: ReadonlyArray<VisibilitySurfaceEntry> 
       "retention sources read only the records the caller may read, and its collision source only " +
       "the claims whose source passes the row view below: the candidates total counts " +
       "none it may not, and a scan from a remote caller writes no trigger about a withheld " +
-      "record. Every trigger row - created, skipped, list, history - is kept only when each " +
+      "record. The folder of the trigger pages is one of BRAIN_GENERATED_LISTS_REL, so no other " +
+      "reader opens a page there for it. " +
+      "Every trigger row - created, skipped, list, history - is kept only when each " +
       "artifact it names (source_artifacts, the wikilinks in its reason, the cooldown key " +
       "segments) passes the gated owner view ANDed with reachView, and a transition on a trigger " +
       "the caller may not see is refused with the 'unknown trigger' error an absent id gets.",

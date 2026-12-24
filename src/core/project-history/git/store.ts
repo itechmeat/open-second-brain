@@ -53,7 +53,11 @@ import { readLedgerRows, readLedgerRowsByDevice } from "../../store/read/ledger-
 import { isStoreOnly } from "../../store/store-only.ts";
 import { storesStateDir } from "../../store/store-paths.ts";
 import { storeWrite } from "../../store/store-write.ts";
-import { DUAL_WRITE_LEDGERS, ledgerRowRecord } from "../../store/dual-write-records.ts";
+import {
+  DUAL_WRITE_LEDGERS,
+  isPrivatePageFile,
+  ledgerRowRecord,
+} from "../../store/dual-write-records.ts";
 
 export interface GitCommitRecord {
   readonly kind: "commit";
@@ -164,6 +168,15 @@ export function gitStatePath(vault: string, repoKey: string): string {
 export function gitDigestPath(vault: string, repoKey: string): string {
   if (isStoreOnly({ vault })) return join(gitStateLocalDir(vault), repoKey, DIGEST_FILE_NAME);
   return join(gitStoreDir(vault, repoKey), DIGEST_FILE_NAME);
+}
+
+/**
+ * Whether the owner marked the digest of `repoKey` private. What the product
+ * writes about the commits of such a repository is private as well.
+ */
+export function gitDigestIsPrivate(vault: string, repoKey: string): boolean {
+  const digest = gitDigestPath(vault, repoKey);
+  return existsSync(digest) && isPrivatePageFile(digest);
 }
 
 function serializeRecord(record: GitRecord): string {

@@ -20,3 +20,5 @@
 - [x] 18. The check of a head measured by the lines it looks at.
 - [x] 19. A decision model on this machine behind a proxy, for each use that sends private records.
 - [x] 20. A preference of the private part of the store in the duplicate check, and the other conditions no test had held.
+- [x] 21. Each writer that names or repeats another page, with a private one behind it: the merge of rules and of entities, the evidence of a rule, the triggers, commit drafts and the list of decisions, a stub, a handoff, the page of a retired rule after a rollback.
+- [x] 22. A mark the reader cannot parse, through every writer that replaces the page or takes the visibility of its source.

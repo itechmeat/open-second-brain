@@ -198,6 +198,38 @@ describe("rollback", () => {
     }
   });
 
+  test("the page of a retired open rule comes back without a link to a private successor", () => {
+    fleet = makeFleet(["dev-a"]);
+    const a = fleet.machine("dev-a");
+    a.use();
+    expect(runMigration(a.vault, FAST).ok).toBe(true);
+    const at = afterTheSwitch();
+    const set = (preference: string, fields: Record<string, unknown>, now: number): void => {
+      appendRecord(
+        a.store(),
+        {
+          partition: "private",
+          stream: "events",
+          kind: "preference-set",
+          agent: "t",
+          body: { authority: "human", preference, fields },
+        },
+        { now: () => now },
+      );
+    };
+    const retired = { status: "retired", retired_reason: "merged-into" };
+    set("pref-later", { principle: "Later rule", status: "active", visibility: "private" }, at);
+    set("pref-open", { ...retired, superseded_by: "[[pref-secret|Secret rule]]" }, at + 1);
+    set("pref-secret", { ...retired, superseded_by: "[[pref-later|Later rule]]" }, at + 2);
+    rollback(a.vault);
+    const page = (slug: string): string =>
+      readFileSync(join(a.vault, "Brain", "retired", `ret-${slug}.md`), "utf8");
+    expect(page("open")).toContain("retired_reason: merged-into");
+    expect(page("open")).not.toContain("ecret");
+    // A private page keeps its link whole.
+    expect(page("secret")).toContain("[[pref-later|Later rule]]");
+  });
+
   test("a preference's prose survives migrate then rollback byte for byte in its body", () => {
     fleet = makeFleet(["dev-a"]);
     const a = fleet.machine("dev-a");

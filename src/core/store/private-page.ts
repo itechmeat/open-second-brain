@@ -7,11 +7,12 @@
  * importing each other.
  */
 
-import { remoteDenyVisibilityTokens } from "../paths/index.ts";
+import { readFileSync } from "node:fs";
+
+import { declaresVisibilityUnclearly, remoteDenyVisibilityTokens } from "../paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN } from "../paths/index.ts";
-import { DEGRADATION_CODE } from "../integrity/index.ts";
 import type { FrontmatterMap } from "../text/index.ts";
-import { parseFrontmatterWithNotices } from "../vault.ts";
+import { parseFrontmatterText } from "../vault.ts";
 
 /**
  * Whether a page's frontmatter reserves it as private, by the same rule
@@ -28,13 +29,17 @@ export function isPrivateFrontmatter(frontmatter: Readonly<Record<string, unknow
 /**
  * {@link isPrivateFrontmatter} for a page on disk. Every brain writer that
  * decides a record's partition from a file goes through here, so one rule
- * decides privacy everywhere. A file that exists but cannot be read or
- * parsed counts as private, the partition that leaks nothing.
+ * decides privacy everywhere. A file that exists but cannot be read counts as
+ * private, the partition that leaks nothing, and so does one whose head
+ * declares its visibility in a form the parser does not read
+ * (`declaresVisibilityUnclearly`).
  */
 export function isPrivatePageFile(path: string): boolean {
-  // The parser reports a failed read as a notice with an empty map, which
-  // would read as open, so the notice is what decides here.
-  const [frontmatter, , notices] = parseFrontmatterWithNotices(path);
-  if (notices.some((n) => n.code === DEGRADATION_CODE.frontmatterUnreadable)) return true;
-  return isPrivateFrontmatter(frontmatter);
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return true;
+  }
+  return isPrivateFrontmatter(parseFrontmatterText(text)[0]) || declaresVisibilityUnclearly(text);
 }

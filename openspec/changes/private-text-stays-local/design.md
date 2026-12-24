@@ -30,6 +30,14 @@ A pledge already takes the visibility of its page. The signal, the fact and the 
 
 A record is not written twice, so a signal that an open note made stays open when a private note says the same.
 
+## A page about something private
+
+A page the product writes about another page has two ways to keep a secret: be private, or leave the name out. The first is right where the page is made of the private thing: an entity that takes over a private one, a draft of a private commit, a stub that a private note asked for, a handoff of a session that changed a private page.
+
+The second is right where the page is a rule others follow. An open rule that is merged into a private one stays open as retired. Were it to vanish, a remote reader who follows it would never learn that it ended; its page says that and names the log entry, and there the owner finds the successor. Only the link goes, because it carries the principle of the successor. The store keeps the whole link in the private part and the bare state in the shared one, which says the same, and a rollback writes the page by the same rule. The evidence lines of an open rule are chosen each time the page is written, so a page of an earlier release loses such a line at the next pass; the log and the counters keep the use. An open entity page keeps its old link when the survivor is private, as the shared version of such a page does on a machine that has only the store: the doctor names the link and the owner decides. The duplicate merge of rule pages has no such half: it writes the name of the page that stays into every page that links the other, so it refuses the pair.
+
+A writer that replaces a page reads its fields first, and a mark the reader cannot parse would be gone after the write. The read for such a write returns the mark as a plain one.
+
 ## The reranker and the decision model
 
 `sendableVisibility` and `pageEgressFacts` ask the unclear check and the stricter question only when the text leaves the machine, and the address decides that by the function the embedding path uses. One hosted entry in the chain of a decision model is enough. Whether a private record of a topic may be sent is decided by the same address rule. The label suggestions get the page rule as an operation of the entry, because their module may not load it.

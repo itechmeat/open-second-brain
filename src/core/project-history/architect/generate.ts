@@ -77,6 +77,9 @@ import { summarizeGraphHealth } from "../partner/codegraph-health.ts";
 import { buildCodegraphReport } from "../partner/codegraph-report.ts";
 import type { CodegraphReport, CodegraphReportOptions } from "../partner/codegraph-report.ts";
 import { repoKey as deriveRepoKey } from "../git/identity.ts";
+import { gitDigestIsPrivate } from "../git/store.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN } from "../../paths/index.ts";
+import { isPrivateFrontmatter } from "../../store/dual-write-records.ts";
 import { OPERATION } from "../../brain/policy/index.ts";
 import { progressCounter, progressReasonForError } from "../../answers/progress.ts";
 import type { ProgressCounter, ProgressSink } from "../../answers/progress.ts";
@@ -105,6 +108,7 @@ import {
   lanePageExists,
   lanePagesInStore,
   readLaneFile,
+  readLanePageToReplace,
   writeLaneText,
 } from "../../store/lane-pages.ts";
 
@@ -708,6 +712,9 @@ function overviewRegions(
 /** What the key-decisions note says when the repo has no candidates. */
 const NO_DECISION_CANDIDATES = "No decision candidates recorded for this repository.";
 
+/** What an open key-decisions note says when every candidate it could list is private. */
+const NO_OPEN_DECISION_CANDIDATES = "No open decision candidates recorded for this repository.";
+
 /** What one entry says instead of a sha the candidate never recorded. */
 const NO_CANDIDATE_SHA = "sha unrecorded";
 
@@ -733,10 +740,18 @@ function wikilinkText(text: string): string {
  * blank region is indistinguishable from a generator that failed to run,
  * and "this repository has no mined decisions yet" is a real answer that
  * points at `o2b brain git mine`.
+ *
+ * An entry repeats the subject of a commit, so a note that is not private
+ * itself (`reserved`) leaves the private candidates out.
  */
-function decisionsRegionBody(candidates: ReadonlyArray<DecisionCandidateFact>): string {
+function decisionsRegionBody(
+  candidates: ReadonlyArray<DecisionCandidateFact>,
+  reserved: boolean,
+): string {
   if (candidates.length === 0) return NO_DECISION_CANDIDATES;
-  return candidates
+  const listed = reserved ? candidates : candidates.filter((candidate) => !candidate.reserved);
+  if (listed.length === 0) return NO_OPEN_DECISION_CANDIDATES;
+  return listed
     .map((candidate) => {
       const signals =
         candidate.signals.length === 0
@@ -923,12 +938,21 @@ function renderNotes(
     ),
   );
   opts.safeguard?.checkpoint();
+  // The note of a repository whose digest is private starts private. One that
+  // is there keeps the visibility the owner gave it.
+  const decisionsNote = decisionsPath(dir);
+  const reserved = lanePageExists(vault, decisionsNote)
+    ? isPrivateFrontmatter(readLanePageToReplace(vault, decisionsNote)[0])
+    : gitDigestIsPrivate(vault, key);
   plans.push(
     planNote(
       vault,
-      decisionsPath(dir),
-      frontmatter("arch-decisions", key, [`repo_path: ${facts.root}`]),
-      [{ id: "decisions", body: decisionsRegionBody(candidates) }],
+      decisionsNote,
+      frontmatter("arch-decisions", key, [
+        ...(reserved ? [`visibility: ${REMOTE_DENY_VISIBILITY_TOKEN}`] : []),
+        `repo_path: ${facts.root}`,
+      ]),
+      [{ id: "decisions", body: decisionsRegionBody(candidates, reserved) }],
     ),
   );
   for (const module of facts.modules) {

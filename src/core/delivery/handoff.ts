@@ -9,14 +9,16 @@
  * the source session file remains the lossless record.
  */
 
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 import type { FrontmatterMap } from "../text/index.ts";
 import { stripPrivateRegions } from "../redactor.ts";
 import { formatFrontmatter } from "../vault.ts";
 import { assertLaneWrite, withHeldFields, writeLanePage } from "../store/lane-pages.ts";
+import { logRefsNamePrivatePage } from "../store/reference-privacy.ts";
 import { computeSourceStamp } from "../sources/freshness.ts";
-import { isoDate, isoSecond } from "../paths/index.ts";
+import { REMOTE_DENY_VISIBILITY_TOKEN, isoDate, isoSecond } from "../paths/index.ts";
+import { pathIsInside, toPosix } from "../path-safety.ts";
 import { resolveSessionScope } from "../text/index.ts";
 import type { SessionTurn } from "../paths/index.ts";
 
@@ -145,6 +147,15 @@ export function buildHandoffNote(
   ].join("\n");
 }
 
+/** Whether a file the session changed is a private page of the vault: the note lists it by path. */
+function changedPrivatePage(vault: string, turns: ReadonlyArray<SessionTurn>): boolean {
+  const pages = collectChangedFiles(turns)
+    .map((file) => resolve(vault, file))
+    .filter((file) => pathIsInside(file, vault))
+    .map((file) => toPosix(relative(vault, file)));
+  return logRefsNamePrivatePage(vault, pages);
+}
+
 /** Build and persist the note at `Brain/handoffs/<date>-<scope>.md`. */
 export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): HandoffNoteResult {
   // Vault-identity write guard (context-integrity-gates, Unit J) on an
@@ -170,6 +181,7 @@ export function writeHandoffNote(vault: string, input: WriteHandoffNoteInput): H
     agent: input.agent,
     created_at: isoSecond(now),
     turns: input.turns.length,
+    ...(changedPrivatePage(vault, input.turns) ? { visibility: REMOTE_DENY_VISIBILITY_TOKEN } : {}),
     ...(input.sourcePaths !== undefined && input.sourcePaths.length > 0
       ? computeSourceStamp(vault, input.sourcePaths)
       : {}),

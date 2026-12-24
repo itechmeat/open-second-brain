@@ -67,7 +67,7 @@ import {
 import { vaultRelative } from "./path-safety.ts";
 import { TRANSPORT_REACH, type TransportReach } from "./paths/index.ts";
 import { isGeneratedListRel } from "./brain/path-constants.ts";
-import { remoteDenyVisibilityTokens } from "./paths/index.ts";
+import { declaresVisibilityUnclearly, remoteDenyVisibilityTokens } from "./paths/index.ts";
 import { REMOTE_DENY_VISIBILITY_TOKEN, isRemotelyReadable } from "./paths/index.ts";
 import type { FrontmatterMap, FrontmatterValue } from "./text/index.ts";
 import type { VaultPage } from "./types.ts";
@@ -449,7 +449,8 @@ export class HeldPageUnreadableError extends Error {
  * The fields and text of the page at `path`, for a writer about to replace
  * it whole. A page that does not exist holds nothing. Unlike
  * {@link parseFrontmatter}, a failed read is never an empty page here: the
- * writer would drop the reservation it did not see.
+ * writer would drop the reservation it did not see. The fields are those of
+ * {@link parseReservedFrontmatter}.
  *
  * @throws {HeldPageUnreadableError} when the page exists and cannot be read.
  */
@@ -461,7 +462,30 @@ export function readPageToReplace(path: string): readonly [FrontmatterMap, strin
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [{}, ""];
     throw new HeldPageUnreadableError(path, err);
   }
-  return parseFrontmatterText(text);
+  return parseReservedFrontmatter(text);
+}
+
+/**
+ * {@link parseFrontmatterText} for a writer whose page takes over the
+ * visibility of this one: a reservation in a form the parser does not read is
+ * returned as a plain one ({@link withReservation}).
+ */
+export function parseReservedFrontmatter(text: string): readonly [FrontmatterMap, string] {
+  const [fields, body] = parseFrontmatterText(text);
+  return [withReservation(fields, text), body];
+}
+
+/**
+ * `fields`, reserved when the head of `text` declares a visibility that the
+ * parser does not read. The page counts as withheld while it says so, and a
+ * writer that knows only the parsed fields would write it open.
+ */
+function withReservation(fields: FrontmatterMap, text: string): FrontmatterMap {
+  if (!declaresVisibilityUnclearly(text)) return fields;
+  const declared = remoteDenyVisibilityTokens(fields);
+  return declared.includes(REMOTE_DENY_VISIBILITY_TOKEN)
+    ? fields
+    : { ...fields, visibility: [...declared, REMOTE_DENY_VISIBILITY_TOKEN] };
 }
 
 /**
