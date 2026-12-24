@@ -10,7 +10,7 @@
  * the input facts the reader holds. A violation names the row's wrong
  * result first (`WRONG_RESULTS`), or `unexpected` for any other one.
  */
-import fc from "fast-check";
+import * as fc from "fast-check";
 
 import type { FoldedItem, PulseFold } from "../../../src/core/pulse/index.ts";
 import type { StoreRecord } from "../../../src/core/store-engine/index.ts";
@@ -593,14 +593,14 @@ export const WITNESS_SIDE: Readonly<Record<PulseRow, string>> = {
 };
 
 /** How many of the histories `arb` gives for the fixed seed reach each situation of `row`, each history counted once per situation. */
-export function situationCounts(
+export async function situationCounts(
   row: PulseRow,
   arb: fc.Arbitrary<History> = historyArb(row),
-): Record<string, number> {
+): Promise<Record<string, number>> {
   const counts: Record<string, number> = Object.fromEntries(
     Object.keys(SITUATIONS[row]).map((s) => [s, 0]),
   );
-  for (const h of fc.sample(arb, { seed: PROPERTY_SEED, numRuns: PROPERTY_RUNS })) {
+  for (const h of await fc.sample(arb, { seed: PROPERTY_SEED, numRuns: PROPERTY_RUNS })) {
     for (const [name, reached] of Object.entries(SITUATIONS[row]))
       if (reached(h)) counts[name]! += 1;
   }

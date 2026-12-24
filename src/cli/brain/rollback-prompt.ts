@@ -14,6 +14,7 @@
 
 import { existsSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { resolve } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 
 import { BRAIN_ROOT_REL } from "../../core/brain/paths.ts";
 
@@ -50,8 +51,10 @@ export function diffSummary(vault: string): DiffSummary {
 export function readSingleLine(): Promise<string> {
   return new Promise((res) => {
     let buf = "";
+    // A piece may end inside a character: its rest comes with the next one.
+    const decoder = new StringDecoder("utf8");
     const onData = (chunk: Buffer | string): void => {
-      buf += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+      buf += typeof chunk === "string" ? chunk : decoder.write(chunk);
       const nl = buf.indexOf("\n");
       if (nl >= 0) {
         process.stdin.removeListener("data", onData);
@@ -63,7 +66,7 @@ export function readSingleLine(): Promise<string> {
     const onEnd = (): void => {
       process.stdin.removeListener("data", onData);
       process.stdin.removeListener("end", onEnd);
-      res(buf.trim());
+      res((buf + decoder.end()).trim());
     };
     process.stdin.resume();
     process.stdin.on("data", onData);

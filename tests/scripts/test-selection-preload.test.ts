@@ -89,12 +89,14 @@ describe("the two rows of scripts/test-mcp-modes.ts", () => {
     const [processRow, sharedRow] = MCP_TEST_MODES;
     expect(rowArguments(processRow, ["tests/mcp/x.test.ts"])).toEqual([
       "test",
+      "--isolate",
       "./tests/mcp/x.test.ts",
     ]);
     expect(rowArguments(sharedRow, ["--parallel", "tests/mcp/x.test.ts"])).toEqual([
       "test",
       "--preload",
       "./tests/helpers/shared-mode-preload.ts",
+      "--isolate",
       "--parallel",
       "./tests/mcp/x.test.ts",
     ]);

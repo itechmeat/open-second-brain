@@ -10,4 +10,8 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "$SELF")" && pwd)
 # shellcheck source=./_macos-sqlite.sh
 . "$SCRIPT_DIR/_macos-sqlite.sh"
 
-exec bun test "$@"
+# Each test file gets its own modules, as in CI: since Bun 1.5.0 a mocked
+# module makes its importers run again for the next file of a shared
+# process, and a module that registers itself on load then throws "already
+# registered". A later flag wins, so `--no-isolate` still turns it off.
+exec bun test --isolate "$@"

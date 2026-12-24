@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { parseArgs } from "../../.github/scripts/windows-tests.ts";
+import { parseArgs, suiteArgs } from "../../.github/scripts/windows-tests.ts";
 
 describe("windows-tests.ts arguments", () => {
   test("a mode and a shard from 1 to 10 are accepted", () => {
@@ -22,5 +22,14 @@ describe("windows-tests.ts arguments", () => {
   test("a shard outside 1 to 10 or not a whole number is refused, named", () => {
     for (const shard of ["0", "11", "1.5", "one"])
       expect(() => parseArgs(["full", shard])).toThrow(`not ${shard}`);
+  });
+});
+
+describe("windows-tests.ts suite", () => {
+  test("both modes hand `bun test` the flag that gives each file its own modules", () => {
+    expect(suiteArgs("full", 2, "temp")).toContain("--isolate");
+    // Before the `--` the flag would be read by the slice runner, not by `bun test`.
+    const affected = suiteArgs("affected", 2, "temp");
+    expect(affected.slice(affected.indexOf("--") + 1)).toContain("--isolate");
   });
 });
