@@ -513,6 +513,10 @@ export function buildLiveServer(
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
+    // Never the runtime's development error page: it names files and lines.
+    development: false,
+    // Never share a port: without development the runtime shares by default.
+    reusePort: false,
     async fetch(req) {
       // Host allowlist (security review, finding 2): the loopback bind
       // does not stop a rebinding browser, whose request arrives with an

@@ -483,6 +483,30 @@ describe("o2b brain explorer (live) store group", () => {
 
 describe("o2b brain explorer (live)", () => {
   test(
+    "a port another program holds is named, with the flag that picks another",
+    async () => {
+      await bootstrap();
+      const holder = Bun.serve({
+        hostname: "127.0.0.1",
+        port: 0,
+        reusePort: false,
+        fetch: () => new Response(""),
+      });
+      try {
+        const port = String(holder.port);
+        const r = await runCli(["brain", "explorer", "--vault", vault, "--port", port], {
+          env: { OPEN_SECOND_BRAIN_CONFIG: config },
+        });
+        expect(r.returncode).toBe(1);
+        expect(r.stderr).toContain(`port ${port} already in use; try --port <other>`);
+      } finally {
+        await holder.stop(true);
+      }
+    },
+    CLI_SPAWN_BUDGET_MS,
+  );
+
+  test(
     "binds to 127.0.0.1, serves all four routes, shuts down on SIGINT",
     async () => {
       await bootstrap();
