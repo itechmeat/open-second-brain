@@ -661,7 +661,8 @@ export async function enumerateSessionLogs(
   const later = (file: ScanPlace): boolean =>
     after === undefined ||
     file.mtimeMs > after.mtimeMs ||
-    (file.mtimeMs === after.mtimeMs && file.path > after.path);
+    (file.mtimeMs === after.mtimeMs &&
+      (after.before === true ? file.path >= after.path : file.path > after.path));
   const inOrder = [...found.filter(later), ...found.filter((file) => !later(file))];
   let cutAt: ScanPlace | undefined;
   for (const [at, file] of inOrder.entries()) {

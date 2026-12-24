@@ -365,7 +365,11 @@ async function readLogs(
         // New logs are read from the place on, those seen before backwards from it
         // (`enumerateSessionLogs`): the place is at this one, or just before it.
         const seen = Object.hasOwn(reconciled.entries, log.path);
-        behindStuck = { mtimeMs: log.mtimeMs, path: seen ? "" : log.path };
+        behindStuck = {
+          mtimeMs: log.mtimeMs,
+          path: log.path,
+          ...(seen ? { before: true } : {}),
+        };
       }
       so.logs.push({
         path: log.path,

@@ -65,10 +65,15 @@ export interface ScanEntry {
  */
 export const OFFER_UNREAD_PASSES = 3;
 
-/** A place in the order the enumerator judges logs in: modification time, then path. */
+/**
+ * A place in the order the enumerator judges logs in: modification time,
+ * then path; `before` marks the place before the log at `path` instead of
+ * after it.
+ */
 export interface ScanPlace {
   readonly mtimeMs: number;
   readonly path: string;
+  readonly before?: true;
 }
 
 export interface ScanLedger {
@@ -166,8 +171,18 @@ function entryOf(value: unknown): ScanEntry | null {
 /** The scan's place as the file holds it; `undefined` for none or one of another shape. */
 function placeOf(value: unknown): ScanPlace | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const { mtime_ms: mtimeMs, path } = value as { mtime_ms?: unknown; path?: unknown };
-  return typeof mtimeMs === "number" && typeof path === "string" ? { mtimeMs, path } : undefined;
+  const {
+    mtime_ms: mtimeMs,
+    path,
+    before,
+  } = value as {
+    mtime_ms?: unknown;
+    path?: unknown;
+    before?: unknown;
+  };
+  if (typeof mtimeMs !== "number" || typeof path !== "string") return undefined;
+  if (before !== undefined && before !== true) return undefined;
+  return { mtimeMs, path, ...(before === true ? { before } : {}) };
 }
 
 /** The parsed ledger file at `path`; `null` when it cannot be read or parsed. */
@@ -246,7 +261,13 @@ export function writeScanLedger(storeId: string, ledger: ScanLedger): ScanLedger
     ...(Object.keys(offered).length > 0 ? { offered } : {}),
     ...(ledger.sameAfter !== undefined ? { same_after: ledger.sameAfter } : {}),
     ...(ledger.scanAfter !== undefined
-      ? { scan_after: { mtime_ms: ledger.scanAfter.mtimeMs, path: ledger.scanAfter.path } }
+      ? {
+          scan_after: {
+            mtime_ms: ledger.scanAfter.mtimeMs,
+            path: ledger.scanAfter.path,
+            ...(ledger.scanAfter.before === true ? { before: true } : {}),
+          },
+        }
       : {}),
   };
   atomicWriteText(path, `${JSON.stringify(file, null, 2)}\n`);
