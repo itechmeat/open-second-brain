@@ -285,15 +285,9 @@ async function brainDream(argv: string[]): Promise<number> {
   // default meaning so the keystroke still kills the process, and every
   // artifact a pass writes goes through `atomicWriteFileSync`, so being
   // killed leaves no half-written note.
-  const guard = () =>
-    createSafeguard({
-      operation: OPERATION.dream,
-      timeoutMs: resolveSafeguardTimeoutMs(
-        OPERATION.dream,
-        config ?? defaultConfigPath(),
-        process.env,
-      ),
-    });
+  const guardMs = () =>
+    resolveSafeguardTimeoutMs(OPERATION.dream, config ?? defaultConfigPath(), process.env);
+  const guard = () => createSafeguard({ operation: OPERATION.dream, timeoutMs: guardMs() });
 
   const { loadDreamOperations, loadDreamStatusOperations } = await openDream().operations();
   const [operations, { decisions }] = await Promise.all([
@@ -743,8 +737,11 @@ async function brainDream(argv: string[]): Promise<number> {
     const closedQuestions = dryRun
       ? undefined
       : await topics.prepareClosedQuestions(vault, decideOptions);
-    // The board's reads of this machine's session logs (bounded, never throws; change task-board).
-    const boardReads = dryRun ? undefined : ((await readBoardDreamLogs(vault, board)) ?? undefined);
+    // The board's reads of this machine's session logs (never throws; change task-board), bounded
+    // by the pass's safeguard, which starts after them.
+    const boardReads = dryRun
+      ? undefined
+      : ((await readBoardDreamLogs(vault, { ...board, leftMs: guardMs() })) ?? undefined);
     const outcome = (result: RecordDreamOutcomeOptions["result"]): void => {
       if (dryRun) return;
       recordDreamOutcome(vault, {

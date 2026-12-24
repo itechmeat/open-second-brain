@@ -191,6 +191,7 @@ const ENTRIES: ReadonlyArray<
     ],
     (boardHost) =>
       readBoardDreamLogs(env.vault, {
+        leftMs: null,
         ...BOARD_FOLD,
         boardHost,
         store: untouched,

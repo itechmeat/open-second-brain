@@ -3,18 +3,30 @@
  * take hands out up to the run's batch, an answer carries a list, and
  * each item is taken, rechecked, leased, validated and recorded exactly as
  * one item of the one-item protocol, which a batch of 1 keeps word for
- * word.
+ * word. And the size of a take's answer, whatever the batch: a take ends
+ * where the answer is full and leases nothing beyond it, an item larger
+ * than an answer is handed out in parts and answered once, and one that
+ * came back before waits until nothing else is ready.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/paths/index.ts";
-import { produceWork, type ProduceSpec } from "../../src/core/dream/queue/queue.ts";
+import { produceWork, readDreamWork, type ProduceSpec } from "../../src/core/dream/queue/queue.ts";
 import { readDreamOwner } from "../../src/core/dream/owner/owner.ts";
 import { createDreamRun, readDreamRunCalls } from "../../src/core/dream/queue/run-record.ts";
 import { dreamSessionTask } from "../../src/core/dream/queue/dream-session.ts";
 import { readStreamRecords } from "../../src/core/store/read/stream-read.ts";
-import { openDreamExecutor, type DreamExecutorServer } from "../../src/mcp/dream-executor.ts";
+import {
+  answerBytes,
+  openDreamExecutor,
+  TAKE_ANSWER_MAX_BYTES,
+  TAKE_PARTS_MAX,
+  TakePartsExceededError,
+  takeParts,
+  type DreamExecutorServer,
+} from "../../src/mcp/dream-executor.ts";
 import {
   FIXTURE_CLOSED,
   registerFixtureOperations,
@@ -213,4 +225,270 @@ describe("a batch of 3", () => {
       call(server, "dream_work_answer", { answers: [{ id: "x", generation: 1 }] }).isError,
     ).toBe(true);
   });
+});
+
+/** Queue the closed question `subject` holding `text`. */
+function produce(subject: string, text: string): void {
+  produceWork(f.queue, {
+    ...spec(subject),
+    payload: { name: subject, turns: [{ index: 7, role: "user", text }] },
+  });
+}
+
+function newRun(batch: number) {
+  return createDreamRun(f.a.deviceStateDir, {
+    ownerRevision: readDreamOwner(f.a).owner!.revision,
+    budgetMs: 600_000,
+    operations: [FIXTURE_CLOSED],
+    privateAllowed: true,
+    itemBudget: 50,
+    batch,
+    agent: "fake-agent",
+    now: f.still(),
+  });
+}
+
+function serve(run: ReturnType<typeof newRun>): DreamExecutorServer {
+  const opened = openDreamExecutor({
+    preferencePageProse: testDreamOperations.preferencePageProse,
+    boardTopics: BOARD_TOPICS,
+    dream: testDreamExecutor,
+    env: { [DREAM_RUN_ENV]: run.record.run, [DREAM_TOKEN_ENV]: run.token },
+    configPath: f.configPath,
+    vault: null,
+    now: f.still,
+  });
+  if (!opened.ok) throw new Error(opened.reason);
+  return opened.server;
+}
+
+/** One tool call through the entry of the stdio server; its text, held to the limit, parsed. */
+async function sized(server: DreamExecutorServer, name: string, args: object = {}): Promise<any> {
+  const out = (await server.handleAsync({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name, arguments: args },
+  })) as { result: { content: Array<{ text: string }> } };
+  const text = out.result.content[0]!.text;
+  expect(Buffer.byteLength(JSON.stringify(text), "utf8")).toBeLessThanOrEqual(
+    TAKE_ANSWER_MAX_BYTES,
+  );
+  return JSON.parse(text);
+}
+const take = (server: DreamExecutorServer) => sized(server, "dream_work_take");
+const answer = (server: DreamExecutorServer, items: any[]) =>
+  sized(server, "dream_work_answer", {
+    model: "m",
+    answers: items.map((i) => ({ id: i.id, generation: i.generation, value: "yes" })),
+  });
+const leased = (): number =>
+  [...readDreamWork(f.a, { now: f.still() }).items.values()].filter((i) => i.lease !== null).length;
+const states = (state: string): number =>
+  [...readDreamWork(f.a, { now: f.still() }).items.values()].filter((i) => i.state === state)
+    .length;
+
+describe("a batch ends where its answer is full", () => {
+  test("the limit lies under what the known hosts leave in the conversation", () => {
+    expect(TAKE_ANSWER_MAX_BYTES).toBeLessThan(40_000);
+  });
+
+  for (const [name, text] of [
+    ["plain text", "word ".repeat(1_800)],
+    ["text full of quotes and line breaks", '"yes"\n'.repeat(1_000)],
+    ["text of characters longer than a byte", "été ".repeat(1_500)],
+  ] as const) {
+    test(`ten items of ${name}: several takes, nothing leased that was not handed out`, async () => {
+      for (let i = 0; i < 10; i++) produce(`s${i}`, text);
+      const server = serve(newRun(10));
+      let handed = 0;
+      let takes = 0;
+      for (;;) {
+        // oxlint-disable-next-line no-await-in-loop -- one take after the other
+        const { items } = await take(server);
+        if (items.length === 0) break;
+        takes += 1;
+        handed += items.length;
+        expect(items[0].payload.turns[0].text).toBe(text);
+        expect(leased()).toBe(items.length);
+        // oxlint-disable-next-line no-await-in-loop -- answered before the next take
+        await answer(server, items);
+      }
+      expect(handed).toBe(10);
+      expect(takes).toBeGreaterThan(1);
+      expect(takes).toBeLessThan(10);
+      expect(states("accepted")).toBe(10);
+    });
+  }
+});
+
+describe("an item larger than one answer", () => {
+  const LONG = Array.from({ length: 8_000 }, (_, i) => `mot ${i} "été"`).join("\n");
+
+  for (const batch of [1, 10]) {
+    test(`batch ${batch}: it is handed out in parts that hold all of it, and answered once after the last`, async () => {
+      produce("a-long", LONG);
+      const run = newRun(batch);
+      const server = serve(run);
+      const one = (got: any) => (batch === 1 ? got.item : got.items[0]);
+      const give = async (item: any) =>
+        batch === 1
+          ? sized(server, "dream_work_answer", {
+              id: item.id,
+              generation: item.generation,
+              value: "yes",
+              model: "m",
+            })
+          : (await answer(server, [item])).results[0];
+      const parts = [one(await take(server))];
+      expect(JSON.stringify(await give(parts[0]))).toContain("part");
+      expect(states("accepted")).toBe(0);
+      while (parts.length < parts[0].parts) {
+        // oxlint-disable-next-line no-await-in-loop -- one part after the other
+        parts.push(one(await take(server)));
+      }
+      expect(parts.length).toBeGreaterThan(2);
+      expect(parts.map((p) => p.part)).toEqual(parts.map((_, i) => i + 1));
+      const turns = parts.flatMap((p) => p.payload?.turns ?? []);
+      expect(turns.map((t: any) => t.text).join("")).toBe(LONG);
+      // Every piece names the turn it is of.
+      expect(turns.every((t: any) => t.index === 7 && t.role === "user")).toBe(true);
+      expect((await give(parts.at(-1))).status).toBe("accepted");
+      produce("b-short", "short");
+      expect(one(await take(server)).payload.name).toBe("b-short");
+      const outcomes = readDreamRunCalls(f.a.deviceStateDir, run.record.run)
+        .filter((c) => c.tool === "dream_work_take")
+        .map((c) => c.outcome);
+      expect(outcomes.filter((o) => o === "part")).toHaveLength(parts.length - 1);
+    });
+  }
+
+  test("a server started again in the session still refuses an answer before the last part", async () => {
+    produce("a-long", LONG);
+    const run = newRun(10);
+    const first = (await take(serve(run))).items[0];
+    const { results } = await answer(serve(run), [first]);
+    expect(results[0].status).not.toBe("accepted");
+    expect(leased()).toBe(1);
+  });
+
+  test("given back by an earlier session, it comes after everything else, and it does come", async () => {
+    produce("a-long", LONG);
+    const before = serve(newRun(1));
+    expect((await take(before)).item.part).toBe(1);
+    await sized(before, "dream_work_finish");
+    for (let i = 0; i < 3; i++) produce(`b${i}`, "short");
+    expect(states("waiting")).toBe(4);
+    const server = serve(newRun(10));
+    const small = (await take(server)).items;
+    expect(small.map((i: any) => i.payload.name).toSorted()).toEqual(["b0", "b1", "b2"]);
+    await answer(server, small);
+    expect((await take(server)).items[0]).toMatchObject({ part: 1, payload: { name: "a-long" } });
+  });
+
+  test("an item no session could read whole is shortened at a marked place, within the most parts", () => {
+    const text = `begin ${'é"\n'.repeat(700_000)} end`;
+    const parts = takeParts({
+      id: "x",
+      generation: 1,
+      operation: "op",
+      question: "q",
+      payload: { turns: [{ index: 0, role: "user", text }] },
+    });
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.length).toBeLessThanOrEqual(TAKE_PARTS_MAX);
+    const whole = parts
+      .flatMap((p) => (p["payload"] as any)?.turns ?? [])
+      .map((t: any) => t.text)
+      .join("");
+    expect(whole).toStartWith("begin ");
+    expect(whole).toEndWith(" end");
+    expect(whole).toMatch(/\d+ characters/);
+  });
+
+  test("an item that still needs more than the most parts after shortening is refused by name", () => {
+    const parts = { list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })) };
+    expect(() =>
+      takeParts({ id: "x", generation: 1, operation: "op", question: "q", payload: parts }),
+    ).toThrow(TakePartsExceededError);
+  });
+
+  test("two oversized items fail with their reason and another ready item is handed out", async () => {
+    for (const name of ["too-big-1", "too-big-2"]) {
+      produceWork(f.queue, {
+        ...spec(name),
+        payload: {
+          name,
+          list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })),
+        },
+      });
+    }
+    produce("z-small-next", "short");
+    const run = newRun(1);
+    const server = serve(run);
+    const got = await take(server);
+    expect(got.item?.payload.name).toBe("z-small-next");
+    const items = [...readDreamWork(f.a, { now: f.still() }).items.values()];
+    for (const name of ["too-big-1", "too-big-2"]) {
+      const big = items.find((item) => item.body.subject === name)!;
+      expect(big.lease).toBeNull();
+      expect(big.attempts).toBe(1);
+      expect(big.retry_at).not.toBeNull();
+      expect(big.last_reason).toContain(`${TAKE_PARTS_MAX} parts`);
+    }
+    const refused = readDreamRunCalls(f.a.deviceStateDir, run.record.run).filter(
+      (call) => call.tool === "dream_work_take" && call.outcome === "too-many-parts",
+    );
+    expect(refused).toHaveLength(2);
+  });
+
+  test("a take whose call log cannot be written hands the same part again", async () => {
+    produce("a-long", LONG);
+    const run = newRun(1);
+    const server = serve(run);
+    const first = await take(server);
+    expect(first.item.part).toBe(1);
+    const calls = join(f.a.deviceStateDir, "dream", "runs", `${run.record.run}.calls`);
+    rmSync(calls, { force: true });
+    mkdirSync(calls);
+    const failed = await take(server);
+    expect(failed.refused).toBeString();
+    rmSync(calls, { recursive: true, force: true });
+    const again = await take(server);
+    expect(again.item).toMatchObject({ id: first.item.id, part: 2 });
+  });
+
+  test("no part is above the limit, whatever the shape of the item, and none cuts a character", () => {
+    const astral = String.fromCodePoint(0x1f600);
+    const shapes: ReadonlyArray<Record<string, unknown>> = [
+      { prompt: "p".repeat(90_000) },
+      { list: Array.from({ length: 6_000 }, (_, i) => ({ index: i, why: "tool" })) },
+      { text: astral.repeat(20_000) },
+      { a: { b: { c: ["x\\".repeat(40_000), "y"] } } },
+      Object.fromEntries(Array.from({ length: 900 }, (_, i) => [`k${i}`, "v".repeat(80)])),
+    ];
+    for (const payload of shapes) {
+      const parts = takeParts({ id: "x", generation: 1, operation: "op", question: "q", payload });
+      for (const part of parts) {
+        expect(answerBytes({ items: [part] })).toBeLessThanOrEqual(TAKE_ANSWER_MAX_BYTES);
+        // A half of a character would be written as an escape.
+        expect(JSON.stringify(part)).not.toMatch(/\\ud[89a-f]/i);
+      }
+    }
+  });
+});
+
+describe("the declared size", () => {
+  for (const batch of [1, 10]) {
+    test(`batch ${batch}: every tool declares how long a text answer may stay in the conversation`, () => {
+      const list = serve(newRun(batch)).handle({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+      const { tools } = (list as any).result;
+      expect(tools).toHaveLength(3);
+      for (const tool of tools) {
+        const declared = tool._meta["anthropic/maxResultSizeChars"];
+        expect(declared).toBeGreaterThan(TAKE_ANSWER_MAX_BYTES);
+        expect(declared).toBeLessThanOrEqual(500_000);
+      }
+    });
+  }
 });
