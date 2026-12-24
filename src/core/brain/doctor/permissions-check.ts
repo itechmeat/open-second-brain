@@ -185,7 +185,7 @@ export const permissionsLegacyOnlyCheck: DoctorCheck = {
         `${ctx.policy.PERMISSIONS_DOCUMENT_REL} holds deny rules no gate of this machine reads: the gates ` +
         `read the ${ctx.policy.PERMISSIONS_SETTING_LABEL}, which ` +
         `${stored === null ? "is not set" : "holds a different document"}. The file leaves ` +
-        "with the legacy tree. To keep the rules in force, set them: o2b brain settings set " +
+        "with the legacy tree. To keep the rules in force, the owner sets them: o2b brain settings set " +
         `permissions.document "$(cat ${ctx.policy.PERMISSIONS_DOCUMENT_REL})" ${OWNER_STATEMENT_FLAG}`,
     } satisfies DoctorIssue);
   },

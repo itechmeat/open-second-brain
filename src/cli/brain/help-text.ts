@@ -1370,6 +1370,7 @@ export const VERB_HELP: Record<string, string> = {
     "usage: o2b brain pulse [list|show|answer|done|withdraw|reopen|checkpoint|rename|name|order|adopt|move|trigger|watch|open] [args]\n" +
     "The pulse board: what the agents of every project report to the owner and need from the owner.\n" +
     "Every write here is the owner's (human authority); an agent writes the board with brain_pulse.\n" +
+    "Of every subcommand but list, show, trigger, watch and open:\n" +
     OWNER_CALL_HELP +
     "Open notices hold one current item per subject, newest change first; an agent replaces older open notices with replaces on raise or edit.\n" +
     "Not the attention-flow recipes over open loops: that is o2b brain attention-flows.\n" +

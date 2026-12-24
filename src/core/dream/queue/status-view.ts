@@ -441,7 +441,7 @@ export function describeQueueStatus(
   if (c["awaiting-review"] > 0) {
     lines.push(
       `  ${c["awaiting-review"]} text answer(s) await review: \`${DREAM_QUEUE_COMMAND} --state awaiting-review\`, ` +
-        `then you decide: \`${DREAM_QUEUE_COMMAND} approve <id> ${OWNER_STATEMENT_FLAG}\` or ` +
+        `then the owner decides: \`${DREAM_QUEUE_COMMAND} approve <id> ${OWNER_STATEMENT_FLAG}\` or ` +
         `\`${DREAM_QUEUE_COMMAND} reject <id> --reason <text> ${OWNER_STATEMENT_FLAG}\`.`,
     );
   }

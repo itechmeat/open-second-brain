@@ -228,6 +228,8 @@ describe("owner_command on refusals (D10.2 point 2)", () => {
       expect(nameNoLog.owner_command).toBe(expected);
       expect(nameNoLog.message).toContain("quoted for a POSIX shell");
       expect(nameNoLog.message.endsWith(expected)).toBe(true);
+      // The one command it hands over is that one.
+      expect(nameNoLog.message.split("o2b brain pulse ").length).toBe(2);
     }
 
     // Blank name (trying to clear display name): only owner clears a name.

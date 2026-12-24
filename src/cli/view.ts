@@ -20,6 +20,7 @@
 
 import { viewRenderBoard, viewRenderPulse } from "../core/maintenance/pulse-operations.ts";
 import { OWNER_STATEMENT_FLAG } from "../core/store/constants.ts";
+import { shellWord } from "../core/shell-quote.ts";
 import { VaultFrozenError } from "../core/store/freeze-gate.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import {
@@ -346,7 +347,7 @@ async function cmdAccept(argv: ReadonlyArray<string>): Promise<number> {
     }
     // Without the statement of the owner, which stands beside it in words:
     // the output of a preview run as it is must not pass for the owner's call.
-    const command = commandForGivenConfig(`o2b view accept ${page} --apply ${found.id}`);
+    const command = commandForGivenConfig(`o2b view accept ${shellWord(page)} --apply ${found.id}`);
     const note = `Only the owner runs it: at a terminal as it stands, elsewhere with ${OWNER_STATEMENT_FLAG} added.`;
     if (json) {
       const { id: edit, at, counts } = found;
