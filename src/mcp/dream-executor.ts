@@ -76,6 +76,18 @@ export const TAKE_ANSWER_MAX_BYTES = 38_000;
  */
 export const TAKE_PARTS_MAX = 8;
 
+/** An item that still needs more parts than {@link TAKE_PARTS_MAX} after its longest texts were shortened. */
+export class TakePartsExceededError extends Error {
+  readonly parts: number;
+  constructor(parts: number) {
+    super(
+      `the item needs ${parts} parts, more than the ${TAKE_PARTS_MAX} parts of one handed-out item`,
+    );
+    this.name = "TakePartsExceededError";
+    this.parts = parts;
+  }
+}
+
 /** What Claude Code reads as the size up to which it leaves a tool's text answer in the conversation. */
 const MAX_RESULT_META = { _meta: { "anthropic/maxResultSizeChars": 200_000 } } as const;
 
@@ -374,6 +386,7 @@ export function takeParts(
     pieces = cut(shortened(body, keep));
     keep = Math.floor(keep / 2);
   }
+  if (pieces.length > TAKE_PARTS_MAX) throw new TakePartsExceededError(pieces.length);
   return pieces.map((piece, at) => ({
     id,
     generation,
@@ -450,6 +463,12 @@ function result(value: unknown, isError = false): ToolResult {
   };
 }
 
+interface PartsUnderway {
+  readonly id: string;
+  readonly lease_token: string;
+  readonly left: Array<Record<string, unknown>>;
+}
+
 export class DreamExecutorServer {
   readonly #store: StoreHandle;
   readonly #run: string;
@@ -465,11 +484,12 @@ export class DreamExecutorServer {
   /** What the serve of the take being handled built, by item id (`handleAsync`, `serve.ts`). */
   #served: ReadonlyMap<string, Readonly<Record<string, unknown>>> | null = null;
   /** The parts of the item being handed out that no take answered yet. */
-  #parts: {
-    readonly id: string;
-    readonly lease_token: string;
-    readonly left: Array<Record<string, unknown>>;
-  } | null = null;
+  #parts: PartsUnderway | null = null;
+  /**
+   * The parts state to commit once the take handing out a part has its
+   * call log and run record written; `undefined` when no part was handed.
+   */
+  #pendingParts: PartsUnderway | null | undefined = undefined;
   /**
    * Items larger than one answer that were handed out before and came back
    * unanswered, met in this session: they give way to everything else that
@@ -766,6 +786,7 @@ export class DreamExecutorServer {
       return result({ refused: `unknown tool ${name}` }, true);
     }
     this.#callStarted = performance.now();
+    this.#pendingParts = undefined;
     try {
       const called = this.#dream.withAuthorizedDreamRun(
         this.#store.deviceStateDir,
@@ -793,11 +814,16 @@ export class DreamExecutorServer {
           }
         },
       );
-      return called.ok ? called.value : result({ refused: called.reason }, true);
+      if (called.ok) {
+        if (this.#pendingParts !== undefined) this.#parts = this.#pendingParts;
+        return called.value;
+      }
+      return result({ refused: called.reason }, true);
     } catch (err) {
       if (err instanceof MissingOperationError) throw err;
       return result({ refused: err instanceof Error ? err.message : String(err) }, true);
     } finally {
+      this.#pendingParts = undefined;
       this.#callStarted = null;
     }
   }
@@ -862,11 +888,12 @@ export class DreamExecutorServer {
       this.#parts = null;
       return null;
     }
-    const part = under.left.shift()!;
-    const { parts_left: _left, ...rest } = lease;
-    leases.set(under.id, under.left.length > 0 ? { ...rest, parts_left: under.left.length } : rest);
-    if (under.left.length === 0) this.#parts = null;
+    const part = under.left[0]!;
+    const left = under.left.slice(1);
     this.#log(DREAM_WORK_TAKE, "part");
+    const { parts_left: _left, ...rest } = lease;
+    leases.set(under.id, left.length > 0 ? { ...rest, parts_left: left.length } : rest);
+    this.#pendingParts = left.length > 0 ? { ...under, left } : null;
     return result(record.batch <= 1 ? { item: part } : { items: [part] });
   }
 
@@ -908,12 +935,26 @@ export class DreamExecutorServer {
       (this.#dream.dreamWorkServe(item.body.operation) === null || !!this.#served?.has(item.id));
     const items: Array<Record<string, unknown>> = [];
     let reason: string | null = null;
+    let refusal: string | null = null;
     const keep = (item: TakenItem): void => {
+      const entry = this.#entry(item, this.#served?.get(item.id) ?? item.payload);
+      let parts: Array<Record<string, unknown>>;
+      try {
+        // Larger than an answer: it was taken alone, and the next takes hand out its other parts.
+        parts = isLarge(answerBytes(entry) + 1) ? takeParts(entry) : [entry];
+      } catch (err) {
+        if (!(err instanceof TakePartsExceededError)) throw err;
+        this.#dream.releaseWork(this.#queue(record), {
+          item: item.id,
+          generation: item.generation,
+          lease_token: item.lease_token,
+        });
+        refusal = err.message;
+        return;
+      }
       this.#log(DREAM_WORK_TAKE, "item");
       const lease = { generation: item.generation, lease_token: item.lease_token };
-      const entry = this.#entry(item, this.#served?.get(item.id) ?? item.payload);
-      // Larger than an answer: it was taken alone, and the next takes hand out its other parts.
-      const [first, ...left] = isLarge(answerBytes(entry) + 1) ? takeParts(entry) : [entry];
+      const [first, ...left] = parts;
       if (left.length > 0) {
         this.#parts = { id: item.id, lease_token: item.lease_token, left };
       }
@@ -963,6 +1004,9 @@ export class DreamExecutorServer {
         this.#again = this.#walked.size > 0;
         if (this.#again) return result({});
       }
+    }
+    if (items.length === 0 && refusal !== null) {
+      return result({ refused: refusal }, true);
     }
     if (items.length === 0) this.#log(DREAM_WORK_TAKE, reason ?? "empty");
     if (record.batch <= 1) {

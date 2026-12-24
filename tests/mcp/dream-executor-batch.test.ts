@@ -9,6 +9,7 @@
  * came back before waits until nothing else is ready.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../src/core/paths/index.ts";
@@ -22,6 +23,7 @@ import {
   openDreamExecutor,
   TAKE_ANSWER_MAX_BYTES,
   TAKE_PARTS_MAX,
+  TakePartsExceededError,
   takeParts,
   type DreamExecutorServer,
 } from "../../src/mcp/dream-executor.ts";
@@ -402,6 +404,29 @@ describe("an item larger than one answer", () => {
     expect(whole).toStartWith("begin ");
     expect(whole).toEndWith(" end");
     expect(whole).toMatch(/\d+ characters/);
+  });
+
+  test("an item that still needs more than the most parts after shortening is refused by name", () => {
+    const parts = { list: Array.from({ length: 20_000 }, (_, i) => ({ index: i, why: "tool" })) };
+    expect(() =>
+      takeParts({ id: "x", generation: 1, operation: "op", question: "q", payload: parts }),
+    ).toThrow(TakePartsExceededError);
+  });
+
+  test("a take whose call log cannot be written hands the same part again", async () => {
+    produce("a-long", LONG);
+    const run = newRun(1);
+    const server = serve(run);
+    const first = await take(server);
+    expect(first.item.part).toBe(1);
+    const calls = join(f.a.deviceStateDir, "dream", "runs", `${run.record.run}.calls`);
+    rmSync(calls, { force: true });
+    mkdirSync(calls);
+    const failed = await take(server);
+    expect(failed.refused).toBeString();
+    rmSync(calls, { recursive: true, force: true });
+    const again = await take(server);
+    expect(again.item).toMatchObject({ id: first.item.id, part: 2 });
   });
 
   test("no part is above the limit, whatever the shape of the item, and none cuts a character", () => {
