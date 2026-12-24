@@ -2663,8 +2663,10 @@ const STAGING_SWAP_BUDGET_MS = 30_000;
  * {@link STAGING_SWAP_BUDGET_MS} on Windows: removing journals of nothing
  * at the parked name and beside the staging file (3 + 3), parking the live
  * set (4 renames) and undoing a park that failed part way (4), removing
- * what a search left at the live path (3), renaming the new index in (1), and putting the previous index back after a failed
- * swap (4) with that move's own undo (4).
+ * what a search left at the live path (3; a further pass is rare and its
+ * removals have the short budget), renaming the new index in (1), and
+ * putting the previous index back after a failed swap (4) with that move's
+ * own undo (4).
  */
 const SWAP_MAX_FILE_OPERATIONS = 26;
 
