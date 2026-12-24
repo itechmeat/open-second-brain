@@ -194,6 +194,34 @@ test("status says when another parked index supersedes this one", () => {
   );
 });
 
+test("only a file of no bytes without a written journal counts as holding no embeddings", () => {
+  mkdirSync(dirname(dbPath), { recursive: true });
+  const path = dbPath + ".bak";
+  writeFileSync(path, "");
+  expect(countStoredEmbeddings(path)).toBe(0);
+  writeFileSync(path + "-wal", "");
+  expect(countStoredEmbeddings(path)).toBe(0);
+
+  // Everything of this index is still in its log, and none of it in the main file.
+  const source = dbPath + ".source";
+  const db = new Database(source);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("CREATE TABLE embeddings (id INTEGER); INSERT INTO embeddings VALUES (1), (2)");
+  const log = fs.readFileSync(source + "-wal");
+  const main = fs.readFileSync(source);
+  db.close(true);
+
+  // The look neither takes the file for empty nor lets SQLite delete the log.
+  writeFileSync(path + "-wal", log);
+  expect(countStoredEmbeddings(path)).toBeNull();
+  expect(fs.readFileSync(path + "-wal").equals(log)).toBe(true);
+
+  // A main file that lost its log.
+  writeFileSync(path + "-wal", "");
+  writeFileSync(path, main);
+  expect(countStoredEmbeddings(path)).toBeNull();
+});
+
 test("a stat failure does not count a parked index as empty", () => {
   mkdirSync(dirname(dbPath), { recursive: true });
   const path = dbPath + ".bak";

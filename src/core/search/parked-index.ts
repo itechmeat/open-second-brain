@@ -12,7 +12,7 @@
  */
 
 import { Database } from "bun:sqlite";
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 
 import { closeDatabase } from "../sqlite-close.ts";
 import { sqliteJournalsPresent, SQLITE_SIBLING_SUFFIXES } from "../sqlite-file-set.ts";
@@ -37,19 +37,20 @@ export function parkedIndexPaths(dbPath: string): [string, string] {
  * A plain read-only open with no extension loaded: the count reads the
  * embeddings table's rows, not the vectors.
  *
- * A database without a single table holds none for certain: it is the
- * empty file an earlier release could leave at the live path when a search
- * opened the index in the middle of a swap. Kept as unknown, it would hold
- * a parked name for good.
+ * A file of no bytes without a journal that has any holds none for
+ * certain. It is told by its size, before anything opens it: SQLite
+ * deletes the log beside an empty file, and that log may hold everything.
+ * A file that has a page and no table stays unknown: a database that lost
+ * its log looks the same.
  */
 export function countStoredEmbeddings(dbPath: string): number | null {
-  let present: boolean;
   try {
-    present = pathExists(dbPath);
-  } catch {
-    return null;
+    if (statSync(dbPath).size === 0) {
+      return sqliteJournalsPresent(dbPath).every((p) => statSync(p).size === 0) ? 0 : null;
+    }
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(dbPath) ? 0 : null;
   }
-  if (!present) return 0;
   let db: Database;
   try {
     db = new Database(dbPath, { readonly: true });
@@ -59,21 +60,9 @@ export function countStoredEmbeddings(dbPath: string): number | null {
   try {
     return db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM embeddings").get()?.n ?? null;
   } catch {
-    return holdsNoTable(db, dbPath) ? 0 : null;
+    return null;
   } finally {
     closeDatabase(db);
-  }
-}
-
-/** Whether `db`, open on `dbPath`, is readable, has no table and no journal with content. */
-function holdsNoTable(db: Database, dbPath: string): boolean {
-  try {
-    return (
-      db.query<{ n: number }, []>("SELECT COUNT(*) AS n FROM sqlite_schema").get()?.n === 0 &&
-      sqliteJournalsPresent(dbPath).every((p) => statSync(p).size === 0)
-    );
-  } catch {
-    return false;
   }
 }
 
@@ -566,10 +555,37 @@ export function unreadableParkedRefusal(
   target: ParkedIndexTarget,
   platform: NodeJS.Platform = process.platform,
 ): string {
-  const commands = unreadable.map((p) => setAsideCommand(p, target, platform));
   return (
     `${unreadable.join(" and ")} could not be read, and a rebuild never removes a parked ` +
-    `index it cannot read; set ${unreadable.length > 1 ? "either of them" : "it"} aside with: ` +
+    `index it cannot read; ${setOneAside(unreadable, target, platform)}`
+  );
+}
+
+/**
+ * Why a rebuild refused with both parked names held by indexes it can
+ * count and may not remove: no whole index beside them holds as much.
+ */
+export function onlyCopyParkedRefusal(
+  parked: ReadonlyArray<string>,
+  target: ParkedIndexTarget,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return (
+    `no other index there that passes its check holds as many stored embeddings as ` +
+    `${parked.join(" or ")}, and until the new index is in place a rebuild removes only what ` +
+    `another one holds too; ${setOneAside(parked, target, platform)}`
+  );
+}
+
+/** The step both refusals end with. */
+function setOneAside(
+  paths: ReadonlyArray<string>,
+  target: ParkedIndexTarget,
+  platform: NodeJS.Platform,
+): string {
+  const commands = paths.map((p) => setAsideCommand(p, target, platform));
+  return (
+    `set ${paths.length > 1 ? "either of them" : "it"} aside with: ` +
     `${commands.join(" (or: ")}${commands.length > 1 ? ")" : ""}, which moves it with its ` +
     "-wal, -shm and -journal files and deletes nothing, and run the rebuild again"
   );
