@@ -41,6 +41,10 @@ from plugins.hermes.http_bridge import (  # noqa: E402
 SESSION_ID = "test-session-0123456789abcdef"
 
 
+# The key the stand-in server accepts.
+_ACCEPTED = "test-key"
+
+
 class _McpHttpHandler(BaseHTTPRequestHandler):
     """A minimal Streamable-HTTP MCP server: enough for the handshake path.
 
@@ -88,7 +92,7 @@ class _McpHttpHandler(BaseHTTPRequestHandler):
                 "headers": {k.lower(): v for k, v in self.headers.items()},
             }
         )
-        if self.headers.get("Authorization", "") != "Bearer test-key":
+        if self.headers.get("Authorization", "") != f"Bearer {_ACCEPTED}":
             self._reply(401, b'{"error":"unauthorized"}')
             return
         accept = self.headers.get("Accept", "")
@@ -191,7 +195,7 @@ class HttpBrainBridgeTest(unittest.TestCase):
     def setUp(self):
         self.server = _HttpServer()
         self.addCleanup(self.server.close)
-        self.bridge = HttpBrainBridge(url=self.server.url, api_key="test-key", timeout=10)
+        self.bridge = HttpBrainBridge(url=self.server.url, api_key=_ACCEPTED, timeout=10)
         self.addCleanup(self.bridge.stop)
 
     def test_handshake_order_and_session_header(self):
@@ -226,7 +230,7 @@ class HttpBrainBridgeTest(unittest.TestCase):
         self.assertEqual(call["headers"].get("mcp-session-id"), SESSION_ID)
 
     def test_http_error_maps_to_transport_error(self):
-        bridge = HttpBrainBridge(url=self.server.url, api_key="wrong-key", timeout=10)
+        bridge = HttpBrainBridge(url=self.server.url, api_key="other", timeout=10)
         try:
             with self.assertRaises(BridgeTransportError) as ctx:
                 bridge.start()
