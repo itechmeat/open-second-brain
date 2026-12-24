@@ -148,9 +148,9 @@ day, which had passed. A rule recorded again after that could not be read
 (`must be a finite number`, `preference missing field: retired_at`). Now:
 
 1. An import without `--trusted-restore` leaves a rule this brain holds as
-   confirmed, in quarantine or pinned as it is. With the same words the
-   rule is listed as kept and the exit code stays 0. With other words the
-   row is listed as failed and the exit code is 1.
+   confirmed, in quarantine or pinned as it is. With the same words and
+   scope the rule is listed as kept and the exit code stays 0. With other
+   words or scope the row is listed as failed and the exit code is 1.
 2. A rule you retired stays retired, listed as failed: one you rejected,
    and in a brain on the store also one you merged into another or whose
    line you deleted from a rules page. A tombstoned rule stays too, whoever
