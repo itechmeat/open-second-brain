@@ -2,7 +2,8 @@
  * The base a change is compared with: the list of every path of a git
  * revision (the base inventory) and the texts of its files under
  * `boundaries/`. The working tree and the index are never touched, and
- * the sources of the base are never read. Also the staged snapshot: the
+ * the sources of the base are read only when a caller asks for them by
+ * name (`caller-origins.ts`). Also the staged snapshot: the
  * files of the index written out, which the pre-commit hook gates
  * instead of the working tree.
  *
@@ -11,6 +12,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
@@ -29,6 +31,15 @@ export interface BaseSnapshot {
   readonly inventory: ReadonlySet<string>;
   /** The raw text of every file of the base under `boundaries/`, by path. */
   readonly files: ReadonlyMap<string, string>;
+  readonly sources: BaseSources;
+}
+
+/** The files of the base, read on demand. */
+export interface BaseSources {
+  /** Whether the base holds other bytes than `bytes` at `path`, or no file there. Reads no text. */
+  differs(path: string, bytes: Uint8Array): boolean;
+  /** The texts of `paths`, read at once; a file that cannot be read is left out. */
+  read(paths: ReadonlyArray<string>): ReadonlyMap<string, string>;
 }
 
 const NUL = "\u0000";
@@ -39,6 +50,8 @@ const SKIPPED_DIRECTORIES: ReadonlySet<string> = new Set([".git", "node_modules"
  * as a file and does not accept under `boundaries/`.
  */
 const SYMLINK_MODE = "120000";
+/** The length of an object id of git by SHA-256; any other id is one by SHA-1. */
+const SHA256_ID_LENGTH = 64;
 
 function git(
   root: string,
@@ -140,6 +153,30 @@ function writeIndexTree(root: string, dir: string, copy: string): string | null 
   return null;
 }
 
+/** Whether `bytes` are the blob `id` names, computed as git does. */
+function isBlob(id: string, bytes: Uint8Array): boolean {
+  const hash = createHash(id.length === SHA256_ID_LENGTH ? "sha256" : "sha1");
+  return hash.update(`blob ${bytes.byteLength}${NUL}`).update(bytes).digest("hex") === id;
+}
+
+/** The files of the git work tree at `root` with the blob ids of `ids`, by path. */
+function gitSources(root: string, ids: ReadonlyMap<string, string>): BaseSources {
+  return {
+    differs: (path, bytes) => {
+      const id = ids.get(path);
+      return id === undefined || !isBlob(id, bytes);
+    },
+    read: (paths) => {
+      const known = paths.filter((path) => ids.has(path));
+      const texts = readBlobs(
+        root,
+        known.map((path) => ids.get(path)!),
+      );
+      return new Map(texts === null ? [] : known.map((path, index) => [path, texts[index]!]));
+    },
+  };
+}
+
 /**
  * The snapshot of revision `ref` of the git work tree at `root`, or a
  * usage message when `root` is no git work tree or `ref` names no commit.
@@ -158,24 +195,37 @@ export function baseFromGit(root: string, ref: string): BaseSnapshot | { readonl
   ]);
   if (!commit.ok) return { usage: `--base: git cannot resolve ${ref} to a commit` };
   const id = commit.stdout.toString("utf8").trim();
-  const listing = git(root, ["ls-tree", "-r", "-z", "--full-tree", "--name-only", id]);
+  const listing = git(root, ["ls-tree", "-r", "-z", "--full-tree", id]);
   if (!listing.ok) return { usage: `--base: git cannot list ${ref}` };
-  const inventory = new Set(splitNul(listing.stdout));
-  const entries = git(root, ["ls-tree", "-r", "-z", "--full-tree", id, "--", BOUNDARIES_DIR]);
-  if (!entries.ok) return { usage: `--base: git cannot list ${BOUNDARIES_DIR} of ${ref}` };
-  const blobs: { path: string; id: string }[] = [];
-  for (const record of splitNul(entries.stdout)) {
+  const inventory = new Set<string>();
+  const ids = new Map<string, string>();
+  for (const record of splitNul(listing.stdout)) {
     const tab = record.indexOf("\t");
     const [, type, blobId] = record.slice(0, tab).split(" ");
-    if (type === "blob" && blobId !== undefined)
-      blobs.push({ path: record.slice(tab + 1), id: blobId });
+    const path = record.slice(tab + 1);
+    inventory.add(path);
+    if (type === "blob" && blobId !== undefined) ids.set(path, blobId);
   }
+  const data = [...ids].filter(([path]) => path.startsWith(`${BOUNDARIES_DIR}/`));
   const texts = readBlobs(
     root,
-    blobs.map((blob) => blob.id),
+    data.map(([, blobId]) => blobId),
   );
   if (texts === null) return { usage: `--base: git cannot read ${BOUNDARIES_DIR} of ${ref}` };
-  return { inventory, files: new Map(blobs.map((blob, index) => [blob.path, texts[index]!])) };
+  return {
+    inventory,
+    files: new Map(data.map(([path], index) => [path, texts[index]!])),
+    sources: gitSources(root, ids),
+  };
+}
+
+/** The text of `path`, or `null` when the file cannot be read. */
+function readText(path: string): string | null {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return null;
+  }
 }
 
 function walk(root: string, components: string[], into: Map<string, string | null>): void {
@@ -202,7 +252,27 @@ export function baseFromDirectory(dir: string): BaseSnapshot {
   walk(dir, [], found);
   const files = new Map<string, string>();
   for (const [path, text] of found) if (text !== null) files.set(path, text);
-  return { inventory: new Set(found.keys()), files };
+  const nativePath = (path: string): string => join(dir, ...path.split("/"));
+  const sources: BaseSources = {
+    differs: (path, bytes) => {
+      if (!found.has(path)) return true;
+      try {
+        return !readFileSync(nativePath(path)).equals(bytes);
+      } catch {
+        return true;
+      }
+    },
+    read: (paths) => {
+      const texts = new Map<string, string>();
+      for (const path of paths) {
+        if (!found.has(path)) continue;
+        const text = readText(nativePath(path));
+        if (text !== null) texts.set(path, text);
+      }
+      return texts;
+    },
+  };
+  return { inventory: new Set(found.keys()), files, sources };
 }
 
 /** The prefix of the directory a staged snapshot is written to, under the git directory. */

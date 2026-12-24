@@ -1,5 +1,6 @@
 src/core/config.ts
 src/core/doctor.ts
+src/core/egress/guard.ts
 src/core/path-safety.ts
 src/core/vault-presence.ts
 src/core/vault.ts

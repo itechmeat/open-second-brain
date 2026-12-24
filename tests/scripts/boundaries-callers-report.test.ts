@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { ModuleReport } from "../../scripts/boundaries/report.ts";
 import { CALLERS_TREE, FLAT } from "../helpers/boundaries-callers-fixture.ts";
+import { replaceLine } from "../helpers/boundaries-gate-fixture.ts";
 import { check, gateFixtures, run, update, write } from "../helpers/boundaries-gate.ts";
 import { shim } from "../helpers/boundaries-modules-fixture.ts";
 import { tempDirs } from "../helpers/temp-dir.ts";
@@ -88,10 +89,12 @@ describe("the callers in the report", () => {
     });
   });
 
-  test("the recorded scopes follow the line, and the units have none", () => {
+  test("the recorded scopes follow their lines", () => {
     const root = treeOf(FILES);
     expect(reportOf(root).recorded).toEqual({ flatRoots: false, units: false });
     expect(update(root).code).toBe(0);
+    expect(reportOf(root).recorded).toEqual({ flatRoots: true, units: true });
+    replaceLine(root, "boundaries/recorded.txt", "callers units", null);
     expect(reportOf(root).recorded).toEqual({ flatRoots: true, units: false });
   });
 

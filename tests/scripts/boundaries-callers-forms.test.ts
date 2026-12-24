@@ -27,12 +27,20 @@ const UPDATE = "run bun run boundaries:update -- --base origin/main";
 const targetFinding = (caller: string, file: string, via = ""): string =>
   `new D7 ${file} -> ${FRESH}: the list of ${caller} does not hold this file${via}; use the door of core/paths, its owner, or have the name added there`;
 
+/** The refusal of a file of the undeclared unit `core/loose` that no list holds, and of nothing else. */
+const looseFinding = (path: string, why: string, via = ""): string =>
+  `new D7 ${NEW} -> ${path}: the list of cli does not hold this file${via}; ${why}; no module of the catalogue owns it; have the name added to the door of the module that should`;
+const NAMELESS = "it declares no name, so nothing shows its origin";
+
 /** The line of a list that holds more than the tree. */
 const staleLoad = (form: string): string =>
   `stale D7 ${LOADS}: the line {"file":"${LOADER}","form":"${form}","count":1} records 1, the tree holds 0; ${UPDATE}`;
 
 describe("a recorded require cannot become another one", () => {
-  const base = recorded({ [LOADER]: `export const n = require("../src/core/config.ts");\n` });
+  const base = recorded({
+    [LOADER]: `export const n = require("../src/core/config.ts");\n`,
+    "hooks/loose.ts": `import { loose } from "../src/core/loose/a.ts";\nexport const n = loose;\n`,
+  });
   const swapped = (call: string): ReadonlyArray<string> =>
     findingsWith({ [LOADER]: `export const n = ${call};\n` }, base);
 
@@ -283,7 +291,9 @@ describe("a name given on by a declaration of its own", () => {
       ["export default { f };", "g"],
       ["const a = b;\nconst b = a;\nexport { a };", "{ a }"],
     ] as const) {
-      expect(relayed(relay, taken)).toEqual([]);
+      const findings = relayed(relay, taken);
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toStartWith(`new D7 ${NEW} -> ${RELAY}: the list of cli does not hold`);
     }
   });
 });
@@ -312,8 +322,10 @@ describe("a barrel that forwards one name twice", () => {
   ] as const) {
     test(`${name} never counts for the file that only passes it on`, () => {
       const findings = findingsWith({ [PASS]: pass, [BARREL]: barrel, [NEW]: namespace });
-      // The new flat file is refused by L4, a star by D2; D7 has nothing to say.
-      expect(findings.filter((line) => line.includes("D7"))).toEqual([]);
+      // The new flat file is refused by L4, a star by D2; D7 names the barrel alone.
+      expect(findings.filter((line) => line.includes("D7"))).toEqual([
+        looseFinding(BARREL, NAMELESS),
+      ]);
     });
   }
 
@@ -325,6 +337,7 @@ describe("a barrel that forwards one name twice", () => {
     });
     expect(findings.filter((line) => line.includes("D7"))).toEqual([
       targetFinding("cli", NEW, `, reached through ${BARREL}`),
+      looseFinding(BARREL, NAMELESS),
     ]);
   });
 
@@ -336,6 +349,8 @@ describe("a barrel that forwards one name twice", () => {
     });
     expect(findings.filter((line) => line.includes("D7"))).toEqual([
       targetFinding("cli", NEW, ", reached through src/core/loose/y.ts"),
+      looseFinding("src/core/loose/x.ts", NAMELESS, ", reached through src/core/loose/y.ts"),
+      looseFinding("src/core/loose/y.ts", NAMELESS),
     ]);
   });
 });
@@ -364,9 +379,10 @@ describe("guards of the lists", () => {
       "src/core/loose/relay.ts": `export { fresh } from "../fresh.ts";\nexport const own = 1;\n`,
     };
     const named = `import { own } from "../core/loose/relay.ts";\nexport const n = own;\n`;
-    expect(findingsWith({ ...relay, [NEW]: named })).toEqual([]);
+    const own = looseFinding("src/core/loose/relay.ts", "the name own has no origin in the base");
+    expect(findingsWith({ ...relay, [NEW]: named })).toEqual([own]);
     expect(findingsWith({ ...relay, [NEW]: `import "../core/loose/relay.ts";\n${named}` })).toEqual(
-      [targetFinding("cli", NEW, ", reached through src/core/loose/relay.ts")],
+      [targetFinding("cli", NEW, ", reached through src/core/loose/relay.ts"), own],
     );
   });
 
@@ -382,7 +398,9 @@ describe("guards of the lists", () => {
     const taken = `import { Fresh, fresh } from "../core/loose/relay.ts";\nexport const n = [Fresh, fresh];\n`;
     const findings = findingsWith({ "src/core/loose/relay.ts": relay, [NEW]: taken });
     // The star is refused by D2; the names it would reach are covered by the own ones.
-    expect(findings.filter((line) => line.includes("D7"))).toEqual([]);
+    expect(findings.filter((line) => line.includes("D7"))).toEqual([
+      looseFinding("src/core/loose/relay.ts", "the names Fresh, fresh have no origin in the base"),
+    ]);
   });
 
   test("the update leaves no empty directory behind", () => {

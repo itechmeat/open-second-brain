@@ -2,9 +2,7 @@
  * The callers of the product code and what each takes from it (rule D7).
  *
  * A caller is an entry unit, `hooks` or `plugins`. A name a caller takes
- * counts for the file that declares it: re-exports, names imported and
- * exported again, and shims are followed from file to file, up to the
- * file that declares the name or the last file before a declared module.
+ * counts for the file that declares it (`caller-names.ts`).
  * An import of a whole file counts for that file and for the undeclared
  * files its other names come from.
  *
@@ -16,7 +14,8 @@
 import type ts from "typescript";
 
 import { callerLoads, type CountedForm } from "./caller-loads.ts";
-import { DEFAULT_NAME, exportShape, type ExportShape, type Taken } from "./export-shape.ts";
+import { TargetFinder, type DeclaredName, type NameSource } from "./caller-names.ts";
+import { exportShape, type ExportShape, type Taken } from "./export-shape.ts";
 import { exactFileExists } from "./graph.ts";
 import { importedNames, WHOLE_FILE } from "./imported-names.ts";
 import { collectImports } from "./imports.ts";
@@ -59,16 +58,41 @@ function takenNames(sourceFile: ts.SourceFile, specifiers: ReadonlyArray<string>
   return taken.filter((entry) => isRelativeSpecifier(entry.specifier));
 }
 
-interface CallerFacts {
-  readonly caller: string;
+/** What a file takes, by the text of its specifiers. */
+export interface TakenFacts {
   readonly taken: ReadonlyArray<Taken>;
   /** The relative specifiers of a `require`, which rules D1 and R4 do not read. */
   readonly required: ReadonlySet<string>;
   /** Every relative specifier of the file, by import or by `require`. */
   readonly specifiers: ReadonlySet<string>;
   readonly forms: ReadonlyMap<CountedForm, number>;
+}
+
+interface CallerFacts extends TakenFacts {
+  readonly caller: string;
   /** Where the file uses what it takes, by specifier. */
   readonly uses: ReadonlyMap<string, NameUse>;
+}
+
+/** What one file takes, by import or by `require`. */
+export function takenFacts(sourceFile: ts.SourceFile): TakenFacts {
+  const facts = collectImports(sourceFile);
+  const { required, forms } = callerLoads(sourceFile, facts);
+  const sideEffects = facts.imports
+    .filter((entry) => entry.form === "side-effect")
+    .map((entry) => entry.specifier);
+  const specifiers = facts.imports.map((entry) => entry.specifier);
+  return {
+    taken: [
+      ...takenNames(sourceFile, specifiers),
+      ...[...sideEffects, ...required]
+        .filter(isRelativeSpecifier)
+        .map((specifier) => ({ specifier, name: WHOLE_FILE })),
+    ],
+    required: new Set(required),
+    specifiers: new Set([...specifiers, ...required].filter(isRelativeSpecifier)),
+    forms,
+  };
 }
 
 /** Collects, through `visit`, what the callers take and what the source files export. */
@@ -80,23 +104,9 @@ export class CallerFactsCollector {
     if (path.startsWith(SOURCE_PREFIX)) this.shapes.set(path, exportShape(sourceFile));
     const caller = callerOf(path);
     if (caller === null) return;
-    const facts = collectImports(sourceFile);
-    const { required, forms } = callerLoads(sourceFile, facts);
-    const sideEffects = facts.imports
-      .filter((entry) => entry.form === "side-effect")
-      .map((entry) => entry.specifier);
-    const specifiers = facts.imports.map((entry) => entry.specifier);
     this.callers.set(path, {
       caller,
-      taken: [
-        ...takenNames(sourceFile, specifiers),
-        ...[...sideEffects, ...required]
-          .filter(isRelativeSpecifier)
-          .map((specifier) => ({ specifier, name: WHOLE_FILE })),
-      ],
-      required: new Set(required),
-      specifiers: new Set([...specifiers, ...required].filter(isRelativeSpecifier)),
-      forms,
+      ...takenFacts(sourceFile),
       uses: staticNameUses(sourceFile),
     });
   };
@@ -109,6 +119,8 @@ export interface CallerTarget {
   readonly target: string;
   /** The files the imports name, where they are others than the target. */
   readonly through: ReadonlyArray<string>;
+  /** The names the file takes of the target, as the target declares them; `WHOLE_FILE` for all of them. */
+  readonly names: ReadonlyArray<string>;
 }
 
 /** The uses of one loading form the gate cannot follow, in one file of a caller. */
@@ -152,12 +164,16 @@ export interface CallerAnalysis {
   readonly figures: Readonly<Record<string, CallerFigures>>;
   /** The planned owner of a source file, or `null`. */
   readonly ownerOf: (path: string) => string | null;
+  /** The names of the tree, for the search of their origin (`caller-origins.ts`). */
+  readonly tree: NameSource;
+  /** What a file of a caller takes, each name with the source file its import names. */
+  readonly takenBy: (file: string) => ReadonlyArray<DeclaredName>;
 }
 
-/** A number for the flat roots and one for the units. */
-export interface ByScope {
-  readonly flatRoots: number;
-  readonly units: number;
+/** A value for the flat roots and one for the units. */
+export interface ByScope<T = number> {
+  readonly flatRoots: T;
+  readonly units: T;
 }
 
 /** The figures of one caller in the report. */
@@ -180,94 +196,6 @@ export interface CallerContext {
   /** The D1 and R4 records of the tree. */
   readonly records: ReadonlyArray<Breach>;
   readonly moduleOf: ReadonlyMap<string, string>;
-}
-
-/**
- * What one search has visited. A name met again on its own way is a
- * circle, so each forwarded name starts with an empty set; a whole file
- * is taken once in the entire search.
- */
-interface Visited {
-  readonly names: Set<string>;
-  readonly files: Set<string>;
-}
-
-/** Follows names and whole files to the files that declare them. */
-class TargetFinder {
-  constructor(
-    private readonly shapes: ReadonlyMap<string, ExportShape>,
-    private readonly context: CallerContext,
-    private readonly sourceOf: (from: string, specifier: string) => string | null,
-  ) {}
-
-  isDeclared(path: string): boolean {
-    return this.context.declared.has(unitOf(path) ?? "");
-  }
-
-  /**
-   * The files that declare `name` as `file` exports it: none when it is
-   * declared behind a declared module, `null` when `file` has no such name.
-   */
-  private declaring(file: string, name: string, visited: Visited): string[] | null {
-    const key = `${file}\u0000${name}`;
-    if (visited.names.has(key)) return null;
-    visited.names.add(key);
-    const shimTarget = this.context.shims.get(file);
-    if (shimTarget !== undefined) return this.declaring(shimTarget, name, visited);
-    const shape = this.shapes.get(file);
-    if (shape === undefined) return null;
-    const behindDoor = this.isDeclared(file);
-    const lastBeforeModule = (found: string[]): string[] =>
-      behindDoor ? [] : found.length === 0 ? [file] : found;
-    if (shape.own.has(name)) return lastBeforeModule([]);
-    const forward = shape.forwards.get(name);
-    if (forward !== undefined) {
-      const source = this.sourceOf(file, forward.specifier);
-      if (behindDoor || source === null) return lastBeforeModule([]);
-      return lastBeforeModule(this.of(source, forward.name, visited));
-    }
-    if (name === DEFAULT_NAME) return null;
-    for (const star of shape.stars) {
-      const source = this.sourceOf(file, star);
-      const found = source === null ? null : this.declaring(source, name, visited);
-      if (found !== null) return lastBeforeModule(found);
-    }
-    return null;
-  }
-
-  /** The files of a whole file; one taken before gives itself, the search holds the others already. */
-  private whole(path: string, visited: Visited): string[] {
-    // The target of a shim is no shim.
-    const file = this.context.shims.get(path) ?? path;
-    if (this.isDeclared(file)) return [];
-    const files = [file];
-    if (visited.files.has(file)) return files;
-    visited.files.add(file);
-    const shape = this.shapes.get(file);
-    for (const forward of shape?.forwards.values() ?? []) {
-      const source = this.sourceOf(file, forward.specifier);
-      if (source === null) continue;
-      files.push(...this.of(source, forward.name, { ...visited, names: new Set() }));
-    }
-    for (const star of shape?.stars ?? []) {
-      const source = this.sourceOf(file, star);
-      if (source !== null) files.push(...this.whole(source, visited));
-    }
-    return files;
-  }
-
-  /** The targets of `name` taken from `file`; a name the file does not have counts for the file. */
-  of(
-    file: string,
-    name: string,
-    visited: Visited = { names: new Set(), files: new Set() },
-  ): string[] {
-    if (name === WHOLE_FILE) return this.whole(file, visited);
-    const found = this.declaring(file, name, visited);
-    if (found !== null) return found;
-    const last = this.context.shims.get(file) ?? file;
-    return this.isDeclared(last) ? [] : [last];
-  }
 }
 
 function increment(counts: Map<string, number>, key: string, by = 1): void {
@@ -330,12 +258,24 @@ export function analyseCallers(
     const resolution = resolveSpecifier(from, specifier, sources, exists);
     return "error" in resolution ? null : resolution.to;
   };
-  const finder = new TargetFinder(collector.shapes, context, (from, specifier) => {
+  const sourceOf = (from: string, specifier: string): string | null => {
     const to = isRelativeSpecifier(specifier) ? resolved(from, specifier) : null;
     return to !== null && sources.has(to) ? to : null;
-  });
+  };
+  const tree: NameSource = {
+    shapeOf: (path) => collector.shapes.get(path),
+    shimTargetOf: (path) => context.shims.get(path),
+    sourceOf,
+    declared: context.declared,
+  };
+  const finder = new TargetFinder(tree);
+  const takenBy = (file: string): DeclaredName[] =>
+    (collector.callers.get(file)?.taken ?? []).flatMap(({ specifier, name }) => {
+      const source = sourceOf(file, specifier);
+      return source === null ? [] : [{ file: source, name }];
+    });
 
-  const through = new Map<string, Set<string>>();
+  const through = new Map<string, { readonly via: Set<string>; readonly names: Set<string> }>();
   const doorEdges = new Map<string, number>();
   const pastDoors: PastDoor[] = [];
   const loads: CallerLoad[] = [];
@@ -355,15 +295,14 @@ export function analyseCallers(
   for (const [file, facts] of collector.callers) {
     const { caller } = facts;
     for (const [form, count] of facts.forms) loads.push({ file, form, count });
-    for (const { specifier, name } of facts.taken) {
-      const source = resolved(file, specifier);
-      if (source === null || !sources.has(source)) continue;
-      for (const target of finder.of(source, name)) {
+    for (const { file: source, name } of takenBy(file)) {
+      for (const { file: target, name: declaredName } of finder.of(source, name)) {
         if (!isCorePath(target)) continue;
         const key = `${file}\u0000${target}`;
-        const via = through.get(key) ?? new Set<string>();
-        if (source !== target) via.add(source);
-        through.set(key, via);
+        const entry = through.get(key) ?? { via: new Set<string>(), names: new Set<string>() };
+        if (source !== target) entry.via.add(source);
+        entry.names.add(declaredName);
+        through.set(key, entry);
       }
     }
     const reached = new Set<string>();
@@ -403,13 +342,14 @@ export function analyseCallers(
   }
 
   const targets: CallerTarget[] = [...through]
-    .map(([key, via]) => {
+    .map(([key, { via, names }]) => {
       const [file, target] = key.split("\u0000") as [string, string];
       return {
         caller: collector.callers.get(file)!.caller,
         file,
         target,
         through: [...via].toSorted(compareCodeUnits),
+        names: [...names].toSorted(compareCodeUnits),
       };
     })
     .toSorted(compareEdges);
@@ -491,5 +431,7 @@ export function analyseCallers(
     ),
     figures: Object.fromEntries(figures),
     ownerOf,
+    tree,
+    takenBy,
   };
 }

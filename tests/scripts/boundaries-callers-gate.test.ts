@@ -111,10 +111,9 @@ describe("a caller takes from the flat roots only what its list holds", () => {
     ]);
   });
 
-  test("a file of an undeclared unit, a test and a script are not judged", () => {
+  test("a test and a script are not judged", () => {
     expect(
       findingsWith({
-        "src/cli/new.ts": `import { loose } from "../core/loose/a.ts";\nexport const n = loose;\n`,
         "tests/b.test.ts": takes("../src/core/fresh.ts"),
         "scripts/c.ts": takes("../src/core/fresh.ts"),
       }),
@@ -326,7 +325,7 @@ describe("the lists only shrink", () => {
     expect(check(root, BASE).findings).toEqual([]);
   });
 
-  test("a flat file that moves into a unit leaves the lists", () => {
+  test("a flat file that moves into a unit is followed there", () => {
     const root = copyOf(BASE);
     remove(root, SERVED);
     write(root, {
@@ -334,9 +333,11 @@ describe("the lists only shrink", () => {
       "src/mcp/tool.ts": `import { served } from "../core/loose/served.ts";\nexport const tool = served;\n`,
     });
     expect(check(root, BASE).findings.filter((line) => line.includes("D7"))).toEqual([
+      `new D7 src/mcp/tool.ts -> src/core/loose/served.ts: the list of mcp does not hold this file; it follows ${SERVED}; ${UPDATE}`,
       `stale D7 ${list("mcp")} -> ${SERVED}: mcp takes no name of it; ${UPDATE}`,
     ]);
     expect(update(root, BASE).code).toBe(0);
+    expect(read(root, list("mcp"))).toBe("src/core/loose/served.ts\n");
     expect(check(root, BASE).findings).toEqual([]);
   });
 
@@ -364,9 +365,9 @@ describe("the form of the files", () => {
     ["no final line feed", good.slice(0, -1), "has no final line feed", true],
     ["a blank line", `${good}\n`, "line 3 is blank", false],
     [
-      "a path outside the flat roots",
-      `${good}src/core/loose/a.ts\n`,
-      "line 3 is no source file of a flat root",
+      "a path outside src/core",
+      `${good}src/mcp/tool.ts\n`,
+      "line 3 is no source file under src/core",
       false,
     ],
     ["a bare carriage return", `${SERVED}\r${FLAT}\n`, "holds a bare carriage return", false],
