@@ -18,6 +18,8 @@ No command, tool, hook, setting, answer or stored byte changes. No command, tool
 
 The forecast is 131 to 178 of the 371 edges. The others, 193 to 240, stay. A light door has at least two files, and most commands have no room for even one. The design says what would end them.
 
+**Measured at the end.** The merged base holds 693 such edges, because four more modules were declared since the forecast. 457 stay: 332 in commands, 47 in tools, 74 in hooks and 4 in the OpenClaw plugin. No load point and no route loads more files than on that base, which is a lower limit than the one above.
+
 ## Capabilities
 
 ### New Capabilities

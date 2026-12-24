@@ -206,6 +206,12 @@ export interface PolicySettingReadsGroup {
   loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
   /** The `install:` block as declared, or `undefined`; throws on settings that cannot be read. */
   loadInstallBlockSafe: typeof import("./load.ts").loadInstallBlockSafe;
+  /** The guardrails block, or its defaults when the configuration file is absent. */
+  loadGuardrailsConfigSafe: typeof import("./load.ts").loadGuardrailsConfigSafe;
+  /** The temporal block, or its defaults when the configuration file is absent. */
+  loadTemporalConfigSafe: typeof import("./load.ts").loadTemporalConfigSafe;
+  /** The configured default scope of a feedback, when one is set. */
+  loadFeedbackDefaultScopeSafe: typeof import("./load.ts").loadFeedbackDefaultScopeSafe;
   /** Explicit-context safe integrity read. */
   loadIntegrityConfigSafe: typeof import("./load.ts").loadIntegrityConfigSafe;
   /** The settings the store holds for a vault, with the source they came from. */
@@ -252,6 +258,7 @@ export interface PolicyCheckpointGroup {
 
 /** What upkeep reads of the settings: a read group that loads no settings writer. */
 export interface PolicyUpkeepSettingsGroup {
+  brainConfigExists: typeof import("./load.ts").brainConfigExists;
   loadBrainConfig: typeof import("./load.ts").loadBrainConfig;
   loadBrainConfigDetailedAt: typeof import("./load.ts").loadBrainConfigDetailed;
   loadMaintenanceConfigSafe: typeof import("./load.ts").loadMaintenanceConfigSafe;
@@ -298,6 +305,18 @@ export interface PolicyDiagnosticSignalsGroup {
   REPAIR_CODE: typeof import("./signals/codes.ts").REPAIR_CODE;
   resolveSignal: typeof import("./signals/registry.ts").resolveSignal;
 }
+
+/** The codes of the attestation findings, for the command that names the next step of each. */
+export interface PolicyAttestationSignalsGroup extends Pick<
+  typeof import("./signals/codes.ts"),
+  "ATTESTATIONS_ABSENT_CODE" | "ATTESTATION_STORE_DAMAGED_CODE"
+> {}
+
+/** The two limits of the block that tells an agent what the others logged. */
+export interface PolicyCatchupLimitsGroup extends Pick<
+  typeof import("./blocks/active.ts"),
+  "LOG_CATCHUP_MAX_CHARS" | "LOG_CATCHUP_MAX_LINES"
+> {}
 
 /** The write binding operation group. */
 export interface PolicyBindingGroup {
@@ -360,6 +379,8 @@ export interface PolicyGroupMap {
   upkeepSettings: PolicyUpkeepSettingsGroup;
   diagnosticSettings: PolicyDiagnosticSettingsGroup;
   diagnosticSignals: PolicyDiagnosticSignalsGroup;
+  attestationSignals: PolicyAttestationSignalsGroup;
+  catchupLimits: PolicyCatchupLimitsGroup;
 }
 
 /** The name of one operation group. */
@@ -389,6 +410,8 @@ export interface PolicyHandle {
   upkeepSettings(): Promise<PolicyUpkeepSettingsGroup>;
   diagnosticSettings(): Promise<PolicyDiagnosticSettingsGroup>;
   diagnosticSignals(): Promise<PolicyDiagnosticSignalsGroup>;
+  attestationSignals(): Promise<PolicyAttestationSignalsGroup>;
+  catchupLimits(): Promise<PolicyCatchupLimitsGroup>;
   /** The operations a later module takes from the caller, loaded on demand. */
   rulePolicy(): Promise<RulePolicyPort>;
   /** The members of the named groups, loaded together. */
@@ -715,6 +738,15 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
             loadOps.loadBrainConfig(vault, configPath, own),
           ),
           loadInstallBlockSafe: guard(loadOps.loadInstallBlockSafe),
+          loadGuardrailsConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadGuardrailsConfigSafe(vault, configPath, own),
+          ),
+          loadTemporalConfigSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadTemporalConfigSafe(vault, configPath, own),
+          ),
+          loadFeedbackDefaultScopeSafe: guard((vault, configPath, own = memo) =>
+            loadOps.loadFeedbackDefaultScopeSafe(vault, configPath, own),
+          ),
           loadIntegrityConfigSafe: guard((vault, configPath, own = memo) =>
             loadOps.loadIntegrityConfigSafe(vault, configPath, own),
           ),
@@ -790,6 +822,7 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
         loadModule,
         ([load, settingsSource, keyIndex, blocksStorage, blocksHealth, safeguard]) => {
           return {
+            brainConfigExists: guard(load.brainConfigExists),
             loadBrainConfig: guard(load.loadBrainConfig),
             loadBrainConfigDetailedAt: guard(load.loadBrainConfigDetailed),
             loadMaintenanceConfigSafe: guard(load.loadMaintenanceConfigSafe),
@@ -886,6 +919,25 @@ export function openPolicy(context: PolicyContext): PolicyHandle {
           resolveSignal: guard(registry.resolveSignal),
         };
       });
+    },
+
+    async attestationSignals(): Promise<PolicyAttestationSignalsGroup> {
+      return load(
+        () => import("./signals/codes.ts"),
+        (codes) => ({
+          ATTESTATIONS_ABSENT_CODE: codes.ATTESTATIONS_ABSENT_CODE,
+          ATTESTATION_STORE_DAMAGED_CODE: codes.ATTESTATION_STORE_DAMAGED_CODE,
+        }),
+      );
+    },
+    async catchupLimits(): Promise<PolicyCatchupLimitsGroup> {
+      return load(
+        () => import("./blocks/active.ts"),
+        (active) => ({
+          LOG_CATCHUP_MAX_CHARS: active.LOG_CATCHUP_MAX_CHARS,
+          LOG_CATCHUP_MAX_LINES: active.LOG_CATCHUP_MAX_LINES,
+        }),
+      );
     },
 
     async rulePolicy(): Promise<RulePolicyPort> {

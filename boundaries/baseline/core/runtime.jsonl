@@ -1,7 +1,5 @@
-{"rule":"D1","file":"hooks/active-inject.ts","target":"src/core/runtime/process-alive.ts"}
 {"rule":"D1","file":"hooks/active-inject.ts","target":"src/core/runtime/quote-check-modes.ts"}
 {"rule":"D1","file":"hooks/answer-quote-check.ts","target":"src/core/runtime/quote-check-modes.ts"}
-{"rule":"D1","file":"hooks/backlog-nudge.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/gap-promote.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/gap-promote.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/hygiene-digest.ts","target":"src/core/runtime/owner-acl.ts"}
@@ -11,7 +9,6 @@
 {"rule":"D1","file":"hooks/lib/active-context.ts","target":"src/core/runtime/process-identity.ts"}
 {"rule":"D1","file":"hooks/lib/detect.ts","target":"src/core/runtime/host-facts.ts"}
 {"rule":"D1","file":"hooks/lib/hook-vault.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"hooks/lib/hook-vault.ts","target":"src/core/runtime/quote-check-modes.ts"}
 {"rule":"D1","file":"hooks/lib/host-context-ceiling.ts","target":"src/core/runtime/host-facts.ts"}
 {"rule":"D1","file":"hooks/lib/pulse-ask-check.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/lib/pulse-ask-check.ts","target":"src/core/runtime/platform-dirs.ts"}
@@ -23,7 +20,6 @@
 {"rule":"D1","file":"hooks/neighbour-updates.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"hooks/recall-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"hooks/session-capture.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"hooks/subagent-inject.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"scripts/link-ratchet.ts","target":"src/core/runtime/platform-dirs.ts"}
@@ -149,7 +145,6 @@
 {"rule":"D1","file":"tests/contract/portability-promises.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/rules-promises.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/rules-two-vaults.test.ts","target":"src/core/runtime/platform-dirs.ts"}
-{"rule":"D1","file":"tests/contract/runtime-door.test.ts","target":"src/core/runtime/permission-warnings.ts"}
 {"rule":"D1","file":"tests/contract/search-config-composers.test.ts","target":"src/core/runtime/owner-acl.ts"}
 {"rule":"D1","file":"tests/contract/search-config-composers.test.ts","target":"src/core/runtime/platform-dirs.ts"}
 {"rule":"D1","file":"tests/contract/search-operations-required.test.ts","target":"src/core/runtime/owner-acl.ts"}

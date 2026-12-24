@@ -32,6 +32,10 @@ import { traceMcpRoute } from "../helpers/route-load-trace.ts";
 setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
 
 const OPENER = "src/core/claims/open.ts";
+/** The folder of the claims; the server holds the opener itself, so a group that is opened shows by its files. */
+const CLAIMS = "src/core/claims/";
+/** A tool that reads nothing: what its trace holds, the server holds before any handler runs. */
+const IDLE_TOOL = "second_brain_capabilities";
 /** The file of the group `deadEnds`, which no operation on the ledger reads. */
 const DEAD_ENDS = "src/core/claims/dead-ends.ts";
 const ANSWERED = { isError: false, code: null };
@@ -47,9 +51,9 @@ const TOOLS: ReadonlyArray<{
   readonly pin: number;
   readonly base: number;
 }> = [
-  { name: "brain_claims", args: { operation: "current" }, pin: 1058, base: 1678 },
-  { name: "brain_entity", args: { view: "list" }, pin: 1059, base: 1678 },
-  { name: "brain_truth", args: { operation: "events" }, pin: 1071, base: 1679 },
+  { name: "brain_claims", args: { operation: "current" }, pin: 1026, base: 1678 },
+  { name: "brain_entity", args: { view: "list" }, pin: 1027, base: 1678 },
+  { name: "brain_truth", args: { operation: "events" }, pin: 1041, base: 1679 },
   {
     name: "brain_truth",
     args: {
@@ -60,36 +64,36 @@ const TOOLS: ReadonlyArray<{
       source: "alpha.md",
     },
     without: DEAD_ENDS,
-    pin: 1057,
+    pin: 1025,
     base: 1678,
   },
-  { name: "brain_truth", args: { operation: "slots" }, without: DEAD_ENDS, pin: 1064, base: 1678 },
+  { name: "brain_truth", args: { operation: "slots" }, without: DEAD_ENDS, pin: 1032, base: 1678 },
   {
     name: "brain_truth",
     args: { operation: "slots", entity: "Route pin" },
     without: DEAD_ENDS,
-    pin: 1064,
+    pin: 1032,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "conflicts" },
     without: DEAD_ENDS,
-    pin: 1064,
+    pin: 1032,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "aggregate" },
     without: DEAD_ENDS,
-    pin: 1064,
+    pin: 1032,
     base: 1678,
   },
   {
     name: "brain_truth",
     args: { operation: "collisions" },
     without: DEAD_ENDS,
-    pin: 1064,
+    pin: 1032,
     base: 1678,
   },
   {
@@ -101,20 +105,20 @@ const TOOLS: ReadonlyArray<{
       source: "alpha.md",
     },
     without: DEAD_ENDS,
-    pin: 1064,
+    pin: 1032,
     base: 1678,
   },
-  { name: "brain_dead_ends", args: { operation: "list" }, pin: 1058, base: 1678 },
-  { name: "brain_tension", args: { action: "list" }, pin: 1057, base: 1678 },
+  { name: "brain_dead_ends", args: { operation: "list" }, pin: 1026, base: 1678 },
+  { name: "brain_tension", args: { action: "list" }, pin: 1026, base: 1678 },
   {
     name: "brain_labels",
     args: { operation: "show", path: "alpha.md" },
     opens: false,
-    pin: 1055,
+    pin: 1025,
     base: 1678,
   },
-  { name: "brain_design_note", args: { topic: "Route pin" }, pin: 1064, base: 1679 },
-  { name: "schema_inspect", args: { view: "stats" }, pin: 1064, base: 1678 },
+  { name: "brain_design_note", args: { topic: "Route pin" }, pin: 1034, base: 1679 },
+  { name: "schema_inspect", args: { view: "stats" }, pin: 1034, base: 1678 },
 ];
 
 let template: Fixture;
@@ -163,7 +167,15 @@ describe("the tools of the claims module", () => {
       console.log(`${label} loads ${trace.files.length} src files (before ${base})`);
       expect(trace.exitCode).toBe(0);
       expect(JSON.parse(trace.stdout)).toEqual(ANSWERED);
-      expect(trace.files.includes(OPENER)).toBe(opens);
+      expect(trace.files).toContain(OPENER);
+      if (!opens) {
+        const idle = new Set(
+          traceMcpRoute(harness.vault, harness.configPath, IDLE_TOOL, {}, env, ROUTE_NOW_ISO).files,
+        );
+        expect(trace.files.filter((file) => file.startsWith(CLAIMS) && !idle.has(file))).toEqual(
+          [],
+        );
+      }
       if (without !== undefined) expect(trace.files).not.toContain(without);
       expect(pin).toBeLessThan(base);
       expect(trace.files.length).toBeLessThanOrEqual(pin);

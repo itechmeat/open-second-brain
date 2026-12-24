@@ -42,26 +42,26 @@ interface Route {
 }
 
 const ROUTES: ReadonlyArray<Route> = [
-  { label: "brain_topic", args: { action: "list" }, answer: DONE, pin: 1066, base: 1449 },
-  { label: "brain_topic", args: { action: "review" }, answer: DONE, pin: 1071, base: 1450 },
+  { label: "brain_topic", args: { action: "list" }, answer: DONE, pin: 1036, base: 1449 },
+  { label: "brain_topic", args: { action: "review" }, answer: DONE, pin: 1041, base: 1450 },
   {
     label: "brain_topic",
     args: { action: "show", topic: ABSENT },
     answer: { isError: true, code: "topic_invalid" },
-    pin: 1069,
+    pin: 1043,
     base: 1449,
   },
   {
     label: "brain_note",
     args: { text: "x", topic: "route-pin" },
     answer: { isError: true, code: "invalid_params" },
-    pin: 1068,
+    pin: 1038,
     base: 1449,
   },
-  { label: "brain_brief", args: { view: "digest" }, answer: DONE, pin: 1085, base: 1464 },
-  { label: "brain_dream", args: { dry_run: true }, answer: DONE, pin: 1182, base: 1496 },
-  { label: `o2b://topic/${ABSENT}`, answer: DONE, pin: 1075, base: 1458 },
-  { label: "o2b://digest/latest", answer: DONE, pin: 1082, base: 1465 },
+  { label: "brain_brief", args: { view: "digest" }, answer: DONE, pin: 1056, base: 1464 },
+  { label: "brain_dream", args: { dry_run: true }, answer: DONE, pin: 1156, base: 1496 },
+  { label: `o2b://topic/${ABSENT}`, answer: DONE, pin: 1049, base: 1458 },
+  { label: "o2b://digest/latest", answer: DONE, pin: 1051, base: 1465 },
 ];
 
 let template: Fixture;

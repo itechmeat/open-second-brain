@@ -6,6 +6,8 @@
  * follow, `{"file","form","count"}`, and the edges between callers that
  * rule Y2 does not judge, `{"file","target"}`. All of them are recorded
  * once, with the line `callers flat-roots`, and only shrink after that.
+ * `reasons.jsonl` says why a recorded inner edge of a caller stays; it is
+ * written by hand, and the update only removes a line that no longer holds.
  * One kind of line follows a moved file: a count, from a file that is
  * gone to the one new file of the same caller that holds it whole. A
  * target cannot move, since no new path can lie in a flat root.
@@ -24,16 +26,23 @@ import {
   type CallerEdge,
   type CallerLoad,
 } from "./callers.ts";
+import { readList, type ListRead } from "./caller-list-read.ts";
+import {
+  REASON_FORM,
+  readReasons,
+  reasonFindings,
+  updatedReasons,
+  type ReasonsRead,
+} from "./caller-reasons.ts";
 import type { Finding, FindingClass } from "./gate.ts";
 import { CALLERS_FLAT_LINE } from "./recording.ts";
 import {
   CALLER_LIST_SUFFIX,
   CALLER_LOADS_PATH,
+  CALLER_REASONS_PATH,
   CALLERS_DIR,
   isCallerListPath,
   joinLines,
-  normaliseText,
-  splitLines,
   type BoundariesStore,
 } from "./store.ts";
 import { compareCodeUnits } from "./types.ts";
@@ -66,19 +75,14 @@ const FORMS: Readonly<Record<CountedForm, readonly [what: string, remedy: string
 /** One line of `loads.jsonl`. */
 type LoadEntry = CallerLoad | CallerEdge;
 
-/** One file under `boundaries/callers/`, read tolerantly. */
-interface ListRead<T> {
-  readonly entries: ReadonlyArray<T>;
-  readonly defects: ReadonlyArray<string>;
-  readonly unreadable: boolean;
-}
-
 export interface CallerLists {
   /** Whether `recorded.txt` holds the line of the first recording. */
   readonly recorded: boolean;
   /** The list of each caller that has a file, by the name of the file. */
   readonly targets: ReadonlyMap<string, ListRead<string>>;
   readonly loads: ListRead<LoadEntry>;
+  /** Why a recorded inner edge of a caller stays. */
+  readonly reasons: ReasonsRead;
 }
 
 const NO_LOADS: ListRead<LoadEntry> = { entries: [], defects: [], unreadable: false };
@@ -137,44 +141,11 @@ function parseTarget(line: string): string | null {
   return isFlatTarget(line) && isSourcePath(line) ? line : null;
 }
 
-function readList<T>(
-  raw: string,
-  parse: (line: string) => T | null,
-  identity: (entry: T) => string,
-  what: string,
-): ListRead<T> {
-  const text = normaliseText(raw);
-  if (text === null) {
-    return { entries: [], defects: ["holds a bare carriage return"], unreadable: true };
-  }
-  const { lines, finalLineFeed } = splitLines(text);
-  const defects: string[] = [];
-  const entries: T[] = [];
-  let unreadable = false;
-  if (lines.length === 0) defects.push("holds no line");
-  if (!finalLineFeed) defects.push("has no final line feed");
-  for (const [index, line] of lines.entries()) {
-    const entry = parse(line);
-    if (entry === null) {
-      defects.push(line === "" ? `line ${index + 1} is blank` : `line ${index + 1} is no ${what}`);
-      unreadable = true;
-    } else {
-      entries.push(entry);
-    }
-  }
-  const ids = entries.map(identity);
-  if (new Set(ids).size !== ids.length) defects.push("holds a line twice");
-  else if (ids.some((id, index) => index > 0 && compareCodeUnits(ids[index - 1]!, id) > 0)) {
-    defects.push("holds its lines out of order");
-  }
-  return { entries, defects, unreadable };
-}
-
 /** Read the lists of a store, tolerantly. */
 export function readCallerLists(store: BoundariesStore): CallerLists {
   const targets = new Map<string, ListRead<string>>();
   for (const [path, raw] of store.raw) {
-    if (path === CALLER_LOADS_PATH || !isCallerListPath(path)) continue;
+    if (!path.endsWith(CALLER_LIST_SUFFIX) || !isCallerListPath(path)) continue;
     const caller = path.slice(CALLERS_DIR.length + 1, -CALLER_LIST_SUFFIX.length);
     targets.set(
       caller,
@@ -186,6 +157,7 @@ export function readCallerLists(store: BoundariesStore): CallerLists {
     recorded: store.recorded.lines.includes(CALLERS_FLAT_LINE),
     targets,
     loads: loads === undefined ? NO_LOADS : readList(loads, parseLoad, loadIdentity, "entry"),
+    reasons: readReasons(store.raw.get(CALLER_REASONS_PATH)),
   };
 }
 
@@ -221,13 +193,20 @@ export function callerDefects(inputs: CallersInputs): Finding[] {
   };
   for (const [caller, list] of inputs.tree.targets) malformed(callerListPath(caller), list);
   malformed(CALLER_LOADS_PATH, inputs.tree.loads);
+  const { reasons } = inputs.tree;
+  for (const defect of reasons.defects) {
+    const detail = `${defect}; ${reasons.unreadable ? REASON_FORM : UPDATE}`;
+    findings.push({ class: "malformed", rule: null, path: CALLER_REASONS_PATH, detail });
+  }
   return findings;
 }
 
 /** Whether a list of the tree holds a line the update cannot read. */
 export function callersUnreadable(inputs: CallersInputs): boolean {
   return (
-    inputs.tree.loads.unreadable || [...inputs.tree.targets.values()].some((l) => l.unreadable)
+    inputs.tree.loads.unreadable ||
+    inputs.tree.reasons.unreadable ||
+    [...inputs.tree.targets.values()].some((l) => l.unreadable)
   );
 }
 
@@ -454,6 +433,7 @@ export function callerFindings(inputs: CallersInputs): Finding[] {
     ...forbiddenFindings(inputs.analysis),
     ...(inputs.tree.recorded ? [...targetFindings(inputs), ...loadFindings(inputs)] : []),
     ...staleTargets(inputs),
+    ...reasonFindings(inputs.tree.reasons, inputs.analysis.innerEdges, inputs.inventory, UPDATE),
     ...grownFindings(inputs),
   ];
 }
@@ -487,6 +467,8 @@ export function updatedCallers(inputs: CallersInputs): Map<string, string> {
       : [entry];
   });
   if (loads.length > 0) files.set(CALLER_LOADS_PATH, joinLines(loads.map(serializeLoad)));
+  const reasons = updatedReasons(tree.reasons, analysis.innerEdges, inputs.inventory);
+  if (reasons !== null) files.set(CALLER_REASONS_PATH, reasons);
   return files;
 }
 

@@ -26,7 +26,13 @@ export interface MaintenancePulseGroup extends Pick<
 export interface MaintenanceBoardGroup
   extends
     Pick<typeof import("./board-dream-work.ts"), "BOARD_DREAM_WORK">,
-    Pick<typeof import("./board-store.ts"), "boardStoreLook" | "boardStoreSource"> {}
+    Pick<typeof import("./board-store.ts"), "boardStoreLook"> {}
+
+/** The source of this machine's task board alone, for a command that renders beside it. */
+export interface MaintenanceBoardStoreGroup extends Pick<
+  typeof import("./board-store.ts"),
+  "boardStoreSource"
+> {}
 
 /** The steps of the automatic view pass that other modules give. */
 export interface MaintenanceViewPassGroup extends Pick<
@@ -89,6 +95,7 @@ export interface MaintenanceDependenciesGroup extends Pick<
 export interface MaintenanceGroups {
   readonly pulse: MaintenancePulseGroup;
   readonly board: MaintenanceBoardGroup;
+  readonly boardStore: MaintenanceBoardStoreGroup;
   readonly viewPass: MaintenanceViewPassGroup;
   readonly current: MaintenanceCurrentGroup;
   readonly programs: MaintenanceProgramsGroup;
@@ -105,6 +112,7 @@ export type MaintenanceGroupName = keyof MaintenanceGroups;
 export interface MaintenanceHandle {
   pulse(): Promise<MaintenancePulseGroup>;
   board(): Promise<MaintenanceBoardGroup>;
+  boardStore(): Promise<MaintenanceBoardStoreGroup>;
   viewPass(): Promise<MaintenanceViewPassGroup>;
   current(): Promise<MaintenanceCurrentGroup>;
   programs(): Promise<MaintenanceProgramsGroup>;
@@ -138,6 +146,11 @@ export function openMaintenance(): MaintenanceHandle {
       return {
         BOARD_DREAM_WORK: boardDreamWork.BOARD_DREAM_WORK,
         boardStoreLook: boardStore.boardStoreLook,
+      };
+    },
+    async boardStore(): Promise<MaintenanceBoardStoreGroup> {
+      const boardStore = await import("./board-store.ts");
+      return {
         boardStoreSource: boardStore.boardStoreSource,
       };
     },

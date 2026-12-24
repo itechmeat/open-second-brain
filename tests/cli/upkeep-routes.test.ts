@@ -26,9 +26,9 @@ afterAll(() => {
 });
 
 for (const { args, runs, pin } of [
-  { args: ["storage"], runs: "storage/report.ts", pin: 324 },
-  { args: ["watchdog"], runs: "watchdog.ts", pin: 323 },
-  { args: ["maintenance", "status"], runs: "maintenance/lane.ts", pin: 325 },
+  { args: ["storage"], runs: "storage/report.ts", pin: 319 },
+  { args: ["watchdog"], runs: "watchdog.ts", pin: 319 },
+  { args: ["maintenance", "status"], runs: "maintenance/lane.ts", pin: 320 },
 ]) {
   test(`brain ${args.join(" ")} loads within its figure and neither scan nor lane tasks`, () => {
     const trace = traceCliUnowned(
@@ -44,6 +44,7 @@ for (const { args, runs, pin } of [
       ),
     ).toEqual([]);
     expect(trace.files).toContain(`src/core/upkeep/${runs}`);
+    console.log(`brain ${args.join(" ")} loads ${trace.files.length} src files`);
     expect(trace.files.length).toBeLessThanOrEqual(pin);
   });
 }

@@ -53,6 +53,8 @@ const GROUP_FILES: Readonly<Record<string, ReadonlyArray<string>>> = {
     "./confidence.ts",
   ],
   vaultMap: ["./gates/role-tokens.ts"],
+  documentDeny: ["./write-disposition.ts"],
+  editHistory: ["./lifecycle/edit-history.ts"],
   subjects: [
     "./rule-subject.ts",
     "./rule-subject-write.ts",

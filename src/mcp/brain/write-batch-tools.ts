@@ -17,12 +17,11 @@ import { defaultConfigPath } from "../../core/config.ts";
  * brain_append_note tools.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { normalizeAgentArgument } from "../../core/paths/index.ts";
-import { BRAIN_ROLES } from "../../core/rules/trust/role.ts";
+import { openRules, type RulesFactsGroup } from "../../core/rules/index.ts";
 import type { BrainApplyOutcome, BrainApplyResult } from "../../core/brain/types.ts";
 import {
   MAX_BATCH_OPERATIONS,
@@ -98,6 +97,7 @@ function mapOperation(
   raw: unknown,
   index: number,
   resolveAgent: (override?: string) => string,
+  BRAIN_ROLES: RulesFactsGroup["BRAIN_ROLES"],
 ): WriteOperation {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new MCPError(INVALID_PARAMS, `brain_write_batch: operations[${index}] must be an object`);
@@ -245,6 +245,8 @@ async function toolBrainWriteBatch(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
+  const { BRAIN_ROLES } = await openRules().facts();
   const rawOps = args["operations"];
   if (!Array.isArray(rawOps)) {
     throw new MCPError(INVALID_PARAMS, "brain_write_batch: 'operations' must be an array");
@@ -262,7 +264,9 @@ async function toolBrainWriteBatch(
       resolveAgentName(ctx.configPath ?? undefined)
     );
   };
-  const operations = rawOps.map((raw, index) => mapOperation(raw, index, resolveAgent));
+  const operations = rawOps.map((raw, index) =>
+    mapOperation(raw, index, resolveAgent, BRAIN_ROLES),
+  );
   const requestId = optionalStr(args, "request_id");
 
   // An update or append whose target the caller may not read at its

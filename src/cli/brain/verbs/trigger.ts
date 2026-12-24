@@ -5,7 +5,6 @@
  * queue with its anti-nag lifecycle.
  */
 
-import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath, resolveTriggerCooldownDays } from "../../../core/config.ts";
 import { scanTriggers } from "../../../core/commitments/triggers/scan.ts";
@@ -25,8 +24,6 @@ import {
 import { fail, ok, okJson } from "../../output.ts";
 import { normalizeFlagString } from "../../helpers.ts";
 import { parse, resolveBrainVault, doctorReadOperations } from "../helpers.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
@@ -119,6 +116,9 @@ export async function cmdBrainTrigger(argv: string[]): Promise<number> {
 
     if (action === "scan") {
       const diagnosticHost = await loadDiagnosticHost();
+      const { loadMarkdownNeutralizeMode, processDirsEnv, restrictToOwner } =
+        await import("../../../core/runtime/index.ts");
+      const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
       const { attestationIndexStampReader } = await (
         await import("../../../core/search/index.ts")
       )

@@ -4,7 +4,7 @@
  * class, including handshake instructions and error semantics.
  */
 
-import { RUNNING_PROCESS } from "../core/runtime/process-alive.ts";
+import { RUNNING_PROCESS } from "../core/runtime/index.ts";
 import type {
   JsonRpcErrorData,
   JsonRpcRequest,
@@ -24,7 +24,6 @@ import {
   machinePlace,
 } from "../core/config.ts";
 import { restrictToOwner } from "../core/runtime/index.ts";
-import { hostDetachedLauncher } from "../core/maintenance/detached-launcher.ts";
 import {
   openDream,
   type DreamDayCheckResult,
@@ -104,7 +103,7 @@ import {
 } from "./tool-contract.ts";
 import type { RequestIdentity } from "../core/serving/index.ts";
 import { withConfigFile } from "../core/paths/index.ts";
-import { noVaultRoot } from "../core/runtime/platform-dirs.ts";
+import { noVaultRoot } from "../core/runtime/index.ts";
 import { assertOutputContract } from "./output-contract.ts";
 import { ArtifactStore } from "./artifact-store.ts";
 import { applyPreviewBudget } from "./preview-budget.ts";
@@ -122,7 +121,7 @@ import {
   TRANSPORT_REACH,
   type TransportReach,
 } from "../core/paths/index.ts";
-import { boardStoreSource } from "../core/maintenance/board-store.ts";
+import { openMaintenance } from "../core/maintenance/index.ts";
 
 // Entry code wires the named-secret resolver into the configuration's
 // port before any configuration use or launch resolution on this route.
@@ -768,6 +767,7 @@ export class MCPServer {
     // product here. Its note names device and agent names, so it is shown
     // at local reach only.
     const dayNote = await this.checkDreamDay(this.reach === TRANSPORT_REACH.local, false);
+    const { boardStoreSource } = await openMaintenance().boardStore();
     const instructions = buildInstructions({
       agent: identity,
       vault: this.vault,
@@ -807,6 +807,7 @@ export class MCPServer {
    * standard error, and the next call looks again.
    */
   private async checkDreamDay(notes: boolean, forWrite: boolean): Promise<string | null> {
+    const { hostDetachedLauncher } = await openMaintenance().programs();
     const look = await loadDayLook();
     if (look === null) return null;
     // From here to the mark nothing waits, so of two calls in parallel one

@@ -19,7 +19,6 @@ import { defaultConfigPath } from "../../core/config.ts";
  * the public NOTES_TOOLS surface.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import type { ResolvedSearchConfig } from "../../core/search/index.ts";
 import type {
   AppendNoteOperation,
@@ -54,13 +53,14 @@ import {
   rpcCodeFor,
   writeBatchErrorToMcp,
 } from "./notes-shared.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { restrictToOwner, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function spawnFreshen(args: string[]): Promise<void> {
-  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  const { openMaintenance } = await import("../../core/maintenance/index.ts");
+  const { spawnFreshenChild } = await openMaintenance().programs();
   spawnFreshenChild(args);
 }
 
@@ -87,6 +87,7 @@ export async function toolBrainCreateNote(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const path = coerceStr(args, "path", true)!;
   const content = coerceStr(args, "content", false);
   const frontmatter = parseFrontmatterArg(args["frontmatter"], "brain_create_note");
@@ -440,6 +441,7 @@ export async function runSingleWrite<K extends SingleNoteOperation["kind"]>(
   op: Extract<SingleNoteOperation, { readonly kind: K }>,
   tool: string,
 ): Promise<Extract<NoteOpResult, { readonly kind: K }>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { applyWriteBatch } = await (
     await import("../../core/brain/notes/index.ts")
   )

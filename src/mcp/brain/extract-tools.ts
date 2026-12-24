@@ -11,7 +11,6 @@ import { resolveConfiguredSecret } from "../../core/config.ts";
  */
 
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { loadDedupIndex } from "../../core/audit/dedup-index-cache.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { ResponseCheckError } from "../../core/answers/response-checks.ts";
@@ -29,7 +28,7 @@ import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { wrapToolErrors } from "./shared.ts";
 import { toolPath } from "./device-path.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 
@@ -55,6 +54,7 @@ async function toolBrainExtractSignals(
     TOOL,
     [rules.ExtractSignalsError, ResponseShapeError, ResponseCheckError],
     async () => {
+      const { permissionWarningSinkFor } = await loadPermissionWarnings();
       // Absent `items` is the plan phase. An empty array is NOT: it is an
       // answer claiming the session states nothing, and it goes through the
       // validators like any other so the caller gets one contract.

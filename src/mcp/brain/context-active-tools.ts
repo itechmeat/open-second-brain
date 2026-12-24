@@ -8,7 +8,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { MissingOperationError } from "../../core/paths/index.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadVaultPathField } from "../../core/runtime/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { brainDirsOf, brainStandingRulesPath } from "../../core/brain/paths.ts";
@@ -36,25 +36,17 @@ import { resolveHostScope, type HostDeviceInput } from "../../core/brain/scope-i
 import { ConfigReadError } from "../../core/paths/index.ts";
 import { resolveDeviceId } from "../../core/config.ts";
 import type { BrainConfig } from "../../core/brain/types.ts";
-import {
-  regenerateActive,
-  readerNarrowsActive,
-  renderActiveForReader,
-} from "../../core/rules/active.ts";
+import { openRules } from "../../core/rules/index.ts";
 import type { RegenerateActiveResult } from "../../core/rules/index.ts";
-import {
-  compiledDigestPath,
-  digestsRenderedOnDemand,
-} from "../../core/rules/compiled-digest-path.ts";
 import { computeMaintenanceOverdueFlag } from "../../core/delivery/status.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { parseFrontmatter } from "../../core/vault.ts";
 import { readVaultInstructionFile } from "../../core/brain/vault-instruction-file.ts";
 import { readPinnedContext } from "../../core/delivery/pinned.ts";
 import { VaultUnexaminableError } from "../../core/fs/index.ts";
-import { pulseSessionBlock } from "../../core/pulse/session-block.ts";
-import { pulseViewOperations } from "../../core/maintenance/pulse-operations.ts";
-import { servedPulseWebAddress } from "../../core/pages/pulse/watch-state.ts";
+import { openPulse } from "../../core/pulse/index.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
+import { servedPulseWebAddress } from "../../core/pages/index.ts";
 import {
   contextReach,
   contextVault,
@@ -63,7 +55,6 @@ import {
   type VaultUnreachable,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { deliveryView } from "./reach-events.ts";
 import { readableAtContextReachOrUndefined } from "./reach-readable.ts";
@@ -89,6 +80,8 @@ export const EMPTY_CONTEXT_COUNTS: BrainContextCounts = {
  * answer never wait for the board.
  */
 async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<string> {
+  const { pulseViewOperations } = await openMaintenance().pulse();
+  const { pulseSessionBlock } = await openPulse().block();
   try {
     return pulseSessionBlock({
       vault,
@@ -129,6 +122,10 @@ async function pulseBlockOf(ctx: ServerContext, vault: string | null): Promise<s
  *                                        body is returned verbatim.
  */
 export async function toolBrainContext(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { compiledDigestPath, digestsRenderedOnDemand } = await openRules().digests();
+  const { regenerateActive, readerNarrowsActive, renderActiveForReader } =
+    await openRules().digests();
+  const { vaultPathField } = await loadVaultPathField();
   // `null` on a server with no vault (design D14): the digest renders from
   // the store's folds into the device-local cache, and there is no vault
   // file to read (standing rules, scoped rules, the instruction file).

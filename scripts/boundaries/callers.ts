@@ -20,6 +20,7 @@ import { DEFAULT_NAME, exportShape, type ExportShape, type Taken } from "./expor
 import { exactFileExists } from "./graph.ts";
 import { importedNames, WHOLE_FILE } from "./imported-names.ts";
 import { collectImports } from "./imports.ts";
+import { staticNameUses, type NameUse } from "./name-uses.ts";
 import { isRelativeSpecifier, resolveSpecifier } from "./resolve.ts";
 import type { ShimTargets } from "./shims.ts";
 import { doorOf } from "./source-facts.ts";
@@ -66,6 +67,8 @@ interface CallerFacts {
   /** Every relative specifier of the file, by import or by `require`. */
   readonly specifiers: ReadonlySet<string>;
   readonly forms: ReadonlyMap<CountedForm, number>;
+  /** Where the file uses what it takes, by specifier. */
+  readonly uses: ReadonlyMap<string, NameUse>;
 }
 
 /** Collects, through `visit`, what the callers take and what the source files export. */
@@ -94,6 +97,7 @@ export class CallerFactsCollector {
       required: new Set(required),
       specifiers: new Set([...specifiers, ...required].filter(isRelativeSpecifier)),
       forms,
+      uses: staticNameUses(sourceFile),
     });
   };
 }
@@ -120,6 +124,9 @@ export interface CallerEdge {
   readonly target: string;
 }
 
+/** An import past the door of a declared module, and where the caller uses what it takes. */
+export interface InnerEdge extends CallerEdge, NameUse {}
+
 /** A `require` that reaches past the door of a declared module, or a shim of one. */
 export interface PastDoor extends CallerEdge {
   readonly module: string;
@@ -132,6 +139,8 @@ export interface CallerAnalysis {
   readonly targets: ReadonlyArray<CallerTarget>;
   readonly loads: ReadonlyArray<CallerLoad>;
   readonly edges: ReadonlyArray<CallerEdge>;
+  /** The import edges past the door of a declared module (rule D1). */
+  readonly innerEdges: ReadonlyArray<InnerEdge>;
   /** Imports of a code file that no list can hold. */
   readonly forbidden: ReadonlyArray<CallerEdge>;
   /** What rules D1 and R4 would refuse as an import and do not see as a `require`. */
@@ -405,6 +414,15 @@ export function analyseCallers(
     })
     .toSorted(compareEdges);
 
+  /** Where `file` uses what it takes from `target`, by any of its imports of it. */
+  const useOf = (file: string, target: string): NameUse => {
+    const found = [...(collector.callers.get(file)?.uses ?? [])]
+      .filter(
+        ([specifier]) => isRelativeSpecifier(specifier) && resolved(file, specifier) === target,
+      )
+      .map(([, use]) => use);
+    return { atLoad: found.some((use) => use.atLoad), sync: found.some((use) => use.sync) };
+  };
   const ownerOf = (path: string): string | null => context.moduleOf.get(path) ?? null;
   const names = [...new Set([...collector.callers.values()].map((facts) => facts.caller))].toSorted(
     compareCodeUnits,
@@ -456,6 +474,13 @@ export function analyseCallers(
       (a, b) => compareCodeUnits(a.file, b.file) || compareCodeUnits(a.form, b.form),
     ),
     edges: edges.toSorted(compareEdges),
+    innerEdges: context.records
+      .flatMap((record) =>
+        record.form === "edge" && record.rule === "D1" && callerOf(record.file) !== null
+          ? [{ file: record.file, target: record.target, ...useOf(record.file, record.target) }]
+          : [],
+      )
+      .toSorted(compareEdges),
     forbidden: forbidden.toSorted(compareEdges),
     pastDoors: pastDoors.toSorted(compareEdges),
     unread,

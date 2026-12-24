@@ -15,7 +15,7 @@ import "../core/maintenance/board-dream-work.ts";
 import { resolvedTransportReach, TRANSPORT_REACH } from "../core/paths/index.ts";
 import { withPrivateWithheld } from "../core/store/caller-reach.ts";
 import { openTopics } from "../core/topics/index.ts";
-import { runTopicShowWithPage } from "../core/view/topic-show.ts";
+import { openView } from "../core/view/index.ts";
 import { INVALID_PARAMS } from "../core/serving/index.ts";
 import { MCPError } from "./protocol.ts";
 import { MIME_MARKDOWN, type ResourceContent, type ResourceContext } from "./resources-shared.ts";
@@ -34,6 +34,7 @@ export async function readTopicById(
   uri: string,
   id: string,
 ): Promise<ResourceContent | null> {
+  const { runTopicShowWithPage } = await openView().topicPage();
   const { TopicActionError, topicRefusalCode, TopicWriteError } = await openTopics().actions();
   const pages = await openTopics().groups("pages", "show");
   const remote = resolvedTransportReach(ctx.reach) !== TRANSPORT_REACH.local;

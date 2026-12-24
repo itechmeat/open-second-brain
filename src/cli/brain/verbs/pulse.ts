@@ -48,7 +48,7 @@ import {
   PULSE_HOST_FACTS,
   pulseViewOperations,
 } from "../../../core/maintenance/pulse-operations.ts";
-import { heldBrain, heldCommandSettings } from "../../../core/pages/pulse/watch-state.ts";
+import { heldBrain, heldCommandSettings } from "../../../core/pages/index.ts";
 import { cmdPulseOpen, cmdPulseWatch } from "./pulse-watch.ts";
 import type { McpSharedOps } from "../../mcp-shared.ts";
 import { cmdPulseAdopt, cmdPulseMove, cmdPulseName, cmdPulseOrder } from "./pulse-owner.ts";
@@ -112,8 +112,10 @@ const TRIGGER_USAGE = "usage: o2b brain pulse trigger test [--json] | trigger ru
 async function cmdTrigger(argv: ReadonlyArray<string>): Promise<number> {
   const [sub, ...rest] = argv;
   const configPath = defaultConfigPath();
-  const dispatcherHost = async () =>
-    (await import("../../../core/runtime/pulse-command.ts")).pulseDispatcherHost();
+  const dispatcherHost = async () => {
+    const { loadPulseDispatcher } = await import("../../../core/runtime/index.ts");
+    return (await loadPulseDispatcher()).pulseDispatcherHost();
+  };
   if (sub === "run") {
     if (rest.length > 0) return usageError(TRIGGER_USAGE);
     const { openPulseStore, runPulseDispatcher } = await openPulse().groups("call", "dispatch");

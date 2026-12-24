@@ -1,6 +1,7 @@
 /**
  * One measurement of a tree for the load rule (D6), and the directory
- * `--measure --save` writes it to: the load listing, the import graph
+ * `--measure --save` writes it to: the load listing, the number of files
+ * of each load point and of each route of a caller, the import graph
  * between source files, the report, the cycles form and the entries of
  * the cut list. The comparison reads that directory back.
  */
@@ -13,13 +14,21 @@ import { cutFigures, serializeCut } from "./cuts.ts";
 import { buildCyclesReport, renderCyclesJson } from "./cycles-form.ts";
 import { gateInputs, type GateInputs } from "./gate.ts";
 import { reportModules } from "./levels.ts";
-import { ENTRY_POINTS, HookImports, loadListing, type LoadListing } from "./load-points.ts";
+import {
+  ENTRY_POINTS,
+  HookImports,
+  loadGraph,
+  loadListing,
+  type LoadListing,
+} from "./load-points.ts";
 import { buildReport, renderReportJson } from "./report.ts";
+import { DemandCollector, Routes, type LoadNumbers } from "./routes.ts";
 import { compareCodeUnits } from "./types.ts";
 
 /** The files of a saved measurement, by role. */
 export const SAVED_FILES = {
   loads: "loads.json",
+  numbers: "numbers.json",
   graph: "graph.json",
   report: "report.json",
   cycles: "cycles.json",
@@ -33,6 +42,8 @@ export const SAVED_SCHEMA = 1;
 export interface Measurement {
   readonly inputs: GateInputs;
   readonly loads: LoadListing;
+  /** The number of files of each load point and of each route, counted when it is asked for. */
+  readonly numbers: () => LoadNumbers;
 }
 
 /**
@@ -44,7 +55,11 @@ export function measureTree(
   entryPoints: ReadonlyArray<string> = ENTRY_POINTS,
 ): { readonly measurement: Measurement } | { readonly errors: ReadonlyArray<string> } {
   const hooks = new HookImports();
-  const inputs = gateInputs(root, null, hooks.visit);
+  const demands = new DemandCollector();
+  const inputs = gateInputs(root, null, (path, sourceFile) => {
+    hooks.visit(path, sourceFile);
+    demands.visit(path, sourceFile);
+  });
   if (inputs.catalogue === null) {
     return { errors: [`error - ${CATALOGUE_PATH}: ${inputs.catalogueError}`] };
   }
@@ -55,13 +70,13 @@ export function measureTree(
       ),
     };
   }
-  const loads = loadListing(
-    inputs.graph,
-    hooks.files(),
-    hooks.edges(root, inputs.graph),
-    entryPoints,
-  );
-  return { measurement: { inputs, loads } };
+  const hookEdges = hooks.edges(root, inputs.graph);
+  const loads = loadListing(inputs.graph, hooks.files(), hookEdges, entryPoints);
+  const numbers = (): LoadNumbers => {
+    const declared = inputs.declared!.modules.map((module) => module.name);
+    return new Routes(loadGraph(inputs.graph, hookEdges), demands, declared).numbers(loads);
+  };
+  return { measurement: { inputs, loads, numbers } };
 }
 
 function json(value: unknown): string {
@@ -75,7 +90,7 @@ export function saveMeasurement(
 ): { readonly saved: true } | { readonly errors: ReadonlyArray<string> } {
   const measured = measureTree(root);
   if ("errors" in measured) return measured;
-  const { inputs, loads } = measured.measurement;
+  const { inputs, loads, numbers } = measured.measurement;
   const modules = reportModules(inputs);
   if ("error" in modules) {
     return { errors: [`error - ${modules.error.path}: ${modules.error.detail}`] };
@@ -90,6 +105,7 @@ export function saveMeasurement(
   mkdirSync(dir, { recursive: true });
   const files: Record<string, string> = {
     [SAVED_FILES.loads]: json({ schema: SAVED_SCHEMA, points: Object.fromEntries(loads) }),
+    [SAVED_FILES.numbers]: json(numbers()),
     [SAVED_FILES.graph]: json({
       schema: SAVED_SCHEMA,
       files: inputs.graph.files.map((file) => file.path),

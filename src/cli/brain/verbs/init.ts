@@ -1,5 +1,4 @@
 import { defaultConfigPath } from "../../../core/config.ts";
-import { bootstrapBrain } from "../../../core/install/init.ts";
 import type { BootstrapBrainResult } from "../../../core/install/index.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { computeBrainStatus } from "../../../core/delivery/status.ts";
@@ -25,6 +24,8 @@ async function storeCreationClaims() {
 }
 
 export async function cmdBrainInit(argv: string[]): Promise<number> {
+  const { openInstall } = await import("../../../core/install/index.ts");
+  const { bootstrapBrain } = await openInstall().brain();
   const { flags } = parse(argv, {
     vault: { type: "string" },
     config: { type: "string" },

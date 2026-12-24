@@ -32,7 +32,7 @@ import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
 import {
@@ -72,6 +72,7 @@ async function toolBrainTimeline(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const prefId = typeof args["pref_id"] === "string" ? args["pref_id"] : undefined;
   const topic = typeof args["topic"] === "string" ? args["topic"] : undefined;
   const kind = coerceEventKind("brain_timeline", args["kind"]);
@@ -148,6 +149,7 @@ async function toolBrainBeliefEvolution(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const prefIdRaw = args["pref_id"];
   const topicRaw = args["topic"];
   const hasPref = typeof prefIdRaw === "string" && prefIdRaw.trim().length > 0;
@@ -224,6 +226,7 @@ async function toolBrainConceptSynthesis(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const idRaw = args["id"];
   if (typeof idRaw !== "string" || idRaw.trim().length === 0) {
     throw new MCPError(
@@ -330,6 +333,7 @@ async function toolBrainDedup(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const surface = args["surface"];
   if (surface !== undefined && surface !== null) {
     if (

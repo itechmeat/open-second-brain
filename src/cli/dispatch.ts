@@ -107,7 +107,7 @@ import {
   INSTALL_TARGET_IDS,
   isInstallTargetId,
   type InstallTargetId,
-} from "../core/runtime/host-facts.ts";
+} from "../core/paths/index.ts";
 import {
   assertDestinationOutsideGatedVault,
   MigrationInProgressError,
@@ -1299,7 +1299,8 @@ export async function resolveMcpLaunch(
   // absent falls back to `--host-target`. Refused when unknown for the
   // same reason `--host-target` is: a typo would silently match no file.
   const harnessFlag = flags["harness"] as string | undefined;
-  const { HARNESS_IDS, isHarnessId } = await import("../core/rules/scoped-rules.ts");
+  const { openRules } = await import("../core/rules/index.ts");
+  const { HARNESS_IDS, isHarnessId } = await openRules().standing();
   if (harnessFlag !== undefined && !isHarnessId(harnessFlag)) {
     err(
       `o2b mcp: invalid --harness value: ${quoteRefusedValue(harnessFlag)}; ` +
@@ -1511,7 +1512,9 @@ async function cmdMcp(argv: string[]): Promise<number> {
       // best-effort way. The promise is kept: a stdio server that ends
       // before its triggers waits for the hand-off before it returns.
       vaultRefresh = Promise.all([
-        import("../core/maintenance/ensure-current.ts"),
+        import("../core/maintenance/index.ts").then(({ openMaintenance }) =>
+          openMaintenance().current(),
+        ),
         import("./store-migration-host.ts"),
         searchConfigOperations(config),
       ])

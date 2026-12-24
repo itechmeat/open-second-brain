@@ -49,7 +49,7 @@ import { discoverConfig, machineConfiguredVault, readDeviceId } from "../../core
 import { atomicWriteText } from "../../core/fs-atomic.ts";
 import { isDir as isDirectory } from "../../core/fs-utils.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
-import { userBinDir } from "../../core/runtime/platform-dirs.ts";
+import { userBinDir } from "../../core/runtime/index.ts";
 import type { PlatformDirsEnv } from "../../core/paths/index.ts";
 import { openPulseStore } from "../../core/pulse/handler.ts";
 import { openPulse } from "../../core/pulse/index.ts";
@@ -61,13 +61,9 @@ import {
   pulseWatchUnitEnvironment,
   pulseWatchUnitPlace,
   pulseWatchUnitWantsLink,
-  type PulseWatchUnitPlace,
 } from "../../core/pages/pulse/watch-unit.ts";
-import {
-  runningPulseWatch,
-  stopPulseWatchService,
-  type PulseWatchState,
-} from "../../core/pages/pulse/watch-state.ts";
+import type { PulseWatchState, PulseWatchUnitPlace } from "../../core/pages/index.ts";
+import { runningPulseWatch, stopPulseWatchService } from "../../core/pages/pulse/watch-state.ts";
 import { PULSE_WEB_PORT, readPulseWebSettings } from "../../core/pages/pulse/web-settings.ts";
 import { compareVersions } from "../../core/text/index.ts";
 import type { InstallStep } from "../../core/install/index.ts";

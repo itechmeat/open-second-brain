@@ -13,7 +13,7 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 
-import { oneLine } from "../../../core/project-history/architect/manifests.ts";
+import { oneLine } from "../../../core/sources/ingest/one-line.ts";
 import { preExtractCodeStructure } from "../../../core/sources/ingest/pre-extract.ts";
 import { fail, info, ok, okJson } from "../../output.ts";
 import { parse, usageError } from "../helpers.ts";

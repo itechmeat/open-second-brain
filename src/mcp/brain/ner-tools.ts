@@ -15,8 +15,7 @@
  */
 
 import { defaultConfigSnapshotGate } from "../../core/snapshots/snapshot-gate.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { processDirsEnv, loadMarkdownNeutralizeMode } from "../../core/runtime/index.ts";
 import {
   intakeExtraction,
   IntakeValidationError,
@@ -46,6 +45,7 @@ async function toolBrainIntakeEntities(
   // A malformed extraction is a client-resolvable input problem, not a
   // server fault - surface it as INVALID_PARAMS, never a fabricated result.
   return wrapToolErrors(TOOL, [IntakeValidationError], async () => {
+    const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
     const result = intakeExtraction(
       vaultForNoteAction(ctx, TOOL),
       parsed.intake,

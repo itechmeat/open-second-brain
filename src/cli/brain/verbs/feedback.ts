@@ -8,7 +8,6 @@ import { relative } from "node:path";
 import { canonicalNotePath } from "../../../core/path-safety.ts";
 import { computeDedupHash } from "../../../core/brain/dedup-hash.ts";
 import { emitNextStep, type AdvisoryStream } from "../../advisory-rail.ts";
-import { loadFeedbackDefaultScopeSafe } from "../../../core/brain/policy/config-exports.ts";
 import { appendLogEvent, mirrorReportFields } from "../../../core/brain/log.ts";
 import { isoDate, isoSecond } from "../../../core/paths/index.ts";
 import { BRAIN_LOG_EVENT_KIND, BRAIN_SIGNAL_SIGN } from "../../../core/paths/index.ts";
@@ -77,6 +76,11 @@ export async function cmdBrainFeedback(argv: string[]): Promise<number> {
   // only when the call passes no explicit --scope. Compute one effective
   // scope so the signal, its mirror, and any force-confirmed preference
   // all land on the same scope.
+  const { loadFeedbackDefaultScopeSafe } = await (
+    await import("../../../core/brain/policy/index.ts")
+  )
+    .openPolicy({ vault: null, configPath: "unused" })
+    .settingReads();
   const defaultScope = loadFeedbackDefaultScopeSafe(vault, defaultConfigPath());
   const effectiveScope = rules.resolveEffectiveScope(
     flags["scope"] as string | undefined,

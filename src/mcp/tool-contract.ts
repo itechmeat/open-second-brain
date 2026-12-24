@@ -12,12 +12,13 @@
  * single downward dependency direction.
  */
 
+import type { PolicySettingReadsGroup } from "../core/brain/policy/index.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import type { RequestIdentity, ToolScope } from "../core/serving/index.ts";
 import type { OutputSchema } from "./output-contract.ts";
 import type { ArtifactStore } from "./artifact-store.ts";
 import type { ProgressSink } from "../core/answers/progress.ts";
-import type { ToolCeilingKind } from "../core/runtime/host-facts.ts";
+import type { ToolCeilingKind } from "../core/runtime/index.ts";
 import type { HarnessId } from "../core/paths/index.ts";
 import type { OwnerProtection } from "../core/paths/index.ts";
 import type { ReindexStartInput } from "../core/search/index.ts";
@@ -370,7 +371,8 @@ export function vaultRequiredToolMessage(tool: string | undefined): string {
 export function reindexStartInput(): ReindexStartInput {
   return {
     startReindex: async (vault, configPath, dbPath, errors) => {
-      const { startSelfHealReindex } = await import("../core/maintenance/ensure-current.ts");
+      const { openMaintenance } = await import("../core/maintenance/index.ts");
+      const { startSelfHealReindex } = await openMaintenance().current();
       const { isWriterLockHeld } = await (
         await import("../core/search/index.ts")
       )
@@ -397,7 +399,8 @@ export function reindexStartInput(): ReindexStartInput {
       });
     },
     spawnFreshen: async (args) => {
-      const { spawnFreshenChild } = await import("../core/maintenance/o2b-command.ts");
+      const { openMaintenance } = await import("../core/maintenance/index.ts");
+      const { spawnFreshenChild } = await openMaintenance().programs();
       spawnFreshenChild(args);
     },
   };
@@ -419,4 +422,14 @@ export async function openRulePolicy(): Promise<RuleCallerPort> {
   const { ruleClaimsOperations } = await import("./rule-claims-operations.ts");
   const handle = openPolicy({ vault: null, configPath: "unused" });
   return { ...(await handle.rulePolicy()), ...(await ruleClaimsOperations()) };
+}
+
+/**
+ * The setting reads of `core/brain/policy` for a tool that answers from the
+ * vault and configuration path of its own call; the group loads no settings
+ * writer. Each call opens its own handle, so no answer is kept for the next.
+ */
+export async function openSettingReads(): Promise<PolicySettingReadsGroup> {
+  const { openPolicy } = await import("../core/brain/policy/index.ts");
+  return openPolicy({ vault: null, configPath: "unused" }).settingReads();
 }

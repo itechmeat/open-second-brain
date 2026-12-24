@@ -19,7 +19,7 @@
 import { discoverConfig, resolveVault } from "../../src/core/config.ts";
 import { noVaultRoot } from "../../src/core/runtime/platform-dirs.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
-import type { AnswerQuoteCheckReads } from "../../src/core/runtime/quote-check-modes.ts";
+import type { AnswerQuoteCheckReads } from "../../src/core/runtime/index.ts";
 import type { UnreachableVault } from "../../src/core/store/store-only.ts";
 import type { ConfigDiscovery } from "../../src/core/types.ts";
 import { lookAtDirectory } from "../../src/core/fs/index.ts";

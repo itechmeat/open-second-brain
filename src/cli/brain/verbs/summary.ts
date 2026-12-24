@@ -8,11 +8,9 @@
  */
 
 import { openDream } from "../../../core/dream/index.ts";
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
 import { MissingOperationError } from "../../../core/paths/index.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import { defaultConfigPath, machinePlace } from "../../../core/config.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   buildOperatorSummary,
   renderOperatorSummaryMarkdown,
@@ -25,9 +23,6 @@ import {
   mergedLinkOperations,
 } from "../helpers.ts";
 import { fail, okJson } from "../../output.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import { storePagesIn } from "../../../core/rules/memory-pages.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 export async function cmdBrainSummary(argv: string[]): Promise<number> {
@@ -50,6 +45,9 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
   }
 
   const policy = await doctorReadOperations();
+  const { loadMarkdownNeutralizeMode, loadPermissionWarnings, processDirsEnv, restrictToOwner } =
+    await import("../../../core/runtime/index.ts");
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   let dreamSummary;
   let dreamError: string | undefined;
   if (!flags["skip-dream"]) {
@@ -78,6 +76,8 @@ export async function cmdBrainSummary(argv: string[]): Promise<number> {
 
   const searchOperations = await searchConfigOperations(defaultConfigPath());
   const diagnosticHost = await loadDiagnosticHost();
+  const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
+  const { storePagesIn } = await (await import("../../../core/rules/index.ts")).openRules().pages();
   const { attestationIndexStampReader } = await (
     await import("../../../core/search/index.ts")
   )

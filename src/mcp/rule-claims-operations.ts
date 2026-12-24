@@ -106,7 +106,8 @@ export async function policyGroups<K extends PolicyGroupName>(
 export async function loadTransitionImport(): Promise<DreamPassMigration> {
   const { openRules } = await import("../core/rules/index.ts");
   const { preferencePageBody, withPreferenceProse } = await openRules().preferenceText();
-  const { viewPassSteps } = await import("../core/maintenance/view-pass-steps.ts");
+  const { openMaintenance } = await import("../core/maintenance/index.ts");
+  const { viewPassSteps } = await openMaintenance().viewPass();
   const { openStoreMigration } = await import("../core/store-migration/index.ts");
   const { repairLaneEntryIds, runAutoTransition } = await openStoreMigration().groups(
     "laneRepair",
@@ -836,9 +837,10 @@ export async function laneTaskOperations(
     .openClaims()
     .groups("upkeepReads", "extraction");
   const rules = await (await import("../core/rules/index.ts")).openRules().groups("signals");
-  const { AGENT_PROGRAMS } = await import("../core/runtime/run-program.ts");
-  const { RUNNING_PROCESS } = await import("../core/runtime/process-alive.ts");
-  const { createCustomTaskRunner } = await import("../core/runtime/custom-task-host.ts");
+  const { RUNNING_PROCESS, loadAgentPrograms, loadCustomTasks } =
+    await import("../core/runtime/index.ts");
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
+  const { createCustomTaskRunner } = await loadCustomTasks();
   const { oneRecoveryPointGate } = await import("../core/snapshots/snapshot-gate.ts");
   return {
     agentHost: AGENT_PROGRAMS,

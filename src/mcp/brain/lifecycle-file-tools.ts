@@ -29,8 +29,7 @@ import { defaultConfigPath } from "../../core/config.ts";
  * next move.
  */
 
-import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
+import { absoluteVaultRoot, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import {
   NoteLifecycleError,
   NOTE_LIFECYCLE_ACTIONS,
@@ -329,7 +328,8 @@ const STUB_TOOL = "brain_scaffold_stub";
 
 /** Starts the detached stale-index refresh through the host launch module. */
 async function hostFreshenSpawn(args: string[]): Promise<void> {
-  const { spawnFreshenChild } = await import("../../core/maintenance/o2b-command.ts");
+  const { openMaintenance } = await import("../../core/maintenance/index.ts");
+  const { spawnFreshenChild } = await openMaintenance().programs();
   spawnFreshenChild(args);
 }
 
@@ -420,6 +420,7 @@ async function toolBrainScaffoldStub(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const action = coerceStr(args, "action", true)!;
   if (!isStubScaffoldAction(action)) {
     throw unknownOperationError(

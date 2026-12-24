@@ -101,7 +101,8 @@ function sourceEdges(graph: ModuleGraph): LoadEdge[] {
   return edges;
 }
 
-function isTopLevelHook(path: string): boolean {
+/** Whether a path is a `*.ts` file directly in `hooks/`. */
+export function isTopLevelHook(path: string): boolean {
   return (
     path.startsWith(HOOKS_PREFIX) &&
     !path.slice(HOOKS_PREFIX.length).includes("/") &&
@@ -111,6 +112,26 @@ function isTopLevelHook(path: string): boolean {
 
 function sorted(values: Iterable<string>): string[] {
   return [...new Set(values)].toSorted(compareCodeUnits);
+}
+
+/** The load graph: what each file imports as a value, and who opens a file on demand. */
+export interface LoadGraph {
+  readonly valueNext: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly dynamicImporters: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+export function loadGraph(graph: ModuleGraph, hookEdges: ReadonlyArray<LoadEdge>): LoadGraph {
+  const valueNext = new Map<string, Set<string>>();
+  const dynamicImporters = new Map<string, Set<string>>();
+  for (const edge of [...sourceEdges(graph), ...hookEdges]) {
+    if (edge.kinds.includes("value")) {
+      valueNext.set(edge.from, (valueNext.get(edge.from) ?? new Set()).add(edge.to));
+    }
+    if (edge.kinds.includes("dynamic")) {
+      dynamicImporters.set(edge.to, (dynamicImporters.get(edge.to) ?? new Set()).add(edge.from));
+    }
+  }
+  return { valueNext, dynamicImporters };
 }
 
 /**
@@ -123,16 +144,7 @@ export function loadListing(
   hookEdges: ReadonlyArray<LoadEdge>,
   entryPoints: ReadonlyArray<string> = ENTRY_POINTS,
 ): LoadListing {
-  const valueNext = new Map<string, Set<string>>();
-  const dynamicImporters = new Map<string, Set<string>>();
-  for (const edge of [...sourceEdges(graph), ...hookEdges]) {
-    if (edge.kinds.includes("value")) {
-      valueNext.set(edge.from, (valueNext.get(edge.from) ?? new Set()).add(edge.to));
-    }
-    if (edge.kinds.includes("dynamic")) {
-      dynamicImporters.set(edge.to, (dynamicImporters.get(edge.to) ?? new Set()).add(edge.from));
-    }
-  }
+  const { valueNext, dynamicImporters } = loadGraph(graph, hookEdges);
   const sources = new Set(graph.files.map((file) => file.path));
   const points = sorted([
     ...entryPoints.filter((path) => sources.has(path)),

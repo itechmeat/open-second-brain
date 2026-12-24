@@ -47,10 +47,7 @@ import {
 import { verifyAttestation } from "../../../core/audit/attestation/verify.ts";
 import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
 import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
-import {
-  ATTESTATION_STORE_DAMAGED_CODE,
-  ATTESTATIONS_ABSENT_CODE,
-} from "../../../core/brain/policy/signals/codes.ts";
+import { openPolicy } from "../../../core/brain/policy/index.ts";
 import { emitNextStep } from "../../advisory-rail.ts";
 import { brainVerbContext, parse } from "../helpers.ts";
 import { fail, info, writeJson, ok, okJson } from "../../output.ts";
@@ -325,6 +322,10 @@ async function cmdBrainAttestList(argv: string[]): Promise<number> {
     // The forward pointer rides the advisory rail (no-dead-ends phase 3):
     // the empty-list state is a registered signal, not a hand-written
     // invocation literal inside an info() argument.
+    const { ATTESTATIONS_ABSENT_CODE } = await openPolicy({
+      vault: null,
+      configPath: "unused",
+    }).attestationSignals();
     emitNextStep(ATTESTATIONS_ABSENT_CODE, {
       command: "brain",
       argv,
@@ -481,6 +482,10 @@ async function cmdBrainAttestVerify(argv: string[]): Promise<number> {
   // the diverged-store state is a registered signal whose exit is the
   // log chain's verifier, not a hand-written invocation literal inside
   // an info() argument.
+  const { ATTESTATION_STORE_DAMAGED_CODE } = await openPolicy({
+    vault: null,
+    configPath: "unused",
+  }).attestationSignals();
   emitNextStep(ATTESTATION_STORE_DAMAGED_CODE, {
     command: "brain",
     argv,

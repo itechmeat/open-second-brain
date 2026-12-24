@@ -153,6 +153,19 @@ writing machine. The finding ends once both run this release
 and their older digests age out (seven days). Quit and start every host
 process so its sessions write the new way.
 
+Four more actions, with the detail under "After the update" in the entry
+of this release in [`CHANGELOG.md`](../CHANGELOG.md):
+
+1. Restart a shared MCP server and the pulse watch service too, unless
+   `o2b update` has done it: source files moved.
+2. Look at the pages you had marked private, and set the mark again where
+   an earlier release dropped it.
+3. Check who may read the settings files of your agent hosts. An earlier
+   install could open them to other accounts, and the update does not
+   close them.
+4. Adjust scripts that read the exit codes of the `state`, `topic`,
+   `payload gc` and freeze commands, or the answer of `brain_pulse`.
+
 ## Upgrading to 2.6.4
 
 2.6.4 brings the classification of your rules to the pages. In 2.6.3 a

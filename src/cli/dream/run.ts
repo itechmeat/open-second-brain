@@ -38,9 +38,11 @@ import {
   type DreamTriggerRecord,
   type DreamWorkKept,
 } from "../../core/dream/index.ts";
-import { AGENT_PROGRAMS } from "../../core/runtime/run-program.ts";
-import { RUNNING_PROCESS } from "../../core/runtime/process-alive.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
+import {
+  RUNNING_PROCESS,
+  loadPermissionWarnings,
+  loadAgentPrograms,
+} from "../../core/runtime/index.ts";
 import {
   VIEW_PASS_HOST,
   viewRenderBoard,
@@ -413,6 +415,8 @@ async function runOnePass(
   catchUpLeftMs: number | undefined,
   startedAt: Date = new Date(),
 ): Promise<{ run: PassRun; agentAnswered: number; report: Record<string, unknown> }> {
+  const { AGENT_PROGRAMS } = await loadAgentPrograms();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const { dream, place, decisions } = machine;
   const { DreamNotOwnerError } = dream;
   const out = (run: PassRun, agentAnswered = 0, report: Record<string, unknown> = {}) => ({

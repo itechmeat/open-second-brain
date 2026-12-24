@@ -1,5 +1,5 @@
 import type { ClaimsTensionsGroup, TensionRecord } from "../../core/claims/index.ts";
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { callerEnv } from "../../core/runtime/index.ts";
 /**
@@ -23,7 +23,6 @@ import { callerEnv } from "../../core/runtime/index.ts";
 
 import { join } from "node:path";
 
-import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import { posixRel, vaultRelative } from "../../core/path-safety.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -248,6 +247,8 @@ async function toolBrainTension(
   } = await (await import("../../core/claims/index.ts")).openClaims().groups("tensions");
   const reads: TensionReads = { showTension: showTension, TensionError: TensionError };
   return wrapToolErrors(TOOL, [TensionError], async () => {
+    const { verdictFields } = await openDecisionModel().verdicts();
+    const { decisionThresholdsPathFor } = await openDecisionModel().config();
     const action = coerceStr(args, "action", true)!;
     const agent = coerceStr(args, "agent", false) ?? undefined;
     const reason = coerceStr(args, "reason", false) ?? undefined;

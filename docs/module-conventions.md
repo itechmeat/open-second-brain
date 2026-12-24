@@ -6,11 +6,11 @@ This page holds the conventions of the source tree of Open Second Brain, written
 
 It is not a description of today's code. Most of the tree does not follow these rules yet and is brought in line gradually, one module at a time.
 
-| Code | Rules that bind it |
-| --- | --- |
-| A declared module (a unit root with a `module.json`) | every rule |
-| All code, declared or not, for what a change adds | B1; L1 (no new `require()` or other alternate loading form); L4 (no new file in a flat root); L5; D2 (no new `export *`); Y2 (the top-directory directions); R1 to R5 for every relocation; D6 for a change that declares a module or moves an importer to a door; D7 for the callers; C2 and C3 for code under `src/core` that is not host code as Y1 defines it |
-| Existing breaches | tolerated exactly as far as the baseline records them (B1); a unit carries into its declaration every entry whose file or importing file lies in it, of any rule, and those entries keep the module from graduating (G2) |
+| Code                                                 | Rules that bind it                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A declared module (a unit root with a `module.json`) | every rule                                                                                                                                                                                                                                                                                                                                                        |
+| All code, declared or not, for what a change adds    | B1; L1 (no new `require()` or other alternate loading form); L4 (no new file in a flat root); L5; D2 (no new `export *`); Y2 (the top-directory directions); R1 to R5 for every relocation; D6 for a change that declares a module or moves an importer to a door; D7 for the callers; C2 and C3 for code under `src/core` that is not host code as Y1 defines it |
+| Existing breaches                                    | tolerated exactly as far as the baseline records them (B1); a unit carries into its declaration every entry whose file or importing file lies in it, of any rule, and those entries keep the module from graduating (G2)                                                                                                                                          |
 
 For code that is not yet in a declared module, whether it is host code is decided in review; once that is known, the named uses of C2 and C3 are checked like any Static rule. A declared module states its layer, so nothing is left to decide.
 
@@ -33,12 +33,12 @@ Authority. The [module catalogue](module-catalogue.md), a separate document, def
 
 Import edge: a pair of an importing file and a resolved target, created by one of five forms: `import ... from "x"`; the side-effect form `import "x"`; a re-export `export ... from "x"`, `export *` included; a dynamic `import("x")`; and `import("x").T` in type position. The target is a source file under `src/` or, for anything else, an external target: a relative specifier that resolves outside `src/` becomes its resolved path relative to the repository root, written with a leading `./`, and any other specifier is kept as written. Every rule that says "imports" means import edges of every kind unless it names a kind.
 
-| Kind | Forms |
-| --- | --- |
-| Type-only | a whole statement `import type ... from` or `export type ... from`, and `import("x").T` in type position |
-| Value | every other static form, including the side-effect form, a re-export, and a statement that marks single names with an inline `type` modifier |
-| Dynamic | `import("x")` as an expression; resolved when its argument is a string literal, unresolved otherwise |
-| Run-time | value and dynamic edges together |
+| Kind      | Forms                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Type-only | a whole statement `import type ... from` or `export type ... from`, and `import("x").T` in type position                                     |
+| Value     | every other static form, including the side-effect form, a re-export, and a statement that marks single names with an inline `type` modifier |
+| Dynamic   | `import("x")` as an expression; resolved when its argument is a string literal, unresolved otherwise                                         |
+| Run-time  | value and dynamic edges together                                                                                                             |
 
 - Portable module: a module of the kernel, storage or domain layer.
 - Host module: a module of the host layer.
@@ -125,6 +125,8 @@ Five more things are held for callers, because each would be a way round a list:
 - A code file under `src`, `hooks` or `plugins` ends in `.ts`; one with another ending is refused, since the gate does not read it.
 - An import of a hook or a plugin that does not resolve is an error, as it is under `src/`.
 
+Why an inner edge of a caller stays is written in `boundaries/callers/reasons.jsonl`, one line per edge: the file of the caller, the inner file and one reason. `room`: the route named in the line would load more files; it ends when the route has room or loads the door for another caller. Its `basis` says what the figure is: `measured`, the edge was turned to the door and the route counted, or `computed`, counted from the files of the door the caller does not load on its own way. The count of a route takes all its branches together, so a route that opens the door in another branch can show room for a `computed` edge; try such an edge with the tests that trace a started command. `at-load`: the name is needed while the file is loaded, or the file is imported only for what it does when it loads. `sync`: the name is used in a function that no asynchronous function encloses, so its code cannot wait for a group. `condition`: the door does not offer the name with the reach, trust, lane or privacy the caller passes. `shim`: the caller is a shim and the edge ends with it. The lines are written by hand. The gate refuses a line of another form, a line without its edge, an `at-load` or `sync` whose caller uses the name in no such place, and a `room` whose route is no file of the tree; the update removes the last three, so after a route is renamed write its new path into its lines first; an edge without a line is counted by the report and refused by nothing.
+
 A program a caller starts as a child process, a worker, and text run as code are not seen. The report states for each caller, under the key `callers`, what goes through doors and what goes past them.
 
 ## The declaration
@@ -133,23 +135,23 @@ The declaration records only what a path cannot say: the layer, the tier and the
 
 **M1.** A module is declared by the `module.json` in its root. The path, the name and the door are never written in it: they follow from where the file lies. Its fields are the ones below and no others; an unknown field is an error, and so is a `module.json` that breaks any rule that binds a module. Lists are sorted in ASCII order and hold each entry once; `exceptions` is sorted and unique by `imports`. `tier` is always written; tier 1 is the usual choice, not a default value. _Static._
 
-| Field | Required | Value |
-| --- | --- | --- |
-| `layer` | yes | `"kernel"`, `"storage"`, `"domain"`, `"composition"` or `"host"` |
-| `tier` | yes | `0`, `1` or `2` |
-| `allow` | yes | names of other modules; may be empty |
-| `forbidExternal` | no | external targets that must not be reachable from this module (M3) |
-| `exceptions` | no | objects `{ "imports": "<file>", "until": "<condition>" }`: `imports` is the exact path of one source file relative to `src/`, with forward slashes and its extension; `until` is the condition of removal in the form the table below gives |
+| Field            | Required | Value                                                                                                                                                                                                                                       |
+| ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layer`          | yes      | `"kernel"`, `"storage"`, `"domain"`, `"composition"` or `"host"`                                                                                                                                                                            |
+| `tier`           | yes      | `0`, `1` or `2`                                                                                                                                                                                                                             |
+| `allow`          | yes      | names of other modules; may be empty                                                                                                                                                                                                        |
+| `forbidExternal` | no       | external targets that must not be reachable from this module (M3)                                                                                                                                                                           |
+| `exceptions`     | no       | objects `{ "imports": "<file>", "until": "<condition>" }`: `imports` is the exact path of one source file relative to `src/`, with forward slashes and its extension; `until` is the condition of removal in the form the table below gives |
 
 The `until` of an entry follows its target, with the planned owner of the file. The rows are tested in order, and the first that applies gives the form:
 
-| Target | `until` |
-| --- | --- |
-| A validated shim | the form the rows below give for the shim's target |
-| A file planned into this module | `this file is claimed into this module` |
-| A file planned for a module this one may import by layers and order | `<owner> claims this file and the import uses its door` |
-| A file planned for a module this one may not import by layers or order | `the import is removed` |
-| A file planned for no module | `a module claims this file and the import uses its door` |
+| Target                                                                 | `until`                                                  |
+| ---------------------------------------------------------------------- | -------------------------------------------------------- |
+| A validated shim                                                       | the form the rows below give for the shim's target       |
+| A file planned into this module                                        | `this file is claimed into this module`                  |
+| A file planned for a module this one may import by layers and order    | `<owner> claims this file and the import uses its door`  |
+| A file planned for a module this one may not import by layers or order | `the import is removed`                                  |
+| A file planned for no module                                           | `a module claims this file and the import uses its door` |
 
 A module may import an owner by layers and order when the owner's layer is one that Y1 permits for this module's layer and the owner comes before this module in the catalogue order. A shim takes the form of its target because an import rewritten from a shim to its target is the same edge (B1). "Claims" covers a declaration that holds the file as well as a later claim, so an entry stays true when its owner is declared first. The catalogue is the only source of the owner: a file meant for another owner than the catalogue plans moves into a unit or group the catalogue plans for that owner, or the row changes, before a declaration names the file. A change that declares a module carries no entry that names a shim and none of the form `the import is removed`. Those two rows serve only entries whose target changed after the declaration, by a later relocation or a change of the catalogue; that change rewrites the entry's `until` in the same pull request and, for a removal, states the cut. A change that renames a catalogue row rewrites, in the same pull request, every `allow`, `intended` and `until` that names it.
 
@@ -166,7 +168,10 @@ An example with both optional fields:
   "allow": ["core/fs", "core/store"],
   "forbidExternal": ["node:child_process"],
   "exceptions": [
-    { "imports": "core/brain/paths.ts", "until": "core/paths claims this file and the import uses its door" }
+    {
+      "imports": "core/brain/paths.ts",
+      "until": "core/paths claims this file and the import uses its door"
+    }
   ]
 }
 ```
@@ -234,12 +239,12 @@ These layers divide the source tree; they are not the runtime layers of [`archit
 
 **Y1.** Every module states exactly one layer, and each entry of its `allow` names a module of a layer the table permits. In review: the layer fits what the module does. Kernel: file system, text, time, paths, identity, integrity, and platform helpers that obey C2 and C3. Storage: the store engine (append, partitions, sync layout). Domain: the features (boards, topics, search, the daily pass, rule lifecycle, sessions, secrets and the rest). Host: what exists only on the user's own machine (installers, lifecycle hooks, import of transcripts from local disk, starting the user's agent, local HTML pages), together with the shared helpers that start processes. Composition: the command line, the MCP servers and any other entry point. _Static._
 
-| Layer | May import |
-| --- | --- |
-| kernel | kernel |
-| storage | kernel, storage |
-| domain | kernel, storage, domain |
-| host | kernel, storage, domain, host |
+| Layer       | May import                    |
+| ----------- | ----------------------------- |
+| kernel      | kernel                        |
+| storage     | kernel, storage               |
+| domain      | kernel, storage, domain       |
+| host        | kernel, storage, domain, host |
 | composition | kernel, storage, domain, host |
 
 Two consequences follow. Kernel, storage and domain modules are portable and never import a host or a composition module. A composition module never imports another composition module; code two of them share lives in a lower layer.

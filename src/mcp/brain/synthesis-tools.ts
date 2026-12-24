@@ -6,9 +6,8 @@
  * extracted structure or reads existing edges, and never calls an LLM.
  */
 
-import { boardStoreSource } from "../../core/maintenance/board-store.ts";
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
-import { processDirsEnv } from "../../core/runtime/index.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
+import { processDirsEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 import { contextRecordOrigin } from "./shared.ts";
 import {
   appendSessionSummary,
@@ -40,7 +39,7 @@ import {
   type ToolDefinition,
   openRulePolicy,
 } from "../tool-contract.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { openInstall, type InstallBoardHostGroup } from "../../core/install/index.ts";
 import {
   BOARD_NEEDS_PRIVATE,
   openBoard,
@@ -254,6 +253,7 @@ function checkpointBoardStep(
   sessionId: string,
   agent: string,
   source: BoardStoreSource,
+  boardHost: InstallBoardHostGroup["BOARD_HOST"],
 ) {
   return (steps: ReadonlyArray<string>): Readonly<Record<string, unknown>> => {
     const answer = captureItems(
@@ -268,7 +268,7 @@ function checkpointBoardStep(
         directory: boardCallWorkspace({ session: sessionId }),
         homeDir: boardHomeDir(),
         session: sessionId,
-        boardHost: BOARD_HOST,
+        boardHost,
         source,
       },
     );
@@ -322,6 +322,9 @@ async function toolBrainSessionCheckpoint(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
+  const { BOARD_HOST } = await openInstall().boardHost();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const sessionIdRaw = args["session_id"];
   if (typeof sessionIdRaw !== "string" || sessionIdRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, `${CHECKPOINT_TOOL}: session_id is required`);
@@ -359,6 +362,7 @@ async function toolBrainSessionCheckpoint(
                 sessionIdRaw.trim(),
                 agent,
                 await boardStoreSource(ctx.configPath ?? undefined),
+                BOARD_HOST,
               ),
             }
           : {}),

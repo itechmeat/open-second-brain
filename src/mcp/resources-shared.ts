@@ -14,7 +14,7 @@ import { everyArtifactRefView, type ArtifactRefView } from "../core/brain/artifa
 import { reachView } from "../core/sources/reach-view.ts";
 import { resolvedTransportReach, type TransportReach } from "../core/paths/index.ts";
 import { deliveryView } from "./brain/reach-events.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
 import { MCPError } from "./protocol.ts";
 import { INTERNAL_ERROR, INVALID_PARAMS } from "../core/serving/index.ts";
 import { spellingsOf } from "../core/short-name.ts";

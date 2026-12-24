@@ -14,7 +14,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach } from "../tool-contract.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { pageSlice } from "../../core/answers/offset-cursor.ts";
 import { BRAIN_PREFERENCES_REL, BRAIN_RETIRED_REL } from "../../core/brain/path-constants.ts";
@@ -36,6 +36,7 @@ export async function toolBrainUnlinkedMentions(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const idRaw = args["id"];
   if (typeof idRaw !== "string" || idRaw.trim().length === 0) {
     throw new MCPError(INVALID_PARAMS, "brain_unlinked_mentions: id must be a non-empty string");

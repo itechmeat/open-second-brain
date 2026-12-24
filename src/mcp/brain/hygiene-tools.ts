@@ -5,7 +5,7 @@ import {
   HYGIENE_DETECTOR_IDS,
   isHygieneDetectorId,
 } from "../../core/paths/index.ts";
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import {
   defaultConfigSnapshotGate,
@@ -13,7 +13,7 @@ import {
 } from "../../core/snapshots/snapshot-gate.ts";
 import { contextVault, openRulePolicy } from "../tool-contract.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadPermissionWarnings } from "../../core/runtime/index.ts";
 /**
  * Hygiene surface: scan / apply / refresh / archive_get over the findings
  * pipeline (continuity-hygiene-freshness suite; kanban t_698db8f7,
@@ -39,7 +39,6 @@ import { callerEnv } from "../../core/runtime/index.ts";
  * server execute an arbitrary command.
  */
 
-import { permissionWarningSinkFor } from "../../core/runtime/permission-warnings.ts";
 import { isAbsolute } from "node:path";
 import {
   LANE_ENTRY_WITHHELD_MESSAGE,
@@ -47,7 +46,8 @@ import {
 } from "../../core/store/lane-reach-guard.ts";
 
 import { resolveAgentName, resolveDeviceId } from "../../core/config.ts";
-import { loadBrainConfig } from "../../core/brain/policy/config-exports.ts";
+import type { PolicySettingReadsGroup } from "../../core/brain/policy/index.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { gatedOwnerScopeView } from "../../core/sources/owner-scope-view.ts";
 import { everyArtifactRefView, type ArtifactRefView } from "../../core/brain/artifact-ref-view.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
@@ -59,7 +59,6 @@ import type {
   HygieneScanPort,
   UpkeepHygieneScanGroup,
 } from "../../core/upkeep/index.ts";
-import { verdictFields } from "../../core/decision-model/pair-verdict.ts";
 import type { HygieneDetectorId } from "../../core/paths/index.ts";
 import { runJsonCommandBridge } from "../../core/reliability/command-bridge.ts";
 import { archivePage, executeRecompile, planRecompile } from "../../core/brain/recompile.ts";
@@ -117,7 +116,10 @@ function coerceStringArray(args: Record<string, unknown>, key: string): string[]
   return raw;
 }
 
-function resolverCmdFromConfig(vault: string): string | undefined {
+function resolverCmdFromConfig(
+  vault: string,
+  { loadBrainConfig }: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
+): string | undefined {
   try {
     return loadBrainConfig(vault, defaultConfigPath()).hygiene?.resolver_cmd;
   } catch {
@@ -132,6 +134,7 @@ function scanWithResolver(
   view: ArtifactRefView,
   operations: HygieneScanPort,
   { runHygieneScan, resolveConflictFindings }: UpkeepHygieneScanGroup,
+  settings: Pick<PolicySettingReadsGroup, "loadBrainConfig">,
 ): HygieneScanReport {
   const vault = ctx.vault;
   const report = runHygieneScan(vault, {
@@ -143,7 +146,7 @@ function scanWithResolver(
     ...(view.withholdsPrivate === true ? { visible: view.visible } : {}),
     configPath: ctx.configPath ?? defaultConfigPath(),
   });
-  const resolverCmd = resolverCmdFromConfig(vault);
+  const resolverCmd = resolverCmdFromConfig(vault, settings);
   if (resolverCmd === undefined) return report;
   return Object.freeze({
     ...report,
@@ -300,6 +303,9 @@ async function toolBrainHygiene(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { verdictFields } = await openDecisionModel().verdicts();
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
+  const { permissionWarningSinkFor } = await loadPermissionWarnings();
   const mode = args["mode"] ?? "scan";
   if (mode !== "scan" && mode !== "apply" && mode !== "refresh" && mode !== "archive_get") {
     throw new MCPError(INVALID_PARAMS, "'mode' must be one of: scan, apply, refresh, archive_get");
@@ -440,10 +446,15 @@ async function toolBrainHygiene(
   );
   const operations = await hygieneScanOperations();
   const { runHygieneScan, resolveConflictFindings } = await upkeep.hygieneScan();
-  const scanned = scanWithResolver(ctx, detectors, now, view, operations, {
-    runHygieneScan,
-    resolveConflictFindings,
-  });
+  const scanned = scanWithResolver(
+    ctx,
+    detectors,
+    now,
+    view,
+    operations,
+    { runHygieneScan, resolveConflictFindings },
+    await openSettingReads(),
+  );
 
   // The owner boundary is applied to the REPORT, once, before EITHER mode
   // reads it. `findings[].targets` are artifact ids (or absolute paths

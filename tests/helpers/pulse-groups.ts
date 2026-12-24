@@ -25,7 +25,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
   },
   reply: {
     "./ask-rule.ts": ["PULSE_ASK_RULE"],
-    "./constants.ts": ["PULSE_BLOCK_ORIGIN", "PULSE_HOOK_LOCK_BUDGET_MS"],
+    "./constants.ts": ["PULSE_BLOCK_ORIGIN"],
     "./language-rule.ts": ["PULSE_LANGUAGE_RULE"],
     "./notice-rule.ts": ["PULSE_NOTICE_RULE"],
     "./reply.ts": ["renderReplyBusy", "renderReplyContext", "replyLines"],
@@ -35,7 +35,7 @@ export const PULSE_GROUP_MEMBERS: Readonly<
     "./session-block.ts": ["pulseSessionBlock"],
   },
   board: {
-    "./constants.ts": ["PULSE_STREAM", "pulseOneLine"],
+    "./constants.ts": ["PULSE_HOOK_LOCK_BUDGET_MS", "PULSE_STREAM", "pulseOneLine"],
     "./snapshot.ts": [
       "PulseBoardBusyError",
       "pulseTurnReminderOn",

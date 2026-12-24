@@ -7,13 +7,13 @@
  */
 
 import { MissingOperationError } from "../../core/paths/index.ts";
-import { PULSE_HOST_FACTS, pulseQuoteOperations } from "../../core/maintenance/pulse-operations.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { homedir } from "node:os";
 
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { callerEnv } from "../../core/runtime/index.ts";
-import { ownerQuoteProblem, readCallerTranscript } from "../../core/pulse/rename.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
+import { openPulse } from "../../core/pulse/index.ts";
+import { openInstall } from "../../core/install/index.ts";
 import { contextReach, type ServerContext } from "../tool-contract.ts";
 
 /**
@@ -26,9 +26,12 @@ export async function ownerQuoteOfSession(
   ctx: ServerContext,
   raw: string,
 ): Promise<string | null | undefined> {
+  const { pulseQuoteOperations, PULSE_HOST_FACTS } = await openMaintenance().pulse();
+  const { BOARD_HOST } = await openInstall().boardHost();
   if (contextReach(ctx) !== TRANSPORT_REACH.local || ctx.requestIdentity !== undefined) {
     return undefined;
   }
+  const { ownerQuoteProblem, readCallerTranscript } = await openPulse().quote();
   try {
     const quotes = await pulseQuoteOperations();
     const transcript = await readCallerTranscript({

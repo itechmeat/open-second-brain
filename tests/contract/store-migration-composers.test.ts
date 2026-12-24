@@ -344,6 +344,20 @@ describe("the names of the operations", () => {
             }
           }
         }
+        // A loader of the runtime door answers the names of its one file.
+        for (const [, names, loader] of text.matchAll(
+          /\{([^{}]*)\}\s*=\s*await\s+(load[A-Z]\w*)\(\)/g,
+        )) {
+          for (const part of names!.split(",")) {
+            const name = part.trim().split(/\s*:\s*/)[0]!;
+            const owners = OWNERS[name];
+            if (owners === undefined) continue;
+            seen.add(name);
+            if (loader !== "loadDeviceConfig" || !owners.includes("runtime/device-config.ts")) {
+              bad.push(`${tree}/${rel}: ${name} from ${loader}`);
+            }
+          }
+        }
         for (const [name, owners] of Object.entries(OWNERS)) {
           if (!new RegExp(`function ${name}\\b`).test(text)) continue;
           if (file !== join(REPO, "src/core", owners[0]!))

@@ -32,6 +32,8 @@ const CLOSURE_SIZES: Readonly<Record<string, number>> = {
   captureScope: 2,
   consolidate: 1,
   deadLetters: 1,
+  deadWeight: 1,
+  healthBaseline: 1,
   dreamSteps: 3,
   hygieneApply: 6,
   hygieneScan: 13,
@@ -76,14 +78,20 @@ function closureOf(group: string): string[] {
 }
 
 describe("the load shape of the upkeep door", () => {
-  test("the door loads itself and the opener, and nothing holds it statically", () => {
+  test("the door loads itself and the opener, and only the entries of the server hold it statically", () => {
     const measured = measureTree(REPO);
     if ("errors" in measured) throw new Error(measured.errors.join("\n"));
     const holders = [...measured.measurement.loads].filter(([, load]) =>
       [...load.files].includes(DOOR),
     );
-    expect(holders.map(([point]) => point)).toEqual([DOOR]);
-    expect([...holders[0]![1].files].toSorted()).toEqual([DOOR, OPENER]);
+    expect(holders.map(([point]) => point).toSorted()).toEqual([
+      DOOR,
+      // The tools open a group on demand, so the entries of the server hold the two light files.
+      "src/mcp/index.ts",
+      "src/mcp/server.ts",
+      "src/mcp/tools.ts",
+    ]);
+    expect([...measured.measurement.loads.get(DOOR)!.files].toSorted()).toEqual([DOOR, OPENER]);
   });
 
   test("the opener has no static value import, and each group imports exactly its files", () => {

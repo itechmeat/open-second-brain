@@ -13,9 +13,8 @@ import { defaultConfigPath } from "../../core/config.ts";
  */
 
 import { processDirsEnv } from "../../core/runtime/index.ts";
-import { memoryPageExists } from "../../core/rules/memory-pages.ts";
-import { writePreference } from "../../core/rules/preference.ts";
-import { loadGuardrailsConfigSafe } from "../../core/brain/policy/config-exports.ts";
+import { openRules } from "../../core/rules/index.ts";
+import { openSettingReads } from "../tool-contract.ts";
 import { ResponseShapeError } from "../../core/answers/response-shape.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
@@ -51,6 +50,7 @@ async function toolBrainDeriveFact(
 ): Promise<Record<string, unknown>> {
   // The guard runs before the claims group loads. Its settings read raises on
   // a broken settings file, which answers as any other failure of this tool.
+  const { loadGuardrailsConfigSafe } = await openSettingReads();
   await wrapToolErrors(TOOL, [], async () => {
     if (!loadGuardrailsConfigSafe(ctx.vault, defaultConfigPath()).derived_fact_synthesis) {
       throw new MCPError(
@@ -66,6 +66,8 @@ async function toolBrainDeriveFact(
     .openClaims()
     .groups("derivedFacts");
   return wrapToolErrors(TOOL, [DeriveFactError, ResponseShapeError], async () => {
+    const { writePreference } = await openRules().preferences();
+    const { memoryPageExists } = await openRules().pages();
     // Shape first: the payload is validated before any field is read, so a
     // structurally wrong request never reaches the premise lookup or a write.
     const input = parseDeriveFactInput(args);

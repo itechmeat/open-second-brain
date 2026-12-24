@@ -22,7 +22,7 @@
 import { lstatSync } from "node:fs";
 import { isAbsolute, relative, sep } from "node:path";
 
-import { oneLine } from "../../../core/project-history/architect/manifests.ts";
+import { oneLine } from "../../../core/sources/ingest/one-line.ts";
 import {
   formatPartLine,
   HTML_EXTRACT_MAX_SOURCE_BYTES,

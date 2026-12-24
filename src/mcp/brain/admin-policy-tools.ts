@@ -1,8 +1,8 @@
-import { decisionThresholdsPathFor } from "../../core/decision-model/config.ts";
+import { openDecisionModel } from "../../core/decision-model/index.ts";
 import { resolveConfiguredSecret } from "../../core/config.ts";
 import { defaultConfigPath } from "../../core/config.ts";
-import { absoluteVaultRoot } from "../../core/runtime/connection-context.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { absoluteVaultRoot } from "../../core/runtime/index.ts";
+import { callerEnv, loadSecretInvocation } from "../../core/runtime/index.ts";
 /**
  * The vault-policy tools of the admin family: the label vocabulary
  * (`brain_labels`), the frontmatter tier guard (`brain_tiers`) and the
@@ -17,7 +17,6 @@ import { toPosix } from "../../core/path-safety.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { resolveAgentName } from "../../core/config.ts";
 import { StandingRulesWriteRefusedError } from "../../core/brain/paths.ts";
-import { GovernedPathWriteRefusedError } from "../../core/brain/policy/write-binding/index.ts";
 import { assertVaultIdentityForWrite } from "../../core/brain/vault-identity.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import type * as Custody from "../../core/brain/secrets/index.ts";
@@ -45,6 +44,7 @@ export async function labelsSuggest(
   args: Record<string, unknown>,
   path: string,
 ): Promise<Record<string, unknown>> {
+  const { decisionThresholdsPathFor } = await openDecisionModel().config();
   const abs = vaultContainedPath(ctx.vault, path, "brain_labels suggest");
   // Same reach rule as `show`: a page reserved against remote reads
   // answers exactly as an absent one.
@@ -135,8 +135,9 @@ export async function toolBrainLabels(
   // handle opened at this demand point, closed when the write returns.
   const { openPolicy } = await import("../../core/brain/policy/index.ts");
   const policy = openPolicy({ vault: ctx.vault, configPath: defaultConfigPath() });
+  const { governCallerNamedWritePath: governWritePath, GovernedPathWriteRefusedError } =
+    await policy.binding();
   try {
-    const governWritePath = (await policy.binding()).governCallerNamedWritePath;
     if (op === "remove") {
       return {
         ...removeNoteLabel(
@@ -368,7 +369,7 @@ export async function toolBrainSecrets(
     resolveAgentName(ctx.configPath ?? undefined);
   // The host invocation is bound per request: it captures the caller's
   // folder now and runs the vector the door matched.
-  const { bindSecretInvocation } = await import("../../core/runtime/secret-invocation.ts");
+  const { bindSecretInvocation } = await loadSecretInvocation();
   try {
     const result = await door.runWithSecret(ctx.vault, name, command, {
       agent,

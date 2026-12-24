@@ -1,4 +1,4 @@
-import { boardStoreSource } from "../core/maintenance/board-store.ts";
+import { openMaintenance } from "../core/maintenance/index.ts";
 import "../core/maintenance/board-dream-work.ts";
 import { defaultConfigPath } from "../core/config.ts";
 /**
@@ -10,21 +10,11 @@ import { defaultConfigPath } from "../core/config.ts";
  */
 
 import { existsSync } from "node:fs";
-import {
-  activeDigestPathForRead,
-  readActiveForReader,
-  regenerateActive,
-} from "../core/rules/active.ts";
-import {
-  lessonsDigestPathForRead,
-  regenerateLessons,
-  renderLessonsForReader,
-} from "../core/rules/lessons.ts";
+import { openRules } from "../core/rules/index.ts";
 import { renderDigest } from "../core/delivery/digest.ts";
 import type { RenderDigestOptions } from "../core/delivery/digest-types.ts";
 import { requirePolicyOperations } from "../core/paths/index.ts";
-import { MAINTENANCE_COLLECT_POLICY_MEMBERS } from "../core/upkeep/maintenance/collect.ts";
-import type { MaintenanceCollectPolicy } from "../core/upkeep/index.ts";
+import { openUpkeep, type MaintenanceCollectPolicy } from "../core/upkeep/index.ts";
 import {
   computeBrainStatus,
   MAINTENANCE_DEBT_STATUS,
@@ -53,7 +43,13 @@ import { withPrivateShown } from "../core/store/caller-reach.ts";
 export const ACTIVE_REL = `${BRAIN_ROOT_REL}/${BRAIN_ACTIVE_FILE}`;
 export const LESSONS_REL = `${BRAIN_ROOT_REL}/${BRAIN_LESSONS_FILE}`;
 
-export function readActive(ctx: ResourceContext, uri: string, view: RequestView): ResourceContent {
+export async function readActive(
+  ctx: ResourceContext,
+  uri: string,
+  view: RequestView,
+): Promise<ResourceContent> {
+  const { activeDigestPathForRead, readActiveForReader, regenerateActive } =
+    await openRules().digests();
   // On a store-only machine the digest is rendered on demand into the
   // device-local cache (D14 item 7); a render failure is reported below.
   let path: string;
@@ -108,7 +104,13 @@ export function readActive(ctx: ResourceContext, uri: string, view: RequestView)
   };
 }
 
-export function readLessons(ctx: ResourceContext, uri: string, view: RequestView): ResourceContent {
+export async function readLessons(
+  ctx: ResourceContext,
+  uri: string,
+  view: RequestView,
+): Promise<ResourceContent> {
+  const { lessonsDigestPathForRead, regenerateLessons, renderLessonsForReader } =
+    await openRules().digests();
   let path: string;
   try {
     // The shared digest file is the machine's own cache, kept on the fold
@@ -165,6 +167,8 @@ export async function readDigestLatest(
   view: RequestView,
   topicReview: RenderDigestOptions["topicReview"],
 ): Promise<ResourceContent> {
+  const { boardStoreSource } = await openMaintenance().boardStore();
+  const { MAINTENANCE_COLLECT_POLICY_MEMBERS } = await openUpkeep().actions();
   const { buildBacklinkIndex, storePagesIn } = requireBacklinkIndex(ctx, "readDigestLatest");
   const mergedLinks = Object.fromEntries(
     MAINTENANCE_COLLECT_POLICY_MEMBERS.map((member) => [member, ctx.policy[member]]),

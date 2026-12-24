@@ -1,11 +1,10 @@
-import { boardStoreSource } from "../../../core/maintenance/board-store.ts";
 import { decisionThresholdsPathFor } from "../../../core/decision-model/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
 import type { SearchConfigOperations, SearchGroupsOf } from "../../../core/search/index.ts";
 import { defaultConfigPath, resolveConfiguredSecret } from "../../../core/config.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import { join } from "node:path";
 
+import type { PlatformDirsEnv } from "../../../core/paths/index.ts";
 import { VaultUnexaminableError } from "../../../core/fs/index.ts";
 import { lookAtConfiguredStore } from "../../../core/store/read/store-entities.ts";
 import { reportSweptFailure, SWEEP_ORIGIN, type SweptPath } from "../../../core/integrity/index.ts";
@@ -15,7 +14,7 @@ import {
   sourceArchiveStats,
   type ArchiveStats,
 } from "../../../core/sources/provenance/source-archive.ts";
-import { verdictFields, verdictLine } from "../../../core/decision-model/pair-verdict.ts";
+import type { DecisionModelVerdictsGroup } from "../../../core/decision-model/index.ts";
 import type {
   DoctorExitsGroup,
   DoctorPolicy,
@@ -44,8 +43,6 @@ import {
 } from "../helpers.ts";
 import { fail, info, ok } from "../../output.ts";
 import { readSingleLine } from "../rollback-prompt.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
@@ -158,7 +155,12 @@ function doctorDbPath(
   vault: string | null,
   config: string | null,
   searchOperations: SearchConfigOperations,
-  { resolveSearchConfig }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig">,
+  {
+    processDirsEnv,
+    resolveSearchConfig,
+    restrictToOwner,
+  }: Pick<SearchGroupsOf<"config">, "resolveSearchConfig"> &
+    Pick<typeof import("../../../core/runtime/index.ts"), "processDirsEnv" | "restrictToOwner">,
 ): string | undefined {
   try {
     return resolveSearchConfig({
@@ -212,6 +214,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // run. Each asks inside its `try`, so a failed load is its own answer.
   const loadPassInputs = async () => ({
     diagnosticHost: await loadDiagnosticHost(),
+    // The host above has loaded this door.
+    runtime: await import("../../../core/runtime/index.ts"),
     searchOperations: await searchConfigOperations(config ?? defaultConfigPath()),
     ...(await (
       await import("../../../core/search/index.ts")
@@ -247,8 +251,14 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       )
         .openDoctor()
         .repair();
-      const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
-        await loadPassInputs();
+      const {
+        attestationIndexStampReader,
+        diagnosticHost,
+        resolveSearchConfig,
+        runtime,
+        searchOperations,
+      } = await loadPassInputs();
+      const { processDirsEnv, restrictToOwner } = runtime;
       let consent: RepairConsent | undefined;
       let approvedTargets: ReadonlyArray<string> | undefined;
       if (!dryRun) {
@@ -292,7 +302,11 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
             dryRun: true,
             agent: resolveBrainAgent(flags, config),
             configPath: config ?? defaultConfigPath(),
-            dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
+            dbPath: doctorDbPath(vault, config, searchOperations, {
+              processDirsEnv,
+              resolveSearchConfig,
+              restrictToOwner,
+            }),
             searchOperations,
           });
           // M6: nothing to fix, nothing to approve - a prompt over an
@@ -329,7 +343,11 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         dryRun,
         agent: resolveBrainAgent(flags, config),
         configPath: config ?? defaultConfigPath(),
-        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
+        dbPath: doctorDbPath(vault, config, searchOperations, {
+          processDirsEnv,
+          resolveSearchConfig,
+          restrictToOwner,
+        }),
         ...(consent === undefined ? {} : { consent }),
         ...(approvedTargets === undefined ? {} : { approvedTargets }),
       });
@@ -360,8 +378,21 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
       .groups("exits", "pass");
     exits = exitReads;
     policy = await doctorReadOperations();
-    const { attestationIndexStampReader, diagnosticHost, resolveSearchConfig, searchOperations } =
-      await loadPassInputs();
+    const {
+      attestationIndexStampReader,
+      diagnosticHost,
+      resolveSearchConfig,
+      runtime,
+      searchOperations,
+    } = await loadPassInputs();
+    const { loadMarkdownNeutralizeMode, processDirsEnv, restrictToOwner } = runtime;
+    const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
+    const { boardStoreSource } = await (
+      await import("../../../core/maintenance/index.ts")
+    )
+      .openMaintenance()
+      .boardStore();
+
     result = runDoctor(
       vault,
       {
@@ -373,7 +404,11 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         platformDirsEnv: processDirsEnv(),
         readIndexStamp: attestationIndexStampReader(processDirsEnv()),
         host: diagnosticHost,
-        dbPath: doctorDbPath(vault, config, searchOperations, { resolveSearchConfig }),
+        dbPath: doctorDbPath(vault, config, searchOperations, {
+          processDirsEnv,
+          resolveSearchConfig,
+          restrictToOwner,
+        }),
         searchOperations,
         // Checks that read a config gate (the recall-channel coverage check reads
         // whether prompt-side recall injection is enabled) must read the SAME
@@ -425,6 +460,7 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
         Boolean(flags["json"]),
         result,
         config ?? defaultConfigPath(),
+        (await import("../../../core/runtime/index.ts")).processDirsEnv(),
       );
     } catch (exc) {
       return fail(`remediation failed: ${(exc as Error).message ?? exc}`);
@@ -469,6 +505,8 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
   // every reported code has an exit, and on a clean vault.
   const noExit = noExitReasons(reportedCodes);
 
+  const { processDirsEnv, restrictToOwner } = await import("../../../core/runtime/index.ts");
+
   // Optional decision-model verdicts on alias-merge candidates (use
   // `dedup`); null while off, and both renderings below are unchanged.
   const aliasVerdicts =
@@ -491,12 +529,22 @@ export async function cmdBrainDoctor(argv: string[]): Promise<number> {
           entityAliasVerdictOperations(policy),
         );
   const warnings = aliasVerdicts === null ? result.warnings : aliasVerdicts.map((a) => a.item);
-  const warningExtra = new Map<DoctorIssue, ReturnType<typeof verdictFields>>();
+  const warningExtra = new Map<
+    DoctorIssue,
+    ReturnType<DecisionModelVerdictsGroup["verdictFields"]>
+  >();
   const warningLine = new Map<DoctorIssue, string>();
-  for (const a of aliasVerdicts ?? []) {
-    if (a.verdict === null) continue;
-    warningExtra.set(a.item, verdictFields(a));
-    warningLine.set(a.item, verdictLine(a));
+  if (aliasVerdicts !== null) {
+    const { verdictFields, verdictLine } = await (
+      await import("../../../core/decision-model/index.ts")
+    )
+      .openDecisionModel()
+      .verdicts();
+    for (const a of aliasVerdicts) {
+      if (a.verdict === null) continue;
+      warningExtra.set(a.item, verdictFields(a));
+      warningLine.set(a.item, verdictLine(a));
+    }
   }
 
   if (flags["json"]) {
@@ -582,6 +630,7 @@ function runRemediate(
   json: boolean,
   result: RunDoctorResult,
   configPath: string,
+  platformDirsEnv: PlatformDirsEnv,
 ): number {
   let stepCap = 20;
   try {
@@ -606,7 +655,7 @@ function runRemediate(
   const outcome = applyRemediation(vault, plan, {
     dryRun,
     configPath,
-    platformDirsEnv: processDirsEnv(),
+    platformDirsEnv,
     policy,
   });
 

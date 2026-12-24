@@ -8,7 +8,6 @@
 
 import { defaultConfigPath } from "../../core/config.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../core/runtime/markdown-neutralize-mode.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS, loadDiagnosticHost } from "../../core/serving/index.ts";
 import { type ServerContext, type ToolDefinition } from "../tool-contract.ts";
@@ -25,7 +24,7 @@ import {
   toolBrainToday,
   toolBrainWeeklySynthesis,
 } from "./brief-view-tools.ts";
-import { callerEnv } from "../../core/runtime/index.ts";
+import { callerEnv, loadMarkdownNeutralizeMode } from "../../core/runtime/index.ts";
 import { restrictToOwner } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 
@@ -46,6 +45,7 @@ const BRIEF_VIEW_HANDLERS: Readonly<
   monthly: toolBrainMonthlyReview,
   // The operator view runs the doctor pass, bound here beside the view.
   operator: async (ctx, args, onProgress) => {
+    const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
     const { doctorReadOperations } = await import("../rule-claims-operations.ts");
     const policy = await doctorReadOperations();
     const searchOperations = await searchConfigOperations(defaultConfigPath());

@@ -39,14 +39,13 @@ import {
   type ResolvedModelWindow,
 } from "../../core/answers/model-window.ts";
 import { ownerScopeView } from "../../core/sources/owner-scope-view.ts";
-import { resolveOwnerScopeDelivery } from "../../core/rules/preferences-collect.ts";
+import { openRules } from "../../core/rules/index.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
 import { exceedsMcpQueryCap, MCP_QUERY_CAP_MESSAGE } from "../search-tools.ts";
 import {
   coerceAgentScope,
@@ -70,7 +69,8 @@ import {
   vaultRelative,
   withSearchErrorsOnWire,
 } from "./pack-shared.ts";
-import { restrictToOwner } from "../../core/runtime/index.ts";
+import { openSettingReads } from "../tool-contract.ts";
+import { restrictToOwner, loadVaultPathField } from "../../core/runtime/index.ts";
 import { processDirsEnv } from "../../core/runtime/index.ts";
 import { searchConfigOperations } from "../rule-claims-operations.ts";
 
@@ -78,6 +78,7 @@ export async function toolBrainContextPack(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const model = optionalModelArg("brain_context_pack", args);
   const maxTokensArg = coercePositiveInteger(
     "brain_context_pack",
@@ -113,6 +114,7 @@ export async function toolBrainContextPack(
   // long-context budget an 8k local model cannot hold. With nothing
   // resolvable the call refuses exactly as before: the pinned decision is
   // never a silent default budget.
+  const settings = await openSettingReads();
   let maxTokens: number;
   let maxTokensSource: ModelWindowSource | undefined;
   if (maxTokensArg !== undefined) {
@@ -120,7 +122,7 @@ export async function toolBrainContextPack(
   } else {
     let resolved: ResolvedModelWindow | null;
     try {
-      resolved = resolveSurfaceModelWindow(ctx.vault, model ?? undefined);
+      resolved = resolveSurfaceModelWindow(ctx.vault, model ?? undefined, settings);
     } catch (e) {
       throw new MCPError(INVALID_PARAMS, `brain_context_pack: ${(e as Error).message}`);
     }
@@ -327,6 +329,7 @@ export async function toolBrainContextPack(
   const semantic =
     queryMode === "semantic" && query !== undefined
       ? await withSearchErrorsOnWire(async () => {
+          const { resolveOwnerScopeDelivery } = await openRules().preferences();
           const owners = ownerScopeView(
             ctx.vault,
             resolveOwnerScopeDelivery(
@@ -384,8 +387,8 @@ export async function toolBrainContextPack(
               : {}),
             ...(maxCharsPerMemory !== undefined ? { maxCharsPerMemory } : {}),
             ...(maxTotalChars !== undefined ? { maxTotalChars } : {}),
-            ...(configuredDegradation(ctx.vault) !== undefined
-              ? { degradation: configuredDegradation(ctx.vault)! }
+            ...(configuredDegradation(ctx.vault, settings) !== undefined
+              ? { degradation: configuredDegradation(ctx.vault, settings)! }
               : {}),
             ...(telemetry !== undefined ? { telemetry } : {}),
             // The synthesized attention-flow block has no page of its own to ask

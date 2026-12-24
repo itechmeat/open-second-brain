@@ -7,8 +7,8 @@
  * in the file that declares it; names of the kernel doors are not repeated.
  *
  * The files that start a program, read the configuration or serve one command
- * are not reachable from here. The writer of permission warnings loads at its
- * point of use, through the loader `loadPermissionWarnings`.
+ * do not load with it. Each loads at its point of use, through the loader of
+ * its name.
  */
 
 export {
@@ -20,6 +20,8 @@ export {
   installConnectionScopedProcess,
   runInConnection,
   SHARED_SESSION_ONLY_ENV,
+  absoluteVaultRoot,
+  currentConnection,
 } from "./connection-context.ts";
 export type { ConnectionContext } from "./connection-context.ts";
 export {
@@ -31,20 +33,41 @@ export {
   SESSION_RUNTIME_ID,
   SESSION_RUNTIME_IDS,
   TOOL_CEILING_KIND,
+  TOOL_CEILING_KINDS,
 } from "./host-facts.ts";
 export type {
   HostContext,
   HostProbeSpec,
   ResolvedSessionRoot,
   SessionRuntimeId,
+  ToolCeilingKind,
 } from "./host-facts.ts";
-export { loadPermissionWarnings } from "./load-permission-warnings.ts";
+export {
+  loadAgentPrograms,
+  loadAnswerQuoteCheckModes,
+  loadCustomTasks,
+  loadDeviceConfig,
+  loadMarkdownNeutralizeMode,
+  loadPermissionWarnings,
+  loadPulseDispatcher,
+  loadSecretInvocation,
+  loadVaultPathField,
+} from "./load-permission-warnings.ts";
 export { restrictToOwner } from "./owner-acl.ts";
-export { describeBaseDir, processDirsEnv } from "./platform-dirs.ts";
-export { collectBetweenSteps, processAlive } from "./process-alive.ts";
+export {
+  describeBaseDir,
+  processDirsEnv,
+  isWindows,
+  noVaultRoot,
+  userBinDir,
+} from "./platform-dirs.ts";
+export { collectBetweenSteps, processAlive, RUNNING_PROCESS } from "./process-alive.ts";
 export {
   ownAccount,
   processFacts,
   processStartIdentity,
   readProcessFacts,
+  ownStartInstant,
 } from "./process-identity.ts";
+export type { AnswerQuoteCheckReads } from "./quote-check-modes.ts";
+export type { HostPathPolicySource } from "./vault-path-field.ts";

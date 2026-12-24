@@ -1,7 +1,5 @@
 import { defaultConfigPath } from "../../../core/config.ts";
 import { searchConfigOperations } from "../../helpers.ts";
-import { permissionWarningSinkFor } from "../../../core/runtime/permission-warnings.ts";
-import { resolveMarkdownNeutralizeModeForProcess } from "../../../core/runtime/markdown-neutralize-mode.ts";
 import {
   buildOperatorSnapshot,
   renderOperatorSnapshot,
@@ -14,8 +12,6 @@ import {
   snapshotHygieneScan,
 } from "../helpers.ts";
 import { fail } from "../../output.ts";
-import { restrictToOwner } from "../../../core/runtime/owner-acl.ts";
-import { processDirsEnv } from "../../../core/runtime/platform-dirs.ts";
 import { loadDiagnosticHost } from "../../../core/serving/index.ts";
 
 /**
@@ -36,6 +32,10 @@ export async function cmdBrainStatus(argv: string[]): Promise<number> {
   let snapshot;
   try {
     const diagnosticHost = await loadDiagnosticHost();
+    const { loadMarkdownNeutralizeMode, loadPermissionWarnings, processDirsEnv, restrictToOwner } =
+      await import("../../../core/runtime/index.ts");
+    const { resolveMarkdownNeutralizeModeForProcess } = await loadMarkdownNeutralizeMode();
+    const { permissionWarningSinkFor } = await loadPermissionWarnings();
     const { attestationIndexStampReader } = await (
       await import("../../../core/search/index.ts")
     )

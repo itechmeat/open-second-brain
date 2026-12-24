@@ -6,6 +6,7 @@
 export { openMaintenance } from "./open.ts";
 export type {
   MaintenanceBoardGroup,
+  MaintenanceBoardStoreGroup,
   MaintenanceCurrentGroup,
   MaintenanceDependenciesGroup,
   MaintenanceGroupName,

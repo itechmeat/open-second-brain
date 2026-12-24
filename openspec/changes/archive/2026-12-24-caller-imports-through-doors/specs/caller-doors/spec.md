@@ -27,12 +27,22 @@ A door that offers a name to the callers SHALL keep the reach, trust, lane and p
 
 ### Requirement: A recorded inner edge of a caller has a reason
 
-`boundaries/callers/reasons.jsonl` SHALL hold for a recorded inner edge of a caller one of the reasons `room`, `at-load`, `condition` and `shim`, and for `room` the route concerned. The gate SHALL refuse an unknown reason and a line without its edge. The report SHALL count the edges per reason and those without one, and SHALL NOT fail for the latter.
+`boundaries/callers/reasons.jsonl` SHALL hold for a recorded inner edge of a caller one of the reasons `room`, `at-load`, `sync`, `condition` and `shim`, and for `room` the route concerned and whether its figure is `measured` or `computed`. `measured` SHALL mean that the edge was turned to the door and its route counted; `computed` SHALL mean that the files of the door were counted which the caller does not load on its own way, so a route that opens the door in another branch can still show room. `at-load` SHALL mean that code that runs while the caller is loaded uses the name, or that the file is imported only for what it does when it loads. `sync` SHALL mean that a function that no asynchronous function encloses uses the name. The gate SHALL refuse an unknown reason, a line without its edge, an `at-load` or `sync` whose caller has no such use, and a `room` whose route is no file of the tree. The report SHALL count the edges per reason and those without one, and SHALL NOT fail for the latter.
 
 #### Scenario: An edge ends
 
 - **WHEN** a command turns from an inner file to the door
 - **THEN** the line of that edge is stale until the update removes it
+
+#### Scenario: A synchronous function becomes asynchronous
+
+- **WHEN** the only synchronous function that used the name becomes asynchronous
+- **THEN** the line `sync` of the edge is stale until the update removes it, and the edge has no reason until it is turned to the door or gets another one
+
+#### Scenario: A route is renamed
+
+- **WHEN** a line `room` names a route whose file is gone
+- **THEN** the gate refuses the line until it names a file of the tree or the update removes it
 
 #### Scenario: Asking why an exception exists
 

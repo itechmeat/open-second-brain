@@ -268,7 +268,7 @@ describe("the door of core/install", () => {
     );
   });
 
-  test("loading the door loads the door and the opener, and no other load point holds it", () => {
+  test("loading the door loads the door and the opener, and only the entries of the server hold it", () => {
     const measured = measureTree(REPO);
     if ("errors" in measured) throw new Error(measured.errors.join("\n"));
     const { loads } = measured.measurement;
@@ -276,7 +276,13 @@ describe("the door of core/install", () => {
     if (door === undefined) throw new Error("the door is no load point");
     expect(sorted(door.files)).toEqual([DOOR, OPEN]);
     const holders = [...loads].filter(([, load]) => [...load.files].includes(DOOR));
-    expect(holders.map(([point]) => point)).toEqual([DOOR]);
+    expect(sorted(holders.map(([point]) => point))).toEqual([
+      DOOR,
+      // The tools open a group on demand, so the entries of the server hold the two light files.
+      "src/mcp/index.ts",
+      "src/mcp/server.ts",
+      "src/mcp/tools.ts",
+    ]);
   });
 
   test("each group method imports exactly its files, literally, and the opener nothing else", () => {

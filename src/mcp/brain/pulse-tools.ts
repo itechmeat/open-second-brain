@@ -36,27 +36,14 @@ import {
   PULSE_PREVIEW_BUDGET,
   PULSE_WAITING,
 } from "../../core/pulse/constants.ts";
-import { pulseRead, pulseWrite } from "../../core/pulse/handler.ts";
-import type { PulseCaller, PulseWriteInput } from "../../core/pulse/index.ts";
-import {
-  pulseEarlierProjectOf,
-  pulseFolderKeyOf,
-  pulseProjectOf,
-  pulseSessionOf,
-} from "../../core/pulse/identity.ts";
+import { openPulse, type PulseCaller, type PulseWriteInput } from "../../core/pulse/index.ts";
 import { PULSE_ASK_RULE } from "../../core/pulse/ask-rule.ts";
 import { PULSE_LANGUAGE_RULE } from "../../core/pulse/language-rule.ts";
 import { PULSE_NOTICE_RULE } from "../../core/pulse/notice-rule.ts";
 import type { PulseChangeInput } from "../../core/pulse/index.ts";
 import { PULSE_REPLACES_MAX } from "../../core/pulse/replace-plan.ts";
-import { readCallerTranscript } from "../../core/pulse/rename.ts";
-import { BOARD_HOST } from "../../core/install/board-host.ts";
-import {
-  PULSE_HOST_FACTS,
-  pulseQuoteOperations,
-  pulseSettingsOperations,
-  pulseViewOperations,
-} from "../../core/maintenance/pulse-operations.ts";
+import { openInstall } from "../../core/install/index.ts";
+import { openMaintenance } from "../../core/maintenance/index.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
 import { coerceStr, unknownOperationError } from "../coerce.ts";
 import { MCPError } from "../protocol.ts";
@@ -271,7 +258,10 @@ const isLocal = (ctx: ServerContext): boolean =>
  * server's, and the session the host started this server for (none below
  * local reach or under a token).
  */
-function callerOf(ctx: ServerContext): PulseCaller {
+async function callerOf(ctx: ServerContext): Promise<PulseCaller> {
+  const { PULSE_HOST_FACTS } = await openMaintenance().pulse();
+  const { pulseEarlierProjectOf, pulseFolderKeyOf, pulseProjectOf, pulseSessionOf } =
+    await openPulse().call();
   const session = isLocal(ctx) ? pulseSessionOf(callerEnv(), ctx.ruleScope?.harness ?? null) : null;
   const agent = ctx.requestIdentity?.via === "token" ? ctx.requestIdentity.agent : ctx.agentName;
   const dir = ctx.ruleScope?.workspaceDir ?? null;
@@ -299,9 +289,12 @@ const homeDir = (): string =>
  * refused naming `quote`.
  */
 async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
+  const { pulseQuoteOperations, PULSE_HOST_FACTS } = await openMaintenance().pulse();
+  const { BOARD_HOST } = await openInstall().boardHost();
   if (!(input.changes ?? []).some((c) => c.action === "rename" || c.action === "name"))
     return undefined;
   if (!isLocal(ctx)) return { transcript: null };
+  const { readCallerTranscript } = await openPulse().quote();
   const quotes = await pulseQuoteOperations();
   const transcript = await readCallerTranscript({
     env: callerEnv(),
@@ -316,18 +309,20 @@ async function transcriptFor(ctx: ServerContext, input: PulseWriteInput) {
 }
 
 async function toolBrainPulse(ctx: ServerContext, args: Record<string, unknown>): Promise<unknown> {
+  const { pulseViewOperations, pulseSettingsOperations } = await openMaintenance().pulse();
   const op = coerceStr(args, "op", true)!;
   if (!(OPS as ReadonlyArray<string>).includes(op))
     throw unknownOperationError(`${TOOL}: 'op' must be one of ${OPS.join(", ")}`);
   const configPath = { configPath: ctx.configPath ?? defaultConfigPath() };
+  const { pulseRead, pulseWrite } = await openPulse().call();
   if (op === "read")
     return pulseRead(
-      { caller: callerOf(ctx), ...configPath, view: await pulseViewOperations() },
+      { caller: await callerOf(ctx), ...configPath, view: await pulseViewOperations() },
       readInput(args),
     );
   const input = writeInput(args);
   const relay = await transcriptFor(ctx, input);
-  const caller = callerOf(ctx);
+  const caller = await callerOf(ctx);
   // A relayed display name is the one change that writes a setting.
   const settings = (input.changes ?? []).some((c) => c.action === "name")
     ? { settings: await pulseSettingsOperations({ vault: contextVault(ctx), ...configPath }) }

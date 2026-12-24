@@ -22,8 +22,8 @@ import {
   TOOL_SCOPES,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { callerEnv } from "../core/runtime/connection-context.ts";
-import { restrictToOwner } from "../core/runtime/owner-acl.ts";
+import { callerEnv, loadVaultPathField } from "../core/runtime/index.ts";
+import { restrictToOwner } from "../core/runtime/index.ts";
 import { ConfigReadError } from "../core/paths/index.ts";
 import { discoverConfig } from "../core/config.ts";
 import { deviceConfigSecretData, installNamedSecretResolver } from "../core/config.ts";
@@ -40,7 +40,6 @@ import { doctor } from "../core/doctor.ts";
 import { nextCommandField } from "../core/answers/next-step.ts";
 import { collectRuntimeNotices } from "../core/brain/runtime-notices.ts";
 import { probeVaultDirectory, type UnresolvedField } from "../core/vault-presence.ts";
-import { resolveVaultScope, walkVaultScope } from "../core/brain/policy/vault-scope/index.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./brain/pagination.ts";
 import { pageSlice } from "../core/answers/offset-cursor.ts";
 import { buildSearchStatusBlock } from "./search-tools.ts";
@@ -62,7 +61,7 @@ import { vaultRelative } from "../core/path-safety.ts";
 import { isOwnerVisible, normalizeAgentScope, pageOwner } from "../core/paths/index.ts";
 import { listVaultPages } from "../core/vault.ts";
 import { DEGRADATION_CODE, type DegradationNotice } from "../core/integrity/index.ts";
-import { TOOL_CEILING_KINDS } from "../core/runtime/host-facts.ts";
+import { TOOL_CEILING_KINDS } from "../core/runtime/index.ts";
 import { inventoryStateSurfaces } from "../core/state/surfaces.ts";
 import { MCPError } from "./protocol.ts";
 import { INVALID_PARAMS, METHOD_NOT_FOUND } from "../core/serving/index.ts";
@@ -75,7 +74,6 @@ import {
   type RuntimeCapabilityContext,
   type ToolCapabilityEvaluation,
 } from "./capabilities.ts";
-import { vaultPathField } from "../core/runtime/vault-path-field.ts";
 import { unresolvedField } from "./vault-path-field.ts";
 import {
   contextReach,
@@ -136,6 +134,7 @@ function discoverConfigOrReason(configPath: string | undefined): ConfigDiscovery
 }
 
 async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const discovered = discoverConfigOrReason(ctx.configPath ?? undefined);
   const broken = discovered instanceof ConfigReadError ? discovered : null;
   // `exists: true` on the broken branch is the whole point of the read
@@ -194,10 +193,15 @@ async function toolStatus(ctx: ServerContext): Promise<Record<string, unknown>> 
   // taking the whole `second_brain_status` payload down with it.
   let vault: Record<string, unknown> | UnresolvedField | null = unexaminable;
   if (vaultExists) {
+    const { resolveVaultScopeAt, walkVaultScopeAt } = await (
+      await import("../core/brain/policy/index.ts")
+    )
+      .openPolicy({ vault: null, configPath: "unused" })
+      .diagnosticSettings();
     try {
-      const scope = resolveVaultScope(ctx.vault, defaultConfigPath());
+      const scope = resolveVaultScopeAt(ctx.vault, defaultConfigPath());
       const readable = refs === undefined ? undefined : readableAtContextReach(ctx);
-      const walk = walkVaultScope(
+      const walk = walkVaultScopeAt(
         ctx.vault,
         scope,
         // Only a page carries a reservation, and a file of the day log
@@ -276,6 +280,7 @@ async function toolQuery(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   // Refusing either way, but not with the same reason: an operator told
   // their vault is missing goes and creates one, which is the wrong move
   // when the directory is there behind a parent it cannot traverse.
@@ -353,6 +358,7 @@ async function toolVaultHealth(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const repoArg = coerceStr(args, "repo", false);
   const repoRoot = repoArg ?? ctx.repoRoot;
   const results = doctor({

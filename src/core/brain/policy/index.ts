@@ -38,3 +38,4 @@ export type {
 } from "./open.ts";
 export type { InspectResult, VaultScope } from "./vault-scope/index.ts";
 export type { LessonsPromotionScopesResolution } from "./blocks/lessons.ts";
+export type { BrainSettingErrorCode } from "./settings-names.ts";

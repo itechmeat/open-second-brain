@@ -10,7 +10,7 @@ The refusal vocabulary of a write with its error `WriteRefusedError` and the key
 
 The note mirror, its outcome table and the report composer of a mirror live in `src/core/brain/log.ts`, the appender the mirror writes through; the `mirror` group of the rules handle holds the signal mirror and the namespace resolver only, and the door exports no type `MirrorOutcome`.
 
-The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file.
+The group `vaultMap` holds the vault map readers a note walk takes, and the group `pageRecords` the parsed records of the store beside the page views of the group `pages`; each loads its one file. The groups `documentDeny` and `editHistory` repeat a member of `gates` and of `lifecycle` for the command that needs nothing else of them.
 
 The group `personRules` repeats three members of `subjects` over the one file that declares them, for a page about the person. The names of the view's pages and the checks of a page path are facts of `core/paths`, whose door exports them; no group of the rules handle holds them.
 

@@ -34,7 +34,6 @@ import {
 import { brainVerbContext, openRulePolicy, parse, resolveBrainAgent } from "../helpers.ts";
 import { fail } from "../../output.ts";
 import { resolveAgentName } from "../../../core/config.ts";
-import { refuseDocumentDeny } from "../../../core/rules/write-disposition.ts";
 import { withDestructiveSnapshot } from "../../../core/snapshots/snapshot-gate.ts";
 
 export const RECEIPTS_USAGE =
@@ -128,6 +127,8 @@ function renderCompact(result: ReceiptCompactResult, json: boolean): number {
 }
 
 export async function cmdBrainReceipts(argv: string[]): Promise<number> {
+  const { openRules } = await import("../../../core/rules/index.ts");
+  const { refuseDocumentDeny } = await openRules().documentDeny();
   // A bare invocation - or one that starts with a flag - scans: the
   // read-only mode is the default, and a mode nobody named is scanned
   // for rather than guessed as a mutation. A WORD that names no mode is

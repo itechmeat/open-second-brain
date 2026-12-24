@@ -47,9 +47,12 @@ export const CALLER_LIST_SUFFIX = ".txt";
 /** The loads the gate cannot follow and the edges between callers. */
 export const CALLER_LOADS_PATH = `${CALLERS_DIR}/loads.jsonl`;
 
+/** Why a recorded inner edge of a caller stays. */
+export const CALLER_REASONS_PATH = `${CALLERS_DIR}/reasons.jsonl`;
+
 /** Whether a path has the form of a file of the lists of the callers. */
 export function isCallerListPath(path: string): boolean {
-  if (path === CALLER_LOADS_PATH) return true;
+  if (path === CALLER_LOADS_PATH || path === CALLER_REASONS_PATH) return true;
   const prefix = `${CALLERS_DIR}/`;
   if (!path.startsWith(prefix) || !path.endsWith(CALLER_LIST_SUFFIX)) return false;
   const name = path.slice(prefix.length, -CALLER_LIST_SUFFIX.length);

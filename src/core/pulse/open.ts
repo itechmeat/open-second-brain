@@ -38,7 +38,7 @@ export interface PulseCallGroup
 export interface PulseReplyGroup
   extends
     Pick<typeof import("./ask-rule.ts"), "PULSE_ASK_RULE">,
-    Pick<typeof import("./constants.ts"), "PULSE_BLOCK_ORIGIN" | "PULSE_HOOK_LOCK_BUDGET_MS">,
+    Pick<typeof import("./constants.ts"), "PULSE_BLOCK_ORIGIN">,
     Pick<typeof import("./language-rule.ts"), "PULSE_LANGUAGE_RULE">,
     Pick<typeof import("./notice-rule.ts"), "PULSE_NOTICE_RULE">,
     Pick<typeof import("./reply.ts"), "renderReplyBusy" | "renderReplyContext" | "replyLines">,
@@ -62,7 +62,10 @@ export interface PulseBoardGroup
       | "readSettingsRecords"
       | "refreshPulse"
     >,
-    Pick<typeof import("./constants.ts"), "PULSE_STREAM" | "pulseOneLine">,
+    Pick<
+      typeof import("./constants.ts"),
+      "PULSE_HOOK_LOCK_BUDGET_MS" | "PULSE_STREAM" | "pulseOneLine"
+    >,
     Pick<
       typeof import("./view-operations.ts"),
       "requireMembers" | "requirePulseLaunchOperations" | "requirePulseViewOperations"
@@ -256,7 +259,6 @@ export function openPulse(): PulseHandle {
       return {
         PULSE_ASK_RULE: askRule.PULSE_ASK_RULE,
         PULSE_BLOCK_ORIGIN: constants.PULSE_BLOCK_ORIGIN,
-        PULSE_HOOK_LOCK_BUDGET_MS: constants.PULSE_HOOK_LOCK_BUDGET_MS,
         PULSE_LANGUAGE_RULE: languageRule.PULSE_LANGUAGE_RULE,
         PULSE_NOTICE_RULE: noticeRule.PULSE_NOTICE_RULE,
         renderReplyBusy: reply.renderReplyBusy,
@@ -278,6 +280,7 @@ export function openPulse(): PulseHandle {
         import("./view-operations.ts"),
       ]);
       return {
+        PULSE_HOOK_LOCK_BUDGET_MS: constants.PULSE_HOOK_LOCK_BUDGET_MS,
         PULSE_STREAM: constants.PULSE_STREAM,
         pulseOneLine: constants.pulseOneLine,
         PulseBoardBusyError: snapshot.PulseBoardBusyError,

@@ -44,14 +44,13 @@ import {
 import { budgetCutLine } from "../../src/core/delivery/agent-context/budget-line.ts";
 import { buildPinnedBlock } from "../../src/core/delivery/agent-context/pinned-block.ts";
 import { configuredStore } from "../../src/core/store/read/store-entities.ts";
-import { PULSE_HOOK_LOCK_BUDGET_MS } from "../../src/core/pulse/constants.ts";
 import { openPulse } from "../../src/core/pulse/index.ts";
 import {
   pulseViewOperations,
   noteMissingPulseOperation,
 } from "../../src/core/maintenance/pulse-operations.ts";
-import { servedPulseWebAddress } from "../../src/core/pages/pulse/watch-state.ts";
-import { readTopicsOf } from "../../src/core/topics/read.ts";
+import { servedPulseWebAddress } from "../../src/core/pages/index.ts";
+import { openTopics } from "../../src/core/topics/index.ts";
 import {
   BOARD_READY_ORIGIN,
   openBoard,
@@ -244,6 +243,7 @@ async function buildHeads(
     if (project === null) return { block: "", dropped: 0 };
     const store = configuredStore(options.configPath);
     if (store === null) return { block: "", dropped: 0 };
+    const { readTopicsOf } = await openTopics().reads();
     const read = readTopicsOf(store);
     if (read.unreadable.length > 0) {
       const text = unreadHeadsBlock(options.limits.topicHeadsMaxChars, options.measure);
@@ -359,7 +359,10 @@ export async function buildPulseBlock(options: {
   readonly measure?: (text: string) => number;
 }): Promise<string> {
   try {
-    const { pulseSessionBlock } = await openPulse().block();
+    const { pulseSessionBlock, PULSE_HOOK_LOCK_BUDGET_MS } = await openPulse().groups(
+      "block",
+      "board",
+    );
     return pulseSessionBlock({
       ...options,
       view: await pulseViewOperations(),

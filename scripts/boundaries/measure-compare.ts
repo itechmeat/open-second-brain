@@ -11,6 +11,10 @@
  * catalogue assigns owners to the saved files. A saved load point is
  * also read at its own path, where a dynamic importer that stays on the
  * shim still loads it.
+ *
+ * With a file of numbers (`--ceiling`) the counts are compared as well:
+ * every load point and every route of a caller is held to its number in
+ * that file, and one without a number to its count in the saved tree.
  */
 
 import { readFileSync } from "node:fs";
@@ -22,6 +26,7 @@ import { cutFigures, cutIdentity, parseCutLine, type CutsRead } from "./cuts.ts"
 import { EDGE_SET_NAMES } from "./cycles.ts";
 import { moduleOfPath } from "./doors.ts";
 import type { LoadSet } from "./load-points.ts";
+import type { LoadNumbers } from "./routes.ts";
 import { rowFiles } from "./measure-module.ts";
 import { SAVED_FILES, type Measurement } from "./measure-save.ts";
 import { moduleCycles, plannedModules, proposals, type Proposal } from "./planned.ts";
@@ -43,6 +48,8 @@ export interface CompareOptions {
   readonly plan: string | null;
   /** Equality with no admission: every added or removed file, point or importer is a finding. */
   readonly exact?: boolean;
+  /** The file of numbers no load point and no route may pass. */
+  readonly ceiling?: string | null;
   /** No admission at an existing point: a door or a kernel file added there is a finding. */
   readonly raw?: boolean;
 }
@@ -142,6 +149,49 @@ function readSaved(dir: string): SavedTree | { readonly usage: string } {
     declared: modules["declared"],
     cuts,
   };
+}
+
+function isCounts(value: unknown): value is Readonly<Record<string, number>> {
+  return isRecord(value) && Object.values(value).every((count) => Number.isInteger(count));
+}
+
+/** The numbers of a file the measuring command wrote, or `null` for any other file. */
+function readNumbers(file: string): LoadNumbers | null {
+  const value = readJson(file);
+  if (!isRecord(value) || !isCounts(value["points"]) || !isCounts(value["routes"])) return null;
+  return { points: value["points"], routes: value["routes"] };
+}
+
+/**
+ * The points and routes of `head` above their number, a number of an old
+ * path being read at the path that succeeds it. One the file has no number
+ * for is held to the saved count, and one neither knows is new.
+ */
+function aboveCeiling(
+  head: LoadNumbers,
+  ceiling: LoadNumbers,
+  saved: LoadNumbers,
+  succ: (path: string) => string,
+): string[] {
+  const findings: string[] = [];
+  for (const [kind, label] of [
+    ["points", "point"],
+    ["routes", "route"],
+  ] as const) {
+    const limits = new Map<string, number>();
+    for (const counts of [saved[kind], ceiling[kind]]) {
+      for (const [path, count] of Object.entries(counts)) limits.set(succ(path), count);
+      // A path that stays beside its successor keeps the number of its own.
+      for (const [path, count] of Object.entries(counts)) limits.set(path, count);
+    }
+    for (const [path, count] of Object.entries(head[kind])) {
+      const limit = limits.get(path);
+      if (limit !== undefined && count > limit) {
+        findings.push(`above ${label} ${path} ${count} ${limit}`);
+      }
+    }
+  }
+  return findings;
 }
 
 /** The accept file: load points to sorted lists of unique files, or a usage message. */
@@ -297,6 +347,18 @@ export function compareMeasurement(
   const successors = successorMap(measurement, saved, options.plan);
   if ("usage" in successors) return successors;
   const succ = (path: string): string => successors.get(path) ?? path;
+  const held: string[] = [];
+  const ceilingFile = options.ceiling ?? null;
+  if (ceilingFile !== null) {
+    const savedFile = join(options.saved, SAVED_FILES.numbers);
+    const ceiling = readNumbers(ceilingFile);
+    const counted = readNumbers(savedFile);
+    if (ceiling === null || counted === null) {
+      const bad = ceiling === null ? ceilingFile : savedFile;
+      return { usage: `--ceiling: ${bad} holds no numbers of points and routes` };
+    }
+    held.push(...aboveCeiling(measurement.numbers(), ceiling, counted, succ));
+  }
   const { inputs, loads } = measurement;
   const declared = inputs.declared!;
   const declaredNames = new Set(declared.modules.map((module) => module.name));
@@ -448,9 +510,16 @@ export function compareMeasurement(
     `figure unlisted ${before.unlisted} ${head.unlisted}`,
     ...figureFindings,
     ...exactFindings.toSorted(compareCodeUnits),
+    ...held.toSorted(compareCodeUnits),
+    ...(ceilingFile === null ? [] : [`figure ceiling ${held.length} above`]),
   );
   const findings =
-    added.length + surplus.length + unknown.length + figureFindings.length + exactFindings.length;
+    added.length +
+    surplus.length +
+    unknown.length +
+    figureFindings.length +
+    exactFindings.length +
+    held.length;
   lines.push(
     `load points ${loads.size} added ${newPoints} removed ${removed} findings ${findings}`,
   );

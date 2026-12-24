@@ -35,7 +35,7 @@ import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import { contextReach, type ServerContext, type ToolDefinition } from "../tool-contract.ts";
 import { sourceRefShown } from "./reach-events.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { MCP_PREVIEW_BUDGET } from "../preview-budget.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { cursorOffsetArg, CURSOR_SCHEMA } from "./pagination.ts";
@@ -47,8 +47,9 @@ async function toolBrainGenerationReports(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const action = optionalStringArg(TOOL, args, "action");
-  if (action === "record") return recordAction(ctx, args);
+  if (action === "record") return recordAction(ctx, args, vaultPathField);
   if (action === "list") {
     const filter = { ...readFilter(args), ...reportsAtReach(ctx) };
     const offset = cursorOffsetArg(TOOL, args);
@@ -83,7 +84,11 @@ function reportsAtReach(ctx: ServerContext): Pick<GenerationReportFilter, "shown
   return { shown: (record) => record.private !== true && recordRefsShown(record, refShown) };
 }
 
-function recordAction(ctx: ServerContext, args: Record<string, unknown>): Record<string, unknown> {
+function recordAction(
+  ctx: ServerContext,
+  args: Record<string, unknown>,
+  vaultPathField: Awaited<ReturnType<typeof loadVaultPathField>>["vaultPathField"],
+): Record<string, unknown> {
   const handoffKind = handoffKindArg(args["handoff_kind"]);
   const ref = requiredStringArg(TOOL, args, "ref");
   const agent = requiredStringArg(TOOL, args, "agent");

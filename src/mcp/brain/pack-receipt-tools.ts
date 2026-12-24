@@ -42,7 +42,7 @@ import type { ServerContext } from "../tool-contract.ts";
 import { contextReach } from "../tool-contract.ts";
 import { reachView } from "../../core/sources/reach-view.ts";
 import { TRANSPORT_REACH } from "../../core/paths/index.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { coerceBool, unknownOperationError } from "../coerce.ts";
 import { coercePositiveInteger, optionalStringArg } from "./shared.ts";
 
@@ -52,6 +52,7 @@ export async function toolBrainContextReceipts(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_context_receipts", args, "operation");
   if (operation === "list") {
     const trigger = optionalStringArg("brain_context_receipts", args, "trigger");
@@ -295,6 +296,7 @@ export async function summarizeReceipts(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const trigger = optionalStringArg("brain_context_receipts", args, "trigger");
   if (trigger !== undefined && !isContextReceiptTrigger(trigger)) {
     throw new MCPError(
@@ -409,6 +411,7 @@ export async function toolBrainEventTrace(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const kind = optionalStringArg("brain_event_trace", args, "kind");
   if (kind !== undefined && !BRAIN_LOG_EVENT_KIND_SET.has(kind)) {
     throw new MCPError(INVALID_PARAMS, `brain_event_trace: unknown event kind '${kind}'`);

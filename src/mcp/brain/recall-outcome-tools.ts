@@ -20,7 +20,7 @@ import { resolveContextPackOutcomeEnabled } from "../../core/config.ts";
 import { MCPError } from "../protocol.ts";
 import { INVALID_PARAMS } from "../../core/serving/index.ts";
 import type { ServerContext } from "../tool-contract.ts";
-import { vaultPathField } from "../../core/runtime/vault-path-field.ts";
+import { loadVaultPathField } from "../../core/runtime/index.ts";
 import { coercePositiveInteger, optionalStringArg, requiredStringArg } from "./shared.ts";
 import { unknownOperationError } from "../coerce.ts";
 import { coerceNonNegativeInteger, coerceNonNegativeTokenValue } from "./recall-coerce-tools.ts";
@@ -43,6 +43,7 @@ export async function toolBrainContextPackOutcome(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const operation = optionalStringArg("brain_context_pack_outcome", args, "operation");
 
   if (operation === "post") {
@@ -240,6 +241,7 @@ export async function toolBrainKnowledgeGaps(
   ctx: ServerContext,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
+  const { vaultPathField } = await loadVaultPathField();
   const since = optionalStringArg("brain_knowledge_gaps", args, "since");
   const until = optionalStringArg("brain_knowledge_gaps", args, "until");
   const minOccurrences = coercePositiveInteger(
