@@ -70,12 +70,22 @@ mcp
   flag --max-tools string
   flag --json boolean inherited
 mcp token
-  summary Mint, rotate, revoke, or list per-agent MCP tokens
+  summary Mint, limit, rotate, revoke, or list per-agent MCP tokens
   flag --json boolean inherited
 mcp token mint
   summary Mint one named token; the material is shown exactly once
   flag --agent string
   flag --name string
+  flag --access string
+  flag --expires string
+  flag --vault string
+  flag --config string
+  flag --json boolean inherited
+mcp token limit
+  summary Change what one named token may do and when it ends
+  flag --name string
+  flag --access string
+  flag --expires string
   flag --vault string
   flag --config string
   flag --json boolean inherited
@@ -119,6 +129,51 @@ mcp shared handover
   summary Make the shared process stop accepting and its watch module, serve its sessions to the end, and exit
   flag --socket string
   flag --config string
+  flag --json boolean inherited
+mcp http
+  summary Run the network server in the background: start, stop, restart, status, logs
+  flag --json boolean inherited
+mcp http start
+  summary Start the HTTP server detached from this terminal
+  flag --host string
+  flag --port string
+  flag --vault string
+  flag --config string
+  flag --repo string
+  flag --scope string
+  flag --writer-only boolean
+  flag --tool-profile string
+  flag --allow-tool string-array
+  flag --disable-tool string-array
+  flag --max-tools string
+  flag --json boolean inherited
+mcp http stop
+  summary Let the background server finish its requests and end
+  flag --json boolean inherited
+mcp http restart
+  summary Stop it and start the installed version with the same arguments
+  flag --json boolean inherited
+mcp http status
+  summary Show the background server: pid, address, versions
+  flag --json boolean
+mcp http logs
+  summary Print the background server's log
+  flag --lines string
+  flag --follow boolean
+  flag --json boolean inherited
+mcp http serve
+  summary The server itself (run by the service manager)
+  flag --host string
+  flag --port string
+  flag --vault string
+  flag --config string
+  flag --repo string
+  flag --scope string
+  flag --writer-only boolean
+  flag --tool-profile string
+  flag --allow-tool string-array
+  flag --disable-tool string-array
+  flag --max-tools string
   flag --json boolean inherited
 version
   summary Print the installed Open Second Brain version

@@ -32,9 +32,11 @@ const VALUES: Names = {
   "./load-transports.ts": [
     "loadDiagnosticHost",
     "loadHttpTransport",
+    "loadNetworkServer",
     "loadStdioTransport",
     "mcpTokenMinted",
   ],
+  "./network-server-place.ts": ["NETWORK_SERVER_RECORD"],
   "./scopes.ts": ["TOOL_SCOPE", "TOOL_SCOPES", "isToolScope"],
   "./shared-socket.ts": [
     "HANDED_OVER_SOCKET_NAME",
@@ -66,6 +68,7 @@ const VALUES: Names = {
 
 const TYPES: Names = {
   "./drain-state.ts": ["DrainOutcome", "DrainState", "InFlightRequest"],
+  "./http.ts": ["HttpServerHandle"],
   "./json-rpc.ts": [
     "JsonRpcErrorBody",
     "JsonRpcErrorCode",
@@ -75,6 +78,13 @@ const TYPES: Names = {
     "JsonRpcResponse",
   ],
   "./load-transports.ts": ["HttpTransport"],
+  "./network-server.ts": [
+    "NetworkServerReadout",
+    "NetworkServerRecord",
+    "NetworkServiceNames",
+    "NetworkServiceStart",
+    "NetworkServiceState",
+  ],
   "./scopes.ts": ["ToolScope"],
   "./serving-types.ts": ["McpFaultCounts", "RuntimeCapabilityWindow"],
   "./shared-socket.ts": ["SharedPaths"],
@@ -93,7 +103,9 @@ const TYPES: Names = {
 };
 
 /** The files of the module that load only at their point of use. */
-const HEAVY = ["drain.ts", "http.ts", "stdio.ts", "token-source.ts"].map((f) => `${UNIT}/${f}`);
+const HEAVY = ["drain.ts", "http.ts", "network-server.ts", "stdio.ts", "token-source.ts"].map(
+  (f) => `${UNIT}/${f}`,
+);
 const LIGHT_SHARED = `${UNIT}/shared/load-shared.ts`;
 
 const sorted = (names: Iterable<string>): string[] => [...names].toSorted();

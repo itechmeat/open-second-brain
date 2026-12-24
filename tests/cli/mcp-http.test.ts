@@ -1,0 +1,583 @@
+/**
+ * `o2b mcp http`: the server in the background, on a stand-in of each
+ * service manager that keeps the state of its one service. A real server
+ * under these verbs is `mcp-http-serve.test.ts`.
+ */
+import { beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+
+import { CliError } from "../../src/cli/argparse.ts";
+import { resolveMcpLaunch } from "../../src/cli/dispatch.ts";
+import {
+  checkNetworkMcp,
+  cmdMcpHttp,
+  networkServerRemovalPreview,
+  removeNetworkServer,
+  serviceCommand,
+} from "../../src/cli/mcp-http.ts";
+import { SHARED_SESSION_ONLY_ENV } from "../../src/core/runtime/index.ts";
+import { OPEN_SECOND_BRAIN_VERSION } from "../../src/core/version.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../helpers/cli-timeout.ts";
+import { IS_WINDOWS } from "../helpers/platform.ts";
+import { tempDirs } from "../helpers/temp-dir.ts";
+import {
+  type FakeMachine,
+  fakeMachine,
+  type FakePlatform,
+  listens,
+  NAMES,
+} from "./fixtures/mcp-http.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const temp = tempDirs();
+const version = OPEN_SECOND_BRAIN_VERSION;
+
+const ops = {
+  resolveMcpLaunch,
+  runMcpServer: () => Promise.reject(new Error("no server runs in this process")),
+};
+
+let machine: FakeMachine;
+
+const http = (...argv: string[]): Promise<number> => cmdMcpHttp(argv, ops, machine.host);
+const said = (): string => [...machine.out, ...machine.err].join("\n");
+
+/** What `argv` answers when it refuses its arguments: the message, exit 2 at the top. */
+async function refusal(...argv: string[]): Promise<string> {
+  try {
+    const code = await http(...argv);
+    expect(code).toBe(2);
+    return said();
+  } catch (err) {
+    expect(err).toBeInstanceOf(CliError);
+    return (err as Error).message;
+  }
+}
+
+// The state folder of a POSIX machine is no path a Windows host can hold.
+const PLATFORMS: ReadonlyArray<FakePlatform> = IS_WINDOWS ? [] : ["linux", "darwin"];
+
+for (const platform of PLATFORMS) {
+  describe(`the background server on ${platform}`, () => {
+    beforeEach(() => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, { version });
+      machine.manager.onStart = listens(() => machine);
+    });
+
+    test("start prints the pid and the address once the server says that it listens", async () => {
+      expect(await http("start", "--port", "7900", "--scope", "writer")).toBe(0);
+      expect(said()).toContain("pid 1001, http://127.0.0.1:7858/");
+      expect(machine.manager.starts).toHaveLength(1);
+      const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as {
+        arguments: string[];
+      };
+      expect(record.arguments).toEqual(["--port=7900", "--scope=writer"]);
+    });
+
+    test("the service runs the installed command from the owner's folder, on port 7858", async () => {
+      let started: unknown;
+      const record = machine.manager.onStart;
+      machine.manager.onStart = (service, manager) => {
+        started = service;
+        record(service, manager);
+      };
+      expect(await http("start")).toBe(0);
+      expect(started).toEqual({
+        command: "/opt/tools/bin/o2b",
+        arguments: ["mcp", "http", "serve", "--port=7858"],
+        folder: machine.host.folder,
+        environment: {
+          XDG_STATE_HOME: join(machine.root, "state"),
+          OPEN_SECOND_BRAIN_CONFIG: machine.host.configPath,
+          O2B_MCP_DRAIN_MS: "10000",
+          O2B_MCP_HTTP_SERVICE: "1",
+          HOME: machine.host.dirs.home,
+          PATH: expect.stringMatching(/^\/opt\/bun\/bin:/),
+        },
+      });
+    });
+
+    test("a second start starts nothing and names the running server", async () => {
+      expect(await http("start")).toBe(0);
+      expect(await http("start", "--port", "7901")).toBe(1);
+      expect(machine.err.join("\n")).toContain("pid 1001, http://127.0.0.1:7858/");
+      expect(machine.manager.starts).toHaveLength(1);
+      expect(machine.manager.pid).toBe(1001);
+    });
+
+    test("a start the manager refuses for another start at the same time reads the same", async () => {
+      // The other start wins between this one's look and its own call.
+      const other = machine.manager.run.bind(machine.manager);
+      let raced = false;
+      machine.manager.run = (argv) => {
+        const starting = argv[0] === "systemd-run" || argv[1] === "bootstrap";
+        if (starting && !raced) {
+          raced = true;
+          other(argv);
+        }
+        return other(argv);
+      };
+      expect(await http("start")).toBe(1);
+      expect(machine.err.join("\n")).toContain("pid 1001, http://127.0.0.1:7858/");
+      expect(machine.manager.pid).toBe(1001);
+    });
+
+    test("a server that ends before it listens fails the start with its last line", async () => {
+      machine.manager.onStart = (_started, manager) => {
+        manager.log = "first line\naddress in use: http://127.0.0.1:7858/\n";
+        manager.end({ code: 1 });
+      };
+      expect(await http("start")).toBe(1);
+      expect(machine.err.join("\n")).toContain("address in use: http://127.0.0.1:7858/");
+      expect(machine.out).toEqual([]);
+      // Nothing is left behind: no service, no file.
+      expect(machine.manager.loaded).toBe(false);
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
+    test("a record that names another living process is not taken for the server's", async () => {
+      machine.manager.onStart = listens(() => machine, { pid: process.pid });
+      machine.manager.log = "still loading";
+      expect(await http("start")).toBe(1);
+      expect(machine.out.join("\n")).not.toContain("runs");
+      expect(machine.err.join("\n")).toContain("still loading");
+      expect(machine.manager.pid).toBeNull();
+    });
+
+    test("the record of an earlier server does not end the wait for the new one", async () => {
+      machine.record({ pid: 999, url: "http://127.0.0.1:1/" });
+      let looks = 0;
+      const slow = {
+        ...machine.host,
+        startWaitMs: 60_000,
+        sleep: async () => {
+          looks += 1;
+          if (looks === 3) machine.record({ pid: machine.manager.pid! });
+        },
+      };
+      machine.manager.onStart = () => undefined;
+      expect(await cmdMcpHttp(["start"], ops, slow)).toBe(0);
+      expect(machine.out.join("\n")).toContain("pid 1001, http://127.0.0.1:7858/");
+      expect(machine.manager.pid).toBe(1001);
+    });
+
+    test("what the foreground server refuses is refused before anything starts", async () => {
+      expect(await refusal("start", "--host", "0.0.0.0")).toContain("minted agent token");
+      expect(await refusal("start", "--port", "70000")).toContain("--port");
+      expect(await refusal("start", "--scope", "everything")).toContain("--scope");
+      expect(machine.manager.starts).toEqual([]);
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
+    test("an argument the background server does not take is refused by name", async () => {
+      for (const [flag, ...value] of [
+        ["--api-key", "k"],
+        ["--transport", "stdio"],
+        ["--harness", "codex"],
+        ["--host-target", "codex"],
+        ["--probe"],
+        ["--json"],
+        ["--listen"],
+      ] as const) {
+        expect(await refusal("start", flag, ...value)).toContain(flag);
+      }
+      expect(await refusal("start", "extra")).toContain("flags only");
+      expect(await refusal("start", "--vault", "a\nb")).toContain("control character");
+      expect(await refusal("stop", "now")).toContain("no argument");
+      expect(machine.manager.starts).toEqual([]);
+    });
+
+    test("stop returns once the process is gone and leaves no record", async () => {
+      expect(await http("start")).toBe(0);
+      machine.manager.drainLooks = 3;
+      expect(await http("stop")).toBe(0);
+      expect(machine.manager.pid).toBeNull();
+      expect(machine.manager.loaded).toBe(false);
+      expect(said()).toContain("stopped (pid 1001)");
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
+    test("stop says when none ran", async () => {
+      expect(await http("stop")).toBe(1);
+      expect(said()).toContain("no background network server runs");
+      expect(machine.manager.stops).toEqual([]);
+    });
+
+    test("a stop the manager refuses is no stop, and the record stays", async () => {
+      expect(await http("start")).toBe(0);
+      machine.manager.refusesStop = true;
+      expect(await http("stop")).toBe(1);
+      expect(said()).toContain("was not stopped");
+      expect(existsSync(machine.recordPath)).toBe(true);
+    });
+
+    test("restart runs the command installed now with the recorded arguments", async () => {
+      let installed = "/opt/old/bin/o2b";
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { VAULT_DIR: "/srv/notes" },
+        command: async () => ({ path: installed }),
+      });
+      const commands: Array<[string, string[], string, string | undefined]> = [];
+      const record = listens(() => machine);
+      machine.manager.onStart = (service, manager) => {
+        const { VAULT_DIR: vault } = service.environment;
+        commands.push([service.command, service.arguments, service.folder, vault]);
+        record(service, manager);
+      };
+      expect(await http("start", "--port", "7900", "--max-tools", "9")).toBe(0);
+      installed = "/opt/new/bin/o2b";
+      const elsewhere: FakeMachine = {
+        ...machine,
+        host: {
+          ...machine.host,
+          folder: "/",
+          dirs: { ...machine.host.dirs, env: { XDG_STATE_HOME: join(machine.root, "state") } },
+        },
+      };
+      expect(await cmdMcpHttp(["restart"], ops, elsewhere.host)).toBe(0);
+      const args = ["mcp", "http", "serve", "--port=7900", "--max-tools=9"];
+      expect(commands).toEqual([
+        ["/opt/old/bin/o2b", args, machine.host.folder, "/srv/notes"],
+        ["/opt/new/bin/o2b", args, machine.host.folder, "/srv/notes"],
+      ]);
+      expect(machine.manager.pid).toBe(1002);
+    });
+
+    test("restart brings back a server that crashed", async () => {
+      expect(await http("start", "--port", "7900")).toBe(0);
+      machine.manager.end({ signal: 9 });
+      expect(await http("restart")).toBe(0);
+      expect(machine.manager.pid).toBe(1002);
+    });
+
+    test("restart without a record starts nothing and names start", async () => {
+      expect(await http("restart")).toBe(2);
+      expect(said()).toContain("`o2b mcp http start`");
+      expect(machine.manager.starts).toEqual([]);
+    });
+
+    test("a restart that cannot start leaves the running server alone", async () => {
+      expect(await http("start")).toBe(0);
+      const without = {
+        ...machine.host,
+        installedCommand: async () => ({ refused: "no installed `o2b` command was found" }),
+      };
+      expect(await cmdMcpHttp(["restart"], ops, without)).toBe(2);
+      machine.record({ folder: join(machine.root, "gone") });
+      expect(await http("restart")).toBe(2);
+      expect(machine.manager.stops).toEqual([]);
+      expect(machine.manager.pid).toBe(1001);
+    });
+
+    test("status shows the running server and both versions", async () => {
+      expect(await http("start")).toBe(0);
+      machine.out.length = 0;
+      expect(await http("status", "--json")).toBe(0);
+      expect(JSON.parse(machine.out.join(""))).toEqual({
+        running: true,
+        pid: 1001,
+        url: "http://127.0.0.1:7858/",
+        started_at: "2026-01-02T03:04:05.000Z",
+        running_version: version,
+        installed_version: version,
+        restart_needed: false,
+        last_end: null,
+      });
+    });
+
+    test("status asks for a restart when the running version is not the installed one", async () => {
+      machine.manager.onStart = listens(() => machine, { version: "0.0.1" });
+      expect(await http("start")).toBe(0);
+      machine.out.length = 0;
+      expect(await http("status")).toBe(0);
+      expect(said()).toContain(`running version 0.0.1, installed version ${version}`);
+      expect(said()).toContain("restart needed: o2b mcp http restart");
+    });
+
+    test("status after a crash says how the server ended, not that it runs", async () => {
+      expect(await http("start")).toBe(0);
+      machine.manager.end({ signal: 9 });
+      machine.out.length = 0;
+      expect(await http("status", "--json")).toBe(0);
+      expect(JSON.parse(machine.out.join(""))).toMatchObject({
+        running: false,
+        pid: null,
+        running_version: null,
+        restart_needed: false,
+        last_end: expect.stringContaining("signal 9"),
+      });
+      machine.out.length = 0;
+      expect(await http("status")).toBe(0);
+      expect(said()).toContain("a server started in a terminal is not listed here");
+    });
+
+    test("a record of another program's process, or one that cannot be read, is no server", async () => {
+      for (const broken of [false, true]) {
+        machine.record({ pid: process.pid });
+        if (broken) writeFileSync(machine.recordPath, '{"pid": 1');
+        machine.out.length = 0;
+        expect(await http("status", "--json")).toBe(0);
+        expect(JSON.parse(machine.out.join(""))).toMatchObject({ running: false, pid: null });
+      }
+    });
+
+    test("a server whose install folder is gone is still shown and stopped", async () => {
+      const install = join(machine.root, "versions", "1");
+      mkdirSync(install, { recursive: true });
+      const host = {
+        ...machine.host,
+        folder: install,
+        installedCommand: async () => ({ path: join(install, "o2b") }),
+      };
+      expect(await cmdMcpHttp(["start"], ops, host)).toBe(0);
+      rmSync(install, { recursive: true });
+      machine.out.length = 0;
+      expect(await cmdMcpHttp(["status"], ops, host)).toBe(0);
+      expect(said()).toContain("pid 1001");
+      expect(await cmdMcpHttp(["stop"], ops, host)).toBe(0);
+      expect(machine.manager.pid).toBeNull();
+    });
+
+    test("logs shows the asked number of lines and follows on request", async () => {
+      expect(await http("logs", "--lines", "7")).toBe(0);
+      expect(await http("logs", "--follow")).toBe(0);
+      const [few, follow] = machine.shown.map((argv) => argv.join(" "));
+      if (platform === "linux") {
+        expect(few).toBe(
+          `journalctl --user --unit=${NAMES.unit}.service --no-pager --output=short-iso --lines=7`,
+        );
+        expect(follow).toEndWith("--lines=50 --follow");
+      } else {
+        const log = join(machine.state, "server.log");
+        expect(few).toBe(`tail -n 7 ${log}`);
+        expect(follow).toBe(`tail -n 50 -F ${log}`);
+      }
+      expect(await refusal("logs", "--lines", "all")).toContain("--lines");
+    });
+
+    test("without an answering manager every verb names the reason and the foreground command", async () => {
+      machine.manager.answers = false;
+      machine.record({ pid: process.pid });
+      for (const verb of ["start", "stop", "restart", "status", "logs"]) {
+        machine.err.length = 0;
+        expect([verb, await http(verb)]).toEqual([verb, 2]);
+        expect(machine.err.join("\n")).toContain("does not answer");
+        expect(machine.err.join("\n")).toContain("o2b mcp --transport http --port");
+      }
+      expect(machine.manager.starts).toEqual([]);
+      expect(machine.shown).toEqual([]);
+    });
+
+    test("no secret and no session of the owner's shell reaches the service or the record", async () => {
+      const secrets = Object.fromEntries(
+        [
+          ...SHARED_SESSION_ONLY_ENV,
+          "O2B_TEST_AGENT_TOKEN",
+          "OPENAI_API_KEY",
+          "O2B_TEST_PASSPHRASE",
+        ].map((name, at) => [name, `planted-value-${at}`]),
+      );
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: {
+          ...secrets,
+          OPEN_SECOND_BRAIN_SHARED_SERVER: "on",
+          OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO: "false",
+          OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED: "true",
+        },
+      });
+      machine.manager.onStart = listens(() => machine);
+      expect(await http("start")).toBe(0);
+      const handed = machine.handedOut();
+      for (const [name, value] of Object.entries(secrets)) {
+        expect(handed).not.toContain(value);
+        expect(handed).not.toContain(name);
+      }
+      // Neither of the watch service's two switches; the server's own rule of access is.
+      expect(handed).not.toContain("OPEN_SECOND_BRAIN_SHARED_SERVER");
+      expect(handed).not.toContain("OPEN_SECOND_BRAIN_PULSE_WATCH_AUTO");
+      expect(handed).toContain("OPEN_SECOND_BRAIN_MCP_TOKENS_REQUIRED");
+    });
+
+    test("a shared key in the environment is refused by name, not carried", async () => {
+      machine = fakeMachine(temp("o2b-mcp-http-"), platform, {
+        version,
+        env: { OPEN_SECOND_BRAIN_MCP_API_KEY: "planted-key" },
+      });
+      const text = await refusal("start");
+      expect(text).toContain("OPEN_SECOND_BRAIN_MCP_API_KEY");
+      expect(text).toContain("o2b mcp token mint");
+      expect(text).not.toContain("planted-key");
+      expect(machine.handedOut()).not.toContain("planted-key");
+      expect(machine.manager.starts).toEqual([]);
+    });
+
+    test("doctor asks for a restart when the versions differ and changes nothing", async () => {
+      machine.manager.onStart = listens(() => machine, { version: "0.0.1" });
+      expect(await http("start")).toBe(0);
+      const before = machine.manager.calls.length;
+      expect(checkNetworkMcp(machine.host)).toMatchObject({
+        name: "network_mcp",
+        ok: false,
+        fix: "o2b mcp http restart",
+        message: expect.stringContaining("running version 0.0.1"),
+      });
+      machine.record();
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: true });
+      machine.manager.end({ signal: 9 });
+      expect(checkNetworkMcp(machine.host)).toMatchObject({
+        ok: true,
+        message: expect.stringContaining("signal 9"),
+      });
+      machine.manager.answers = false;
+      expect(checkNetworkMcp(machine.host)).toMatchObject({ ok: true });
+      const asked = machine.manager.calls.slice(before).map((argv) => argv.join(" "));
+      expect(asked.filter((call) => !/ (show|show-environment|print) ?/.test(call))).toEqual([]);
+    });
+
+    test("uninstall names what it would remove, then stops the server and removes it", async () => {
+      expect(await http("start")).toBe(0);
+      writeFileSync(join(machine.state, "server.log"), "a line\n");
+      const files = readdirSync(machine.state).map((name) => join(machine.state, name));
+      const preview = networkServerRemovalPreview(machine.host).join("\n");
+      for (const file of files) expect(preview).toContain(file);
+      expect(machine.manager.pid).toBe(1001);
+      const removal = await removeNetworkServer(machine.host);
+      expect(removal.stillRuns).toBe(false);
+      expect(removal.lines.join("\n")).toContain("stopped (pid 1001)");
+      expect(machine.manager.pid).toBeNull();
+      expect(existsSync(machine.state)).toBe(false);
+    });
+
+    test("uninstall keeps the files of a server it cannot stop", async () => {
+      machine.record({ pid: process.pid });
+      machine.manager.answers = false;
+      const removal = await removeNetworkServer(machine.host);
+      expect(removal.stillRuns).toBe(true);
+      expect(removal.lines.join("\n")).toContain(String(process.pid));
+      expect(existsSync(machine.recordPath)).toBe(true);
+    });
+  });
+}
+
+describe.skipIf(IS_WINDOWS)("what only one manager does", () => {
+  test("systemd: a stop at the time limit says that the end was forced", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+    machine.manager.onStart = listens(() => machine);
+    expect(await http("start")).toBe(0);
+    machine.manager.stopEnds = "forced";
+    expect(await http("stop")).toBe(0);
+    expect(said()).toContain("time limit");
+    expect(machine.manager.loaded).toBe(false);
+  });
+
+  test("systemd: start says when the server ends with the last login session", async () => {
+    for (const [linger, expected] of [
+      ["no", true],
+      ["yes", false],
+    ] as const) {
+      machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+      machine.manager.onStart = listens(() => machine);
+      machine.manager.linger = linger;
+      expect(await http("start")).toBe(0);
+      expect(said().includes("lingering is off")).toBe(expected);
+    }
+  });
+
+  test("launchd: the definition lies in the state folder, is the owner's alone and never restarts", async () => {
+    machine = fakeMachine(temp("o2b-mcp-http-"), "darwin", { version });
+    machine.manager.onStart = listens(() => machine);
+    expect(await http("start", "--vault", "/srv/a & b/<c>")).toBe(0);
+    const definition = join(machine.state, `${NAMES.label}.plist`);
+    expect(statSync(definition).mode & 0o777).toBe(0o600);
+    expect(statSync(machine.state).mode & 0o777).toBe(0o700);
+    const text = readFileSync(definition, "utf8");
+    expect(text).not.toContain("KeepAlive");
+    expect(text).toMatch(/<key>ExitTimeOut<\/key>\s*<integer>15<\/integer>/);
+    const record = JSON.parse(readFileSync(machine.recordPath, "utf8")) as { arguments: string[] };
+    expect(record.arguments).toContain("--vault=/srv/a & b/<c>");
+    expect(readdirSync(machine.host.dirs.home)).toEqual([]);
+  });
+});
+
+test("on Windows every verb names the reason and the foreground command", async () => {
+  machine = fakeMachine(temp("o2b-mcp-http-"), "win32", { version });
+  for (const verb of ["start", "stop", "restart", "status", "logs"]) {
+    machine.err.length = 0;
+    expect([verb, await http(verb)]).toEqual([verb, 2]);
+    expect(machine.err.join("\n")).toContain("o2b mcp --transport http --port");
+  }
+  expect(machine.manager.calls).toEqual([]);
+});
+
+test("without a verb, or with an unknown one, the verbs are listed", async () => {
+  machine = fakeMachine(temp("o2b-mcp-http-"), "linux", { version });
+  for (const argv of [[], ["begin"]]) {
+    machine.err.length = 0;
+    expect(await http(...argv)).toBe(2);
+    expect(machine.err.join("\n")).toContain("<start|stop|restart|status|logs>");
+  }
+  expect(machine.manager.calls).toEqual([]);
+});
+
+describe.skipIf(IS_WINDOWS)("the command the service runs", () => {
+  /** A machine whose PATH holds one folder with an `o2b` that leads to `target`. */
+  function installed(target: string, bin = join(temp("o2b-mcp-bin-"), "bin")) {
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(join(target, ".."), { recursive: true });
+    writeFileSync(target, "#!/bin/sh\n");
+    chmodSync(target, 0o755);
+    const link = join(bin, "o2b");
+    if (link !== target) symlinkSync(target, link);
+    return { link, dirs: { platform: "linux", home: join(bin, "none"), env: { PATH: bin } } };
+  }
+
+  test("the installed link as it is, so an update moves the next start", async () => {
+    const { link, dirs } = installed(join(temp("o2b-mcp-app-"), "scripts", "o2b"));
+    expect(await serviceCommand(dirs)).toEqual({ path: link });
+  });
+
+  test("the launcher script of a registry install, which is the server itself", async () => {
+    const root = join(temp("o2b-mcp-app-"), "node_modules", "open-second-brain");
+    const { dirs } = installed(join(root, "bin", "o2b.js"));
+    expect(await serviceCommand(dirs)).toMatchObject({ refused: expect.any(String) });
+    mkdirSync(join(root, "scripts"));
+    writeFileSync(join(root, "scripts", "o2b"), "");
+    expect(await serviceCommand(dirs)).toEqual({
+      path: expect.stringMatching(/open-second-brain\/scripts\/o2b$/),
+    });
+  });
+
+  test("a command inside a cache that an update empties is refused by name", async () => {
+    for (const cache of [
+      ["plugins", "cache", "x", "2.0.0", "scripts"],
+      ["_npx", "ab12", "bin"],
+    ]) {
+      const bin = join(temp("o2b-mcp-app-"), ...cache);
+      const { dirs, link } = installed(join(bin, "o2b"), bin);
+      const answer = await serviceCommand(dirs);
+      expect(answer).toMatchObject({ refused: expect.stringContaining(link) });
+      expect(answer).toMatchObject({ refused: expect.stringContaining("o2b install-cli") });
+    }
+  });
+
+  test("no installed command is refused", async () => {
+    const dirs = { platform: "linux", home: temp("o2b-mcp-home-"), env: { PATH: "" } };
+    expect(await serviceCommand(dirs)).toMatchObject({
+      refused: expect.stringContaining("o2b install-cli"),
+    });
+  });
+});

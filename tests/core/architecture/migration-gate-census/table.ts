@@ -54,6 +54,7 @@ export const HEAVY_CLI_ROWS: ReadonlySet<string> = new Set([
   "brain attest sign",
   "brain secret",
   "mcp token mint",
+  "mcp token limit",
   "mcp token rotate",
   "mcp token revoke",
 ]);
@@ -642,6 +643,14 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   // drives every tool of the full table; the dream executor's three tools
   // (`o2b mcp --tool-profile dream-executor`) are not driven by the census.
   mcp: o("server"),
+  // The network server in the background: its record, definition and log
+  // live in the user's state folder, and its tools pass the same guards as `mcp`.
+  "mcp http logs": o("server"),
+  "mcp http restart": o("server"),
+  "mcp http serve": o("server"),
+  "mcp http start": o("server"),
+  "mcp http status": o("server"),
+  "mcp http stop": o("server"),
   // The shared MCP process and its three control requests (behind the
   // OPEN_SECOND_BRAIN_SHARED_SERVER switch): its socket, lock and log live in
   // the user's runtime folder, and its tools pass the same guards as `mcp`.
@@ -649,6 +658,23 @@ export const CLI_CENSUS: Readonly<Record<string, CliRow>> = Object.freeze({
   "mcp shared handover": o("server"),
   "mcp shared serve": o("server"),
   "mcp shared status": o("server"),
+  // Taking every limit away is the one change that needs no `mcp_tokens_required`;
+  // it writes the map like any other.
+  "mcp token limit": w(
+    V,
+    [
+      "mcp",
+      "token",
+      "limit",
+      "--name",
+      "mcp_token_census",
+      "--access",
+      "write",
+      "--expires",
+      "never",
+    ],
+    [["mcp", "token", "mint", "--agent", "census-agent", "--name", "mcp_token_census"]],
+  ),
   "mcp token list": r,
   "mcp token mint": w(V, [
     "mcp",

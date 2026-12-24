@@ -9,8 +9,9 @@
  * through which a transport is given its server operations.
  *
  * The heavy parts of the unit (the HTTP and stdio transports, the token
- * lookup, the shared control channel, lock, C library, listener and watch
- * module, the host record of the diagnostics) are reached through lazy
+ * lookup, the network server in the background, the shared control channel,
+ * lock, C library, listener and watch module, the host record of the
+ * diagnostics) are reached through lazy
  * operations of the internal leaf files `load-transports.ts` and
  * `shared/load-shared.ts`, each a literal dynamic import at its demand
  * point, so loading this door loads none of them.
@@ -77,10 +78,20 @@ export type {
 export {
   loadDiagnosticHost,
   loadHttpTransport,
+  loadNetworkServer,
   loadStdioTransport,
   mcpTokenMinted,
 } from "./load-transports.ts";
+export { NETWORK_SERVER_RECORD } from "./network-server-place.ts";
 export type { HttpTransport } from "./load-transports.ts";
+export type { HttpServerHandle } from "./http.ts";
+export type {
+  NetworkServerReadout,
+  NetworkServerRecord,
+  NetworkServiceNames,
+  NetworkServiceStart,
+  NetworkServiceState,
+} from "./network-server.ts";
 export type { TokenSourceContext } from "./token-source.ts";
 export {
   findHandedOverProcesses,

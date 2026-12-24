@@ -214,21 +214,23 @@
         "Mint refuses a placeholder agent name with exit 2; list and the doctor flag a live token under one",
         "Stores only the sha256 hash and a 12-character prefix in `mcp-tokens.json`, mode 0600 or an owner-only ACL",
         "An HTTP request whose bearer or `X-API-Key` matches a token runs as that token's agent for that request",
+        "`--access read` and `--expires` limit a token; `mcp token limit` changes both from the next request on",
         "Keeps the old material valid for 10 minutes after `rotate`, with no restart",
-        "`mcp_tokens_required` (default off) refuses credential-less HTTP requests once any token exists",
-        "Every mint, rotation and revocation appends a value-free record to the secret-custody audit",
+        "`mcp_tokens_required` (default off) refuses HTTP requests without a credential once any token exists",
+        "Every mint, limit, rotation and revocation appends a value-free record to the secret-custody audit",
         "`bootstrap --target` registers the host, writes `bootstrap.lock.json`, `--token` mints its token; reruns no-op",
         "Tears a provision down with `bootstrap --remove`: uninstalls, revokes the token, drops the receipt"
       ],
       "limits": [
         "Tokens authenticate only the HTTP transport; a stdio registration keeps its config-derived identity",
-        "A token sets identity only; tool profiles and reach still bind every caller",
+        "A token sets identity and access; limits need `mcp_tokens_required`, and profiles and reach still bind",
         "Bootstrap covers codex, grok, opencode (adapter), generic (print), claude-code and zcode (verify only)",
         "A token caller's note-write records still name the server's configured agent, not the token's"
       ],
       "surfaces": {
         "cli": [
           "mcp token mint",
+          "mcp token limit",
           "mcp token rotate",
           "mcp token revoke",
           "mcp token list",
@@ -251,6 +253,38 @@
       ]
     },
     {
+      "slug": "background-mcp-server",
+      "name": "Background MCP server",
+      "summary": "Runs the HTTP server as a background service of the user.",
+      "status": "optional",
+      "capabilities": [
+        "`mcp http start` runs the HTTP server under systemd or launchd and prints its process id and address",
+        "A second start is refused with the process id and address of the running server",
+        "`mcp http stop` lets requests finish up to the drain deadline before the end is forced",
+        "`mcp http status` shows the running and the installed version, and says when a restart is needed",
+        "`mcp http restart` starts the installed version with the same arguments",
+        "`mcp http logs` prints the last lines of the server and follows them with `--follow`"
+      ],
+      "limits": [
+        "Linux with a systemd user manager and macOS; elsewhere the server runs in the foreground",
+        "Only the owner's start brings it up: not a login, a boot, a crash or an update",
+        "Takes no `--api-key`, since a key would lie in a service definition; clients use tokens"
+      ],
+      "surfaces": {
+        "cli": [
+          "mcp http start",
+          "mcp http stop",
+          "mcp http restart",
+          "mcp http status",
+          "mcp http logs",
+          "mcp http serve"
+        ]
+      },
+      "docs": ["docs/mcp.md#run-from-the-cli", "docs/cli-reference.md#core"],
+      "code": ["src/cli/mcp-http.ts", "src/core/serving/network-server.ts"],
+      "keywords": ["systemd", "launchd", "background service", "restart"]
+    },
+    {
       "slug": "shared-mcp-process",
       "name": "Shared MCP process",
       "summary": "One MCP process per user, code root, version and config serves every session through a native forwarder.",
@@ -262,14 +296,14 @@
         "One write gate and eight read slots for all sessions; refuses another version, root, config or wide variable",
         "A `flock` keeps one process per socket; it exits after `mcp_shared_idle_exit_s` (600 s) with no connection",
         "`mcp shared status`, `drain` and `handover`; `o2b update` hands older versions over to their sessions' end",
-        "A crash answers in-flight requests with an error; the forwarder reconnects and replays `initialize`",
+        "After a crash the forwarder reconnects and replays `initialize`; at the fourth it runs a server of its own",
         "Sessions are served as plain descriptors and the runtime's heap timer is off: an idle process barely wakes",
         "With the switch on, `brain pulse watch` runs the pulse watch as a module of the process and holds it",
         "`o2b doctor` and the session start name an older process still serving a session, with the restart"
       ],
       "limits": [
         "Off by default; Linux and macOS only, Windows keeps one process per session",
-        "A request in flight when the shared process ends is answered with an error, not completed",
+        "A request in flight when the shared process ends gets an error; it may still have been carried out",
         "The package carries a forwarder binary only for the four platforms the release builds"
       ],
       "surfaces": {
@@ -346,7 +380,8 @@
         "Rate-limits fault lines to a burst per window, then one summary line; the count is never limited",
         "Exits on an uncaught exception, letting its exit hooks checkpoint the search index and release locks",
         "On SIGINT or SIGTERM stops accepting, finishes calls by a deadline, names those it drops, exits 130 or 143",
-        "Refuses writes with `server_outdated` once the installed version or the store layout changed since it started"
+        "Refuses writes with `server_outdated` once the installed version or the store layout changed since it started",
+        "Refuses a writing call of a read token with `token_read_only`; what it does not know counts as writing"
       ],
       "limits": [
         "The argument gate is top-level only; unknown keys inside nested objects still reach the handler",
