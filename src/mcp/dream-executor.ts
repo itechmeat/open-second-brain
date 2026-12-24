@@ -485,6 +485,12 @@ export class DreamExecutorServer {
   #reserved = false;
   /** Such items that could not be leased when their turn came (closed since, or not readable now). */
   readonly #missed = new Set<string>();
+  /** Whether the take being handled handed out nothing and may do so after another walk. */
+  #again = false;
+  /** What the walk of the take being handled chose outside a turn. */
+  readonly #walked = new Set<string>();
+  /** What earlier walks of the same take chose and the queue's recheck then refused. */
+  readonly #refused = new Set<string>();
 
   constructor(store: StoreHandle, run: string, token: string, options: DreamExecutorOptions) {
     this.#store = store;
@@ -574,17 +580,18 @@ export class DreamExecutorServer {
     if (check?.ok !== true) return this.handle(message);
     try {
       for (;;) {
-        const missed = this.#missed.size;
+        this.#again = false;
         // The next part of an item under way needs no walk of the queue.
-        // oxlint-disable-next-line no-await-in-loop -- again only when the item whose turn it was is gone
+        // oxlint-disable-next-line no-await-in-loop -- again only when what the walk chose could not be handed out
         if (!this.#partUnderWay()) await this.#serve(check.record);
         const answer = this.handle(message);
-        if (this.#missed.size === missed) return answer;
+        if (!this.#again) return answer;
       }
     } finally {
       this.#served = null;
       this.#turn = null;
       this.#reserved = false;
+      this.#refused.clear();
     }
   }
 
@@ -642,8 +649,43 @@ export class DreamExecutorServer {
       this.#turn = null;
     }
     const room = this.#room();
-    await walk((item) => !this.#later.has(item.id), room.of, false);
+    this.#walked.clear();
+    await walk(
+      (item) => !this.#later.has(item.id) && !this.#passedOver(item),
+      (item, payload) => {
+        const verdict = room.of(item, payload);
+        if (verdict === "take") this.#walked.add(item.id);
+        return verdict;
+      },
+      false,
+    );
     if (room.taken() === 0) await walkLarge((item) => this.#later.has(item.id));
+  }
+
+  /**
+   * Whether an earlier walk of this take led to `item` in vain. A take
+   * rechecks every item of an operation that serves nothing, not only the
+   * ones walked, so after one that handed out nothing none of them is left.
+   */
+  #passedOver(item: DreamWorkItem): boolean {
+    if (this.#refused.size === 0) return false;
+    return this.#refused.has(item.id) || this.#dream.dreamWorkServe(item.body.operation) === null;
+  }
+
+  /**
+   * Give back the items whose other parts went with an earlier server of
+   * this run: they were kept in its memory only. Whether there was one.
+   */
+  #releaseLostParts(record: DreamRunRecord, leases: Map<string, DreamRunLease>): boolean {
+    let lost = false;
+    for (const [item, lease] of leases) {
+      if (lease.parts_left === undefined || item === this.#parts?.id) continue;
+      const { generation, lease_token } = lease;
+      this.#dream.releaseWork(this.#queue(record), { item, generation, lease_token });
+      leases.delete(item);
+      lost = true;
+    }
+    return lost;
   }
 
   /** How many items the run has taken. */
@@ -842,6 +884,12 @@ export class DreamExecutorServer {
   ): ToolResult {
     const next = this.#nextPart(record, leases);
     if (next !== null) return next;
+    // Without a walk before it (`handleAsync`) a take is not repeated.
+    const walked = this.#served !== null;
+    if (this.#releaseLostParts(record, leases) && walked) {
+      this.#again = true;
+      return result({});
+    }
     const taken = this.#taken();
     const max = args["max"];
     const want =
@@ -906,7 +954,14 @@ export class DreamExecutorServer {
       // Closed since the walk, or not readable now: the caller walks again without it.
       if (turn !== null && items.length === 0 && reason !== "busy") {
         this.#missed.add(turn);
+        this.#again = true;
         return result({});
+      }
+      // The recheck refused all of it, and it kept other work out of the walk: without it, again.
+      if (walked && turn === null && items.length === 0 && reason !== "busy") {
+        for (const id of this.#walked) this.#refused.add(id);
+        this.#again = this.#walked.size > 0;
+        if (this.#again) return result({});
       }
     }
     if (items.length === 0) this.#log(DREAM_WORK_TAKE, reason ?? "empty");
@@ -1142,6 +1197,7 @@ export async function serveDreamExecutor(
     dreamQueueOn: serving.dreamQueueOn,
     readDreamWork: serving.readDreamWork,
     releaseRunWork: serving.releaseRunWork,
+    releaseWork: serving.releaseWork,
     takeWork: serving.takeWork,
     takeWorkBatch: serving.takeWorkBatch,
     appendDreamRunCallUnderLock: serving.appendDreamRunCallUnderLock,

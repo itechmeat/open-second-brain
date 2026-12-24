@@ -172,6 +172,7 @@ export const DREAM_GROUPS: Readonly<
       "dreamQueueOn",
       "readDreamWork",
       "releaseRunWork",
+      "releaseWork",
       "takeWork",
       "takeWorkBatch",
     ],

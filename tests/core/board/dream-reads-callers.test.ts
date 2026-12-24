@@ -61,9 +61,7 @@ import {
   type DreamEnv,
 } from "./fixtures/dream.ts";
 import {
-  boardPass,
   boardPassWith,
-  fakeAgent,
   itemsOf,
   opsEnv,
   plainTurns,
@@ -71,6 +69,14 @@ import {
   writeLog,
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
+import {
+  accepted,
+  answeredLogs,
+  modifiedAt,
+  pastTimers,
+  readsIn,
+  smallSessions,
+} from "./fixtures/dream-reads.ts";
 import { writeSource } from "./fixtures/projection.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 import { restrictToOwner } from "../../../src/core/runtime/owner-acl.ts";
@@ -323,57 +329,14 @@ describe("refusals before anything is read (14.0)", () => {
   });
 });
 
-/**
- * The reads of `e` with `ticks` left of the pass, each look at the clock one tick; half are the
- * reads'. A tick is a second, so no timer of the process fires however slow the machine is.
- */
-function readsIn(e: OpsEnv, ticks: number): ReturnType<typeof readBoardDreamLogs> {
-  let at = 0;
-  return readBoardDreamLogs(e.d.e.vault, {
-    host: e.d.host,
-    ...TEST_BOARD,
-    leftMs: ticks * 1_000,
-    now: () => at++ * 1_000,
-  });
-}
-
-const accepted = (e: OpsEnv): number => itemsOf(e).filter((i) => i.state === "accepted").length;
-
 /** An env with `count` logs offered and answered, each answer accepted and not applied yet. */
-async function answered(prefix: string, count: number): Promise<OpsEnv> {
-  const e = opsEnv(prefix);
-  env = e.d;
-  for (let i = 0; i < count; i++) writeLog(e, `s-${String(i).padStart(2, "0")}`, plainTurns(4));
-  // A pass offers twenty logs at most.
-  for (let offered = 0; offered < count; offered += 20) {
-    // oxlint-disable-next-line no-await-in-loop -- one pass after the other
-    await boardPass(e);
-  }
-  await fakeAgent(e, () => ({ candidates: [] }));
-  expect(accepted(e)).toBe(count);
-  return e;
-}
+const answered = (prefix: string, count: number): Promise<OpsEnv> =>
+  answeredLogs(prefix, smallSessions(count), (d) => (env = d));
 
 /** A stand-in for the enumeration, taken off after the test. */
 function enumeration(run: () => Promise<never>): void {
   const spy = spyOn(sessionLogs, "enumerateSessionLogs").mockImplementation(run);
   restores.push(() => spy.mockRestore());
-}
-
-/**
- * Wait for `pending` under faked timers: the event loop turns, on which the files are read, and
- * the timers move on one second a turn only while `idle` answers that no read is under way.
- */
-async function pastTimers<T>(pending: Promise<T>, idle: () => boolean): Promise<T> {
-  let settled = false;
-  const done = (): void => void (settled = true);
-  pending.then(done, done);
-  while (!settled) {
-    // oxlint-disable-next-line no-await-in-loop -- one turn of the event loop
-    await new Promise((resolve) => setImmediate(resolve));
-    if (idle()) jest.advanceTimersByTime(1_000);
-  }
-  return pending;
 }
 
 describe("the bound", () => {
@@ -403,6 +366,30 @@ describe("accepted answers are read first and apart from the scan", () => {
     expect(reads?.scan).toBe("none");
     boardPassWith(e, reads);
     expect(accepted(e)).toBe(0);
+  });
+
+  test("a scan that goes on after the reads were handed over adds no log to them", async () => {
+    const e = await answered("o2b-reads-resumed-", 1);
+    writeLog(e, "new", plainTurns(4));
+    const original = sessionLogs.enumerateSessionLogs;
+    let goOn: (() => void) | undefined;
+    let ended = false;
+    const spy = spyOn(sessionLogs, "enumerateSessionLogs").mockImplementation(async (options) => {
+      await new Promise<void>((resolve) => (goOn = resolve));
+      return original(options).finally(() => (ended = true));
+    });
+    restores.push(() => spy.mockRestore());
+    jest.useFakeTimers();
+    restores.push(() => jest.useRealTimers());
+    const reads = await pastTimers(
+      readBoardDreamLogs(e.d.e.vault, { host: e.d.host, ...TEST_BOARD, leftMs: 60_000 }),
+      () => goOn !== undefined,
+    );
+    expect([reads?.applied?.size, reads?.logs?.length]).toEqual([1, 0]);
+    goOn!();
+    // oxlint-disable-next-line no-await-in-loop -- turns of the event loop, on which the scan ends
+    while (!ended) await new Promise((resolve) => setImmediate(resolve));
+    expect(reads?.logs?.length).toBe(0);
   });
 
   test("the scan throws: every accepted answer is applied", async () => {
@@ -481,8 +468,12 @@ describe("a scan cut by its time goes on in the next pass", () => {
   test("each pass gets further, though the first logs belong to another folder", async () => {
     const e = opsEnv("o2b-reads-scan-");
     env = e.d;
-    for (let i = 0; i < 6; i++) writeLog(e, `b-${i}`, plainTurns(2));
-    for (let i = 0; i < 30; i++) writeLog(e, `a-${i + 10}`, plainTurns(2), "/nowhere/else");
+    // The logs of the other folder are the older ones, so the search meets them first: without
+    // the place a pass left behind, each pass would look at them again and reach no other.
+    for (let i = 0; i < 30; i++) {
+      modifiedAt(writeLog(e, `a-${i + 10}`, plainTurns(2), "/nowhere/else"), i);
+    }
+    for (let i = 0; i < 6; i++) modifiedAt(writeLog(e, `b-${i}`, plainTurns(2)), 100 + i);
     let made = 0;
     let cut = 0;
     while (itemsOf(e).length < 6 && made < 40) {

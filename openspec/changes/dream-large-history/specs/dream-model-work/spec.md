@@ -33,12 +33,27 @@ An item that does not fit one answer SHALL be handed out in numbered parts, one 
 
 ### Requirement: A lease that ends between two parts ends no session
 
-When the lease of an item ends between two of its parts, the next take SHALL hand out other ready work, and the item SHALL be handed out again from its first part.
+When the lease of an item ends between two of its parts, the next take SHALL hand out other ready work, and the item SHALL be handed out again from its first part. The same SHALL hold when the session's server is started again between two parts.
 
 #### Scenario: The lease ends between two parts
 
 - **WHEN** a session took the first part of an item and its lease ends before the next take
 - **THEN** that take hands out another ready item, and the first one comes again in the same session
+
+#### Scenario: The server is started again between two parts
+
+- **WHEN** a session took the first part of an item and its server is started again
+- **THEN** an answer to the item is refused, and the item is handed out again from its first part
+
+### Requirement: Work that cannot be handed out hides no other
+
+When everything a take chose turns out closed, or not readable now, the take SHALL look for other ready work, a large item that came back included, before it answers that nothing is left.
+
+#### Scenario: The last small question is gone
+
+- **GIVEN** a large item that came back, and a small question whose subject is gone
+- **WHEN** a session takes work
+- **THEN** it gets the large item
 
 ### Requirement: A large item holds up nothing
 

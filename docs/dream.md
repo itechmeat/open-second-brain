@@ -404,6 +404,7 @@ cannot open, and other hosts cut it. So the answer of a take is at most
    ready.
 5. When the lease of an item ends between two of its parts, the session goes
    on with other work, and the item is handed out again from its first part.
+   The same holds when the session's server is started again between them.
 
 The three tools also declare `anthropic/maxResultSizeChars`, which Claude Code
 reads. Nothing depends on it: a host that does not know it gets the same
@@ -507,10 +508,13 @@ rest of the pass still run.
 
    One new log takes at most half of the time that is left when its turn
    comes, so a long one keeps none of the logs after it waiting. The first
-   log of a pass is offered as far as it was read, and the following passes
-   offer the rest. When a pass does not reach the next turn of that log at
-   all, it says so in the warning `board-log-not-reached`: raise
-   `safeguard_timeout_dream_seconds`.
+   log of a pass that is too long for its time is offered as far as it was
+   read, and the following passes offer the rest. When a pass does not reach
+   the next turn of that log at all, it says so in the warning
+   `board-log-not-reached`, and the next pass reads another long log before
+   it. The warning may come once in a while, when a pass spent more of its
+   time on the agent's answers, and the log goes on in a later pass; when it
+   comes in every pass, raise `safeguard_timeout_dream_seconds`.
 
    A relayed quote is checked only by a pass that looked at every log of the
    machine, because a log not looked at could hold the quote. On a machine

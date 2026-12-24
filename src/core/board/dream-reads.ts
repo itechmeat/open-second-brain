@@ -37,7 +37,8 @@
  * as those before it are applied. Then the enumeration and the turns of its
  * logs, each log read as soon as it is hashed, in at most half of the time
  * left then: a long one is handed over as far as it was read (`cut`), so it
- * keeps none of the logs after it waiting and is offered range by range; a
+ * keeps none of the logs after it waiting and is offered range by range, and
+ * one that reached no new turn lets the others go first in the next pass; a
  * scan cut by its time hands over what it has, with the place the next pass
  * goes on from. Last, the
  * waiting items' logs. The clock is asked between two logs and between two
@@ -78,7 +79,7 @@ import { BOARD_CANDIDATES_OPERATION } from "./board-item-spec.ts";
 import { openCard } from "./dream-step.ts";
 import type { BoardDreamReads, BoardSessionLogs, BoardSessionRead } from "../dream/index.ts";
 import type { BoardCard } from "./fold-types.ts";
-import { readSessionTurns } from "./provenance.ts";
+import { readSessionTurns, type SourceTurn } from "./provenance.ts";
 import {
   boardConfigPath,
   boardHeld,
@@ -89,7 +90,14 @@ import {
   type BoardStoreTarget,
 } from "./read.ts";
 import { ENUMERATION_HOST, enumerateSessionLogs, SESSION_LOGS_PER_PASS } from "./session-logs.ts";
-import { offerOpen, readScanLedger, reconcileOffers, type ScanPlace } from "./scan-ledger.ts";
+import {
+  offerOpen,
+  offerRange,
+  readScanLedger,
+  reconcileOffers,
+  type ScanEntry,
+  type ScanPlace,
+} from "./scan-ledger.ts";
 
 /** The store and its configuration, the host, and the reader of the queue. */
 export type ReadBoardDreamLogsOptions = BoardStoreTarget & {
@@ -306,8 +314,11 @@ async function readLogs(
   );
   const judgeEnd = time.left() * (1 - JUDGE_SHARE);
   let turnsCut = false;
-  // The first log read has the largest share of the time, each after it half of what is left then.
+  // The first long log has the largest share of the time, each after it half of what is left then;
+  // one read whole takes nothing from it.
   let largest: "first" | "later" = "first";
+  // Where the next search begins when that log reached no new turn: it then comes behind its kind.
+  let behindStuck: ScanPlace | undefined;
   const found = await enumerateSessionLogs({
     vault,
     store,
@@ -334,17 +345,28 @@ async function readLogs(
       // It has half of the time that remains, and the logs after it the rest: a long one is
       // left at the turn it reached, one that hangs by the timer.
       const rest = Math.max(0, time.left() / 2);
+      const reached: SourceTurn[] = [];
       const read = await within(
         readSessionTurns(log.readPath ?? log.path, boardHost.sessions, {
           stop: () => so.closed || time.left() <= rest,
+          into: reached,
         }),
         rest,
       );
-      const share = largest;
-      largest = "later";
       if (read === null || so.closed) return;
       const cut = read === undefined || read.cut === true;
+      // Of a read the timer left behind, what it reached; it adds nothing once this is handed
+      // over (`stop`).
+      const turns = read?.turns ?? reached;
+      const share = largest;
+      if (cut) largest = "later";
       turnsCut ||= cut;
+      if (cut && share === "first" && !reachesNew(reconciled.entries[log.path], turns)) {
+        // New logs are read from the place on, those seen before backwards from it
+        // (`enumerateSessionLogs`): the place is at this one, or just before it.
+        const seen = Object.hasOwn(reconciled.entries, log.path);
+        behindStuck = { mtimeMs: log.mtimeMs, path: seen ? "" : log.path };
+      }
       so.logs.push({
         path: log.path,
         ...(log.readPath !== undefined ? { readPath: log.readPath } : {}),
@@ -353,7 +375,7 @@ async function readLogs(
         runtime: log.runtime,
         project: log.project,
         projectVia: log.projectVia,
-        turns: read?.turns ?? [],
+        turns,
         ...(cut ? { cut: share } : {}),
       });
     },
@@ -363,7 +385,7 @@ async function readLogs(
   so.admitted = found.logs.length;
   so.withheld = found.withheld;
   so.scan = cut ? "part" : "whole";
-  so.scanAfter = found.cutAt ?? null;
+  so.scanAfter = found.cutAt ?? behindStuck ?? null;
   let room = SESSION_LOGS_PER_PASS;
   for (const session of wanted) {
     if (over()) break;
@@ -387,6 +409,12 @@ async function readLogs(
   const waiting = openOffers(store, queued, false);
   const limit = Math.max(0, SESSION_LOGS_PER_PASS - so.pointed.size);
   await readOffers(so, waiting.slice(0, limit), boardHost, time);
+}
+
+/** Whether `turns` hold one that no offer of the log covered yet, by its ledger `entry`. */
+function reachesNew(entry: ScanEntry | undefined, turns: ReadonlyArray<SourceTurn>): boolean {
+  const covered = entry?.outstanding?.to ?? entry?.completed ?? null;
+  return offerRange({ turns }, { completed: covered, outstanding: null }) !== null;
 }
 
 /** This device's open `board-candidates` items in queue order: the accepted ones, or the others. */

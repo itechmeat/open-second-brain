@@ -321,8 +321,8 @@ export const OFFER_DREAM = Object.freeze([...PRODUCE_DREAM, "recheckAccepted"] a
  * many items were produced, and the warnings. `pointed` is what the reads
  * before the pass found of each open offer's log, by item id: read (`true`)
  * or not readable now (`false`). `scanAfter` is where a scan of the logs cut
- * by its time ended, kept in the ledger for the next pass; `null` for a scan
- * that ended whole. Never throws past a read or a write that fails: the
+ * by its time ended, kept in the ledger for the next pass; `null` for none
+ * to keep. Never throws past a read or a write that fails: the
  * caller guards it.
  */
 export function offerSessionLogs(input: {

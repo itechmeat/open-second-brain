@@ -83,6 +83,8 @@ describe("large items that came back", () => {
         expect(names[0]).toStartWith("small-");
         const large = names.filter((name) => name.startsWith("large-"));
         expect(large).toHaveLength(1);
+        // As soon as half of the items is used, not only before the last.
+        expect(names.indexOf(large[0]!)).toBe(3);
         handed.push(large[0]!);
       }
       expect(handed).toEqual(["large-a", "large-b", "large-a", "large-b"]);
@@ -97,6 +99,47 @@ describe("large items that came back", () => {
     expect(first.map((i) => i.part)).toEqual([undefined, undefined]);
     await session.answer(first);
     expect((await session.take())[0]).toMatchObject({ part: 1, payload: { name: "large-a" } });
+  });
+
+  test("a session of one item keeps to small work while there is any, one of two hands out a large one", async () => {
+    await cameBack("large-a");
+    smallWork(3);
+    const handed: string[][] = [];
+    for (const items of [1, 2, 1, 1]) {
+      const session = q.session({ batch: 1, items });
+      // oxlint-disable-next-line no-await-in-loop -- one session after the other
+      const names = await work(session);
+      // oxlint-disable-next-line no-await-in-loop -- the large one is given back
+      await session.finish();
+      handed.push(names.map((name) => name.replace(/-.*/, "")));
+    }
+    expect(handed).toEqual([["small"], ["small", "large"], ["small"], ["large"]]);
+  });
+
+  for (const batch of [1, 3]) {
+    for (const state of ["gone", "not readable now"]) {
+      test(`batch ${batch}: a small question that is ${state} hides none of them`, async () => {
+        await cameBack("large-a");
+        q.produce("small-x", SMALL);
+        if (state === "gone") q.inputs.set("small-x", null);
+        else q.unavailable.add("small-x");
+        const [first] = await q.session({ batch, items: 10 }).take();
+        expect(first).toMatchObject({ part: 1, payload: { name: "large-a" } });
+      });
+    }
+  }
+
+  test("a server started again between two parts hands the item out from its first part", async () => {
+    q.produce("large-a", LARGE);
+    const session = q.session({ batch: 1, items: 10 });
+    const [first] = await session.take();
+    expect(first).toMatchObject({ part: 1, parts: 2 });
+    const again = session.restarted();
+    expect(await again.answer([first!])).toEqual(["refused"]);
+    expect((await again.take())[0]).toMatchObject({ id: first!.id, part: 1, parts: 2 });
+    const [last] = await again.take();
+    expect(last).toMatchObject({ id: first!.id, part: 2, parts: 2 });
+    expect(await again.answer([last!])).toEqual(["accepted"]);
   });
 
   test("a slow session hands out one once half of its time is used, and not before", async () => {

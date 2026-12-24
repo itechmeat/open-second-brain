@@ -4,13 +4,19 @@
  * does not end the session's work, and a large item that came back keeps
  * no smaller one behind it waiting (spec dream-model-work).
  */
-import { afterEach, expect, setDefaultTimeout, setSystemTime, test } from "bun:test";
+import { afterEach, expect, setDefaultTimeout, setSystemTime, spyOn, test } from "bun:test";
 
 import { DREAM_RUN_ENV, DREAM_TOKEN_ENV } from "../../../src/core/paths/index.ts";
+import { openDream } from "../../../src/core/dream/index.ts";
 import { openDreamExecutor } from "../../../src/mcp/dream-executor.ts";
 import { BOARD_TOPICS } from "../../helpers/board-topics.ts";
 import { testDreamExecutor, testDreamOperations } from "../../helpers/dream-operations.ts";
-import { readDreamOwner } from "./fixtures/dream.ts";
+import { onDay, readDreamOwner } from "./fixtures/dream.ts";
+import {
+  dreamWorkOperation,
+  FIXTURE_CLOSED,
+  registerFixtureOperations,
+} from "../../helpers/dream-queue-fixtures.ts";
 import {
   boardPass,
   CANDIDATES,
@@ -18,6 +24,7 @@ import {
   itemsOf,
   opsEnv,
   plainTurns,
+  queueOf,
   writeLog,
   type OpsEnv,
 } from "./fixtures/dream-operations.ts";
@@ -44,14 +51,20 @@ interface Handed {
 }
 
 /** A session of `batch` items per take on the clock `clock`. */
-function session(e: OpsEnv, clock: { ms: number }, batch: number) {
+function session(
+  e: OpsEnv,
+  clock: { ms: number },
+  batch: number,
+  operations: ReadonlyArray<string> = [CANDIDATES],
+  itemBudget = 100,
+) {
   const store = e.store();
   const run = createDreamRun(store.deviceStateDir, {
     ownerRevision: readDreamOwner(store).owner!.revision,
     budgetMs: 3_600_000,
-    operations: [CANDIDATES],
+    operations,
     privateAllowed: true,
-    itemBudget: 100,
+    itemBudget,
     batch,
     agent: "fake-agent",
     now: clock.ms,
@@ -135,4 +148,58 @@ test("large items that came back stand first in the queue: the small one behind 
   const [first] = await session(e, clock, 1).take();
   expect(first!.part).toBeUndefined();
   expect(large.has(first!.id)).toBe(false);
+});
+
+test("a question that cannot be read now hides no log behind it", async () => {
+  const e = (env = opsEnv("o2b-session-hidden-"));
+  const other = registerFixtureOperations();
+  try {
+    const { produceWork } = await openDream().queue();
+    // The older of the two, so its turn comes first.
+    onDay(1);
+    other.unavailable.add("q-0");
+    produceWork(queueOf(e), {
+      operation: FIXTURE_CLOSED,
+      subject: "q-0",
+      occurrence: "2026-12-01/q-0",
+      input: "q-0",
+      prompt_version: "1",
+      schema_version: "1",
+      answer_schema: { enum: ["yes", "no"] },
+      after: [],
+      resources: [],
+      evidence: ["ev-0"],
+      payload: { text: "short" },
+      sources: ["shared"],
+    });
+    onDay(2);
+    writeLog(e, "s-0", plainTurns(4));
+    await boardPass(e);
+    const clock = { ms: Date.now() };
+    const [first] = await session(e, clock, 1, [FIXTURE_CLOSED, CANDIDATES]).take();
+    expect(first?.id).toBe(itemsOf(e)[0]!.id);
+  } finally {
+    other.unregister();
+  }
+});
+
+test("a session of one item reads no large log for work it does not hand out", async () => {
+  const e = (env = opsEnv("o2b-session-one-"));
+  const clock = { ms: Date.now() };
+  writeLog(e, "l-0", longTurns);
+  await boardPass(e);
+  const before = session(e, clock, 1);
+  const [large] = await before.take();
+  await before.finish();
+  writeLog(e, "s-0", plainTurns(4));
+  await boardPass(e);
+  const served = spyOn(dreamWorkOperation(CANDIDATES)!, "serve");
+  try {
+    const [small] = await session(e, clock, 1, [CANDIDATES], 1).take();
+    expect(small!.id).not.toBe(large!.id);
+    // The large one stands first in the queue: read once to be passed over, never for a turn.
+    expect(served.mock.calls.filter(([item]) => item.id === large!.id)).toHaveLength(1);
+  } finally {
+    served.mockRestore();
+  }
 });

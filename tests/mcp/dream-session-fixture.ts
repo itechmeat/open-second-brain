@@ -35,6 +35,8 @@ export interface TestSession {
   /** Answer `items`; the status of each. */
   answer(items: ReadonlyArray<HandedItem>): Promise<string[]>;
   finish(): Promise<void>;
+  /** The same run on a server started again: what the first one kept in memory is gone. */
+  restarted(): TestSession;
 }
 
 export function dreamSessions() {
@@ -77,6 +79,10 @@ export function dreamSessions() {
       agent: "fake-agent",
       now: f.still(),
     });
+    return serve(run, options.batch);
+  };
+
+  const serve = (run: ReturnType<typeof createDreamRun>, batch: number): TestSession => {
     const opened = openDreamExecutor({
       preferencePageProse: testDreamOperations.preferencePageProse,
       boardTopics: BOARD_TOPICS,
@@ -103,17 +109,18 @@ export function dreamSessions() {
     return {
       take: async () => {
         const got = await call("dream_work_take");
-        return options.batch === 1 ? (got.item === null ? [] : [got.item]) : got.items;
+        return batch === 1 ? (got.item === null ? [] : [got.item]) : got.items;
       },
       answer: async (items) => {
         const one = (i: HandedItem) => ({ id: i.id, generation: i.generation, value: "yes" });
-        if (options.batch === 1) {
+        if (batch === 1) {
           return [(await call("dream_work_answer", { ...one(items[0]!), model: "m" })).status];
         }
         const got = await call("dream_work_answer", { model: "m", answers: items.map(one) });
         return got.results.map((r: { status: string }) => r.status);
       },
       finish: async () => void (await call("dream_work_finish")),
+      restarted: () => serve(run, batch),
     };
   };
 
@@ -122,6 +129,8 @@ export function dreamSessions() {
     session,
     /** Subject to the input it holds now, as `registerFixtureOperations` keeps them. */
     inputs: operations.inputs,
+    /** Subjects whose input cannot be read now. */
+    unavailable: operations.unavailable,
     /** Move the clock on by `ms`. */
     pass: (ms: number): void => f.setClock(f.still() + ms),
     /** How many items of the queue are in `state`. */

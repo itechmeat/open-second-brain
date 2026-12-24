@@ -154,13 +154,18 @@ export interface SessionTurnsRead {
 export async function readSessionTurns(
   path: string,
   sessions: SessionHost,
-  part: { readonly until?: number; readonly stop?: () => boolean } = {},
+  part: {
+    readonly until?: number;
+    readonly stop?: () => boolean;
+    /** Filled turn by turn, for a caller that may not wait for the end of the read. */
+    readonly into?: SourceTurn[];
+  } = {},
 ): Promise<SessionTurnsRead | null> {
   const host = requireSessionHost(sessions, "readSessionTurns", ["detectAdapterFromHead"]);
   try {
     const adapter = host.detectAdapterFromHead(readSessionDetectHead(path));
     if (adapter === null) return null;
-    const turns: SourceTurn[] = [];
+    const turns = part.into ?? [];
     for await (const turn of adapter.iterate(path)) {
       if (part.stop?.() === true) return { adapter: adapter.id, turns, cut: true };
       turns.push({

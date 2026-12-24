@@ -90,7 +90,8 @@ export interface ScanLedger {
   readonly sameAfter?: string;
   /**
    * The last log a scan cut by its time judged, where the next pass goes
-   * on; absent after a scan that judged every log.
+   * on, or the place behind which the next pass takes a long log that this
+   * one reached no new turn of; absent after any other scan.
    */
   readonly scanAfter?: ScanPlace;
   /** Set when the file could not be read or parsed and is read as empty. */
