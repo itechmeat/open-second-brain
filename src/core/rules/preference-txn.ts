@@ -30,7 +30,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { requirePlatformDirsEnv } from "../paths/index.ts";
+import { BRAIN_TOMBSTONE_STATUS, requirePlatformDirsEnv } from "../paths/index.ts";
 
 import { isPrivatePageFile } from "../store/private-page.ts";
 
@@ -452,8 +452,8 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
  *     brain has the rule already, and nothing is written. Other words are
  *     refused, as a `StaleUpdate` where {@link noRevisionRewind} refuses
  *     them from anyone, else as `RuleHeld`;
- *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
- *     whatever the words;
+ *   - a rule the owner retired or tombstoned stays so
+ *     (`RuleRetiredByOwner`), whatever the words;
  *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
  *
  * A rule the brain does not hold, holds unconfirmed and not pinned, or
@@ -469,14 +469,16 @@ export function noUntrustedReplace(
     notForgotten(ctx);
     const { existing, input } = ctx;
     const id = `pref-${input.slug}`;
-    if (existing === null) {
+    // The loader also returns a tombstoned rule, whose status is no trial status.
+    const status: string | null = existing?.status ?? null;
+    if (existing === null || status === BRAIN_TOMBSTONE_STATUS) {
       if (retiredByOwner(ctx.vault, input.slug, configPath)) {
         throw new BrainCollisionError(
           BRAIN_COLLISION_KIND.ruleRetiredByOwner,
           `the owner retired ${id} (path=${ctx.path})`,
         );
       }
-      return;
+      if (existing === null) return;
     }
     const stands =
       existing.pinned ||
@@ -529,17 +531,21 @@ export function noForgottenReturn(configPath: string): WritePreferenceExpectatio
 /**
  * Whether the owner's own decision retired the rule `slug`, which is not
  * live: its last retirement was a rejection, or, in a store, a record of
- * the owner's authority made it (a merge, a line deleted from a rules page).
+ * the owner's authority made it (a merge, a line deleted from a rules page,
+ * a tombstone). A tombstone on a page names nobody and counts as the owner's.
  */
 function retiredByOwner(vault: string | null, slug: string, configPath: string): boolean {
   if (vault === null || preferencesStoreOnly(vault, configPath)) {
     const entry = storePreferenceEntry(slug, configPath);
-    if (entry === undefined || !isRetiredEntry(entry)) return false;
+    if (entry === undefined) return false;
     const { fields, fieldWinners, history } = entry.state;
+    if (!isRetiredEntry(entry) && fields["status"] !== BRAIN_TOMBSTONE_STATUS) return false;
     if (fields["retired_reason"] === BRAIN_RETIRED_REASON.userRejected) return true;
     const retirement = history.find((record) => record.id === fieldWinners["status"]);
     return retirement !== undefined && preferenceRecordAuthority(retirement) === "human";
   }
+  // Not live and still a page of its own: tombstoned.
+  if (existsSync(preferencePathOf(vault, slug))) return true;
   // A slug retired more than once has a page per retirement
   // (`ret-<slug>.md`, `ret-<slug>-2.md`, ...), each naming the rule's id
   // as an alias; the first may be older than the alias.

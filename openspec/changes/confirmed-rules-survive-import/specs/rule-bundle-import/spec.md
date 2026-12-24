@@ -32,6 +32,11 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 - **THEN** in a brain on the store it stays retired and the row is listed as failed with `rule_retired_by_owner`
 - **AND** in a brain in files a merged rule lands as a fresh trial, as before
 
+#### Scenario: A rule the owner tombstoned
+
+- **WHEN** the owner tombstoned a rule and a bundle that holds it is imported without `--trusted-restore`
+- **THEN** the rule stays tombstoned and the row is listed as failed with `rule_retired_by_owner`
+
 #### Scenario: A rule a dream pass retired
 
 - **WHEN** a dream pass retired a rule as stale and the bundle holds it
@@ -113,7 +118,7 @@ In a brain on the store, an import with `--trusted-restore` SHALL leave each fie
 
 #### Scenario: A rule the owner superseded
 
-- **WHEN** the owner superseded a rule, which tombstones it, and restores the earlier bundle
+- **WHEN** the owner superseded a rule in a brain on the store, which tombstones it, and restores the earlier bundle
 - **THEN** the rule is confirmed, without the link, the time and the reason of its tombstone
 
 #### Scenario: A retired rule in files

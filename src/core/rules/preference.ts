@@ -803,13 +803,14 @@ function writeStorePreference(
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
   if (options.overOwner === true && found !== undefined) {
-    if (hasEnded(found)) {
-      for (const name of TOMBSTONE_FIELDS)
-        if ((found.state.fields[name] ?? null) !== null) cleared[name] = null;
-    } else if (ownersRecords(found).has(found.state.fieldWinners[SUPERSEDED_BY_KEY] ?? "")) {
-      // The successor the owner gave a live rule stays.
+    const end = endFieldsOf(found);
+    for (const name of end) if ((found.state.fields[name] ?? null) !== null) cleared[name] = null;
+    // The successor the owner gave a live rule stays, and so does a standing scope.
+    const winner = found.state.fieldWinners[SUPERSEDED_BY_KEY] ?? "";
+    if (!end.has(SUPERSEDED_BY_KEY) && ownersRecords(found).has(winner)) {
       delete cleared[SUPERSEDED_BY_KEY];
     }
+    if (whole !== owned) delete cleared["scope"];
   }
   const named = options.overOwner === true ? namedFields(input, id) : null;
   const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
@@ -914,26 +915,28 @@ function fieldsBeyond(
     .toSorted();
 }
 
-/** The fields a tombstone writes beside the status and the successor. */
-const TOMBSTONE_FIELDS: ReadonlyArray<string> = Object.freeze([
+/** The fields that say how a rule ended: retired or tombstoned. */
+const END_FIELDS: ReadonlySet<string> = new Set([
+  ...RETIRE_ONLY_FIELDS,
   TOMBSTONED_AT_KEY,
   TOMBSTONE_REASON_KEY,
 ]);
 
-/** The fields that say how a rule ended. */
-const END_FIELDS: ReadonlySet<string> = new Set([...RETIRE_ONLY_FIELDS, ...TOMBSTONE_FIELDS]);
-
 /**
- * Whether the rule was retired or tombstoned, or still holds the fields of
- * such an end: a write that brings it back clears them. A successor alone is
- * no end, a live rule can have one (`lifecycle/temporal-replace.ts`).
+ * The fields of `entry` that belong to an end of the rule, which a write that
+ * brings it back clears. A live rule can have a successor without an end
+ * (`lifecycle/temporal-replace.ts`): there the link counts only when the
+ * record that holds it also holds another field of an end.
  */
-function hasEnded({ state: { fields } }: StorePreference): boolean {
-  return (
-    fields["status"] === "retired" ||
-    fields["status"] === BRAIN_TOMBSTONE_STATUS ||
-    [...END_FIELDS].some((name) => name !== SUPERSEDED_BY_KEY && (fields[name] ?? null) !== null)
+function endFieldsOf(entry: StorePreference): ReadonlySet<string> {
+  const { fields, fieldWinners } = entry.state;
+  if (isRetiredEntry(entry) || fields["status"] === BRAIN_TOMBSTONE_STATUS) return END_FIELDS;
+  const others = [...END_FIELDS].filter((name) => name !== SUPERSEDED_BY_KEY);
+  const ofAnEnd = others.some(
+    (name) =>
+      (fields[name] ?? null) !== null && fieldWinners[name] === fieldWinners[SUPERSEDED_BY_KEY],
   );
+  return ofAnEnd ? END_FIELDS : new Set(others);
 }
 
 /** The ids of the records of the owner among those of `found`. */
@@ -986,10 +989,10 @@ function ownersFields(
   if (found === undefined) return null;
   const { fields: held, fieldWinners } = found.state;
   const owners = ownersRecords(found);
-  const ended = hasEnded(found);
+  const end = endFieldsOf(found);
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(fields)) {
-    if (!named.has(name) && !(ended && END_FIELDS.has(name))) continue;
+    if (!named.has(name) && !end.has(name)) continue;
     if (!owners.has(fieldWinners[name] ?? "")) continue;
     if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
   }

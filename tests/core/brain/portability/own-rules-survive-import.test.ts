@@ -565,6 +565,23 @@ describe("what the owner set since the backup and the bundle does not name", () 
     expect(fields().fields).toMatchObject({ retired_at: null, retired_reason: null });
   });
 
+  test("keeps the successor the owner gave a rule after an earlier rejection", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    retire("human", "user-rejected", new Date(Date.now() - DAY));
+    const back = iso(Date.now() + 2000);
+    append(ruleSet("human", { status: "confirmed", created_at: back, unconfirmed_until: back }));
+    append(ruleSet("human", { superseded_by: "[[pref-coffee]]" }));
+    expect(restore(rows, true).fieldsStanding).toEqual([
+      { id: "pref-tea", fields: ["superseded_by"] },
+    ]);
+    expect(fields().fields).toMatchObject({
+      superseded_by: "[[pref-coffee]]",
+      retired_reason: null,
+    });
+  });
+
   test("writes no scope of its own where the bundle names none", () => {
     brain("store");
     confirm("agent", { scope: "drinks" });
@@ -682,6 +699,29 @@ describe("in the store, a rule the owner forgot", () => {
     expect(rule()).toMatchObject({ status: "confirmed" });
   });
 });
+
+describe.each(["files", "store"] as const)(
+  "a rule the owner tombstoned in a brain of %s",
+  (kind) => {
+    test("stays tombstoned after an import nobody vouched for, and the row says so", () => {
+      brain(kind);
+      confirm("human");
+      const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+      if (kind === "store") append(ruleSet("human", { status: "tombstoned" }));
+      else {
+        const page = preferencePath(env.vault, "tea");
+        const text = readFileSync(page, "utf8");
+        writeFileSync(page, text.replace("_status: confirmed", "_status: tombstoned"));
+      }
+      const result = restore(rows);
+      expect(result.restored).toEqual([]);
+      expect(result.failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+      expect(rule()).toMatchObject({ status: "tombstoned" });
+      expect(restore(rows, true).restored).toEqual(["pref-tea"]);
+      expect(rule()).toMatchObject({ status: "confirmed" });
+    });
+  },
+);
 
 describe("in the store, a rule the owner merged into another", () => {
   test("is refused in words that are true of it, and a trusted restore brings it back", () => {
