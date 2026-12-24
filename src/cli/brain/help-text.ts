@@ -935,9 +935,9 @@ export const VERB_HELP: Record<string, string> = {
     "it is listed as kept, with other words as failed. A rule you retired\n" +
     "or that was tombstoned stays so and is listed as failed.\n" +
     "--trusted-restore takes the status, pin and words of the bundle, as your\n" +
-    "own decision, for a backup you vouch for. A field that stays although the bundle gives no value for\n" +
-    "it is named. A rule you forgot in a brain on the store stays forgotten\n" +
-    "and is listed as failed.\n" +
+    "own decision, for a backup you vouch for. A field that stays although\n" +
+    "the bundle gives no value for it is named. A rule you forgot in a brain\n" +
+    "on the store stays forgotten and is listed as failed.\n" +
     "Let the sync finish first: an import does not know of a decision this\n" +
     "machine has not received.\n" +
     "Exits 1 when a carried preference failed; a kept one does not count.\n" +

@@ -10,6 +10,7 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** a bundle holds a rule the brain has confirmed, with the same words, and is imported without `--trusted-restore`
 - **THEN** nothing is written for the rule and it is listed as kept
+- **AND** `--trusted-restore` is named as the way to the state of the bundle only where the revision of the rule here is not ahead of the row
 
 #### Scenario: A confirmed rule with other words
 
@@ -36,7 +37,7 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 
 - **WHEN** a rule was tombstoned, by the owner or by an agent, and a bundle that holds it is imported without `--trusted-restore`
 - **THEN** the rule stays tombstoned and the row is listed as failed with `rule_retired_by_owner`
-- **AND** where the revision of the tombstoned rule is ahead of the row, the row fails with `revision_conflict` and names no `--trusted-restore`, which is refused for the same reason
+- **AND** where the revision of the tombstoned rule is ahead of the row, or equal with other words, the row fails with `revision_conflict` and names no `--trusted-restore`, which is refused for the same reason
 
 #### Scenario: A rule a dream pass retired
 

@@ -100,7 +100,7 @@ The folder the pages are written to counts as a folder of the brain, because an 
 
 The store and the vault are the ones this call would act on: `--config`, `--vault`, the environment and the pointer files are followed as the verb follows them. So a temporary configuration that names the real vault is not scratch.
 
-A machine may hold two real brains, so "another configuration than the default" is no sign of a scratch brain.
+A machine may hold two real brains, so "another configuration than the default" is no sign of a scratch brain. Only the one the default configuration names is known to be real, though: a call that sets the temporary folder to a folder above the second one takes that one for scratch. This is within the limit of the check, a mistake and not a process that means to pass.
 
 This is asked only when rules 1 and 2 of D1 did not answer.
 

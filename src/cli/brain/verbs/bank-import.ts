@@ -126,10 +126,12 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     for (const failure of p.failed) {
       lines.push(`  ${failure.id ?? `#${failure.index}`}: ${failure.reason} (${failure.detail})`);
     }
+    // The way to the carried state is named only where it goes through.
     for (const id of p.kept) {
-      lines.push(
-        `  ${id}: kept as this brain holds it, nothing written; the owner takes the carried state with ${TRUSTED}`,
-      );
+      const more = p.keptAhead.includes(id)
+        ? "it has moved on here since the bundle was made"
+        : `the owner takes the carried state with ${TRUSTED}`;
+      lines.push(`  ${id}: kept as this brain holds it, nothing written; ${more}`);
     }
     // A field set here since the backup is no part of the bundle, and the
     // restore leaves it: named, so nobody takes the rule for the bundle's.

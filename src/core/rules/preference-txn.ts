@@ -461,8 +461,9 @@ export function noRevisionRewind(incoming: number): WritePreferenceExpectation {
  *     them from anyone, else as `RuleHeld`;
  *   - a rule the owner retired stays retired (`RuleRetiredByOwner`),
  *     whatever the words, and so does a tombstoned one: neither its page nor
- *     a migrated record says who tombstoned it. Where the tombstoned rule
- *     is ahead of the record, the refusal is {@link noRevisionRewind}'s;
+ *     a migrated record says who tombstoned it. Where
+ *     {@link noRevisionRewind} refuses the record of a tombstoned rule from
+ *     anyone, the refusal is that one;
  *   - a rule the owner forgot stays forgotten ({@link noForgottenReturn}).
  *
  * A rule the brain does not hold, holds unconfirmed and not pinned, or

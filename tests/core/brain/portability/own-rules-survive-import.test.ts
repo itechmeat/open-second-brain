@@ -200,9 +200,15 @@ describe.each(["files", "store"] as const)("an import into a brain of %s", (kind
   test("keeps it also from a bundle whose revision is older", () => {
     brain(kind);
     confirm("human", { revision: 4 });
-    const result = restore(rowsOf().map((row) => ({ ...row, revision: 2 })));
-    expect(result.kept).toEqual(["pref-tea"]);
+    const rows = rowsOf();
+    const older = rows.map((row) => ({ ...row, revision: 2 }));
+    expect(restore(older)).toMatchObject({ kept: ["pref-tea"], keptAhead: ["pref-tea"] });
     expect(rule()).toMatchObject({ status: "confirmed", revision: 4 });
+
+    // Ahead of the bundle a trusted restore is no way out; at its revision it is.
+    expect(restore(older, true).failed.map((f) => f.reason)).toEqual(["revision_conflict"]);
+    expect(restore(rows)).toMatchObject({ kept: ["pref-tea"], keptAhead: [] });
+    expect(restore(rows, true).restored).toEqual(["pref-tea"]);
   });
 
   test.each(["confirmed", "quarantine"] as const)(
