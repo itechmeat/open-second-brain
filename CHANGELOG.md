@@ -61,6 +61,7 @@ This release repairs many ways in which an edit, a file or a setting could be lo
 
 **Pages and notes**
 
+- **Text you pipe into a command keeps its accented letters.** A long text could arrive with a letter such as "é" turned into two replacement marks, because the pipe hands it over in pieces and each piece was read by itself. This concerned every command that reads text from standard input, such as `o2b brain capture`, `o2b brain secret set` and `o2b brain standing-rules set --stdin`. Text that was stored damaged is not repaired.
 - **A page keeps the fields and the text the product does not write.** Fields, tags, comments and nested values a person added stay when a page is written again or one field of it is changed. A page that cannot be read or changed safely is left alone, and the command names it. A record made from a private decision or proposal is private too.
 - **Fewer edits of a view page can be lost.** An edit is kept when it was made in the earlier default view folder, at the moment the page is replaced, while the brain is frozen or while the store clock is damaged. It goes back to its page, or is laid beside it as a conflict copy, or, on a machine without the private part of the store, goes to a file on that machine that the render names once. Board files behave the same, and `o2b view accept` offers a large edit again when you make it again.
 - **A frozen vault no longer holds back the pages after an edited one.** The other pages are rendered, and `o2b view render` still ends with an error.
