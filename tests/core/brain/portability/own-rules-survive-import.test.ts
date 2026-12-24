@@ -42,6 +42,7 @@ const {
   parseRetired,
   parseRetiredMeta,
   readEditHistory,
+  readPrefAudit,
   storePreferenceMeta,
   writePreference,
 } = await openRules().groups("editHistory", "evidence", "preferences", "subjects");
@@ -534,12 +535,52 @@ describe("what the owner set since the backup and the bundle does not name", () 
     brain("store");
     confirm("agent");
     const rows = rowsOf();
-    append(ruleSet("human", { status: "tombstoned", superseded_by: "[[pref-coffee]]" }));
+    const end = {
+      superseded_by: "[[pref-coffee]]",
+      tombstone_reason: "superseded",
+      tombstoned_at: iso(Date.now()),
+    };
+    append(ruleSet("human", { status: "tombstoned", ...end }));
     expect(restore(rows, true).fieldsStanding).toEqual([]);
-    expect(fields().fields).toMatchObject({ status: "confirmed", superseded_by: null });
+    const none = Object.fromEntries(Object.keys(end).map((name) => [name, null]));
+    expect(fields().fields).toMatchObject({ status: "confirmed", ...none });
   });
 
-  test("the edit history does not say that a scope which stays was removed", () => {
+  test("clears what an earlier rejection left on a live rule, so a later pass gives its own reason", () => {
+    brain("store");
+    confirm("agent");
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2 }));
+    retire("human", "user-rejected", new Date(Date.now() - DAY));
+    // A whole live version that ends the retirement without clearing its fields.
+    append(
+      ruleSet("human", {
+        status: "confirmed",
+        principle: WORDS,
+        created_at: iso(Date.now() + 2000),
+        unconfirmed_until: iso(Date.now() + 2000),
+      }),
+    );
+    expect(rule()).toMatchObject({ status: "confirmed" });
+    restore(rows, true);
+    expect(fields().fields).toMatchObject({ retired_at: null, retired_reason: null });
+  });
+
+  test("writes no scope of its own where the bundle names none", () => {
+    brain("store");
+    confirm("agent", { scope: "drinks" });
+    const rows = rowsOf().map((row) => ({ ...row, revision: 2, scope: null }));
+    const before = recordsOfRule().length;
+    restore(rows, true);
+    const added = recordsOfRule().slice(before);
+    expect(added.length).toBeGreaterThan(0);
+    for (const { body } of added) expect(body["fields"]).not.toHaveProperty("scope");
+    expect(rule()).toMatchObject({
+      scope: "drinks",
+      content_hash: computeContentHash(WORDS, "drinks"),
+    });
+  });
+
+  test("the edit history and the audit do not say that a scope which stays was removed", () => {
     brain("store");
     confirm("agent");
     const rows = rowsOf().map((row) => ({ ...row, revision: 2, principle: "Prefer water" }));
@@ -548,6 +589,9 @@ describe("what the owner set since the backup and the bundle does not name", () 
     expect(rule()).toMatchObject({ scope: "drinks", principle: "Prefer water" });
     const changed = readEditHistory(env.vault, "tea").map((e) => e.field);
     expect(changed).toEqual(["principle"]);
+    expect(readPrefAudit(env.vault, "pref-tea").records.at(-1)!.hash_after).toBe(
+      computeContentHash("Prefer water", "drinks"),
+    );
   });
 
   test.each(["files", "store"] as const)(

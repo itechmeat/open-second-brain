@@ -62,7 +62,7 @@ An import with `--trusted-restore` SHALL make the status, the pin and the words 
 
 #### Scenario: An agent's rule the owner retired
 
-- **WHEN** the restored rule was recorded by an agent and retired by the owner
+- **WHEN** the restored rule was recorded by an agent, retired by the owner, and has the words of the bundle
 - **THEN** it is confirmed again, and the restore writes no words of it with the owner's authority
 - **AND** the words the rejection itself recorded as the owner's stay the owner's, as before
 
@@ -110,6 +110,11 @@ In a brain on the store, an import with `--trusted-restore` SHALL leave each fie
 
 - **WHEN** the owner closed a live rule with a successor and restores a bundle of a higher revision
 - **THEN** the link to the successor stays and is named
+
+#### Scenario: A rule the owner superseded
+
+- **WHEN** the owner superseded a rule, which tombstones it, and restores the earlier bundle
+- **THEN** the rule is confirmed, without the link, the time and the reason of its tombstone
 
 #### Scenario: A retired rule in files
 

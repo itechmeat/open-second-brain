@@ -144,7 +144,12 @@ import {
   type BrainCommitmentTier,
   isBrainMemoryLayer,
 } from "../brain/types.ts";
-import { BRAIN_TOMBSTONE_STATUS } from "../paths/index.ts";
+import {
+  BRAIN_TOMBSTONE_STATUS,
+  SUPERSEDED_BY_KEY,
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+} from "../paths/index.ts";
 import { readCommitmentTier, validateCommitmentTier } from "./commitment.ts";
 import { readMergedInto } from "../paths/index.ts";
 import type { PageLifecycle } from "../paths/index.ts";
@@ -765,6 +770,8 @@ function writeStorePreference(
     frontmatter,
     renderPreferenceBody(whole),
   );
+  // A scope that only stays is not written: its record keeps its place.
+  if (whole !== owned) delete written["scope"];
   const privacy = preferencePrivacy(vault, written, [callerInput(input, PREFERENCE_OPAQUE_FIELDS)]);
   if (live !== undefined && options.overwrite !== true) {
     // The records and the receipt of a keyed create are two writes. A
@@ -795,11 +802,14 @@ function writeStorePreference(
   // metadata never rides on a live preference, and a slug brought back
   // starts with no prose of its old life, as a fresh page would.
   const cleared = clearedFields(found, written, live === undefined);
-  if (options.overOwner === true && found !== undefined && !hasEnded(found)) {
-    // The owner's own stay, so a repeated write has nothing to clear.
-    const owners = ownersRecords(found);
-    for (const name of Object.keys(cleared))
-      if (owners.has(found.state.fieldWinners[name] ?? "")) delete cleared[name];
+  if (options.overOwner === true && found !== undefined) {
+    if (hasEnded(found)) {
+      for (const name of TOMBSTONE_FIELDS)
+        if ((found.state.fields[name] ?? null) !== null) cleared[name] = null;
+    } else if (ownersRecords(found).has(found.state.fieldWinners[SUPERSEDED_BY_KEY] ?? "")) {
+      // The successor the owner gave a live rule stays.
+      delete cleared[SUPERSEDED_BY_KEY];
+    }
   }
   const named = options.overOwner === true ? namedFields(input, id) : null;
   const beyond = (): Pick<WritePreferenceResult, "fieldsBeyond"> =>
@@ -904,9 +914,26 @@ function fieldsBeyond(
     .toSorted();
 }
 
-/** Whether the rule was retired or tombstoned (superseded), so a write brings it back. */
-function hasEnded(entry: StorePreference): boolean {
-  return isRetiredEntry(entry) || entry.state.fields["status"] === BRAIN_TOMBSTONE_STATUS;
+/** The fields a tombstone writes beside the status and the successor. */
+const TOMBSTONE_FIELDS: ReadonlyArray<string> = Object.freeze([
+  TOMBSTONED_AT_KEY,
+  TOMBSTONE_REASON_KEY,
+]);
+
+/** The fields that say how a rule ended. */
+const END_FIELDS: ReadonlySet<string> = new Set([...RETIRE_ONLY_FIELDS, ...TOMBSTONE_FIELDS]);
+
+/**
+ * Whether the rule was retired or tombstoned, or still holds the fields of
+ * such an end: a write that brings it back clears them. A successor alone is
+ * no end, a live rule can have one (`lifecycle/temporal-replace.ts`).
+ */
+function hasEnded({ state: { fields } }: StorePreference): boolean {
+  return (
+    fields["status"] === "retired" ||
+    fields["status"] === BRAIN_TOMBSTONE_STATUS ||
+    [...END_FIELDS].some((name) => name !== SUPERSEDED_BY_KEY && (fields[name] ?? null) !== null)
+  );
 }
 
 /** The ids of the records of the owner among those of `found`. */
@@ -920,7 +947,8 @@ function ownersRecords({ state }: StorePreference): ReadonlySet<string> {
  * `input` with the scope that stands beside it, where it names none: the
  * scope of a live rule, or the one a record of the owner holds on a retired
  * rule. The content hash and the scope tags are made of the scope, so they
- * have to be those of the rule as it reads afterwards.
+ * have to be those of the rule as it reads afterwards. For what is made of
+ * the scope only: the store keeps the record that holds it.
  */
 export function withStandingScope(
   input: WritePreferenceInput,
@@ -961,7 +989,7 @@ function ownersFields(
   const ended = hasEnded(found);
   const out: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(fields)) {
-    if (!named.has(name) && !(ended && RETIRE_ONLY_FIELDS.includes(name))) continue;
+    if (!named.has(name) && !(ended && END_FIELDS.has(name))) continue;
     if (!owners.has(fieldWinners[name] ?? "")) continue;
     if (canonicalJson(held[name] ?? null) !== canonicalJson(value ?? null)) out[name] = value;
   }
