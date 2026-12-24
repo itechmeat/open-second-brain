@@ -352,6 +352,44 @@ test("in files, the last of several retirements decides whether the owner reject
   expect(restore(rows).restored).toEqual(["pref-tea"]);
 });
 
+test("in files, the numbered page of a rule's second retirement is not one of the rule with that number", () => {
+  brain("files");
+  confirm("human");
+  const rows = rowsOf().map((row) => ({ ...row, id: "pref-tea-2" }));
+  retire("agent", "stale-no-evidence", new Date(Date.now() - 3 * DAY));
+  confirm("human");
+  moveToRetired(env.vault, preferencePath(env.vault, "tea"), "user-rejected", {
+    now: new Date(),
+    retired_by: "[[log]]",
+    keepRetired: true,
+  });
+  expect(readFileSync(retiredPath(env.vault, "tea-2"), "utf8")).toContain("pref-tea");
+
+  expect(restore(rows).restored).toEqual(["pref-tea-2"]);
+  expect(restore(rows.map((row) => ({ ...row, id: "pref-tea" }))).failed).toMatchObject([
+    { id: "pref-tea", reason: "rule_retired_by_owner" },
+  ]);
+});
+
+test.each(["tea-1", "tea-02"])(
+  "in files, a rejected rule %s stays so on a page that names only the shorter id",
+  (slug) => {
+    brain("files");
+    confirm("human", { slug });
+    const rows = rowsOf();
+    moveToRetired(env.vault, preferencePath(env.vault, slug), "user-rejected", {
+      now: new Date(),
+      retired_by: "[[log]]",
+    });
+    // A page older than the alias of its own rule, with one the owner gave.
+    const page = retiredPath(env.vault, slug);
+    const text = readFileSync(page, "utf8");
+    expect(text).toContain(`pref-${slug}`);
+    writeFileSync(page, text.replaceAll(`pref-${slug}`, "pref-tea"));
+    expect(restore(rows).failed.map((f) => f.reason)).toEqual(["rule_retired_by_owner"]);
+  },
+);
+
 describe("in the store, a trusted restore of a rule an agent recorded", () => {
   /** The rule `authority` recorded, exported, and then as `after` leaves it. */
   function restored(authority: Authority, after: () => void = () => {}) {
@@ -630,8 +668,9 @@ describe("what the owner set since the backup and the bundle does not name", () 
     "writes no scope of its own on a %s rule where the bundle names none",
     (state) => {
       brain("store");
-      confirm("agent");
-      append(ruleSet("human", { scope: "drinks" }));
+      // An agent's own scope stands on a live rule, only the owner's on a rejected one.
+      confirm("agent", state === "live" ? { scope: "drinks" } : {});
+      if (state === "rejected") append(ruleSet("human", { scope: "drinks" }));
       const rows = rowsOf().map((row) => ({ ...row, revision: 2, scope: null }));
       if (state === "rejected") retire("human", "user-rejected");
       const before = new Set(recordsOfRule().map((r) => r.id));
@@ -738,10 +777,10 @@ describe("in the store, a rule the owner forgot", () => {
     expect(rule()).toMatchObject({ status: "confirmed", principle: WORDS });
   });
 
-  test("stays forgotten under an id with a space around it", () => {
+  test.each(["pref-tea ", "pref- tea"])("stays forgotten under the id '%s'", (id) => {
     brain("store");
     confirm("human");
-    const rows = rowsOf().map((row) => ({ ...row, id: `${row["id"]} ` }));
+    const rows = rowsOf().map((row) => ({ ...row, id }));
     forget("human");
     const result = restore(rows, false);
     expect(result.restored).toEqual([]);
