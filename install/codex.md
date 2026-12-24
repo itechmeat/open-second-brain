@@ -100,8 +100,8 @@ multi-device vault also per device - the same derivation the `grok` and
 session-start hook looks for what became of Codex's staged writes under
 that name, so servers registered by hand need the same one. A write the
 `o2b` command stages lies under your configured `agent_name`, also when
-Codex runs the command: a start of Claude Code reports it, one of Codex
-does not.
+Codex runs the command: a start of Claude Code reports it, and one of
+Codex only when that name is already Codex's own (`codex-<host>-agent`).
 
 ## ChatGPT desktop
 
