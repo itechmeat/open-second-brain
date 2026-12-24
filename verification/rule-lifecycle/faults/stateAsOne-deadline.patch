@@ -1,0 +1,11 @@
+--- a/src/core/store/fold-preferences.ts
++++ b/src/core/store/fold-preferences.ts
+@@ -379,7 +379,7 @@
+         typeof offer.fields["unconfirmed_until"] === "string",
+     );
+     const held = offers.findIndex((offer) => offer.record.id === winners["unconfirmed_until"]);
+-    if (trial > held && held < beganTrial(offers, state.rank)) {
++    if (trial > held) {
+       take("unconfirmed_until", offers[trial]!);
+     }
+   }

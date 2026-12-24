@@ -37,6 +37,8 @@ named it is the final path the relocation gives, never an intermediate path.
 | Content and creation records (`set`, `create`) | `writePreference` and `writeStorePreference`, the preference store record builder | Existence, words, principle, subject and winning records; a create over a retired rule starts a new life |
 | Evidence records | `apply-evidence` through the door, appending a `preference-evidence` record | Counters and the evidence records of the dropped and kept rules |
 | Owner records (`owner`, `owner-reject`, `owner-write`) | `moveToRetired` at human authority for the owner's reject; `writePreference` at human for words; a classification at human through the subject writer; the owner's later write through the writer at human | Owner status, words and subject values and winning record identities |
+| Owner's return and deadline (`owner-return`, `owner-deadline`) | One `writePreference` at human over the rejected rule, and one at human over the rule on trial with its deadline | Status, retire reason and deadline, and the record the status and the deadline are read from |
+| A trial and its end (`trial`, `pass-late`) | `writePreference` at agent authority with the status `unconfirmed` and its deadline, a refresh writing the same rule again; `moveToRetired` with the expiry reason at agent authority | As above |
 | Pass retirement (`retire`) | `moveToRetired` with the stale or expiry reason at agent or model authority | Rule retired with its reason and fields retained |
 | Merge, merge records and merge attempts | `mergePreferences`, including its presence check, the copied-record skip by `merged_from`, the evidence copy and the retirement through `moveToRetired` | Copy counts per `merged_from` and writing device, completion flags, merge result, dropped status |
 | Supersede, tombstone and chain walk | `supersede` from the tombstone writer and the declaring module's `resolveChainTip` | Rules, superseded-by links and the walk result `(tip, steps, cycle, resolvedAll)` |
@@ -46,7 +48,14 @@ named it is the final path the relocation gives, never an intermediate path.
 
 ## Fold and observations
 
-Each field register resolves by authority then clock; the existence register
+Each field register resolves by authority then clock. `readState` of the row
+`stateAsOne` stands for the function of the same name in
+`src/core/store/fold-preferences.ts`, which reads the state over the registers;
+in the traces of the other rows both read the same. One delivered record of
+kind `owner-return` or `owner-deadline` is the pair of store records one call
+writes, the owner's fields at human and the status at agent authority. The
+deadline is compared only while the rule is on trial and the reason only while
+it is retired. The existence register
 chooses between content and removal records and ignores state records, and a
 state record proposes no existence or words and offers its status at its own
 authority, so the record it comes from, written later at the same authority,

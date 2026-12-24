@@ -36,6 +36,9 @@
  *  - a removal (a rule forgotten in `private` that `shared` still shows,
  *    also when a rule only `private` holds reuses its id since): a repair
  *    writes no tombstone, so it is listed as the owner's work;
+ *  - a state a stronger record in `shared` holds: a copy there already and
+ *    still not read is not written again, and the rule is listed as the
+ *    owner's work;
  *  - anything of a rule that exists only in `private`, or of a rule whose
  *    fields reserve it as private (`visibility: private` and its kin);
  *  - a value that is no status word or time (`ruleStateFields`): the rule
@@ -61,7 +64,7 @@ import {
   PREFERENCE_REMOVE_KIND,
   PREFERENCE_SET_KIND,
 } from "../../store/constants.ts";
-import type { StoreRecord } from "../../store-engine/index.ts";
+import { canonicalBodyText, type StoreRecord } from "../../store-engine/index.ts";
 import {
   foldPreferences,
   PREFERENCE_STATE_FIELDS,
@@ -90,8 +93,24 @@ const OWNER_CHANGED =
   "you changed this rule's state yourself and the change sits in private: no product record carries your authority";
 const UNCOPIED =
   "this rule's state in private holds a value a repair does not copy: change the rule's state again to write it where the pages read";
+const OUTRANKED =
+  "a stronger record where the pages read holds this rule's state: change the rule's state again to write it there";
 const FORGOTTEN =
   "this rule was forgotten in private and the pages still show it: a repair never forgets anything";
+
+/** The state fields a retirement of the owner's holds against every weaker record. */
+const RETIREMENT = new Set<string>(["status", "retired_at"]);
+
+/** Whether `record` is the state copy `body` would write: of the same record, with the same fields. */
+function isSameCopy(record: StoreRecord, body: Readonly<Record<string, unknown>>): boolean {
+  const what = ({ authority, moved, fields }: Readonly<Record<string, unknown>>): string =>
+    canonicalBodyText({
+      authority: authority ?? null,
+      moved: moved ?? null,
+      fields: fields ?? null,
+    });
+  return what(record.body) === what(body);
+}
 
 /** The records the pages fold: `shared`, without a rule version that carries a `<private>` region. */
 function pageRecords(
@@ -115,6 +134,13 @@ function forgottenInPrivate(state: PreferenceState, privateIds: ReadonlySet<stri
   if (last < 0) return false;
   const after = state.history.slice(last + 1).filter((r) => r.kind === PREFERENCE_REMOVE_KIND);
   return after.some((r) => privateIds.has(r.id)) && !after.some((r) => !privateIds.has(r.id));
+}
+
+/** Whether the owner's own record retired the rule `state` folds. */
+function ownerRetired(state: PreferenceState): boolean {
+  if (state.fields["status"] !== "retired") return false;
+  const winner = state.history.find((r) => r.id === state.fieldWinners["status"]);
+  return winner !== undefined && preferenceRecordAuthority(winner) === "human";
 }
 
 /** Violations in target order. */
@@ -195,9 +221,25 @@ export const ruleStatesFollowRulesRule: RepairRule = {
           typeof fields === "object" && fields !== null
             ? ruleStateFields(fields as Record<string, unknown>)
             : null;
+        // The owner's own retirement in `shared` ends only with a record of
+        // the owner's, which no copy can be: it would be written and change
+        // nothing, on every pass again.
+        if (names.some((name) => RETIREMENT.has(name)) && ownerRetired(page)) {
+          ownerWhy ??= OWNER_CHANGED;
+          continue;
+        }
         const copied: Record<string, unknown> = {};
         for (const name of names)
           if (carried !== null && name in carried) copied[name] = carried[name];
+        // A deadline or a retirement time is read from the record that
+        // decided the status (`fold-preferences.ts`), so it goes with it.
+        if (
+          carried !== null &&
+          Object.keys(copied).length > 0 &&
+          carried["status"] === all.fields["status"]
+        ) {
+          copied["status"] = carried["status"];
+        }
         const body =
           winner === undefined || authority === null || Object.keys(copied).length === 0
             ? null
@@ -214,6 +256,12 @@ export const ruleStatesFollowRulesRule: RepairRule = {
         // a region) is left to the owner, never dropped without a word.
         if (body === null || valueCarriesPrivateRegion(body)) {
           ownerWhy ??= UNCOPIED;
+          continue;
+        }
+        // `shared` holds this very copy and still reads the state otherwise:
+        // the same copy again would change nothing, on every pass.
+        if (page.history.some((r) => isSameCopy(r, body))) {
+          ownerWhy ??= OUTRANKED;
           continue;
         }
         bodies.push(body);

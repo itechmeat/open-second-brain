@@ -25,6 +25,7 @@ export const OWNER_COMMANDS: ReadonlyArray<ReadonlyArray<string>> = [
   ["o2b", "brain", "settings", "unset", "brain.pulse.project_names"],
   ["o2b", "brain", "settings", "set", "repairs.off"],
   ["o2b", "brain", "settings", "set", "rules.strike_limit"],
+  ["o2b", "brain", "bank-import", "--trusted-restore"],
 ];
 
 /** One word written another way: what stands before the command, and the word. */

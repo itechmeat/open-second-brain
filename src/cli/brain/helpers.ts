@@ -870,6 +870,8 @@ export async function packInstallOperations(): Promise<PackInstallPolicy> {
     ...(await packReadOperations()),
     BrainCollisionError: rules.BrainCollisionError,
     noRevisionRewind: rules.noRevisionRewind,
+    noForgottenReturn: rules.noForgottenReturn,
+    noUntrustedReplace: rules.noUntrustedReplace,
     writePreferenceTxn: rules.writePreferenceTxn,
     ...(await viewGuardOperations()),
   };

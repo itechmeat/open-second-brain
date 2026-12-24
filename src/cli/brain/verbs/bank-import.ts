@@ -23,12 +23,16 @@ const MODES: ReadonlyArray<GraphImportMode> = ["skip", "overwrite", "merge"];
  * sources dashboard stay carried-not-restored. An unsupported bundle
  * schema fails loudly.
  *
- * Preference rows are restored UNTRUSTED by default: every row the bundle
- * carries lands `unconfirmed`, unpinned, at low confidence, on a fresh
- * trial window dated from the restore (one already `unconfirmed` too),
- * because the file argument is not a vouching for its contents. Pass
- * `--trusted-restore` to restore the carried state verbatim - the
- * round-trip of a backup the operator vouches for.
+ * Preference rows are restored UNTRUSTED by default, because the file
+ * argument is not a vouching for its contents: a row lands `unconfirmed`,
+ * unpinned, at low confidence, on a fresh trial window dated from the
+ * restore (one already `unconfirmed` too). A rule the brain holds as
+ * `confirmed` or `quarantine`, or pinned, stays as it is: named as kept
+ * when the words are the same, as failed when they are not; so does a rule
+ * the owner retired, named as failed. Pass `--trusted-restore` to restore
+ * the carried state verbatim over all of them - the round-trip of a backup
+ * the operator vouches for. A rule the owner forgot stays forgotten either
+ * way.
  */
 export async function cmdBrainBankImport(argv: string[]): Promise<number> {
   const { flags, positional } = parse(argv, {
@@ -104,7 +108,8 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     const lines = [
       `graph: created ${g.created.length}, overwritten ${g.overwritten.length}, ` +
         `merged ${g.merged.length}, skipped ${g.skipped.length}, rejected ${g.rejected.length}`,
-      `preferences: restored ${p.restored.length} of ${p.carried}, failed ${p.failed.length}` +
+      `preferences: restored ${p.restored.length} of ${p.carried}` +
+        `${p.kept.length > 0 ? `, kept ${p.kept.length}` : ""}, failed ${p.failed.length}` +
         `${p.fieldsNotRestored.length > 0 ? `, not restored: ${p.fieldsNotRestored.join(", ")}` : ""}` +
         `${p.demotedToUnconfirmed.length > 0 ? `, demoted to unconfirmed: ${p.demotedToUnconfirmed.length}` : ""}`,
       `carried (not restored): ${result.pagesCarried} page contracts, ` +
@@ -115,6 +120,18 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     }
     for (const failure of p.failed) {
       lines.push(`  ${failure.id ?? `#${failure.index}`}: ${failure.reason} (${failure.detail})`);
+    }
+    for (const id of p.kept) {
+      lines.push(
+        `  ${id}: kept as this brain holds it, nothing written; use --trusted-restore to take the carried state`,
+      );
+    }
+    // A field set here since the backup is no part of the bundle, and the
+    // restore leaves it: named, so nobody takes the rule for the bundle's.
+    for (const held of p.fieldsStanding) {
+      lines.push(
+        `  ${held.id}: the bundle has no value for these, so they stay as this brain holds them: ${held.fields.join(", ")}`,
+      );
     }
     // A value the bundle did not carry is reported as derived, never folded
     // into the restored count as if the backup had contained it.
@@ -155,7 +172,8 @@ export async function cmdBrainBankImport(argv: string[]): Promise<number> {
     process.stdout.write(lines.join("\n") + "\n");
   }
   // A refused preference is a partial import, not a clean one: the caller
-  // asked for the bundle's rules and did not get all of them. A row restored
+  // asked for the bundle's rules and did not get all of them. A kept rule is
+  // one this brain already has, so it does not gate the code. A row restored
   // on a DERIVED value did land, so it does not gate the code - it is
   // reported above instead, as is a topic-key collision the import created:
   // both are states an operator must see, neither is a rule left on the
