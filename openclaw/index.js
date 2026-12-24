@@ -11262,7 +11262,10 @@ var init_store_only = __esm(() => {
   init_platform_dirs2();
   init_fs();
   init_local_lock();
+  init_digest_streams();
+  init_shard_list();
   init_store_inspect();
+  init_store_engine();
   init_store_paths();
   StoreOnlyUndeterminedError = class StoreOnlyUndeterminedError extends VaultUnexaminableError {
     constructor(vault, cause) {

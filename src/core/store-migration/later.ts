@@ -38,6 +38,8 @@ export interface CutWait {
    * second one now would import the whole vault again (`journal-scope.ts`).
    */
   readonly marker?: boolean;
+  /** Set with `marker` when the vault has no `Brain/`: `o2b init --vault` connects this machine. */
+  readonly noTree?: boolean;
   /** Per device whose record's cut is not held in full, how many of its entries are missing. */
   readonly missingByDevice?: ReadonlyMap<string, number>;
 }

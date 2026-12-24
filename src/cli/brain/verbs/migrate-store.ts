@@ -42,6 +42,7 @@ import {
   type SurfaceReport,
   type SyncCopyReport,
 } from "../../../core/store-migration/index.ts";
+import { BRAIN_ROOT_REL } from "../../../core/fs/index.ts";
 import { openRules } from "../../../core/rules/index.ts";
 import { openTopics } from "../../../core/topics/index.ts";
 import { openView } from "../../../core/view/index.ts";
@@ -251,8 +252,12 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
         [
           `Device ${outcome.device} waits for the vault identity marker the first migration ` +
             `(${wait.firstMachines.join(", ")}) gave this vault; nothing was written.`,
-          "Run the migration again once sync delivers it. If this vault is not the one those " +
-            "devices migrated, give it its own marker with `o2b brain init` first.",
+          "Run the migration again once sync delivers it. " +
+            (wait.noTree === true
+              ? `This vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, connect ` +
+                "this machine with `o2b init --vault` instead."
+              : "If this vault is not the one those devices migrated, give it its own marker " +
+                "with `o2b brain init` first."),
         ].join("\n") + "\n"
       );
     }
@@ -269,7 +274,10 @@ export function renderOutcome(outcome: MigrateStoreOutcome): string {
     return lines.join("\n") + "\n";
   }
   const lines = [
-    `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
+    outcome.connected === true
+      ? `Device ${outcome.device} now uses the brain store; the vault has no ${BRAIN_ROOT_REL}/ folder, so ` +
+        "there was nothing to migrate."
+      : `Device ${outcome.device} already switched to the brain store; imported late legacy writes.`,
     `imported: ${outcome.imported} item(s) in ${outcome.passes} pass(es)`,
     `devices still on the legacy layout: ${
       outcome.pending_evidence

@@ -41,6 +41,7 @@ import { checkVaultWriteable } from "../doctor.ts";
 import { NEXT_COMMAND_KEY, nextCommandField, type NextCommandField } from "../answers/next-step.ts";
 import { BRAIN_ROOT_REL } from "../fs/index.ts";
 import { brainConfigUnreadableReport } from "./policy/config-exports.ts";
+import { brainConfigPath } from "./paths.ts";
 import { vaultMarkerAbsentNotice } from "./vault-identity.ts";
 import {
   AUTO_MIGRATION_LOCK_JUDGE,
@@ -54,7 +55,7 @@ import {
   printable,
   reportableText,
 } from "../store-migration/auto-state.ts";
-import { isStoreOnly } from "../store/store-only.ts";
+import { describeStoreSetAside, isStoreOnly, storeSetAside } from "../store/store-only.ts";
 import { peekAutoRemovalNotice } from "../store-migration/auto-removal-notice.ts";
 import { refusalReason } from "../store-migration/auto-report.ts";
 import { gatherGate, stoppedGateOf } from "../store-migration/gate-state.ts";
@@ -231,7 +232,13 @@ function collectRuntimeNoticesJudged(
     if (pathPresent(vault, join(vault, BRAIN_ROOT_REL))) {
       const absent = vaultMarkerAbsentNotice(vault);
       if (absent !== null) {
-        notices.push(notice("vault_marker_absent", "warning", `${absent.detail} (${absent.path})`));
+        // A folder without settings beside a store with records: `o2b brain
+        // init` would only fill it, and the migration writes the marker too.
+        const aside = existsSync(brainConfigPath(vault))
+          ? null
+          : storeSetAside({ vault, configPath });
+        const detail = aside === null ? absent.detail : describeStoreSetAside(aside);
+        notices.push(notice("vault_marker_absent", "warning", `${detail} (${absent.path})`));
       }
     }
   } catch {

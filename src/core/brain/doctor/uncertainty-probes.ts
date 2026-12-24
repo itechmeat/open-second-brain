@@ -17,8 +17,9 @@ import type { DegradationNotice } from "../../integrity/index.ts";
 import { listVaultPages } from "../../vault.ts";
 import { verifyLineageLedger } from "../../audit/lineage/verify.ts";
 import { syncConflictOriginalName } from "../ledger-shards.ts";
-import { brainDirs } from "../paths.ts";
+import { brainConfigPath, brainDirs } from "../paths.ts";
 import { scanStaleLocks } from "../sync-lockfile.ts";
+import { storeSetAside } from "../../store/store-only.ts";
 import { vaultMarkerAbsentNotice } from "../vault-identity.ts";
 import type { DoctorCheck } from "./check.ts";
 import { pushUncertain } from "../../integrity/index.ts";
@@ -111,9 +112,14 @@ export const lineageLedgerProbe: DoctorCheck = {
  */
 export const vaultMarkerProbe: DoctorCheck = {
   failSoft: true,
-  run({ vault }, { uncertain }) {
+  run({ vault, configPath }, { uncertain }) {
     const notice = vaultMarkerAbsentNotice(vault);
     if (notice === null) return;
+    // A folder without settings beside a store has its own finding, whose
+    // command writes the marker too (`config-checks.ts`).
+    if (!existsSync(brainConfigPath(vault)) && storeSetAside({ vault, configPath }) !== null) {
+      return;
+    }
     pushUncertain(uncertain, {
       code: notice.code,
       ...(notice.path !== undefined ? { path: notice.path } : {}),

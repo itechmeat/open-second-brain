@@ -41,7 +41,12 @@ import { join } from "node:path";
 
 import type { AutoMigrationReport, CohortStatus } from "../../store-migration/index.ts";
 import type { StoreHandle } from "../../store/store-open.ts";
-import { deviceSwitchedHere } from "../../store/store-only.ts";
+import {
+  describeStoreSetAside,
+  deviceSwitchedHere,
+  storeSetAside,
+} from "../../store/store-only.ts";
+import { STORE_SET_ASIDE_CODE } from "../../paths/index.ts";
 import { withholdsPrivate } from "./store-check.ts";
 import { readVaultIdentity } from "../vault-identity.ts";
 
@@ -50,7 +55,7 @@ import {
   migrationAvailability,
 } from "../../store/migration-availability.ts";
 import { BRAIN_ROOT_REL } from "../../fs/index.ts";
-import { BRAIN_CONFIG_FILE, BRAIN_INDEX_REL, DERIVED_STORE_DIR } from "../path-constants.ts";
+import { BRAIN_CONFIG_FILE, DERIVED_STORE_DIR } from "../path-constants.ts";
 import type {
   DoctorCheck,
   DoctorCheckContext,
@@ -550,7 +555,26 @@ export const migrationCheck: DoctorCheck = {
       });
       return;
     }
-    if (!m.available) return;
+    if (!m.available) {
+      // A tree of only what a bootstrap writes: nothing to migrate, but it
+      // keeps this machine off the records of a store beside it. Without its
+      // settings file the settings check has said so.
+      const aside =
+        m.legacyTreePresent &&
+        !m.legacyDataPresent &&
+        pathPresent(ctx.vault, join(brain, BRAIN_CONFIG_FILE))
+          ? storeSetAside({ vault: ctx.vault, configPath: ctx.configPath })
+          : null;
+      if (aside !== null) {
+        out.issues.push({
+          severity: "warning",
+          code: STORE_SET_ASIDE_CODE,
+          path: aside,
+          message: describeStoreSetAside(aside),
+        });
+      }
+      return;
+    }
     const steps = m.nextCommands.map((command) => `\`${command}\``).join(", then ");
     if (m.switched) {
       if (
@@ -589,16 +613,6 @@ export const migrationCheck: DoctorCheck = {
     const lead =
       "this machine still keeps its brain in the legacy Brain/ tree of the vault and has " +
       "not switched to the brain store, so a migration is available.";
-    // A store beside a tree without its settings file: the file may still be
-    // arriving by sync, so no start migrates the tree (`ensureVaultCurrent`),
-    // or the folder is what `o2b index` made in earlier releases, which turned
-    // the machine to file memory with its records left in the store.
-    const storeWithoutSettings =
-      m.storeExists === true && !pathPresent(ctx.vault, join(brain, BRAIN_CONFIG_FILE));
-    const wayBack =
-      " If this machine kept its memory in the store before, those records are still there: in " +
-      `earlier releases \`o2b index\` made the ${BRAIN_ROOT_REL}/ folder for ${BRAIN_INDEX_REL}. ` +
-      `\`${MIGRATE_STORE_COMMAND}\` makes this machine use the store again.`;
     let tail: string;
     if (
       auto.state === ctx.policy.AUTO_MIGRATION_STATE.running ||
@@ -610,10 +624,10 @@ export const migrationCheck: DoctorCheck = {
         " This machine was rolled back to the legacy layout, and the automatic migration " +
         `does not redo a rollback. Run ${steps} to see what it would move, then run the ` +
         "migration itself when you want the brain store again.";
-    } else if (auto.automatic && storeWithoutSettings) {
+    } else if (auto.settingsMissing) {
       tail =
         ` No start migrates it on its own while ${BRAIN_ROOT_REL}/${BRAIN_CONFIG_FILE} is ` +
-        `missing. Run ${steps} to see what it would move.${wayBack}`;
+        `missing. Run ${steps} to see what it would move.`;
     } else if (auto.automatic) {
       tail =
         (auto.waitsFor !== null ? ` The migration waits for ${auto.waitsFor}.` : "") +
@@ -625,8 +639,7 @@ export const migrationCheck: DoctorCheck = {
         ` Run ${steps} to see what it would move; nothing moves until you run the migration ` +
         "itself (the automatic migration is off on this machine" +
         (auto.settingProblem !== null ? `: ${auto.settingProblem}` : "") +
-        ")." +
-        (storeWithoutSettings ? wayBack : "");
+        ").";
     }
     // Reported, never counted: an available migration is advice, so it
     // neither fails `--strict` nor moves the trust verdict on its own.

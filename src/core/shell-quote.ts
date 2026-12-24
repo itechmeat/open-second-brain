@@ -95,3 +95,10 @@ export function windowsShellWords(value: string): {
   if (!/[$`%!\u201C-\u201E]/u.test(value)) return { cmd, powershell: cmdWord(value) };
   return { cmd, powershell: "'" + value.replace(/['\u2018-\u201B]/gu, "$&$&") + "'" };
 }
+
+/** The command that connects this machine to the brain store of `vault`, as printed for an operator. */
+export function connectStoreCommand(vault: string): string {
+  const word =
+    process.platform === "win32" ? windowsShellWords(vault).powershell : shellWord(vault);
+  return `o2b init --vault ${word}`;
+}

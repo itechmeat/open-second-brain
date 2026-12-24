@@ -8,6 +8,8 @@
  *    switch also brings its operator settings, and is bound to the store
  *    once nothing of it was left behind. A rollback that began and did not
  *    clear the switch ends here, as the migration ends one.
+ *    A vault with no `Brain/` folder has nothing to migrate: this machine
+ *    is switched without a run and takes this way too (`connected`).
  *  - `first` / `later`: the migration (`migrate.ts`); a later machine
  *    first waits for the first machine's cut.
  *  - `waiting`: a later machine whose store does not hold that cut yet.
@@ -31,6 +33,7 @@ import {
   MigrationSwitchedError,
   MigrationWaitingError,
   runMigration,
+  switchWithoutTree,
   type MigrationOptions,
   type MigrationResult,
 } from "./migrate.ts";
@@ -90,6 +93,8 @@ export type MigrateStoreOutcome =
       readonly mode: "transition";
       readonly ok: boolean;
       readonly device: string;
+      /** This run switched the machine: the vault had no `Brain/` to migrate. */
+      readonly connected?: true;
     } & TransitionResult &
       TransitionSettings)
   | {
@@ -104,14 +109,20 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
   const host = requireMigrationHost(options.host);
   requireMigrationSite(options.at, "the store migration");
   const store = openMigrationStore(vault, options.at);
-  if (deviceSwitchedHere(store, store.device)) {
+  const agent = options.agent ?? options.at.agent();
+  // A vault with no `Brain/` has nothing to migrate: this machine is only
+  // connected to the store, and the transition below reports the rest.
+  const connected =
+    options.automatic !== true &&
+    !deviceSwitchedHere(store, store.device) &&
+    switchWithoutTree(vault, options, store, agent, host);
+  if (connected || deviceSwitchedHere(store, store.device)) {
     // The transition below is the operator's: the automatic worker that
     // finds the device switched under it (another vault's migration ran
     // first) does nothing here. A switched machine's own leftovers are the
     // worker's switched branch, and new legacy records of machines still on
     // the legacy layout are the automatic transition import's.
     if (options.automatic === true) throw new MigrationSwitchedError(store.device);
-    const agent = options.agent ?? options.at.agent();
     // A run killed after its switch record still has to bind the vault it
     // migrated, claim the view writer and open the gate. Another vault
     // configured since is not bound by it: it takes the checks below.
@@ -188,6 +199,7 @@ export function migrateStore(vault: string, options: MigrationOptions): MigrateS
       mode: "transition",
       ok: complete && !permissionsConflict,
       device: store.device,
+      ...(connected ? { connected } : {}),
       ...result,
       legacy_devices: cohort.pending.map((d) => d.device),
       pending_evidence: cohort.pending,

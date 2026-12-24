@@ -69,10 +69,18 @@ const report = () => autoMigrationReport({ at: migrationSite(), vault: bench.vau
 
 describe("autoMigrationReport", () => {
   test("pending: the next start runs it", () => {
+    bench.fx.write("Brain/_brain.yaml", "schema_version: 1\nprimary_agent: claude\n");
     const r = report();
     expect(r.state).toBe(AUTO_MIGRATION_STATE.pending);
     expect(r.automatic).toBe(true);
     expect(r.nextStart).toContain("runs the migration");
+  });
+
+  test("pending without Brain/_brain.yaml: no start works on the vault, so none is promised", () => {
+    const r = report();
+    expect(r.state).toBe(AUTO_MIGRATION_STATE.pending);
+    expect(r.automatic).toBe(false);
+    expect(r.nextStart).toContain("Brain/_brain.yaml is missing");
   });
 
   test("pending with the opt-out: offered, never run", () => {

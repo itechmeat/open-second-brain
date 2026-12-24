@@ -51,6 +51,10 @@ import {
 } from "./auto-state.ts";
 import type { GatherPlace, MigrationSite, StatePlace } from "./place.ts";
 import { requireMembers } from "../paths/index.ts";
+import { existsSync } from "node:fs";
+import { BRAIN_CONFIG_FILE } from "../brain/path-constants.ts";
+import { brainConfigPath } from "../brain/paths.ts";
+import { BRAIN_ROOT_REL } from "../fs/index.ts";
 
 /** The doctor, the status block and the upgrade plan can afford the exact check. */
 const EXACT = { judge: AUTO_MIGRATION_LOCK_JUDGE.exact };
@@ -109,6 +113,11 @@ export interface AutoMigrationReport {
    * null: the one text status and the doctor both show.
    */
   readonly waitsFor: string | null;
+  /**
+   * The vault has no `Brain/_brain.yaml`: no start works on such a vault
+   * (`ensureVaultCurrent`), so none runs, retries or finishes the migration.
+   */
+  readonly settingsMissing: boolean;
 }
 
 /** What a report reads this machine with. */
@@ -140,6 +149,7 @@ function report(
     progress: null,
     settingProblem: null,
     waitsFor: null,
+    settingsMissing: false,
     ...fields,
   });
 }
@@ -216,7 +226,7 @@ export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigr
     ...(source.availability !== undefined ? { availability: source.availability } : {}),
   });
   const availability = g.context.availability!;
-  return reportOf(g.decision, {
+  const answer = reportOf(g.decision, {
     dirs: at.dirs,
     now,
     switched: g.state.switched,
@@ -242,6 +252,25 @@ export function autoMigrationReport(source: AutoMigrationReportSource): AutoMigr
         : g.state.rollback,
     progress: runProgress(g.context.own, at),
     upgradeLock: upgradeLockText(source.vault, at, now),
+  });
+  return g.state.switched || existsSync(brainConfigPath(source.vault))
+    ? answer
+    : withoutSettingsFile(answer);
+}
+
+/** `r` for an unswitched machine whose vault has no settings file. */
+function withoutSettingsFile(r: AutoMigrationReport): AutoMigrationReport {
+  if (!r.automatic || r.state === AUTO_MIGRATION_STATE.running) return r;
+  const missing = `${BRAIN_ROOT_REL}/${BRAIN_CONFIG_FILE} is missing`;
+  return Object.freeze({
+    ...r,
+    automatic: false,
+    settingsMissing: true,
+    // The other states word what the next start does in their message.
+    ...(r.state === AUTO_MIGRATION_STATE.pending
+      ? {}
+      : { message: `${r.message}; no start does any of it while ${missing}` }),
+    nextStart: `nothing: ${missing}, and no start works on a vault without it; run the migration by hand`,
   });
 }
 

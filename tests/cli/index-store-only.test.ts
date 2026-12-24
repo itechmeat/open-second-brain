@@ -109,10 +109,14 @@ test("a machine an earlier index turned is told how to come back, and the migrat
   for (const automatic of ["true", "false"]) {
     // oxlint-disable-next-line no-await-in-loop -- one setting at a time
     const { stdout } = await runCli(["brain", "doctor", "--vault", env.vault], {
-      env: { OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: automatic },
+      env: {
+        OPEN_SECOND_BRAIN_CONFIG: env.configPath,
+        OPEN_SECOND_BRAIN_AUTO_STORE_MIGRATION: automatic,
+      },
     });
     expect(stdout).toContain("migration-available");
-    expect(stdout).toContain("If this machine kept its memory in the store before");
+    expect(stdout).toContain(`the brain store at ${env.storeRoot} holds records this machine`);
+    expect(stdout.match(/^next: .*/gmu)?.[0]).toBe("next: o2b brain migrate-store");
     // A start leaves a tree without its settings file alone.
     expect(stdout).not.toContain("migrates it on its own: the next start");
   }

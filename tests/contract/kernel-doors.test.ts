@@ -721,6 +721,7 @@ const INVENTORY: Readonly<Record<string, Inventory>> = {
       "STORAGE_WARN_DAYS_DEFAULT",
       "STORAGE_WARN_PERCENT_DEFAULT",
       "STORE_MISSING_CODE",
+      "STORE_SET_ASIDE_CODE",
       "STORE_SHARD_CORRUPT_LINE_CODE",
       "StorageCapacityError",
       "isHygieneDetectorId",

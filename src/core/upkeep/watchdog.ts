@@ -5,6 +5,7 @@ import { appendAuditRecord, type AuditRecord } from "../reliability/audit.ts";
 import { WATCHDOG_AUDIT_DIR } from "../brain/audit-dirs.ts";
 import { watchdogFallbackAuditDir } from "../audit/attestation/store-facts.ts";
 import type { PolicyUpkeepSettingsGroup } from "../brain/policy/index.ts";
+import { describeStoreSetAside, storeSetAside } from "../store/store-only.ts";
 import { resolveConfiguredIndexPath } from "../store/index-location.ts";
 import {
   BRAIN_CONFIG_FILE,
@@ -150,18 +151,21 @@ export function runBrainWatchdog(
         message: `${BRAIN_CONFIG_FILE} exists`,
       });
     } else {
+      const aside = configKind === "missing" ? storeSetAside({ vault, configPath }) : null;
+      const command = aside === null ? "o2b brain init" : "o2b brain migrate-store";
       checks.push({
         name: "brain-config",
         status: "critical",
         message:
           configKind === "missing"
-            ? `${BRAIN_CONFIG_FILE} is missing`
+            ? `${BRAIN_CONFIG_FILE} is missing` +
+              (aside === null ? "" : `, and ${describeStoreSetAside(aside)}`)
             : `${BRAIN_CONFIG_FILE} is not a file`,
-        remediation: "run o2b brain init",
+        remediation: `run ${command}`,
       });
       remediationPlan.push({
         action: "run-command",
-        command: "o2b brain init",
+        command,
         safe: false,
       });
     }

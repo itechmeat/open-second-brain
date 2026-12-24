@@ -2594,12 +2594,24 @@ vault.
 
 A machine that has not switched reads any `Brain/` folder in its vault as
 file memory. Earlier releases made that folder when `o2b index` ran on a
-vault without it, so the machine left its records in the store aside. The
-command now writes nothing there and says so. If a machine went through
-it, `o2b brain doctor` reports `migration-available` and names the way back:
-`o2b brain migrate-store` switches the machine to the store again, where its
-records still are, and imports what was written to the files meanwhile. The
-index file itself is not deleted.
+vault without it, so the machine left its records in the store aside; so
+did `o2b brain init`, and `o2b brain migrate-store` on a machine that had not
+switched. `o2b index` now writes nothing there and says so, and
+`migrate-store` switches the machine without a folder. If a machine went
+through it, `o2b brain doctor` reports `store-set-aside` and names the way
+back: `o2b brain migrate-store` switches the machine to the store again,
+where its records still are, and imports what was written to the files
+meanwhile. The migration leaves the index file in place; it goes to the
+archive with the rest of `Brain/` when the tree leaves the vault.
+
+A machine that receives a vault with its store by sync finds the records at
+once, as long as the vault has no `Brain/` folder. `o2b init --vault <path>`
+connects it: it records the switch, and no folder that appears later turns
+the machine away from the store. Until then `o2b brain doctor` reports
+`store-not-connected`, and `o2b brain init` creates nothing there, names that
+command and exits 1. It does the same when the store cannot be read, since
+the vault's brain may be in it. A store that holds only its set-up (no
+records yet) does not stop `o2b brain init`.
 
 The `legacy-tree-removed` record names the devices retired by silence when
 the tree left, so the doctor on every machine can say why it left. A
@@ -3135,6 +3147,8 @@ that come from the store, the migration and the view:
 | `store-missing` | No store exists at the configured root. | Run `o2b init` (or `o2b store init`) on the first machine; on other machines check `store_root` and wait for sync. |
 | `store-outside-vault` | The store sits at the per-user folder where 2.0.0 put it, outside the vault, so no other machine can receive its records. Nothing moves it by itself. The last refusal of the move command, if any, is named too. | Close every agent session on the machine, then run `o2b store move-into-vault` (`--dry-run` first shows the plan). |
 | `store-late-writes` | After the store moved into the vault, a process of an older release wrote to the old folder; those records wait there. | Close every agent session on the machine, then run `o2b store move-into-vault --carry`. |
+| `store-not-connected` | The vault has no `Brain/` folder and its store holds records, but this machine has not recorded that it uses the store. It finds the records only while the folder stays absent. | Run `o2b init --vault <path>`. If the vault is not the intended one, correct the configured path instead. |
+| `store-set-aside` | The vault's store holds records this machine does not read: a `Brain/` folder is there, without its settings file or with nothing recorded in it, and this machine has not switched. | Run `o2b brain migrate-store`. It imports what the folder holds and switches this machine to the store. |
 | `store-root-invalid` | The store root cannot be used: it is inside the vault anywhere but the reserved `.open-second-brain-store/` folder, a partition's `store.json` does not parse or names a store format this release does not know, or it holds partitions of two different stores. A caller below local reach (a remote MCP client) sees only that the store could not be opened, without the file or the store ids. | Remove `store_root` (the vault folder is then used) or point it outside the vault, keep only one store's partitions under it, and restore a `store.json` that does not parse from sync or a backup. For an unknown store format, update Open Second Brain on this machine. |
 | `store-partition-lost` | A partition this machine has held (it opened or initialised it here) no longer shows its `store.json`. The store is not opened: every protection fails closed and every store write is refused, because the partition's records cannot be read. | Restore that partition's `store.json` from sync or a backup. To stop holding `private` on this machine on purpose, stop syncing its folder, remove the folder, then run `o2b store partition leave private` (it needs `shared/store.json`, so restore `shared` first when both are lost); `shared` can only be restored. |
 | `store-clock-damaged` | The saved clock of this device does not read as a clock (a disk error, a hand edit). Every store write on this machine is refused, because a new record could order before an earlier one. | Run `o2b store clock restore`. It sets the clock from the records on this machine and the wall clock, keeps the damaged file beside it, and names what it did not count; see [A damaged clock](#a-damaged-clock). |

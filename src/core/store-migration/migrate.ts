@@ -39,11 +39,16 @@
  */
 
 import { existsSync, statfsSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 
 import { readVaultIdentity, writeVaultIdentity } from "../brain/vault-identity.ts";
 import { legacyLogSeed } from "../brain/vault-seed.ts";
-import { readMigrationGate, recordMigrationGateProgress } from "../migration-gate.ts";
+import {
+  readMigrationGate,
+  readMigrationGateState,
+  recordMigrationGateProgress,
+} from "../migration-gate.ts";
+import { BRAIN_ROOT_REL, lookAtDirectory } from "../fs/index.ts";
 import { appendRecord } from "../store/appender.ts";
 import { bindVaultToStore } from "../vault-adapter/vault-binding.ts";
 import { cutHash, readPartitionCut } from "../store/state-digest.ts";
@@ -184,9 +189,12 @@ export class MigrationWaitingError extends Error {
     super(
       wait.marker === true
         ? `waiting for the vault identity marker the first migration ` +
-            `(${wait.firstMachines.join(", ")}) gave this vault to arrive by sync; if this is ` +
-            "another vault, give it its own marker with `o2b brain init`, then run the " +
-            "migration again"
+            `(${wait.firstMachines.join(", ")}) gave this vault to arrive by sync; ` +
+            (wait.noTree === true
+              ? `this vault has no ${BRAIN_ROOT_REL}/ folder: if its brain is already in the store, ` +
+                "connect this machine with `o2b init --vault` instead"
+              : "if this is another vault, give it its own marker with `o2b brain init`, " +
+                "then run the migration again")
         : `waiting for the brain store files of the first migration (${wait.firstMachines.join(", ")}) ` +
             `to arrive by sync: ${wait.missing.length} shard(s) are missing or short (` +
             `${wait.missing.slice(0, 5).join(", ")}${wait.missing.length > 5 ? ", ..." : ""}); ` +
@@ -498,6 +506,35 @@ function finishSwitch(
   return claim.claimed ? store.device : claim.writer;
 }
 
+/**
+ * Switch this machine without a migration run, and say whether it did: the
+ * vault has no `Brain/` folder, so there is nothing to import and nothing to
+ * back up. A run would leave its snapshot, its log and an identity marker in
+ * a new `Brain/`, and a machine that receives the folder by sync and has not
+ * recorded its switch would go back to file memory, with the records of the
+ * store out of sight (`store-only.ts`).
+ *
+ * Left to the run: a vault another device's migration is on record for (it
+ * waits for that device's files), a run of this machine to resume, and a
+ * migration gate that is not free.
+ */
+export function switchWithoutTree(
+  vault: string,
+  options: MigrationOptions,
+  store: StoreHandle,
+  agent: string,
+  host: StoreMigrationHost,
+): boolean {
+  if (lookAtDirectory(join(vault, BRAIN_ROOT_REL)) !== "absent") return false;
+  if (readMigrationGateState(options.at.dirs).kind !== "none") return false;
+  if (preflight(store, options)?.phase === "in-progress") return false;
+  if (standingDoneRecords(store).length > 0) return false;
+  requireDreamOwnerClaim(store, agent, host);
+  settingsRecord(store, agent, DEVICE_SWITCHED_KIND, deviceSwitchedBody(null, store.device));
+  finishSwitch(vault, options.at, store, agent, true, host);
+  return true;
+}
+
 /** The dream owner claim of the first migrating machine, when its agent is named. */
 function claimDreamOwnerAfterSwitch(
   store: StoreHandle,
@@ -696,7 +733,13 @@ function beforeGate(vault: string, store: StoreHandle, options: MigrationOptions
   if (wait !== null) {
     const marked = markedElsewhere(store, vault);
     if (marked.length > 0) {
-      throw new MigrationWaitingError({ ...wait, firstMachines: marked, marker: true });
+      const noTree = lookAtDirectory(join(vault, BRAIN_ROOT_REL)) === "absent";
+      throw new MigrationWaitingError({
+        ...wait,
+        firstMachines: marked,
+        marker: true,
+        ...(noTree ? { noTree } : {}),
+      });
     }
   }
   checkDisk(

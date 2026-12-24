@@ -63,7 +63,8 @@ import {
   type ViewWriterRoleOperations,
 } from "./init-store.ts";
 import { recordFreshInstallSwitch, type FreshSwitchOutcome } from "../store/fresh-switch.ts";
-import { storeOnlyMode } from "../store/store-only.ts";
+import { storeOnlyMode, unconnectedStoreRoot } from "../store/store-only.ts";
+import { connectStoreCommand } from "../shell-quote.ts";
 import { stampBaseTemplates } from "../vault-adapter/index.ts";
 import { ORIGIN_CHANNEL, ORIGIN_CHANNEL_FIELD } from "../origin-channel.ts";
 import { formatFrontmatter, parseFrontmatter } from "../vault.ts";
@@ -443,6 +444,31 @@ export interface BootstrapBrainResult {
 }
 
 /**
+ * Refuse to create `Brain/` in a vault whose brain lives in the store while
+ * this machine has not recorded its switch (`unconnectedStoreRoot`), or
+ * when that cannot be told. Writes nothing.
+ */
+function refuseTreeBesideStore(vault: string, configPath: string): void {
+  let root: string | null;
+  try {
+    root = unconnectedStoreRoot({ vault, configPath });
+  } catch (err) {
+    throw new Error(
+      `the brain store of ${vault} cannot be read, so it is not known whether the brain of ` +
+        `this vault lives there (${err instanceof Error ? err.message : String(err)}); nothing ` +
+        "was created. Run `o2b brain doctor` to see what is wrong with the store",
+      { cause: err },
+    );
+  }
+  if (root === null) return;
+  throw new Error(
+    `the brain of ${vault} lives in the brain store at ${root}, and a ${BRAIN_ROOT_REL}/ folder ` +
+      "would hide its records from this machine; nothing was created. Run " +
+      `\`${connectStoreCommand(vault)}\` to connect this machine to the store`,
+  );
+}
+
+/**
  * Bootstrap `<vault>/Brain/` and the legacy-overview replacement.
  *
  * @throws Error when the machine-level plugin config does not exist;
@@ -516,7 +542,8 @@ export function bootstrapBrain(
   // 0. A machine that holds its own switch record writes the store only:
   //    no legacy tree, and only the `.base` files the adapter allows. A
   //    vault without `Brain/` on an unswitched machine still gets the tree
-  //    here: `brain init` is what creates it.
+  //    here (`brain init` is what creates it), unless its store holds
+  //    records: this machine would stop finding them.
   const switched = storeOnlyMode({ vault, configPath }).reason === "device-switched";
   if (switched) {
     if (opts.starter === true) {
@@ -533,6 +560,7 @@ export function bootstrapBrain(
     skipped.push(...bases.skipped);
     return { created, overwritten, skipped, guard, legacyTree: false };
   }
+  refuseTreeBesideStore(vault, configPath);
 
   // 1. Directories. mkdirSync({ recursive: true }) is idempotent and
   //    does not throw on existing paths, so we do not track create

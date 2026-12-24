@@ -18,7 +18,6 @@ import { join } from "node:path";
 
 import {
   isUsableLocalDeviceId,
-  readDeviceId,
   resolveAgentName,
   resolveDeviceId,
   resolveVault,
@@ -231,11 +230,14 @@ function bindExisting(
   };
 }
 
-/** Bind the store to this machine's device, when it has a usable one. */
+/**
+ * Bind the store to this machine's device, unless the machine opted out of
+ * one. A second machine's first `o2b init` has no id yet, so it is made
+ * here: without it the init could not record that the machine uses the store.
+ */
 function bindThisDevice(root: string, storeId: string, configPath: string | undefined): void {
-  const device = readDeviceId(configPath ?? null);
-  if (device !== null && isUsableLocalDeviceId(device, process.platform))
-    bindStoreIdentity(root, storeId, device);
+  const device = resolveDeviceId(configPath);
+  if (isUsableLocalDeviceId(device, process.platform)) bindStoreIdentity(root, storeId, device);
 }
 
 /** A brain with no legacy `Brain/` tree: there is nothing before this store to adopt. */

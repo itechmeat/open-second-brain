@@ -45,13 +45,16 @@ import { atomicWriteFileSync } from "../fs-atomic.ts";
 import {
   DEVICE_SWITCHED_KIND as MIGRATION_DEVICE_SWITCHED_KIND,
   isDeviceSwitched,
+  MIGRATION_STREAM,
 } from "./switch-facts.ts";
 import { processDirsEnv } from "../runtime/platform-dirs.ts";
-import { lookAtDirectory, VaultUnexaminableError } from "../fs/index.ts";
+import { isPathInsideResolved, lookAtDirectory, VaultUnexaminableError } from "../fs/index.ts";
 import { withLocalLock } from "./local-lock.ts";
+import { streamRefs } from "./digest-streams.ts";
+import { listShards } from "./shard-list.ts";
 import { inspectStore } from "./store-inspect.ts";
 import type { ReadableStore } from "./store-handle.ts";
-import type { StoreInspection } from "../store-engine/index.ts";
+import { partitionDir, STORE_PARTITIONS, type StoreInspection } from "../store-engine/index.ts";
 import {
   resolveConfiguredStoreRoot,
   stateDirsOf,
@@ -442,6 +445,100 @@ export function storeOnlyAnswer(
     return { reason: "undetermined", vault: vault!, cause: look.failed };
   if (look === "absent") return { storeOnly: true, reason: "no-legacy-tree", vault };
   return { storeOnly: false, reason: "legacy", vault };
+}
+
+/**
+ * Whether the store at `root` holds anything beside its own set-up. Setting
+ * up a store writes only `settings` records (the view writer, the dream
+ * owner, the switch of a device), so any shard of another stream is the
+ * brain's. Asked of the folders, not of the partitions an open would hold:
+ * a store still arriving by sync has its shards before its identity file.
+ */
+function holdsBrainRecords(root: string): boolean {
+  return STORE_PARTITIONS.some((partition) => {
+    const dir = partitionDir(root, partition);
+    return streamRefs(dir).some(
+      (ref) => ref.stream !== MIGRATION_STREAM && listShards(dir, ref).length > 0,
+    );
+  });
+}
+
+/** Whether `a` and `b` are one folder, with the links on their way followed. */
+function sameFolder(a: string, b: string): boolean {
+  return (
+    isPathInsideResolved(a, b, process.platform) && isPathInsideResolved(b, a, process.platform)
+  );
+}
+
+interface VaultOnMachine {
+  readonly vault: string;
+  readonly configPath?: string | undefined;
+}
+
+/**
+ * The store of `vault` when it holds records of a brain, or `null`. A store
+ * outside the vault is that vault's only when the vault is the
+ * configured one. Throws when the store cannot be read.
+ */
+function vaultStoreWithRecords({ vault, configPath }: VaultOnMachine): string | null {
+  const { root, placement } = resolveConfiguredStoreRoot(configPath, vault);
+  if (placement !== "vault") {
+    const configured = resolveVault(configPath);
+    if (configured === null || !sameFolder(configured, vault)) {
+      return null;
+    }
+  }
+  const store = inspectStore(root);
+  if (!holdsBrainRecords(root)) return null;
+  if (store === null) {
+    throw new Error(`${root} holds records and no store.json yet; let sync finish`);
+  }
+  return root;
+}
+
+function reasonOn({ vault, configPath }: VaultOnMachine): StoreOnlyReason {
+  return storeOnlyMode({ vault, ...(configPath !== undefined ? { configPath } : {}) }).reason;
+}
+
+/**
+ * The store that holds the brain of `vault` on a machine that has not
+ * recorded its switch, or `null`: the vault is there and has no `Brain/`,
+ * and its store holds records. A second machine that received the vault by
+ * sync is in this state until `o2b init --vault` connects it. It reads the
+ * store only because the folder is absent (`no-legacy-tree`), so whatever
+ * creates `Brain/` there makes it lose sight of those records.
+ *
+ * Throws when it cannot be told: `Brain/` cannot be examined
+ * ({@link StoreOnlyUndeterminedError}), or the store cannot be read.
+ */
+export function unconnectedStoreRoot(at: VaultOnMachine): string | null {
+  if (lookAtDirectory(at.vault) === "absent") return null;
+  return reasonOn(at) === "no-legacy-tree" ? vaultStoreWithRecords(at) : null;
+}
+
+/**
+ * The store whose records this machine does not read, because the vault has
+ * a `Brain/` folder and the machine has not switched; `null` when there is
+ * none or it cannot be told. That is also the state of every machine still
+ * to migrate, so a caller asks it where the folder holds no memory of its
+ * own: `_brain.yaml` is missing, or nothing in it is legacy data.
+ */
+export function storeSetAside(at: VaultOnMachine): string | null {
+  try {
+    return reasonOn(at) === "legacy" ? vaultStoreWithRecords(at) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** What a diagnostic says of a store {@link storeSetAside} names. */
+export function describeStoreSetAside(root: string): string {
+  return (
+    `the brain store at ${root} holds records this machine does not read, because the vault has ` +
+    `a ${BRAIN_ROOT_REL}/ folder and this machine has not switched to the store; run ` +
+    "`o2b brain migrate-store`, which imports what the folder holds and makes this machine use " +
+    "the store"
+  );
 }
 
 /**

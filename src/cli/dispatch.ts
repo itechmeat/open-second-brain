@@ -1145,7 +1145,7 @@ async function cmdIndex(argv: string[]): Promise<number> {
   if (lookAtDirectory(resolve(vault, BRAIN_ROOT_REL)) === "absent") {
     process.stdout.write(
       `no index written: ${vault} has no ${BRAIN_ROOT_REL}/ folder. A brain kept in the brain ` +
-        `store has no ${BRAIN_INDEX_REL}; to find pages, use \`o2b search\`.\n`,
+        `store has no ${BRAIN_INDEX_REL}; a search finds the pages without one.\n`,
     );
     return 0;
   }
