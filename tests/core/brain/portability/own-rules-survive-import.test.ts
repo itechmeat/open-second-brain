@@ -582,20 +582,25 @@ describe("what the owner set since the backup and the bundle does not name", () 
     });
   });
 
-  test("writes no scope of its own where the bundle names none", () => {
-    brain("store");
-    confirm("agent", { scope: "drinks" });
-    const rows = rowsOf().map((row) => ({ ...row, revision: 2, scope: null }));
-    const before = recordsOfRule().length;
-    restore(rows, true);
-    const added = recordsOfRule().slice(before);
-    expect(added.length).toBeGreaterThan(0);
-    for (const { body } of added) expect(body["fields"]).not.toHaveProperty("scope");
-    expect(rule()).toMatchObject({
-      scope: "drinks",
-      content_hash: computeContentHash(WORDS, "drinks"),
-    });
-  });
+  test.each(["live", "rejected"] as const)(
+    "writes no scope of its own on a %s rule where the bundle names none",
+    (state) => {
+      brain("store");
+      confirm("agent");
+      append(ruleSet("human", { scope: "drinks" }));
+      const rows = rowsOf().map((row) => ({ ...row, revision: 2, scope: null }));
+      if (state === "rejected") retire("human", "user-rejected");
+      const before = new Set(recordsOfRule().map((r) => r.id));
+      restore(rows, true);
+      const added = recordsOfRule().filter((r) => !before.has(r.id));
+      expect(added.length).toBeGreaterThan(0);
+      for (const { body } of added) expect(body["fields"]).not.toHaveProperty("scope");
+      expect(rule()).toMatchObject({
+        scope: "drinks",
+        content_hash: computeContentHash(WORDS, "drinks"),
+      });
+    },
+  );
 
   test("the edit history and the audit do not say that a scope which stays was removed", () => {
     brain("store");
