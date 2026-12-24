@@ -38,3 +38,7 @@
 - [x] 36. The two warnings about marks in the diagnosis of a machine with the store alone, and after a brain moved there.
 - [x] 37. A pack of a brain without a private page, compared byte by byte with the text as written; the folder of a hygiene finding; the mark of an exported page.
 - [x] 38. Private regions of open pages in every answer to a remote reader, whole and cut by a search window, with an open page of every lane in the test over all tools and resources.
+- [x] 39. A second vault with a private region in the test over all tools; a page of it that cannot be read.
+- [x] 40. Each tool that replaces a text, over a page with a private region, for a remote and a local caller; the test over all tools fails when a call takes a region out of a page.
+- [x] 41. Links, a label, a tag, a heading and an anchor inside a region in the same test; each tool there answers at least once or says why not.
+- [x] 42. A region inside a region, an open line that a region repeats, a page of many regions measured by the lines looked at, a source named by a note's name or by an alias with a colon.

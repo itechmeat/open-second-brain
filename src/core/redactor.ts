@@ -1835,13 +1835,17 @@ export function privateLinesOf(text: string): (taken: TakenLines) => boolean {
 }
 
 const ORPHAN_PRIVATE_CLOSE_RE = /<\/private\s*>/i;
+const ANY_TAG_RE = /<private\b[^<>]*>?|<\/private\s*>/gi;
+/** The two tags around a whole region. */
+const OUTER_TAGS_RE = /^<private\b[^<>]*>?|<\/private>$/gi;
 
 /**
  * Whether `text` (already stripped of whole regions) still carries a line
  * of one of the page's private regions: the chunk boundary fell inside a
  * region, so a tag is missing and stripping found nothing to remove. Any
  * non-blank line that occurs inside a region counts, which errs towards
- * withholding a public line that repeats private text.
+ * withholding a public line that repeats private text. So does a line around
+ * a region inside the region, which holds the placeholder where that one was.
  */
 export function carriesPrivateText(text: string, regions: ReadonlyArray<string>): boolean {
   // A close tag left after stripping has no matching open tag in this
@@ -1850,10 +1854,14 @@ export function carriesPrivateText(text: string, regions: ReadonlyArray<string>)
   // tail on the same line keeps the line from matching a region.
   if (ORPHAN_PRIVATE_CLOSE_RE.test(text)) return true;
   if (regions.length === 0) return false;
+  let stripped: string[] | undefined;
   for (const raw of text.split("\n")) {
     const line = raw.split(PRIVATE_REGION_PLACEHOLDER).join("").trim();
     if (line === "") continue;
     if (regions.some((region) => region.includes(line))) return true;
+    if (!raw.includes(PRIVATE_REGION_PLACEHOLDER)) continue;
+    stripped ??= regions.map((region) => stripPrivateRegions(region.replace(OUTER_TAGS_RE, "")));
+    if (stripped.some((region) => region.includes(raw.trim()))) return true;
   }
   return false;
 }
@@ -1889,12 +1897,17 @@ export function withoutPrivateParts(text: string, page = ""): string {
   // A card is cut from the page with every run of white space made one space.
   const flat = (part: string): string => part.replace(/\s+/g, " ").trim();
   const regions = spans.map((span) => flat(page.slice(span.start, span.end)));
+  // A whole line of the page is looked up, so a page of many regions costs its
+  // length once; only a line cut short is searched for in every region.
+  const linesOf = (part: string): Set<string> => new Set(part.split("\n").map(flat));
+  const hidden = linesOf(privateRegionTexts(page).join("\n").replace(ANY_TAG_RE, ""));
+  const open = linesOf(spans.length === 0 ? "" : stripPrivateRegions(page));
+  const isPrivate = (line: string): boolean =>
+    line !== "" && (hidden.has(line) || (!open.has(line) && carriesPrivateText(line, regions)));
   const lines = kept
     .split("\n")
     .map((line) =>
-      carriesPrivateText(flat(line.replace(CUT_MARK_RE, "")), regions)
-        ? PRIVATE_REGION_PLACEHOLDER
-        : line,
+      isPrivate(flat(line.replace(CUT_MARK_RE, ""))) ? PRIVATE_REGION_PLACEHOLDER : line,
     );
   return lines
     .filter((line, n) => line !== PRIVATE_REGION_PLACEHOLDER || line !== lines[n - 1])

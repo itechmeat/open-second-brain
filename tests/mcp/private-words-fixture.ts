@@ -40,6 +40,7 @@ export const citationsOf = (word: ClosedWord): ReadonlyArray<string> => [
   `[[${word}|the clinic]]`,
   `[[${word}#Head]]`,
   `[[${word}-alias]]`,
+  `[[Client: ${word} two]]`,
 ];
 
 /** A private rule that rests on both closed notes, cited every way, and on an open one. */
@@ -62,7 +63,12 @@ function closedPages(word: ClosedWord): Record<string, string> {
   const mark = CLOSED[word];
   return {
     [`notes/${word}.md`]: page(
-      [mark, `title: ${word}`, `aliases: [${word}-alias]`, `tags: [${word}-tag]`],
+      [
+        mark,
+        `title: ${word}`,
+        `aliases: [${word}-alias, "Client: ${word} two"]`,
+        `tags: [${word}-tag]`,
+      ],
       `# ${word}\n\nlattice widgets ${word} 77 EUR [[shared]] [[typed]] [[${word}-missing]]\n\n@o2b feedback positive ${word}-marker: keep ${word} lit`,
     ),
     [`Brain/entities/person/ent-person-${word}.md`]: page(

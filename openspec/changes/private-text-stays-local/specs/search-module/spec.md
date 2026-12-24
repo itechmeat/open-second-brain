@@ -220,7 +220,7 @@ A context pack, a prepared context, a receipt, a trigger, a finding and a list o
 
 ### Requirement: A private region of an open page is not shown to a remote reader
 
-The text of a private region on a page a remote reader may read SHALL give way to a fixed placeholder in every tool result, resource body and refusal. Where an answer holds a piece cut from the page, the page SHALL decide which part of the piece is private. The answer to a reader on the same machine SHALL NOT change.
+The text of a private region on a page a remote reader may read SHALL give way to a fixed placeholder in tool results, resource bodies and refusals. Where an answer holds a piece cut from the page, the page SHALL decide which part of the piece is private. The answer to a reader on the same machine SHALL NOT change.
 
 #### Scenario: A search row inside a region
 
@@ -232,6 +232,36 @@ The text of a private region on a page a remote reader may read SHALL give way t
 
 - **WHEN** a remote reader asks for a record with a private region between open words
 - **THEN** the open words are shown and the region is replaced by the placeholder
+
+### Requirement: Pieces and lists of a private region follow the region
+
+A piece of a page of another vault SHALL be judged by the page in that vault, and SHALL be withheld when the page cannot be read there. A report made of links, tags or headings SHALL leave out those of a private region. Text marked, changed or taken out after the last index run MAY follow only at the next one, and an open line that also stands in a private region MAY be withheld.
+
+#### Scenario: A page of another vault
+
+- **WHEN** a remote reader searches several vaults and a piece from inside a private region of another vault's page is found
+- **THEN** the row holds the placeholder and no word of the region
+
+#### Scenario: A link inside a region
+
+- **GIVEN** a private region with a link to a page that does not exist
+- **WHEN** a remote reader asks for missing links
+- **THEN** the target of that link is not named
+
+### Requirement: A private region is not overwritten by a caller that is not shown it
+
+Below local reach a text that holds a private region SHALL NOT be replaced, whatever the new text says, and the refusal SHALL name the reason and what stays possible. Appending to a note SHALL stay possible. At local reach a new text SHALL be refused when it holds the placeholder where the text it replaces has a private region.
+
+#### Scenario: A page sent back
+
+- **GIVEN** a remote reader that was shown an open page with the placeholder in it
+- **WHEN** it sends the page back with one word changed
+- **THEN** the write is refused with a reason and the page is unchanged
+
+#### Scenario: The owner's own change
+
+- **WHEN** a caller at local reach writes a text that keeps, changes or leaves out the private region and holds no placeholder in its place
+- **THEN** the text is written
 
 ### Requirement: Rerankers and decision models on another machine follow the same page rule
 

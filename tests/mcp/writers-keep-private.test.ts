@@ -41,7 +41,17 @@ afterEach(() => {
 });
 
 /** A word for each of {@link citationsOf}, since a name of a person holds no digit alone. */
-const CITED_AS = ["Path", "Linked", "Bare", "Named", "File", "Labelled", "Headed", "Aliased"];
+const CITED_AS = [
+  "Path",
+  "Linked",
+  "Bare",
+  "Named",
+  "File",
+  "Labelled",
+  "Headed",
+  "Aliased",
+  "Coloned",
+];
 
 /** Calls that meet a closed page on their own; each must succeed. */
 const MEETS_CLOSED: ReadonlyArray<readonly [name: string, args: Args]> = [
@@ -73,6 +83,18 @@ const MEETS_CLOSED: ReadonlyArray<readonly [name: string, args: Args]> = [
           title: `Report ${at} ${word}`,
           sources: [source],
           findings: [{ statement: `finding ${at}`, sources: [source] }],
+        },
+      ],
+      [
+        "brain_distill_source",
+        { source_path: source, claims: [{ text: `claim ${at} of ${word}` }] },
+      ],
+      [
+        "brain_ingest_source",
+        {
+          source_path: source,
+          summary: `about ${word} ${at}`,
+          entities: [{ category: "project", name: `Told ${CITED_AS[at]} ${word.length}` }],
         },
       ],
     ]),

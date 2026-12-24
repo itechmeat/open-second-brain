@@ -1,9 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import {
   PRIVATE_REGION_PLACEHOLDER,
   REDACTION_PLACEHOLDER,
   SCAN_TRUNCATED_MARKER,
+  carriesPrivateText,
   normaliseTextField,
   privateRegionTexts,
   redactRawOutput,
@@ -480,9 +481,28 @@ describe("withoutPrivateParts", () => {
     ["a card inside a region", `...${flat(cut("second", "last"))}...`, P],
     ["a card that starts inside", flat(cut("second", "open two")), `${P} open two`],
     ["a card that ends inside", flat(cut("open one", "second")), `open one ${P}`],
+    ["a line around a region inside a region", `a${P}c`, P],
     ["a slice between two regions", cut("last line", "<private>a"), `${P}\nopen two ${P}`],
   ])("%s", (_name, text, shown) => {
     expect(withoutPrivateParts(text, page)).toBe(shown);
+  });
+
+  test("a whole open line stays when a region only holds it in part, and goes when it is a line there", () => {
+    const held = "the plan\nyes\n<private>the plan is off\nyes</private>";
+    expect(withoutPrivateParts("yes\nthe plan", held)).toBe(`${P}\nthe plan`);
+  });
+
+  test("a page of many regions is looked through once, not once per line", () => {
+    const lines = Array.from({ length: 400 }, (_, n) => `open ${n}\n<private>kept ${n}</private>`);
+    const many = lines.join("\n");
+    const includes = spyOn(String.prototype, "includes");
+    try {
+      const shown = withoutPrivateParts(`${many.replaceAll("open", "open ")}\n`, many);
+      expect(includes.mock.calls.length).toBeLessThan(4 * lines.length);
+      expect(shown.split("\n").filter((line) => line === P)).toHaveLength(lines.length);
+    } finally {
+      includes.mockRestore();
+    }
   });
 
   test("a text of a page without a region stays as it is", () => {
@@ -496,6 +516,16 @@ describe("withoutPrivateParts", () => {
     expect(withoutPrivateParts("a <private>b</private> c")).toBe(`a ${P} c`);
     expect(withoutPrivateParts("a <private>b")).toBe(`a ${P}`);
     expect(withoutPrivateParts("b</private> c")).toBe(`${P} c`);
+  });
+});
+
+describe("carriesPrivateText", () => {
+  test("knows a line around a region inside the region, and no other line with a placeholder", () => {
+    const region = "<private>one before <private>in</private> after two</private>";
+    const cut = stripPrivateRegions("before <private>in</private> after");
+    expect(carriesPrivateText(cut, [region])).toBe(true);
+    expect(carriesPrivateText(`open ${PRIVATE_REGION_PLACEHOLDER} text`, [region])).toBe(false);
+    expect(carriesPrivateText(PRIVATE_REGION_PLACEHOLDER, [region])).toBe(false);
   });
 });
 

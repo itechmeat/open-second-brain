@@ -57,7 +57,11 @@ import {
   type WriteSessionRecord,
 } from "./types.ts";
 import { assertVaultIdentityForWrite } from "../../vault-identity.ts";
-import { assertLaneWriteAtReach, LaneEntryWithheldError } from "../../../store/lane-reach-guard.ts";
+import {
+  assertKeepsPrivateParts,
+  assertLaneWriteAtReach,
+  LaneEntryWithheldError,
+} from "../../../store/lane-reach-guard.ts";
 
 export const DEFAULT_RETRY_CAP = 3;
 export const DEFAULT_TTL_MS = 24 * 3600 * 1000;
@@ -150,6 +154,9 @@ export function openArtifactSession(
   // holds in `private`: refused with the fixed answer before it exists.
   assertLaneWriteAtReach(vault, [join(vault, input.targetPath)]);
   assertSessionTargetReadable(vault, input.targetPath, input.readable);
+  if (input.intent === "overwrite") {
+    assertKeepsPrivateParts(targetText(vault, join(vault, input.targetPath)) ?? "", "");
+  }
   const now = resolveNow(input.now);
   const schemaType = input.schemaType?.trim() || null;
   const expiresAt = new Date(Date.parse(now) + normalizeTtlMs(input.ttlMs)).toISOString();
@@ -532,19 +539,13 @@ export function commitArtifact(
   }
   const body = artifact.endsWith("\n") ? artifact : `${artifact}\n`;
   mkdirSync(dirname(absolute), { recursive: true });
-  const mergedOnto =
-    session.intent !== "merge"
-      ? null
-      : stored !== undefined
-        ? stored
-        : existsSync(absolute)
-          ? readFileSync(absolute, "utf8")
-          : null;
-  if (mergedOnto !== null) {
-    const existing = mergedOnto.replace(/\s+$/u, "");
+  const held = targetText(vault, absolute);
+  if (session.intent === "merge" && held !== null) {
+    const existing = held.replace(/\s+$/u, "");
     const merged = `${existing}\n\n<!-- o2b:ws-merge ${session.id} -->\n\n${body}`;
     atomicWriteFileSync(absolute, merged);
   } else {
+    assertKeepsPrivateParts(held ?? "", body);
     atomicWriteFileSync(absolute, body);
   }
   const done: WriteSessionRecord = Object.freeze({
@@ -558,6 +559,13 @@ export function commitArtifact(
   saveWriteSession(vault, done);
   auditTerminal(vault, done, now);
   return sessionEnvelope(done);
+}
+
+/** The text a commit onto `absolute` would replace or add to: the store's, else the file's. */
+function targetText(vault: string, absolute: string): string | null {
+  const read = storeTargetText(vault, absolute);
+  if (read !== undefined && (read !== null || !storeTargetNeverHeld(vault, absolute))) return read;
+  return existsSync(absolute) ? readFileSync(absolute, "utf8") : null;
 }
 
 /**

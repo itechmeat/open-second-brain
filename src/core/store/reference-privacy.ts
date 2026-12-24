@@ -295,9 +295,12 @@ function runPrivacyBatch<T>(fn: () => T): T {
   }
 }
 
-/** A file of a code repository or an address: a link to it names no note. */
+/**
+ * A file of a code repository or an address: a link to it names no note. A
+ * colon alone makes no address, for a note's name or alias may hold one.
+ */
 const NO_NOTE_RE =
-  /^[a-z][a-z0-9+.-]+:|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
+  /^(?:[a-z][a-z0-9+.-]+:\/\/|mailto:)|\/[^/]*\.(?!md$)[a-z][a-z0-9]{0,7}(?::L?\d+(?:-L?\d+)?)?$/iu;
 
 /** The notes the wikilink `ref` may mean by their name or alias; none for any other text. */
 function linkedNotes(notes: NoteNames, ref: string): ReadonlyArray<string> {

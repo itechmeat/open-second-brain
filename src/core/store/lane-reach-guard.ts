@@ -31,6 +31,13 @@
 
 import { join } from "node:path";
 
+import { PrivatePartsHeldError } from "../paths/index.ts";
+import {
+  PRIVATE_REGION_PLACEHOLDER,
+  privateRegionSpans,
+  privateRegionTexts,
+  stripPrivateRegions,
+} from "../redactor.ts";
 import type { FrontmatterMap } from "../text/index.ts";
 import { privateWithheld, withPrivateShown } from "./caller-reach.ts";
 import { StoreWriteError } from "./store-write.ts";
@@ -474,4 +481,60 @@ export function treeMembersAtReach(
     throw new LaneEntryWithheldError();
   }
   return paths;
+}
+
+/**
+ * A page's text as the caller of the work running now may read it: below local
+ * reach without its private regions, for a report that takes names, links or
+ * tags out of a page and not its text. Every line keeps its number.
+ */
+export function textAtReach(text: string): string {
+  if (!privateWithheld()) return text;
+  let out = "";
+  let cursor = 0;
+  for (const { start, end } of privateRegionSpans(text)) {
+    const breaks = text.slice(start, end).replace(/[^\n]+/g, "");
+    out += text.slice(cursor, start) + PRIVATE_REGION_PLACEHOLDER + breaks;
+    cursor = end;
+  }
+  return out + text.slice(cursor);
+}
+
+const HELD_BELOW_REACH =
+  "this page holds a part marked private, which this caller is not shown, so its text cannot be " +
+  "replaced from here; nothing was written. Text can still be added to a note with " +
+  "brain_append_note; to change the text itself, edit it on the machine that keeps it";
+const HELD_BEHIND_PLACEHOLDER =
+  `the new text holds "${PRIVATE_REGION_PLACEHOLDER}" where the page has a part marked private, ` +
+  "so writing it would delete that part; nothing was written. Write the part itself there, or " +
+  "leave the placeholder out to remove the part";
+
+/** How many placeholders stand in `text`. */
+function placeholdersIn(text: string): number {
+  return text.split(PRIVATE_REGION_PLACEHOLDER).length - 1;
+}
+
+/**
+ * Why `next` may not replace `held`, or null when it may. Below local reach no
+ * new text replaces one that holds a private region: the caller was shown a
+ * placeholder there. The answer is the same whatever `next` holds, so nobody
+ * can try out what the region says. At local reach only a text that puts the
+ * placeholder where the region stood is refused.
+ */
+export function privatePartsRefusal(held: string, next: string): string | null {
+  const below = privateWithheld();
+  if (!below && !next.includes(PRIVATE_REGION_PLACEHOLDER)) return null;
+  const regions = privateRegionTexts(held);
+  if (regions.length === 0) return null;
+  if (below) return HELD_BELOW_REACH;
+  const open = placeholdersIn(stripPrivateRegions(held)) - regions.length;
+  return placeholdersIn(next) > open && regions.some((region) => !next.includes(region))
+    ? HELD_BEHIND_PLACEHOLDER
+    : null;
+}
+
+/** Throw a {@link PrivatePartsHeldError} where {@link privatePartsRefusal} gives a reason. */
+export function assertKeepsPrivateParts(held: string, next: string): void {
+  const reason = privatePartsRefusal(held, next);
+  if (reason !== null) throw new PrivatePartsHeldError(reason);
 }

@@ -21,6 +21,7 @@ With semantic search switched on and a provider on another machine, Open Second 
 
 12. A page the product writes takes a private name or text only when it is private itself. Where a page would lose its reader for it, the private part is left out instead: the evidence lines of an open rule, the link of a retired rule to a private successor, private commit drafts in an open list of decisions, the link of an open entity page to a private survivor.
 13. A page whose visibility cannot be told is closed to a remote reader as a private page is, with the answer a missing page gives. Reading on this machine does not change.
+14. A private region of an open page is replaced by a placeholder for a remote reader, and links, tags and headings inside it are left out of reports. A caller that is shown the placeholder cannot write over the region.
 
 The text of a query is sent as before. No setting is added.
 

@@ -60,6 +60,7 @@ import {
 } from "./providers/tavily.ts";
 import type { ProviderSearchResult, ResearchProvider } from "./providers/provider.ts";
 import {
+  assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
   readLanePage,
@@ -381,6 +382,7 @@ export function writeResearchReport(
   const { absPath, created } = withLocalLock(reportSlotLockTarget(vault, date), () => {
     const path = reportPathFor(vault, date, title);
     const isNew = !lanePageExists(vault, path);
+    if (!isNew) assertLaneKeepsPrivateParts(vault, path, body);
     writeLanePage(
       vault,
       path,

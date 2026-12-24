@@ -99,6 +99,7 @@ import {
 import { rawToKeep } from "./lane-raw.ts";
 import { brainRelOfEntry, lanePlaceOf } from "./lane-paths.ts";
 import { acquireDirLock, STORE_LOCK_STALE_MS, withLocalLock } from "./local-lock.ts";
+import { assertKeepsPrivateParts } from "./lane-reach-guard.ts";
 import { assertNoteVaultForWrite } from "../vault-adapter/index.ts";
 import { withOperationPrivacy } from "./operation-scope.ts";
 import { routeWrite, storeWrite } from "./store-write.ts";
@@ -318,6 +319,14 @@ export function readLaneText(vault: string, path: string): string | null {
     return value === null ? null : entryText(path, value);
   }
   return existsSync(path) ? readFileSync(path, "utf8") : null;
+}
+
+/**
+ * Refuse a text about to replace the lane file at `path` whole when that would
+ * lose a part the owner marked private (`assertKeepsPrivateParts`).
+ */
+export function assertLaneKeepsPrivateParts(vault: string, path: string, next: string): void {
+  assertKeepsPrivateParts(readLaneText(vault, path) ?? "", next);
 }
 
 /**

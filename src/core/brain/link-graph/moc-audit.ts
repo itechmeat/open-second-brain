@@ -25,6 +25,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { textAtReach } from "../../store/lane-reach-guard.ts";
 import { requirePolicyOperations } from "../../paths/index.ts";
 import { memoryFromStore } from "../../store/read/memory-ids.ts";
 import { matchFrontmatterBlock } from "../../vault.ts";
@@ -400,12 +401,12 @@ function locateArtifact(
     // The same two folders the legacy lookup reads.
     const page = policy.storePageInPreferenceFolders(vault, id);
     if (page === null) return null;
-    return { path: page.path, text: () => page.text };
+    return { path: page.path, text: () => textAtReach(page.text) };
   }
   const dirs = brainDirs(vault);
   const candidates = [join(dirs.preferences, `${id}.md`), join(dirs.retired, `${id}.md`)];
   for (const c of candidates)
-    if (existsSync(c)) return { path: c, text: () => readFileSync(c, "utf8") };
+    if (existsSync(c)) return { path: c, text: () => textAtReach(readFileSync(c, "utf8")) };
   return null;
 }
 

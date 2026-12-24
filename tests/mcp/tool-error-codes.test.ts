@@ -139,6 +139,7 @@ const TYPE_ONLY_MEMBERS = [
   "target_changed",
   "target_frontmatter_lossy",
   "blank_overwrite_refused",
+  "private_parts_held",
   "reserved_frontmatter_key",
   "owner_write_refused",
   "duplicate_target",

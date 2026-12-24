@@ -16,9 +16,11 @@ import { atomicWriteFileSync } from "../../src/core/fs-atomic.ts";
 import { JSONRPC_VERSION } from "../../src/core/serving/index.ts";
 import { MCPServer } from "../../src/mcp/server.ts";
 import { restrictToOwner, processDirsEnv } from "../../src/core/runtime/index.ts";
+import { openPortability } from "../../src/core/brain/portability/index.ts";
 import { openSearch } from "../../src/core/search/index.ts";
 import { searchOperations } from "../helpers/search-ports.ts";
 
+const { addRecallSource } = await openPortability().groups("recallSources");
 const { indexVault, resolveSearchConfig } = await openSearch().groups("index", "config");
 
 /** What the names of the pages of one kind carry; all of one length. */
@@ -38,8 +40,19 @@ export const ABSENT = "zzmissingmarkzz";
 export const REGION_PAGE = "zzregionpagezz";
 /** What only the regions hold: beside a tag, and twice on each line far from both tags. */
 export const REGION_WORDS = ["zzneartagzz", "zzdeepinsidezz", "zzhushedzz"] as const;
+/** The names only the regions hold: of links that lead nowhere, a label, a tag and a heading. */
+export const REGION_NAMES = [
+  "zzwikinamezz",
+  "zzfilenamezz",
+  "zzlabelnamezz",
+  "zztagnamezz",
+  "zzheadnamezz",
+  "zzaliasnamezz",
+] as const;
 /** What the page says between its regions, and after them. */
 export const AFTER_REGION = "zzafterregionzz";
+/** The page of the second vault, which stands nowhere in the first. */
+export const SECOND_VAULT_PAGE = "zzsecondvaultzz";
 
 /** Words every note holds, so a search and a topic meet all of them. */
 export const WORDS = "lattice widgets";
@@ -141,7 +154,8 @@ export async function callTool(
   return JSON.stringify(await request(at, reach, "tools/call", { name, arguments: args }));
 }
 
-function markdownFiles(dir: string): string[] {
+/** Every note under `dir`. */
+export function markdownFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const abs = join(dir, entry.name);
     if (entry.isDirectory()) return markdownFiles(abs);
@@ -161,14 +175,21 @@ function markPages(vault: string, kind: MarkKind): void {
   }
 }
 
+/** Links enough for a page to count as a map of others; none of them is there. */
+const HUB_LINKS = Array.from({ length: 8 }, (_, n) => `[[a-page-that-is-nowhere-${n}]]`).join(" ");
+
 /** Text with a short region inside a line, a long one, and words of the page around both. */
 function regionText(): string {
   const [near, deep, hushed] = REGION_WORDS;
+  const [wiki, file, label, tag, head, alias] = REGION_NAMES;
   const line = `${deep} ${hushed} ${WORDS} and more words to fill it.`;
   return [
+    HUB_LINKS,
+    "",
     `${WORDS} <private>${near} lattice</private> ${AFTER_REGION}`,
     "",
-    `<private>${near} lattice`,
+    `<private>${near} lattice [[${wiki}]] [[pref-shared#${head}|${alias}]] [${label}](${file}.md) #9${tag}`,
+    `## ${head}`,
     ...Array.from({ length: 120 }, (_, n) => `Line ${n} ${line}`),
     "the end</private>",
     "",
@@ -176,6 +197,20 @@ function regionText(): string {
     "",
   ].join("\n");
 }
+
+type VaultAt = Pick<RemoteReaderVault, "vault" | "configPath">;
+
+export const indexAt = ({ vault, configPath }: VaultAt, embeddings = true): Promise<unknown> =>
+  indexVault(
+    resolveSearchConfig({
+      searchOperations,
+      protectToOwner: restrictToOwner,
+      platformDirsEnv: processDirsEnv(),
+      vault,
+      configPath,
+    }),
+    { embeddings, force: true },
+  );
 
 /** The vault described above; with `regions`, an open page of every lane holds private regions too. */
 export async function seedRemoteReaderVault(
@@ -263,17 +298,6 @@ export async function seedRemoteReaderVault(
     "linker",
     `# Linker\n\n${WORDS} [[pref-shared]]\n\n${named.map((name) => `[[${name}]] [a](${name}.md)`).join("\n")}`,
   );
-  const reindex = (): Promise<unknown> =>
-    indexVault(
-      resolveSearchConfig({
-        searchOperations,
-        protectToOwner: restrictToOwner,
-        platformDirsEnv: processDirsEnv(),
-        vault,
-        configPath,
-      }),
-      { embeddings: true, force: true },
-    );
 
   // An older page goes by another id than its file name says.
   for (const kind of MARK_KINDS) {
@@ -288,7 +312,8 @@ export async function seedRemoteReaderVault(
     if (!abs.slice(vault.length).includes(REGION_PAGE)) continue;
     writeFileSync(abs, `${readFileSync(abs, "utf8")}\n${regionText()}`);
   }
-  await reindex();
+  if (regions) await seedSecondVault(root, at);
+  await indexAt(at);
   const pack = await local("brain_context_pack", {
     max_tokens: 20_000,
     receipt: true,
@@ -309,6 +334,17 @@ export async function seedRemoteReaderVault(
   await seedRecords(local, prepared.pack);
   markPages(vault, "reservedLater");
   return { ...at, prepared };
+}
+
+/** Another vault the machine searches along, with a page of its own that holds private regions. */
+async function seedSecondVault(root: string, at: VaultAt): Promise<void> {
+  const vault = join(root, "second");
+  mkdirSync(join(vault, "Brain"), { recursive: true });
+  mkdirSync(join(vault, "notes"), { recursive: true });
+  writeFileSync(join(vault, "Brain", "_brain.yaml"), BRAIN_YAML);
+  writeFileSync(join(vault, "notes", `${SECOND_VAULT_PAGE}.md`), `# Second\n\n${regionText()}`);
+  addRecallSource(at.configPath, at.vault, "second", vault);
+  await indexAt({ vault, configPath: at.configPath });
 }
 
 type LocalCall = (name: string, args: Record<string, unknown>) => Promise<ToolAnswer>;

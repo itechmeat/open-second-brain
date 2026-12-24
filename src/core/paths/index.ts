@@ -524,7 +524,9 @@ export {
   NoteTemplateError,
   NoteTitleResolutionError,
   PENDING_STAGE_CONFLICT_CODE,
+  PRIVATE_PARTS_HELD_CODE,
   PendingStageConflictError,
+  PrivatePartsHeldError,
   ScaffoldStubError,
   WriteBatchError,
 } from "./policy-errors.ts";

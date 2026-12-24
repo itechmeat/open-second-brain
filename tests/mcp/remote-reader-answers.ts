@@ -9,6 +9,8 @@
  * - `pages`: a call that names one page itself. Below local reach a marked page
  *   answers word for word like a page that is nowhere; at local reach it does
  *   not, or the comparison would show nothing.
+ * - `asks`: calls that answer, for a tool the catalogue only gets an error from;
+ *   `silent` says why there is none here.
  * - `test`: the file that covers the tool, where it needs a machine of its own.
  * - `never`: why no answer of this tool can name a page.
  *
@@ -29,6 +31,8 @@ export interface RemoteReaderAnswer {
    * that carries one: at local reach it meets the unreadable mark alone.
    */
   readonly untaggedOnly?: true;
+  readonly asks?: ReadonlyArray<Args>;
+  readonly silent?: string;
   readonly test?: string;
   readonly never?: string;
 }
@@ -86,7 +90,11 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_apply_evidence: {
     pages: [(name) => ({ pref_id: rule(name), artifact: "x", result: "applied" })],
   },
-  brain_artifact_get: { never: "answers an answer cut short earlier, by the hash of its content" },
+  brain_artifact_get: {
+    never: "answers an answer cut short earlier, by the hash of its content",
+    silent:
+      "only the server that cut the answer has it; a test of the census asks one server twice",
+  },
   brain_attestations: { never: COUNTS },
   brain_audit: { test: "brain-audit-reach.test.ts" },
   brain_backlinks: { lists: [{ id: "pref-shared" }], pages: [(name) => ({ id: rule(name) })] },
@@ -94,7 +102,7 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
     untaggedOnly: true,
     pages: [(name) => ({ operation: "run", dataset: dataset(name) })],
   },
-  brain_board: { never: LOCAL_ONLY },
+  brain_board: { never: LOCAL_ONLY, silent: LOCAL_ONLY },
   brain_bridges: { lists: [{ operation: "discover", min_similarity: 0.1, max: 100 }] },
   brain_brief: { lists: [{ view: "morning" }, { view: "digest" }] },
   brain_changes: { never: LOCAL_ONLY },
@@ -149,11 +157,21 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_foresight: { test: "foresight-reach.test.ts" },
   brain_generation_reports: { lists: [{ action: "list" }] },
   brain_health: { lists: [{}] },
-  brain_hygiene: { test: "hygiene-members-reach.test.ts" },
+  brain_hygiene: {
+    test: "hygiene-members-reach.test.ts",
+    asks: [{ mode: "scan", detectors: ["tags", "frontmatter-tags", "capture-scope"] }],
+  },
   brain_idea_discovery: { lists: [{}] },
   brain_idea_lineage: { pages: [(name) => ({ id: rule(name) })] },
   brain_ingest_batch_plan: { lists: [{ source_dir: "notes" }] },
   brain_ingest_source: {
+    asks: [
+      {
+        source_path: "notes/against.md",
+        summary: "A summary",
+        entities: [{ category: "people", name: "Somebody" }],
+      },
+    ],
     pages: [
       (name) => ({
         source_path: note(name),
@@ -201,13 +219,19 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
     lists: [{ operation: "list" }],
     pages: [(name) => ({ operation: "show", slug: name })],
   },
-  brain_observed_use: { never: CALLER_TEXT },
+  brain_observed_use: {
+    never: CALLER_TEXT,
+    asks: [{ entries: [{ id: "1:1", path: "notes/shared.md", verdict: "USED" }] }],
+  },
   brain_pinned_context: { never: "answers one text the caller's side wrote, and opens no page" },
   brain_pledge: {
     lists: [{ operation: "list" }],
     pages: [(name) => ({ operation: "show", slug: name })],
   },
-  brain_pre_compact_extract: { never: CALLER_TEXT },
+  brain_pre_compact_extract: {
+    never: CALLER_TEXT,
+    asks: [{ session_id: "sess-2", turn_start: "1", turn_end: "2", text: `Decision: ${WORDS}` }],
+  },
   brain_pre_compress_pack: { lists: [{ top_k: 50 }] },
   brain_procedural_graph: { never: COUNTS },
   brain_procedural_memory: { lists: [{ operation: "list" }] },
@@ -231,18 +255,27 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
     ],
   },
   brain_retention: { lists: [{ now: "2028-06-01T00:00:00Z" }] },
-  brain_retrieval_plan: { never: COUNTS },
+  brain_retrieval_plan: { never: COUNTS, asks: [{ question: WORDS }] },
   brain_review_candidates: { lists: [{}] },
   brain_route_metrics: { never: COUNTS },
   brain_rules: { test: "brain-rules-reach.test.ts" },
   brain_scaffold_stub: { lists: [{ action: "list" }] },
   brain_search: { untaggedOnly: true, lists: [{ query: "indent source files with tabs" }] },
   brain_search_by_source: { pages: [(name) => ({ source_file: note(name) })] },
-  brain_search_expand: { test: "search-expand-scopes.test.ts" },
+  brain_search_expand: {
+    test: "search-expand-scopes.test.ts",
+    asks: Array.from({ length: 60 }, (_, n) => ({ chunk_id: n + 1 })),
+  },
   brain_secrets: { never: MACHINE },
-  brain_session_checkpoint: { never: CALLER_TEXT },
+  brain_session_checkpoint: {
+    never: CALLER_TEXT,
+    asks: [{ session_id: "sess-2", request: WORDS, learnings: [WORDS] }],
+  },
   brain_session_describe: { test: "payload-expand.test.ts" },
-  brain_session_expand: { test: "payload-expand.test.ts" },
+  brain_session_expand: {
+    test: "payload-expand.test.ts",
+    silent: "opens a recorded session by its id, and that file records one",
+  },
   brain_session_grep: { test: "payload-expand.test.ts" },
   brain_session_summary: { never: SESSIONS },
   brain_settings: { never: MACHINE },
@@ -252,7 +285,10 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_stale_scan: { lists: [{}] },
   brain_status: { test: "brain-status-reach.test.ts" },
   brain_storage: { never: COUNTS },
-  brain_switch_vault: { never: MACHINE },
+  brain_switch_vault: {
+    never: MACHINE,
+    silent: "answers with the name of a profile the machine has, and the vault here has none",
+  },
   brain_tension: { lists: [{ action: "detect" }, { action: "list" }] },
   brain_tiers: { test: "tiers-reach.test.ts" },
   brain_token_impact: { never: COUNTS },
@@ -269,7 +305,10 @@ export const REMOTE_READER_ANSWERS: Readonly<Record<string, RemoteReaderAnswer>>
   brain_write_destinations: { lists: [{}], pages: [(name) => ({ path: note(name) })] },
   brain_write_session: { test: "brain-write-session.test.ts" },
   brain_writes: { lists: [{}], pages: [(name) => ({ path: note(name) })] },
-  get_skill: { never: MACHINE },
+  get_skill: {
+    never: MACHINE,
+    silent: "answers a file of an installed skill, and the machine of the test has none",
+  },
   list_skills: { never: MACHINE },
   schema_apply_mutations: { never: MACHINE },
   schema_inspect: { test: "schema-counts-reach.test.ts" },

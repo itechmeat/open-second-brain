@@ -9,11 +9,12 @@
  */
 
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { TRANSPORT_REACH, type TransportReach } from "../../src/core/paths/index.ts";
-import { METHOD_NOT_FOUND } from "../../src/core/serving/index.ts";
+import { JSONRPC_VERSION, METHOD_NOT_FOUND } from "../../src/core/serving/index.ts";
+import { MCPServer } from "../../src/mcp/server.ts";
 import { buildToolTable } from "../../src/mcp/tools.ts";
 import { pinHome, tempDirs } from "../helpers/temp-dir.ts";
 import { PROBE_ENTRIES } from "../helpers/tool-probe-catalogue.ts";
@@ -27,9 +28,13 @@ import {
   AFTER_REGION,
   MARKS,
   MARK_KINDS,
+  REGION_NAMES,
   REGION_PAGE,
   REGION_WORDS,
+  SECOND_VAULT_PAGE,
+  WORDS,
   callTool,
+  markdownFiles,
   request,
   seedRemoteReaderVault,
   type MarkKind,
@@ -267,24 +272,50 @@ const windowsOn = (word: string): ReadonlyArray<readonly [string, Record<string,
   ["brain_search", { query: word, limit: 20 }],
   ["brain_search", { query: word, limit: 20, disclosure: "cards" }],
   ["brain_search", { query: word, limit: 20, evidence_pack: true, explain: true }],
+  ["brain_search", { query: word, limit: 20, global: true }],
+  ["brain_search", { query: word, limit: 20, global: true, disclosure: "cards" }],
+  ["brain_search", { query: word, limit: 20, global: true, evidence_pack: true, explain: true }],
   ["brain_deep_synthesis", { topic: word }],
   ["brain_unlinked_mentions", { id: "pref-shared" }],
 ];
 
 /** The words of a region an answer holds, without those the caller asked with. */
 const regionWordsIn = (answer: string, asked = ""): string[] =>
-  REGION_WORDS.filter((word) => !asked.includes(word) && answer.includes(word));
+  [...REGION_WORDS, ...REGION_NAMES].filter(
+    (word) => !asked.includes(word) && answer.includes(word),
+  );
+
+/** The notes that hold the text of a private region now. */
+const pagesWithRegion = (vault: string): Set<string> =>
+  new Set(
+    markdownFiles(vault).filter((abs) => readFileSync(abs, "utf8").includes(REGION_WORDS[1])),
+  );
+
+/** Whether an answer is one, and not a refusal. */
+function answers(answer: string): boolean {
+  const { result } = JSON.parse(answer) as { result?: { isError?: boolean } };
+  return result !== undefined && result.isError !== true;
+}
 
 test(
-  "what stands in a private region of an open page reaches no remote reader",
+  "what stands in a private region of an open page reaches no remote reader and stays there",
   async () => {
     const own = await seedRemoteReaderVault(makeTemp("o2b-remote-reader-"), { regions: true });
     const { local, remote } = TRANSPORT_REACH;
     const found: string[] = [];
+    const lost: string[] = [];
+    const heard = new Set<string>();
     let around = 0;
+    let foreign = 0;
+    let holding = pagesWithRegion(own.vault);
     const look = (label: string, answer: string, asked?: string): void => {
       found.push(...regionWordsIn(answer, asked).map((word) => `${label} shows ${word}`));
       if (answer.includes(AFTER_REGION)) around += 1;
+      if (answer.includes(SECOND_VAULT_PAGE) && answer.includes(AFTER_REGION)) foreign += 1;
+      if (answers(answer)) heard.add(label.split(" ", 1)[0]!);
+      const now = pagesWithRegion(own.vault);
+      for (const page of holding) if (!now.has(page)) lost.push(`${label} took it out of ${page}`);
+      holding = now;
     };
     // First of all, while the index still holds what the pages do: the calls below write.
     for (const word of REGION_WORDS) {
@@ -294,9 +325,10 @@ test(
       const shown = await callTool(own, local, "brain_search", { query: word, limit: 20 });
       expect(regionWordsIn(shown, word), word).not.toEqual([]);
     }
-    for (let chunk = 1; chunk <= 60; chunk += 1) {
-      const args = { chunk_id: chunk };
-      look(`chunk ${chunk}`, await callTool(own, remote, "brain_search_expand", args));
+    for (const [name, { asks }] of Object.entries(REMOTE_READER_ANSWERS)) {
+      for (const args of asks ?? []) {
+        look(`${name} ${JSON.stringify(args)}`, await callTool(own, remote, name, args));
+      }
     }
     for (const { label, ask } of fixedCalls(own)) look(label, await ask(remote));
     for (const { label, ask } of namedCalls(own)) look(label, await ask(remote, REGION_PAGE));
@@ -307,8 +339,44 @@ test(
       }
     }
     expect(found).toEqual([]);
+    expect(lost).toEqual([]);
     // The rest of the page does arrive, or nothing was looked at.
     expect(around).toBeGreaterThan(10);
+    expect(foreign).toBeGreaterThan(0);
+    const unheard = Object.entries(REMOTE_READER_ANSWERS)
+      .filter(([name, { silent }]) => !heard.has(name) && silent === undefined)
+      .map(([name]) => name);
+    expect(unheard).toEqual([]);
+
+    // A cut answer is fetched back whole from the server that cut it.
+    const server = new MCPServer(
+      { vault: own.vault, configPath: own.configPath },
+      { reach: remote },
+    );
+    const ask = async (name: string, args: Record<string, unknown>): Promise<string> =>
+      JSON.stringify(
+        await server.handleRequest({
+          jsonrpc: JSONRPC_VERSION,
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: args },
+        }),
+      );
+    const cutAnswer = await ask("brain_search", { query: WORDS, limit: 50, evidence_pack: true });
+    const id = /artifact_id\\?": ?\\?"([0-9a-f]+)/u.exec(cutAnswer)?.[1];
+    const whole = await ask("brain_artifact_get", { artifact_id: id });
+    expect(answers(whole), whole.slice(0, 300)).toBe(true);
+    expect(whole).toContain(AFTER_REGION);
+    expect(regionWordsIn(whole)).toEqual([]);
+
+    // A page of another vault that cannot be read any more gives no text.
+    const [word] = REGION_WORDS;
+    const search = { query: word, limit: 20, global: true };
+    const seen = await callTool(own, remote, "brain_search", search);
+    expect(seen).toContain(SECOND_VAULT_PAGE);
+    rmSync(join(own.vault, "..", "second", "notes", `${SECOND_VAULT_PAGE}.md`));
+    const gone = await callTool(own, remote, "brain_search", search);
+    expect(regionWordsIn(gone, word)).toEqual([]);
   },
   SWEEP_TIMEOUT_MS,
 );

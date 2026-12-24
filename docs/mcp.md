@@ -5033,10 +5033,24 @@ format characters), when it contains NUL, or when it exceeds the cap.
   in another way than by a link stays, and `brain_search` shows the links of a
   readable page as they are written.
 - The text of a `<private>...</private>` region of a readable page gives way,
-  below local reach, to `***PRIVATE***` in every tool result, resource body and
-  refusal. A search row, a card or a chunk that starts or ends inside a region
-  is judged by the page it was cut from. A page is still found by the words of
-  its region, and text taken out of a page is found until the next index run.
+  below local reach, to `***PRIVATE***` in tool results, resource bodies and
+  refusals. A search row, a card or a chunk that starts or ends inside a region
+  is judged by the page it was cut from, for `global: true` by the page in its
+  own vault; when that page cannot be read, the row has no text. Reports made of
+  links, tags and headings leave out those of a region. Limits: a page is still
+  found by the words of its region; text that was marked, changed or taken out
+  since follows at the next index run; and a line that stands both inside and
+  outside a region can be left out in both places.
+- Below local reach no tool replaces a text that holds a private region:
+  `brain_update_note` and the update of `brain_write_batch` (the body, and a
+  frontmatter value that holds one), an `overwrite` of `brain_write_session`,
+  a second `brain_intention` `set`, `brain_distill_source`,
+  `brain_research_report` or `brain_ingest_source` for the same page, and
+  `write`, `clear` and `replace` of `brain_pinned_context`. The refusal is
+  `private_parts_held`, or carries the same sentence where a tool has a code of
+  its own, and does not depend on the text that was sent. Appending stays
+  possible. At local reach the same refusal meets a text that has the
+  placeholder where the page has the region.
 - Since v1.95.0 `brain_status` carries a `store` group stating what the
   snapshot can honestly measure about the memory store: the search writer
   lock's three-state read (`held` / `free` / `unknown` - a state the

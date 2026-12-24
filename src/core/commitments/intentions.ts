@@ -17,6 +17,7 @@ import { atomicWriteFileSync, renameWithRetry } from "../fs-atomic.ts";
 import { resolveSessionScope } from "../text/index.ts";
 import { isoDate, isoSecond } from "../paths/index.ts";
 import {
+  assertLaneKeepsPrivateParts,
   assertLaneWrite,
   lanePageExists,
   listLaneFiles,
@@ -162,6 +163,7 @@ export function setIntention(vault: string, input: SetIntentionInput): Intention
   const write = (): IntentionChain => {
     const base = readLaneBase(vault, path);
     const prior = parseChain(vault, scope);
+    assertLaneKeepsPrivateParts(vault, path, text);
     // A repeat of the call with the text the chain already has writes
     // nothing and answers as already recorded.
     if (prior !== null && prior.text.trim() === text) return alreadyRecorded(prior);
