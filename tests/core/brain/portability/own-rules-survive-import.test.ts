@@ -624,8 +624,9 @@ describe("what the owner set since the backup and the bundle does not name", () 
     "writes no scope of its own on a %s rule where the bundle names none",
     (state) => {
       brain("store");
-      confirm("agent");
-      append(ruleSet("human", { scope: "drinks" }));
+      // An agent's own scope stands on a live rule, only the owner's on a rejected one.
+      confirm("agent", state === "live" ? { scope: "drinks" } : {});
+      if (state === "rejected") append(ruleSet("human", { scope: "drinks" }));
       const rows = rowsOf().map((row) => ({ ...row, revision: 2, scope: null }));
       if (state === "rejected") retire("human", "user-rejected");
       const before = new Set(recordsOfRule().map((r) => r.id));
