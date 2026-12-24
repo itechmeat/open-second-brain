@@ -86,7 +86,8 @@ export interface MissingMarkerId {
  */
 export function idForMissingMarker(vault: string, at: RunPlace): MissingMarkerId | null {
   if (readVaultIdentity(vault) !== null) return null;
-  const { root } = at.storeLocation();
+  // The store of the vault asked about, which need not be the configured one.
+  const { root } = at.storeLocation(vault);
   const refuse = (why: string, cause?: unknown): never => {
     throw new MarkerIdRefusedError(
       `${vault} has no identity marker, and ${why}; nothing was created`,

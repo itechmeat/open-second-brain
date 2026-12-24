@@ -224,6 +224,20 @@ describe("a later machine after the tree left the vault", () => {
 });
 
 describe("a vault whose marker is gone, and the commands that name the way", () => {
+  test("brain init of a vault that is not the configured one asks the store of that vault", async () => {
+    const other = join(fleet.parent, "other-vault");
+    cpSync(a.vault, other, { recursive: true });
+    rmSync(join(other, "Brain", "vault-id.json"));
+    b.use();
+
+    const init = await runCli(["brain", "init", "--vault", other], {
+      env: { OPEN_SECOND_BRAIN_CONFIG: defaultConfigPath() },
+    });
+
+    expect(init.returncode).toBe(0);
+    expect(readVaultIdentity(other)!.vault_id).toBe(vaultId);
+  });
+
   /** dev-b with the whole vault but the marker: its `Brain/` was deleted by hand and made again. */
   const withoutMarker = (): void => {
     fleet.syncVault("dev-a", "dev-b", { skip: (rel) => rel === "Brain/vault-id.json" });
