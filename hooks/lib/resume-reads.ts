@@ -99,15 +99,16 @@ export function readResumeFacts(input: ResumeReadInput): ResumeReads {
   const handoffs = part(read.handoffs);
   const events = part(read.events);
   const digests = part(read.digests);
+  // Without the whole tail a session's end may be missing from it.
+  const told = events.since === null ? [] : events.values;
   // Last, so that it takes no time from what is shown.
-  const hidden = events.values.length === 0 ? NOTHING_HIDDEN : part(read.hidden);
+  const hidden = told.length === 0 ? NOTHING_HIDDEN : part(read.hidden);
   return {
     records: [...handoffs.values, ...digests.values, ...hidden.values],
     recordsSince: [handoffs.since, digests.since, hidden.since].reduce((a, b) =>
       a === null || b === null ? null : later(a, b),
     ),
-    // Without the whole tail a session's end may be missing from it.
-    events: events.since === null ? [] : events.values,
+    events: told,
   };
 }
 
