@@ -36,7 +36,7 @@ beforeEach(() => {
   writeFileSync(at.configPath, `vault: ${vault}\n`);
   writeFileSync(
     join(vault, "Brain", "_brain.yaml"),
-    "schema_version: 1\nnotes:\n  read_paths:\n    - notes\n",
+    "schema_version: 1\nnotes:\n  read_paths:\n    - notes\nschema:\n  labels:\n    - status=draft\n",
   );
   writeFileSync(join(vault, NOTE), HEAD + TRIP);
 });
@@ -184,6 +184,55 @@ describe("below local reach", () => {
     });
     expect(late.text).toContain("marked private");
     expect(late.refused).toBe(true);
+  });
+
+  const QUOTE = "I will send the plan";
+  test.each<[string, string, ReadonlyArray<Args>, Args]>([
+    [
+      "a label",
+      "brain_labels",
+      [],
+      { operation: "assign", path: NOTE, dimension: "status", value: "draft" },
+    ],
+    [
+      "the end of a pledge",
+      "brain_pledge",
+      [
+        {
+          operation: "add",
+          title: "Send",
+          due: "2027-01-01",
+          source: "notes/other.md",
+          evidence: [QUOTE],
+        },
+      ],
+      { operation: "fulfill", slug: "send" },
+    ],
+    [
+      "the outcome of a decision",
+      "brain_decision",
+      [
+        {
+          action: "record",
+          title: "Go",
+          chosen: "We go",
+          assumption: "Sun",
+          review_date: "2027-01-01",
+        },
+      ],
+      { action: "outcome", slug: "go", outcome: "It worked" },
+    ],
+  ])("%s is written and keeps the part", async (_, name, first, then) => {
+    writeFileSync(join(at.vault, "notes", "other.md"), `# Other\n\n${QUOTE}.\n`);
+    for (const args of first) {
+      // oxlint-disable-next-line no-await-in-loop -- the calls build on one brain
+      const made = await call(remote, name, args);
+      expect(made.refused, made.text).toBe(false);
+    }
+    const pages = [...addRegions(), join(at.vault, NOTE)];
+    const { refused, text } = await call(remote, name, then);
+    expect(refused, text).toBe(false);
+    for (const page of pages) expect(readFileSync(page, "utf8"), page).toContain(REGION);
   });
 
   test("text is still added, and a page without a private part is still written", async () => {
