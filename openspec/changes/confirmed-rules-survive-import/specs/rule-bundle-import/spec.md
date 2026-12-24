@@ -4,7 +4,7 @@
 
 ### Requirement: An import nobody vouched for leaves what the owner decided
 
-An import without `--trusted-restore` SHALL NOT change the status, the pin or the words of a rule the brain holds as `confirmed` or `quarantine`, or pinned, and SHALL NOT bring back a rule the owner rejected. Every other row SHALL land `unconfirmed`, unpinned, at low confidence, with a trial that begins at the import. This holds in a brain in files and in a brain on the store.
+An import without `--trusted-restore` SHALL NOT change the status, the pin or the words of a rule the brain holds as `confirmed` or `quarantine`, or pinned, and SHALL NOT bring back a rule the owner rejected or a tombstoned one. Every other row SHALL land `unconfirmed`, unpinned, at low confidence, with a trial that begins at the import. This holds in a brain in files and in a brain on the store.
 
 #### Scenario: A confirmed rule with the same words
 
@@ -32,9 +32,9 @@ An import without `--trusted-restore` SHALL NOT change the status, the pin or th
 - **THEN** in a brain on the store it stays retired and the row is listed as failed with `rule_retired_by_owner`
 - **AND** in a brain in files a merged rule lands as a fresh trial, as before
 
-#### Scenario: A rule the owner tombstoned
+#### Scenario: A tombstoned rule
 
-- **WHEN** the owner tombstoned a rule and a bundle that holds it is imported without `--trusted-restore`
+- **WHEN** a rule was tombstoned, by the owner or by an agent, and a bundle that holds it is imported without `--trusted-restore`
 - **THEN** the rule stays tombstoned and the row is listed as failed with `rule_retired_by_owner`
 
 #### Scenario: A rule a dream pass retired
