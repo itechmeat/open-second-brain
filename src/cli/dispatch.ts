@@ -20,6 +20,7 @@
  * command. A type-only import costs nothing and stays static.
  */
 
+import { INSTALL_MANIFEST_REL } from "../core/brain/path-constants.ts";
 import { MissingOperationError, BrainConfigError } from "../core/paths/index.ts";
 import {
   type HttpTransport,
@@ -35,7 +36,7 @@ import {
   toolProfileNames,
   type ToolScope,
 } from "../core/serving/index.ts";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import type {
@@ -55,6 +56,7 @@ import {
   resolveMcpToolProfile,
   resolveVault,
   setConfigValue,
+  unlinkedPointerNotice,
   validateTimezoneName,
 } from "../core/config.ts";
 import {
@@ -639,6 +641,40 @@ export function doctorExitCode(
   return DOCTOR_EXIT.ok;
 }
 
+/**
+ * The hosts registered from this vault whose entry is not the one this
+ * version writes, or null when there is none: a healthy doctor prints what
+ * it did before. An old entry can lack what a release changed in the
+ * command itself, which the host starts as it stands. A registration that
+ * cannot be read is no finding of this check: the `installed_runtimes`
+ * probe of `--readiness` names it as one it could not measure.
+ */
+async function checkHostRegistrations(
+  vault: string,
+  configPath: string,
+): Promise<{ name: string; ok: false; message: string; fix: string } | null> {
+  const { machineStatePath } = await import("../core/state/machine-state.ts");
+  try {
+    // Looked at first, so a machine with no registration loads no adapter.
+    if (!existsSync(machineStatePath(vault, INSTALL_MANIFEST_REL))) return null;
+    const { buildInstallEnv, defaultRegistry, driftedRegistrations, ...install } = await (
+      await import("../core/install/index.ts")
+    )
+      .openInstall()
+      .groups("environment", "adapters", "update");
+    install.registerAllAdapters();
+    const loadInstallBlockSafe = await install.openInstallBlockReader();
+    const env = buildInstallEnv({ vault, configPath, loadInstallBlockSafe });
+    const drifted = driftedRegistrations(defaultRegistry, env);
+    if (drifted.length === 0) return null;
+    const message = drifted.map((d) => `${d.target}: ${d.reason}`).join("; ");
+    return { name: "host_registrations", ok: false, message, fix: "o2b update" };
+  } catch (exc) {
+    if (exc instanceof MissingOperationError) throw exc;
+    return null;
+  }
+}
+
 async function cmdDoctor(argv: string[]): Promise<number> {
   const { flags, positional } = parseFlags(argv, {
     vault: { type: "string" },
@@ -681,6 +717,8 @@ async function cmdDoctor(argv: string[]): Promise<number> {
     // meaningless there, and this verb is the surface that owns the question.
     const parity = checkHermesResolverParity({ config, repoRoot });
     if (parity) results.push(parity);
+    const drifted = await checkHostRegistrations(vault, config);
+    if (drifted) results.push(drifted);
     // Also outside `doctor()`, which is bundled into the OpenClaw artifact.
     results.push(checkSelfHealUpgrade(vault));
     // The shared MCP process: the mode a session takes, the process, the
@@ -2111,7 +2149,24 @@ async function asCommandLine(
 
 /** Run one command line, under the config it names. */
 export async function dispatchCommand(command: string, rest: string[]): Promise<number> {
-  return await asCommandLine(command, rest, () => routeCommand(command, rest));
+  const code = await asCommandLine(command, rest, () => routeCommand(command, rest));
+  sayUnlinkedPointer(rest);
+  return code;
+}
+
+/**
+ * Tell the person at the terminal, once per link, that the link to a brain
+ * this folder came with is not followed. Only a terminal: an agent's shell,
+ * a script and a hook read no such line, for its names come from the project.
+ */
+function sayUnlinkedPointer(rest: ReadonlyArray<string>): void {
+  if (process.stderr.isTTY !== true) return;
+  try {
+    const line = unlinkedPointerNotice(givenConfigPath(rest) || defaultConfigPath(), process.cwd());
+    if (line !== null) process.stderr.write(`note: ${line}\n`);
+  } catch {
+    // A config that cannot be read is the command's own finding.
+  }
 }
 
 /**

@@ -810,7 +810,10 @@ class OpenSecondBrainMemoryProvider(MemoryProvider):
         # Resolve via repo-local TypeScript entry point + bun.
         root = cls._repo_root()
         if root and bun:
-            entry = Path(root) / "src" / "cli" / "main.ts"
+            # The entry that installs the packages of a checkout without them
+            # before it runs the command line, as the o2b launcher does: Bun
+            # fetches none on its own under these flags.
+            entry = Path(root) / "src" / "cli" / "deps-bootstrap.ts"
             if entry.is_file():
                 return (bun, "run", *_bun_start_flags(Path(root)), str(entry), "mcp")
 

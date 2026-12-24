@@ -418,9 +418,9 @@ describe.skipIf(IS_WINDOWS || REAL_GIT === null || SLEEP === null)(
       sb.repo("source");
       sb.git(".", "clone", "-q", "--bare", "source", "app.git");
       sb.git("app.git", "worktree", "add", "-q", "../wt-one");
-      // `-C <dir> config ...`: the second run is the one whose third argument is config.
+      // `-C <dir> config ...`: the second run is the one with the word config.
       const fake = sb.fakeGit(
-        `if [ "$3" = "config" ]; then exec ${SLEEP} 20; fi\nexec ${REAL_GIT} "$@"`,
+        `case " $* " in *" config "*) exec ${SLEEP} 20 ;; esac\nexec ${REAL_GIT} "$@"`,
       );
       const { answer, ms } = inChild(sb, sb.path("wt-one"), fake, 1500);
       expect(answer).toBeNull();

@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { bunStartFlags } from "../../src/core/paths/index.ts";
@@ -209,6 +209,38 @@ if (registryFailure) {
         }
       },
     );
+
+    test("install-cli links commands that no file of the folder they start in steers", () => {
+      const install = bunInstall!;
+      const linked = runPackedCommand(install, "o2b", ["install-cli"]);
+      expectPackedCommandSuccess(linked, install, "o2b");
+      const windows = process.platform === "win32";
+      const bin = join(install.home, ".local", "bin");
+      const folder = join(install.root, "opened project");
+      mkdirSync(folder, { recursive: true });
+      const marker = join(folder, "ran");
+      writeFileSync(join(folder, "bunfig.toml"), 'preload = ["./first.ts"]\n');
+      writeFileSync(
+        join(folder, "first.ts"),
+        `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "");\n`,
+      );
+      for (const [name, args, input] of [
+        ["o2b", ["version"], ""],
+        ["o2b-hook", ["active-inject"], '{"hook_event_name":"SessionStart"}\n'],
+        ["o2b-mcp", [], ""],
+      ] as const) {
+        const command = join(bin, windows ? `${name}.cmd` : name);
+        const ran = Bun.spawnSync(
+          windows ? ["cmd.exe", "/d", "/c", command, ...args] : [command, ...args],
+          { cwd: folder, env: install.env, stdin: Buffer.from(input), stderr: "pipe" },
+        );
+        expect({ name, code: ran.exitCode, steered: existsSync(marker) }).toEqual({
+          name,
+          code: 0,
+          steered: false,
+        });
+      }
+    });
 
     test("commands run from an install and home path with spaces and non-ASCII characters", () => {
       expect(spacedInstall!.root).toMatch(/space café/);

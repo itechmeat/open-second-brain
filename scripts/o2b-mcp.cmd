@@ -28,7 +28,8 @@ rem when the tree is present; one frozen install when it is not. Mirrors the
 rem block at the bottom of _bun-precheck.sh; O2B_SKIP_DEP_BOOTSTRAP opts out.
 rem stdout joins stderr: this launcher serves the MCP stdio transport, and
 rem bun's install report must never interleave with the JSON-RPC stream.
-if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
+rem A root inside a node_modules folder is a package manager's own install.
+if "%O2B_ROOT:\node_modules\=%"=="%O2B_ROOT%" if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
   if not defined O2B_SKIP_DEP_BOOTSTRAP (
     >&2 echo o2b: dependency tree missing in this checkout; running 'bun install --frozen-lockfile'...
     pushd "%O2B_ROOT%"

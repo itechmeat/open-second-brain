@@ -91,6 +91,9 @@ fi
 # environments this precheck is tested in ship none beyond cat, tr and head.
 # Pure-bash suffix strip: <root>/scripts/_bun-precheck.sh -> <root>.
 #
+# A root inside a node_modules folder is a package manager's own install: its
+# packages lie beside it, and there is nothing to install in it.
+#
 # Test/CI seam (undocumented in user-facing help), following
 # _macos-sqlite.sh: O2B_SKIP_DEP_BOOTSTRAP=1 skips the install for callers
 # that manage node_modules themselves.
@@ -99,6 +102,7 @@ if [[ -z "$_BUN_PRECHECK_DEPS_ROOT" ]]; then
   _BUN_PRECHECK_DEPS_ROOT=$(cd -- "${BASH_SOURCE[0]%/*}/.." 2>/dev/null && pwd || true)
 fi
 if [[ -n "$_BUN_PRECHECK_DEPS_ROOT" ]] && [[ -z "${O2B_SKIP_DEP_BOOTSTRAP:-}" ]] \
+  && [[ "$_BUN_PRECHECK_DEPS_ROOT" != */node_modules/* ]] \
   && [[ ! -f "${_BUN_PRECHECK_DEPS_ROOT}/node_modules/proper-lockfile/package.json" ]]; then
   echo "o2b: dependency tree missing in this checkout; running 'bun install --frozen-lockfile'..." >&2
   # stdout goes to stderr: the MCP launchers serve JSON-RPC on stdout, and

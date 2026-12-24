@@ -55,7 +55,7 @@ describe("registry command payload", () => {
     expect(grok["open-second-brain"]!.args).toEqual([
       "run",
       ...bunStartFlags(join(import.meta.dir, "../../.."), process.platform),
-      join(import.meta.dir, "../../../src/cli/main.ts"),
+      join(import.meta.dir, "../../../src/cli/deps-bootstrap.ts"),
       "mcp",
       "--vault",
       "/scratch/vault",

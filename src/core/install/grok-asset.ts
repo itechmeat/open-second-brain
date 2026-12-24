@@ -9,7 +9,7 @@
  * (`process.execPath`) running the repo's entry points by absolute path:
  *
  *   - MCP servers go into `~/.grok/config.toml` `[mcp_servers.*]` (grok's
- *     primary, highest-priority source): `bun run <repo>/src/cli/main.ts mcp …`.
+ *     primary, highest-priority source): `bun run <repo>/src/cli/deps-bootstrap.ts mcp …`.
  *   - Lifecycle hooks go into `~/.grok/hooks/open-second-brain.json` (grok's
  *     native, always-trusted hooks dir; plugin-provided hooks are NOT
  *     discovered in-session): `bun run <repo>/hooks/<name>.ts`.
@@ -29,7 +29,8 @@ import { cliArgs } from "./payload.ts";
 import type { McpPayload, McpServerEntry } from "./types.ts";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
-const MAIN_TS = join(REPO_ROOT, "src", "cli", "main.ts");
+/** The CLI entry that installs the packages of a checkout without them first, as the launcher does. */
+const CLI_TS = join(REPO_ROOT, "src", "cli", "deps-bootstrap.ts");
 
 /** The bun binary currently running this process - an absolute path. */
 function bunBin(): string {
@@ -45,7 +46,7 @@ export const GROK_RUNTIME_ID = "grok";
 /**
  * The two MCP server tables to write into `config.toml`, derived from the
  * canonical payload: same `args`, but the command becomes
- * `bun run <repo>/src/cli/main.ts` (absolute) instead of the PATH-resolved
+ * `bun run <repo>/src/cli/deps-bootstrap.ts` (absolute) instead of the PATH-resolved
  * `o2b` (so grok can spawn it in a session), and `VAULT_AGENT_NAME` is set to
  * grok's own host-qualified id (e.g. `grok-vps-agent`) so the server's identity
  * instruction and any Brain write say it was grok, not the shared operator name.
@@ -54,7 +55,7 @@ export function grokMcpServers(payload: McpPayload): Record<string, GrokMcpEntry
   const identified = payloadWithRuntimeIdentity(payload, GROK_RUNTIME_ID);
   const toEntry = (entry: McpServerEntry) => ({
     command: bunBin(),
-    args: ["run", ...bunStartFlags(REPO_ROOT, process.platform), MAIN_TS, ...cliArgs(entry)],
+    args: ["run", ...bunStartFlags(REPO_ROOT, process.platform), CLI_TS, ...cliArgs(entry)],
     env: { ...entry.env },
   });
   return {

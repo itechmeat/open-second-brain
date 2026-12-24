@@ -34,7 +34,7 @@ describe("grokMcpServers", () => {
     expect(full.args).toEqual([
       "run",
       ...bunStartFlags(join(import.meta.dir, "..", "..", ".."), process.platform),
-      expect.stringContaining(join("src", "cli", "main.ts")),
+      expect.stringContaining(join("src", "cli", "deps-bootstrap.ts")),
       "mcp",
       "--vault",
       "/v",

@@ -11,6 +11,8 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -618,7 +620,7 @@ class ProviderStaticSchemaFallbackTests(unittest.TestCase):
         # fail, so resolution must fall through to the repo-local branch.
         with tempfile.TemporaryDirectory() as home:
             self._fake_bin(home, (".local", "bin"), "o2b")
-            entry = Path("/repo/src/cli/main.ts")
+            entry = Path("/repo/src/cli/deps-bootstrap.ts")
 
             with contextlib.ExitStack() as stack:
                 for ctx in self._sandboxed_scan(home, (".local", "bin")):
@@ -656,7 +658,10 @@ class ProviderStaticSchemaFallbackTests(unittest.TestCase):
         self.assertEqual(Path(command[0]).parent, fake_bun.parent)
         self.assertEqual(Path(command[0]).stem, "bun")
         self.assertEqual(command[1], "run")
-        self.assertEqual(command[-1], "mcp")
+        # The entry that installs the packages of a checkout without them first.
+        self.assertEqual(
+            command[-2:], (str(Path("/repo") / "src" / "cli" / "deps-bootstrap.ts"), "mcp")
+        )
         # Nothing of the gateway's folder steers Bun: an empty file for each.
         none = (
             str(Path("/repo") / "scripts" / "_empty-settings") if os.name == "nt" else "/dev/null"
@@ -670,6 +675,57 @@ class ProviderStaticSchemaFallbackTests(unittest.TestCase):
                 f"--tsconfig-override={none}",
             ],
         )
+
+    @unittest.skipIf(shutil.which("bun") is None, "bun is not on PATH")
+    def test_the_bun_entry_serves_tools_from_a_checkout_without_packages(self):
+        # The real command line on a copy of this checkout as a marketplace
+        # update leaves it: Bun fetches no package on its own under its flags.
+        repo = Path(__file__).resolve().parents[2]
+        bun = shutil.which("bun")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "checkout"
+            root.mkdir()
+            for name in ("src", "scripts", "patches"):
+                shutil.copytree(repo / name, root / name)
+            for name in ("package.json", "bun.lock"):
+                shutil.copy(repo / name, root / name)
+            with (
+                patch.object(
+                    OpenSecondBrainMemoryProvider, "_repo_root", return_value=str(root)
+                ),
+                patch.object(
+                    provider_module,
+                    "_find_executable",
+                    side_effect=lambda name: bun if name == "bun" else None,
+                ),
+            ):
+                command = OpenSecondBrainMemoryProvider._resolve_command()
+            self.assertEqual(command[0], bun)
+            home = Path(tmp) / "home"
+            home.mkdir()
+            env = {k: v for k, v in os.environ.items() if k != "O2B_SKIP_DEP_BOOTSTRAP"}
+            env.update(HOME=str(home), USERPROFILE=str(home), XDG_CONFIG_HOME=str(home / "cfg"))
+            request = {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "cold", "version": "1"},
+                },
+            }
+            done = subprocess.run(
+                command,
+                cwd=home,
+                env=env,
+                input=json.dumps(request) + "\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=120,
+            )
+            self.assertIn('"result"', done.stdout, done.stderr)
 
     def test_resolve_env_puts_the_discovered_bun_directory_first_on_path(self):
         # Issue #173: the o2b wrapper checks `command -v bun` against the PATH

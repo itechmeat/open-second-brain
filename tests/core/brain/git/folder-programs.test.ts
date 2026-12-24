@@ -1,0 +1,193 @@
+/**
+ * Reading a repository starts no program its own `.git/config` names. The
+ * configuration of an unpacked archive is somebody else's, and git runs a
+ * file system monitor, a signature program, a hook, a content filter or the
+ * transport of a partial clone from it without being asked.
+ */
+
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import { execFileSync } from "node:child_process";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
+
+import { listDirtyMarkdownPaths, VaultDirtyError } from "../../../../src/cli/vault-dirty.ts";
+import { gitActivity } from "../../../../src/core/discipline/activity-git.ts";
+import { openProjectHistory } from "../../../../src/core/project-history/index.ts";
+import { CLI_SPAWN_BUDGET_MS } from "../../../helpers/cli-timeout.ts";
+import { tempDirs } from "../../../helpers/temp-dir.ts";
+
+setDefaultTimeout(CLI_SPAWN_BUDGET_MS);
+
+const mkTemp = tempDirs();
+const ENV = {
+  ...process.env,
+  GIT_CONFIG_GLOBAL: "/dev/null",
+  GIT_CONFIG_SYSTEM: "/dev/null",
+  GIT_AUTHOR_NAME: "a",
+  GIT_AUTHOR_EMAIL: "a@x.test",
+  GIT_COMMITTER_NAME: "a",
+  GIT_COMMITTER_EMAIL: "a@x.test",
+};
+
+let repo = "";
+let ran = "";
+let head = "";
+
+const git = (args: string[], input?: string) =>
+  execFileSync("git", ["-C", repo, ...args], {
+    encoding: "utf8",
+    env: ENV,
+    ...(input === undefined ? {} : { input }),
+    stdio: ["pipe", "pipe", "ignore"],
+  }).trim();
+
+/** A program that leaves a file named `name` in `ran`, as a path git can start. */
+function program(name: string): string {
+  const file = join(repo, "..", `${name}.sh`);
+  const marker = join(ran, name).replaceAll("\\", "/");
+  writeFileSync(file, `#!/bin/sh\n: > "${marker}"\nexit 0\n`);
+  chmodSync(file, 0o755);
+  return file.replaceAll("\\", "/");
+}
+
+beforeAll(() => {
+  const root = mkTemp("o2b-git-folder-");
+  repo = join(root, "repo");
+  ran = join(root, "ran");
+  mkdirSync(repo);
+  mkdirSync(ran);
+  git(["init", "-q", "-b", "main"]);
+  writeFileSync(join(repo, "note.md"), "one\n");
+  writeFileSync(join(repo, ".gitattributes"), "*.md filter=own diff=own\n");
+  git(["add", "."]);
+  git(["commit", "-q", "-m", "first"]);
+  // A signed commit, so a check of signatures has something to check.
+  const signed = git(["cat-file", "commit", "HEAD"]).replace(
+    "\n\n",
+    "\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n",
+  );
+  head = git(["hash-object", "-t", "commit", "-w", "--stdin"], `${signed}\n`);
+  git(["update-ref", "HEAD", head]);
+
+  mkdirSync(join(repo, ".git", "hooks"), { recursive: true });
+  writeFileSync(
+    join(repo, ".git", "hooks", "post-index-change"),
+    readFileSync(program("hook"), "utf8"),
+  );
+  chmodSync(join(repo, ".git", "hooks", "post-index-change"), 0o755);
+  for (const [key, value] of [
+    ["core.fsmonitor", program("monitor")],
+    ["log.showSignature", "true"],
+    ["gpg.program", program("signature")],
+    ["filter.own.clean", program("filter")],
+    ["filter.own.process", program("filter-process")],
+    ["filter.own.required", "true"],
+    ["diff.own.textconv", program("textconv")],
+    ["diff.external", program("external-diff")],
+  ] as const) {
+    git(["config", key, value]);
+  }
+});
+
+/** The programs that ran since the last call. */
+function programsRun(): string[] {
+  const names = readdirSync(ran).toSorted();
+  for (const name of names) rmSync(join(ran, name));
+  return names;
+}
+
+/** Yesterday to tomorrow. */
+function window(): { startUtc: Date; endUtc: Date } {
+  const day = 24 * 60 * 60_000;
+  return { startUtc: new Date(Date.now() - day), endUtc: new Date(Date.now() + day) };
+}
+
+/** A changed file of the same length, so git has to read it. */
+function touchNote(text: string): void {
+  writeFileSync(join(repo, "note.md"), text);
+  const later = new Date(Date.now() + 5_000);
+  utimesSync(join(repo, "note.md"), later, later);
+}
+
+describe("a repository whose configuration names programs", () => {
+  test("starts them for a plain git, so the cases below prove something", () => {
+    touchNote("two\n");
+    try {
+      git(["log", "-1"]);
+      git(["status", "--porcelain"]);
+    } catch {
+      // The filter answers nothing git can use; that it ran is the point.
+    }
+    const names = programsRun();
+    for (const name of ["monitor", "signature", "filter-process"]) expect(names).toContain(name);
+  });
+
+  test("is read whole, and none of them runs", async () => {
+    touchNote("six\n");
+    const { derivedStoreGitState, ingestGitHistory, listGitCommits, readGitWorkspaceIdentity } =
+      await openProjectHistory().groups("repository", "history");
+    const vault = mkTemp("o2b-git-folder-vault-");
+    mkdirSync(join(vault, "Brain"));
+    const { repoKey } = ingestGitHistory(vault, repo);
+    expect(listGitCommits(vault, repoKey).map((commit) => commit.sha)).toEqual([head]);
+    // A second pass asks whether the last commit it saw is still there.
+    expect(ingestGitHistory(vault, repo).newCommits).toBe(0);
+    expect(readGitWorkspaceIdentity(repo)?.branch).toBe("main");
+    expect(derivedStoreGitState(repo, "Brain")).toEqual({ tracked: [], ignored: false });
+    expect(gitActivity(repo, window())).toMatchObject({ commits: 1, filesChanged: 2 });
+    expect(listDirtyMarkdownPaths(repo)).toEqual(["note.md"]);
+    expect(programsRun()).toEqual([]);
+  });
+
+  test("a filter whose name no option can carry is refused by name", () => {
+    git(["config", "filter.a=b.clean", program("odd-filter")]);
+    writeFileSync(join(repo, ".gitattributes"), "*.md filter=a=b\n");
+    try {
+      expect(() => listDirtyMarkdownPaths(repo)).toThrow(VaultDirtyError);
+      expect(() => listDirtyMarkdownPaths(repo)).toThrow('named "a=b"');
+      expect(programsRun()).toEqual([]);
+    } finally {
+      git(["config", "--unset", "filter.a=b.clean"]);
+    }
+  });
+
+  test("a missing object is not fetched from the remote the folder names", () => {
+    git(["config", "uploadpack.allowFilter", "true"]);
+    const partial = join(repo, "..", "partial");
+    const url = Bun.pathToFileURL(repo).href;
+    const clone = ["clone", "-q", "--no-checkout", "--filter=blob:none", url, partial];
+    execFileSync("git", clone, { env: ENV, stdio: "ignore" });
+    const transport = program("transport");
+    execFileSync("git", ["-C", partial, "config", "remote.origin.uploadpack", transport]);
+    programsRun();
+    // The contents a count of lines needs are missing: no answer, so the
+    // caller falls back to the times of the files.
+    expect(gitActivity(partial, window())).toBeNull();
+    expect(programsRun()).toEqual([]);
+  });
+});
+
+test("every start of git in the product goes through the common call", () => {
+  const root = resolve(import.meta.dir, "..", "..", "..", "..");
+  const starts: string[] = [];
+  for (const file of new Bun.Glob("{src,hooks}/**/*.ts").scanSync(root)) {
+    const text = readFileSync(join(root, file), "utf8");
+    for (const match of text.matchAll(/\b(?:exec|spawn)\w*\(\s*\[?\s*"git",\s*([\w.]+)/g)) {
+      starts.push(`${file.replaceAll("\\", "/")} ${match[1]}`);
+    }
+  }
+  expect(starts.toSorted()).toEqual([
+    "src/cli/vault-dirty.ts call.args",
+    "src/core/discipline/activity-git.ts call.args",
+    "src/core/project-history/git/reader.ts call.args",
+    "src/core/project-history/git/reader.ts call.args",
+  ]);
+});

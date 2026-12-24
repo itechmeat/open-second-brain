@@ -4,13 +4,35 @@
  * precheck would (`dependency-tree.ts`), with the runtime that runs it,
  * then runs the CLI with the same arguments. Imports nothing that needs the
  * tree before the install.
+ *
+ * The hook launchers (`scripts/o2b-hook`, `scripts/o2b-hook.cmd`) run it
+ * with `--wait-for-hook <name>` before a hook when the tree is missing: it
+ * waits for the tree no longer than the hook can spare, exits 0 when it is
+ * there and 1 when not, and runs no command.
  */
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ensureDependencyTree } from "../core/maintenance/dependency-tree.ts";
+import {
+  ensureDependencyTree,
+  INSTALL_ONLY,
+  installDependencyTree,
+  WAIT_FOR_HOOK,
+  waitForDependencyTree,
+} from "../core/maintenance/dependency-tree.ts";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const SELF = fileURLToPath(import.meta.url);
+const ROOT = resolve(dirname(SELF), "..", "..");
+
+if (process.argv[2] === WAIT_FOR_HOOK) {
+  const there = await waitForDependencyTree(ROOT, SELF, process.argv[3] ?? "", process.env);
+  process.exit(there ? 0 : 1);
+}
+if (process.argv[2] === INSTALL_ONLY) {
+  const code = installDependencyTree(ROOT);
+  // Another process installs: no failure, the hook waits for that one.
+  process.exit(code === "held" ? 0 : code);
+}
 
 try {
   ensureDependencyTree(ROOT, process.env);

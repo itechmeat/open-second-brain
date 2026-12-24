@@ -287,9 +287,8 @@ export function spawnSelfDetached(
   const fd = openStderrLog(opts);
   try {
     const result = Bun.spawnSync({
-      cmd: [process.execPath, "-e", REPARENT_LAUNCHER],
-      // The launcher runs in the root folder, where no project
-      // configuration of the runtime is read; the child runs in this
+      cmd: [process.execPath, ...bunStartFlags(REPO_ROOT, platform), "-e", REPARENT_LAUNCHER],
+      // The launcher runs in the root folder; the child runs in this
       // process's folder, as a direct child would.
       cwd: "/",
       env: {

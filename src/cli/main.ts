@@ -136,7 +136,7 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
           "(this tool never touches ~/.hermes/config.yaml or the installed plugin). " +
           "With --apply-local it may remove the machine-local Open Second Brain " +
           "config directory only. Your vault and Markdown notes are never removed. " +
-          "With --remove-cli it also removes the o2b/vault-log " +
+          "With --remove-cli it also removes the o2b, o2b-hook, o2b-mcp and vault-log " +
           "symlinks created by 'o2b install-cli'.\n",
       );
     }

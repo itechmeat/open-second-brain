@@ -24,6 +24,7 @@ import { installOrigin } from "./origin.ts";
 import { isWindows, userBinDir, type PlatformDirsEnv } from "../paths/index.ts";
 import {
   CLI_NAMES,
+  LATER_CLI_NAMES,
   LAUNCHER_FORMAT,
   launcherDir,
   launcherFileName,
@@ -72,6 +73,7 @@ function entriesElsewhere(bindir: string, dir: string, platform: string): string
   for (const name of CLI_NAMES) {
     const state = entryState(bindir, name, dir, platform);
     if (state.kind === "launcher") continue;
+    if (state.kind === "absent" && LATER_CLI_NAMES.has(name)) continue;
     const entry = join(bindir, name);
     clauses.push(
       state.kind === "absent"

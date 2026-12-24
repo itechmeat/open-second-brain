@@ -29,7 +29,7 @@ import { assertStoreContentWrite } from "../store/content-write-gates.ts";
 import { installOrigin } from "./origin.ts";
 import type { InstallEnv, ManifestEntry } from "./types.ts";
 import { machineStatePath } from "../state/machine-state.ts";
-import { DERIVED_STORE_DIR } from "../brain/path-constants.ts";
+import { DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE } from "../brain/path-constants.ts";
 
 const SUPPORTED_SCHEMA_VERSIONS = new Set<number>([1]);
 const LEGACY_ORIGIN = { kind: "checkout", root: "unknown", version: "unknown" } as const;
@@ -40,7 +40,7 @@ export interface Manifest {
 }
 
 export function manifestPath(vault: string): string {
-  return machineStatePath(vault, DERIVED_STORE_DIR, "install.lock.json");
+  return machineStatePath(vault, DERIVED_STORE_DIR, INSTALL_MANIFEST_FILE);
 }
 
 export function readManifest(vault: string): Manifest {

@@ -1,12 +1,13 @@
-import { describe, expect, test, beforeEach, afterEach } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { brainConfigPath } from "../../../src/core/brain/paths.ts";
 import { atomicWriteFileSync } from "../../../src/core/fs-atomic.ts";
-import { runUpdate } from "../../../src/core/install/update.ts";
-import { createRegistry } from "../../../src/core/install/registry.ts";
+import { openInstall } from "../../../src/core/install/index.ts";
+import { driftedRegistrations, runUpdate } from "../../../src/core/install/update.ts";
+import { createRegistry, defaultRegistry } from "../../../src/core/install/registry.ts";
 import { readManifest, recordEntry } from "../../../src/core/install/manifest.ts";
 import type {
   InstallAdapter,
@@ -213,5 +214,60 @@ describe("runUpdate", () => {
 
     expect(result.targets[0]!.status).toBe("applied");
     expect(readManifest(vault).installs.codex?.payload_hash).toBeDefined();
+  });
+});
+
+describe("a registration an earlier version wrote", () => {
+  beforeAll(async () => (await openInstall().adapters()).registerAllAdapters());
+
+  const FLAGS = /--(?:no-install|(?:config|env-file|tsconfig-override)=[^\s"]+)/;
+  const files = () => [
+    join(home, ".grok", "config.toml"),
+    join(home, ".grok", "hooks", "open-second-brain.json"),
+  ];
+
+  /** Grok registered by an update, then with the commands of a version without the flags. */
+  function oldGrok(): { reg: ReturnType<typeof createRegistry>; env: InstallEnv } {
+    mkdirSync(join(home, ".grok"), { recursive: true });
+    const reg = createRegistry();
+    reg.register(defaultRegistry.list().find((adapter) => adapter.target === "grok")!);
+    const env = makeEnv();
+    const options = { dryRun: false, force: false, target: null };
+    writeFileSync(join(home, ".grok", "config.toml"), "[mcp_servers.open-second-brain]\n");
+    expect(runUpdate(reg, env, options).targets[0]!.status).toBe("applied");
+    for (const file of files()) {
+      const text = readFileSync(file, "utf8");
+      expect(text).toMatch(FLAGS);
+      const old = text
+        .replace(/"--(?:no-install|(?:config|env-file|tsconfig-override)=[^"]+)",?\s*/g, "")
+        .replace(/--(?:no-install|(?:config|env-file|tsconfig-override)=[^\s"]+) /g, "");
+      expect(old).not.toMatch(FLAGS);
+      writeFileSync(file, old);
+    }
+    return { reg, env };
+  }
+
+  test("is written again, though the payload is the same", () => {
+    const { reg, env } = oldGrok();
+    const again = () => runUpdate(reg, env, { dryRun: false, force: false, target: null });
+    expect(again().targets[0]!.status).toBe("applied");
+    for (const file of files()) expect(readFileSync(file, "utf8")).toMatch(FLAGS);
+    expect(again().targets[0]!).toMatchObject({
+      status: "up-to-date",
+      reason: "payload unchanged",
+    });
+  });
+
+  test("is named as drifted until it is written again", () => {
+    const { reg, env } = oldGrok();
+    expect(driftedRegistrations(reg, env).map((found) => found.target)).toEqual(["grok"]);
+    runUpdate(reg, env, { dryRun: false, force: false, target: null });
+    expect(driftedRegistrations(reg, env)).toEqual([]);
+  });
+
+  test("a host that is gone from the machine is not named", () => {
+    const { reg, env } = oldGrok();
+    rmSync(join(home, ".grok"), { recursive: true });
+    expect(driftedRegistrations(reg, env)).toEqual([]);
   });
 });

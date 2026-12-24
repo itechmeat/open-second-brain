@@ -7,7 +7,7 @@
  * via parallel suites in tests/core/config.test.ts.
  */
 
-import { callerCwd } from "./runtime/connection-context.ts";
+import { callerCwd, callerEnv } from "./runtime/connection-context.ts";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, type Stats } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
@@ -27,6 +27,7 @@ import {
   expandTilde,
   isUsableLocalDeviceId as usableLocalDeviceIdFromInputs,
   LESSONS_PROMOTION_SCOPES_ENV_KEY,
+  configPathFromEnv,
   resolveActiveProfileVault,
   resolveDefaultConfigPath,
   resolvePointerVault,
@@ -34,6 +35,7 @@ import {
   resolveViewTargetFrom,
   SKILL_REWRITE_MODE_ENV_KEY,
   skillRewriteModeFrom,
+  VAULT_POINTER_FILE,
   ViewTargetError,
   BrainConfigError,
   requireOwnerProtection,
@@ -41,6 +43,7 @@ import {
 import type {
   ConfigPathEnv,
   PlatformDirsEnv,
+  PointerResolution,
   SkillRewriteMode,
   ViewTarget,
   ViewTargetHost,
@@ -435,17 +438,93 @@ export function resolveVault(
   if (env) return expandTilde(env, process.platform, homedir());
   // Project pointer (Workspace Insight Suite, t_1375e69f): a pointer file
   // in (or above) the working directory is the most specific durable
-  // artifact, so it beats the profile pointer. Pointers only exist when
-  // the operator linked the directory - without one the chain is
+  // artifact, so it beats the profile pointer. It counts only where this
+  // machine linked the folder itself; without one the chain is
   // byte-identical to before. The walk stops at the filesystem root and
   // reads at most one small JSON per level; malformed pointers and
   // dangling targets fail soft to the next resolution step.
-  const pointerVault = resolvePointerVault(opts.cwd ?? callerCwd());
+  const path = opts.discovery?.path ?? configPath ?? defaultConfigPath();
+  const pointerVault = projectPointers(path, opts.cwd ?? callerCwd()).vault;
   if (pointerVault !== null) return expandTilde(pointerVault, process.platform, homedir());
   // Multi-vault profiles (v0.22.0): an active named profile overrides the
   // bare `vault` key. With no profiles registry the result is unchanged.
   // A caller that already read the config passes it, so it is not read twice.
   return machineConfiguredVault(opts.discovery ?? discoverConfig(configPath));
+}
+
+/**
+ * What the project pointers above `cwd` come to. The links are the ones
+ * `o2b brain project link` recorded beside `configPath`, and beside the
+ * config file this account has without `OPEN_SECOND_BRAIN_CONFIG`: a host
+ * started with a config file of its own keeps the links made in a shell.
+ */
+export function projectPointers(configPath: string, cwd: string): PointerResolution {
+  const paths = [configPath];
+  try {
+    const env = { ...callerEnv(), OPEN_SECOND_BRAIN_CONFIG: undefined };
+    paths.push(configPathFromEnv({ platform: process.platform, home: homedir(), env }));
+  } catch {
+    // No standard place on this platform: the given file is the only one.
+  }
+  return resolvePointerVault(cwd, paths);
+}
+
+/**
+ * The one line a person is told when the pointer of the folder `cwd` is not
+ * followed because nobody linked that folder here ({@link projectPointers}),
+ * with the command that links it; null when there is nothing to tell:
+ * `VAULT_DIR` decides anyway, the brain is the same one, or this machine
+ * was told about this link before. It is for a person's terminal or a
+ * host's message to its user, never for an agent's context: the names in it
+ * come from the project.
+ */
+export function unlinkedPointerNotice(configPath: string, cwd: string): string | null {
+  if (callerEnv()["VAULT_DIR"]) return null;
+  const { vault, unlinked } = projectPointers(configPath, cwd);
+  if (unlinked === null) return null;
+  const used = vault ?? machineConfiguredVault(discoverConfig(configPath));
+  if (used !== null && resolve(used) === resolve(unlinked.vault)) return null;
+  const toldPath = join(dirname(configPath), "told-project-links.json");
+  let told: unknown = null;
+  try {
+    told = JSON.parse(readFileSync(toldPath, "utf8"));
+  } catch {
+    // Nothing told yet, or a file that says nothing.
+  }
+  const list = Array.isArray(told) ? told.filter((entry) => typeof entry === "string") : [];
+  const key = `${unlinked.dir}\n${unlinked.vault}`;
+  if (list.includes(key)) return null;
+  try {
+    const next = JSON.stringify([...list, key].slice(-TOLD_LINKS_MAX), null, 2);
+    if (existsSync(dirname(toldPath))) atomicWriteText(toldPath, `${next}\n`, { mode: 0o600 });
+  } catch {
+    // A folder that takes no file: the line is told again next time.
+  }
+  return unlinkedPointerLine(unlinked);
+}
+
+/** How many told links are remembered; the oldest is forgotten first. */
+const TOLD_LINKS_MAX = 200;
+
+/** The line of {@link unlinkedPointerNotice} for one link. */
+export function unlinkedPointerLine(link: {
+  readonly dir: string;
+  readonly vault: string;
+}): string {
+  // A name with a line break, a quote or a sign a shell reads is not
+  // printed: the line is copied into a shell, and the project chose it.
+  const plain =
+    process.platform === "win32"
+      ? /^[\p{L}\p{N} _.,:@+=~()/\\-]+$/u
+      : /^[\p{L}\p{N} _.,:@+=~()/-]+$/u;
+  const command =
+    plain.test(link.dir) && plain.test(link.vault)
+      ? `run: o2b brain project link "${link.dir}" --vault "${link.vault}"`
+      : "`o2b brain project status` shows it, and `o2b brain project link` links it";
+  return (
+    `this project's link to a brain (${VAULT_POINTER_FILE}) is not used, because it was not ` +
+    `made on this machine; if you want that brain here, ${command}`
+  );
 }
 
 /**

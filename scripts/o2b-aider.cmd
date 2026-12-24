@@ -26,7 +26,8 @@ rem wholesale, so node_modules can arrive missing even though package.json and
 rem bun.lock ship with the tree, and the CLI then cannot start. One file stat
 rem when the tree is present; one frozen install when it is not. Mirrors the
 rem block in scripts/o2b; O2B_SKIP_DEP_BOOTSTRAP opts out.
-if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
+rem A root inside a node_modules folder is a package manager's own install.
+if "%O2B_ROOT:\node_modules\=%"=="%O2B_ROOT%" if not exist "%O2B_ROOT%\node_modules\proper-lockfile\package.json" (
   if not defined O2B_SKIP_DEP_BOOTSTRAP (
     >&2 echo o2b-aider: dependency tree missing in this checkout; running 'bun install --frozen-lockfile'...
     pushd "%O2B_ROOT%"

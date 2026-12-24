@@ -158,7 +158,7 @@ import { armHookLockWait } from "./lib/lock-wait.ts";
 import { readRuleSummary, ruleSessionLines } from "../src/core/rules/rule-subject-summary.ts";
 import { configuredStore } from "../src/core/store/read/store-entities.ts";
 import { deviceStateDirFor } from "../src/core/store/store-paths.ts";
-import { machinePlace, resolveAgentName } from "../src/core/config.ts";
+import { machinePlace, resolveAgentName, unlinkedPointerNotice } from "../src/core/config.ts";
 import { restrictToOwner } from "../src/core/runtime/index.ts";
 import { processDirsEnv } from "../src/core/runtime/index.ts";
 
@@ -183,6 +183,23 @@ function ruleSubjectNotices(
     ];
   } catch {
     return [];
+  }
+}
+
+/**
+ * What the host shows its user at a session start when the project's own
+ * link to a brain is not followed (`unlinkedPointerNotice`): Claude Code and
+ * Codex show `systemMessage` to the person and keep it from the model, so
+ * only they are handed it. Said once per link; empty on any failure.
+ */
+function unlinkedPointerMessage(payload: unknown): { systemMessage?: string } {
+  try {
+    const runtime = detectHookRuntime(payload);
+    if (runtime !== "claudecode" && runtime !== "codex") return {};
+    const line = unlinkedPointerNotice(defaultConfigPath(), process.cwd());
+    return line === null ? {} : { systemMessage: `Open Second Brain: ${line}` };
+  } catch {
+    return {};
   }
 }
 
@@ -330,11 +347,13 @@ async function main(): Promise<void> {
         ? (sessionStartOutdatedLine(payload) ?? (await sessionStartSharedOutdatedLine(payload)))
         : null;
 
+    const forUser = hookEventName === "SessionStart" ? unlinkedPointerMessage(payload) : {};
+
     // With no vault the hook injects what the store's folds render and
     // skips the vault's own maintenance (design D14, task 2.10).
     const target = resolveHookTarget();
     if (target === null) {
-      writeOutdatedLineAlone(hookEventName, outdatedLine);
+      writeOutdatedLineAlone(hookEventName, outdatedLine, forUser);
       return;
     }
     const { vault, hasVault } = target;
@@ -668,7 +687,7 @@ async function main(): Promise<void> {
       meter,
     };
     if (context.length === 0) {
-      writeOutdatedLineAlone(hookEventName, outdatedLine);
+      writeOutdatedLineAlone(hookEventName, outdatedLine, forUser);
       unshowDayNote("");
       // Nothing to emit, but the earlier context is gone all the same: the
       // epoch still clears the recall set and any stale re-delivery queue.
@@ -708,6 +727,7 @@ async function main(): Promise<void> {
 
     const first = withOutdatedLine(outdatedLine, delivery.parts[0]!, measure);
     const out = {
+      ...forUser,
       hookSpecificOutput: {
         hookEventName,
         additionalContext: first,

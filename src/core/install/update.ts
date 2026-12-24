@@ -7,9 +7,11 @@ import { payloadAsWritten } from "./payload-host.ts";
 import { InstallError } from "./types.ts";
 import type {
   ApplyOpts,
+  DetectResult,
   InstallAdapter,
   InstallEnv,
   InstallStepKind,
+  ManifestEntry,
   McpPayload,
   VerifyResult,
 } from "./types.ts";
@@ -58,6 +60,42 @@ function targetList(registry: Registry, target: string | null): ReadonlyArray<In
   return registry.list();
 }
 
+/**
+ * What differs in the registration of `adapter` when it is not the one
+ * this version writes, else null. A host asked through its own command
+ * line (`subprocess`) is not judged: its answer proves presence only.
+ */
+function registrationDrift(
+  adapter: InstallAdapter,
+  recorded: ManifestEntry | undefined,
+  env: InstallEnv,
+): string | null {
+  if (recorded === undefined || recorded.operation === "subprocess") return null;
+  const { status, details } = adapter.verify(env);
+  return status === "drift" ? details.join("; ") : null;
+}
+
+/** Whether an update leaves the host alone: it is not on this machine, or not for this platform. */
+function hostAbsent(status: DetectResult["status"]): boolean {
+  return status === "not-installed" || status === "unsupported-on-this-platform";
+}
+
+/**
+ * Every host registered from `env.vault` whose registration drifted
+ * ({@link registrationDrift}) and an update would write again.
+ */
+export function driftedRegistrations(
+  registry: Registry,
+  env: InstallEnv,
+): ReadonlyArray<{ readonly target: string; readonly reason: string }> {
+  const { installs } = readManifest(env.vault);
+  return registry.list().flatMap((adapter) => {
+    if (installs[adapter.target] === undefined || hostAbsent(adapter.detect(env).status)) return [];
+    const reason = registrationDrift(adapter, installs[adapter.target], env);
+    return reason === null ? [] : [{ target: adapter.target, reason }];
+  });
+}
+
 export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptions): UpdateResult {
   const manifest = readManifest(env.vault);
   const results: UpdateTargetResult[] = [];
@@ -65,7 +103,7 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
   for (const adapter of targetList(registry, opts.target)) {
     const detect = adapter.detect(env);
 
-    if (detect.status === "not-installed" || detect.status === "unsupported-on-this-platform") {
+    if (hostAbsent(detect.status)) {
       results.push({
         target: adapter.target,
         status: "skipped",
@@ -114,9 +152,25 @@ export function runUpdate(registry: Registry, env: InstallEnv, opts: UpdateOptio
       continue;
     }
     const previous = manifest.installs[adapter.target];
+    // Neither short cut below holds for a registration that is no longer
+    // the one this version writes: the hash covers the payload, and an
+    // adapter may add to the command what the payload does not show.
+    let drifted: boolean;
+    try {
+      drifted = registrationDrift(adapter, previous, env) !== null;
+    } catch (exc) {
+      if (exc instanceof MissingOperationError) throw exc;
+      results.push({
+        target: adapter.target,
+        status: "error",
+        error: `Failed to check the registration of ${adapter.target}: ${(exc as Error).message}`,
+      });
+      continue;
+    }
     if (
       previous?.operation !== "subprocess" &&
       previous?.payload_hash === currentHash &&
+      !drifted &&
       !opts.force
     ) {
       results.push({ target: adapter.target, status: "up-to-date", reason: "payload unchanged" });

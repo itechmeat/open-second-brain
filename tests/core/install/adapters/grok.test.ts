@@ -3,7 +3,7 @@
  *
  * The grok integration registers MCP into `~/.grok/config.toml`
  * `[mcp_servers.*]` (grok's primary source) with an absolute `bun run
- * <repo>/src/cli/main.ts mcp …` command, and lifecycle hooks into
+ * <repo>/src/cli/deps-bootstrap.ts mcp …` command, and lifecycle hooks into
  * `~/.grok/hooks/open-second-brain.json`. Verified against live grok 0.2.45
  * that this is the form grok actually spawns in a session (a bundled plugin
  * with a bare `o2b` command does not load). `GROK_HOME` overrides the base dir.
@@ -116,7 +116,7 @@ describe("grok adapter - apply", () => {
     expect(toml).toContain("[mcp_servers.open-second-brain-writer]");
     // absolute command (the running bun), the repo entry point, and the vault.
     expect(toml).toContain(tomlBody(process.execPath));
-    expect(toml).toContain(tomlBody(join("src", "cli", "main.ts")));
+    expect(toml).toContain(tomlBody(join("src", "cli", "deps-bootstrap.ts")));
     expect(toml).toContain(tomlBody(vault));
     expect(toml).not.toContain('command = "o2b"'); // not the bare PATH form
   });
